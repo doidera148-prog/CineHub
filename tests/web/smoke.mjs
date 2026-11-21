@@ -536,7 +536,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
       };
       const controls = [...document.querySelectorAll(
-        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), #view .stream, #view .ep'
+        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]):not([type="radio"]):not([type="range"]), #view .stream, #view .ep'
       )].filter(visible);
       return {
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -548,6 +548,55 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     if (screenLayout.overflow) failures.push(`[${label}] tela de ${screenName} apresenta overflow horizontal`);
     if (screenLayout.shortControls.length) failures.push(`[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(', ')}`);
   }
+
+  const compactLayout = await page.evaluate(() => {
+    const main = document.querySelector('#main-content');
+    const billboard = document.createElement('section');
+    billboard.className = 'billboard';
+    billboard.innerHTML = `<div class="billboard-slide is-active">
+      <div class="billboard-info">
+        <h2>Um título de destaque propositalmente longo para validar duas linhas completas</h2>
+        <p class="meta-line">2026 · Filme</p>
+        <p>Uma sinopse longa usada para verificar se o destaque continua totalmente legível em uma televisão compacta. O texto precisa ocupar até três linhas sem ser cortado pelo limite inferior do painel nem ultrapassar a área segura da tela.</p>
+        <div class="actions"><a class="btn-link btn-light">Assistir</a><a class="btn-link btn-grey">Mais informações</a></div>
+      </div>
+    </div>`;
+    main.prepend(billboard);
+    billboard.style.animation = 'none';
+    const slide = billboard.querySelector('.billboard-slide');
+    const info = billboard.querySelector('.billboard-info');
+    slide.style.transition = 'none';
+    info.style.animation = 'none';
+    const slideRect = slide.getBoundingClientRect();
+    const infoRect = info.getBoundingClientRect();
+    const billboardResult = {
+      height: billboard.getBoundingClientRect().height,
+      contentTop: infoRect.top - slideRect.top,
+      contentBottom: slideRect.bottom - infoRect.bottom,
+      fits: infoRect.top >= slideRect.top - 1 && infoRect.bottom <= slideRect.bottom + 1,
+    };
+    billboard.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.innerHTML = '<form method="dialog" class="dialog-box"><p>Confirme esta ação</p><div class="dialog-actions"><button value="cancel">Cancelar</button></div></form>';
+    document.body.append(dialog);
+    dialog.showModal();
+    const dialogRect = dialog.getBoundingClientRect();
+    const formRect = dialog.querySelector('.dialog-box').getBoundingClientRect();
+    const dialogResult = {
+      width: dialogRect.width,
+      formWidth: formRect.width,
+      fits: formRect.left >= dialogRect.left - 1
+        && formRect.right <= dialogRect.right + 1
+        && dialogRect.width <= innerWidth * 0.9 + 1,
+    };
+    dialog.close();
+    dialog.remove();
+    return { billboard: billboardResult, dialog: dialogResult };
+  });
+  if (!compactLayout.billboard.fits) failures.push(`[${label}] texto do destaque ultrapassa a altura disponível na TV compacta (${compactLayout.billboard.height.toFixed(1)}px)`);
+  if (!compactLayout.dialog.fits) failures.push(`[${label}] formulário ultrapassa os limites do diálogo TV (${compactLayout.dialog.formWidth.toFixed(1)}px dentro de ${compactLayout.dialog.width.toFixed(1)}px)`);
+
   await page.close();
 }
 try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
