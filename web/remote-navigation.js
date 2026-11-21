@@ -68,10 +68,6 @@
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   }
 
-  function overlaps(aStart, aEnd, bStart, bEnd) {
-    return Math.min(aEnd, bEnd) - Math.max(aStart, bStart) > 0;
-  }
-
   // Distância entre as bordas dos elementos, somente se o candidato estiver
   // realmente na direção pedida. Não usa o centro: controles altos não podem
   // ser tratados como "abaixo" quando começam acima do foco atual.
