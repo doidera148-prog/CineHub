@@ -43,12 +43,16 @@ await page.setContent(`<!doctype html><html><head><style>
   <main id="main-content">
     <header class="topbar"><input id="search" value="ABCD" aria-label="Busca"></header>
     <section id="view">
-      <div class="strip" id="row-one">
-        <a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a><a id="card-3" href="#three">Cartaz 3</a>
-      </div>
-      <div class="strip" id="row-two">
-        <a id="card-4" href="#four">Cartaz 4</a><a id="card-5" href="#five">Cartaz 5</a><a id="card-6" href="#six">Cartaz 6</a>
-      </div>
+      <section class="row" id="category-one">
+        <div class="strip" id="row-one">
+          <a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a><a id="card-3" href="#three">Cartaz 3</a>
+        </div>
+      </section>
+      <section class="row" id="category-two">
+        <div class="strip" id="row-two">
+          <a id="card-4" href="#four">Cartaz 4</a><a id="card-5" href="#five">Cartaz 5</a><a id="card-6" href="#six">Cartaz 6</a>
+        </div>
+      </section>
       <button id="action">Ação</button>
     </section>
   </main>
@@ -81,6 +85,11 @@ await expectFocus('card-1', 'coluna interna não deve saltar para o menu');
 await page.locator('#card-1').focus();
 await press('ArrowLeft');
 await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
+
+// Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
+await page.locator('#card-3').focus();
+await press('ArrowRight');
+await expectFocus('card-3', 'fim do trilho deve manter o foco, sem saltar para outra categoria');
 
 // Cima/baixo navegam entre linhas sem desviar para o menu lateral.
 await page.locator('#card-1').focus();
@@ -122,8 +131,8 @@ await page.locator('#focus-direction-current').focus();
 await press('ArrowDown');
 await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
 
-// Quando o destino alinhado está geometricamente mais perto, ele deve vencer
-// uma alternativa diagonal cujo deslocamento lateral é maior.
+// O algoritmo deve preservar a preferência de faixa (beam) do FocusFinder:
+ // o alvo alinhado vence a diagonal quando está dentro do limite geométrico do Android.
 await page.evaluate(() => {
   const group = document.createElement('div');
   group.className = 'episodes';
