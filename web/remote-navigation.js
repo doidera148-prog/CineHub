@@ -216,9 +216,10 @@
     // a partir de colunas internas não escapam para o menu.
     const mainItems = modal ? items : focusables(document.querySelector('#main-content')).filter((el) => !el.closest('.topbar'));
     const next = nearest(current, mainItems, direction, {
-      // Mantém a navegação lateral previsível; movimentos verticais usam
-      // o cálculo espacial completo, incluindo o fallback diagonal ponderado.
-      alignedOnly: direction === 'left' || direction === 'right'
+      // Fora dos grupos explícitos, só muda de linha/coluna quando há
+      // sobreposição no eixo perpendicular. Evita saltos diagonais inesperados
+      // para controles distantes, como ações abaixo do último cartaz.
+      alignedOnly: true
     });
     if (next) {
       focusElement(next);
