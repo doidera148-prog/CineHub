@@ -306,3 +306,33 @@ body.tv-mode {
   .tv-4k.tv-mode #nav-main .ico { font-size: clamp(20px, 4vh, 27px); }
 }
 
+/* Enquadramento consistente em TVs: respeita margens de segurança e a altura útil real.
+   Em telas menores, a navegação continua rolável em vez de ser cortada pelo limite físico. */
+.tv-mode:not(.tv-4k) {
+  --gutter: clamp(32px, 3.5vw, 64px);
+}
+.tv-mode main {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.tv-mode .sidebar {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.tv-mode .sidebar::-webkit-scrollbar { display: none; }
+.tv-mode #view > h1 {
+  max-width: calc(100% - 364px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tv-4k.tv-mode #view > h1 {
+  max-width: calc(100% - clamp(340px, 19vw, 580px) - 24px);
+}
+@media (max-width: 1100px) {
+  .tv-mode:not(.tv-4k) { --gutter: clamp(32px, 3.2vw, 44px); }
+}
+
