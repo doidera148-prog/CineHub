@@ -831,3 +831,82 @@ body.tv-mode:not(.tv-4k) { --gutter: clamp(48px, 5vw, 192px); }
   right: var(--gutter);
 }
 
+/* Alvos de configuração confortáveis para o foco por controle remoto. */
+.tv-mode .setting-toggle input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.tv-mode .setting-toggle input[type="checkbox"]::before {
+  content: "";
+  width: 18px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 0 4px 4px;
+  transform: rotate(-45deg) scale(0);
+}
+.tv-mode .setting-toggle input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tv-mode .setting-toggle input[type="checkbox"]:checked::before {
+  transform: rotate(-45deg) scale(1);
+}
+
+/* O contêiner nativo também precisa crescer; aumentar somente o formulário interno
+   faria o conteúdo ultrapassar o limite padrão de 440px do elemento dialog. */
+body.tv-mode dialog {
+  width: min(680px, 90vw);
+  max-width: min(680px, 90vw);
+}
+.tv-mode dialog .dialog-box {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Em TVs compactas, reserva altura real para título, metadados, sinopse e ações.
+   A regra explícita 4K tem a mesma finalidade para a viewport lógica reduzida. */
+@media (max-height: 800px) {
+  .tv-mode .billboard,
+  .tv-4k.tv-mode .billboard {
+    height: clamp(360px, 58vh, 460px);
+    min-height: 360px;
+  }
+  .tv-mode .billboard-slide { padding-bottom: 24px; }
+  .tv-mode .billboard-info { gap: 8px; }
+  .tv-mode .billboard h2,
+  .tv-4k.tv-mode .billboard h2 {
+    font-size: clamp(36px, 5vw, 48px);
+    line-height: 1.02;
+  }
+  .tv-mode .billboard p,
+  .tv-4k.tv-mode .billboard p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .tv-mode .billboard .meta-line,
+  .tv-4k.tv-mode .billboard .meta-line { font-size: 14px; }
+  .tv-mode .billboard .actions,
+  .tv-4k.tv-mode .billboard .actions {
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .tv-mode .billboard .btn-link,
+  .tv-4k.tv-mode .billboard .btn-link {
+    min-height: 52px;
+    padding-inline: 20px;
+    font-size: 16px;
+  }
+}
