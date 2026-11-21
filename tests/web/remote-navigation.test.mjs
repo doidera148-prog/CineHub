@@ -98,6 +98,28 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
+// Um alvo alinhado abaixo deve vencer um alvo diagonal mais próximo.
+await page.evaluate(() => {
+  const group = document.createElement('div');
+  group.className = 'episodes';
+  group.id = 'focus-priority-group';
+  group.style.cssText = 'position:relative;width:760px;height:640px;margin-top:24px';
+  const make = (id, left, top, label) => {
+    const button = document.createElement('button');
+    button.id = id;
+    button.textContent = label;
+    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:90px;height:60px`;
+    group.append(button);
+  };
+  make('focus-priority-current', 200, 20, 'Atual');
+  make('focus-priority-diagonal', 291, 80, 'Diagonal próximo');
+  make('focus-priority-aligned', 200, 520, 'Diretamente abaixo');
+  document.querySelector('#view').append(group);
+});
+await page.locator('#focus-priority-current').focus();
+await press('ArrowDown');
+await expectFocus('focus-priority-aligned', 'seta para baixo deve priorizar a opção alinhada em vez de uma diagonal mais próxima');
+
 // Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
 await page.locator('#nav-home').focus();
 await press('ArrowDown');
