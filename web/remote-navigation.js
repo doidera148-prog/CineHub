@@ -15,6 +15,7 @@
   const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list';
   const TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'file', 'range', 'submit', 'reset', 'color']);
   let remoteMode = false;
+  let initialFocusPending = true;
   let lastMainFocus = null;
   let focusBeforeModal = null;
   let pendingRouteFocus = false;
@@ -261,8 +262,10 @@
     if (!items.includes(current)) {
       const preferred = region.matches?.('.sidebar')
         ? items.find((el) => el.matches('[aria-current="page"], .active')) || items[0]
-        : items.find((el) => el.closest('#view')) || items.find((el) => el.closest('.topbar')) || items[0];
-      focusElement(preferred);
+        : items.find((el) => el.closest('#view'));
+      // Nunca usa a busca superior como destino de fallback quando o conteúdo
+      // ainda está carregando; o foco inicial será colocado no primeiro controle da tela.
+      if (preferred) focusElement(preferred);
       return;
     }
 
@@ -379,6 +382,24 @@
     }
   }
 
+  // O guia de Android TV recomenda que sempre exista uma ação focada
+  // ao iniciar ou ao voltar de um estado ocioso. No WebView, aguardamos o
+  // conteúdo da rota e focamos seu primeiro controle, nunca a busca global.
+  function focusInitialTvControl() {
+    if (!initialFocusPending || !document.body?.classList.contains('tv-mode') || activeModal()) return;
+    const current = document.activeElement;
+    if (current && current !== document.body && current !== document.documentElement) {
+      initialFocusPending = false;
+      return;
+    }
+    const first = focusables(document.querySelector('#view'))[0];
+    if (first && focusElement(first)) initialFocusPending = false;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    requestAnimationFrame(focusInitialTvControl);
+  }, { once: true });
+
   // Modais prendem o foco e devolvem-no ao elemento que os abriu.
   const observer = new MutationObserver(() => {
     const modal = activeModal();
@@ -395,6 +416,7 @@
       focusBeforeModal = null;
       requestAnimationFrame(() => focusElement(previous));
     } else {
+      focusInitialTvControl();
       restorePendingRouteFocus();
     }
   });
@@ -501,6 +523,7 @@
   };
 
   document.addEventListener('focusin', (event) => {
+    if (event.target && event.target !== document.body) initialFocusPending = false;
     if (event.target?.closest?.('#main-content') && !event.target.closest('.hidden')) lastMainFocus = event.target;
     // focusin também ocorre após toques. O modo remoto é ativado somente
     // por uma navegação explícita via D-pad/teclado em handleDirection.
