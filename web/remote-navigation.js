@@ -350,8 +350,8 @@
       return;
     }
 
-    // Só entra no menu ao pressionar ESQUERDA quando não existe outro elemento
-    // de conteúdo alinhado à esquerda: isto equivale à primeira coluna da linha/trilho.
+    // Fallback para telas sem um grupo de categoria: esquerda pode abrir o menu
+    // quando o FocusFinder não encontra outro controle de conteúdo naquela direção.
     if (!modal && direction === 'left') {
       const sidebarItems = focusables(document.querySelector('.sidebar'));
       const nav = document.querySelector('#nav-main');
