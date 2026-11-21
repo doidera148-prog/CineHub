@@ -430,6 +430,12 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.goto(`${base}/#/movies`);
   await page.waitForTimeout(350);
   if (!(await page.locator('body').evaluate((el) => el.classList.contains('tv-mode')))) failures.push(`[${label}] interface dedicada não foi ativada`);
+  const initialFocus = await page.evaluate(() => ({
+    insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
+    focusedSearch: document.activeElement?.id === 'q',
+  }));
+  if (!initialFocus.insideContent) failures.push(`[${label}] foco inicial da TV não foi definido dentro do conteúdo`);
+  if (initialFocus.focusedSearch) failures.push(`[${label}] foco inicial foi enviado indevidamente para a busca superior`);
   const displayMode = await page.evaluate(() => ({
     tv4k: document.body.classList.contains('tv-4k'),
     screenPixels: Math.max(screen.width || 0, screen.height || 0),
