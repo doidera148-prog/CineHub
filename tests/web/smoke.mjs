@@ -459,6 +459,13 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
       contentRight: mainRect.right - parseFloat(mainStyle.paddingRight),
       sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
+      navLabels: [...document.querySelectorAll('#nav-main .lbl')].map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const textRect = range.getBoundingClientRect();
+        const linkRect = label.closest('a').getBoundingClientRect();
+        return { text: label.textContent.trim(), clipped: textRect.left < linkRect.left - 1 || textRect.right > linkRect.right + 1 };
+      }),
       viewportWidth: innerWidth,
     };
   });
@@ -466,6 +473,9 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (layout.headingSearchOverlap) failures.push(`[${label}] título da página fica encoberto pela pesquisa`);
   if (layout.headingSearchGap < 16) failures.push(`[${label}] espaço entre pesquisa e título é insuficiente`);
   if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
+  for (const navLabel of layout.navLabels) {
+    if (navLabel.clipped) failures.push(`[${label}] rótulo do menu "${navLabel.text}" ultrapassa o item lateral e pode ser cortado`);
+  }
   if (layout.cardWidths.length < 2) failures.push(`[${label}] catálogo não renderizou cartazes suficientes para validar o layout`);
   if (layout.cardFlexBasis === 'auto') failures.push(`[${label}] cartazes do trilho perderam a largura fixa da interface de TV`);
   if (layout.cardWidths.length > 1 && Math.max(...layout.cardWidths) - Math.min(...layout.cardWidths) > 1) failures.push(`[${label}] cartazes do mesmo trilho ficaram com larguras inconsistentes`);
