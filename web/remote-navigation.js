@@ -267,7 +267,10 @@
       }
 
       const localNext = nearest(current, localItems, direction, {
-        alignedOnly: group.matches('.strip, #nav-main')
+        // Trilhos horizontais continuam na própria linha; para cima/baixo,
+        // a busca global decide pelo modelo espacial da TV.
+        alignedOnly: group.matches('#nav-main') ||
+          (group.matches('.strip') && (direction === 'left' || direction === 'right'))
       });
       if (localNext) {
         focusElement(localNext);
@@ -278,7 +281,11 @@
     // O cálculo global nunca inclui a sidebar. Assim, cima/baixo e movimentos
     // a partir de colunas internas não escapam para o menu.
     const mainItems = modal ? items : focusables(document.querySelector('#main-content')).filter((el) => !el.closest('.topbar'));
-    const next = nearest(current, mainItems, direction, { alignedOnly: true });
+    const next = nearest(current, mainItems, direction, {
+      // Mantém a navegação lateral previsível; movimentos verticais usam
+      // o cálculo espacial completo, incluindo o fallback diagonal ponderado.
+      alignedOnly: direction === 'left' || direction === 'right'
+    });
     if (next) {
       focusElement(next);
       return;
