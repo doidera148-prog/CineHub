@@ -73,37 +73,125 @@
     return Math.min(aEnd, bEnd) - Math.max(aStart, bStart) > 0;
   }
 
-  // Elementos alinhados sempre têm prioridade absoluta; diagonais são fallback.
+  // Só considera um destino que avance na direção pressionada.
+  // Isso evita que um controle grande, iniciado acima do foco mas com centro
+  // ligeiramente abaixo, seja interpretado como destino da seta para baixo.
+  function isDirectionalCandidate(source, destination, direction) {
+    switch (direction) {
+      case 'left':
+        return (source.right > destination.right || source.left >= destination.right)
+          && source.left > destination.left;
+      case 'right':
+        return (source.left < destination.left || source.right <= destination.left)
+          && source.right < destination.right;
+      case 'up':
+        return (source.bottom > destination.bottom || source.top >= destination.bottom)
+          && source.top > destination.top;
+      case 'down':
+        return (source.top < destination.top || source.bottom <= destination.top)
+          && source.bottom < destination.bottom;
+      default:
+        return false;
+    }
+  }
+
+  // A faixa de alinhamento é a projeção do controle atual no eixo perpendicular.
+  function sharesDirectionalBeam(source, destination, direction) {
+    return direction === 'left' || direction === 'right'
+      ? overlaps(source.top, source.bottom, destination.top, destination.bottom)
+      : overlaps(source.left, source.right, destination.left, destination.right);
+  }
+
+  function isBeyondInDirection(source, destination, direction) {
+    switch (direction) {
+      case 'left': return source.left >= destination.right;
+      case 'right': return source.right <= destination.left;
+      case 'up': return source.top >= destination.bottom;
+      case 'down': return source.bottom <= destination.top;
+      default: return false;
+    }
+  }
+
+  function majorAxisDistance(source, destination, direction) {
+    switch (direction) {
+      case 'left': return Math.max(0, source.left - destination.right);
+      case 'right': return Math.max(0, destination.left - source.right);
+      case 'up': return Math.max(0, source.top - destination.bottom);
+      case 'down': return Math.max(0, destination.top - source.bottom);
+      default: return Infinity;
+    }
+  }
+
+  function majorAxisDistanceToFarEdge(source, destination, direction) {
+    switch (direction) {
+      case 'left': return Math.max(1, source.left - destination.left);
+      case 'right': return Math.max(1, destination.right - source.right);
+      case 'up': return Math.max(1, source.top - destination.top);
+      case 'down': return Math.max(1, destination.bottom - source.bottom);
+      default: return Infinity;
+    }
+  }
+
+  function minorAxisDistance(source, destination, direction) {
+    return direction === 'left' || direction === 'right'
+      ? Math.abs(source.y - destination.y)
+      : Math.abs(source.x - destination.x);
+  }
+
+  // A faixa alinhada pode vencer uma diagonal quando a distância até ela
+  // é menor que a extensão da alternativa diagonal. Em empates, preserva DOM order.
+  function beamBeats(source, candidate, other, direction) {
+    if (!sharesDirectionalBeam(source, candidate, direction) ||
+        sharesDirectionalBeam(source, other, direction)) return false;
+    if (!isBeyondInDirection(source, other, direction)) return true;
+    if (direction === 'left' || direction === 'right') return true;
+    return majorAxisDistance(source, candidate, direction)
+      < majorAxisDistanceToFarEdge(source, other, direction);
+  }
+
+  function focusDistance(source, destination, direction) {
+    const major = majorAxisDistance(source, destination, direction);
+    const minor = minorAxisDistance(source, destination, direction);
+    // Ponderação 13:1 usada pelo FocusFinder do Android para favorecer avanço
+    // na direção escolhida sem ignorar completamente a distância lateral.
+    return 13 * major * major + minor * minor;
+  }
+
+  // Modelo espacial inspirado no FocusFinder do Android: filtro direcional,
+  // preferência de faixa alinhada e distância ponderada como desempate.
   function nearest(from, candidates, direction, { alignedOnly = false } = {}) {
     if (!from) return null;
-    const a = rectOf(from);
-    const horizontal = direction === 'left' || direction === 'right';
-    let bestAligned = null;
-    let bestAlignedScore = Infinity;
-    let bestDiagonal = null;
-    let bestDiagonalScore = Infinity;
+    const source = rectOf(from);
+    let best = null;
+    let bestRect = null;
+    let bestDistance = Infinity;
     for (const el of candidates) {
       if (el === from || !isVisible(el)) continue;
-      const b = rectOf(el);
-      const delta = horizontal ? b.x - a.x : b.y - a.y;
-      if ((direction === 'right' || direction === 'down') ? delta <= 3 : delta >= -3) continue;
-      const overlap = horizontal
-        ? overlaps(a.top, a.bottom, b.top, b.bottom)
-        : overlaps(a.left, a.right, b.left, b.right);
-      const primary = Math.abs(delta);
-      const cross = horizontal ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
-      const score = primary + cross * (overlap ? 1.8 : 3.2) + (overlap ? 0 : 90);
-      if (overlap) {
-        if (score < bestAlignedScore) {
-          bestAligned = el;
-          bestAlignedScore = score;
-        }
-      } else if (!alignedOnly && score < bestDiagonalScore) {
-        bestDiagonal = el;
-        bestDiagonalScore = score;
+      const destination = rectOf(el);
+      if (!isDirectionalCandidate(source, destination, direction)) continue;
+      const aligned = sharesDirectionalBeam(source, destination, direction);
+      if (alignedOnly && !aligned) continue;
+      if (!best) {
+        best = el;
+        bestRect = destination;
+        bestDistance = focusDistance(source, destination, direction);
+        continue;
+      }
+      if (beamBeats(source, destination, bestRect, direction)) {
+        best = el;
+        bestRect = destination;
+        bestDistance = focusDistance(source, destination, direction);
+        continue;
+      }
+      if (beamBeats(source, bestRect, destination, direction)) continue;
+      const distance = focusDistance(source, destination, direction);
+      if (distance < bestDistance) {
+        best = el;
+        bestRect = destination;
+        bestDistance = distance;
       }
     }
-    return bestAligned || bestDiagonal;
+    return best;
   }
 
   function activeModal() {
