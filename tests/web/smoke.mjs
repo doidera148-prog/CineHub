@@ -456,6 +456,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     return {
       navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
       cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
+      cardGap: cards[0] ? parseFloat(getComputedStyle(cards[0].parentElement).columnGap) : 0,
       // offsetWidth mede a caixa de layout, sem a escala visual aplicada ao cartão focado.
       cardWidths: cards.map((card) => card.offsetWidth),
       viewportHeight: innerHeight,
@@ -500,6 +501,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   }
   if (layout.cardWidths.length < 2) failures.push(`[${label}] catálogo não renderizou cartazes suficientes para validar o layout`);
   if (layout.cardFlexBasis === 'auto') failures.push(`[${label}] cartazes do trilho perderam a largura fixa da interface de TV`);
+  if (layout.cardGap < 19.5) failures.push(`[${label}] espaçamento entre cards ficou abaixo da referência de 20 dp para TV`);
   if (layout.cardWidths.length > 1 && Math.max(...layout.cardWidths) - Math.min(...layout.cardWidths) > 1) failures.push(`[${label}] cartazes do mesmo trilho ficaram com larguras inconsistentes`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) failures.push(`[${label}] layout TV apresenta overflow horizontal`);
   const first = page.locator('#view .strip a').first();
