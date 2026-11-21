@@ -382,9 +382,9 @@
     }
   }
 
-  // O guia de Android TV recomenda que sempre exista uma ação focada
-  // ao iniciar ou ao voltar de um estado ocioso. No WebView, aguardamos o
-  // conteúdo da rota e focamos seu primeiro controle, nunca a busca global.
+  // O guia de Android TV recomenda um controle acionável já focado ao abrir o app.
+  // No WebView, aguardamos a rota renderizar e focamos seu primeiro controle,
+  // nunca a busca global.
   function focusInitialTvControl() {
     if (!initialFocusPending || !document.body?.classList.contains('tv-mode') || activeModal()) return;
     const current = document.activeElement;
