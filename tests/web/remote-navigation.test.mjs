@@ -131,7 +131,7 @@ await page.locator('#focus-direction-current').focus();
 await press('ArrowDown');
 await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
 
-// O algoritmo deve preservar a preferência de faixa (beam) do FocusFinder:
+// O algoritmo preserva a preferência de faixa (beam) do FocusFinder:
  // o alvo alinhado vence a diagonal quando está dentro do limite geométrico do Android.
 await page.evaluate(() => {
   const group = document.createElement('div');
