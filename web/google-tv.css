@@ -336,3 +336,13 @@ body.tv-mode {
   .tv-mode:not(.tv-4k) { --gutter: clamp(32px, 3.2vw, 44px); }
 }
 
+/* A busca ocupa a faixa superior; o título começa abaixo dela, sem colisão vertical.
+   A margem cresce em TVs com escala 4K, acompanhando a altura real do campo. */
+body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
+  max-width: 100%;
+  margin-top: clamp(88px, 9vh, 118px);
+}
+body.tv-4k.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
+  max-width: 100%;
+  margin-top: clamp(104px, 9vh, 144px);
+}
