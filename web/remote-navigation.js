@@ -73,13 +73,15 @@
     return Math.min(aEnd, bEnd) - Math.max(aStart, bStart) > 0;
   }
 
-  // Escolhe primeiro elementos alinhados no eixo perpendicular; só depois aceita diagonais.
+  // Elementos alinhados sempre têm prioridade absoluta; diagonais são fallback.
   function nearest(from, candidates, direction, { alignedOnly = false } = {}) {
     if (!from) return null;
     const a = rectOf(from);
     const horizontal = direction === 'left' || direction === 'right';
-    let best = null;
-    let bestScore = Infinity;
+    let bestAligned = null;
+    let bestAlignedScore = Infinity;
+    let bestDiagonal = null;
+    let bestDiagonalScore = Infinity;
     for (const el of candidates) {
       if (el === from || !isVisible(el)) continue;
       const b = rectOf(el);
@@ -88,13 +90,20 @@
       const overlap = horizontal
         ? overlaps(a.top, a.bottom, b.top, b.bottom)
         : overlaps(a.left, a.right, b.left, b.right);
-      if (alignedOnly && !overlap) continue;
       const primary = Math.abs(delta);
       const cross = horizontal ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
       const score = primary + cross * (overlap ? 1.8 : 3.2) + (overlap ? 0 : 90);
-      if (score < bestScore) { best = el; bestScore = score; }
+      if (overlap) {
+        if (score < bestAlignedScore) {
+          bestAligned = el;
+          bestAlignedScore = score;
+        }
+      } else if (!alignedOnly && score < bestDiagonalScore) {
+        bestDiagonal = el;
+        bestDiagonalScore = score;
+      }
     }
-    return best;
+    return bestAligned || bestDiagonal;
   }
 
   function activeModal() {
