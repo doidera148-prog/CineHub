@@ -491,9 +491,9 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (layout.headingSearchGap < 16) failures.push(`[${label}] espaço entre pesquisa e título é insuficiente`);
   if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
   const expectedSafeMargin = Math.min(192, Math.max(48, layout.viewportWidth * 0.05));
-  if (layout.mainGutter + 1 < expectedSafeMargin) failures.push(`[${label}] margem segura horizontal inferior à referência de TV`);
+  if (layout.mainGutter + 1 < expectedSafeMargin) failures.push(`[${label}] margem segura horizontal insuficiente: ${layout.mainGutter.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
   if (layout.navLeft < 44) failures.push(`[${label}] navegação lateral ficou fora da área segura esquerda`);
-  if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] pesquisa superior ultrapassa a área segura da TV`);
+  if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] busca fora da área segura: topo ${layout.topbarTop.toFixed(1)}px, margem direita ${layout.topbarRightGap.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
   if (!layout.tvFont.toLowerCase().includes('roboto')) failures.push(`[${label}] interface de TV não prioriza Roboto para textos utilitários`);
   if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (16 / 9)) > 0.08)) failures.push(`[${label}] card de filme não respeita a proporção horizontal 16:9`);
   for (const navLabel of layout.navLabels) {
