@@ -430,12 +430,19 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.goto(`${base}/#/movies`);
   await page.waitForTimeout(350);
   if (!(await page.locator('body').evaluate((el) => el.classList.contains('tv-mode')))) failures.push(`[${label}] interface dedicada não foi ativada`);
-  const initialFocus = await page.evaluate(() => ({
-    insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
-    focusedSearch: document.activeElement?.id === 'q',
-  }));
+  const initialFocus = await page.evaluate(() => {
+    const rect = document.activeElement?.getBoundingClientRect();
+    return {
+      insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
+      focusedSearch: document.activeElement?.id === 'q',
+      scrollY: window.scrollY,
+      visible: Boolean(rect && rect.width > 0 && rect.height > 0 && rect.top >= 24 && rect.bottom <= innerHeight - 24),
+    };
+  });
   if (!initialFocus.insideContent) failures.push(`[${label}] foco inicial da TV não foi definido dentro do conteúdo`);
   if (initialFocus.focusedSearch) failures.push(`[${label}] foco inicial foi enviado indevidamente para a busca superior`);
+  if (initialFocus.scrollY > 1) failures.push(`[${label}] foco inicial deslocou a página verticalmente (${initialFocus.scrollY.toFixed(1)}px)`);
+  if (!initialFocus.visible) failures.push(`[${label}] foco inicial não ficou visível dentro da viewport segura`);
   const displayMode = await page.evaluate(() => ({
     tv4k: document.body.classList.contains('tv-4k'),
     screenPixels: Math.max(screen.width || 0, screen.height || 0),
@@ -456,6 +463,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     return {
       navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
       cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
+      cardGap: cards[0] ? parseFloat(getComputedStyle(cards[0].parentElement).columnGap) : 0,
       // offsetWidth mede a caixa de layout, sem a escala visual aplicada ao cartão focado.
       cardWidths: cards.map((card) => card.offsetWidth),
       viewportHeight: innerHeight,
@@ -465,7 +473,16 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       headingSearchGap: headingRect && searchRect ? headingRect.top - searchRect.bottom : Infinity,
       contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
       contentRight: mainRect.right - parseFloat(mainStyle.paddingRight),
+      mainGutter: parseFloat(mainStyle.paddingLeft),
       sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
+      navLeft: document.querySelector('#nav-main a')?.getBoundingClientRect().left ?? 0,
+      topbarTop: searchRect?.top ?? 0,
+      topbarRightGap: searchRect ? innerWidth - searchRect.right : 0,
+      posterRatios: cards.map((card) => {
+        const poster = card.querySelector('.poster')?.getBoundingClientRect();
+        return poster?.height ? poster.width / poster.height : 0;
+      }),
+      tvFont: getComputedStyle(document.body).fontFamily,
       navLabels: [...document.querySelectorAll('#nav-main .lbl')].map((label) => {
         const range = document.createRange();
         range.selectNodeContents(label);
@@ -480,17 +497,106 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (layout.headingSearchOverlap) failures.push(`[${label}] título da página fica encoberto pela pesquisa`);
   if (layout.headingSearchGap < 16) failures.push(`[${label}] espaço entre pesquisa e título é insuficiente`);
   if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
+  const expectedSafeMargin = Math.min(192, Math.max(48, layout.viewportWidth * 0.05));
+  if (layout.mainGutter + 1 < expectedSafeMargin) failures.push(`[${label}] margem segura horizontal insuficiente: ${layout.mainGutter.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
+  if (layout.navLeft < 44) failures.push(`[${label}] navegação lateral ficou fora da área segura esquerda`);
+  if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] busca fora da área segura: topo ${layout.topbarTop.toFixed(1)}px, margem direita ${layout.topbarRightGap.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
+  if (!layout.tvFont.toLowerCase().includes('roboto')) failures.push(`[${label}] interface de TV não prioriza Roboto para textos utilitários`);
+  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (16 / 9)) > 0.08)) failures.push(`[${label}] card de filme não respeita a proporção horizontal 16:9`);
   for (const navLabel of layout.navLabels) {
     if (navLabel.clipped) failures.push(`[${label}] rótulo do menu "${navLabel.text}" ultrapassa o item lateral e pode ser cortado`);
   }
   if (layout.cardWidths.length < 2) failures.push(`[${label}] catálogo não renderizou cartazes suficientes para validar o layout`);
   if (layout.cardFlexBasis === 'auto') failures.push(`[${label}] cartazes do trilho perderam a largura fixa da interface de TV`);
+  if (layout.cardGap < 19.5) failures.push(`[${label}] espaçamento entre cards ficou abaixo da referência de 20 dp para TV`);
   if (layout.cardWidths.length > 1 && Math.max(...layout.cardWidths) - Math.min(...layout.cardWidths) > 1) failures.push(`[${label}] cartazes do mesmo trilho ficaram com larguras inconsistentes`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) failures.push(`[${label}] layout TV apresenta overflow horizontal`);
   const first = page.locator('#view .strip a').first();
   await first.focus();
+  const focusScale = await first.evaluate((el) => {
+    const transform = getComputedStyle(el).transform;
+    return transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
+  });
+  if (focusScale < 1.02 || focusScale > 1.11) failures.push(`[${label}] estado de foco do cartaz não usa uma escala TV moderada`);
   await page.keyboard.press('ArrowLeft');
   if (await page.evaluate(() => document.activeElement?.closest('.strip') === document.querySelector('.strip'))) failures.push(`[${label}] controle ficou preso na borda do trilho`);
+
+  const secondaryScreens = [
+    ['#/library', '#view > h1', 'biblioteca'],
+    ['#/settings', '.settings-page', 'configurações'],
+    ['#/search?q=teste', '#sf', 'pesquisa'],
+    ['#/detail/movie/tt1', '.hero h1', 'detalhes'],
+  ];
+  for (const [route, readySelector, screenName] of secondaryScreens) {
+    await page.evaluate((nextRoute) => { location.hash = nextRoute; }, route);
+    await page.locator(readySelector).waitFor({ state: 'visible', timeout: 8000 });
+    const screenLayout = await page.evaluate(() => {
+      const visible = (el) => {
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+      };
+      const controls = [...document.querySelectorAll(
+        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]):not([type="radio"]):not([type="range"]), #view .stream, #view .ep'
+      )].filter(visible);
+      return {
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        shortControls: controls.filter((el) => el.getBoundingClientRect().height < 48).map((el) => el.id || el.className || el.tagName),
+        tvMode: document.body.classList.contains('tv-mode'),
+      };
+    });
+    if (!screenLayout.tvMode) failures.push(`[${label}] modo TV foi perdido na tela de ${screenName}`);
+    if (screenLayout.overflow) failures.push(`[${label}] tela de ${screenName} apresenta overflow horizontal`);
+    if (screenLayout.shortControls.length) failures.push(`[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(', ')}`);
+  }
+
+  const compactLayout = await page.evaluate(() => {
+    const main = document.querySelector('#main-content');
+    const billboard = document.createElement('section');
+    billboard.className = 'billboard';
+    billboard.innerHTML = `<div class="billboard-slide is-active">
+      <div class="billboard-info">
+        <h2>Um título de destaque propositalmente longo para validar duas linhas completas</h2>
+        <p class="meta-line">2026 · Filme</p>
+        <p>Uma sinopse longa usada para verificar se o destaque continua totalmente legível em uma televisão compacta. O texto precisa ocupar até três linhas sem ser cortado pelo limite inferior do painel nem ultrapassar a área segura da tela.</p>
+        <div class="actions"><a class="btn-link btn-light">Assistir</a><a class="btn-link btn-grey">Mais informações</a></div>
+      </div>
+    </div>`;
+    main.prepend(billboard);
+    billboard.style.animation = 'none';
+    const slide = billboard.querySelector('.billboard-slide');
+    const info = billboard.querySelector('.billboard-info');
+    slide.style.transition = 'none';
+    info.style.animation = 'none';
+    const slideRect = slide.getBoundingClientRect();
+    const infoRect = info.getBoundingClientRect();
+    const billboardResult = {
+      height: billboard.getBoundingClientRect().height,
+      contentTop: infoRect.top - slideRect.top,
+      contentBottom: slideRect.bottom - infoRect.bottom,
+      fits: infoRect.top >= slideRect.top - 1 && infoRect.bottom <= slideRect.bottom + 1,
+    };
+    billboard.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.innerHTML = '<form method="dialog" class="dialog-box"><p>Confirme esta ação</p><div class="dialog-actions"><button value="cancel">Cancelar</button></div></form>';
+    document.body.append(dialog);
+    dialog.showModal();
+    const dialogRect = dialog.getBoundingClientRect();
+    const formRect = dialog.querySelector('.dialog-box').getBoundingClientRect();
+    const dialogResult = {
+      width: dialogRect.width,
+      formWidth: formRect.width,
+      fits: formRect.left >= dialogRect.left - 1
+        && formRect.right <= dialogRect.right + 1
+        && dialogRect.width <= innerWidth * 0.9 + 1,
+    };
+    dialog.close();
+    dialog.remove();
+    return { billboard: billboardResult, dialog: dialogResult };
+  });
+  if (!compactLayout.billboard.fits) failures.push(`[${label}] texto do destaque ultrapassa a altura disponível na TV compacta (${compactLayout.billboard.height.toFixed(1)}px)`);
+  if (!compactLayout.dialog.fits) failures.push(`[${label}] formulário ultrapassa os limites do diálogo TV (${compactLayout.dialog.formWidth.toFixed(1)}px dentro de ${compactLayout.dialog.width.toFixed(1)}px)`);
+
   await page.close();
 }
 try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }

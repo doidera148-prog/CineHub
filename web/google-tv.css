@@ -346,3 +346,567 @@ body.tv-4k.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
   max-width: 100%;
   margin-top: clamp(104px, 9vh, 144px);
 }
+
+
+/* Google TV: acabamento para uso a distância, com controle remoto.
+   Mantém a identidade CineHub e aplica os fundamentos oficiais de TV:
+   conteúdo em primeiro plano, área segura, tipografia legível e foco nítido. */
+body.tv-mode {
+  --tv-rail: clamp(216px, 14vw, 280px);
+  --gutter: clamp(48px, 5vw, 192px);
+  --tv-card: clamp(180px, 12.6vw, 248px);
+  --tv-gap: clamp(20px, 1.6vw, 32px);
+  font-family: Roboto, "Inter", "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+
+.tv-mode .sidebar {
+  padding: 27px 12px 27px 52px;
+  gap: 18px;
+  background: #080809;
+}
+.tv-mode .logo {
+  writing-mode: horizontal-tb;
+  transform: none;
+  align-self: center;
+  font-size: clamp(1.5rem, 1.8vw, 2rem);
+  letter-spacing: .035em;
+}
+.tv-mode #nav-main { gap: 4px; }
+.tv-mode #nav-main a {
+  min-height: clamp(50px, 7.5vh, 68px);
+  padding: 6px 5px;
+  gap: 5px;
+  font-size: clamp(14px, .9vw, 16px);
+  line-height: 1.2;
+}
+.tv-mode #nav-main .ico { font-size: clamp(24px, 1.7vw, 32px); }
+.tv-mode #nav-main a.active {
+  background: rgba(229, 9, 20, .16);
+  box-shadow: inset 4px 0 #e50914;
+}
+.tv-mode #nav-main a:focus-visible {
+  transform: scale(1.025);
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  z-index: 8;
+}
+
+.tv-mode .topbar {
+  top: clamp(27px, 2.5vh, 38px);
+  right: var(--gutter);
+}
+.tv-mode .topbar input,
+.tv-mode .topbar input:focus {
+  width: clamp(260px, 22vw, 380px);
+  height: 58px;
+  min-height: 58px;
+  padding-inline: 22px;
+  font-size: 18px;
+  border-radius: 999px;
+}
+.tv-mode .topbar input:focus { width: clamp(320px, 25vw, 440px); }
+.tv-mode .topbar button {
+  min-height: 58px;
+  padding-inline: 22px;
+  font-size: 17px;
+  border-radius: 999px;
+}
+
+body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
+  margin-top: clamp(96px, 10vh, 132px);
+  margin-bottom: 28px;
+  font-size: clamp(32px, 2.8vw, 46px);
+  line-height: 1.12;
+}
+.tv-mode .billboard {
+  height: clamp(300px, 50vh, 580px);
+  min-height: 300px;
+  margin-bottom: clamp(28px, 3vh, 42px);
+  border-radius: 0 0 20px 20px;
+}
+.tv-mode .billboard-slide {
+  padding: 0 var(--gutter) clamp(28px, 3.4vw, 64px);
+  background-position: center 28%;
+}
+.tv-mode .billboard-info {
+  width: min(740px, 72%);
+  max-width: 100%;
+  gap: clamp(10px, 1.15vh, 16px);
+  padding: 0;
+}
+.tv-mode .billboard h2 {
+  max-width: 100%;
+  font-size: clamp(44px, 4.6vw, 82px);
+  line-height: 1.02;
+  letter-spacing: .01em;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tv-mode .billboard p {
+  max-width: 680px;
+  font-size: clamp(17px, 1.05vw, 21px);
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+}
+.tv-mode .billboard .meta-line { font-size: clamp(15px, .9vw, 18px); }
+.tv-mode .billboard .actions { gap: 14px; margin-top: 8px; }
+.tv-mode .billboard .btn-link {
+  min-height: 60px;
+  height: auto;
+  padding: 0 26px;
+  font-size: 18px;
+}
+.tv-mode .billboard-dots {
+  right: var(--gutter);
+  bottom: clamp(28px, 3.4vw, 64px);
+  gap: 10px;
+}
+.tv-mode .billboard-dot {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .28);
+}
+.tv-mode .billboard-dot.is-active { width: 56px; }
+.tv-mode .billboard-dot::before,
+.tv-mode .billboard-dot::after {
+  left: 12px;
+  right: 12px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.tv-mode .row { margin: 0 0 clamp(34px, 3.2vh, 48px); }
+.tv-mode .row h2 {
+  margin: 0 0 14px;
+  font-size: clamp(22px, 1.55vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -.015em;
+}
+.tv-mode .row h2 .muted.small { display: none; }
+.tv-mode .strip {
+  gap: var(--tv-gap);
+  padding: 22px 30px 34px;
+  scroll-padding-inline: 30px;
+  scroll-snap-type: x mandatory;
+}
+.tv-mode .card {
+  flex: 0 0 var(--tv-card);
+  padding: 0 4px 8px;
+  border-radius: 14px;
+  transform-origin: center 48%;
+  transition: transform 180ms ease, filter 180ms ease;
+}
+.tv-mode .card .poster {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
+  transform: none;
+  isolation: isolate;
+}
+.tv-mode .card .poster::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: 0;
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, .2), rgba(0, 0, 0, .55)), var(--tv-card-image, none);
+  background-position: center;
+  background-size: cover;
+  filter: blur(12px);
+  transform: scale(1.08);
+  opacity: .82;
+}
+.tv-mode .card .poster-img {
+  inset: 0 auto 0 50%;
+  width: auto;
+  height: 100%;
+  max-width: 48%;
+  object-fit: contain;
+  object-position: center;
+  transform: translateX(-50%);
+  z-index: 1;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .55));
+}
+.tv-mode .card:hover .poster-img { transform: translateX(-50%) scale(1.04); }
+.tv-mode .card .poster-placeholder {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+}
+.tv-mode .card .title {
+  min-height: 2.45em;
+  margin-top: 12px;
+  font-size: clamp(16px, .88vw, 20px);
+  font-weight: 650;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+}
+.tv-mode .card .small { font-size: clamp(14px, .72vw, 16px); line-height: 1.3; }
+.tv-mode .card:hover .poster,
+.tv-mode .card:focus-visible .poster { transform: none; }
+.tv-mode .card:focus,
+.tv-mode .card:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgba(229, 9, 20, .58), 0 16px 34px rgba(0, 0, 0, .45);
+  transform: scale(1.05);
+  z-index: 8;
+}
+.tv-mode .card:active {
+  filter: brightness(.9);
+  transform: scale(.98);
+}
+
+.tv-mode :where(button, .btn-link, input, select, textarea, summary) { scroll-margin: 28px; }
+.tv-mode button:not(.billboard-dot):not(.row-arrow),
+.tv-mode .btn-link,
+.tv-mode input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.tv-mode select {
+  min-height: 56px;
+  font-size: 17px;
+}
+.tv-mode :where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 7px rgba(229, 9, 20, .48);
+}
+.tv-mode button:active:not(.billboard-dot):not(.row-arrow),
+.tv-mode .btn-link:active {
+  filter: brightness(.92);
+  transform: scale(.98);
+}
+.tv-mode .row-arrow { min-height: 0; }
+
+.tv-mode #sf,
+.tv-mode #anime-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  max-width: 920px;
+  margin: 0 0 24px;
+}
+.tv-mode #sf input,
+.tv-mode #anime-search-form input {
+  flex: 1 1 420px;
+  min-height: 60px;
+  padding: 0 22px;
+  font-size: 18px;
+}
+.tv-mode #sf button,
+.tv-mode #anime-search-form button {
+  min-height: 60px;
+  padding-inline: 26px;
+}
+.tv-mode #search-status,
+.tv-mode #anime-search-status {
+  margin: 0 0 20px;
+  font-size: 15px;
+}
+
+.tv-mode .dataactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 22px;
+}
+.tv-mode .dataactions button,
+.tv-mode .grid .favcell > button {
+  min-height: 56px;
+  padding: 12px 20px;
+  font-size: 16px;
+}
+.tv-mode .prefrow {
+  min-height: 62px;
+  gap: 22px;
+  font-size: 17px;
+}
+.tv-mode .prefrow select,
+.tv-mode .settings-section .prefrow select {
+  min-width: min(280px, 48%);
+  min-height: 58px;
+  padding: 10px 16px;
+  font-size: 17px;
+}
+.tv-mode .settings-page {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+.tv-mode .settings-heading { margin: 0 0 24px; }
+.tv-mode .settings-heading h1 { font-size: clamp(34px, 2.8vw, 48px); }
+.tv-mode .settings-section {
+  margin-bottom: 18px;
+  padding: clamp(20px, 1.7vw, 32px);
+  border-radius: 18px;
+}
+.tv-mode .settings-section h2 {
+  margin-bottom: 14px;
+  font-size: clamp(21px, 1.25vw, 26px);
+}
+.tv-mode .settings-section .prefrow {
+  min-height: 68px;
+  font-size: 17px;
+}
+.tv-mode .setting-toggle {
+  min-height: 72px;
+  gap: 24px;
+  font-size: 17px;
+}
+.tv-mode .setting-toggle small {
+  max-width: 760px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.tv-mode .setting-toggle input { width: 28px; height: 28px; min-height: 28px; }
+.tv-mode .torrent-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+.tv-mode .torrent-stat-grid > div { min-height: 88px; padding: 16px; }
+.tv-mode .torrent-stat-grid span { font-size: 15px; }
+.tv-mode .torrent-stat-grid strong { font-size: 20px; }
+
+.tv-mode .addon,
+.tv-mode .community-addon {
+  padding: 22px;
+  border-radius: 16px;
+}
+.tv-mode .addon > div,
+.tv-mode .community-addon > p { font-size: 16px; line-height: 1.5; }
+.tv-mode .community-grid {
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.tv-mode .hero {
+  min-height: clamp(380px, 58vh, 660px);
+  background-size: cover;
+  background-position: center 24%;
+  padding-bottom: clamp(32px, 3vw, 58px);
+}
+.tv-mode .hero-info {
+  max-width: min(820px, 74%);
+  padding-bottom: 0;
+}
+.tv-mode .hero h1 {
+  font-size: clamp(46px, 4.2vw, 78px);
+  line-height: 1.03;
+  text-wrap: balance;
+}
+.tv-mode .hero p {
+  max-width: 760px;
+  font-size: clamp(17px, 1vw, 20px);
+  line-height: 1.55;
+}
+.tv-mode .hero p:not(.muted) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.tv-mode .actions button#fav {
+  min-height: 60px;
+  padding-inline: 24px;
+  font-size: 17px;
+}
+.tv-mode .seasons { gap: 12px; margin: 24px 0; }
+.tv-mode .seasons button { min-height: 56px; padding: 12px 22px; font-size: 17px; }
+.tv-mode .episodes { gap: 14px; }
+.tv-mode .ep-row { min-height: 70px; gap: 10px; }
+.tv-mode .ep { min-height: 70px; padding: 14px 18px; font-size: 17px; }
+.tv-mode .ep-row .watch { min-width: 64px; }
+.tv-mode #streams { border-radius: 18px; padding: 20px; }
+.tv-mode #streams h3 { font-size: 22px; }
+.tv-mode .stream { min-height: 76px; padding: 16px 18px; font-size: 17px; }
+.tv-mode .stream strong { font-size: 18px; }
+.tv-mode .stream span { font-size: 16px; }
+
+.tv-mode .dialog-box {
+  width: min(680px, 90vw);
+  min-width: min(420px, 90vw);
+  padding: 32px;
+}
+.tv-mode .dialog-box p { font-size: 19px; line-height: 1.5; }
+.tv-mode .dialog-actions { gap: 14px; }
+.tv-mode .dialog-actions button { min-height: 58px; padding-inline: 24px; }
+
+@media (max-width: 1100px) {
+  body.tv-mode {
+    --gutter: clamp(48px, 5vw, 56px);
+    --tv-card: clamp(168px, 19vw, 196px);
+    --tv-gap: clamp(20px, 2vw, 24px);
+  }
+  .tv-mode .sidebar { padding: 16px 8px 16px 48px; }
+  .tv-mode .logo { font-size: 1.35rem; }
+  .tv-mode #nav-main a { min-height: clamp(48px, 8vh, 60px); font-size: 14px; }
+  .tv-mode #nav-main .ico { font-size: 22px; }
+  .tv-mode .billboard-info { width: min(720px, 78%); }
+  .tv-mode .hero-info { max-width: 90%; }
+  .tv-mode #view.detail-with-panel { display: block; }
+  .tv-mode #view.detail-with-panel > .hero {
+    margin: 0 calc(-1 * var(--gutter)) 24px;
+  }
+  .tv-mode #view.detail-with-panel > #body { margin: 0; padding: 0; }
+}
+
+@media (max-height: 800px) {
+  .tv-mode .sidebar { padding-top: 12px; padding-bottom: 12px; gap: 10px; }
+  .tv-mode .logo { font-size: 1.25rem; }
+  .tv-mode #nav-main { gap: 2px; }
+  .tv-mode #nav-main a {
+    min-height: clamp(46px, 7vh, 54px);
+    padding-block: 4px;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .tv-mode #nav-main .ico { font-size: 20px; }
+  .tv-mode .billboard {
+    height: clamp(280px, 48vh, 420px);
+    min-height: 280px;
+  }
+  .tv-mode .billboard-slide { padding-bottom: 28px; }
+}
+
+.tv-4k.tv-mode {
+  --gutter: clamp(48px, 5vw, 192px);
+  --tv-card: clamp(248px, 8.2vw, 340px);
+  --tv-gap: clamp(26px, 1.8vw, 56px);
+}
+.tv-4k.tv-mode .billboard {
+  height: clamp(320px, 52vh, 720px);
+  min-height: 320px;
+}
+.tv-4k.tv-mode .billboard h2 { font-size: clamp(56px, 3.6vw, 112px); }
+.tv-4k.tv-mode .billboard p { font-size: clamp(19px, .78vw, 28px); }
+.tv-4k.tv-mode .row h2 { font-size: clamp(26px, 1.05vw, 40px); }
+.tv-4k.tv-mode .card .title { font-size: clamp(18px, .62vw, 24px); }
+.tv-4k.tv-mode .card .small { font-size: clamp(15px, .48vw, 18px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-mode .billboard,
+  .tv-mode .billboard-info,
+  .tv-mode .card,
+  .tv-mode .card .poster,
+  .tv-mode #nav-main a {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Mantém os mesmos limites seguros quando as regras específicas de 4K entram em vigor. */
+.tv-4k.tv-mode { --tv-rail: clamp(216px, 14vw, 280px); }
+.tv-4k.tv-mode .sidebar { padding: 27px 12px 27px 52px; gap: 18px; }
+@media (max-height: 800px) {
+  .tv-4k.tv-mode .sidebar { padding: 12px 8px 12px 48px; gap: 10px; }
+}
+
+/* As regras antigas de 4K definiam uma altura fixa de pôster; a variante TV usa 16:9. */
+.tv-4k.tv-mode .card .poster { height: auto; aspect-ratio: 16 / 9; }
+
+/* A classe 4K tinha regras de menu mais específicas; mantém a escala legível no modo compacto. */
+.tv-4k.tv-mode #nav-main a { font-size: clamp(13px, 2.1vh, 15px); }
+.tv-4k.tv-mode .card .title { font-size: clamp(16px, .62vw, 20px); }
+.tv-4k.tv-mode .card .small { font-size: clamp(14px, .48vw, 16px); }
+
+/* Reforça o safe area sobre os tokens antigos de viewport compacto e 4K. */
+body.tv-mode:not(.tv-4k) { --gutter: clamp(48px, 5vw, 192px); }
+@media (max-width: 1100px) {
+  body.tv-mode:not(.tv-4k) { --gutter: clamp(48px, 5vw, 56px); }
+}
+.tv-4k.tv-mode { --gutter: clamp(48px, 5vw, 192px); }
+.tv-4k.tv-mode .topbar { right: var(--gutter); }
+
+/* Em TVs 4K, mantém a pesquisa fixa na área segura durante a rolagem.
+   O título recebe espaço extra para não passar sob a busca quando o foco inicial rola a página. */
+.tv-4k.tv-mode .topbar {
+  position: fixed;
+  top: clamp(48px, 5vh, 64px);
+  right: var(--gutter);
+}
+
+/* Alvos de configuração confortáveis para o foco por controle remoto. */
+.tv-mode .setting-toggle input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.tv-mode .setting-toggle input[type="checkbox"]::before {
+  content: "";
+  width: 18px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 0 4px 4px;
+  transform: rotate(-45deg) scale(0);
+}
+.tv-mode .setting-toggle input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tv-mode .setting-toggle input[type="checkbox"]:checked::before {
+  transform: rotate(-45deg) scale(1);
+}
+
+/* O contêiner nativo também precisa crescer; aumentar somente o formulário interno
+   faria o conteúdo ultrapassar o limite padrão de 440px do elemento dialog. */
+body.tv-mode dialog {
+  width: min(680px, 90vw);
+  max-width: min(680px, 90vw);
+}
+.tv-mode dialog .dialog-box {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Em TVs compactas, reserva altura real para título, metadados, sinopse e ações.
+   A regra explícita 4K tem a mesma finalidade para a viewport lógica reduzida. */
+@media (max-height: 800px) {
+  .tv-mode .billboard,
+  .tv-4k.tv-mode .billboard {
+    height: clamp(360px, 58vh, 460px);
+    min-height: 360px;
+  }
+  .tv-mode .billboard-slide { padding-bottom: 24px; }
+  .tv-mode .billboard-info { gap: 8px; }
+  .tv-mode .billboard h2,
+  .tv-4k.tv-mode .billboard h2 {
+    font-size: clamp(36px, 5vw, 48px);
+    line-height: 1.02;
+  }
+  .tv-mode .billboard p,
+  .tv-4k.tv-mode .billboard p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .tv-mode .billboard .meta-line,
+  .tv-4k.tv-mode .billboard .meta-line { font-size: 14px; }
+  .tv-mode .billboard .actions,
+  .tv-4k.tv-mode .billboard .actions {
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .tv-mode .billboard .btn-link,
+  .tv-4k.tv-mode .billboard .btn-link {
+    min-height: 52px;
+    padding-inline: 20px;
+    font-size: 16px;
+  }
+}
