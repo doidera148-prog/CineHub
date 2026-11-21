@@ -1177,8 +1177,10 @@ view.addEventListener('error', (event) => {
 }, true);
 
 function cardHtml(m) {
-  // Cartaz como <img> com carregamento preguiçoso (só baixa o que aparece na tela).
+  // O card de TV usa o cenário do título quando disponível e mantém o pôster como arte principal.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
+  const backdrop = isWebUrl(m.background) ? m.background : isWebUrl(m.poster) ? m.poster : '';
+  const backdropStyle = backdrop ? `style="--tv-card-image: ${cssUrl(backdrop)}"` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
   const p = progressFor(m.id);
   const pct = progressPercent(p);
@@ -1186,7 +1188,7 @@ function cardHtml(m) {
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
   return `
     <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}" aria-label="${esc(label)}">
-      <div class="poster">${art || esc(m.name)}${bar}${seen}</div>
+      <div class="poster" ${backdropStyle}>${art || esc(m.name)}${bar}${seen}</div>
       <div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.releaseInfo || '')}</div>
     </a>`;
