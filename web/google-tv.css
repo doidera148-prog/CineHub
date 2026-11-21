@@ -1,6 +1,6 @@
 /* Interface dedicada para Google TV: navegação em coluna e conteúdo em trilhos. */
 body.tv-mode {
-  --tv-rail: 112px;
+  --tv-rail: clamp(144px, 8vw, 184px);
   --tv-card: clamp(176px, 13vw, 232px);
   --tv-gap: clamp(22px, 2.2vw, 38px);
   --gutter: clamp(34px, 4vw, 76px);
@@ -63,7 +63,7 @@ body.tv-mode {
   font-size: 29px;
   line-height: 1;
 }
-.tv-mode #nav-main .lbl { display: block; }
+.tv-mode #nav-main .lbl { display: block; max-width: 100%; overflow-wrap: anywhere; }
 .tv-mode #nav-main a::after { display: none; }
 .tv-mode #nav-main a.active {
   color: #fff;
@@ -192,7 +192,7 @@ body.tv-mode {
 .tv-mode .dialog-box { padding: 28px; min-width: 420px; }
 .tv-mode .dialog-actions { gap: 14px; }
 @media (max-width: 1100px) {
-  body.tv-mode { --tv-rail: 94px; --tv-card: 168px; --tv-gap: 22px; --gutter: 28px; }
+  body.tv-mode { --tv-rail: clamp(136px, 14vw, 152px); --tv-card: 168px; --tv-gap: 22px; --gutter: 28px; }
   .tv-mode .sidebar { padding-inline: 8px; }
   .tv-mode #nav-main a { min-height: 68px; }
 }
