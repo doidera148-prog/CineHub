@@ -456,7 +456,8 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     return {
       navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
       cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
-      cardWidths: cards.map((card) => card.getBoundingClientRect().width),
+      // offsetWidth mede a caixa de layout, sem a escala visual aplicada ao cartão focado.
+      cardWidths: cards.map((card) => card.offsetWidth),
       viewportHeight: innerHeight,
       headingSearchOverlap: Boolean(headingRect && searchRect
         && headingRect.left < searchRect.right && headingRect.right > searchRect.left
