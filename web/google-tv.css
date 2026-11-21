@@ -355,7 +355,7 @@ body.tv-mode {
   --tv-rail: clamp(216px, 14vw, 280px);
   --gutter: clamp(48px, 5vw, 192px);
   --tv-card: clamp(180px, 12.6vw, 248px);
-  --tv-gap: clamp(18px, 1.45vw, 30px);
+  --tv-gap: clamp(20px, 1.6vw, 32px);
   font-family: Roboto, "Inter", "Segoe UI", sans-serif;
   line-height: 1.45;
 }
@@ -377,7 +377,7 @@ body.tv-mode {
   min-height: clamp(50px, 7.5vh, 68px);
   padding: 6px 5px;
   gap: 5px;
-  font-size: clamp(12px, .9vw, 16px);
+  font-size: clamp(14px, .9vw, 16px);
   line-height: 1.2;
 }
 .tv-mode #nav-main .ico { font-size: clamp(24px, 1.7vw, 32px); }
@@ -543,12 +543,12 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
 .tv-mode .card .title {
   min-height: 2.45em;
   margin-top: 12px;
-  font-size: clamp(15px, .88vw, 18px);
+  font-size: clamp(16px, .88vw, 20px);
   font-weight: 650;
   line-height: 1.25;
   -webkit-line-clamp: 2;
 }
-.tv-mode .card .small { font-size: clamp(13px, .72vw, 15px); line-height: 1.3; }
+.tv-mode .card .small { font-size: clamp(14px, .72vw, 16px); line-height: 1.3; }
 .tv-mode .card:hover .poster,
 .tv-mode .card:focus-visible .poster { transform: none; }
 .tv-mode .card:focus,
@@ -737,11 +737,11 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
   body.tv-mode {
     --gutter: clamp(48px, 5vw, 56px);
     --tv-card: clamp(168px, 19vw, 196px);
-    --tv-gap: clamp(16px, 1.8vw, 22px);
+    --tv-gap: clamp(20px, 2vw, 24px);
   }
   .tv-mode .sidebar { padding: 16px 8px 16px 48px; }
   .tv-mode .logo { font-size: 1.35rem; }
-  .tv-mode #nav-main a { min-height: clamp(48px, 8vh, 60px); font-size: 12px; }
+  .tv-mode #nav-main a { min-height: clamp(48px, 8vh, 60px); font-size: 14px; }
   .tv-mode #nav-main .ico { font-size: 22px; }
   .tv-mode .billboard-info { width: min(720px, 78%); }
   .tv-mode .hero-info { max-width: 90%; }
@@ -760,7 +760,7 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
     min-height: clamp(46px, 7vh, 54px);
     padding-block: 4px;
     gap: 2px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .tv-mode #nav-main .ico { font-size: 20px; }
   .tv-mode .billboard {
@@ -805,3 +805,8 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
 
 /* As regras antigas de 4K definiam uma altura fixa de pôster; a variante TV usa 16:9. */
 .tv-4k.tv-mode .card .poster { height: auto; aspect-ratio: 16 / 9; }
+
+/* A classe 4K tinha regras de menu mais específicas; mantém a escala legível no modo compacto. */
+.tv-4k.tv-mode #nav-main a { font-size: clamp(13px, 2.1vh, 15px); }
+.tv-4k.tv-mode .card .title { font-size: clamp(16px, .62vw, 20px); }
+.tv-4k.tv-mode .card .small { font-size: clamp(14px, .48vw, 16px); }
