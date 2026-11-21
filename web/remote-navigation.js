@@ -50,15 +50,18 @@
     return [...root.querySelectorAll(FOCUSABLE)].filter(isVisible);
   }
 
-  function focusElement(el) {
+  function focusElement(el, { scroll = true } = {}) {
     if (!isVisible(el)) return false;
     try { el.focus({ preventScroll: true }); } catch { el.focus(); }
     if (document.activeElement !== el) return false;
-    el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
-    if (el.closest('.sidebar')) {
-      // O menu pode ter seu próprio scroll em layouts compactos.
+    if (scroll) {
       el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
-    } else if (!el.closest('dialog[open]') && !el.closest('#player')) {
+      if (el.closest('.sidebar')) {
+        // O menu pode ter seu próprio scroll em layouts compactos.
+        el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+      }
+    }
+    if (!el.closest('.sidebar') && !el.closest('dialog[open]') && !el.closest('#player')) {
       lastMainFocus = el;
     }
     return true;
@@ -392,8 +395,23 @@
       initialFocusPending = false;
       return;
     }
-    const first = focusables(document.querySelector('#view'))[0];
-    if (first && focusElement(first)) initialFocusPending = false;
+    const controls = focusables(document.querySelector('#view'));
+    const safeTop = Math.max(24, Math.round(innerHeight * 0.05));
+    const safeBottom = innerHeight - safeTop;
+    const fitsViewport = (el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= safeTop && rect.bottom <= safeBottom &&
+        rect.left >= 0 && rect.right <= innerWidth;
+    };
+    const intersectsViewport = (el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.bottom > safeTop && rect.top < safeBottom &&
+        rect.right > 0 && rect.left < innerWidth;
+    };
+    // O foco inicial deve ficar em um controle já visível, sem rolar a página
+    // para baixo da busca fixa. A rolagem normal continua nas ações do usuário.
+    const first = controls.find(fitsViewport) || controls.find(intersectsViewport);
+    if (first && focusElement(first, { scroll: false })) initialFocusPending = false;
   }
 
   document.addEventListener('DOMContentLoaded', () => {
