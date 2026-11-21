@@ -823,14 +823,13 @@ body.tv-mode:not(.tv-4k) { --gutter: clamp(48px, 5vw, 192px); }
 .tv-4k.tv-mode { --gutter: clamp(48px, 5vw, 192px); }
 .tv-4k.tv-mode .topbar { right: var(--gutter); }
 
-/* Em TVs 4K, a pesquisa participa do fluxo do layout.
-   Isso reserva sua altura real antes do conteúdo e evita sobreposição em viewports lógicos. */
+/* Em TVs 4K, mantém a pesquisa fixa na área segura durante a rolagem.
+   O título recebe espaço extra para não passar sob a busca quando o foco inicial rola a página. */
 .tv-4k.tv-mode .topbar {
-  position: static;
-  width: max-content;
-  max-width: 100%;
-  margin: calc(clamp(48px, 5vh, 64px) - 28px) 0 24px auto;
+  position: fixed;
+  top: clamp(48px, 5vh, 64px);
+  right: var(--gutter);
 }
 body.tv-4k.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
-  margin-top: 0;
+  margin-top: calc(clamp(104px, 9vh, 144px) + 32px);
 }
