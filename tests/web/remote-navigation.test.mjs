@@ -103,7 +103,7 @@ await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para
 // somente porque seu centro geométrico está alguns pixels mais abaixo.
 await page.evaluate(() => {
   const group = document.createElement('div');
-  group.className = 'episodes';
+  group.className = 'focus-direction-layout';
   group.id = 'focus-direction-group';
   group.style.cssText = 'position:relative;width:760px;height:420px;margin-top:24px';
   const make = (id, left, top, height, label) => {
