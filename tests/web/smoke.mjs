@@ -440,14 +440,30 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   const layout = await page.evaluate(() => {
     const navLast = document.querySelector('#nav-main a:last-child');
     const cards = [...document.querySelectorAll('#view .strip .card')].slice(0, 6);
+    const heading = document.querySelector('#view > h1');
+    const search = document.querySelector('.topbar');
+    const headingRect = heading?.getBoundingClientRect();
+    const searchRect = search?.getBoundingClientRect();
+    const main = document.querySelector('#main-content');
+    const mainRect = main.getBoundingClientRect();
+    const mainStyle = getComputedStyle(main);
     return {
       navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
       cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
       cardWidths: cards.map((card) => card.getBoundingClientRect().width),
       viewportHeight: innerHeight,
+      headingSearchOverlap: Boolean(headingRect && searchRect
+        && headingRect.left < searchRect.right && headingRect.right > searchRect.left
+        && headingRect.top < searchRect.bottom && headingRect.bottom > searchRect.top),
+      contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
+      contentRight: mainRect.right - parseFloat(mainStyle.paddingRight),
+      sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
+      viewportWidth: innerWidth,
     };
   });
   if (layout.navBottom > layout.viewportHeight - 8) failures.push(`[${label}] menu lateral ultrapassa a tela`);
+  if (layout.headingSearchOverlap) failures.push(`[${label}] título da página fica encoberto pela pesquisa`);
+  if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
   if (layout.cardWidths.length < 2) failures.push(`[${label}] catálogo não renderizou cartazes suficientes para validar o layout`);
   if (layout.cardFlexBasis === 'auto') failures.push(`[${label}] cartazes do trilho perderam a largura fixa da interface de TV`);
   if (layout.cardWidths.length > 1 && Math.max(...layout.cardWidths) - Math.min(...layout.cardWidths) > 1) failures.push(`[${label}] cartazes do mesmo trilho ficaram com larguras inconsistentes`);
