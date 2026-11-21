@@ -765,3 +765,10 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
     transition: none !important;
   }
 }
+
+/* Mantém os mesmos limites seguros quando as regras específicas de 4K entram em vigor. */
+.tv-4k.tv-mode { --tv-rail: clamp(216px, 14vw, 280px); }
+.tv-4k.tv-mode .sidebar { padding: 27px 12px 27px 52px; gap: 18px; }
+@media (max-height: 800px) {
+  .tv-4k.tv-mode .sidebar { padding: 12px 8px 12px 48px; gap: 10px; }
+}
