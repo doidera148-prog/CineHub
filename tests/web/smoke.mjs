@@ -494,7 +494,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (layout.navLeft < 44) failures.push(`[${label}] navegação lateral ficou fora da área segura esquerda`);
   if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] pesquisa superior ultrapassa a área segura da TV`);
   if (!layout.tvFont.toLowerCase().includes('roboto')) failures.push(`[${label}] interface de TV não prioriza Roboto para textos utilitários`);
-  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (2 / 3)) > 0.05)) failures.push(`[${label}] cartaz de filme não respeita a proporção vertical 2:3`);
+  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (16 / 9)) > 0.08)) failures.push(`[${label}] card de filme não respeita a proporção horizontal 16:9`);
   for (const navLabel of layout.navLabels) {
     if (navLabel.clipped) failures.push(`[${label}] rótulo do menu "${navLabel.text}" ultrapassa o item lateral e pode ser cortado`);
   }
