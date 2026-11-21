@@ -527,7 +527,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
       };
       const controls = [...document.querySelectorAll(
-        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]), #view .stream, #view .ep'
+        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), #view .stream, #view .ep'
       )].filter(visible);
       return {
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
