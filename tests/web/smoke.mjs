@@ -430,12 +430,19 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.goto(`${base}/#/movies`);
   await page.waitForTimeout(350);
   if (!(await page.locator('body').evaluate((el) => el.classList.contains('tv-mode')))) failures.push(`[${label}] interface dedicada não foi ativada`);
-  const initialFocus = await page.evaluate(() => ({
-    insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
-    focusedSearch: document.activeElement?.id === 'q',
-  }));
+  const initialFocus = await page.evaluate(() => {
+    const rect = document.activeElement?.getBoundingClientRect();
+    return {
+      insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
+      focusedSearch: document.activeElement?.id === 'q',
+      scrollY: window.scrollY,
+      visible: Boolean(rect && rect.width > 0 && rect.height > 0 && rect.top >= 24 && rect.bottom <= innerHeight - 24),
+    };
+  });
   if (!initialFocus.insideContent) failures.push(`[${label}] foco inicial da TV não foi definido dentro do conteúdo`);
   if (initialFocus.focusedSearch) failures.push(`[${label}] foco inicial foi enviado indevidamente para a busca superior`);
+  if (initialFocus.scrollY > 1) failures.push(`[${label}] foco inicial deslocou a página verticalmente (${initialFocus.scrollY.toFixed(1)}px)`);
+  if (!initialFocus.visible) failures.push(`[${label}] foco inicial não ficou visível dentro da viewport segura`);
   const displayMode = await page.evaluate(() => ({
     tv4k: document.body.classList.contains('tv-4k'),
     screenPixels: Math.max(screen.width || 0, screen.height || 0),
