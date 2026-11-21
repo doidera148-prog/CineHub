@@ -822,3 +822,10 @@ body.tv-mode:not(.tv-4k) { --gutter: clamp(48px, 5vw, 192px); }
 }
 .tv-4k.tv-mode { --gutter: clamp(48px, 5vw, 192px); }
 .tv-4k.tv-mode .topbar { right: var(--gutter); }
+
+/* Em TVs 4K com viewport lógico reduzido, ancora a pesquisa na janela e não no fluxo do conteúdo. */
+.tv-4k.tv-mode .topbar {
+  position: fixed;
+  top: clamp(48px, 5vh, 64px);
+  right: var(--gutter);
+}
