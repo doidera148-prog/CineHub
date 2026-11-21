@@ -505,10 +505,40 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
 .tv-mode .card .poster {
   width: 100%;
   height: auto;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 16 / 9;
   border-radius: 12px;
   box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
   transform: none;
+  isolation: isolate;
+}
+.tv-mode .card .poster::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: 0;
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, .2), rgba(0, 0, 0, .55)), var(--tv-card-image, none);
+  background-position: center;
+  background-size: cover;
+  filter: blur(12px);
+  transform: scale(1.08);
+  opacity: .82;
+}
+.tv-mode .card .poster-img {
+  inset: 0 auto 0 50%;
+  width: auto;
+  height: 100%;
+  max-width: 48%;
+  object-fit: contain;
+  object-position: center;
+  transform: translateX(-50%);
+  z-index: 1;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .55));
+}
+.tv-mode .card:hover .poster-img { transform: translateX(-50%) scale(1.04); }
+.tv-mode .card .poster-placeholder {
+  position: relative;
+  z-index: 1;
+  color: #fff;
 }
 .tv-mode .card .title {
   min-height: 2.45em;
@@ -772,3 +802,6 @@ body.tv-mode:not(.search-active):not(.animes-active) #view > h1 {
 @media (max-height: 800px) {
   .tv-4k.tv-mode .sidebar { padding: 12px 8px 12px 48px; gap: 10px; }
 }
+
+/* As regras antigas de 4K definiam uma altura fixa de pôster; a variante TV usa 16:9. */
+.tv-4k.tv-mode .card .poster { height: auto; aspect-ratio: 16 / 9; }
