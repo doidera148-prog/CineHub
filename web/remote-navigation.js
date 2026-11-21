@@ -12,7 +12,7 @@
     DpadUp: 'up', DpadDown: 'down', DpadLeft: 'left', DpadRight: 'right'
   };
   const KEYCODE_DIRECTIONS = { 19: 'up', 20: 'down', 21: 'left', 22: 'right' };
-  const GROUPS = '.strip, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list';
+  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list';
   const TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'file', 'range', 'submit', 'reset', 'color']);
   let remoteMode = false;
   let lastMainFocus = null;
@@ -65,64 +65,153 @@
 
   function rectOf(el) {
     const r = el.getBoundingClientRect();
-    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    // FocusFinder trabalha com Rects inteiros; arredonda os limites CSS para px.
+    return {
+      left: Math.round(r.left), top: Math.round(r.top),
+      right: Math.round(r.right), bottom: Math.round(r.bottom)
+    };
   }
 
-  // Distância entre as bordas dos elementos, somente se o candidato estiver
-  // realmente na direção pedida. Não usa o centro: controles altos não podem
-  // ser tratados como "abaixo" quando começam acima do foco atual.
-  function directionalDistance(source, destination, direction) {
-    let major;
-    let minor;
+  // Candidato direcional conforme o FocusFinder do Android Open Source Project.
+  function isCandidate(source, destination, direction) {
     switch (direction) {
-      case 'down':
-        if (destination.top < source.bottom - 1) return null;
-        major = Math.max(0, destination.top - source.bottom);
-        minor = destination.right < source.left
-          ? source.left - destination.right
-          : destination.left > source.right ? destination.left - source.right : 0;
-        break;
+      case 'left':
+        return (source.right > destination.right || source.left >= destination.right)
+          && source.left > destination.left;
+      case 'right':
+        return (source.left < destination.left || source.right <= destination.left)
+          && source.right < destination.right;
       case 'up':
-        if (destination.bottom > source.top + 1) return null;
-        major = Math.max(0, source.top - destination.bottom);
-        minor = destination.right < source.left
-          ? source.left - destination.right
-          : destination.left > source.right ? destination.left - source.right : 0;
+        return (source.bottom > destination.bottom || source.top >= destination.bottom)
+          && source.top > destination.top;
+      case 'down':
+        return (source.top < destination.top || source.bottom <= destination.top)
+          && source.bottom < destination.bottom;
+      default:
+        return false;
+    }
+  }
+
+  function beamsOverlap(direction, source, destination) {
+    if (direction === 'left' || direction === 'right') {
+      return destination.bottom > source.top && destination.top < source.bottom;
+    }
+    return destination.right > source.left && destination.left < source.right;
+  }
+
+  function isToDirectionOf(direction, source, destination) {
+    switch (direction) {
+      case 'left': return source.left >= destination.right;
+      case 'right': return source.right <= destination.left;
+      case 'up': return source.top >= destination.bottom;
+      case 'down': return source.bottom <= destination.top;
+      default: return false;
+    }
+  }
+
+  function majorAxisDistance(direction, source, destination) {
+    switch (direction) {
+      case 'left': return Math.max(0, source.left - destination.right);
+      case 'right': return Math.max(0, destination.left - source.right);
+      case 'up': return Math.max(0, source.top - destination.bottom);
+      case 'down': return Math.max(0, destination.top - source.bottom);
+      default: return 0;
+    }
+  }
+
+  function majorAxisDistanceToFarEdge(direction, source, destination) {
+    switch (direction) {
+      case 'left': return Math.max(1, source.left - destination.left);
+      case 'right': return Math.max(1, destination.right - source.right);
+      case 'up': return Math.max(1, source.top - destination.top);
+      case 'down': return Math.max(1, destination.bottom - source.bottom);
+      default: return 1;
+    }
+  }
+
+  function minorAxisDistance(direction, source, destination) {
+    if (direction === 'left' || direction === 'right') {
+      return Math.abs(
+        (source.top + Math.floor((source.bottom - source.top) / 2))
+        - (destination.top + Math.floor((destination.bottom - destination.top) / 2))
+      );
+    }
+    return Math.abs(
+      (source.left + Math.floor((source.right - source.left) / 2))
+      - (destination.left + Math.floor((destination.right - destination.left) / 2))
+    );
+  }
+
+  // Este peso 13:1 é o desempate documentado no FocusFinder do AOSP.
+  // A faixa alinhada (beam) é avaliada antes da distância ponderada.
+  function weightedDistance(direction, source, destination) {
+    const major = majorAxisDistance(direction, source, destination);
+    const minor = minorAxisDistance(direction, source, destination);
+    return 13 * major * major + minor * minor;
+  }
+
+  function beamBeats(direction, source, candidate, other) {
+    const candidateInBeam = beamsOverlap(direction, source, candidate);
+    const otherInBeam = beamsOverlap(direction, source, other);
+    if (otherInBeam || !candidateInBeam) return false;
+
+    if (!isToDirectionOf(direction, source, other)) return true;
+    if (direction === 'left' || direction === 'right') return true;
+
+    return majorAxisDistance(direction, source, candidate)
+      < majorAxisDistanceToFarEdge(direction, source, other);
+  }
+
+  function isBetterCandidate(direction, source, candidate, currentBest) {
+    if (!isCandidate(source, candidate, direction)) return false;
+    if (!isCandidate(source, currentBest, direction)) return true;
+    if (beamBeats(direction, source, candidate, currentBest)) return true;
+    if (beamBeats(direction, source, currentBest, candidate)) return false;
+    return weightedDistance(direction, source, candidate)
+      < weightedDistance(direction, source, currentBest);
+  }
+
+  // Inicializa o melhor retângulo fora do campo de candidatos, como no
+  // FocusFinder. Assim, nenhum destino é escolhido por ordem do DOM ou por wrap.
+  function initialBestRect(source, direction) {
+    const rect = { ...source };
+    const width = source.right - source.left;
+    const height = source.bottom - source.top;
+    switch (direction) {
+      case 'left':
+        rect.left += width + 1;
+        rect.right += width + 1;
         break;
       case 'right':
-        if (destination.left < source.right - 1) return null;
-        major = Math.max(0, destination.left - source.right);
-        minor = destination.bottom < source.top
-          ? source.top - destination.bottom
-          : destination.top > source.bottom ? destination.top - source.bottom : 0;
+        rect.left -= width + 1;
+        rect.right -= width + 1;
         break;
-      case 'left':
-        if (destination.right > source.left + 1) return null;
-        major = Math.max(0, source.left - destination.right);
-        minor = destination.bottom < source.top
-          ? source.top - destination.bottom
-          : destination.top > source.bottom ? destination.top - source.bottom : 0;
+      case 'up':
+        rect.top += height + 1;
+        rect.bottom += height + 1;
         break;
-      default:
-        return null;
+      case 'down':
+        rect.top -= height + 1;
+        rect.bottom -= height + 1;
+        break;
     }
-    return { major, minor, distance: major * major + minor * minor };
+    return rect;
   }
 
-  // Seleciona o elemento geometricamente mais próximo no sentido solicitado.
-  // Em casos de empate, mantém a ordem do DOM para ter resultado determinístico.
-  function nearest(from, candidates, direction, { alignedOnly = false } = {}) {
+  // Adaptação do FocusFinder do Android para os retângulos dos elementos DOM.
+  // Sem candidato na direção pedida, o foco permanece onde está (sem wrap).
+  function nearest(from, candidates, direction) {
     if (!from) return null;
     const source = rectOf(from);
+    let bestRect = initialBestRect(source, direction);
     let best = null;
-    let bestDistance = Infinity;
+
     for (const el of candidates) {
       if (el === from || !isVisible(el)) continue;
-      const distance = directionalDistance(source, rectOf(el), direction);
-      if (!distance || (alignedOnly && distance.minor > 0)) continue;
-      if (distance.distance < bestDistance) {
+      const destination = rectOf(el);
+      if (isBetterCandidate(direction, source, destination, bestRect)) {
         best = el;
-        bestDistance = distance.distance;
+        bestRect = destination;
       }
     }
     return best;
@@ -193,34 +282,66 @@
     const group = current.closest(GROUPS);
     if (group && region.contains(group)) {
       const localItems = focusables(group);
+
+      // Uma categoria é um grupo: esquerda/direita percorrem seus cartazes;
+      // cima/baixo atravessam categorias vizinhas, como recomenda o guia de TV.
+      if (group.matches('.row')) {
+        const localNext = nearest(current, localItems, direction);
+        if (localNext) {
+          focusElement(localNext);
+          return;
+        }
+
+        if (direction === 'up' || direction === 'down') {
+          const rows = [...document.querySelectorAll('#view .row')].filter((row) => row !== group);
+          const rowItems = rows.flatMap((row) => focusables(row));
+
+          // O destaque principal fica antes das categorias e continua acessível
+          // ao subir a partir da primeira categoria; ações fora do grupo não
+          // interceptam o movimento para baixo no último trilho.
+          if (direction === 'up') {
+            const heroItems = focusables(document.querySelector('#view'))
+              .filter((el) => el.closest('.billboard, .hero') && !el.closest('.row'));
+            rowItems.push(...heroItems);
+          }
+
+          const nextRowItem = nearest(current, rowItems, direction);
+          if (nextRowItem) focusElement(nextRowItem);
+          return;
+        }
+
+        // Ao chegar à primeira coluna, a seta esquerda entra na navegação.
+        if (direction === 'left') {
+          const sidebarItems = focusables(document.querySelector('.sidebar'));
+          const nav = document.querySelector('#nav-main');
+          const active = nav?.querySelector('[aria-current="page"], .active');
+          const target = active && sidebarItems.includes(active) ? active : sidebarItems[0];
+          if (target) focusElement(target);
+        }
+        return;
+      }
+
       if (group.matches('.tp-list') && (direction === 'up' || direction === 'down')) {
         const index = localItems.indexOf(current);
         const nextIndex = index + (direction === 'down' ? 1 : -1);
-        if (localItems[nextIndex]) focusElement(localItems[nextIndex]);
-        return;
-      }
-
-      const localNext = nearest(current, localItems, direction, {
-        // Trilhos horizontais continuam na própria linha; para cima/baixo,
-        // a busca global decide pelo modelo espacial da TV.
-        alignedOnly: group.matches('#nav-main') ||
-          (group.matches('.strip') && (direction === 'left' || direction === 'right'))
-      });
-      if (localNext) {
-        focusElement(localNext);
-        return;
+        if (localItems[nextIndex]) {
+          focusElement(localItems[nextIndex]);
+          return;
+        }
+        // No limite, permite sair do grupo para o controle vizinho.
+      } else {
+        const localNext = nearest(current, localItems, direction);
+        if (localNext) {
+          focusElement(localNext);
+          return;
+        }
       }
     }
 
-    // O cálculo global nunca inclui a sidebar. Assim, cima/baixo e movimentos
-    // a partir de colunas internas não escapam para o menu.
+    // A busca global considera todos os controles visíveis do conteúdo, excluindo
+    // a busca fixa. O FocusFinder não faz wrap: sem candidato, mantém o foco atual.
     const mainItems = modal ? items : focusables(document.querySelector('#main-content')).filter((el) => !el.closest('.topbar'));
-    const next = nearest(current, mainItems, direction, {
-      // Fora dos grupos explícitos, só muda de linha/coluna quando há
-      // sobreposição no eixo perpendicular. Evita saltos diagonais inesperados
-      // para controles distantes, como ações abaixo do último cartaz.
-      alignedOnly: true
-    });
+    const next = nearest(current, mainItems, direction);
     if (next) {
       focusElement(next);
       return;
