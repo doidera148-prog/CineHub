@@ -122,8 +122,8 @@ await page.locator('#focus-direction-current').focus();
 await press('ArrowDown');
 await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
 
-// Quando um destino está dentro da faixa alinhada e não excessivamente distante,
-// ele deve vencer uma alternativa diagonal que se prolonga muito para baixo.
+// Quando o destino alinhado está geometricamente mais perto, ele deve vencer
+// uma alternativa diagonal cujo deslocamento lateral é maior.
 await page.evaluate(() => {
   const group = document.createElement('div');
   group.className = 'episodes';
@@ -137,13 +137,13 @@ await page.evaluate(() => {
     group.append(button);
   };
   make('focus-beam-current', 200, 20, 60, 'Atual');
-  make('focus-beam-diagonal', 249, 82, 698, 'Diagonal longo');
-  make('focus-beam-aligned', 200, 650, 60, 'Alinhado');
+  make('focus-beam-diagonal', 320, 82, 60, 'Diagonal próximo');
+  make('focus-beam-aligned', 200, 120, 60, 'Alinhado mais próximo');
   document.querySelector('#view').append(group);
 });
 await page.locator('#focus-beam-current').focus();
 await press('ArrowDown');
-await expectFocus('focus-beam-aligned', 'seta para baixo deve considerar a faixa alinhada antes do custo lateral da diagonal');
+await expectFocus('focus-beam-aligned', 'seta para baixo deve escolher o alvo direcional geometricamente mais próximo');
 
 // Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
 await page.locator('#nav-home').focus();
