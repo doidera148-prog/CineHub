@@ -465,7 +465,16 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       headingSearchGap: headingRect && searchRect ? headingRect.top - searchRect.bottom : Infinity,
       contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
       contentRight: mainRect.right - parseFloat(mainStyle.paddingRight),
+      mainGutter: parseFloat(mainStyle.paddingLeft),
       sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
+      navLeft: document.querySelector('#nav-main a')?.getBoundingClientRect().left ?? 0,
+      topbarTop: searchRect?.top ?? 0,
+      topbarRightGap: searchRect ? innerWidth - searchRect.right : 0,
+      posterRatios: cards.map((card) => {
+        const poster = card.querySelector('.poster')?.getBoundingClientRect();
+        return poster?.height ? poster.width / poster.height : 0;
+      }),
+      tvFont: getComputedStyle(document.body).fontFamily,
       navLabels: [...document.querySelectorAll('#nav-main .lbl')].map((label) => {
         const range = document.createRange();
         range.selectNodeContents(label);
@@ -480,6 +489,12 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (layout.headingSearchOverlap) failures.push(`[${label}] título da página fica encoberto pela pesquisa`);
   if (layout.headingSearchGap < 16) failures.push(`[${label}] espaço entre pesquisa e título é insuficiente`);
   if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
+  const expectedSafeMargin = Math.min(192, Math.max(48, layout.viewportWidth * 0.05));
+  if (layout.mainGutter + 1 < expectedSafeMargin) failures.push(`[${label}] margem segura horizontal inferior à referência de TV`);
+  if (layout.navLeft < 44) failures.push(`[${label}] navegação lateral ficou fora da área segura esquerda`);
+  if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] pesquisa superior ultrapassa a área segura da TV`);
+  if (!layout.tvFont.toLowerCase().includes('roboto')) failures.push(`[${label}] interface de TV não prioriza Roboto para textos utilitários`);
+  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (2 / 3)) > 0.05)) failures.push(`[${label}] cartaz de filme não respeita a proporção vertical 2:3`);
   for (const navLabel of layout.navLabels) {
     if (navLabel.clipped) failures.push(`[${label}] rótulo do menu "${navLabel.text}" ultrapassa o item lateral e pode ser cortado`);
   }
@@ -489,8 +504,41 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) failures.push(`[${label}] layout TV apresenta overflow horizontal`);
   const first = page.locator('#view .strip a').first();
   await first.focus();
+  const focusScale = await first.evaluate((el) => {
+    const transform = getComputedStyle(el).transform;
+    return transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
+  });
+  if (focusScale < 1.02 || focusScale > 1.11) failures.push(`[${label}] estado de foco do cartaz não usa uma escala TV moderada`);
   await page.keyboard.press('ArrowLeft');
   if (await page.evaluate(() => document.activeElement?.closest('.strip') === document.querySelector('.strip'))) failures.push(`[${label}] controle ficou preso na borda do trilho`);
+
+  const secondaryScreens = [
+    ['#/library', '#view > h1', 'biblioteca'],
+    ['#/settings', '.settings-page', 'configurações'],
+    ['#/search?q=teste', '#sf', 'pesquisa'],
+    ['#/detail/movie/tt1', '.hero h1', 'detalhes'],
+  ];
+  for (const [route, readySelector, screenName] of secondaryScreens) {
+    await page.evaluate((nextRoute) => { location.hash = nextRoute; }, route);
+    await page.locator(readySelector).waitFor({ state: 'visible', timeout: 8000 });
+    const screenLayout = await page.evaluate(() => {
+      const visible = (el) => {
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+      };
+      const controls = [...document.querySelectorAll(
+        '#view button, #view select, #view input:not([type="file"]):not([type="hidden"]), #view .stream, #view .ep'
+      )].filter(visible);
+      return {
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        shortControls: controls.filter((el) => el.getBoundingClientRect().height < 48).map((el) => el.id || el.className || el.tagName),
+        tvMode: document.body.classList.contains('tv-mode'),
+      };
+    });
+    if (!screenLayout.tvMode) failures.push(`[${label}] modo TV foi perdido na tela de ${screenName}`);
+    if (screenLayout.overflow) failures.push(`[${label}] tela de ${screenName} apresenta overflow horizontal`);
+    if (screenLayout.shortControls.length) failures.push(`[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(', ')}`);
+  }
   await page.close();
 }
 try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
