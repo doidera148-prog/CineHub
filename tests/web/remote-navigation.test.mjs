@@ -43,12 +43,16 @@ await page.setContent(`<!doctype html><html><head><style>
   <main id="main-content">
     <header class="topbar"><input id="search" value="ABCD" aria-label="Busca"></header>
     <section id="view">
-      <div class="strip" id="row-one">
-        <a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a><a id="card-3" href="#three">Cartaz 3</a>
-      </div>
-      <div class="strip" id="row-two">
-        <a id="card-4" href="#four">Cartaz 4</a><a id="card-5" href="#five">Cartaz 5</a><a id="card-6" href="#six">Cartaz 6</a>
-      </div>
+      <section class="row" id="category-one">
+        <div class="strip" id="row-one">
+          <a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a><a id="card-3" href="#three">Cartaz 3</a>
+        </div>
+      </section>
+      <section class="row" id="category-two">
+        <div class="strip" id="row-two">
+          <a id="card-4" href="#four">Cartaz 4</a><a id="card-5" href="#five">Cartaz 5</a><a id="card-6" href="#six">Cartaz 6</a>
+        </div>
+      </section>
       <button id="action">Ação</button>
     </section>
   </main>
@@ -82,6 +86,11 @@ await page.locator('#card-1').focus();
 await press('ArrowLeft');
 await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
 
+// Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
+await page.locator('#card-3').focus();
+await press('ArrowRight');
+await expectFocus('card-3', 'fim do trilho deve manter o foco, sem saltar para outra categoria');
+
 // Cima/baixo navegam entre linhas sem desviar para o menu lateral.
 await page.locator('#card-1').focus();
 await press('ArrowDown');
@@ -97,6 +106,53 @@ await expectFocus('card-3', 'limite superior não pode saltar diagonalmente para
 await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
+
+// A busca direcional usa os limites dos retângulos, não apenas seus centros.
+// Um controle que começa acima do foco não pode vencer a seta para baixo
+// somente porque seu centro geométrico está alguns pixels mais abaixo.
+await page.evaluate(() => {
+  const group = document.createElement('div');
+  group.className = 'focus-direction-layout';
+  group.id = 'focus-direction-group';
+  group.style.cssText = 'position:relative;width:760px;height:420px;margin-top:24px';
+  const make = (id, left, top, height, label) => {
+    const button = document.createElement('button');
+    button.id = id;
+    button.textContent = label;
+    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:90px;height:${height}px`;
+    group.append(button);
+  };
+  make('focus-direction-current', 200, 200, 60, 'Atual');
+  make('focus-direction-overlap-above', 200, 180, 120, 'Começa acima');
+  make('focus-direction-valid-below', 200, 280, 60, 'Realmente abaixo');
+  document.querySelector('#view').append(group);
+});
+await page.locator('#focus-direction-current').focus();
+await press('ArrowDown');
+await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
+
+// O algoritmo preserva a preferência de faixa (beam) do FocusFinder:
+ // o alvo alinhado vence a diagonal quando está dentro do limite geométrico do Android.
+await page.evaluate(() => {
+  const group = document.createElement('div');
+  group.className = 'episodes';
+  group.id = 'focus-beam-group';
+  group.style.cssText = 'position:relative;width:500px;height:820px;margin-top:24px';
+  const make = (id, left, top, height, label) => {
+    const button = document.createElement('button');
+    button.id = id;
+    button.textContent = label;
+    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:48px;height:${height}px`;
+    group.append(button);
+  };
+  make('focus-beam-current', 200, 20, 60, 'Atual');
+  make('focus-beam-diagonal', 320, 82, 60, 'Diagonal próximo');
+  make('focus-beam-aligned', 200, 120, 60, 'Alinhado mais próximo');
+  document.querySelector('#view').append(group);
+});
+await page.locator('#focus-beam-current').focus();
+await press('ArrowDown');
+await expectFocus('focus-beam-aligned', 'seta para baixo deve escolher o alvo direcional geometricamente mais próximo');
 
 // Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
 await page.locator('#nav-home').focus();

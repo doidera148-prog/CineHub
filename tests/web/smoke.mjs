@@ -430,6 +430,12 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.goto(`${base}/#/movies`);
   await page.waitForTimeout(350);
   if (!(await page.locator('body').evaluate((el) => el.classList.contains('tv-mode')))) failures.push(`[${label}] interface dedicada não foi ativada`);
+  const initialFocus = await page.evaluate(() => ({
+    insideContent: Boolean(document.querySelector('#view')?.contains(document.activeElement)),
+    focusedSearch: document.activeElement?.id === 'q',
+  }));
+  if (!initialFocus.insideContent) failures.push(`[${label}] foco inicial da TV não foi definido dentro do conteúdo`);
+  if (initialFocus.focusedSearch) failures.push(`[${label}] foco inicial foi enviado indevidamente para a busca superior`);
   const displayMode = await page.evaluate(() => ({
     tv4k: document.body.classList.contains('tv-4k'),
     screenPixels: Math.max(screen.width || 0, screen.height || 0),
@@ -450,7 +456,8 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     return {
       navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
       cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
-      cardWidths: cards.map((card) => card.getBoundingClientRect().width),
+      // offsetWidth mede a caixa de layout, sem a escala visual aplicada ao cartão focado.
+      cardWidths: cards.map((card) => card.offsetWidth),
       viewportHeight: innerHeight,
       headingSearchOverlap: Boolean(headingRect && searchRect
         && headingRect.left < searchRect.right && headingRect.right > searchRect.left
