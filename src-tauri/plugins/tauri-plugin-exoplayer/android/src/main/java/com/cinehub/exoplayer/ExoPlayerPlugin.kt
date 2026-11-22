@@ -209,9 +209,10 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript("(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0") { handled ->
                     if (NativeBackNavigationPolicy.isHandledByWebView(handled)) return@evaluateJavascript
+                    // Wry's fallback would call WebView.goBack() whenever canGoBack() is true.
+                    // The page has already decided there is no in-app destination: finish instead.
                     isEnabled = false
-                    dispatcher.onBackPressed()
-                    isEnabled = true
+                    act.finish()
                 }
             }
         }
