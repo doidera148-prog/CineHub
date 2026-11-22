@@ -496,6 +496,8 @@ jobs:
           BT="$ANDROID_HOME/build-tools/34.0.0"
           mkdir -p audit
           reference_signers=""
+          # SHA-256 do certificado permanente das releases de produção build-756/build-808.
+          expected_release_signer='64049468f768f564664245ccbcd570ea9da3aca14b27da34d45c631f5a1e2fb6'
 
           for abi in arm arm64 x86 x86_64; do
             apk="signed/app-$abi-release.apk"
@@ -537,6 +539,10 @@ jobs:
               | sort)
             if [ -z "$signer_digests" ]; then
               echo "::error::Não foi possível extrair o SHA-256 do certificado de assinatura de $abi."
+              exit 1
+            fi
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$signer_digests" != "$expected_release_signer" ]; then
+              echo "::error::O APK $abi não foi assinado com o certificado permanente de produção do CineHub."
               exit 1
             fi
             if [ -z "$reference_signers" ]; then
