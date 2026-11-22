@@ -532,8 +532,8 @@
     // Backspace com conteúdo é edição do texto, não navegação para trás.
     if (event.key === 'Backspace' && isTextEntry(target) && target.value) return;
     if (performBackNavigation()) {
+      // Preserve field-level Escape handlers (for example, clearing a search query).
       event.preventDefault();
-      event.stopImmediatePropagation();
     }
   }, true);
 
