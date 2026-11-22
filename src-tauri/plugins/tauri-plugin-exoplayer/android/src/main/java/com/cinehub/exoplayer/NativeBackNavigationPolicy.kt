@@ -8,4 +8,7 @@ package com.cinehub.exoplayer
  */
 internal object NativeBackNavigationPolicy {
     fun isHandledByWebView(result: String?): Boolean = result == "1"
+
+    /** A false/unknown WebView result must finish the Activity, not fall through to Wry history. */
+    fun shouldFinishActivity(result: String?): Boolean = !isHandledByWebView(result)
 }
