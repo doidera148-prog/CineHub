@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.io.File
 import org.junit.Test
 
 class AndroidUpdatePolicyTest {
@@ -50,5 +51,43 @@ class AndroidUpdatePolicyTest {
         assertTrue(AndroidUpdatePolicy.isUpdateAvailable(2_000_779L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_780L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_781L, 2_000_780L))
+    }
+
+    @Test
+    fun deletesStagedApkAfterInstallerSessionIsCommitted() {
+        val apk = File.createTempFile("cinehub-staged-", ".apk")
+        var cleanupWarningCalled = false
+
+        val result = withStagedApk(
+            apk,
+            { stagedApk ->
+                assertTrue(stagedApk.exists())
+                "committed"
+            },
+            { cleanupWarningCalled = true }
+        )
+
+        assertEquals("committed", result)
+        assertFalse(apk.exists())
+        assertFalse(cleanupWarningCalled)
+    }
+
+    @Test
+    fun deletesStagedApkWhenInstallerCommitFails() {
+        val apk = File.createTempFile("cinehub-staged-", ".apk")
+        var failure: IllegalStateException? = null
+
+        try {
+            withStagedApk(
+                apk,
+                { throw IllegalStateException("commit failed") },
+                { }
+            )
+        } catch (error: IllegalStateException) {
+            failure = error
+        }
+
+        assertEquals("commit failed", failure?.message)
+        assertFalse(apk.exists())
     }
 }
