@@ -532,7 +532,7 @@ jobs:
             done
 
             certificate_report=$("$BT/apksigner" verify --verbose --print-certs "$apk")
-            signer_digests=$(printf '%s\\n' "$certificate_report" \
+            signer_digests=$(printf '%s\n' "$certificate_report" \
               | awk -F': ' '/Signer #[0-9]+ certificate SHA-256 digest:/ { print tolower($2) }' \
               | sort)
             if [ -z "$signer_digests" ]; then
@@ -551,10 +551,10 @@ jobs:
               echo "ABI: $abi"
               echo "File: $apk"
               echo "Package metadata:"
-              printf '%s\\n' "$package_line"
+              printf '%s\n' "$package_line"
               echo
               echo "Signer verification:"
-              printf '%s\\n' "$certificate_report"
+              printf '%s\n' "$certificate_report"
               echo
               echo "Merged manifest permissions:"
               cat "$permissions_file"
@@ -562,7 +562,7 @@ jobs:
           done
 
           echo "Todos os APKs têm identidade, versionCode, assinatura consistente e permissões verificadas."
-          printf 'Certificados SHA-256 dos signatários:\\n%s\\n' "$reference_signers"
+          printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
