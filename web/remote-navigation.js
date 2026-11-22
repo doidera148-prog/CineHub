@@ -483,7 +483,7 @@
   document.addEventListener('keydown', (event) => {
     const target = document.activeElement;
     if (!isTextEntry(target) || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (['Enter', 'Search', 'Go', 'Done'].includes(event.key) || event.keyCode === 66) {
+    if (['Enter', 'Search', 'Go', 'Done', 'DPAD_CENTER'].includes(event.key) || event.keyCode === 66 || event.keyCode === 23) {
       event.preventDefault();
       event.stopPropagation();
       if (target.form) target.form.requestSubmit();
