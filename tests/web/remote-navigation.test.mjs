@@ -466,7 +466,8 @@ for (const viewport of tvViewports) {
     #nav-main { display: flex; flex-direction: column; gap: 12px; }
     #main-content { position: absolute; left: 200px; top: 0; width: calc(100vw - 220px); min-height: 100vh; }
     #view { padding-top: 24px; }
-    .strip { display: flex; gap: 16px; width: max-content; height: 96px; margin-bottom: 72px; }
+    .row { margin-bottom: 72px; }
+    .strip { display: flex; gap: 16px; width: max-content; height: 96px; }
     .strip a, #nav-main a { display: inline-flex; align-items: center; justify-content: center; width: 120px; height: 72px; }
   </style></head><body>
     <aside class="sidebar"><nav id="nav-main">
@@ -474,8 +475,8 @@ for (const viewport of tvViewports) {
       <a id="nav-movies" href="#movies">Filmes</a>
     </nav></aside>
     <main id="main-content"><section id="view">
-      <div class="strip"><a id="card-1" href="#one">Filme 1</a><a id="card-2" href="#two">Filme 2</a><a id="card-3" href="#three">Filme 3</a></div>
-      <div class="strip"><a id="card-4" href="#four">Filme 4</a><a id="card-5" href="#five">Filme 5</a><a id="card-6" href="#six">Filme 6</a></div>
+      <section class="row"><div class="strip"><a class="card" id="card-1" href="#one">Filme 1</a><a class="card" id="card-2" href="#two">Filme 2</a><a class="card" id="card-3" href="#three">Filme 3</a></div></section>
+      <section class="row"><div class="strip"><a class="card" id="card-4" href="#four">Filme 4</a><a class="card" id="card-5" href="#five">Filme 5</a><a class="card" id="card-6" href="#six">Filme 6</a></div></section>
     </section></main>
     <div id="toast" class="hidden"></div>
   </body></html>`);
