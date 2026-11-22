@@ -285,12 +285,18 @@ try {
     input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
   });
   const composingEscape = await animeSearchInput.evaluate((input) => {
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true, isComposing: true, keyCode: 229
+    });
     input.dispatchEvent(event);
-    return { value: input.value, defaultPrevented: event.defaultPrevented };
+    return {
+      value: input.value,
+      defaultPrevented: event.defaultPrevented,
+      focused: document.activeElement === input,
+    };
   });
-  assert.deepEqual(composingEscape, { value: '日本語', defaultPrevented: false },
-    'Escape deve permanecer disponível para cancelar a composição IME sem limpar a consulta');
+  assert.deepEqual(composingEscape, { value: '日本語', defaultPrevented: false, focused: true },
+    'Escape deve permanecer disponível para cancelar a composição IME sem limpar a consulta nem tirar o foco');
   assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
   await animeSearchInput.evaluate((input) => {
     input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本語' }));
@@ -404,6 +410,11 @@ try {
   });
   assert.equal(await homeResumeAnimeCard.getAttribute('href'), '#/detail/series/anime-resume-1/anime',
     'a fileira global de retomada deve preservar a categoria anime');
+  assert.equal(
+    await homeResumeAnimeCard.locator('.progress span').getAttribute('style'),
+    'width: 16.7%',
+    'o cartão deve mostrar o progresso do episódio atualizado mais recentemente'
+  );
   await homeResumeAnimeCard.click();
   await page.waitForSelector('#fav');
   await page.locator('#fav').click();

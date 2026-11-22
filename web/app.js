@@ -1280,7 +1280,9 @@ function heroStyle(bg) {
 function progressFor(id) {
   const all = store.get('progress', {});
   if (all[id]) return all[id];
-  return Object.values(all).find((p) => p && p.seriesId === id) || null;
+  return Object.values(all)
+    .filter((progress) => progress && progress.seriesId === id)
+    .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0))[0] || null;
 }
 
 // Cartaz remoto indisponível: substitui a imagem quebrada pelo título, sem deixar ícone de erro.
