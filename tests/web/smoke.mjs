@@ -451,33 +451,35 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   const shouldUse4k = displayMode.screenPixels * displayMode.devicePixelRatio >= 3000;
   if (displayMode.tv4k !== shouldUse4k) failures.push(`[${label}] classe de layout 4K incompatível com a resolução detectada`);
   const layout = await page.evaluate(() => {
-    const navLast = document.querySelector('#nav-main a:last-child');
     const cards = [...document.querySelectorAll('#view .strip .card')].slice(0, 6);
     const heading = document.querySelector('#view > h1');
-    const search = document.querySelector('.topbar');
-    const headingRect = heading?.getBoundingClientRect();
-    const searchRect = search?.getBoundingClientRect();
+    const sidebar = document.querySelector('.sidebar');
+    const sidebarRect = sidebar.getBoundingClientRect();
+    const sidebarStyle = getComputedStyle(sidebar);
+    const nav = document.querySelector('#nav-main');
+    const navStyle = getComputedStyle(nav);
+    const topbar = document.querySelector('.topbar');
     const main = document.querySelector('#main-content');
     const mainRect = main.getBoundingClientRect();
     const mainStyle = getComputedStyle(main);
+    const headingRect = heading?.getBoundingClientRect();
     return {
-      navBottom: navLast?.getBoundingClientRect().bottom ?? 0,
-      cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
-      cardGap: cards[0] ? parseFloat(getComputedStyle(cards[0].parentElement).columnGap) : 0,
-      // offsetWidth mede a caixa de layout, sem a escala visual aplicada ao cartão focado.
-      cardWidths: cards.map((card) => card.offsetWidth),
-      viewportHeight: innerHeight,
-      headingSearchOverlap: Boolean(headingRect && searchRect
-        && headingRect.left < searchRect.right && headingRect.right > searchRect.left
-        && headingRect.top < searchRect.bottom && headingRect.bottom > searchRect.top),
-      headingSearchGap: headingRect && searchRect ? headingRect.top - searchRect.bottom : Infinity,
+      headerBottom: sidebarRect.bottom,
+      headerHeight: sidebarRect.height,
+      headerSafeLeft: parseFloat(sidebarStyle.paddingLeft),
+      headerSafeRight: parseFloat(sidebarStyle.paddingRight),
+      navDirection: navStyle.flexDirection,
+      navHeight: nav.getBoundingClientRect().height,
+      topbarHidden: getComputedStyle(topbar).display === 'none',
+      headingTop: headingRect?.top ?? Infinity,
+      mainPaddingTop: parseFloat(mainStyle.paddingTop),
       contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
       contentRight: mainRect.right - parseFloat(mainStyle.paddingRight),
       mainGutter: parseFloat(mainStyle.paddingLeft),
-      sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
-      navLeft: document.querySelector('#nav-main a')?.getBoundingClientRect().left ?? 0,
-      topbarTop: searchRect?.top ?? 0,
-      topbarRightGap: searchRect ? innerWidth - searchRect.right : 0,
+      cardFlexBasis: cards[0] ? getComputedStyle(cards[0]).flexBasis : null,
+      cardGap: cards[0] ? parseFloat(getComputedStyle(cards[0].parentElement).columnGap) : 0,
+      // offsetWidth mede a caixa sem efeitos visuais de foco.
+      cardWidths: cards.map((card) => card.offsetWidth),
       posterRatios: cards.map((card) => {
         const poster = card.querySelector('.poster')?.getBoundingClientRect();
         return poster?.height ? poster.width / poster.height : 0;
@@ -493,18 +495,19 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       viewportWidth: innerWidth,
     };
   });
-  if (layout.navBottom > layout.viewportHeight - 8) failures.push(`[${label}] menu lateral ultrapassa a tela`);
-  if (layout.headingSearchOverlap) failures.push(`[${label}] título da página fica encoberto pela pesquisa`);
-  if (layout.headingSearchGap < 16) failures.push(`[${label}] espaço entre pesquisa e título é insuficiente`);
-  if (layout.contentLeft <= layout.sidebarRight || layout.contentRight > layout.viewportWidth + 1) failures.push(`[${label}] conteúdo invade a área do menu ou ultrapassa a margem da tela`);
+  if (layout.headerBottom > layout.headerHeight + 1) failures.push(`[${label}] barra superior excede a altura definida`);
+  if (layout.navDirection !== 'row') failures.push(`[${label}] destinos principais não estão organizados em uma TabRow horizontal`);
+  if (layout.navHeight < 48) failures.push(`[${label}] barra de navegação tem altura abaixo de 48px`);
+  if (!layout.topbarHidden) failures.push(`[${label}] busca global duplicada continua visível na interface de TV`);
+  if (layout.headingTop < layout.headerBottom + 16) failures.push(`[${label}] conteúdo começa sob a barra superior`);
   const expectedSafeMargin = Math.min(192, Math.max(48, layout.viewportWidth * 0.05));
   if (layout.mainGutter + 1 < expectedSafeMargin) failures.push(`[${label}] margem segura horizontal insuficiente: ${layout.mainGutter.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
-  if (layout.navLeft < 44) failures.push(`[${label}] navegação lateral ficou fora da área segura esquerda`);
-  if (layout.topbarTop < 24 || layout.topbarRightGap + 1 < expectedSafeMargin) failures.push(`[${label}] busca fora da área segura: topo ${layout.topbarTop.toFixed(1)}px, margem direita ${layout.topbarRightGap.toFixed(1)}px; esperado ${expectedSafeMargin.toFixed(1)}px`);
+  if (layout.headerSafeLeft + 1 < expectedSafeMargin || layout.headerSafeRight + 1 < expectedSafeMargin) failures.push(`[${label}] navegação superior invade a área de segurança horizontal`);
+  if (layout.contentLeft < expectedSafeMargin - 1 || layout.contentRight > layout.viewportWidth - expectedSafeMargin + 1) failures.push(`[${label}] conteúdo fora da área segura horizontal`);
   if (!layout.tvFont.toLowerCase().includes('roboto')) failures.push(`[${label}] interface de TV não prioriza Roboto para textos utilitários`);
-  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (16 / 9)) > 0.08)) failures.push(`[${label}] card de filme não respeita a proporção horizontal 16:9`);
+  if (layout.posterRatios.some((ratio) => ratio && Math.abs(ratio - (10.5 / 16)) > 0.06)) failures.push(`[${label}] pôster do catálogo não respeita a proporção vertical do JetStream`);
   for (const navLabel of layout.navLabels) {
-    if (navLabel.clipped) failures.push(`[${label}] rótulo do menu "${navLabel.text}" ultrapassa o item lateral e pode ser cortado`);
+    if (navLabel.clipped) failures.push(`[${label}] rótulo da navegação "${navLabel.text}" ultrapassa o próprio destino`);
   }
   if (layout.cardWidths.length < 2) failures.push(`[${label}] catálogo não renderizou cartazes suficientes para validar o layout`);
   if (layout.cardFlexBasis === 'auto') failures.push(`[${label}] cartazes do trilho perderam a largura fixa da interface de TV`);
@@ -513,13 +516,16 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) failures.push(`[${label}] layout TV apresenta overflow horizontal`);
   const first = page.locator('#view .strip a').first();
   await first.focus();
-  const focusScale = await first.evaluate((el) => {
-    const transform = getComputedStyle(el).transform;
-    return transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
-  });
-  if (focusScale < 1.02 || focusScale > 1.11) failures.push(`[${label}] estado de foco do cartaz não usa uma escala TV moderada`);
+  const focusStyle = await first.evaluate((el) => ({
+    transform: getComputedStyle(el).transform,
+    outlineWidth: getComputedStyle(el).outlineWidth,
+  }));
+  if (focusStyle.transform !== 'none') failures.push(`[${label}] cartão focado está sendo ampliado em vez de usar o contorno padrão de TV`);
+  if (focusStyle.outlineWidth !== '3px') failures.push(`[${label}] cartão focado não apresenta contorno de 3px`);
   await page.keyboard.press('ArrowLeft');
-  if (await page.evaluate(() => document.activeElement?.closest('.strip') === document.querySelector('.strip'))) failures.push(`[${label}] controle ficou preso na borda do trilho`);
+  if (await page.evaluate(() => document.activeElement !== document.querySelector('#view .strip a'))) failures.push(`[${label}] início do trilho deve manter foco sem wrap`);
+  await page.keyboard.press('ArrowUp');
+  if (!await page.evaluate(() => document.querySelector('#nav-main').contains(document.activeElement))) failures.push(`[${label}] UP no primeiro trilho não retornou à TabRow`);
 
   const secondaryScreens = [
     ['#/library', '#view > h1', 'biblioteca'],
