@@ -2775,14 +2775,12 @@ async function settingsPage() {
       ${IS_ANDROID ? `
       <section class="settings-section" id="android-update-section">
         <h2>Atualizações</h2>
-        <p class="muted small">Verifique a versão publicada do CineHub. O APK será validado antes de abrir o instalador oficial do Android.</p>
+        <p class="muted small">Verifique a versão publicada do CineHub. O APK será validado antes de ser aberto no instalador oficial do Android.</p>
         <p id="android-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualização para consultar a versão mais recente.</p>
         <div class="dataactions">
           <button id="android-update-check" class="chip" type="button">Verificar atualização</button>
-          <button id="android-update-permission" class="chip" type="button" hidden>Permitir instalação</button>
           <button id="android-update-install" class="chip" type="button" hidden disabled>Baixar e instalar</button>
         </div>
-        <p id="android-update-permission-help" class="muted small" hidden>Ative a permissão para instalar apps desta fonte nas configurações do Android. Depois volte ao CineHub e verifique novamente.</p>
         <div id="android-update-notes" class="muted small" hidden></div>
       </section>` : ''}
       <section class="settings-section">
@@ -2802,9 +2800,7 @@ async function settingsPage() {
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
     const checkButton = $('#android-update-check');
-    const permissionButton = $('#android-update-permission');
     const installButton = $('#android-update-install');
-    const permissionHelp = $('#android-update-permission-help');
     const updateNotes = $('#android-update-notes');
     let pendingUpdate = null;
 
@@ -2812,8 +2808,6 @@ async function settingsPage() {
       checkButton.disabled = true;
       installButton.disabled = true;
       updateStatus.textContent = 'Consultando a última versão publicada…';
-      permissionButton.hidden = true;
-      permissionHelp.hidden = true;
       updateNotes.hidden = true;
       try {
         const result = await call('plugin:android-updater|checkUpdate');
@@ -2826,9 +2820,7 @@ async function settingsPage() {
         }
         updateStatus.textContent = `Disponível: ${result.tagName} · ${formatBytes(result.apkSize)} · versionCode ${result.latestVersionCode}`;
         installButton.hidden = false;
-        installButton.disabled = !result.canRequestInstall;
-        permissionButton.hidden = result.canRequestInstall;
-        permissionHelp.hidden = result.canRequestInstall;
+        installButton.disabled = false;
         if (result.releaseNotes) {
           updateNotes.textContent = `Novidades: ${result.releaseNotes}`;
           updateNotes.hidden = false;
@@ -2842,34 +2834,13 @@ async function settingsPage() {
       }
     };
 
-    permissionButton.onclick = async () => {
-      permissionButton.disabled = true;
-      try {
-        const result = await call('plugin:android-updater|requestInstallPermission');
-        updateStatus.textContent = result.opened
-          ? 'Conclua a permissão nas configurações do Android. Depois volte e toque em Verificar atualização.'
-          : 'A permissão para instalar apps já está liberada. Toque em Verificar atualização.';
-      } catch (error) {
-        updateStatus.textContent = `Não foi possível abrir a permissão do Android: ${error.message}`;
-      } finally {
-        permissionButton.disabled = false;
-      }
-    };
-
     installButton.onclick = async () => {
       if (!pendingUpdate) return;
       installButton.disabled = true;
       checkButton.disabled = true;
       updateStatus.textContent = 'Baixando o APK e conferindo integridade e identidade do pacote…';
       try {
-        const result = await call('plugin:android-updater|downloadAndInstall');
-        if (result.permissionRequired) {
-          updateStatus.textContent = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e tente novamente.';
-          permissionButton.hidden = false;
-          permissionHelp.hidden = false;
-          installButton.disabled = false;
-          return;
-        }
+        await call('plugin:android-updater|downloadAndInstall');
         updateStatus.textContent = 'Download validado. O instalador do Android foi aberto; confirme a atualização na tela do sistema.';
       } catch (error) {
         updateStatus.textContent = `Falha ao preparar a atualização: ${error.message}`;
