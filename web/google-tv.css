@@ -28,12 +28,16 @@ body.tv-mode {
   z-index: 40;
   width: 100%;
   height: var(--tv-header-height);
+  min-height: 0;
   max-height: var(--tv-header-height);
   padding: 0 var(--tv-safe-x);
   display: flex;
   flex-direction: row;
+  flex-wrap: nowrap;
+  align-content: normal;
   align-items: center;
   justify-content: flex-start;
+  flex-shrink: 0;
   gap: clamp(20px, 3vw, 44px);
   overflow: hidden;
   background: #101014;
@@ -44,6 +48,7 @@ body.tv-mode {
 .tv-mode .sidebar.solid,
 .tv-mode .sidebar:focus-within { background: #101014; }
 .tv-mode .logo {
+  order: 0;
   flex: 0 0 auto;
   margin: 0;
   color: var(--tv-on-surface);
@@ -59,6 +64,7 @@ body.tv-mode {
 }
 .tv-mode .sidebar-toggle { display: none !important; }
 .tv-mode #nav-main {
+  order: 0;
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
@@ -437,11 +443,11 @@ body.tv-mode {
 .tv-mode .setting-toggle { min-height: 64px; gap: 20px; font-size: 16px; }
 .tv-mode .setting-toggle small { max-width: 720px; font-size: 14px; line-height: 1.45; }
 .tv-mode .setting-toggle input[type="checkbox"] {
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
   margin: 0;
 }
 .tv-mode .torrent-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
@@ -531,4 +537,18 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Em viewports lógicos de baixa altura (ex.: 960x540 com escala 4K),
+   evita a quebra de linha legada da navegação e mantém o primeiro cartão visível. */
+@media (max-height: 600px) {
+  body.tv-mode { --tv-card-width: clamp(140px, 15vw, 156px); }
+  .tv-mode .card .title {
+    display: block;
+    min-height: 1.3em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: 1;
+  }
+  .tv-mode .card .small { display: none; }
 }
