@@ -555,6 +555,49 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     if (screenLayout.shortControls.length) failures.push(`[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(', ')}`);
   }
 
+  // Regressão: a proporção fixa do cartão dos trilhos não pode virar altura na grade da Biblioteca.
+  await page.evaluate(() => {
+    localStorage.setItem('favs', JSON.stringify([
+      { id: 'tv-library-regression-1', type: 'movie', name: 'Favorito de teste um', poster: '', releaseInfo: '2026' },
+      { id: 'tv-library-regression-2', type: 'movie', name: 'Favorito de teste dois', poster: '', releaseInfo: '2025' },
+    ]));
+    location.hash = '#/library';
+  });
+  await page.locator('.favcell .card').first().waitFor({ state: 'visible', timeout: 8000 });
+  const libraryCardLayout = await page.evaluate(() => {
+    const card = document.querySelector('.grid .favcell > .card');
+    const cell = card?.closest('.favcell');
+    const remove = cell?.querySelector('[data-remove]');
+    const cardRect = card?.getBoundingClientRect();
+    const cellRect = cell?.getBoundingClientRect();
+    const removeRect = remove?.getBoundingClientRect();
+    return {
+      flexBasis: card ? getComputedStyle(card).flexBasis : null,
+      cardWidth: cardRect?.width ?? 0,
+      cellWidth: cellRect?.width ?? 0,
+      cardBottom: cardRect?.bottom ?? Infinity,
+      removeTop: removeRect?.top ?? -Infinity,
+      hasRemove: Boolean(remove && removeRect?.width && removeRect?.height),
+    };
+  });
+  if (libraryCardLayout.flexBasis !== 'auto') failures.push(`[${label}] cartão da Biblioteca herdou flex-basis fixo dos trilhos TV`);
+  if (libraryCardLayout.cardWidth > libraryCardLayout.cellWidth + 1) failures.push(`[${label}] cartão da Biblioteca ultrapassou a largura da célula`);
+  if (!libraryCardLayout.hasRemove || libraryCardLayout.cardBottom > libraryCardLayout.removeTop + 1) failures.push(`[${label}] cartão da Biblioteca sobrepõe ou esconde o botão Remover`);
+
+  // Regressão: em Google TV, / deve abrir e focar a pesquisa visível da TabRow.
+  await page.evaluate(() => { location.hash = '#/movies'; });
+  await page.locator('#view .strip a').first().waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator('#view .strip a').first().focus();
+  await page.keyboard.press('/');
+  await page.locator('#sq').waitFor({ state: 'visible', timeout: 8000 });
+  const slashSearchFocus = await page.evaluate(() => ({
+    route: location.hash.split('?')[0],
+    focused: document.activeElement?.id === 'sq',
+    visible: Boolean(document.activeElement?.getClientRects().length),
+  }));
+  if (slashSearchFocus.route !== '#/search') failures.push(`[${label}] atalho / não abriu a pesquisa da TabRow`);
+  if (!slashSearchFocus.focused || !slashSearchFocus.visible) failures.push(`[${label}] atalho / não focou o campo de pesquisa visível`);
+
   const compactLayout = await page.evaluate(() => {
     const main = document.querySelector('#main-content');
     const billboard = document.createElement('section');
