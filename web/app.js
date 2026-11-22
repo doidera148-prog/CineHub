@@ -547,7 +547,7 @@ async function catalogPage(kind, title, alive) {
     };
     input.addEventListener('input', syncClearButton);
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && input.value) {
+      if (event.key === 'Escape' && input.value && !composingSearchInputs.has(input)) {
         event.preventDefault();
         clearAnimeSearch(true);
       }
@@ -2691,6 +2691,7 @@ function continueWatchingRow() {
     metas: items.map((p) => ({
       id: p.seriesId,
       type: p.type,
+      ...(p.catalogKind === 'anime' || p.type === 'anime' ? { catalogKind: 'anime' } : {}),
       name: p.name,
       poster: p.poster,
       releaseInfo: p.label,

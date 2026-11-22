@@ -278,13 +278,28 @@ try {
   assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
   assert.equal((await calls()).filter(call => call.kind === 'anime').length, searchesBeforeClear);
 
-  // Escape também limpa a busca específica de animes e invalida a consulta atual.
-  await page.locator('#anime-search-input').fill('bleach');
-  await page.locator('#anime-search-input').press('Escape');
+  // Escape limpa a busca de animes após a composição IME, mas não a cancela no meio.
+  const animeSearchInput = page.locator('#anime-search-input');
+  await animeSearchInput.fill('日本語');
+  await animeSearchInput.evaluate((input) => {
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  });
+  const composingEscape = await animeSearchInput.evaluate((input) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    return { value: input.value, defaultPrevented: event.defaultPrevented };
+  });
+  assert.deepEqual(composingEscape, { value: '日本語', defaultPrevented: false },
+    'Escape deve permanecer disponível para cancelar a composição IME sem limpar a consulta');
+  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
+  await animeSearchInput.evaluate((input) => {
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本語' }));
+  });
+  await animeSearchInput.press('Escape');
   await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
     document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
   assert.equal(await page.locator('#anime-search-results').innerText(), '');
-  assert.equal((await calls()).filter(call => call.q === 'bleach').length, 0);
+  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
 
   // Uma resposta atrasada da busca de anime não pode substituir a consulta mais recente.
   await page.locator('#anime-search-input').fill('lento');
@@ -376,6 +391,27 @@ try {
         `pesquisa não deve sobrepor a marca em ${width}px: ${JSON.stringify(layout)}`);
     }
   }
+
+  // A retomada na página inicial deve preservar a categoria dos animes salvos no progresso.
+  await page.goto(`${base}/#/`);
+  const homeResumeRow = page.locator('#rows .row').filter({ hasText: 'Continuar assistindo' });
+  const homeResumeAnimeCard = homeResumeRow.locator('a.card[href$="/anime"]').first();
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll('#rows .row')]
+      .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
+    return [...(row?.querySelectorAll('a.card') || [])]
+      .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
+  });
+  assert.equal(await homeResumeAnimeCard.getAttribute('href'), '#/detail/series/anime-resume-1/anime',
+    'a fileira global de retomada deve preservar a categoria anime');
+  await homeResumeAnimeCard.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedResumeAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'anime-resume-1'));
+  assert.equal(savedResumeAnime.type, 'series');
+  assert.equal(savedResumeAnime.catalogKind, 'anime',
+    'salvar um anime retomado da página inicial deve conservar sua categoria');
 
   // O catálogo anime da página inicial pode retornar type=series; a categoria deve sobreviver.
   await page.route('https://img.example/**', (route) => route.fulfill({ status: 204, body: '' }));
