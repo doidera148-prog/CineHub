@@ -3,19 +3,20 @@ package com.cinehub.updater
 import java.io.File
 
 /**
- * Keeps the verified APK only until PackageInstaller has copied it into its session.
- * Cleanup also runs when preparing or committing the installer session fails.
+ * Removes only APKs staged by this updater before starting another download.
+ * The current APK is intentionally retained after ACTION_VIEW so the Android
+ * package installer can read the content URI after the app has left the screen.
  */
-internal inline fun <T> withStagedApk(
-    apk: File,
-    install: (File) -> T,
-    onCleanupFailure: () -> Unit,
-): T {
-    try {
-        return install(apk)
-    } finally {
-        if (apk.exists() && !apk.delete()) {
-            onCleanupFailure()
+internal fun cleanupStagedApks(
+    directory: File,
+    onCleanupFailure: (File) -> Unit,
+) {
+    directory.listFiles()?.forEach { file ->
+        val isUpdaterApk = file.isFile &&
+            file.name.startsWith("cinehub-") &&
+            (file.name.endsWith(".apk") || file.name.endsWith(".apk.part"))
+        if (isUpdaterApk && !file.delete()) {
+            onCleanupFailure(file)
         }
     }
 }
