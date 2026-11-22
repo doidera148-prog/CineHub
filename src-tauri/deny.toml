@@ -49,4 +49,5 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # Patch de segurança do librqbit-utp, fixado em commit upstream verificado.
-allow-git = ["https://github.com/ikatson/librqbit-utp.git"]
+# Dependência URL fixada no commit upstream que corrige RUSTSEC-2026-0592.
+allow-git = ["https://github.com/ikatson/librqbit-utp.git", "https://github.com/servo/rust-url"]
