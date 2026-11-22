@@ -34,7 +34,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     const label = args.kind === 'anime' ? 'Anime' : 'Resultado';
     return { rows: args.q === 'vazio' ? [] : [{
       title: 'Pesquisa', addon: 'Addon de teste', metas: [{
-        id: 'search-' + args.q, type: args.kind || 'movie',
+        id: 'search-' + args.q, type: args.kind === 'anime' ? 'series' : args.kind || 'movie',
         name: label + ' ' + args.q, poster: '', releaseInfo: '2026'
       }]
     }] };
@@ -47,6 +47,8 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     }
     return { rows: [] };
   }
+  if (cmd === 'meta') return { meta: { id: args.id, type: args.kind, name: 'Anime encontrado na rota', poster: '', videos: [] } };
+  if (cmd === 'streams') return { streams: [] };
   if (cmd === 'list_addons') return [];
   return {};
 } } };
@@ -57,28 +59,37 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 await page.addInitScript(fixture);
-await page.addInitScript(() => {
-  if (!location.hash.startsWith('#/animes')) return;
+const seedAnimePersonalLibrary = () => page.evaluate(() => {
   localStorage.setItem('favs', JSON.stringify([
-    { id: 'anime-saved-1', type: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
-    { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' }
+    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
+    { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' },
+    { id: 'series-saved-1', type: 'series', name: 'Série que não deve aparecer', poster: '', releaseInfo: '2025' }
   ]));
   localStorage.setItem('progress', JSON.stringify({
     'anime-episode-old': {
-      seriesId: 'anime-resume-1', type: 'anime', name: 'Anime episódio antigo',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio antigo',
       poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
     },
     'anime-episode-1': {
-      seriesId: 'anime-resume-1', type: 'anime', name: 'Anime para continuar',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime para continuar',
       poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
+    },
+    'anime-movie-progress': {
+      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Anime filme em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 25
     },
     'movie-progress-1': {
       seriesId: 'movie-progress-1', type: 'movie', name: 'Filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 30
     },
     'anime-watched-1': {
-      seriesId: 'anime-watched-1', type: 'anime', name: 'Anime já concluído',
-      poster: '', label: '', t: 1400, duration: 1440, updated: 40, watched: true
+      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', name: 'Anime já concluído',
+      poster: '', label: 'Episódio final', t: 1400, duration: 1440, updated: 40, watched: true
+    },
+    'series-progress-1': {
+      seriesId: 'series-progress-1', type: 'series', name: 'Série em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 50
     }
   }));
 });
@@ -204,6 +215,7 @@ try {
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
   // A aba Animes prioriza progresso e favoritos apenas do tipo anime.
+  await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#anime-search-input');
   await page.waitForFunction(() => window.__animeHomeStarted === true);
@@ -223,7 +235,9 @@ try {
     'a série deve usar o episódio com progresso mais recente');
   assert.match(personalContent, /Minha lista/);
   assert.match(personalContent, /Anime salvo/);
-  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Filme em andamento|Anime já concluído/,
+  assert.match(personalContent, /Anime filme salvo/);
+  assert.match(personalContent, /Anime filme em andamento/);
+  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
   assert.equal(await page.locator('#rows a[href="#/addons"]').innerText(), 'Explorar addons');
@@ -239,6 +253,20 @@ try {
   await page.waitForFunction(() => document.querySelector('#anime-search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#anime-search-results').innerText(), /Anime naruto/);
   assert.equal(await page.locator('#anime-search-results').getAttribute('aria-busy'), null);
+  const animeResult = page.locator('#anime-search-results a.card').first();
+  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-naruto\/anime$/,
+    'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
+  await animeResult.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'search-naruto'));
+  assert.equal(savedAnime.type, 'series');
+  assert.equal(savedAnime.catalogKind, 'anime',
+    'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
+  await page.goto(`${base}/#/animes`);
+  await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
+  assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
 
   // Limpar remove também o resultado anterior sem disparar uma pesquisa vazia.
   const searchesBeforeClear = (await calls()).filter(call => call.kind === 'anime').length;
