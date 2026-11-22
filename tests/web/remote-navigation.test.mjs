@@ -390,7 +390,6 @@ try {
   failures.push('[search focus] DPAD_CENTER não confirmou a busca e transferiu o foco ao resultado');
 }
 await searchFocusPage.close();
-await searchFocusPage.close();
 
 // A busca da aba Animes usa a mesma entrega de foco remoto dos demais destinos.
 const animeSearchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
