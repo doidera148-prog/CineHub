@@ -379,30 +379,6 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
-      - name: Verificar versionCode crescente do projeto Android
-        run: |
-          set -euo pipefail
-          properties_file=src-tauri/gen/android/app/tauri.properties
-          gradle_file=src-tauri/gen/android/app/build.gradle.kts
-          test -s "$properties_file" || {
-            echo "::error::Tauri não gerou app/tauri.properties com os metadados Android."
-            exit 1
-          }
-          test -s "$gradle_file" || {
-            echo "::error::Gradle Android não foi gerado."
-            exit 1
-          }
-          actual_version_code=$(sed -n 's/^tauri\.android\.versionCode=//p' "$properties_file" | tail -n 1)
-          if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
-            echo "::error::versionCode esperado $CINEHUB_ANDROID_VERSION_CODE, encontrado ${actual_version_code:-ausente} em tauri.properties."
-            grep -n '^tauri\.android\.' "$properties_file" || true
-            exit 1
-          fi
-          grep -Fq 'versionCode = tauriProperties.getProperty("tauri.android.versionCode"' "$gradle_file" || {
-            echo "::error::O Gradle não está lendo o versionCode gerado pelo Tauri."
-            exit 1
-          }
-          echo "VersionCode Android validado: $actual_version_code"
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
@@ -440,6 +416,24 @@ jobs:
               exit 1
             fi
             echo "APK gerado para $abi: $apk"
+          done
+      - name: Verificar versionCode crescente nos APKs
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          test -x "$BT/aapt" || {
+            echo "::error::aapt não está disponível em Android build-tools 34.0.0."
+            exit 1
+          }
+          apk_root=src-tauri/gen/android/app/build/outputs/apk
+          for abi in arm arm64 x86 x86_64; do
+            apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
+            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
+            if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
+              echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
+              exit 1
+            fi
+            echo "APK $abi validado com versionCode $actual_version_code"
           done
       - name: Assinar APK
         env:
