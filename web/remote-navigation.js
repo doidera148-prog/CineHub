@@ -24,7 +24,6 @@
   let routeFocusTarget = null;
   let pendingSearchFocus = false;
   let activeRouteKey = routeKey();
-  let lastBackAt = 0;
   const routeFocusMemory = new Map();
   const groupFocusMemory = new WeakMap();
 
@@ -194,6 +193,13 @@
     return items.find((el) => el.matches('[aria-current="page"], .active')) || items[0] || null;
   }
 
+  // Em layouts com menu lateral, o primeiro Voltar no conteúdo devolve o foco
+  // ao destino ativo. Se ele já estiver focado, o Android pode encerrar o app.
+  function selectedNavigationItem() {
+    const nav = document.querySelector('#nav-main');
+    return focusables(nav).find((el) => el.matches('[aria-current="page"], .active')) || null;
+  }
+
   function focusFromNavigation() {
     const main = document.querySelector('#main-content');
     if (isVisible(lastMainFocus) && main?.contains(lastMainFocus)) return lastMainFocus;
@@ -228,15 +234,6 @@
     if (modal) return modal;
     if (current?.closest('.sidebar')) return document.querySelector('.sidebar');
     return document.querySelector('#main-content') || document.querySelector('#view') || document;
-  }
-
-  function announce(message) {
-    const toast = document.querySelector('#toast');
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.remove('hidden');
-    clearTimeout(announce.timer);
-    announce.timer = setTimeout(() => toast.classList.add('hidden'), 1400);
   }
 
   function handleDirection(event, direction) {
@@ -492,56 +489,56 @@
     }
   }, true);
 
+  function performBackNavigation() {
+    const target = document.activeElement;
+    if (isTextEntry(target)) {
+      target.blur();
+      return true;
+    }
+
+    const dialog = document.querySelector('#confirm[open], dialog[open]');
+    if (dialog) {
+      const cancel = dialog.querySelector('[value="cancel"], [data-action="cancel"]');
+      if (cancel) cancel.click(); else dialog.close();
+      return true;
+    }
+
+    if (document.querySelector('#player:not(.hidden)')) {
+      document.querySelector('#close-player')?.click();
+      return true;
+    }
+
+    const selectedNavigation = selectedNavigationItem();
+    if (selectedNavigation) {
+      if (target === selectedNavigation) return false;
+      remoteMode = true;
+      return focusElement(selectedNavigation);
+    }
+
+    if (location.hash && location.hash !== '#/' && location.hash !== '#') {
+      remoteMode = true;
+      if (history.length > 1) history.back();
+      else location.hash = '#/';
+      return true;
+    }
+
+    // Na raiz, sem menu ativo nem overlay para fechar, o Android decide a saída.
+    return false;
+  }
+
   document.addEventListener('keydown', (event) => {
     if (!['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key) && event.keyCode !== 4) return;
     const target = document.activeElement;
-    if (isTextEntry(target) && (event.key !== 'Backspace' || !target.value)) {
+    // Backspace com conteúdo é edição do texto, não navegação para trás.
+    if (event.key === 'Backspace' && isTextEntry(target) && target.value) return;
+    if (performBackNavigation()) {
       event.preventDefault();
-      target.blur();
-      return;
-    }
-    const dialog = document.querySelector('#confirm[open], dialog[open]');
-    if (dialog) {
-      event.preventDefault();
-      const cancel = dialog.querySelector('[value="cancel"], [data-action="cancel"]');
-      if (cancel) cancel.click(); else dialog.close();
-      return;
-    }
-    if (document.querySelector('#player:not(.hidden)')) {
-      event.preventDefault();
-      document.querySelector('#close-player')?.click();
-      return;
-    }
-    if (location.hash && location.hash !== '#/' && location.hash !== '#') {
-      event.preventDefault();
-      if (history.length > 1) history.back(); else location.hash = '#/';
+      event.stopImmediatePropagation();
     }
   }, true);
 
-  // O callback nativo Android intercepta Voltar antes de o evento chegar ao WebView.
-  window.__cinehubBack = () => {
-    const target = document.activeElement;
-    if (isTextEntry(target)) { target.blur(); return true; }
-    const dialog = document.querySelector('dialog[open]');
-    if (dialog) {
-      const cancel = dialog.querySelector('[value="cancel"]');
-      if (cancel) cancel.click(); else dialog.close();
-      return true;
-    }
-    if (document.querySelector('#player:not(.hidden)')) {
-      document.querySelector('#close-player')?.click();
-      return true;
-    }
-    if (location.hash && location.hash !== '#/' && location.hash !== '#') {
-      history.back();
-      return true;
-    }
-    const now = Date.now();
-    if (now - lastBackAt < 2500) return false;
-    lastBackAt = now;
-    announce('Pressione Voltar de novo para sair');
-    return true;
-  };
+  // O callback nativo Android e a tecla Back do WebView usam a mesma hierarquia.
+  window.__cinehubBack = () => performBackNavigation();
 
   document.addEventListener('focusin', (event) => {
     if (event.target && event.target !== document.body) initialFocusPending = false;
