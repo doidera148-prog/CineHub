@@ -517,6 +517,7 @@ async function runAnimeSearch(raw) {
 }
 // Pesquisa: só executa após confirmação explícita (Enter ou botão); ignora respostas antigas.
 let searchSeq = 0;
+let focusSearchAfterNavigation = false;
 
 function searchPage(raw) {
   const q = normalizeSearchQuery(raw);
@@ -541,6 +542,11 @@ function searchPage(raw) {
   };
   input.addEventListener('compositionstart', () => composingSearchInputs.add(input));
   input.addEventListener('compositionend', () => composingSearchInputs.delete(input));
+  if (focusSearchAfterNavigation) {
+    focusSearchAfterNavigation = false;
+    input.focus();
+    input.select();
+  }
   runSearch(q);
 }
 
@@ -2787,6 +2793,17 @@ document.addEventListener('keydown', (e) => {
   const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
   if (typing || !player.classList.contains('hidden') || confirmDialog.open) return;
   e.preventDefault();
+  if (document.body.classList.contains('tv-mode')) {
+    if (sectionOf() === 'search') {
+      const searchInput = $('#sq');
+      searchInput?.focus();
+      searchInput?.select();
+    } else {
+      focusSearchAfterNavigation = true;
+      location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
+    }
+    return;
+  }
   const target = sectionOf() === 'animes' ? $('#anime-search-input') : topQ;
   target?.focus();
   target?.select();
