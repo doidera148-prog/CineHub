@@ -12,7 +12,7 @@
     DpadUp: 'up', DpadDown: 'down', DpadLeft: 'left', DpadRight: 'right'
   };
   const KEYCODE_DIRECTIONS = { 19: 'up', 20: 'down', 21: 'left', 22: 'right' };
-  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list';
+  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list, #sf, #anime-search-form, .billboard';
   const TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'file', 'range', 'submit', 'reset', 'color']);
   let remoteMode = false;
   let initialFocusPending = true;
@@ -20,7 +20,49 @@
   let focusBeforeModal = null;
   let pendingRouteFocus = false;
   let routeFocusOrigin = null;
+  let routeFocusFromChrome = false;
+  let routeFocusTarget = null;
+  let pendingSearchFocus = false;
+  let activeRouteKey = routeKey();
   let lastBackAt = 0;
+  const routeFocusMemory = new Map();
+  const groupFocusMemory = new WeakMap();
+
+  function routeKey() {
+    return location.hash || '#/';
+  }
+
+  function focusIdentity(el) {
+    if (!el) return null;
+    if (el.id) return { type: 'id', value: el.id };
+    const nav = el.getAttribute('data-nav');
+    if (nav) return { type: 'nav', value: nav };
+    const focusKey = el.getAttribute('data-focus-key');
+    if (focusKey) return { type: 'key', value: focusKey };
+    const href = el.getAttribute('href');
+    return href ? { type: 'href', value: href } : null;
+  }
+
+  function findFocusByIdentity(root, identity) {
+    if (!root || !identity) return null;
+    return focusables(root).find((el) => {
+      if (identity.type === 'id') return el.id === identity.value;
+      if (identity.type === 'nav') return el.getAttribute('data-nav') === identity.value;
+      if (identity.type === 'key') return el.getAttribute('data-focus-key') === identity.value;
+      if (identity.type === 'href') return el.getAttribute('href') === identity.value;
+      return false;
+    }) || null;
+  }
+
+  function rememberFocusedElement(el) {
+    if (!el || !isVisible(el)) return;
+    const group = el.closest(GROUPS);
+    if (group) groupFocusMemory.set(group, focusIdentity(el));
+    if (el.closest('#view')) {
+      const identity = focusIdentity(el);
+      if (identity) routeFocusMemory.set(activeRouteKey, identity);
+    }
+  }
 
   const directionOf = (event) => DIRECTIONS[event.key] || KEYCODE_DIRECTIONS[event.keyCode] || null;
   const isOk = (event) =>
@@ -61,6 +103,7 @@
         el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
       }
     }
+    rememberFocusedElement(el);
     if (!el.closest('.sidebar') && !el.closest('dialog[open]') && !el.closest('#player')) {
       lastMainFocus = el;
     }
@@ -69,156 +112,108 @@
 
   function rectOf(el) {
     const r = el.getBoundingClientRect();
-    // FocusFinder trabalha com Rects inteiros; arredonda os limites CSS para px.
     return {
-      left: Math.round(r.left), top: Math.round(r.top),
-      right: Math.round(r.right), bottom: Math.round(r.bottom)
+      left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+      centerX: (r.left + r.right) / 2,
+      centerY: (r.top + r.bottom) / 2
     };
   }
 
-  // Candidato direcional conforme o FocusFinder do Android Open Source Project.
-  function isCandidate(source, destination, direction) {
-    switch (direction) {
-      case 'left':
-        return (source.right > destination.right || source.left >= destination.right)
-          && source.left > destination.left;
-      case 'right':
-        return (source.left < destination.left || source.right <= destination.left)
-          && source.right < destination.right;
-      case 'up':
-        return (source.bottom > destination.bottom || source.top >= destination.bottom)
-          && source.top > destination.top;
-      case 'down':
-        return (source.top < destination.top || source.bottom <= destination.top)
-          && source.bottom < destination.bottom;
-      default:
-        return false;
-    }
-  }
-
-  function beamsOverlap(direction, source, destination) {
-    if (direction === 'left' || direction === 'right') {
-      return destination.bottom > source.top && destination.top < source.bottom;
-    }
-    return destination.right > source.left && destination.left < source.right;
-  }
-
-  function isToDirectionOf(direction, source, destination) {
-    switch (direction) {
-      case 'left': return source.left >= destination.right;
-      case 'right': return source.right <= destination.left;
-      case 'up': return source.top >= destination.bottom;
-      case 'down': return source.bottom <= destination.top;
-      default: return false;
-    }
-  }
-
-  function majorAxisDistance(direction, source, destination) {
-    switch (direction) {
-      case 'left': return Math.max(0, source.left - destination.right);
-      case 'right': return Math.max(0, destination.left - source.right);
-      case 'up': return Math.max(0, source.top - destination.bottom);
-      case 'down': return Math.max(0, destination.top - source.bottom);
-      default: return 0;
-    }
-  }
-
-  function majorAxisDistanceToFarEdge(direction, source, destination) {
-    switch (direction) {
-      case 'left': return Math.max(1, source.left - destination.left);
-      case 'right': return Math.max(1, destination.right - source.right);
-      case 'up': return Math.max(1, source.top - destination.top);
-      case 'down': return Math.max(1, destination.bottom - source.bottom);
-      default: return 1;
-    }
-  }
-
-  function minorAxisDistance(direction, source, destination) {
-    if (direction === 'left' || direction === 'right') {
-      return Math.abs(
-        (source.top + Math.floor((source.bottom - source.top) / 2))
-        - (destination.top + Math.floor((destination.bottom - destination.top) / 2))
-      );
-    }
-    return Math.abs(
-      (source.left + Math.floor((source.right - source.left) / 2))
-      - (destination.left + Math.floor((destination.right - destination.left) / 2))
-    );
-  }
-
-  // Este peso 13:1 é o desempate documentado no FocusFinder do AOSP.
-  // A faixa alinhada (beam) é avaliada antes da distância ponderada.
-  function weightedDistance(direction, source, destination) {
-    const major = majorAxisDistance(direction, source, destination);
-    const minor = minorAxisDistance(direction, source, destination);
-    return 13 * major * major + minor * minor;
-  }
-
-  function beamBeats(direction, source, candidate, other) {
-    const candidateInBeam = beamsOverlap(direction, source, candidate);
-    const otherInBeam = beamsOverlap(direction, source, other);
-    if (otherInBeam || !candidateInBeam) return false;
-
-    if (!isToDirectionOf(direction, source, other)) return true;
-    if (direction === 'left' || direction === 'right') return true;
-
-    return majorAxisDistance(direction, source, candidate)
-      < majorAxisDistanceToFarEdge(direction, source, other);
-  }
-
-  function isBetterCandidate(direction, source, candidate, currentBest) {
-    if (!isCandidate(source, candidate, direction)) return false;
-    if (!isCandidate(source, currentBest, direction)) return true;
-    if (beamBeats(direction, source, candidate, currentBest)) return true;
-    if (beamBeats(direction, source, currentBest, candidate)) return false;
-    return weightedDistance(direction, source, candidate)
-      < weightedDistance(direction, source, currentBest);
-  }
-
-  // Inicializa o melhor retângulo fora do campo de candidatos, como no
-  // FocusFinder. Assim, nenhum destino é escolhido por ordem do DOM ou por wrap.
-  function initialBestRect(source, direction) {
-    const rect = { ...source };
-    const width = source.right - source.left;
-    const height = source.bottom - source.top;
-    switch (direction) {
-      case 'left':
-        rect.left += width + 1;
-        rect.right += width + 1;
-        break;
-      case 'right':
-        rect.left -= width + 1;
-        rect.right -= width + 1;
-        break;
-      case 'up':
-        rect.top += height + 1;
-        rect.bottom += height + 1;
-        break;
-      case 'down':
-        rect.top -= height + 1;
-        rect.bottom -= height + 1;
-        break;
-    }
-    return rect;
-  }
-
-  // Adaptação do FocusFinder do Android para os retângulos dos elementos DOM.
-  // Sem candidato na direção pedida, o foco permanece onde está (sem wrap).
-  function nearest(from, candidates, direction) {
+  // Navegação em grupos segue a estrutura visual do controle remoto:
+  // mesma linha para esquerda/direita e mesma coluna aproximada para cima/baixo.
+  // Trilhos horizontais usam a ordem dos cartões, como uma LazyRow no Android TV.
+  function visualNeighbor(from, candidates, direction) {
     if (!from) return null;
     const source = rectOf(from);
-    let bestRect = initialBestRect(source, direction);
-    let best = null;
+    const horizontal = direction === 'left' || direction === 'right';
+    const eligible = candidates
+      .filter((el) => el !== from && isVisible(el))
+      .map((el) => ({ el, rect: rectOf(el) }))
+      .filter(({ rect }) => {
+        if (direction === 'left') return rect.right <= source.left + 2;
+        if (direction === 'right') return rect.left >= source.right - 2;
+        if (direction === 'up') return rect.bottom <= source.top + 2;
+        if (direction === 'down') return rect.top >= source.bottom - 2;
+        return false;
+      });
 
-    for (const el of candidates) {
-      if (el === from || !isVisible(el)) continue;
-      const destination = rectOf(el);
-      if (isBetterCandidate(direction, source, destination, bestRect)) {
-        best = el;
-        bestRect = destination;
-      }
+    eligible.sort((a, b) => {
+      const aAligned = horizontal
+        ? a.rect.bottom > source.top && a.rect.top < source.bottom
+        : a.rect.right > source.left && a.rect.left < source.right;
+      const bAligned = horizontal
+        ? b.rect.bottom > source.top && b.rect.top < source.bottom
+        : b.rect.right > source.left && b.rect.left < source.right;
+      if (aAligned !== bAligned) return aAligned ? -1 : 1;
+
+      const aPrimary = horizontal
+        ? Math.max(0, direction === 'left' ? source.left - a.rect.right : a.rect.left - source.right)
+        : Math.max(0, direction === 'up' ? source.top - a.rect.bottom : a.rect.top - source.bottom);
+      const bPrimary = horizontal
+        ? Math.max(0, direction === 'left' ? source.left - b.rect.right : b.rect.left - source.right)
+        : Math.max(0, direction === 'up' ? source.top - b.rect.bottom : b.rect.top - source.bottom);
+      if (aPrimary !== bPrimary) return aPrimary - bPrimary;
+
+      const aSecondary = horizontal ? Math.abs(a.rect.centerY - source.centerY) : Math.abs(a.rect.centerX - source.centerX);
+      const bSecondary = horizontal ? Math.abs(b.rect.centerY - source.centerY) : Math.abs(b.rect.centerX - source.centerX);
+      return aSecondary - bSecondary;
+    });
+    return eligible[0]?.el || null;
+  }
+
+  function rowItems(row) {
+    const cards = focusables(row).filter((el) => el.matches('.card, .more'));
+    return cards.length ? cards : focusables(row);
+  }
+
+  function adjacentRowTarget(group, direction) {
+    const rows = [...document.querySelectorAll('#view .row')]
+      .filter((row) => rowItems(row).length > 0);
+    const currentRowIndex = rows.indexOf(group);
+    if (currentRowIndex < 0) return null;
+    const delta = direction === 'down' ? 1 : -1;
+
+    for (let index = currentRowIndex + delta; index >= 0 && index < rows.length; index += delta) {
+      const targetItems = rowItems(rows[index]);
+      if (!targetItems.length) continue;
+      // Cada trilho expõe seu primeiro card como FocusRequester de entrada.
+      // DOWN/UP seguem esse ponto de entrada, em vez de recalcular uma coluna
+      // geométrica que pode mudar conforme a largura ou a quantidade de cards.
+      return targetItems[0];
     }
-    return best;
+    return null;
+  }
+
+  function rememberedGroupTarget(group) {
+    return findFocusByIdentity(group, groupFocusMemory.get(group));
+  }
+
+  function activeNavigationItem() {
+    const nav = document.querySelector('#nav-main');
+    const items = focusables(nav);
+    return items.find((el) => el.matches('[aria-current="page"], .active')) || items[0] || null;
+  }
+
+  function focusFromNavigation() {
+    const main = document.querySelector('#main-content');
+    if (isVisible(lastMainFocus) && main?.contains(lastMainFocus)) return lastMainFocus;
+    const remembered = findFocusByIdentity(document.querySelector('#view'), routeFocusMemory.get(activeRouteKey));
+    return remembered || focusables(document.querySelector('#view'))[0] || null;
+  }
+
+  function restorePendingSearchFocus() {
+    if (!pendingSearchFocus || !remoteMode || activeModal()) return;
+    const form = document.querySelector('#sf, #anime-search-form');
+    const results = document.querySelector('#anime-search-results, #rows');
+    if (!form || !results) return;
+
+    const status = document.querySelector('#search-status, #anime-search-status');
+    const searching = results.getAttribute('aria-busy') === 'true' ||
+      /pesquisando/i.test(status?.textContent || '');
+    if (searching) return;
+
+    const target = focusables(results)[0] || form.querySelector('button:not(:disabled)');
+    if (target && focusElement(target)) pendingSearchFocus = false;
   }
 
   function activeModal() {
@@ -247,7 +242,7 @@
   function handleDirection(event, direction) {
     const current = document.activeElement;
     if (isTextEntry(current)) {
-      // Não rouba as setas horizontais do cursor nem as setas do seletor nativo.
+      // O cursor e os seletores nativos mantêm o controle das setas que lhes pertencem.
       if (direction === 'left' || direction === 'right' ||
           current instanceof HTMLSelectElement || current.type === 'range') return;
     }
@@ -264,22 +259,19 @@
 
     if (!items.includes(current)) {
       const preferred = region.matches?.('.sidebar')
-        ? items.find((el) => el.matches('[aria-current="page"], .active')) || items[0]
-        : items.find((el) => el.closest('#view'));
-      // Nunca usa a busca superior como destino de fallback quando o conteúdo
-      // ainda está carregando; o foco inicial será colocado no primeiro controle da tela.
+        ? activeNavigationItem()
+        : focusables(document.querySelector('#view'))[0];
       if (preferred) focusElement(preferred);
       return;
     }
 
     if (region.matches?.('.sidebar')) {
       if (direction === 'up' || direction === 'down') {
-        const next = nearest(current, items, direction);
-        if (next) focusElement(next);
+        const index = items.indexOf(current);
+        const nextIndex = index + (direction === 'down' ? 1 : -1);
+        if (items[nextIndex]) focusElement(items[nextIndex]);
       } else if (direction === 'right') {
-        const target = isVisible(lastMainFocus) && document.querySelector('#main-content')?.contains(lastMainFocus)
-          ? lastMainFocus
-          : focusables(document.querySelector('#main-content'))[0];
+        const target = focusFromNavigation();
         if (target) focusElement(target);
       }
       return;
@@ -289,102 +281,109 @@
     if (group && region.contains(group)) {
       const localItems = focusables(group);
 
-      // Uma categoria é um grupo: esquerda/direita percorrem seus cartazes;
-      // cima/baixo atravessam categorias vizinhas, como recomenda o guia de TV.
       if (group.matches('.row')) {
-        const localNext = nearest(current, localItems, direction);
-        if (localNext) {
-          focusElement(localNext);
+        const cards = rowItems(group);
+        const index = cards.indexOf(current);
+
+        if (direction === 'left' || direction === 'right') {
+          const nextIndex = index + (direction === 'right' ? 1 : -1);
+          if (cards[nextIndex]) {
+            focusElement(cards[nextIndex]);
+            return;
+          }
+          if (direction === 'left' && index <= 0) {
+            const target = activeNavigationItem();
+            if (target) focusElement(target);
+          }
           return;
         }
 
         if (direction === 'up' || direction === 'down') {
-          const rows = [...document.querySelectorAll('#view .row')].filter((row) => row !== group);
-          const rowItems = rows.flatMap((row) => focusables(row));
-
-          // O destaque principal fica antes das categorias e continua acessível
-          // ao subir a partir da primeira categoria; ações fora do grupo não
-          // interceptam o movimento para baixo no último trilho.
-          if (direction === 'up') {
-            const heroItems = focusables(document.querySelector('#view'))
-              .filter((el) => el.closest('.billboard, .hero') && !el.closest('.row'));
-            rowItems.push(...heroItems);
+          const nextRowItem = adjacentRowTarget(group, direction);
+          if (nextRowItem) {
+            focusElement(nextRowItem);
+            return;
           }
 
-          const nextRowItem = nearest(current, rowItems, direction);
-          if (nextRowItem) focusElement(nextRowItem);
+          if (direction === 'up') {
+            const hero = document.querySelector('#view .billboard, #view .hero');
+            const heroItems = focusables(hero);
+            const target = rememberedGroupTarget(hero) || heroItems[0] || activeNavigationItem();
+            if (target) focusElement(target);
+          }
+          // No último trilho, DOWN permanece no grupo, sem saltar para ações laterais.
           return;
         }
+      }
 
-        // Ao chegar à primeira coluna, a seta esquerda entra na navegação.
-        if (direction === 'left') {
-          const sidebarItems = focusables(document.querySelector('.sidebar'));
-          const nav = document.querySelector('#nav-main');
-          const active = nav?.querySelector('[aria-current="page"], .active');
-          const target = active && sidebarItems.includes(active) ? active : sidebarItems[0];
-          if (target) focusElement(target);
-        }
+      if (group.matches('.billboard') && direction === 'down') {
+        const firstRow = [...document.querySelectorAll('#view .row')]
+          .find((row) => rowItems(row).length > 0);
+        const target = firstRow
+          ? rememberedGroupTarget(firstRow) || rowItems(firstRow)[0]
+          : null;
+        if (target) focusElement(target);
         return;
       }
 
-      if (group.matches('.tp-list') && (direction === 'up' || direction === 'down')) {
+      if (group.matches('#nav-main') && (direction === 'up' || direction === 'down')) {
+        const index = localItems.indexOf(current);
+        const nextIndex = index + (direction === 'down' ? 1 : -1);
+        if (localItems[nextIndex]) focusElement(localItems[nextIndex]);
+        return;
+      }
+
+      if (group.matches('.tp-list, #streams') && (direction === 'up' || direction === 'down')) {
         const index = localItems.indexOf(current);
         const nextIndex = index + (direction === 'down' ? 1 : -1);
         if (localItems[nextIndex]) {
           focusElement(localItems[nextIndex]);
           return;
         }
-        // No limite, permite sair do grupo para o controle vizinho.
       } else {
-        const localNext = nearest(current, localItems, direction);
-        if (localNext) {
-          focusElement(localNext);
+        const next = visualNeighbor(current, localItems, direction);
+        if (next) {
+          focusElement(next);
           return;
         }
       }
     }
 
-    // A busca global considera todos os controles visíveis do conteúdo, excluindo
-    // a busca fixa. O FocusFinder não faz wrap: sem candidato, mantém o foco atual.
-    const mainItems = modal ? items : focusables(document.querySelector('#main-content')).filter((el) => !el.closest('.topbar'));
-    const next = nearest(current, mainItems, direction);
+    // Fora de um grupo explícito, a navegação fica restrita ao conteúdo atual.
+    // As bordas principais retornam ao menu lateral; nenhum eixo faz wrap.
+    const mainItems = modal
+      ? items
+      : focusables(document.querySelector('#main-content')).filter((el) => !el.closest('.topbar'));
+    const next = visualNeighbor(current, mainItems, direction);
     if (next) {
       focusElement(next);
       return;
     }
 
-    // Fallback para telas sem um grupo de categoria: esquerda pode abrir o menu
-    // quando o FocusFinder não encontra outro controle de conteúdo naquela direção.
-    if (!modal && direction === 'left') {
-      const sidebarItems = focusables(document.querySelector('.sidebar'));
-      const nav = document.querySelector('#nav-main');
-      const active = nav?.querySelector('[aria-current="page"], .active');
-      const target = active && sidebarItems.includes(active) ? active : sidebarItems[0];
+    if (!modal && (direction === 'left' || direction === 'up')) {
+      const target = activeNavigationItem();
       if (target) focusElement(target);
     }
   }
-
   // Recupera o foco assim que uma rota aberta pelo D-pad termina de renderizar.
   function restorePendingRouteFocus() {
     if (!pendingRouteFocus || !remoteMode || activeModal()) return;
 
     const current = document.activeElement;
-    if (current && current !== document.body && current.isConnected && isVisible(current)) {
-      // Aguarda o router remover o controle da tela anterior. Se o usuário já moveu
-      // o foco para outro lugar, respeita essa escolha em vez de roubá-lo.
-      if (current === routeFocusOrigin) return;
-      pendingRouteFocus = false;
-      routeFocusOrigin = null;
-      return;
-    }
+    // Aguarda a tela de destino substituir o conteúdo anterior antes de restaurar.
+    if (!routeFocusFromChrome && current === routeFocusOrigin &&
+        routeFocusOrigin?.isConnected && isVisible(routeFocusOrigin)) return;
 
-    const first = focusables(document.querySelector('#view'))[0];
-    if (first && focusElement(first)) {
+    const view = document.querySelector('#view');
+    const remembered = findFocusByIdentity(view, routeFocusTarget);
+    const target = remembered || focusables(view)[0];
+    if (target && focusElement(target)) {
       pendingRouteFocus = false;
       routeFocusOrigin = null;
+      routeFocusFromChrome = false;
+      routeFocusTarget = null;
     }
   }
-
   // O guia de Android TV recomenda um controle acionável já focado ao abrir o app.
   // No WebView, aguardamos a rota renderizar e focamos seu primeiro controle,
   // nunca a busca global.
@@ -436,6 +435,7 @@
     } else {
       focusInitialTvControl();
       restorePendingRouteFocus();
+      restorePendingSearchFocus();
     }
   });
   observer.observe(document.body, { subtree: true, childList: true, attributes: true,
@@ -454,9 +454,12 @@
       const current = document.activeElement;
       if (!current || current === document.body || isTextEntry(current) ||
           current.matches('select, input[type="range"], video')) return;
-      if (current.matches('a[href], button:not(:disabled), summary, [role="button"], [tabindex]:not([tabindex="-1"])')) {
+      if (current.matches('a[href], button:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), summary, [role="button"], [tabindex]:not([tabindex="-1"])')) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        // Uma ativação por OK também caracteriza navegação por controle remoto.
+        // Isso mantém a restauração de foco ao abrir uma tela diretamente do foco inicial.
+        if (document.body?.classList.contains('tv-mode')) remoteMode = true;
         current.click();
       }
       return;
@@ -480,7 +483,7 @@
   document.addEventListener('keydown', (event) => {
     const target = document.activeElement;
     if (!isTextEntry(target) || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (['Enter', 'Search', 'Go', 'Done'].includes(event.key) || event.keyCode === 66) {
+    if (['Enter', 'Search', 'Go', 'Done', 'DPAD_CENTER'].includes(event.key) || event.keyCode === 66 || event.keyCode === 23) {
       event.preventDefault();
       event.stopPropagation();
       if (target.form) target.form.requestSubmit();
@@ -542,26 +545,48 @@
 
   document.addEventListener('focusin', (event) => {
     if (event.target && event.target !== document.body) initialFocusPending = false;
+    rememberFocusedElement(event.target);
     if (event.target?.closest?.('#main-content') && !event.target.closest('.hidden')) lastMainFocus = event.target;
     // focusin também ocorre após toques. O modo remoto é ativado somente
     // por uma navegação explícita via D-pad/teclado em handleDirection.
   });
+  // No padrão de apps de TV, confirmar a busca entrega o foco à lista de resultados
+  // assim que o carregamento termina (e não deixa o usuário preso no campo de texto).
+  document.addEventListener('submit', (event) => {
+    if (!event.target?.matches?.('#sf, #anime-search-form, #top-search-form')) return;
+    if (!document.body?.classList.contains('tv-mode')) return;
+    remoteMode = true;
+    pendingSearchFocus = true;
+    requestAnimationFrame(() => requestAnimationFrame(restorePendingSearchFocus));
+  }, true);
+
   document.addEventListener('pointerdown', () => {
     remoteMode = false;
     pendingRouteFocus = false;
     routeFocusOrigin = null;
+    routeFocusFromChrome = false;
+    routeFocusTarget = null;
+    pendingSearchFocus = false;
   }, true);
   window.addEventListener('hashchange', () => {
+    activeRouteKey = routeKey();
     if (!remoteMode) {
       pendingRouteFocus = false;
       routeFocusOrigin = null;
+      routeFocusFromChrome = false;
+      routeFocusTarget = null;
+      pendingSearchFocus = false;
       return;
     }
+
     const current = document.activeElement;
-    routeFocusOrigin = current?.closest?.('#view') ? current : null;
+    routeFocusOrigin = current;
+    // Navegação iniciada pelo menu ou pela busca global deve semear o foco
+    // no conteúdo da nova tela, como os destinos principais dos apps de TV.
+    routeFocusFromChrome = Boolean(current?.closest?.('.sidebar, .topbar')) ||
+      !current?.closest?.('#view');
+    routeFocusTarget = routeFocusMemory.get(activeRouteKey) || null;
     pendingRouteFocus = true;
-    // A tela pode exibir um estado de carregamento antes de montar seus botões.
-    // A tentativa imediata cobre rotas síncronas; o observer cobre as assíncronas.
     requestAnimationFrame(restorePendingRouteFocus);
   });
 })();
