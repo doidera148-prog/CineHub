@@ -292,8 +292,7 @@
           if (direction === 'up') {
             const hero = document.querySelector('#view .billboard, #view .hero');
             const heroItems = focusables(hero);
-            const target = rememberedGroupTarget(hero) || heroItems[0] ||
-              (document.querySelectorAll('#view .row').length === 1 ? activeNavigationItem() : null);
+            const target = rememberedGroupTarget(hero) || heroItems[0] || activeNavigationItem();
             if (target) focusElement(target);
           }
           // No último trilho, DOWN permanece no grupo, sem saltar para ações laterais.
