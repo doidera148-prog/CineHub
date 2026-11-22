@@ -57,6 +57,10 @@ await page.addInitScript(() => {
     { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' }
   ]));
   localStorage.setItem('progress', JSON.stringify({
+    'anime-episode-old': {
+      seriesId: 'anime-resume-1', type: 'anime', name: 'Anime episódio antigo',
+      poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
+    },
     'anime-episode-1': {
       seriesId: 'anime-resume-1', type: 'anime', name: 'Anime para continuar',
       poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
@@ -201,6 +205,8 @@ try {
   const personalContent = await page.locator('#anime-personal-rows').innerText();
   assert.match(personalContent, /Continuar assistindo/);
   assert.match(personalContent, /Anime para continuar/);
+  assert.doesNotMatch(personalContent, /Anime episódio antigo/,
+    'a série deve usar o episódio com progresso mais recente');
   assert.match(personalContent, /Minha lista/);
   assert.match(personalContent, /Anime salvo/);
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Filme em andamento|Anime já concluído/,
@@ -236,6 +242,19 @@ try {
     document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
   assert.equal(await page.locator('#anime-search-results').innerText(), '');
   assert.equal((await calls()).filter(call => call.q === 'bleach').length, 0);
+
+  // Uma resposta atrasada da busca de anime não pode substituir a consulta mais recente.
+  await page.locator('#anime-search-input').fill('lento');
+  await submit('#anime-search-input');
+  await waitForQuery('lento', 'anime');
+  await page.locator('#anime-search-input').fill('rapido');
+  await submit('#anime-search-input');
+  await waitForQuery('rapido', 'anime');
+  await page.waitForFunction(() => document.querySelector('#anime-search-results')?.textContent.includes('Anime rapido'));
+  await page.waitForTimeout(800);
+  assert.match(await page.locator('#anime-search-results').innerText(), /Anime rapido/);
+  assert.doesNotMatch(await page.locator('#anime-search-results').innerText(), /Anime lento/,
+    'resposta antiga de pesquisa de anime não pode sobrescrever a mais nova');
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
