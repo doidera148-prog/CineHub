@@ -54,9 +54,9 @@ page.on('pageerror', (error) => errors.push(error.message));
 await page.setContent(`<!doctype html><html><head><style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px sans-serif; }
-  .sidebar { position: absolute; left: 0; top: 0; width: 180px; height: 600px; }
-  #nav-main { display: flex; flex-direction: column; gap: 12px; }
-  #main-content { position: absolute; left: 200px; top: 0; width: 780px; height: 650px; }
+  .sidebar { position: absolute; left: 0; top: 0; width: 1000px; height: 80px; }
+  #nav-main { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+  #main-content { position: absolute; left: 0; top: 100px; width: 980px; height: 550px; }
   .topbar { position: absolute; top: 0; right: 0; }
   #view { padding-top: 20px; }
   .strip { display: flex; gap: 12px; width: 600px; height: 90px; margin-bottom: 80px; }
@@ -107,22 +107,18 @@ await expectFocus('card-3', 'segunda seta direita no trilho');
 await press('ArrowLeft');
 await expectFocus('card-2', 'seta esquerda no trilho');
 
-// O menu só é alcançado pela esquerda na primeira coluna.
+// As bordas dos trilhos não fazem wrap nem desviam para a barra superior.
 await page.locator('#card-2').focus();
 await press('ArrowLeft');
-await expectFocus('card-1', 'coluna interna não deve saltar para o menu');
+await expectFocus('card-1', 'seta esquerda move para o card anterior');
 await page.locator('#card-1').focus();
 await press('ArrowLeft');
-await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
-await press('ArrowRight');
-await expectFocus('card-1', 'retorno do menu restaura o último controle do conteúdo');
+await expectFocus('card-1', 'início do trilho mantém o foco, sem wrap para a navegação');
 
-// O mesmo limite esquerdo vale em qualquer seção, não apenas na primeira linha.
+// O mesmo limite vale em qualquer trilho.
 await page.locator('#card-4').focus();
 await press('ArrowLeft');
-await expectFocus('nav-home', 'primeiro card de outra seção também permite entrar no menu');
-await press('ArrowRight');
-await expectFocus('card-4', 'menu restaura o card focado da seção de origem');
+await expectFocus('card-4', 'início do segundo trilho não salta para a navegação');
 
 // Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
 await page.locator('#card-3').focus();
@@ -188,15 +184,17 @@ await expectFocus('hero-primary', 'primeiro trilho retorna ao botão principal d
 await press('ArrowDown');
 await expectFocus('card-2', 'destaque restaura o último cartão focado no grupo');
 
-// Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
+// TabRow: esquerda/direita percorrem destinos adjacentes; DOWN entra no conteúdo.
 await page.locator('#nav-home').focus();
-await press('ArrowDown');
-await expectFocus('nav-movies', 'navegação vertical no menu');
-await press('ArrowUp');
-await expectFocus('nav-home', 'retorno vertical no menu');
 await press('ArrowRight');
+await expectFocus('nav-movies', 'seta direita percorre a barra superior');
+await press('ArrowLeft');
+await expectFocus('nav-home', 'seta esquerda retorna ao destino anterior');
+await press('ArrowLeft');
+await expectFocus('nav-home', 'primeiro destino não faz wrap para o fim');
+await press('ArrowDown');
 if (!(await page.evaluate(() => document.querySelector('#main-content').contains(document.activeElement)))) {
-  failures.push('[remote-navigation] seta direita no menu não retornou ao conteúdo');
+  failures.push('[remote-navigation] DOWN na barra superior não entrou no conteúdo');
 }
 
 // Compatibilidade com códigos de tecla DPAD usados por alguns controles Android.
