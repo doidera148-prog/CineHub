@@ -1,5 +1,7 @@
 package com.cinehub.updater
 
+import java.security.MessageDigest
+
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
     const val MAX_VERSION_CODE = 2_100_000_000L
@@ -43,4 +45,24 @@ internal object AndroidUpdatePolicy {
 
     fun isUpdateAvailable(currentVersionCode: Long, latestVersionCode: Long): Boolean =
         latestVersionCode > currentVersionCode
+
+    /**
+     * Compares the exact set of APK signer certificates by their SHA-256 fingerprints.
+     * An empty or unavailable signer set is never trusted.
+     */
+    fun hasSameSignerCertificates(
+        installedCertificates: Collection<ByteArray>,
+        downloadedCertificates: Collection<ByteArray>,
+    ): Boolean {
+        if (installedCertificates.isEmpty() || downloadedCertificates.isEmpty()) return false
+        return signerCertificateDigests(installedCertificates) ==
+            signerCertificateDigests(downloadedCertificates)
+    }
+
+    private fun signerCertificateDigests(certificates: Collection<ByteArray>): Set<String> =
+        certificates.map { certificate ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(certificate)
+                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        }.toSortedSet()
 }
