@@ -224,7 +224,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('while read -r apk; do', android)
         self.assertIn('"$BT/apksigner" sign', android)
         self.assertIn('"$BT/apksigner" verify --verbose "$out"', android)
-        self.assertIn("path: signed/*.apk", android)
+        artifact_upload = android.split("      - uses: actions/upload-artifact@", 1)[1]
+        self.assertIn("path: |", artifact_upload)
+        self.assertIn("signed/*.apk", artifact_upload)
+        self.assertIn("audit/*.txt", artifact_upload)
+        for audit_check in (
+            "expected_release_signer",
+            "aapt\" dump permissions",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.BIND_ACCESSIBILITY_SERVICE",
+            "apksigner\" verify --verbose --print-certs",
+        ):
+            with self.subTest(audit_check=audit_check):
+                self.assertIn(audit_check, android)
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
