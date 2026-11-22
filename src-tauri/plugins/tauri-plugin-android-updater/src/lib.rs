@@ -1,5 +1,5 @@
 //! Integração Android para atualização via GitHub Releases.
-//! A instalação é delegada ao PackageInstaller do sistema; não há instalação silenciosa.
+//! O APK verificado é aberto no instalador do sistema via ACTION_VIEW; não há instalação silenciosa.
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::Runtime;
