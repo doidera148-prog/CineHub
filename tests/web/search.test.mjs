@@ -91,6 +91,10 @@ const seedAnimePersonalLibrary = () => page.evaluate(() => {
       seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime para continuar',
       poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
     },
+    'anime-episode-watched-1': {
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio assistido',
+      poster: '', label: 'Episódio 5', t: 1440, duration: 1440, updated: 30, watched: true
+    },
     'anime-movie-progress': {
       seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Anime filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 25
@@ -253,6 +257,12 @@ try {
   assert.match(personalContent, /Anime salvo/);
   assert.match(personalContent, /Anime filme salvo/);
   assert.match(personalContent, /Anime filme em andamento/);
+  const animeResumeCard = page.locator('#anime-personal-rows a.card[href="#/detail/series/anime-resume-1/anime"]');
+  assert.equal(await animeResumeCard.count(), 1, 'a fileira pessoal deve manter um único cartão por série de anime');
+  assert.equal(await animeResumeCard.locator('.progress span').getAttribute('style'), 'width:16.7%',
+    'o cartão de anime deve usar o episódio parcialmente assistido, mesmo que outro episódio mais recente esteja concluído');
+  assert.equal(await animeResumeCard.locator('.seen').count(), 0,
+    'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
@@ -413,8 +423,10 @@ try {
   assert.equal(
     await homeResumeAnimeCard.locator('.progress span').getAttribute('style'),
     'width:16.7%',
-    'o cartão deve mostrar o progresso do episódio atualizado mais recentemente'
+    'o cartão deve mostrar o progresso do episódio retomável selecionado, não o de outro episódio mais recente'
   );
+  assert.equal(await homeResumeAnimeCard.locator('.seen').count(), 0,
+    'a fileira da página inicial não deve mostrar como assistida uma série que ainda tem outro episódio retomável');
   await homeResumeAnimeCard.click();
   await page.waitForSelector('#fav');
   await page.locator('#fav').click();

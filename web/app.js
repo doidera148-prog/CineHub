@@ -498,6 +498,7 @@ function animeContinueWatchingRow() {
       name: item.name,
       poster: item.poster || '',
       releaseInfo: item.label || '',
+      progressRecord: item,
     })),
   };
 }
@@ -1300,7 +1301,7 @@ function cardHtml(m, contentKind = '') {
   // Pôster vertical preenchido, seguindo PosterImage/MoviesRow do JetStream.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
-  const p = progressFor(m.id);
+  const p = m.progressRecord || progressFor(m.id);
   const pct = progressPercent(p);
   const bar = pct > 0 ? `<div class="progress" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></div>` : '';
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
@@ -2697,6 +2698,7 @@ function continueWatchingRow() {
       name: p.name,
       poster: p.poster,
       releaseInfo: p.label,
+      progressRecord: p,
     })),
   };
 }
