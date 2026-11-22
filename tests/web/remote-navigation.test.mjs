@@ -299,8 +299,10 @@ searchFocusPage.on('pageerror', (error) => failures.push('[search focus] erro JS
 await searchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="sf"><input id="sq" type="search" aria-label="Pesquisar"><button type="submit">Pesquisar</button></form><p id="search-status">Digite um título</p><div id="rows"></div></section></main></body></html>');
 await searchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
 await searchFocusPage.evaluate(() => {
+  window.__searchSubmitCount = 0;
   document.querySelector('#sf').addEventListener('submit', (event) => {
     event.preventDefault();
+    window.__searchSubmitCount++;
     const results = document.querySelector('#rows');
     const status = document.querySelector('#search-status');
     results.setAttribute('aria-busy', 'true');
@@ -321,6 +323,19 @@ try {
   await searchFocusPage.waitForFunction(() => document.activeElement?.id === 'search-result', null, { timeout: 1500 });
 } catch {
   failures.push('[search focus] Enter na busca não transferiu o foco ao primeiro resultado carregado');
+}
+// DPAD_CENTER também confirma a busca quando o teclado envia keyCode 23.
+await searchFocusPage.locator('#sq').focus();
+await searchFocusPage.evaluate(() => {
+  document.querySelector('#sq').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Unidentified', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+await searchFocusPage.waitForFunction(() => window.__searchSubmitCount === 2);
+try {
+  await searchFocusPage.waitForFunction(() => document.activeElement?.id === 'search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[search focus] DPAD_CENTER não confirmou a busca e transferiu o foco ao resultado');
 }
 await searchFocusPage.close();
 
