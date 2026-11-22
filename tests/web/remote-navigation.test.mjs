@@ -82,6 +82,7 @@ await page.setContent(`<!doctype html><html><head><style>
       </section>
       <button id="action">Ação</button>
       <label><input id="remote-toggle" type="checkbox"> Opção de teste</label>
+      <label><input id="remote-radio" type="radio" name="remote-choice"> Escolha de teste</label>
     </section>
   </main>
   <dialog id="test-dialog"><button id="dialog-first" value="cancel">Primeiro</button><button id="dialog-last">Último</button></dialog>
@@ -115,6 +116,13 @@ await press('ArrowLeft');
 await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
 await press('ArrowRight');
 await expectFocus('card-1', 'retorno do menu restaura o último controle do conteúdo');
+
+// O mesmo limite esquerdo vale em qualquer seção, não apenas na primeira linha.
+await page.locator('#card-4').focus();
+await press('ArrowLeft');
+await expectFocus('nav-home', 'primeiro card de outra seção também permite entrar no menu');
+await press('ArrowRight');
+await expectFocus('card-4', 'menu restaura o card focado da seção de origem');
 
 // Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
 await page.locator('#card-3').focus();
@@ -225,6 +233,17 @@ await page.evaluate(() => {
 });
 if (!(await page.locator('#remote-toggle').isChecked())) failures.push('[remote-navigation] OK/DPAD_CENTER não marcou o checkbox focado');
 if (await page.evaluate(() => window.__toggleChangeCount) !== 1) failures.push('[remote-navigation] OK/DPAD_CENTER não deve alternar o checkbox mais de uma vez');
+
+await page.locator('#remote-radio').focus();
+await page.evaluate(() => {
+  window.__radioChangeCount = 0;
+  document.querySelector('#remote-radio').addEventListener('change', () => window.__radioChangeCount++);
+  document.querySelector('#remote-radio').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'DPAD_CENTER', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+if (!(await page.locator('#remote-radio').isChecked())) failures.push('[remote-navigation] OK/DPAD_CENTER não selecionou o radio focado');
+if (await page.evaluate(() => window.__radioChangeCount) !== 1) failures.push('[remote-navigation] OK/DPAD_CENTER não deve selecionar o radio mais de uma vez');
 
 // Em Google TV, OK direto no controle inicial também ativa o modo remoto.
 // A abertura assíncrona de detalhes deve transferir o foco ao botão principal.
