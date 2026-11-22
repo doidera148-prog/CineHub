@@ -490,6 +490,85 @@ jobs:
           done)
           test -n "$arm64_apk" || { echo "APK com bibliotecas nativas arm64-v8a não foi gerado"; exit 1; }
           echo "APK ARM64 gerado e validado: $arm64_apk"
+      - name: Auditar permissões e certificados dos APKs assinados
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          mkdir -p audit
+          reference_signers=""
+          # SHA-256 do certificado permanente das releases de produção build-756/build-808.
+          expected_release_signer='64049468f768f564664245ccbcd570ea9da3aca14b27da34d45c631f5a1e2fb6'
+
+          for abi in arm arm64 x86 x86_64; do
+            apk="signed/app-$abi-release.apk"
+            test -s "$apk" || { echo "::error::APK assinado ausente para $abi."; exit 1; }
+
+            package_line=$("$BT/aapt" dump badging "$apk" | sed -n '1p')
+            case "$package_line" in
+              "package: name='com.cinehub.app' versionCode='$CINEHUB_ANDROID_VERSION_CODE'"*) ;;
+              *)
+                echo "::error::Identidade/versionCode inesperado no APK $abi: $package_line"
+                exit 1
+                ;;
+            esac
+
+            permissions_file="$RUNNER_TEMP/cinehub-$abi-permissions.txt"
+            manifest_file="$RUNNER_TEMP/cinehub-$abi-manifest.txt"
+            "$BT/aapt" dump permissions "$apk" > "$permissions_file"
+            "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest_file"
+
+            if ! grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' "$permissions_file"; then
+              echo "::error::O APK $abi não declara REQUEST_INSTALL_PACKAGES; o atualizador interno pode deixar de funcionar."
+              exit 1
+            fi
+
+            for permission in \
+              android.permission.READ_SMS \
+              android.permission.RECEIVE_SMS \
+              android.permission.BIND_NOTIFICATION_LISTENER_SERVICE \
+              android.permission.BIND_ACCESSIBILITY_SERVICE; do
+              if grep -Fq "$permission" "$manifest_file"; then
+                echo "::error::Permissão sensível inesperada no manifesto final de $abi: $permission"
+                exit 1
+              fi
+            done
+
+            certificate_report=$("$BT/apksigner" verify --verbose --print-certs "$apk")
+            signer_digests=$(printf '%s\n' "$certificate_report" \
+              | awk -F': ' '/Signer #[0-9]+ certificate SHA-256 digest:/ { print tolower($2) }' \
+              | sort)
+            if [ -z "$signer_digests" ]; then
+              echo "::error::Não foi possível extrair o SHA-256 do certificado de assinatura de $abi."
+              exit 1
+            fi
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$signer_digests" != "$expected_release_signer" ]; then
+              echo "::error::O APK $abi não foi assinado com o certificado permanente de produção do CineHub."
+              exit 1
+            fi
+            if [ -z "$reference_signers" ]; then
+              reference_signers="$signer_digests"
+            elif [ "$signer_digests" != "$reference_signers" ]; then
+              echo "::error::Os APKs de arquiteturas diferentes não usam o mesmo conjunto de certificados."
+              exit 1
+            fi
+
+            {
+              echo "CineHub Android final APK audit"
+              echo "ABI: $abi"
+              echo "File: $apk"
+              echo "Package metadata:"
+              printf '%s\n' "$package_line"
+              echo
+              echo "Signer verification:"
+              printf '%s\n' "$certificate_report"
+              echo
+              echo "Merged manifest permissions:"
+              cat "$permissions_file"
+            } > "audit/cinehub-$abi.txt"
+          done
+
+          echo "Todos os APKs têm identidade, versionCode, assinatura consistente e permissões verificadas."
+          printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
@@ -612,7 +691,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cinehub-android-phone-tv
-          path: signed/*.apk
+          path: |
+            signed/*.apk
+            audit/*.txt
 
   release:
     # Só publica quando testes, lint e teste de fumaça da interface passaram.

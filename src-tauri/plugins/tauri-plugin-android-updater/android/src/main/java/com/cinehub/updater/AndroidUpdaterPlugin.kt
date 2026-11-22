@@ -3,7 +3,9 @@ package com.cinehub.updater
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -253,11 +255,13 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             throw IOException("O SHA-256 do APK não confere. A instalação foi bloqueada.")
         }
 
-        val archive = activity.packageManager.getPackageArchiveInfo(temporary.absolutePath, 0)
-            ?: run {
-                temporary.delete()
-                throw IOException("O APK baixado não é um pacote Android válido.")
-            }
+        val archive = activity.packageManager.getPackageArchiveInfo(
+            temporary.absolutePath,
+            signingInfoFlags()
+        ) ?: run {
+            temporary.delete()
+            throw IOException("O APK baixado não é um pacote Android válido.")
+        }
         val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             archive.longVersionCode
         } else {
@@ -269,6 +273,24 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             throw IOException("O APK não corresponde ao pacote ou à versão publicados para o CineHub.")
         }
 
+        val signerCertificatesMatch = try {
+            val installedPackage = activity.packageManager.getPackageInfo(
+                activity.packageName,
+                signingInfoFlags()
+            )
+            AndroidUpdatePolicy.hasSameSignerCertificates(
+                signerCertificates(installedPackage),
+                signerCertificates(archive)
+            )
+        } catch (error: Exception) {
+            temporary.delete()
+            throw IOException("Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.", error)
+        }
+        if (!signerCertificatesMatch) {
+            temporary.delete()
+            throw IOException("A assinatura digital do APK não corresponde à assinatura instalada do CineHub. A instalação foi bloqueada.")
+        }
+
         destination.delete()
         if (!temporary.renameTo(destination)) {
             temporary.delete()
@@ -276,6 +298,22 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         return destination
     }
+
+    @Suppress("DEPRECATION")
+    private fun signingInfoFlags(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+
+    @Suppress("DEPRECATION")
+    private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
+        } else {
+            packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
+        }
 
     private fun startPackageInstaller(apk: File) {
         val installer = activity.packageManager.packageInstaller
