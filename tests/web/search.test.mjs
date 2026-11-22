@@ -34,6 +34,13 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     await new Promise(resolve => setTimeout(resolve, delay));
     if (args.q === 'erro') throw new Error('falha simulada');
     const label = args.kind === 'anime' ? 'Anime' : 'Resultado';
+    if (args.q === 'serie-progress') {
+      return { rows: [{
+        title: 'Séries', addon: 'Addon de teste', metas: [{
+          id: 'series-fallback-1', type: 'series', name: 'Série com episódio retomável', poster: ''
+        }]
+      }] };
+    }
     return { rows: args.q === 'vazio' ? [] : [{
       title: 'Pesquisa', addon: 'Addon de teste', metas: [{
         id: 'search-' + args.q, type: args.kind === 'anime' ? 'series' : args.kind || 'movie',
@@ -110,6 +117,14 @@ const seedAnimePersonalLibrary = () => page.evaluate(() => {
     'series-progress-1': {
       seriesId: 'series-progress-1', type: 'series', name: 'Série em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 50
+    },
+    'series-fallback-resumable': {
+      seriesId: 'series-fallback-1', type: 'series', name: 'Série com episódio retomável',
+      poster: '', label: 'Episódio 3', t: 480, duration: 1440, updated: 15
+    },
+    'series-fallback-watched': {
+      seriesId: 'series-fallback-1', type: 'series', name: 'Série com episódio assistido',
+      poster: '', label: 'Episódio 4', t: 1440, duration: 1440, updated: 45, watched: true
     }
   }));
 });
@@ -458,6 +473,15 @@ try {
   assert.equal(savedHomeAnime.type, 'series');
   assert.equal(savedHomeAnime.catalogKind, 'anime',
     'abrir e salvar um anime da página inicial deve manter o tipo técnico e a categoria');
+
+  // Cartões comuns de séries também devem priorizar o episódio retomável sobre um episódio já visto.
+  await page.goto(`${base}/#/search?q=serie-progress`);
+  const fallbackSeriesCard = page.locator('#rows a.card[href="#/detail/series/series-fallback-1"]');
+  await page.waitForFunction(() => document.querySelector('#rows a.card[href="#/detail/series/series-fallback-1"]'));
+  assert.equal(await fallbackSeriesCard.locator('.progress span').getAttribute('style'), 'width:33.3%',
+    'cartões comuns devem usar o episódio parcialmente assistido mais recente, não o episódio mais recente concluído');
+  assert.equal(await fallbackSeriesCard.locator('.seen').count(), 0,
+    'um episódio concluído não deve marcar a série inteira como assistida enquanto houver outro episódio retomável');
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
   console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');

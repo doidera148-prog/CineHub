@@ -1281,9 +1281,12 @@ function heroStyle(bg) {
 function progressFor(id) {
   const all = store.get('progress', {});
   if (all[id]) return all[id];
-  return Object.values(all)
+  const episodes = Object.values(all)
     .filter((progress) => progress && progress.seriesId === id)
-    .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0))[0] || null;
+    .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0));
+  // Uma reprodução concluída não deve ocultar outro episódio que ainda pode ser retomado.
+  return episodes.find((progress) => !progress.watched && progress.duration > 0 &&
+    progress.t > 5 && progress.t < progress.duration - 60) || episodes[0] || null;
 }
 
 // Cartaz remoto indisponível: substitui a imagem quebrada pelo título, sem deixar ícone de erro.
