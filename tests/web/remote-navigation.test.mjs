@@ -528,8 +528,12 @@ await page.evaluate(() => {
   row.innerHTML = '<div class="strip"><a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a></div>';
   view.replaceChildren(row);
 });
-await setActiveNavigation('nav-home');
 await page.waitForFunction(() => location.hash === '#/');
+// Aguarda a restauração de foco iniciada pelo hashchange antes de testar o Back na raiz.
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
+await setActiveNavigation('nav-home');
 await page.locator('#card-2').focus();
 await press('Escape');
 await expectFocus('nav-home', 'Voltar no conteúdo deve focar o destino ativo do menu lateral');
