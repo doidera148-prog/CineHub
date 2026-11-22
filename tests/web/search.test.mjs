@@ -26,6 +26,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
 window.__searchCalls = [];
 window.__metaCalls = [];
+window.__animeHomeRowsEnabled = false;
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'search') {
     window.__searchCalls.push({ ...args, at: Date.now() });
@@ -46,7 +47,18 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       await new Promise(resolve => setTimeout(resolve, 300));
       window.__animeHomeFinished = true;
     }
-    return { rows: [] };
+    return {
+      rows: window.__animeHomeRowsEnabled && window.location.hash === '#/'
+        ? [{
+          title: 'Animes da página inicial',
+          addon: 'Addon de anime',
+          metas: [{
+            id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
+            poster: '', background: 'https://img.example/anime-background.jpg'
+          }]
+        }]
+        : []
+    };
   }
   if (cmd === 'meta') {
     window.__metaCalls.push({ kind: args.kind, id: args.id });
@@ -364,6 +376,30 @@ try {
         `pesquisa não deve sobrepor a marca em ${width}px: ${JSON.stringify(layout)}`);
     }
   }
+
+  // O catálogo anime da página inicial pode retornar type=series; a categoria deve sobreviver.
+  await page.route('https://img.example/**', (route) => route.fulfill({ status: 204, body: '' }));
+  await page.evaluate(() => { window.__animeHomeRowsEnabled = true; });
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(() => document.querySelector('#rows a.card[href$="/anime"]'));
+  const homeAnimeCard = page.locator('#rows a.card[href$="/anime"]');
+  assert.equal(await homeAnimeCard.getAttribute('href'), '#/detail/series/home-anime-1/anime',
+    'cartões anime da página inicial devem preservar a categoria de catálogo');
+  await page.waitForFunction(() => document.querySelector('#billboard .actions a'));
+  const billboardLinks = await page.locator('#billboard .actions a').evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')));
+  assert.deepEqual(billboardLinks, [
+    '#/detail/series/home-anime-1/anime',
+    '#/detail/series/home-anime-1/anime',
+  ], 'destaques da página inicial também devem preservar a categoria anime');
+  await homeAnimeCard.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedHomeAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'home-anime-1'));
+  assert.equal(savedHomeAnime.type, 'series');
+  assert.equal(savedHomeAnime.catalogKind, 'anime',
+    'abrir e salvar um anime da página inicial deve manter o tipo técnico e a categoria');
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
   console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');

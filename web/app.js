@@ -389,8 +389,15 @@ async function homePage(alive) {
   const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
   if (!alive()) return;
   const rowsOf = (r) => (r.status === 'fulfilled' ? r.value.rows : []);
+  // A origem "anime" pode retornar metas tecnicamente tipadas como series/movie.
+  // Preserve a categoria de catálogo nas fileiras, cartões, paginação e destaque.
+  const animeRows = rowsOf(a).map((row) => ({
+    ...row,
+    contentKind: 'anime',
+    metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+  }));
   const cont = continueWatchingRow();
-  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...rowsOf(a)];
+  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
   renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
   renderBillboard(rows);
 }
@@ -417,7 +424,8 @@ function renderBillboard(rows) {
     const bg = isWebUrl(m.background) ? m.background : m.poster;
     const kindLabel = typeLabel(m.type) || 'Filme';
     const info = [m.releaseInfo, kindLabel].filter(Boolean).join(' · ');
-    const href = `#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}`;
+    const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
+    const href = `#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}`;
     return `
       <div class="billboard-slide${i === 0 ? ' is-active' : ''}" data-i="${i}" style="background-image: ${cssUrl(bg)}">
         <div class="billboard-info">
@@ -1177,7 +1185,7 @@ function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', conten
     box.innerHTML = `<p class="muted">${esc(emptyMsg)}</p>`;
     return;
   }
-  for (const row of rows) box.append(rowEl(row, pageable && Boolean(row.transportUrl), contentKind));
+  for (const row of rows) box.append(rowEl(row, pageable && Boolean(row.transportUrl), contentKind || row.contentKind || ''));
 }
 
 // Um trilho de catálogo. Quando o catálogo pode ser paginado, mostra "Carregar mais".
