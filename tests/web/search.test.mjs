@@ -28,7 +28,6 @@ window.__searchCalls = [];
 window.__metaCalls = [];
 window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__androidUpdateCalls = [];
-window.__androidInstallPermission = false;
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'plugin:android-updater|checkUpdate') {
     window.__androidUpdateCalls.push('check');
@@ -39,20 +38,12 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       tagName: 'build-780',
       assetName: 'app-arm64-release.apk',
       apkSize: 1048576,
-      releaseNotes: 'Correções e melhorias de estabilidade.',
-      canRequestInstall: window.__androidInstallPermission
+      releaseNotes: 'Correções e melhorias de estabilidade.'
     };
-  }
-  if (cmd === 'plugin:android-updater|requestInstallPermission') {
-    window.__androidUpdateCalls.push('permission');
-    window.__androidInstallPermission = true;
-    return { opened: true };
   }
   if (cmd === 'plugin:android-updater|downloadAndInstall') {
     window.__androidUpdateCalls.push('install');
-    return window.__androidInstallPermission
-      ? { started: true, tagName: 'build-780' }
-      : { permissionRequired: true };
+    return { started: true, tagName: 'build-780' };
   }
   if (cmd === 'search') {
     window.__searchCalls.push({ ...args, at: Date.now() });
@@ -509,7 +500,7 @@ try {
   assert.equal(await fallbackSeriesCard.locator('.seen').count(), 0,
     'um episódio concluído não deve marcar a série inteira como assistida enquanto houver outro episódio retomável');
 
-  // O atualizador aparece no Android/Google TV e respeita a autorização do instalador do sistema.
+  // O atualizador aparece no Android/Google TV e entrega o APK verificado ao instalador do sistema sem permissão de instalação direta.
   const updaterPage = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Google TV) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
@@ -522,17 +513,14 @@ try {
   assert.equal(await updaterPage.locator('#android-update-install').isHidden(), true);
   await updaterPage.locator('#android-update-check').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('build-780'));
-  assert.equal(await updaterPage.locator('#android-update-install').isDisabled(), true,
-    'não deve iniciar instalação antes da autorização do Android');
-  assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false);
-  await updaterPage.locator('#android-update-permission').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Conclua a permissão'));
-  await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-install')?.disabled === false);
+  assert.equal(await updaterPage.locator('#android-update-install').isDisabled(), false,
+    'o download deve estar disponível sem solicitar permissão de instalação direta');
+  assert.equal(await updaterPage.locator('#android-update-permission').count(), 0,
+    'a tela não deve expor um fluxo de permissão de instalação direta');
   await updaterPage.locator('#android-update-install').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador do Android foi aberto'));
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
-  assert.deepEqual(updaterCalls, ['check', 'permission', 'check', 'install']);
+  assert.deepEqual(updaterCalls, ['check', 'install']);
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();
 
