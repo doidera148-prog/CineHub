@@ -199,8 +199,8 @@ private data class Skip(val kind: String, val start: Double, val end: Double) {
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /**
-     * Botão Voltar: a página decide primeiro (fecha diálogo ou player, volta uma tela, ou pede
-     * "Voltar de novo para sair", em window.__cinehubBack). Só quando ela não trata, o sistema segue.
+     * A página fecha primeiro os overlays e retorna entre destinos. No menu lateral,
+     * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
      */
     override fun load(webView: WebView) {
         super.load(webView)
