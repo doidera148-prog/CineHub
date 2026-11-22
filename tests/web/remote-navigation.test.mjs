@@ -487,7 +487,15 @@ if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo 
 await page.waitForFunction((previous) => location.hash !== previous, routeBeforeBack);
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
-await page.evaluate(() => { location.hash = '#/'; });
+await page.evaluate(() => {
+  location.hash = '#/';
+  const view = document.querySelector('#view');
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.id = 'back-navigation-row';
+  row.innerHTML = '<div class="strip"><a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a></div>';
+  view.replaceChildren(row);
+});
 await setActiveNavigation('nav-home');
 await page.waitForFunction(() => location.hash === '#/');
 await page.locator('#card-2').focus();
