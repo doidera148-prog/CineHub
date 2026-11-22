@@ -427,8 +427,8 @@ try {
   // O catálogo anime da página inicial pode retornar type=series; a categoria deve sobreviver.
   await page.route('https://img.example/**', (route) => route.fulfill({ status: 204, body: '' }));
   await page.goto(`${base}/?animeHomeFixture=1#/`);
-  await page.waitForFunction(() => document.querySelector('#rows a.card[href$="/anime"]'));
-  const homeAnimeCard = page.locator('#rows a.card[href$="/anime"]');
+  await page.waitForFunction(() => document.querySelector('#rows a.card[href="#/detail/series/home-anime-1/anime"]'));
+  const homeAnimeCard = page.locator('#rows a.card[href="#/detail/series/home-anime-1/anime"]');
   assert.equal(await homeAnimeCard.getAttribute('href'), '#/detail/series/home-anime-1/anime',
     'cartões anime da página inicial devem preservar a categoria de catálogo');
   await page.waitForFunction(() => document.querySelector('#billboard .actions a'));
