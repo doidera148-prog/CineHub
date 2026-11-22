@@ -98,6 +98,17 @@ async function expectFocus(id, label) {
   const actual = await focused();
   if (actual !== id) failures.push(`[remote-navigation] ${label}: esperado ${id}, recebido ${actual}`);
 }
+async function expectBodyFocus(label) {
+  const isBodyFocused = await page.evaluate(() => document.activeElement === document.body);
+  if (!isBodyFocused) {
+    const actual = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName.toLowerCase()}#${el.id || '(sem id)'}` : 'nenhum elemento';
+    });
+    failures.push(`[remote-navigation] ${label}: esperado foco no body, recebido ${actual}`);
+  }
+}
+}
 
 // Horizontal: avança e recua dentro do mesmo trilho.
 await page.locator('#card-1').focus();
@@ -384,7 +395,7 @@ await page.evaluate(() => {
   location.hash = '#/detail/movie/touch-test';
 });
 await page.waitForTimeout(50);
-await expectFocus('', 'toque ao abrir detalhes não deve selecionar a busca');
+await expectBodyFocus('toque ao abrir detalhes deve deixar o foco no body, sem selecionar a busca');
 
 // Mesmo com navegação por D-pad, uma tela de carregamento vazia não deve
 // direcionar o foco para a barra de pesquisa do topo; quando o conteúdo chegar,
@@ -403,7 +414,7 @@ await page.evaluate(() => {
   location.hash = '#/detail/movie/remote-test';
 });
 await page.waitForTimeout(50);
-await expectFocus('', 'carregamento de detalhes via D-pad não deve focar a busca');
+await expectBodyFocus('carregamento de detalhes via D-pad deve manter o foco no body até os controles carregarem');
 await page.evaluate(() => {
   setTimeout(() => {
     const primary = document.createElement('button');
@@ -423,7 +434,7 @@ if (await page.evaluate(() => document.activeElement?.id === 'q')) {
 await page.locator('#search').focus();
 const textBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (textBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou o campo de texto');
-await expectFocus('', 'Voltar nativo deve retirar o foco do campo de texto');
+await expectBodyFocus('Voltar nativo deve retirar o foco do campo de texto e devolvê-lo ao body');
 
 // Voltar fecha um diálogo usando a ação de cancelar, sem navegar por trás dele.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
