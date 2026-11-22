@@ -1,6 +1,5 @@
 const COMMANDS: &[&str] = &[
     "check_update",
-    "request_install_permission",
     "download_and_install",
 ];
 
