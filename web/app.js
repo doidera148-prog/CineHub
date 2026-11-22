@@ -2816,7 +2816,7 @@ async function settingsPage() {
       permissionHelp.hidden = true;
       updateNotes.hidden = true;
       try {
-        const result = await call('plugin:android-updater|check_update');
+        const result = await call('plugin:android-updater|checkUpdate');
         if (!updateStatus.isConnected) return;
         pendingUpdate = result.updateAvailable ? result : null;
         if (!result.updateAvailable) {
@@ -2845,7 +2845,7 @@ async function settingsPage() {
     permissionButton.onclick = async () => {
       permissionButton.disabled = true;
       try {
-        const result = await call('plugin:android-updater|request_install_permission');
+        const result = await call('plugin:android-updater|requestInstallPermission');
         updateStatus.textContent = result.opened
           ? 'Conclua a permissão nas configurações do Android. Depois volte e toque em Verificar atualização.'
           : 'A permissão para instalar apps já está liberada. Toque em Verificar atualização.';
@@ -2862,7 +2862,7 @@ async function settingsPage() {
       checkButton.disabled = true;
       updateStatus.textContent = 'Baixando o APK e conferindo integridade e identidade do pacote…';
       try {
-        const result = await call('plugin:android-updater|download_and_install');
+        const result = await call('plugin:android-updater|downloadAndInstall');
         if (result.permissionRequired) {
           updateStatus.textContent = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e tente novamente.';
           permissionButton.hidden = false;

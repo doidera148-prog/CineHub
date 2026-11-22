@@ -30,7 +30,7 @@ window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1'
 window.__androidUpdateCalls = [];
 window.__androidInstallPermission = false;
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
-  if (cmd === 'plugin:android-updater|check_update') {
+  if (cmd === 'plugin:android-updater|checkUpdate') {
     window.__androidUpdateCalls.push('check');
     return {
       updateAvailable: true,
@@ -43,12 +43,12 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       canRequestInstall: window.__androidInstallPermission
     };
   }
-  if (cmd === 'plugin:android-updater|request_install_permission') {
+  if (cmd === 'plugin:android-updater|requestInstallPermission') {
     window.__androidUpdateCalls.push('permission');
     window.__androidInstallPermission = true;
     return { opened: true };
   }
-  if (cmd === 'plugin:android-updater|download_and_install') {
+  if (cmd === 'plugin:android-updater|downloadAndInstall') {
     window.__androidUpdateCalls.push('install');
     return window.__androidInstallPermission
       ? { started: true, tagName: 'build-780' }
