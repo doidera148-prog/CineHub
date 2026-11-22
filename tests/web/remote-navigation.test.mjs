@@ -99,11 +99,11 @@ await expectFocus('card-4', 'seta para baixo entre trilhos');
 await press('ArrowUp');
 await expectFocus('card-1', 'seta para cima entre trilhos');
 await press('ArrowUp');
-await expectFocus('card-1', 'limite superior não deve mover foco para outro eixo');
+await expectFocus('nav-home', 'primeiro trilho retorna ao menu quando não há destaque acima');
 
 await page.locator('#card-3').focus();
 await press('ArrowUp');
-await expectFocus('card-3', 'limite superior não pode saltar diagonalmente para a busca');
+await expectFocus('nav-home', 'seta para cima não deve saltar diagonalmente para a busca');
 await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
