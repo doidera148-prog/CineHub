@@ -176,10 +176,10 @@
     for (let index = currentRowIndex + delta; index >= 0 && index < rows.length; index += delta) {
       const targetItems = rowItems(rows[index]);
       if (!targetItems.length) continue;
-      // Cada trilho expõe seu primeiro card como FocusRequester de entrada.
-      // DOWN/UP seguem esse ponto de entrada, em vez de recalcular uma coluna
-      // geométrica que pode mudar conforme a largura ou a quantidade de cards.
-      return targetItems[0];
+      // Cada trilho restaura seu último item focado, como focusRestorer do JetStream.
+      // O primeiro item é apenas o ponto de entrada quando ainda não há histórico
+      // válido (por exemplo, na primeira visita à categoria).
+      return rememberedGroupTarget(rows[index]) || targetItems[0];
     }
     return null;
   }
