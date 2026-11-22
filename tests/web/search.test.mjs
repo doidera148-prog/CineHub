@@ -26,7 +26,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
 window.__searchCalls = [];
 window.__metaCalls = [];
-window.__animeHomeRowsEnabled = false;
+window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'search') {
     window.__searchCalls.push({ ...args, at: Date.now() });
@@ -379,8 +379,7 @@ try {
 
   // O catálogo anime da página inicial pode retornar type=series; a categoria deve sobreviver.
   await page.route('https://img.example/**', (route) => route.fulfill({ status: 204, body: '' }));
-  await page.evaluate(() => { window.__animeHomeRowsEnabled = true; });
-  await page.goto(`${base}/#/`);
+  await page.goto(`${base}/?animeHomeFixture=1#/`);
   await page.waitForFunction(() => document.querySelector('#rows a.card[href$="/anime"]'));
   const homeAnimeCard = page.locator('#rows a.card[href$="/anime"]');
   assert.equal(await homeAnimeCard.getAttribute('href'), '#/detail/series/home-anime-1/anime',
