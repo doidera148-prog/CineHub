@@ -365,9 +365,30 @@ jobs:
           key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
+      - name: Definir versionCode crescente para atualização interna
+        working-directory: src-tauri
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          version_code=$((2000000 + BUILD_NUMBER))
+          jq --argjson version_code "$version_code" '.bundle.android.versionCode = $version_code' tauri.conf.json > tauri.conf.tmp
+          mv tauri.conf.tmp tauri.conf.json
+          echo "CINEHUB_ANDROID_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "Android versionCode: $version_code"
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
+      - name: Verificar versionCode do APK
+        run: |
+          set -euo pipefail
+          gradle_file=src-tauri/gen/android/app/build.gradle.kts
+          test -s "$gradle_file" || { echo "::error::Gradle Android não foi gerado."; exit 1; }
+          grep -Eq "versionCode[[:space:]]*=[[:space:]]*${CINEHUB_ANDROID_VERSION_CODE}" "$gradle_file" || {
+            echo "::error::versionCode do projeto Android não corresponde ao número crescente da build."
+            grep -n "versionCode" "$gradle_file" || true
+            exit 1
+          }
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
