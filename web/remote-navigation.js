@@ -22,6 +22,7 @@
   let routeFocusOrigin = null;
   let routeFocusFromChrome = false;
   let routeFocusTarget = null;
+  let pendingSearchFocus = false;
   let activeRouteKey = routeKey();
   let lastBackAt = 0;
   const routeFocusMemory = new Map();
@@ -198,6 +199,21 @@
     if (isVisible(lastMainFocus) && main?.contains(lastMainFocus)) return lastMainFocus;
     const remembered = findFocusByIdentity(document.querySelector('#view'), routeFocusMemory.get(activeRouteKey));
     return remembered || focusables(document.querySelector('#view'))[0] || null;
+  }
+
+  function restorePendingSearchFocus() {
+    if (!pendingSearchFocus || !remoteMode || activeModal()) return;
+    const form = document.querySelector('#sf, #anime-search-form');
+    const results = document.querySelector('#anime-search-results, #rows');
+    if (!form || !results) return;
+
+    const status = document.querySelector('#search-status, #anime-search-status');
+    const searching = results.getAttribute('aria-busy') === 'true' ||
+      /pesquisando/i.test(status?.textContent || '');
+    if (searching) return;
+
+    const target = focusables(results)[0] || form.querySelector('button:not(:disabled)');
+    if (target && focusElement(target)) pendingSearchFocus = false;
   }
 
   function activeModal() {
@@ -419,6 +435,7 @@
     } else {
       focusInitialTvControl();
       restorePendingRouteFocus();
+      restorePendingSearchFocus();
     }
   });
   observer.observe(document.body, { subtree: true, childList: true, attributes: true,
@@ -533,12 +550,23 @@
     // focusin também ocorre após toques. O modo remoto é ativado somente
     // por uma navegação explícita via D-pad/teclado em handleDirection.
   });
+  // No padrão de apps de TV, confirmar a busca entrega o foco à lista de resultados
+  // assim que o carregamento termina (e não deixa o usuário preso no campo de texto).
+  document.addEventListener('submit', (event) => {
+    if (!event.target?.matches?.('#sf, #anime-search-form, #top-search-form')) return;
+    if (!document.body?.classList.contains('tv-mode')) return;
+    remoteMode = true;
+    pendingSearchFocus = true;
+    requestAnimationFrame(() => requestAnimationFrame(restorePendingSearchFocus));
+  }, true);
+
   document.addEventListener('pointerdown', () => {
     remoteMode = false;
     pendingRouteFocus = false;
     routeFocusOrigin = null;
     routeFocusFromChrome = false;
     routeFocusTarget = null;
+    pendingSearchFocus = false;
   }, true);
   window.addEventListener('hashchange', () => {
     activeRouteKey = routeKey();
@@ -547,6 +575,7 @@
       routeFocusOrigin = null;
       routeFocusFromChrome = false;
       routeFocusTarget = null;
+      pendingSearchFocus = false;
       return;
     }
 
