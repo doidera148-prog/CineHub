@@ -1,13 +1,12 @@
 package com.cinehub.updater
 
 import android.app.Activity
-import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -25,6 +24,9 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
@@ -40,7 +42,6 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 put("latestVersionCode", release.versionCode)
                 put("tagName", release.tagName)
                 put("releaseNotes", release.notes)
-                put("canRequestInstall", canRequestPackageInstalls())
                 put("assetName", release.asset?.name ?: "")
                 put("apkSize", release.asset?.size ?: 0L)
             }
@@ -48,38 +49,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun requestInstallPermission(invoke: Invoke) {
-        if (canRequestPackageInstalls()) {
-            invoke.resolve(JSObject().apply {
-                put("opened", false)
-                put("alreadyAllowed", true)
-            })
-            return
-        }
-        activity.runOnUiThread {
-            try {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${activity.packageName}")
-                )
-                activity.startActivity(intent)
-                invoke.resolve(JSObject().apply {
-                    put("opened", true)
-                    put("alreadyAllowed", false)
-                })
-            } catch (error: Exception) {
-                invoke.reject("Não foi possível abrir a permissão de instalação do Android: ${error.message}")
-            }
-        }
-    }
-
-    @Command
     fun downloadAndInstall(invoke: Invoke) {
         runInBackground(invoke) {
-            if (!canRequestPackageInstalls()) {
-                return@runInBackground JSObject().apply { put("permissionRequired", true) }
-            }
-
             val release = fetchLatestRelease()
             val current = currentPackageInfo()
             if (!AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)) {
@@ -87,9 +58,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
             val apk = downloadAndVerify(asset, release)
-            withStagedApk(apk, ::startPackageInstaller) {
-                Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
-            }
+            openSystemInstaller(apk)
             JSObject().apply {
                 put("started", true)
                 put("tagName", release.tagName)
@@ -133,10 +102,6 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         return CurrentPackage(code, info.versionName.orEmpty())
     }
-
-    private fun canRequestPackageInstalls(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            activity.packageManager.canRequestPackageInstalls()
 
     private fun fetchLatestRelease(): UpdateRelease {
         val connection = openHttpsConnection(RELEASES_API, "application/vnd.github+json")
@@ -196,10 +161,13 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun downloadAndVerify(asset: ReleaseAsset, release: UpdateRelease): File {
         val connection = openHttpsConnection(asset.downloadUrl, "application/octet-stream")
-        val directory = File(activity.cacheDir, "app-updates")
+        val directory = File(activity.filesDir, "app-updates")
         if (!directory.exists() && !directory.mkdirs()) {
             connection.disconnect()
             throw IOException("Não foi possível preparar o espaço temporário para a atualização.")
+        }
+        cleanupStagedApks(directory) { staleFile ->
+            Log.w(TAG, "Não foi possível remover o APK temporário anterior: ${staleFile.name}")
         }
         if (directory.usableSpace < asset.size + MIN_FREE_SPACE_BYTES) {
             connection.disconnect()
@@ -277,33 +245,37 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         return destination
     }
 
-    private fun startPackageInstaller(apk: File) {
-        val installer = activity.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setSize(apk.length())
-        val sessionId = installer.createSession(params)
-        try {
-            installer.openSession(sessionId).use { session ->
-                FileInputStream(apk).use { input ->
-                    session.openWrite("cinehub-update.apk", 0, apk.length()).use { output ->
-                        input.copyTo(output, DOWNLOAD_BUFFER_SIZE)
-                        session.fsync(output)
-                    }
-                }
-                val callbackIntent = Intent(activity, AndroidUpdateInstallReceiver::class.java).apply {
-                    action = INSTALL_STATUS_ACTION
-                }
-                val pendingIntent = PendingIntent.getBroadcast(
-                    activity,
-                    sessionId,
-                    callbackIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                )
-                session.commit(pendingIntent.intentSender)
+    private fun openSystemInstaller(apk: File) {
+        val apkUri = FileProvider.getUriForFile(
+            activity,
+            "${activity.packageName}.updater.files",
+            apk
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, APK_MIME_TYPE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        val launchError = AtomicReference<Exception?>()
+        val launchComplete = CountDownLatch(1)
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(intent)
+            } catch (error: Exception) {
+                launchError.set(error)
+            } finally {
+                launchComplete.countDown()
             }
-        } catch (error: Exception) {
-            installer.abandonSession(sessionId)
-            throw error
+        }
+
+        if (!launchComplete.await(INSTALLER_START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            throw IOException("O Android não respondeu ao pedido para abrir o instalador.")
+        }
+        launchError.get()?.let { error ->
+            if (error is ActivityNotFoundException) {
+                throw IOException("Não foi encontrado um instalador de pacotes compatível neste aparelho.", error)
+            }
+            throw IOException("Não foi possível abrir o instalador oficial do Android: ${error.message}", error)
         }
     }
 
@@ -372,7 +344,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         const val MAX_APK_BYTES = 512L * 1024L * 1024L
         const val MIN_FREE_SPACE_BYTES = 16L * 1024L * 1024L
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
-        const val INSTALL_STATUS_ACTION = "com.cinehub.updater.INSTALL_STATUS"
+        const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        const val INSTALLER_START_TIMEOUT_SECONDS = 10L
         val ALLOWED_HTTPS_HOSTS = setOf(
             "api.github.com",
             "github.com",
