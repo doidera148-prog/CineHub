@@ -454,9 +454,12 @@
       const current = document.activeElement;
       if (!current || current === document.body || isTextEntry(current) ||
           current.matches('select, input[type="range"], video')) return;
-      if (current.matches('a[href], button:not(:disabled), summary, [role="button"], [tabindex]:not([tabindex="-1"])')) {
+      if (current.matches('a[href], button:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), summary, [role="button"], [tabindex]:not([tabindex="-1"])')) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        // Uma ativação por OK também caracteriza navegação por controle remoto.
+        // Isso mantém a restauração de foco ao abrir uma tela diretamente do foco inicial.
+        if (document.body?.classList.contains('tv-mode')) remoteMode = true;
         current.click();
       }
       return;
