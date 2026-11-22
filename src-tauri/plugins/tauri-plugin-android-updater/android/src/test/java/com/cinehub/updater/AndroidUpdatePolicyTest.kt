@@ -54,40 +54,29 @@ class AndroidUpdatePolicyTest {
     }
 
     @Test
-    fun deletesStagedApkAfterInstallerSessionIsCommitted() {
-        val apk = File.createTempFile("cinehub-staged-", ".apk")
-        var cleanupWarningCalled = false
-
-        val result = withStagedApk(
-            apk,
-            { stagedApk ->
-                assertTrue(stagedApk.exists())
-                "committed"
-            },
-            { cleanupWarningCalled = true }
+    fun removesOnlyPreviousUpdaterApksAndPartialDownloads() {
+        val directory = File(
+            System.getProperty("java.io.tmpdir"),
+            "cinehub-updater-test-${System.nanoTime()}"
         )
-
-        assertEquals("committed", result)
-        assertFalse(apk.exists())
-        assertFalse(cleanupWarningCalled)
-    }
-
-    @Test
-    fun deletesStagedApkWhenInstallerCommitFails() {
-        val apk = File.createTempFile("cinehub-staged-", ".apk")
-        var failure: IllegalStateException? = null
+        assertTrue(directory.mkdirs())
 
         try {
-            withStagedApk(
-                apk,
-                { throw IllegalStateException("commit failed") },
-                { }
-            )
-        } catch (error: IllegalStateException) {
-            failure = error
-        }
+            val oldApk = File(directory, "cinehub-build-780.apk").apply { writeText("old apk") }
+            val partialApk = File(directory, "cinehub-build-781.apk.part").apply { writeText("partial") }
+            val unrelatedFile = File(directory, "user-document.apk").apply { writeText("keep") }
+            val unrelatedUpdaterFile = File(directory, "cinehub-notes.txt").apply { writeText("keep") }
+            val cleanupFailures = mutableListOf<File>()
 
-        assertEquals("commit failed", failure?.message)
-        assertFalse(apk.exists())
+            cleanupStagedApks(directory) { cleanupFailures += it }
+
+            assertFalse(oldApk.exists())
+            assertFalse(partialApk.exists())
+            assertTrue(unrelatedFile.exists())
+            assertTrue(unrelatedUpdaterFile.exists())
+            assertTrue(cleanupFailures.isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 }
