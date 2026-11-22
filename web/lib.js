@@ -122,7 +122,14 @@
   }
 
   function cleanFav(f) {
-    return { id: str(f.id), type: str(f.type), name: str(f.name), poster: str(f.poster), releaseInfo: str(f.releaseInfo) };
+    return {
+      id: str(f.id),
+      type: str(f.type),
+      ...(f.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
+      name: str(f.name),
+      poster: str(f.poster),
+      releaseInfo: str(f.releaseInfo),
+    };
   }
 
   function cleanProgress(p) {
@@ -132,6 +139,7 @@
       label: str(p.label),
       seriesId: str(p.seriesId),
       type: str(p.type),
+      ...(p.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
       name: str(p.name),
       poster: str(p.poster),
       updated: num(p.updated),

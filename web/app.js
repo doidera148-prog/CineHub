@@ -389,8 +389,15 @@ async function homePage(alive) {
   const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
   if (!alive()) return;
   const rowsOf = (r) => (r.status === 'fulfilled' ? r.value.rows : []);
+  // A origem "anime" pode retornar metas tecnicamente tipadas como series/movie.
+  // Preserve a categoria de catálogo nas fileiras, cartões, paginação e destaque.
+  const animeRows = rowsOf(a).map((row) => ({
+    ...row,
+    contentKind: 'anime',
+    metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+  }));
   const cont = continueWatchingRow();
-  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...rowsOf(a)];
+  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
   renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
   renderBillboard(rows);
 }
@@ -417,7 +424,8 @@ function renderBillboard(rows) {
     const bg = isWebUrl(m.background) ? m.background : m.poster;
     const kindLabel = typeLabel(m.type) || 'Filme';
     const info = [m.releaseInfo, kindLabel].filter(Boolean).join(' · ');
-    const href = `#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}`;
+    const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
+    const href = `#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}`;
     return `
       <div class="billboard-slide${i === 0 ? ' is-active' : ''}" data-i="${i}" style="background-image: ${cssUrl(bg)}">
         <div class="billboard-info">
@@ -468,17 +476,116 @@ function renderBillboard(rows) {
   }, BILLBOARD_INTERVAL_MS);
 }
 
+function animeContinueWatchingRow() {
+  const seen = new Set();
+  const candidates = Object.values(store.get('progress', {}))
+    .filter((item) => item && (item.catalogKind === 'anime' || item.type === 'anime') && item.seriesId && item.name &&
+      !item.watched && item.duration > 0 && item.t > 5 && item.t < item.duration - 60)
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const items = candidates.filter((item) => {
+    if (seen.has(item.seriesId)) return false;
+    seen.add(item.seriesId);
+    return true;
+  }).slice(0, 20);
+  if (!items.length) return null;
+  return {
+    title: 'Continuar assistindo',
+    addon: 'CineHub',
+    metas: items.map((item) => ({
+      id: item.seriesId,
+      type: item.type || 'anime',
+      catalogKind: 'anime',
+      name: item.name,
+      poster: item.poster || '',
+      releaseInfo: item.label || '',
+      progressRecord: item,
+    })),
+  };
+}
+
 async function catalogPage(kind, title, alive) {
   if (kind === 'anime') {
-    setView('<h1>Animes</h1><form id="anime-search-form" role="search"><input id="anime-search-input" type="search" maxlength="200" placeholder="Pesquisar animes…" autocomplete="off" aria-label="Pesquisar animes"><button type="submit">Pesquisar</button></form><p id="anime-search-status" class="muted small" role="status" aria-live="polite">Pesquise para encontrar títulos nos addons de anime.</p><div id="anime-search-results"></div><h2 class="section-heading">Catálogos</h2><div id="rows">' + skeleton() + skeleton() + '</div>');
+    setView(`
+      <div class="anime-page">
+        <header class="anime-intro">
+          <p class="eyebrow">ANIMAÇÃO JAPONESA</p>
+          <h1>Animes</h1>
+          <p>Continue seus episódios, revisite sua lista ou explore os catálogos instalados.</p>
+        </header>
+        <form id="anime-search-form" class="anime-search-form" role="search">
+          <input id="anime-search-input" type="search" maxlength="200" enterkeyhint="search"
+            placeholder="Pesquisar animes…" autocomplete="off" aria-label="Pesquisar animes"
+            aria-controls="anime-search-results" aria-describedby="anime-search-status">
+          <button type="submit">Pesquisar</button>
+          <button id="anime-search-clear" class="chip anime-search-clear" type="button"
+            aria-label="Limpar pesquisa de animes" aria-controls="anime-search-results" hidden>Limpar</button>
+        </form>
+        <p id="anime-search-status" class="anime-search-status muted small" role="status" aria-live="polite">
+          Pesquise pelo nome de um anime. Os resultados vêm dos addons instalados.
+        </p>
+        <div id="anime-search-results" class="anime-search-results" role="region" aria-label="Resultados da pesquisa de animes"></div>
+        <section id="anime-personal-section" class="anime-personal-section" aria-labelledby="anime-personal-heading" hidden>
+          <h2 id="anime-personal-heading" class="anime-section-heading">Sua programação</h2>
+          <div id="anime-personal-rows"></div>
+        </section>
+        <section class="anime-catalog-section" aria-labelledby="anime-catalog-heading">
+          <h2 id="anime-catalog-heading" class="anime-section-heading">Explorar catálogos</h2>
+          <div id="rows">${skeleton()}${skeleton()}</div>
+        </section>
+      </div>`);
     const input = $('#anime-search-input');
-    const submit = (event) => { event?.preventDefault(); flushSearch(input, (value) => runAnimeSearch(value)); };
-    $('#anime-search-form').onsubmit = submit;
+    const clearButton = $('#anime-search-clear');
+    const syncClearButton = () => { clearButton.hidden = !input.value; };
+    const clearAnimeSearch = (restoreFocus = false) => {
+      input.value = '';
+      syncClearButton();
+      runAnimeSearch('');
+      if (restoreFocus) input.focus({ preventScroll: true });
+    };
+    $('#anime-search-form').onsubmit = (event) => {
+      event.preventDefault();
+      flushSearch(input, (value) => runAnimeSearch(value));
+    };
+    input.addEventListener('input', syncClearButton);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && input.value && !composingSearchInputs.has(input)) {
+        event.preventDefault();
+        clearAnimeSearch(true);
+      }
+    });
+    clearButton.onclick = () => clearAnimeSearch(true);
     input.addEventListener('compositionstart', () => composingSearchInputs.add(input));
     input.addEventListener('compositionend', () => composingSearchInputs.delete(input));
-    const { rows } = await call('home', { kind });
+
+    // Conteúdo pessoal é local: mostra antes de aguardar a rede dos addons.
+    const personalRows = [];
+    const resume = animeContinueWatchingRow();
+    if (resume) personalRows.push(resume);
+    const saved = getFavs().filter((item) => item && (item.catalogKind === 'anime' || item.type === 'anime') && item.id && item.name);
+    if (saved.length) personalRows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
+    renderRows(personalRows, '', { pageable: false, targetId: 'anime-personal-rows', contentKind: 'anime' });
+    $('#anime-personal-section').hidden = personalRows.length === 0;
+
+    let rows = [];
+    let catalogError = '';
+    try {
+      const result = await call('home', { kind });
+      rows = Array.isArray(result?.rows) ? result.rows : [];
+    } catch (error) {
+      catalogError = String(error?.message || error);
+      logEvent('WARN', `catálogo de animes indisponível: ${catalogError}`);
+    }
     if (!alive()) return;
-    renderRows(rows, 'Nenhum catálogo disponível. Use a pesquisa acima para consultar addons que exigem um termo de busca.');
+
+    if (rows.length) {
+      renderRows(rows, '', { targetId: 'rows', contentKind: 'anime' });
+    } else {
+      const catalogBox = $('#rows');
+      catalogBox.className = 'anime-empty';
+      catalogBox.innerHTML = catalogError
+        ? `<p>Não foi possível carregar os catálogos de animes.</p><p class="muted small">${esc(catalogError)}</p><a class="anime-addons-link" href="#/addons">Ver addons</a>`
+        : '<p>Nenhum catálogo de anime foi encontrado. Adicione addons com catálogos de anime ou pesquise um título.</p><a class="anime-addons-link" href="#/addons">Explorar addons</a>';
+    }
     return;
   }
   setView(`<h1>${title}</h1><div id="rows">${skeleton()}${skeleton()}</div>`);
@@ -497,20 +604,24 @@ async function runAnimeSearch(raw) {
   if (!box) return;
   if (!q) {
     box.innerHTML = '';
-    if (status) status.textContent = 'Pesquise para encontrar títulos nos addons de anime.';
+    box.removeAttribute('aria-busy');
+    if (status) status.textContent = 'Pesquise pelo nome de um anime. Os resultados vêm dos addons instalados.';
     return;
   }
+  box.setAttribute('aria-busy', 'true');
   box.innerHTML = skeleton(3);
   if (status) status.textContent = 'Pesquisando animes…';
   try {
     const result = await call('search', { q, kind: 'anime' });
     if (!stillHere()) return;
     const rows = Array.isArray(result?.rows) ? result.rows : [];
-    renderRows(rows, 'Nenhum anime encontrado para essa pesquisa.', { pageable: false, targetId: 'anime-search-results' });
+    renderRows(rows, 'Nenhum anime encontrado para essa pesquisa.', { pageable: false, targetId: 'anime-search-results', contentKind: 'anime' });
+    box.removeAttribute('aria-busy');
     const total = rows.reduce((count, row) => count + (Array.isArray(row.metas) ? row.metas.length : 0), 0);
     if (status) status.textContent = total ? `${total} resultado${total === 1 ? '' : 's'}` : 'Nenhum resultado';
   } catch (error) {
     if (!stillHere()) return;
+    box.removeAttribute('aria-busy');
     box.innerHTML = `<p class="muted">Erro na pesquisa: ${esc(error.message)}</p>`;
     if (status) status.textContent = 'Erro na pesquisa de animes';
   }
@@ -1023,15 +1134,16 @@ async function addonsPage() {
   selectTab('community');
   await refreshInstalled();
 }
-async function detailPage(kind, id, alive) {
+async function detailPage(kind, id, alive, contentKind = '') {
   setView(`<div class="hero skel-hero" aria-hidden="true"></div>`);
-  const { meta } = await call('meta', { kind, id });
+  const { meta: fetchedMeta } = await call('meta', { kind, id });
   if (!alive()) return;
-  if (!meta) {
+  if (!fetchedMeta) {
     setView('<p class="muted">Não encontrei informações deste título. Verifique se há um addon de metadados instalado.</p>');
     return;
   }
 
+  const meta = contentKind === 'anime' ? { ...fetchedMeta, catalogKind: 'anime' } : fetchedMeta;
   document.title = `${meta.name || 'Título'} · CineHub`;
   const bg = isWebUrl(meta.background) ? meta.background : '';
   const info = [meta.releaseInfo, (meta.genres || []).join(', ')].filter(Boolean).join(' · ');
@@ -1065,7 +1177,7 @@ async function detailPage(kind, id, alive) {
 
 // ---------- Componentes ----------
 
-function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows' } = {}) {
+function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', contentKind = '' } = {}) {
   const box = $(`#${targetId}`);
   if (!box) return;
   box.className = '';
@@ -1074,11 +1186,11 @@ function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows' } = {})
     box.innerHTML = `<p class="muted">${esc(emptyMsg)}</p>`;
     return;
   }
-  for (const row of rows) box.append(rowEl(row, pageable && Boolean(row.transportUrl)));
+  for (const row of rows) box.append(rowEl(row, pageable && Boolean(row.transportUrl), contentKind || row.contentKind || ''));
 }
 
 // Um trilho de catálogo. Quando o catálogo pode ser paginado, mostra "Carregar mais".
-function rowEl(row, pageable) {
+function rowEl(row, pageable, contentKind = '') {
   const sec = document.createElement('section');
   sec.className = 'row';
   sec.innerHTML = `<h2>${esc(row.title)} <span class="muted small">· ${esc(row.addon)}</span></h2>`;
@@ -1123,7 +1235,7 @@ function rowEl(row, pageable) {
       const key = `${m.type}:${m.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      strip.insertAdjacentHTML('beforeend', cardHtml(m));
+      strip.insertAdjacentHTML('beforeend', cardHtml(m, contentKind));
       added++;
     }
     updateArrows();
@@ -1169,7 +1281,12 @@ function heroStyle(bg) {
 function progressFor(id) {
   const all = store.get('progress', {});
   if (all[id]) return all[id];
-  return Object.values(all).find((p) => p && p.seriesId === id) || null;
+  const episodes = Object.values(all)
+    .filter((progress) => progress && progress.seriesId === id)
+    .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0));
+  // Uma reprodução concluída não deve ocultar outro episódio que ainda pode ser retomado.
+  return episodes.find((progress) => !progress.watched && progress.duration > 0 &&
+    progress.t > 5 && progress.t < progress.duration - 60) || episodes[0] || null;
 }
 
 // Cartaz remoto indisponível: substitui a imagem quebrada pelo título, sem deixar ícone de erro.
@@ -1183,16 +1300,17 @@ view.addEventListener('error', (event) => {
   img.replaceWith(placeholder);
 }, true);
 
-function cardHtml(m) {
+function cardHtml(m, contentKind = '') {
   // Pôster vertical preenchido, seguindo PosterImage/MoviesRow do JetStream.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
-  const p = progressFor(m.id);
+  const p = m.progressRecord || progressFor(m.id);
   const pct = progressPercent(p);
   const bar = pct > 0 ? `<div class="progress" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></div>` : '';
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
+  const animeContext = contentKind === 'anime' || m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
   return `
-    <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}" aria-label="${esc(label)}">
+    <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}" aria-label="${esc(label)}">
       <div class="poster">${art || esc(m.name)}${bar}${seen}</div>
       <div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.releaseInfo || '')}</div>
@@ -1473,8 +1591,13 @@ const preview = { el: null, card: null, openTimer: null, closeTimer: null, token
 const previewMeta = new Map();
 
 function cardTarget(card) {
-  const m = /^#\/detail\/([^/]+)\/(.+)$/.exec(card.getAttribute('href') || '');
-  return m ? { kind: decodeURIComponent(m[1]), id: decodeURIComponent(m[2]) } : null;
+  const match = /^#\/detail\/([^/]+)\/([^/]+?)(?:\/(anime))?$/.exec(card.getAttribute('href') || '');
+  if (!match) return null;
+  return {
+    kind: decodeURIComponent(match[1]),
+    id: decodeURIComponent(match[2]),
+    ...(match[3] === 'anime' ? { catalogKind: 'anime' } : {}),
+  };
 }
 
 function loadPreviewMeta(kind, id) {
@@ -1545,7 +1668,8 @@ function paintPreview(el, card, target, meta) {
     typeLabel(target.kind) ? `<span>${esc(typeLabel(target.kind))}</span>` : '',
   ].filter(Boolean).join('');
   const genres = (meta.genres || []).slice(0, 3);
-  const href = `#/detail/${esc(target.kind)}/${encodeURIComponent(target.id)}`;
+  const animeContext = target.catalogKind === 'anime' ? '/anime' : '';
+  const href = `#/detail/${esc(target.kind)}/${encodeURIComponent(target.id)}${animeContext}`;
   el.innerHTML = `
     <div class="preview-media" style="background-image: ${cssUrl(bg)}">
       <div class="preview-name">${esc(name)}</div>
@@ -2419,6 +2543,7 @@ function saveProgress(force, pos) {
     label: current.label,
     seriesId: meta.seriesId || meta.id || current.id,
     type: meta.type,
+    ...(meta.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
     name: meta.name || current.label,
     poster: meta.poster || '',
     updated: now,
@@ -2572,9 +2697,11 @@ function continueWatchingRow() {
     metas: items.map((p) => ({
       id: p.seriesId,
       type: p.type,
+      ...(p.catalogKind === 'anime' || p.type === 'anime' ? { catalogKind: 'anime' } : {}),
       name: p.name,
       poster: p.poster,
       releaseInfo: p.label,
+      progressRecord: p,
     })),
   };
 }
@@ -2721,6 +2848,7 @@ function toggleFav(meta) {
     list.unshift({
       id: meta.id,
       type: meta.type,
+      ...(meta.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
       name: meta.name,
       poster: meta.poster || '',
       releaseInfo: meta.releaseInfo || '',
@@ -2763,7 +2891,7 @@ async function route() {
   }
 
   const path = location.hash.replace(/^#\/?/, '').split('?')[0];
-  const [section, kind, id] = path.split('/');
+  const [section, kind, id, contentKind] = path.split('/');
   const active = section === 'detail' ? '' : section || 'home';
   document.body.classList.toggle('search-active', active === 'search');
   document.body.classList.toggle('animes-active', active === 'animes');
@@ -2778,7 +2906,7 @@ async function route() {
   });
 
   try {
-    if (section === 'detail') await detailPage(kind, decodeURIComponent(id || ''), alive);
+    if (section === 'detail') await detailPage(kind, decodeURIComponent(id || ''), alive, contentKind === 'anime' ? 'anime' : '');
     else await (NAV[section || 'home'] || NAV.home)(alive);
   } catch (err) {
     if (alive()) showError(err);

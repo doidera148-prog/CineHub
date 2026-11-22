@@ -560,3 +560,96 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
   width: 100%;
   max-width: 100%;
 }
+
+
+/* Anime discovery follows JetStream's readable TV hierarchy and grouped content rows. */
+.tv-mode .anime-page { max-width: 100%; }
+.tv-mode .anime-intro { max-width: 980px; margin-bottom: 18px; }
+.tv-mode .anime-intro .eyebrow {
+  margin: 0 0 8px;
+  color: var(--tv-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+.tv-mode .anime-intro h1 {
+  margin: 0 0 10px;
+  font-family: Roboto, "Inter", "Segoe UI", sans-serif;
+  font-size: clamp(32px, 2.7vw, 42px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+.tv-mode .anime-intro > p:not(.eyebrow) {
+  max-width: 760px;
+  color: var(--tv-muted);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.tv-mode .anime-search-form {
+  width: min(100%, 980px);
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+.tv-mode .anime-search-form input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  background: var(--tv-surface);
+  color: var(--tv-on-surface);
+  font-size: 18px;
+}
+.tv-mode .anime-search-form > button {
+  min-width: 132px;
+  min-height: 56px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tv-mode .anime-search-form > .anime-search-clear { min-width: 104px; }
+.tv-mode .anime-search-status {
+  min-height: 24px;
+  margin: 6px 0 22px;
+  color: var(--tv-muted);
+  font-size: 15px;
+}
+.tv-mode .anime-section-heading {
+  margin: 34px 0 16px;
+  color: var(--tv-on-surface);
+  font-family: Roboto, "Inter", "Segoe UI", sans-serif;
+  font-size: clamp(22px, 1.9vw, 28px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.tv-mode .anime-empty {
+  max-width: 980px;
+  gap: 14px 18px;
+  margin: 10px 0 24px;
+  padding: 22px 26px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: var(--tv-surface);
+  color: var(--tv-on-surface);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.tv-mode .anime-empty .small { font-size: 14px; }
+.tv-mode .anime-addons-link {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  background: rgba(255,255,255,.1);
+  color: var(--tv-on-surface);
+  font-size: 16px;
+  font-weight: 600;
+}
+.tv-mode .anime-addons-link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}

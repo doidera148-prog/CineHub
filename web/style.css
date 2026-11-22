@@ -1480,3 +1480,53 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 .sidebar-toggle svg { width: 1.2rem; height: 1.2rem; }
 #close-player svg { width: 1.25em; height: 1.25em; }
 #pip svg { width: 1.1em; height: 1.1em; }
+
+
+/* ---------- Descoberta de animes ---------- */
+.anime-page { width: 100%; min-width: 0; }
+.anime-intro { max-width: 900px; margin: 0 0 1.1rem; }
+.anime-intro .eyebrow { margin: 0 0 .4rem; }
+.anime-intro h1 { margin: 0 0 .55rem; }
+.anime-intro > p:not(.eyebrow) { max-width: 760px; margin: 0; color: var(--muted); }
+.anime-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  width: min(100%, 820px);
+  margin: 1.1rem 0 .35rem;
+}
+.anime-search-form input { flex: 1 1 18rem; min-width: 0; }
+.anime-search-form button { min-height: 2.8rem; white-space: nowrap; }
+.anime-search-clear[hidden] { display: none !important; }
+.anime-search-status { min-height: 1.45em; margin: .4rem 0 1.1rem; }
+.anime-search-results:empty { display: none; }
+.anime-section-heading { margin: 1.8rem 0 .85rem; font-size: 1.2rem; }
+.anime-personal-section[hidden] { display: none !important; }
+.anime-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  max-width: 960px;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.anime-empty p { margin: 0; }
+.anime-empty .small { flex-basis: 100%; }
+.anime-addons-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.8rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+.anime-addons-link:hover { background: var(--chip-hover); }
