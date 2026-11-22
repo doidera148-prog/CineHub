@@ -285,13 +285,13 @@ try {
 
   // A categoria anime precisa sobreviver ao detalhe e ao salvamento de um catálogo Stremio tipo series.
   const animeResult = page.locator('#anime-search-results a.card').first();
-  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-naruto\/anime$/,
+  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-rapido\/anime$/,
     'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
   await animeResult.click();
   await page.waitForSelector('#fav');
   await page.locator('#fav').click();
   const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
-    .find((item) => item.id === 'search-naruto'));
+    .find((item) => item.id === 'search-rapido'));
   assert.equal(savedAnime.type, 'series');
   assert.equal(savedAnime.catalogKind, 'anime',
     'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
