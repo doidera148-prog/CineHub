@@ -108,6 +108,16 @@ async function expectBodyFocus(label) {
     failures.push(`[remote-navigation] ${label}: esperado foco no body, recebido ${actual}`);
   }
 }
+async function setActiveNavigation(id) {
+  await page.evaluate((activeId) => {
+    document.querySelectorAll('#nav-main a').forEach((item) => {
+      const selected = item.id === activeId;
+      item.classList.toggle('active', selected);
+      if (selected) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+  }, id);
+}
 
 // Horizontal: avança e recua dentro do mesmo trilho.
 await page.locator('#card-1').focus();
@@ -281,6 +291,11 @@ await directOkPage.evaluate(() => {
     const view = document.querySelector('#view');
     view.replaceChildren();
     const destination = location.hash;
+    const navItem = document.querySelector('#nav-movies');
+    const selected = destination === '#/movies';
+    navItem.classList.toggle('active', selected);
+    if (selected) navItem.setAttribute('aria-current', 'page');
+    else navItem.removeAttribute('aria-current');
     setTimeout(() => {
       if (destination === '#/detail') {
         const primary = document.createElement('button');
@@ -391,6 +406,10 @@ await page.evaluate(() => {
   card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
   card.focus();
   document.querySelector('#view').replaceChildren(); // skeleton enquanto os detalhes carregam
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
   location.hash = '#/detail/movie/touch-test';
 });
 await page.waitForTimeout(50);
@@ -410,6 +429,10 @@ await page.evaluate(() => {
 await press('ArrowRight'); // ativa explicitamente a navegação remota
 await page.evaluate(() => {
   document.querySelector('#view').replaceChildren();
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
   location.hash = '#/detail/movie/remote-test';
 });
 await page.waitForTimeout(50);
@@ -465,6 +488,7 @@ await page.waitForFunction((previous) => location.hash !== previous, routeBefore
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
 await page.evaluate(() => { location.hash = '#/'; });
+await setActiveNavigation('nav-home');
 await page.waitForFunction(() => location.hash === '#/');
 await page.locator('#card-2').focus();
 await press('Escape');
