@@ -395,7 +395,7 @@ try {
   // A retomada na página inicial deve preservar a categoria dos animes salvos no progresso.
   await page.goto(`${base}/#/`);
   const homeResumeRow = page.locator('#rows .row').filter({ hasText: 'Continuar assistindo' });
-  const homeResumeAnimeCard = homeResumeRow.locator('a.card[href$="/anime"]').first();
+  const homeResumeAnimeCard = homeResumeRow.locator('a.card[href="#/detail/series/anime-resume-1/anime"]');
   await page.waitForFunction(() => {
     const row = [...document.querySelectorAll('#rows .row')]
       .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
