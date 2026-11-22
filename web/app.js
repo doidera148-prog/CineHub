@@ -547,6 +547,15 @@ async function catalogPage(kind, title, alive) {
     input.addEventListener('compositionstart', () => composingSearchInputs.add(input));
     input.addEventListener('compositionend', () => composingSearchInputs.delete(input));
 
+    // Conteúdo pessoal é local: mostra antes de aguardar a rede dos addons.
+    const personalRows = [];
+    const resume = animeContinueWatchingRow();
+    if (resume) personalRows.push(resume);
+    const saved = getFavs().filter((item) => item?.type === 'anime' && item.id && item.name);
+    if (saved.length) personalRows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
+    renderRows(personalRows, '', { pageable: false, targetId: 'anime-personal-rows' });
+    $('#anime-personal-section').hidden = personalRows.length === 0;
+
     let rows = [];
     let catalogError = '';
     try {
@@ -557,14 +566,6 @@ async function catalogPage(kind, title, alive) {
       logEvent('WARN', `catálogo de animes indisponível: ${catalogError}`);
     }
     if (!alive()) return;
-
-    const personalRows = [];
-    const resume = animeContinueWatchingRow();
-    if (resume) personalRows.push(resume);
-    const saved = getFavs().filter((item) => item?.type === 'anime' && item.id && item.name);
-    if (saved.length) personalRows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
-    renderRows(personalRows, '', { pageable: false, targetId: 'anime-personal-rows' });
-    $('#anime-personal-section').hidden = personalRows.length === 0;
 
     if (rows.length) {
       renderRows(rows, '', { targetId: 'rows' });
