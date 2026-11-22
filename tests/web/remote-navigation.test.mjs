@@ -391,6 +391,38 @@ try {
 }
 await searchFocusPage.close();
 
+// A busca da aba Animes usa a mesma entrega de foco remoto dos demais destinos.
+const animeSearchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+animeSearchFocusPage.on('pageerror', (error) => failures.push('[anime search focus] erro JS: ' + error.message));
+await animeSearchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="anime-search-form"><input id="anime-search-input" type="search" aria-label="Pesquisar animes"><button type="submit">Pesquisar</button><button id="anime-search-clear" type="button" hidden>Limpar</button></form><p id="anime-search-status">Pesquise pelo nome</p><div id="anime-search-results" role="region"></div></section></main></body></html>');
+await animeSearchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await animeSearchFocusPage.evaluate(() => {
+  document.querySelector('#anime-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const results = document.querySelector('#anime-search-results');
+    const status = document.querySelector('#anime-search-status');
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Pesquisando animes…';
+    setTimeout(() => {
+      const row = document.createElement('section');
+      row.className = 'row';
+      row.innerHTML = '<a class="card" id="anime-search-result" href="#/detail/anime/resultado">Anime encontrado</a>';
+      results.replaceChildren(row);
+      results.removeAttribute('aria-busy');
+      status.textContent = '1 resultado';
+    }, 80);
+  });
+});
+await animeSearchFocusPage.locator('#anime-search-input').focus();
+await animeSearchFocusPage.keyboard.press('Enter');
+try {
+  await animeSearchFocusPage.waitForFunction(() => document.activeElement?.id === 'anime-search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[anime search focus] Enter na busca de animes não transferiu o foco ao primeiro resultado');
+}
+await animeSearchFocusPage.close();
+
+
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#dialog-last').focus();
@@ -496,8 +528,12 @@ await page.evaluate(() => {
   row.innerHTML = '<div class="strip"><a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a></div>';
   view.replaceChildren(row);
 });
-await setActiveNavigation('nav-home');
 await page.waitForFunction(() => location.hash === '#/');
+// Aguarda a restauração de foco iniciada pelo hashchange antes de testar o Back na raiz.
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
+await setActiveNavigation('nav-home');
 await page.locator('#card-2').focus();
 await press('Escape');
 await expectFocus('nav-home', 'Voltar no conteúdo deve focar o destino ativo do menu lateral');

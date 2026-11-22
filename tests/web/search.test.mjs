@@ -25,6 +25,8 @@ await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen
 const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
 window.__searchCalls = [];
+window.__metaCalls = [];
+window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'search') {
     window.__searchCalls.push({ ...args, at: Date.now() });
@@ -32,14 +34,44 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     await new Promise(resolve => setTimeout(resolve, delay));
     if (args.q === 'erro') throw new Error('falha simulada');
     const label = args.kind === 'anime' ? 'Anime' : 'Resultado';
+    if (args.q === 'serie-progress') {
+      return { rows: [{
+        title: 'Séries', addon: 'Addon de teste', metas: [{
+          id: 'series-fallback-1', type: 'series', name: 'Série com episódio retomável', poster: ''
+        }]
+      }] };
+    }
     return { rows: args.q === 'vazio' ? [] : [{
       title: 'Pesquisa', addon: 'Addon de teste', metas: [{
-        id: 'search-' + args.q, type: args.kind || 'movie',
+        id: 'search-' + args.q, type: args.kind === 'anime' ? 'series' : args.kind || 'movie',
         name: label + ' ' + args.q, poster: '', releaseInfo: '2026'
       }]
     }] };
   }
-  if (cmd === 'home') return { rows: [] };
+  if (cmd === 'home') {
+    if (args.kind === 'anime') {
+      window.__animeHomeStarted = true;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      window.__animeHomeFinished = true;
+    }
+    return {
+      rows: window.__animeHomeRowsEnabled && args.kind === 'anime' && window.location.hash === '#/'
+        ? [{
+          title: 'Animes da página inicial',
+          addon: 'Addon de anime',
+          metas: [{
+            id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
+            poster: '', background: 'https://img.example/anime-background.jpg'
+          }]
+        }]
+        : []
+    };
+  }
+  if (cmd === 'meta') {
+    window.__metaCalls.push({ kind: args.kind, id: args.id });
+    return { meta: { id: args.id, type: args.kind, name: 'Anime encontrado na rota', poster: '', videos: [] } };
+  }
+  if (cmd === 'streams') return { streams: [] };
   if (cmd === 'list_addons') return [];
   return {};
 } } };
@@ -50,6 +82,52 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 await page.addInitScript(fixture);
+const seedAnimePersonalLibrary = () => page.evaluate(() => {
+  localStorage.setItem('favs', JSON.stringify([
+    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
+    { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' },
+    { id: 'series-saved-1', type: 'series', name: 'Série que não deve aparecer', poster: '', releaseInfo: '2025' }
+  ]));
+  localStorage.setItem('progress', JSON.stringify({
+    'anime-episode-old': {
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio antigo',
+      poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
+    },
+    'anime-episode-1': {
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime para continuar',
+      poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
+    },
+    'anime-episode-watched-1': {
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio assistido',
+      poster: '', label: 'Episódio 5', t: 1440, duration: 1440, updated: 30, watched: true
+    },
+    'anime-movie-progress': {
+      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Anime filme em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 25
+    },
+    'movie-progress-1': {
+      seriesId: 'movie-progress-1', type: 'movie', name: 'Filme em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 30
+    },
+    'anime-watched-1': {
+      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', name: 'Anime já concluído',
+      poster: '', label: 'Episódio final', t: 1400, duration: 1440, updated: 40, watched: true
+    },
+    'series-progress-1': {
+      seriesId: 'series-progress-1', type: 'series', name: 'Série em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 50
+    },
+    'series-fallback-resumable': {
+      seriesId: 'series-fallback-1', type: 'series', name: 'Série com episódio retomável',
+      poster: '', label: 'Episódio 3', t: 480, duration: 1440, updated: 15
+    },
+    'series-fallback-watched': {
+      seriesId: 'series-fallback-1', type: 'series', name: 'Série com episódio assistido',
+      poster: '', label: 'Episódio 4', t: 1440, duration: 1440, updated: 45, watched: true
+    }
+  }));
+});
 const calls = () => page.evaluate(() => window.__searchCalls);
 const submit = async (inputSelector, buttonSelector) => {
   if (buttonSelector) await page.locator(buttonSelector).click();
@@ -171,16 +249,128 @@ try {
   await page.waitForFunction(() => document.querySelector('#search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
-  // Campo específico de animes encaminha kind=anime e apresenta resultados.
+  // A aba Animes prioriza progresso e favoritos apenas do tipo anime.
+  await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
+  await page.waitForSelector('#anime-search-input');
+  await page.waitForFunction(() => window.__animeHomeStarted === true);
+  assert.equal(await page.locator('#anime-personal-section').isHidden(), false,
+    'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
+  assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
+    'os catálogos devem continuar em carregamento enquanto as fileiras pessoais já estão visíveis');
+  assert.equal(await page.evaluate(() => window.__animeHomeFinished === true), false);
+  await page.waitForFunction(() => window.__animeHomeFinished === true);
+  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-controls'), 'anime-search-results');
+  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-describedby'), 'anime-search-status');
+  assert.equal(await page.locator('#anime-personal-section').isHidden(), false);
+  const personalContent = await page.locator('#anime-personal-rows').innerText();
+  assert.match(personalContent, /Continuar assistindo/);
+  assert.match(personalContent, /Anime para continuar/);
+  assert.doesNotMatch(personalContent, /Anime episódio antigo/,
+    'a série deve usar o episódio com progresso mais recente');
+  assert.match(personalContent, /Minha lista/);
+  assert.match(personalContent, /Anime salvo/);
+  assert.match(personalContent, /Anime filme salvo/);
+  assert.match(personalContent, /Anime filme em andamento/);
+  const animeResumeCard = page.locator('#anime-personal-rows a.card[href="#/detail/series/anime-resume-1/anime"]');
+  assert.equal(await animeResumeCard.count(), 1, 'a fileira pessoal deve manter um único cartão por série de anime');
+  assert.equal(await animeResumeCard.locator('.progress span').getAttribute('style'), 'width:16.7%',
+    'o cartão de anime deve usar o episódio parcialmente assistido, mesmo que outro episódio mais recente esteja concluído');
+  assert.equal(await animeResumeCard.locator('.seen').count(), 0,
+    'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
+  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
+    'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
+  assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
+  assert.equal(await page.locator('#rows a[href="#/addons"]').innerText(), 'Explorar addons');
+  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
+
   const beforeAnimeSearch = (await calls()).length;
   await page.locator('#anime-search-input').fill('naruto');
   await page.waitForTimeout(1200);
-  assert.equal((await calls()).length, beforeAnimeSearch, 'campo de animes não deve pesquisar durante digitação');
+  assert.equal((await calls()).length, beforeAnimeSearch, 'digitar não deve iniciar a pesquisa automaticamente');
+  assert.equal(await page.locator('#anime-search-clear').isVisible(), true);
   await submit('#anime-search-input', '#anime-search-form button[type="submit"]');
   await waitForQuery('naruto', 'anime');
   await page.waitForFunction(() => document.querySelector('#anime-search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#anime-search-results').innerText(), /Anime naruto/);
+  assert.equal(await page.locator('#anime-search-results').getAttribute('aria-busy'), null);
+  // Limpar remove também o resultado anterior sem disparar uma pesquisa vazia.
+  const searchesBeforeClear = (await calls()).filter(call => call.kind === 'anime').length;
+  await page.locator('#anime-search-clear').click();
+  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
+    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
+  assert.equal(await page.locator('#anime-search-results').innerText(), '');
+  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
+  assert.equal((await calls()).filter(call => call.kind === 'anime').length, searchesBeforeClear);
+
+  // Escape limpa a busca de animes após a composição IME, mas não a cancela no meio.
+  const animeSearchInput = page.locator('#anime-search-input');
+  await animeSearchInput.fill('日本語');
+  await animeSearchInput.evaluate((input) => {
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  });
+  const composingEscape = await animeSearchInput.evaluate((input) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true, isComposing: true, keyCode: 229
+    });
+    input.dispatchEvent(event);
+    return {
+      value: input.value,
+      defaultPrevented: event.defaultPrevented,
+      focused: document.activeElement === input,
+    };
+  });
+  assert.deepEqual(composingEscape, { value: '日本語', defaultPrevented: false, focused: true },
+    'Escape deve permanecer disponível para cancelar a composição IME sem limpar a consulta nem tirar o foco');
+  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
+  await animeSearchInput.evaluate((input) => {
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本語' }));
+  });
+  await animeSearchInput.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
+    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
+  assert.equal(await page.locator('#anime-search-results').innerText(), '');
+  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
+
+  // Uma resposta atrasada da busca de anime não pode substituir a consulta mais recente.
+  await page.locator('#anime-search-input').fill('lento');
+  await submit('#anime-search-input');
+  await waitForQuery('lento', 'anime');
+  await page.locator('#anime-search-input').fill('rapido');
+  await submit('#anime-search-input');
+  await waitForQuery('rapido', 'anime');
+  await page.waitForFunction(() => document.querySelector('#anime-search-results')?.textContent.includes('Anime rapido'));
+  await page.waitForTimeout(800);
+  assert.match(await page.locator('#anime-search-results').innerText(), /Anime rapido/);
+  assert.doesNotMatch(await page.locator('#anime-search-results').innerText(), /Anime lento/,
+    'resposta antiga de pesquisa de anime não pode sobrescrever a mais nova');
+
+  // A categoria anime precisa sobreviver ao detalhe e ao salvamento de um catálogo Stremio tipo series.
+  const animeResult = page.locator('#anime-search-results a.card').first();
+  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-rapido\/anime$/,
+    'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
+  await animeResult.hover();
+  await page.waitForSelector('.preview-card.is-open');
+  await page.waitForFunction(() => window.__metaCalls.some((call) => call.kind === 'series' && call.id === 'search-rapido'));
+  const previewLinks = await page.locator('.preview-card.is-open .preview-actions a').evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')));
+  assert.deepEqual(previewLinks, [
+    '#/detail/series/search-rapido/anime',
+    '#/detail/series/search-rapido/anime',
+  ], 'ações da prévia devem preservar a categoria anime e o ID real do catálogo');
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => !document.querySelector('.preview-card.is-open'));
+  await animeResult.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'search-rapido'));
+  assert.equal(savedAnime.type, 'series');
+  assert.equal(savedAnime.catalogKind, 'anime',
+    'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
+  await page.goto(`${base}/#/animes`);
+  await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
+  assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
@@ -232,6 +422,66 @@ try {
         `pesquisa não deve sobrepor a marca em ${width}px: ${JSON.stringify(layout)}`);
     }
   }
+
+  // A retomada na página inicial deve preservar a categoria dos animes salvos no progresso.
+  await page.goto(`${base}/#/`);
+  const homeResumeRow = page.locator('#rows .row').filter({ hasText: 'Continuar assistindo' });
+  const homeResumeAnimeCard = homeResumeRow.locator('a.card[href="#/detail/series/anime-resume-1/anime"]');
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll('#rows .row')]
+      .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
+    return [...(row?.querySelectorAll('a.card') || [])]
+      .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
+  });
+  assert.equal(await homeResumeAnimeCard.getAttribute('href'), '#/detail/series/anime-resume-1/anime',
+    'a fileira global de retomada deve preservar a categoria anime');
+  assert.equal(
+    await homeResumeAnimeCard.locator('.progress span').getAttribute('style'),
+    'width:16.7%',
+    'o cartão deve mostrar o progresso do episódio retomável selecionado, não o de outro episódio mais recente'
+  );
+  assert.equal(await homeResumeAnimeCard.locator('.seen').count(), 0,
+    'a fileira da página inicial não deve mostrar como assistida uma série que ainda tem outro episódio retomável');
+  await homeResumeAnimeCard.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedResumeAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'anime-resume-1'));
+  assert.equal(savedResumeAnime.type, 'series');
+  assert.equal(savedResumeAnime.catalogKind, 'anime',
+    'salvar um anime retomado da página inicial deve conservar sua categoria');
+
+  // O catálogo anime da página inicial pode retornar type=series; a categoria deve sobreviver.
+  await page.route('https://img.example/**', (route) => route.fulfill({ status: 204, body: '' }));
+  await page.goto(`${base}/?animeHomeFixture=1#/`);
+  await page.waitForFunction(() => document.querySelector('#rows a.card[href="#/detail/series/home-anime-1/anime"]'));
+  const homeAnimeCard = page.locator('#rows a.card[href="#/detail/series/home-anime-1/anime"]');
+  assert.equal(await homeAnimeCard.getAttribute('href'), '#/detail/series/home-anime-1/anime',
+    'cartões anime da página inicial devem preservar a categoria de catálogo');
+  await page.waitForFunction(() => document.querySelector('#billboard .actions a'));
+  const billboardLinks = await page.locator('#billboard .actions a').evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')));
+  assert.deepEqual(billboardLinks, [
+    '#/detail/series/home-anime-1/anime',
+    '#/detail/series/home-anime-1/anime',
+  ], 'destaques da página inicial também devem preservar a categoria anime');
+  await homeAnimeCard.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedHomeAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'home-anime-1'));
+  assert.equal(savedHomeAnime.type, 'series');
+  assert.equal(savedHomeAnime.catalogKind, 'anime',
+    'abrir e salvar um anime da página inicial deve manter o tipo técnico e a categoria');
+
+  // Cartões comuns de séries também devem priorizar o episódio retomável sobre um episódio já visto.
+  await page.goto(`${base}/#/search?q=serie-progress`);
+  const fallbackSeriesCard = page.locator('#rows a.card[href="#/detail/series/series-fallback-1"]');
+  await page.waitForFunction(() => document.querySelector('#rows a.card[href="#/detail/series/series-fallback-1"]'));
+  assert.equal(await fallbackSeriesCard.locator('.progress span').getAttribute('style'), 'width:33.3%',
+    'cartões comuns devem usar o episódio parcialmente assistido mais recente, não o episódio mais recente concluído');
+  assert.equal(await fallbackSeriesCard.locator('.seen').count(), 0,
+    'um episódio concluído não deve marcar a série inteira como assistida enquanto houver outro episódio retomável');
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
   console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');

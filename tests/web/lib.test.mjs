@@ -403,8 +403,16 @@ test('gravação em lote rejeita valores não serializáveis sem alterar o armaz
 
 test('backup exportado é canônico, sanitizado e pode ser importado novamente', () => {
   const payload = L.createBackupData(
-    [{ id: 'movie:1', name: 'Filme', poster: 'https://img.example/poster.jpg', extra: 'não exportar' }],
-    { 'movie:1': { t: 42, duration: 100, updated: 10, watched: false, extra: 'não exportar' } },
+    [
+      { id: 'movie:1', type: 'movie', name: 'Filme', poster: 'https://img.example/poster.jpg', extra: 'não exportar' },
+      { id: 'anime:1', type: 'series', catalogKind: 'anime', name: 'Anime', extra: 'não exportar' },
+      { id: 'series:1', type: 'series', catalogKind: 'series', name: 'Série comum' },
+    ],
+    {
+      'movie:1': { t: 42, duration: 100, updated: 10, watched: false, extra: 'não exportar' },
+      'anime:1': { t: 20, duration: 100, updated: 11, watched: false, type: 'series', catalogKind: 'anime', name: 'Anime' },
+      'series:1': { t: 30, duration: 100, updated: 12, watched: false, type: 'series', catalogKind: 'series', name: 'Série comum' },
+    },
     '2026-11-18T12:00:00.000Z',
   );
   assert.deepEqual(Object.keys(payload), ['app', 'version', 'exportedAt', 'favs', 'progress']);
@@ -412,6 +420,10 @@ test('backup exportado é canônico, sanitizado e pode ser importado novamente',
   assert.equal(payload.version, 1);
   assert.equal(payload.favs[0].extra, undefined);
   assert.equal(payload.progress['movie:1'].extra, undefined);
+  assert.equal(payload.favs.find((item) => item.id === 'anime:1').catalogKind, 'anime');
+  assert.equal(payload.progress['anime:1'].catalogKind, 'anime');
+  assert.equal(payload.favs.find((item) => item.id === 'series:1').catalogKind, undefined);
+  assert.equal(payload.progress['series:1'].catalogKind, undefined);
   const restored = L.mergeBackupData([], {}, JSON.parse(JSON.stringify(payload)));
   assert.equal(JSON.stringify(restored.favs), JSON.stringify(payload.favs));
   assert.equal(JSON.stringify(restored.progress), JSON.stringify(payload.progress));

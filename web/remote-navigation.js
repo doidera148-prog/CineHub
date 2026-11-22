@@ -527,8 +527,10 @@
   }
 
   document.addEventListener('keydown', (event) => {
-    if (!['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key) && event.keyCode !== 4) return;
     const target = document.activeElement;
+    // Durante uma composição IME, o primeiro Escape pertence ao teclado e não à navegação.
+    if (event.key === 'Escape' && isTextEntry(target) && (event.isComposing || event.keyCode === 229)) return;
+    if (!['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key) && event.keyCode !== 4) return;
     // Backspace com conteúdo é edição do texto, não navegação para trás.
     if (event.key === 'Backspace' && isTextEntry(target) && target.value) return;
     if (performBackNavigation()) {
