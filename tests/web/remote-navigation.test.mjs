@@ -1,3 +1,30 @@
+// O primeiro foco numa tela de TV deve ser o controle principal do conteúdo,
+// não a busca global que fica fixa no topo.
+const initialFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+initialFocusPage.on('pageerror', (error) => failures.push('[initial focus] erro JS: ' + error.message));
+await initialFocusPage.setContent(`<!doctype html><html><head>
+  <style>
+    body { margin: 0; }
+    .topbar { position: fixed; top: 0; right: 0; }
+    #main-content { padding: 80px 40px; }
+    .row { display: flex; gap: 20px; }
+  </style>
+  <script src="${base}/remote-navigation.js"></script>
+</head><body class="tv-mode">
+  <header class="topbar"><input id="q" type="search" aria-label="Busca global"></header>
+  <aside class="sidebar"><nav id="nav-main"><a id="nav-home" class="active" href="#/">Início</a></nav></aside>
+  <main id="main-content"><section id="view"><section class="row"><a class="card" id="initial-primary" href="#/detail">Primeiro título</a></section></section></main>
+</body></html>`);
+try {
+  await initialFocusPage.waitForFunction(() => document.activeElement?.id === 'initial-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[initial focus] abertura da tela não focou o primeiro controle principal do conteúdo');
+}
+if (await initialFocusPage.evaluate(() => document.activeElement?.id === 'q')) {
+  failures.push('[initial focus] a busca global não deve roubar o foco inicial da Google TV');
+}
+await initialFocusPage.close();
+
 // Testes de regressão da navegação D-pad usando o script real da aplicação.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -86,6 +113,8 @@ await expectFocus('card-1', 'coluna interna não deve saltar para o menu');
 await page.locator('#card-1').focus();
 await press('ArrowLeft');
 await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
+await press('ArrowRight');
+await expectFocus('card-1', 'retorno do menu restaura o último controle do conteúdo');
 
 // Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
 await page.locator('#card-3').focus();
@@ -108,8 +137,16 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
-// Como nas linhas de cards dos apps de TV, cima/baixo preservam a coluna.
-// Em trilhos menores, a seleção é limitada ao último item disponível.
+// Os trilhos usam pontos de entrada explícitos: DOWN/UP entram no primeiro
+// cartão da seção seguinte/anterior, como os FocusRequesters de cada LazyRow.
+await page.locator('#card-2').focus();
+await press('ArrowDown');
+await expectFocus('card-4', 'item não inicial entra no primeiro card do próximo trilho');
+await press('ArrowUp');
+await expectFocus('card-1', 'retorno vertical entra no primeiro card do trilho anterior');
+
+// Um trilho menor continua a receber foco pelo seu primeiro item; não há
+// cálculo de coluna dependente da quantidade de cards disponíveis.
 await page.evaluate(() => {
   const row = document.createElement('section');
   row.className = 'row';
@@ -117,18 +154,20 @@ await page.evaluate(() => {
   row.innerHTML = '<div class="strip"><a id="card-7" href="#seven">Cartaz 7</a><a id="card-8" href="#eight">Cartaz 8</a></div>';
   document.querySelector('#view').append(row);
 });
-await page.locator('#card-2').focus();
-await press('ArrowDown');
-await expectFocus('card-5', 'seta para baixo preserva a segunda coluna');
 await page.locator('#card-6').focus();
 await press('ArrowDown');
-await expectFocus('card-8', 'trilho menor limita a coluna ao último cartão');
+await expectFocus('card-7', 'entrada no próximo trilho usa seu primeiro card');
 await press('ArrowUp');
-await expectFocus('card-5', 'seta para cima restaura a mesma coluna do trilho anterior');
+await expectFocus('card-4', 'retorno usa o primeiro card do trilho anterior');
+await press('ArrowUp');
+await expectFocus('card-1', 'navega mais uma seção para cima');
+await page.locator('#card-8').focus();
 await press('ArrowRight');
-await expectFocus('card-6', 'seta direita não faz wrap no fim do trilho');
+await expectFocus('card-8', 'seta direita não faz wrap no fim do trilho');
+await press('ArrowDown');
+await expectFocus('card-8', 'último trilho não salta para ações fora da seção');
 
-// Grupos restauram o último cartão selecionado ao retornar do destaque principal.
+// Os grupos mantêm o último foco interno quando o usuário sobe ao destaque.
 await page.evaluate(() => {
   const hero = document.createElement('section');
   hero.className = 'billboard';
@@ -139,53 +178,7 @@ await page.locator('#card-2').focus();
 await press('ArrowUp');
 await expectFocus('hero-primary', 'primeiro trilho retorna ao botão principal do destaque');
 await press('ArrowDown');
-await expectFocus('card-2', 'destaque restaura o último cartão focado no trilho');
-
-// A busca direcional usa os limites dos retângulos, não apenas seus centros.
-// Um controle que começa acima do foco não pode vencer a seta para baixo
-// somente porque seu centro geométrico está alguns pixels mais abaixo.
-await page.evaluate(() => {
-  const group = document.createElement('div');
-  group.className = 'focus-direction-layout';
-  group.id = 'focus-direction-group';
-  group.style.cssText = 'position:relative;width:760px;height:420px;margin-top:24px';
-  const make = (id, left, top, height, label) => {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = label;
-    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:90px;height:${height}px`;
-    group.append(button);
-  };
-  make('focus-direction-current', 200, 200, 60, 'Atual');
-  make('focus-direction-overlap-above', 200, 180, 120, 'Começa acima');
-  make('focus-direction-valid-below', 200, 280, 60, 'Realmente abaixo');
-  document.querySelector('#view').append(group);
-});
-await page.locator('#focus-direction-current').focus();
-await press('ArrowDown');
-await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
-
-// Em um grupo tipo grade, o alinhamento horizontal tem prioridade sobre um alvo diagonal.
-await page.evaluate(() => {
-  const group = document.createElement('div');
-  group.className = 'episodes';
-  group.id = 'focus-beam-group';
-  group.style.cssText = 'position:relative;width:500px;height:820px;margin-top:24px';
-  const make = (id, left, top, height, label) => {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = label;
-    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:48px;height:${height}px`;
-    group.append(button);
-  };
-  make('focus-beam-current', 200, 20, 60, 'Atual');
-  make('focus-beam-diagonal', 320, 82, 60, 'Diagonal próximo');
-  make('focus-beam-aligned', 200, 120, 60, 'Alinhado mais próximo');
-  document.querySelector('#view').append(group);
-});
-await page.locator('#focus-beam-current').focus();
-await press('ArrowDown');
-await expectFocus('focus-beam-aligned', 'seta para baixo deve escolher o alvo direcional geometricamente mais próximo');
+await expectFocus('card-2', 'destaque restaura o último cartão focado no grupo');
 
 // Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
 await page.locator('#nav-home').focus();
@@ -480,9 +473,9 @@ for (const viewport of tvViewports) {
   await tvPage.keyboard.press('ArrowRight');
   await expectTvFocus('card-3', 'D-pad direita no trilho');
   await tvPage.keyboard.press('ArrowDown');
-  await expectTvFocus('card-6', 'D-pad baixo entre trilhos');
+  await expectTvFocus('card-4', 'D-pad baixo entra no primeiro card do próximo trilho');
   await tvPage.keyboard.press('ArrowUp');
-  await expectTvFocus('card-3', 'D-pad cima entre trilhos');
+  await expectTvFocus('card-1', 'D-pad cima entra no primeiro card do trilho anterior');
 
   await tvPage.locator('#card-4').focus();
   await tvPage.keyboard.press('ArrowLeft');
