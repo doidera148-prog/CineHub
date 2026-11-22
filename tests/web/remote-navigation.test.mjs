@@ -141,19 +141,19 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
-// Os trilhos usam pontos de entrada explícitos: DOWN/UP entram no primeiro
-// cartão da seção seguinte/anterior, como os FocusRequesters de cada LazyRow.
+// Os trilhos restauram o último cartão usado no grupo adjacente; o primeiro
+// cartão só é usado quando a categoria ainda não tem histórico de foco.
 await page.locator('#card-2').focus();
 await press('ArrowDown');
-await expectFocus('card-4', 'entrada inicial no próximo trilho usa o último foco disponível');
+await expectFocus('card-6', 'descida restaura o último cartão focado no próximo trilho');
 await press('ArrowUp');
-await expectFocus('card-1', 'retorno ao trilho anterior restaura o cartão focado');
+await expectFocus('card-2', 'subida restaura o último cartão focado no trilho anterior');
 
 // Ao sair de uma categoria e voltar, o foco interno deve ser restaurado.
 // O segundo cartão da segunda fileira não pode ser substituído pelo primeiro.
 await page.locator('#card-5').focus();
 await press('ArrowUp');
-await expectFocus('card-1', 'subir da segunda fileira restaura a posição lembrada na primeira');
+await expectFocus('card-2', 'subir da segunda fileira restaura a posição lembrada na primeira');
 await press('ArrowDown');
 await expectFocus('card-5', 'descer novamente restaura o último cartão usado na segunda fileira');
 
@@ -170,9 +170,9 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-7', 'entrada no próximo trilho usa seu primeiro card');
 await press('ArrowUp');
-await expectFocus('card-4', 'retorno usa o primeiro card do trilho anterior');
+await expectFocus('card-6', 'retorno restaura o último card usado no trilho anterior');
 await press('ArrowUp');
-await expectFocus('card-1', 'navega mais uma seção para cima');
+await expectFocus('card-2', 'subir mais uma seção restaura a posição lembrada');
 await page.locator('#card-8').focus();
 await press('ArrowRight');
 await expectFocus('card-8', 'seta direita não faz wrap no fim do trilho');
