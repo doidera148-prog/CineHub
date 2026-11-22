@@ -108,7 +108,6 @@ async function expectBodyFocus(label) {
     failures.push(`[remote-navigation] ${label}: esperado foco no body, recebido ${actual}`);
   }
 }
-}
 
 // Horizontal: avança e recua dentro do mesmo trilho.
 await page.locator('#card-1').focus();
