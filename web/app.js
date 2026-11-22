@@ -1134,6 +1134,7 @@ function rowEl(row, pageable) {
   if (pageable && metas.length >= PAGE_HINT) {
     const more = document.createElement('button');
     more.className = 'chip more';
+    more.setAttribute('data-focus-key', 'load-more');
     more.textContent = 'Carregar mais';
     let skip = metas.length;
     more.onclick = async () => {

@@ -79,6 +79,7 @@ await page.setContent(`<!doctype html><html><head><style>
         <div class="strip" id="row-two">
           <a id="card-4" href="#four">Cartaz 4</a><a id="card-5" href="#five">Cartaz 5</a><a id="card-6" href="#six">Cartaz 6</a>
         </div>
+        <button class="more" data-focus-key="load-more">Carregar mais</button>
       </section>
       <button id="action">Ação</button>
       <label><input id="remote-toggle" type="checkbox"> Opção de teste</label>
@@ -92,10 +93,20 @@ await page.setContent(`<!doctype html><html><head><style>
 await page.addScriptTag({ url: `${base}/remote-navigation.js` });
 
 async function press(key) { await page.keyboard.press(key); }
-async function focused() { return page.evaluate(() => document.activeElement?.id); }
+async function focused() { return page.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('data-focus-key')); }
 async function expectFocus(id, label) {
   const actual = await focused();
   if (actual !== id) failures.push(`[remote-navigation] ${label}: esperado ${id}, recebido ${actual}`);
+}
+async function expectBodyFocus(label) {
+  const isBodyFocused = await page.evaluate(() => document.activeElement === document.body);
+  if (!isBodyFocused) {
+    const actual = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName.toLowerCase()}#${el.id || '(sem id)'}` : 'nenhum elemento';
+    });
+    failures.push(`[remote-navigation] ${label}: esperado foco no body, recebido ${actual}`);
+  }
 }
 
 // Horizontal: avança e recua dentro do mesmo trilho.
@@ -141,13 +152,29 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
-// Os trilhos usam pontos de entrada explícitos: DOWN/UP entram no primeiro
-// cartão da seção seguinte/anterior, como os FocusRequesters de cada LazyRow.
+// Os trilhos restauram o último cartão usado no grupo adjacente; o primeiro
+// cartão só é usado quando a categoria ainda não tem histórico de foco.
 await page.locator('#card-2').focus();
 await press('ArrowDown');
-await expectFocus('card-4', 'item não inicial entra no primeiro card do próximo trilho');
+await expectFocus('card-6', 'descida restaura o último cartão focado no próximo trilho');
 await press('ArrowUp');
-await expectFocus('card-1', 'retorno vertical entra no primeiro card do trilho anterior');
+await expectFocus('card-2', 'subida restaura o último cartão focado no trilho anterior');
+
+// Ao sair de uma categoria e voltar, o foco interno deve ser restaurado.
+// O segundo cartão da segunda fileira não pode ser substituído pelo primeiro.
+await page.locator('#card-5').focus();
+await press('ArrowUp');
+await expectFocus('card-2', 'subir da segunda fileira restaura a posição lembrada na primeira');
+await press('ArrowDown');
+await expectFocus('card-5', 'descer novamente restaura o último cartão usado na segunda fileira');
+
+// O controle de paginação também tem identidade própria e não deve voltar
+// para o primeiro cartaz quando o usuário retorna ao trilho.
+await page.locator('#category-two .more').focus();
+await press('ArrowUp');
+await expectFocus('card-2', 'subir enquanto Carregar mais está focado restaura a fileira anterior');
+await press('ArrowDown');
+await expectFocus('load-more', 'retornar ao trilho restaura o controle Carregar mais');
 
 // Um trilho menor continua a receber foco pelo seu primeiro item; não há
 // cálculo de coluna dependente da quantidade de cards disponíveis.
@@ -162,9 +189,9 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-7', 'entrada no próximo trilho usa seu primeiro card');
 await press('ArrowUp');
-await expectFocus('card-4', 'retorno usa o primeiro card do trilho anterior');
+await expectFocus('card-6', 'retorno restaura o último card usado no trilho anterior');
 await press('ArrowUp');
-await expectFocus('card-1', 'navega mais uma seção para cima');
+await expectFocus('card-2', 'subir mais uma seção restaura a posição lembrada');
 await page.locator('#card-8').focus();
 await press('ArrowRight');
 await expectFocus('card-8', 'seta direita não faz wrap no fim do trilho');
@@ -367,7 +394,7 @@ await page.evaluate(() => {
   location.hash = '#/detail/movie/touch-test';
 });
 await page.waitForTimeout(50);
-await expectFocus('', 'toque ao abrir detalhes não deve selecionar a busca');
+await expectBodyFocus('toque ao abrir detalhes deve deixar o foco no body, sem selecionar a busca');
 
 // Mesmo com navegação por D-pad, uma tela de carregamento vazia não deve
 // direcionar o foco para a barra de pesquisa do topo; quando o conteúdo chegar,
@@ -386,7 +413,7 @@ await page.evaluate(() => {
   location.hash = '#/detail/movie/remote-test';
 });
 await page.waitForTimeout(50);
-await expectFocus('', 'carregamento de detalhes via D-pad não deve focar a busca');
+await expectBodyFocus('carregamento de detalhes via D-pad deve manter o foco no body até os controles carregarem');
 await page.evaluate(() => {
   setTimeout(() => {
     const primary = document.createElement('button');
@@ -406,7 +433,7 @@ if (await page.evaluate(() => document.activeElement?.id === 'q')) {
 await page.locator('#search').focus();
 const textBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (textBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou o campo de texto');
-await expectFocus('', 'Voltar nativo deve retirar o foco do campo de texto');
+await expectBodyFocus('Voltar nativo deve retirar o foco do campo de texto e devolvê-lo ao body');
 
 // Voltar fecha um diálogo usando a ação de cancelar, sem navegar por trás dele.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
@@ -493,7 +520,7 @@ for (const viewport of tvViewports) {
   await tvPage.keyboard.press('ArrowDown');
   await expectTvFocus('card-4', 'D-pad baixo entra no primeiro card do próximo trilho');
   await tvPage.keyboard.press('ArrowUp');
-  await expectTvFocus('card-1', 'D-pad cima entra no primeiro card do trilho anterior');
+  await expectTvFocus('card-3', 'D-pad cima restaura o último card focado no trilho anterior');
 
   await tvPage.locator('#card-4').focus();
   await tvPage.keyboard.press('ArrowLeft');
