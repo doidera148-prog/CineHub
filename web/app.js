@@ -1577,8 +1577,13 @@ const preview = { el: null, card: null, openTimer: null, closeTimer: null, token
 const previewMeta = new Map();
 
 function cardTarget(card) {
-  const m = /^#\/detail\/([^/]+)\/(.+)$/.exec(card.getAttribute('href') || '');
-  return m ? { kind: decodeURIComponent(m[1]), id: decodeURIComponent(m[2]) } : null;
+  const match = /^#\/detail\/([^/]+)\/([^/]+?)(?:\/(anime))?$/.exec(card.getAttribute('href') || '');
+  if (!match) return null;
+  return {
+    kind: decodeURIComponent(match[1]),
+    id: decodeURIComponent(match[2]),
+    ...(match[3] === 'anime' ? { catalogKind: 'anime' } : {}),
+  };
 }
 
 function loadPreviewMeta(kind, id) {
@@ -1649,7 +1654,8 @@ function paintPreview(el, card, target, meta) {
     typeLabel(target.kind) ? `<span>${esc(typeLabel(target.kind))}</span>` : '',
   ].filter(Boolean).join('');
   const genres = (meta.genres || []).slice(0, 3);
-  const href = `#/detail/${esc(target.kind)}/${encodeURIComponent(target.id)}`;
+  const animeContext = target.catalogKind === 'anime' ? '/anime' : '';
+  const href = `#/detail/${esc(target.kind)}/${encodeURIComponent(target.id)}${animeContext}`;
   el.innerHTML = `
     <div class="preview-media" style="background-image: ${cssUrl(bg)}">
       <div class="preview-name">${esc(name)}</div>

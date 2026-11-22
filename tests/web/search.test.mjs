@@ -25,6 +25,7 @@ await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen
 const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
 window.__searchCalls = [];
+window.__metaCalls = [];
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'search') {
     window.__searchCalls.push({ ...args, at: Date.now() });
@@ -47,7 +48,10 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     }
     return { rows: [] };
   }
-  if (cmd === 'meta') return { meta: { id: args.id, type: args.kind, name: 'Anime encontrado na rota', poster: '', videos: [] } };
+  if (cmd === 'meta') {
+    window.__metaCalls.push({ kind: args.kind, id: args.id });
+    return { meta: { id: args.id, type: args.kind, name: 'Anime encontrado na rota', poster: '', videos: [] } };
+  }
   if (cmd === 'streams') return { streams: [] };
   if (cmd === 'list_addons') return [];
   return {};
@@ -287,6 +291,17 @@ try {
   const animeResult = page.locator('#anime-search-results a.card').first();
   assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-rapido\/anime$/,
     'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
+  await animeResult.hover();
+  await page.waitForSelector('.preview-card.is-open');
+  await page.waitForFunction(() => window.__metaCalls.some((call) => call.kind === 'series' && call.id === 'search-rapido'));
+  const previewLinks = await page.locator('.preview-card.is-open .preview-actions a').evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')));
+  assert.deepEqual(previewLinks, [
+    '#/detail/series/search-rapido/anime',
+    '#/detail/series/search-rapido/anime',
+  ], 'ações da prévia devem preservar a categoria anime e o ID real do catálogo');
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => !document.querySelector('.preview-card.is-open'));
   await animeResult.click();
   await page.waitForSelector('#fav');
   await page.locator('#fav').click();
