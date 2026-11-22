@@ -108,6 +108,39 @@ await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
+// Como nas linhas de cards dos apps de TV, cima/baixo preservam a coluna.
+// Em trilhos menores, a seleção é limitada ao último item disponível.
+await page.evaluate(() => {
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.id = 'category-three';
+  row.innerHTML = '<div class="strip"><a id="card-7" href="#seven">Cartaz 7</a><a id="card-8" href="#eight">Cartaz 8</a></div>';
+  document.querySelector('#view').append(row);
+});
+await page.locator('#card-2').focus();
+await press('ArrowDown');
+await expectFocus('card-5', 'seta para baixo preserva a segunda coluna');
+await page.locator('#card-6').focus();
+await press('ArrowDown');
+await expectFocus('card-8', 'trilho menor limita a coluna ao último cartão');
+await press('ArrowUp');
+await expectFocus('card-5', 'seta para cima restaura a mesma coluna do trilho anterior');
+await press('ArrowRight');
+await expectFocus('card-6', 'seta direita não faz wrap no fim do trilho');
+
+// Grupos restauram o último cartão selecionado ao retornar do destaque principal.
+await page.evaluate(() => {
+  const hero = document.createElement('section');
+  hero.className = 'billboard';
+  hero.innerHTML = '<button id="hero-primary">Assistir</button>';
+  document.querySelector('#view').prepend(hero);
+});
+await page.locator('#card-2').focus();
+await press('ArrowUp');
+await expectFocus('hero-primary', 'primeiro trilho retorna ao botão principal do destaque');
+await press('ArrowDown');
+await expectFocus('card-2', 'destaque restaura o último cartão focado no trilho');
+
 // A busca direcional usa os limites dos retângulos, não apenas seus centros.
 // Um controle que começa acima do foco não pode vencer a seta para baixo
 // somente porque seu centro geométrico está alguns pixels mais abaixo.
@@ -132,8 +165,7 @@ await page.locator('#focus-direction-current').focus();
 await press('ArrowDown');
 await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
 
-// O algoritmo preserva a preferência de faixa (beam) do FocusFinder:
- // o alvo alinhado vence a diagonal quando está dentro do limite geométrico do Android.
+// Em um grupo tipo grade, o alinhamento horizontal tem prioridade sobre um alvo diagonal.
 await page.evaluate(() => {
   const group = document.createElement('div');
   group.className = 'episodes';
@@ -205,17 +237,31 @@ if (await page.evaluate(() => window.__toggleChangeCount) !== 1) failures.push('
 // A abertura assíncrona de detalhes deve transferir o foco ao botão principal.
 const directOkPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 directOkPage.on('pageerror', (error) => failures.push('[direct OK] erro JS: ' + error.message));
-await directOkPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><a id="detail-entry" href="#/detail">Abrir detalhes</a></section></main></body></html>');
+await directOkPage.setContent('<!doctype html><html><body class="tv-mode"><aside class="sidebar"><nav id="nav-main"><a id="nav-movies" class="active" href="#/movies">Filmes</a></nav></aside><main id="main-content"><section id="view"><a id="detail-entry" href="#/detail">Abrir detalhes</a></section></main></body></html>');
 await directOkPage.addScriptTag({ url: base + '/remote-navigation.js' });
 await directOkPage.evaluate(() => {
   window.addEventListener('hashchange', () => {
     const view = document.querySelector('#view');
     view.replaceChildren();
+    const destination = location.hash;
     setTimeout(() => {
-      const primary = document.createElement('button');
-      primary.id = 'detail-primary';
-      primary.textContent = 'Reproduzir';
-      view.append(primary);
+      if (destination === '#/detail') {
+        const primary = document.createElement('button');
+        primary.id = 'detail-primary';
+        primary.textContent = 'Reproduzir';
+        view.append(primary);
+      } else if (destination === '#/movies') {
+        const primary = document.createElement('button');
+        primary.id = 'movies-primary';
+        primary.textContent = 'Primeiro filme';
+        view.append(primary);
+      } else {
+        const homeCard = document.createElement('a');
+        homeCard.id = 'detail-entry';
+        homeCard.href = '#/detail';
+        homeCard.textContent = 'Abrir detalhes';
+        view.append(homeCard);
+      }
     }, 80);
   });
 });
@@ -226,6 +272,24 @@ try {
   await directOkPage.waitForFunction(() => document.activeElement?.id === 'detail-primary', null, { timeout: 1500 });
 } catch {
   failures.push('[direct OK] foco não foi transferido para o primeiro controle após abrir detalhes diretamente pelo OK');
+}
+// Voltar restaura o foco do cartão anterior, em vez de reiniciar a tela.
+const backToHome = await directOkPage.evaluate(() => window.__cinehubBack());
+if (backToHome !== true) failures.push('[route focus] Voltar nativo não tratou o retorno à tela anterior');
+try {
+  await directOkPage.waitForFunction(() => location.hash === '' && document.activeElement?.id === 'detail-entry', null, { timeout: 1500 });
+} catch {
+  failures.push('[route focus] a rota restaurada não recuperou o cartão que abriu os detalhes');
+}
+
+// Selecionar uma seção no menu lateral deve colocar o foco no conteúdo novo.
+await directOkPage.locator('#nav-movies').focus();
+await directOkPage.keyboard.press('Enter');
+await directOkPage.waitForFunction(() => location.hash === '#/movies');
+try {
+  await directOkPage.waitForFunction(() => document.activeElement?.id === 'movies-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[route focus] selecionar uma seção no menu não moveu o foco para o conteúdo');
 }
 await directOkPage.close();
 
