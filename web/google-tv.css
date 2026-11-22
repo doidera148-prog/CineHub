@@ -552,3 +552,11 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
   }
   .tv-mode .card .small { display: none; }
 }
+
+/* Na Biblioteca os cartões vivem numa grade de células verticais, não em trilhos.
+   Não reutilize ali o flex-basis horizontal dos pôsteres dos MoviesRow. */
+.tv-mode .grid .favcell > .card {
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 100%;
+}
