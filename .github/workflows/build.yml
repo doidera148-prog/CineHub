@@ -379,16 +379,30 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
-      - name: Verificar versionCode do APK
+      - name: Verificar versionCode crescente do projeto Android
         run: |
           set -euo pipefail
+          properties_file=src-tauri/gen/android/app/tauri.properties
           gradle_file=src-tauri/gen/android/app/build.gradle.kts
-          test -s "$gradle_file" || { echo "::error::Gradle Android não foi gerado."; exit 1; }
-          grep -Eq "versionCode[[:space:]]*=[[:space:]]*${CINEHUB_ANDROID_VERSION_CODE}" "$gradle_file" || {
-            echo "::error::versionCode do projeto Android não corresponde ao número crescente da build."
-            grep -n "versionCode" "$gradle_file" || true
+          test -s "$properties_file" || {
+            echo "::error::Tauri não gerou app/tauri.properties com os metadados Android."
             exit 1
           }
+          test -s "$gradle_file" || {
+            echo "::error::Gradle Android não foi gerado."
+            exit 1
+          }
+          actual_version_code=$(sed -n 's/^tauri\.android\.versionCode=//p' "$properties_file" | tail -n 1)
+          if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
+            echo "::error::versionCode esperado $CINEHUB_ANDROID_VERSION_CODE, encontrado ${actual_version_code:-ausente} em tauri.properties."
+            grep -n '^tauri\.android\.' "$properties_file" || true
+            exit 1
+          fi
+          grep -Fq 'versionCode = tauriProperties.getProperty("tauri.android.versionCode"' "$gradle_file" || {
+            echo "::error::O Gradle não está lendo o versionCode gerado pelo Tauri."
+            exit 1
+          }
+          echo "VersionCode Android validado: $actual_version_code"
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
