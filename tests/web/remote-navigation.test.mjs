@@ -520,6 +520,21 @@ if (await page.evaluate(() => location.hash) !== hashBeforeTextBackspace) {
   failures.push('[remote-navigation] Backspace no campo de texto não deve navegar para trás');
 }
 
+// Deep link aberto como primeira entrada: sem histórico interno, Voltar retorna à raiz.
+const deepLinkPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+deepLinkPage.on('pageerror', (error) => failures.push('[deep link back] erro JS: ' + error.message));
+await deepLinkPage.setContent('<!doctype html><html><body><main id="main-content"><section id="view"><button id="deep-link-primary">Detalhes</button></section></main></body></html>');
+await deepLinkPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await deepLinkPage.evaluate(() => history.replaceState(null, '', '#/detail/movie/deep-link'));
+const deepLinkHasPreviousEntry = await deepLinkPage.evaluate(() => history.length > 1);
+if (deepLinkHasPreviousEntry) {
+  failures.push('[deep link back] fixture deve iniciar sem uma rota anterior no histórico');
+}
+const deepLinkBackHandled = await deepLinkPage.evaluate(() => window.__cinehubBack());
+if (deepLinkBackHandled !== true) failures.push('[deep link back] Voltar não tratou a rota aberta diretamente');
+await deepLinkPage.waitForFunction(() => location.hash === '#/');
+await deepLinkPage.close();
+
 // Revalida os movimentos essenciais em resoluções reais de sala de estar.
 const tvViewports = [
   { width: 1280, height: 720, label: 'Google TV 720p' },
