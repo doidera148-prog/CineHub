@@ -31,11 +31,11 @@ await initialFocusPage.setContent(`<!doctype html><html><head>
     #main-content { padding: 80px 40px; }
     .row { display: flex; gap: 20px; }
   </style>
-  <script src="${base}/remote-navigation.js"></script>
 </head><body class="tv-mode">
   <header class="topbar"><input id="q" type="search" aria-label="Busca global"></header>
   <aside class="sidebar"><nav id="nav-main"><a id="nav-home" class="active" href="#/">Início</a></nav></aside>
   <main id="main-content"><section id="view"><section class="row"><a class="card" id="initial-primary" href="#/detail">Primeiro título</a></section></section></main>
+  <script src="${base}/remote-navigation.js"></script>
 </body></html>`);
 try {
   await initialFocusPage.waitForFunction(() => document.activeElement?.id === 'initial-primary', null, { timeout: 1500 });
