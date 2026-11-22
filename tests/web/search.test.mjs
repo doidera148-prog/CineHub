@@ -50,6 +50,27 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 await page.addInitScript(fixture);
+await page.addInitScript(() => {
+  if (!location.hash.startsWith('#/animes')) return;
+  localStorage.setItem('favs', JSON.stringify([
+    { id: 'anime-saved-1', type: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
+    { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' }
+  ]));
+  localStorage.setItem('progress', JSON.stringify({
+    'anime-episode-1': {
+      seriesId: 'anime-resume-1', type: 'anime', name: 'Anime para continuar',
+      poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
+    },
+    'movie-progress-1': {
+      seriesId: 'movie-progress-1', type: 'movie', name: 'Filme em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 30
+    },
+    'anime-watched-1': {
+      seriesId: 'anime-watched-1', type: 'anime', name: 'Anime já concluído',
+      poster: '', label: '', t: 1400, duration: 1440, updated: 40, watched: true
+    }
+  }));
+});
 const calls = () => page.evaluate(() => window.__searchCalls);
 const submit = async (inputSelector, buttonSelector) => {
   if (buttonSelector) await page.locator(buttonSelector).click();
@@ -171,16 +192,50 @@ try {
   await page.waitForFunction(() => document.querySelector('#search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
-  // Campo específico de animes encaminha kind=anime e apresenta resultados.
+  // A aba Animes prioriza progresso e favoritos apenas do tipo anime.
   await page.goto(`${base}/#/animes`);
+  await page.waitForSelector('#anime-search-input');
+  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-controls'), 'anime-search-results');
+  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-describedby'), 'anime-search-status');
+  assert.equal(await page.locator('#anime-personal-section').isHidden(), false);
+  const personalContent = await page.locator('#anime-personal-rows').innerText();
+  assert.match(personalContent, /Continuar assistindo/);
+  assert.match(personalContent, /Anime para continuar/);
+  assert.match(personalContent, /Minha lista/);
+  assert.match(personalContent, /Anime salvo/);
+  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Filme em andamento|Anime já concluído/,
+    'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
+  assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
+  assert.equal(await page.locator('#rows a[href="#/addons"]').innerText(), 'Explorar addons');
+  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
+
   const beforeAnimeSearch = (await calls()).length;
   await page.locator('#anime-search-input').fill('naruto');
   await page.waitForTimeout(1200);
-  assert.equal((await calls()).length, beforeAnimeSearch, 'campo de animes não deve pesquisar durante digitação');
+  assert.equal((await calls()).length, beforeAnimeSearch, 'digitar não deve iniciar a pesquisa automaticamente');
+  assert.equal(await page.locator('#anime-search-clear').isVisible(), true);
   await submit('#anime-search-input', '#anime-search-form button[type="submit"]');
   await waitForQuery('naruto', 'anime');
   await page.waitForFunction(() => document.querySelector('#anime-search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#anime-search-results').innerText(), /Anime naruto/);
+  assert.equal(await page.locator('#anime-search-results').getAttribute('aria-busy'), null);
+
+  // Limpar remove também o resultado anterior sem disparar uma pesquisa vazia.
+  const searchesBeforeClear = (await calls()).filter(call => call.kind === 'anime').length;
+  await page.locator('#anime-search-clear').click();
+  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
+    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
+  assert.equal(await page.locator('#anime-search-results').innerText(), '');
+  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
+  assert.equal((await calls()).filter(call => call.kind === 'anime').length, searchesBeforeClear);
+
+  // Escape também limpa a busca específica de animes e invalida a consulta atual.
+  await page.locator('#anime-search-input').fill('bleach');
+  await page.locator('#anime-search-input').press('Escape');
+  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
+    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
+  assert.equal(await page.locator('#anime-search-results').innerText(), '');
+  assert.equal((await calls()).filter(call => call.q === 'bleach').length, 0);
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
