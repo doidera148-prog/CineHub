@@ -39,7 +39,14 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       }]
     }] };
   }
-  if (cmd === 'home') return { rows: [] };
+  if (cmd === 'home') {
+    if (args.kind === 'anime') {
+      window.__animeHomeStarted = true;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      window.__animeHomeFinished = true;
+    }
+    return { rows: [] };
+  }
   if (cmd === 'list_addons') return [];
   return {};
 } } };
@@ -199,6 +206,13 @@ try {
   // A aba Animes prioriza progresso e favoritos apenas do tipo anime.
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#anime-search-input');
+  await page.waitForFunction(() => window.__animeHomeStarted === true);
+  assert.equal(await page.locator('#anime-personal-section').isHidden(), false,
+    'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
+  assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
+    'os catálogos devem continuar em carregamento enquanto as fileiras pessoais já estão visíveis');
+  assert.equal(await page.evaluate(() => window.__animeHomeFinished === true), false);
+  await page.waitForFunction(() => window.__animeHomeFinished === true);
   assert.equal(await page.locator('#anime-search-input').getAttribute('aria-controls'), 'anime-search-results');
   assert.equal(await page.locator('#anime-search-input').getAttribute('aria-describedby'), 'anime-search-status');
   assert.equal(await page.locator('#anime-personal-section').isHidden(), false);
