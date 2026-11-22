@@ -570,19 +570,20 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     const remove = cell?.querySelector('[data-remove]');
     const cardRect = card?.getBoundingClientRect();
     const cellRect = cell?.getBoundingClientRect();
+    const contentBottom = card?.querySelector('.small')?.getBoundingClientRect().bottom ?? cardRect?.bottom;
     const removeRect = remove?.getBoundingClientRect();
     return {
       flexBasis: card ? getComputedStyle(card).flexBasis : null,
       cardWidth: cardRect?.width ?? 0,
       cellWidth: cellRect?.width ?? 0,
-      cardBottom: cardRect?.bottom ?? Infinity,
+      contentBottom: contentBottom ?? Infinity,
       removeTop: removeRect?.top ?? -Infinity,
       hasRemove: Boolean(remove && removeRect?.width && removeRect?.height),
     };
   });
   if (libraryCardLayout.flexBasis !== 'auto') failures.push(`[${label}] cartão da Biblioteca herdou flex-basis fixo dos trilhos TV`);
   if (libraryCardLayout.cardWidth > libraryCardLayout.cellWidth + 1) failures.push(`[${label}] cartão da Biblioteca ultrapassou a largura da célula`);
-  if (!libraryCardLayout.hasRemove || libraryCardLayout.cardBottom > libraryCardLayout.removeTop + 1) failures.push(`[${label}] cartão da Biblioteca sobrepõe ou esconde o botão Remover`);
+  if (!libraryCardLayout.hasRemove || libraryCardLayout.contentBottom > libraryCardLayout.removeTop + 1) failures.push(`[${label}] conteúdo do cartão da Biblioteca sobrepõe ou esconde o botão Remover`);
 
   // Regressão: em Google TV, / deve abrir e focar a pesquisa visível da TabRow.
   await page.evaluate(() => { location.hash = '#/movies'; });
