@@ -460,9 +460,9 @@ for (const viewport of tvViewports) {
   await tvPage.setContent(`<!doctype html><html><head><style>
     * { box-sizing: border-box; }
     body { margin: 0; font: 20px sans-serif; }
-    .sidebar { position: absolute; left: 0; top: 0; width: 180px; height: 100vh; }
-    #nav-main { display: flex; flex-direction: column; gap: 12px; }
-    #main-content { position: absolute; left: 200px; top: 0; width: calc(100vw - 220px); min-height: 100vh; }
+    .sidebar { position: absolute; left: 0; top: 0; width: 100%; height: 80px; }
+    #nav-main { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+    #main-content { position: absolute; left: 0; top: 100px; width: 100%; min-height: calc(100vh - 100px); }
     #view { padding-top: 24px; }
     .row { margin-bottom: 72px; }
     .strip { display: flex; gap: 16px; width: max-content; height: 96px; }
@@ -497,11 +497,15 @@ for (const viewport of tvViewports) {
 
   await tvPage.locator('#card-4').focus();
   await tvPage.keyboard.press('ArrowLeft');
-  await expectTvFocus('nav-home', 'D-pad esquerda na primeira coluna');
-  await tvPage.keyboard.press('ArrowDown');
-  await expectTvFocus('nav-movies', 'D-pad baixo no menu');
+  await expectTvFocus('card-4', 'D-pad esquerda no início do trilho não faz wrap');
+
+  await tvPage.locator('#nav-home').focus();
   await tvPage.keyboard.press('ArrowRight');
-  await expectTvFocus('card-4', 'D-pad direita restaura o último foco no conteúdo');
+  await expectTvFocus('nav-movies', 'D-pad direita percorre a TabRow');
+  await tvPage.keyboard.press('ArrowLeft');
+  await expectTvFocus('nav-home', 'D-pad esquerda retorna à guia anterior');
+  await tvPage.keyboard.press('ArrowDown');
+  await expectTvFocus('card-4', 'D-pad baixo sai da TabRow e restaura o último card focado');
 
   await tvPage.close();
 }
