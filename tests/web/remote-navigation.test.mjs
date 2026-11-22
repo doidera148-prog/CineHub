@@ -108,6 +108,16 @@ async function expectBodyFocus(label) {
     failures.push(`[remote-navigation] ${label}: esperado foco no body, recebido ${actual}`);
   }
 }
+async function setActiveNavigation(id) {
+  await page.evaluate((activeId) => {
+    document.querySelectorAll('#nav-main a').forEach((item) => {
+      const selected = item.id === activeId;
+      item.classList.toggle('active', selected);
+      if (selected) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+  }, id);
+}
 
 // Horizontal: avança e recua dentro do mesmo trilho.
 await page.locator('#card-1').focus();
@@ -281,6 +291,11 @@ await directOkPage.evaluate(() => {
     const view = document.querySelector('#view');
     view.replaceChildren();
     const destination = location.hash;
+    const navItem = document.querySelector('#nav-movies');
+    const selected = destination === '#/movies';
+    navItem.classList.toggle('active', selected);
+    if (selected) navItem.setAttribute('aria-current', 'page');
+    else navItem.removeAttribute('aria-current');
     setTimeout(() => {
       if (destination === '#/detail') {
         const primary = document.createElement('button');
@@ -391,6 +406,10 @@ await page.evaluate(() => {
   card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
   card.focus();
   document.querySelector('#view').replaceChildren(); // skeleton enquanto os detalhes carregam
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
   location.hash = '#/detail/movie/touch-test';
 });
 await page.waitForTimeout(50);
@@ -410,6 +429,10 @@ await page.evaluate(() => {
 await press('ArrowRight'); // ativa explicitamente a navegação remota
 await page.evaluate(() => {
   document.querySelector('#view').replaceChildren();
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
   location.hash = '#/detail/movie/remote-test';
 });
 await page.waitForTimeout(50);
@@ -463,16 +486,62 @@ const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 await page.waitForFunction((previous) => location.hash !== previous, routeBeforeBack);
 
-// Na tela inicial, a primeira pressão avisa e a segunda libera a saída do app.
-await page.evaluate(() => { location.hash = '#/'; });
+// Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
+await page.evaluate(() => {
+  location.hash = '#/';
+  const view = document.querySelector('#view');
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.id = 'back-navigation-row';
+  row.innerHTML = '<div class="strip"><a id="card-1" href="#one">Cartaz 1</a><a id="card-2" href="#two">Cartaz 2</a></div>';
+  view.replaceChildren(row);
+});
+await setActiveNavigation('nav-home');
 await page.waitForFunction(() => location.hash === '#/');
-const firstHomeBack = await page.evaluate(() => window.__cinehubBack());
-if (firstHomeBack !== true) failures.push('[remote-navigation] primeira pressão de Voltar na tela inicial deve ser consumida');
-if (!(await page.locator('#toast').innerText()).includes('Pressione Voltar de novo para sair')) {
-  failures.push('[remote-navigation] aviso de saída não foi exibido na tela inicial');
+await page.locator('#card-2').focus();
+await press('Escape');
+await expectFocus('nav-home', 'Voltar no conteúdo deve focar o destino ativo do menu lateral');
+
+const alreadyOnActiveDestination = await page.evaluate(() => window.__cinehubBack());
+if (alreadyOnActiveDestination !== false) {
+  failures.push('[remote-navigation] Voltar com o destino ativo já focado deve liberar a saída para o Android');
 }
-const secondHomeBack = await page.evaluate(() => window.__cinehubBack());
-if (secondHomeBack !== false) failures.push('[remote-navigation] segunda pressão rápida deve permitir sair');
+if (!(await page.locator('#toast').evaluate((el) => el.classList.contains('hidden')))) {
+  failures.push('[remote-navigation] Voltar na raiz não deve exibir confirmação de saída');
+}
+
+// Se outro item do menu estiver focado, Voltar volta ao destino realmente ativo.
+await page.locator('#nav-movies').focus();
+const focusSelectedDestination = await page.evaluate(() => window.__cinehubBack());
+if (focusSelectedDestination !== true) failures.push('[remote-navigation] Voltar em item lateral não ativo deve restaurar o destino selecionado');
+await expectFocus('nav-home', 'Voltar deve focar o item lateral ativo, não o item vizinho');
+
+// Backspace preenchido continua editando o campo, sem alterar a rota.
+await page.locator('#search').focus();
+await page.locator('#search').evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+const hashBeforeTextBackspace = await page.evaluate(() => location.hash);
+await press('Backspace');
+if ((await page.locator('#search').inputValue()) !== 'ABC') {
+  failures.push('[remote-navigation] Backspace no campo de texto deve apagar um caractere');
+}
+if (await page.evaluate(() => location.hash) !== hashBeforeTextBackspace) {
+  failures.push('[remote-navigation] Backspace no campo de texto não deve navegar para trás');
+}
+
+// Deep link aberto como primeira entrada: sem histórico interno, Voltar retorna à raiz.
+const deepLinkPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+deepLinkPage.on('pageerror', (error) => failures.push('[deep link back] erro JS: ' + error.message));
+await deepLinkPage.setContent('<!doctype html><html><body><main id="main-content"><section id="view"><button id="deep-link-primary">Detalhes</button></section></main></body></html>');
+await deepLinkPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await deepLinkPage.evaluate(() => history.replaceState(null, '', '#/detail/movie/deep-link'));
+const deepLinkHasPreviousEntry = await deepLinkPage.evaluate(() => history.length > 1);
+if (deepLinkHasPreviousEntry) {
+  failures.push('[deep link back] fixture deve iniciar sem uma rota anterior no histórico');
+}
+const deepLinkBackHandled = await deepLinkPage.evaluate(() => window.__cinehubBack());
+if (deepLinkBackHandled !== true) failures.push('[deep link back] Voltar não tratou a rota aberta diretamente');
+await deepLinkPage.waitForFunction(() => location.hash === '#/');
+await deepLinkPage.close();
 
 // Revalida os movimentos essenciais em resoluções reais de sala de estar.
 const tvViewports = [
