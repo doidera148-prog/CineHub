@@ -6,7 +6,6 @@
   "permissions": [
     "core:default",
     "opener:default",
-    "exoplayer:default",
-    "android-updater:default"
+    "exoplayer:default"
   ]
 }
