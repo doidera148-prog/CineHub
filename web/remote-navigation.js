@@ -387,7 +387,10 @@
   function focusInitialTvControl() {
     if (!initialFocusPending || !document.body?.classList.contains('tv-mode') || activeModal()) return;
     const current = document.activeElement;
-    if (current && current !== document.body && current !== document.documentElement) {
+    // O WebView pode entregar o foco inicial ao primeiro botão do DOM (skip link).
+    // No Google TV, esse atalho não deve substituir o primeiro controle do conteúdo.
+    if (current && current !== document.body && current !== document.documentElement &&
+        !current.matches?.('.skip-link')) {
       initialFocusPending = false;
       return;
     }
@@ -541,9 +544,12 @@
   window.__cinehubBack = () => performBackNavigation();
 
   document.addEventListener('focusin', (event) => {
-    if (event.target && event.target !== document.body) initialFocusPending = false;
+    const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
+      document.body?.classList.contains('tv-mode') && initialFocusPending;
+    if (event.target && event.target !== document.body && !initialTvSkipLink) initialFocusPending = false;
     rememberFocusedElement(event.target);
     if (event.target?.closest?.('#main-content') && !event.target.closest('.hidden')) lastMainFocus = event.target;
+    if (initialTvSkipLink) requestAnimationFrame(focusInitialTvControl);
     // focusin também ocorre após toques. O modo remoto é ativado somente
     // por uma navegação explícita via D-pad/teclado em handleDirection.
   });
