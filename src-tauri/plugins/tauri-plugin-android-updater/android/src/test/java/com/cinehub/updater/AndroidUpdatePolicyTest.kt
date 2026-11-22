@@ -47,6 +47,44 @@ class AndroidUpdatePolicyTest {
     }
 
     @Test
+    fun acceptsOnlyTheInstalledSignerCertificateSetRegardlessOfOrder() {
+        val firstCertificate = byteArrayOf(0x30, 0x01, 0x02)
+        val secondCertificate = byteArrayOf(0x30, 0x03, 0x04)
+
+        assertTrue(
+            AndroidUpdatePolicy.hasSameSignerCertificates(
+                listOf(firstCertificate, secondCertificate),
+                listOf(secondCertificate.copyOf(), firstCertificate.copyOf())
+            )
+        )
+    }
+
+    @Test
+    fun rejectsMissingOrDifferentSignerCertificates() {
+        val installedCertificate = byteArrayOf(0x30, 0x01, 0x02)
+        val differentCertificate = byteArrayOf(0x30, 0x01, 0x03)
+
+        assertFalse(
+            AndroidUpdatePolicy.hasSameSignerCertificates(
+                listOf(installedCertificate),
+                listOf(differentCertificate)
+            )
+        )
+        assertFalse(
+            AndroidUpdatePolicy.hasSameSignerCertificates(
+                emptyList(),
+                listOf(installedCertificate)
+            )
+        )
+        assertFalse(
+            AndroidUpdatePolicy.hasSameSignerCertificates(
+                listOf(installedCertificate),
+                emptyList()
+            )
+        )
+    }
+
+    @Test
     fun onlyOffersStrictlyNewerBuilds() {
         assertTrue(AndroidUpdatePolicy.isUpdateAvailable(2_000_779L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_780L, 2_000_780L))
