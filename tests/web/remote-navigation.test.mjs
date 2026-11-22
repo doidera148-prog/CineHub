@@ -30,13 +30,20 @@ await initialFocusPage.setContent(`<!doctype html><html><head>
     .topbar { position: fixed; top: 0; right: 0; }
     #main-content { padding: 80px 40px; }
     .row { display: flex; gap: 20px; }
+    .skip-link { position: fixed; top: 12px; left: 12px; padding: 12px 18px; transform: translateY(-180%); }
+    .skip-link:focus { transform: translateY(0); }
   </style>
 </head><body class="tv-mode">
+  <button class="skip-link" id="tv-skip">Pular para o conteúdo</button>
   <header class="topbar"><input id="q" type="search" aria-label="Busca global"></header>
   <aside class="sidebar"><nav id="nav-main"><a id="nav-home" class="active" href="#/">Início</a></nav></aside>
   <main id="main-content"><section id="view"><section class="row"><a class="card" id="initial-primary" href="#/detail">Primeiro título</a></section></section></main>
-  <script src="${base}/remote-navigation.js"></script>
+  
 </body></html>`);
+// Simula o WebView/launcher entregando foco ao primeiro botão antes do script remoto iniciar.
+await initialFocusPage.locator('#tv-skip').focus();
+await initialFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await initialFocusPage.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
 try {
   await initialFocusPage.waitForFunction(() => document.activeElement?.id === 'initial-primary', null, { timeout: 1500 });
 } catch {
@@ -45,6 +52,15 @@ try {
 if (await initialFocusPage.evaluate(() => document.activeElement?.id === 'q')) {
   failures.push('[initial focus] a busca global não deve roubar o foco inicial da Google TV');
 }
+const skipLinkState = await initialFocusPage.evaluate(() => ({
+  focused: document.activeElement?.id === 'tv-skip',
+  visible: (() => {
+    const rect = document.querySelector('#tv-skip').getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < innerHeight;
+  })()
+}));
+if (skipLinkState.focused) failures.push('[initial focus] o atalho Pular para o conteúdo não deve receber o foco inicial da Google TV');
+if (skipLinkState.visible) failures.push('[initial focus] o atalho Pular para o conteúdo não deve aparecer sozinho na abertura da Google TV');
 await initialFocusPage.close();
 
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
