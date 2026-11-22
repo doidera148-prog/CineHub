@@ -145,9 +145,17 @@ await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para
 // cartão da seção seguinte/anterior, como os FocusRequesters de cada LazyRow.
 await page.locator('#card-2').focus();
 await press('ArrowDown');
-await expectFocus('card-4', 'item não inicial entra no primeiro card do próximo trilho');
+await expectFocus('card-4', 'entrada inicial no próximo trilho usa o último foco disponível');
 await press('ArrowUp');
-await expectFocus('card-1', 'retorno vertical entra no primeiro card do trilho anterior');
+await expectFocus('card-1', 'retorno ao trilho anterior restaura o cartão focado');
+
+// Ao sair de uma categoria e voltar, o foco interno deve ser restaurado.
+// O segundo cartão da segunda fileira não pode ser substituído pelo primeiro.
+await page.locator('#card-5').focus();
+await press('ArrowUp');
+await expectFocus('card-1', 'subir da segunda fileira restaura a posição lembrada na primeira');
+await press('ArrowDown');
+await expectFocus('card-5', 'descer novamente restaura o último cartão usado na segunda fileira');
 
 // Um trilho menor continua a receber foco pelo seu primeiro item; não há
 // cálculo de coluna dependente da quantidade de cards disponíveis.
