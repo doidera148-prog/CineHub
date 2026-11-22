@@ -5,7 +5,7 @@
  */
 body.tv-mode {
   --tv-header-height: 84px;
-  --tv-safe-x: clamp(48px, 5vw, 96px);
+  --tv-safe-x: clamp(48px, 5vw, 192px);
   --tv-safe-y: clamp(24px, 5vh, 40px);
   --tv-card-width: clamp(168px, 13.5vw, 224px);
   --tv-card-gap: 20px;
@@ -516,7 +516,7 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
   .tv-mode .billboard .btn-link { min-height: 48px; }
 }
 .tv-4k.tv-mode {
-  --tv-safe-x: clamp(48px, 5vw, 112px);
+  --tv-safe-x: clamp(48px, 5vw, 192px);
   --tv-card-width: clamp(184px, 12vw, 240px);
   --tv-card-gap: 24px;
 }
