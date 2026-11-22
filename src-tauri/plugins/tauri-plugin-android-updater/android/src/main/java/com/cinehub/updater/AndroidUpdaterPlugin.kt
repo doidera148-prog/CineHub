@@ -259,9 +259,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             temporary.absolutePath,
             signingInfoFlags()
         ) ?: run {
-                temporary.delete()
-                throw IOException("O APK baixado não é um pacote Android válido.")
-            }
+            temporary.delete()
+            throw IOException("O APK baixado não é um pacote Android válido.")
+        }
         val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             archive.longVersionCode
         } else {
