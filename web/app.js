@@ -2772,6 +2772,19 @@ async function settingsPage() {
         </div>
         <p class="muted small">As estatísticas são consultadas somente enquanto esta opção está ligada e a tela de configurações está aberta.</p>
       </section>
+      ${IS_ANDROID ? `
+      <section class="settings-section" id="android-update-section">
+        <h2>Atualizações</h2>
+        <p class="muted small">Verifique a versão publicada do CineHub. O APK será validado antes de abrir o instalador oficial do Android.</p>
+        <p id="android-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualização para consultar a versão mais recente.</p>
+        <div class="dataactions">
+          <button id="android-update-check" class="chip" type="button">Verificar atualização</button>
+          <button id="android-update-permission" class="chip" type="button" hidden>Permitir instalação</button>
+          <button id="android-update-install" class="chip" type="button" hidden disabled>Baixar e instalar</button>
+        </div>
+        <p id="android-update-permission-help" class="muted small" hidden>Ative a permissão para instalar apps desta fonte nas configurações do Android. Depois volte ao CineHub e verifique novamente.</p>
+        <div id="android-update-notes" class="muted small" hidden></div>
+      </section>` : ''}
       <section class="settings-section">
         <h2>Dados e privacidade</h2>
         <p class="muted small">Biblioteca, progresso e preferências ficam armazenados localmente neste aparelho.</p>
@@ -2786,6 +2799,86 @@ async function settingsPage() {
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
   $('#open-library').onclick = () => { location.hash = '#/library'; };
   $('#export-diag').onclick = exportDiagnostics;
+  if (IS_ANDROID) {
+    const updateStatus = $('#android-update-status');
+    const checkButton = $('#android-update-check');
+    const permissionButton = $('#android-update-permission');
+    const installButton = $('#android-update-install');
+    const permissionHelp = $('#android-update-permission-help');
+    const updateNotes = $('#android-update-notes');
+    let pendingUpdate = null;
+
+    checkButton.onclick = async () => {
+      checkButton.disabled = true;
+      installButton.disabled = true;
+      updateStatus.textContent = 'Consultando a última versão publicada…';
+      permissionButton.hidden = true;
+      permissionHelp.hidden = true;
+      updateNotes.hidden = true;
+      try {
+        const result = await call('plugin:android-updater|checkUpdate');
+        if (!updateStatus.isConnected) return;
+        pendingUpdate = result.updateAvailable ? result : null;
+        if (!result.updateAvailable) {
+          updateStatus.textContent = `O CineHub está atualizado (build ${result.tagName || 'atual'}).`;
+          installButton.hidden = true;
+          return;
+        }
+        updateStatus.textContent = `Disponível: ${result.tagName} · ${formatBytes(result.apkSize)} · versionCode ${result.latestVersionCode}`;
+        installButton.hidden = false;
+        installButton.disabled = !result.canRequestInstall;
+        permissionButton.hidden = result.canRequestInstall;
+        permissionHelp.hidden = result.canRequestInstall;
+        if (result.releaseNotes) {
+          updateNotes.textContent = `Novidades: ${result.releaseNotes}`;
+          updateNotes.hidden = false;
+        }
+      } catch (error) {
+        pendingUpdate = null;
+        installButton.hidden = true;
+        updateStatus.textContent = `Não foi possível verificar atualizações: ${error.message}`;
+      } finally {
+        if (updateStatus.isConnected) checkButton.disabled = false;
+      }
+    };
+
+    permissionButton.onclick = async () => {
+      permissionButton.disabled = true;
+      try {
+        const result = await call('plugin:android-updater|requestInstallPermission');
+        updateStatus.textContent = result.opened
+          ? 'Conclua a permissão nas configurações do Android. Depois volte e toque em Verificar atualização.'
+          : 'A permissão para instalar apps já está liberada. Toque em Verificar atualização.';
+      } catch (error) {
+        updateStatus.textContent = `Não foi possível abrir a permissão do Android: ${error.message}`;
+      } finally {
+        permissionButton.disabled = false;
+      }
+    };
+
+    installButton.onclick = async () => {
+      if (!pendingUpdate) return;
+      installButton.disabled = true;
+      checkButton.disabled = true;
+      updateStatus.textContent = 'Baixando o APK e conferindo integridade e identidade do pacote…';
+      try {
+        const result = await call('plugin:android-updater|downloadAndInstall');
+        if (result.permissionRequired) {
+          updateStatus.textContent = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e tente novamente.';
+          permissionButton.hidden = false;
+          permissionHelp.hidden = false;
+          installButton.disabled = false;
+          return;
+        }
+        updateStatus.textContent = 'Download validado. O instalador do Android foi aberto; confirme a atualização na tela do sistema.';
+      } catch (error) {
+        updateStatus.textContent = `Falha ao preparar a atualização: ${error.message}`;
+        installButton.disabled = false;
+      } finally {
+        checkButton.disabled = false;
+      }
+    };
+  }
   const toggle = $('#torrent-stats-pref');
   const panel = $('#torrent-stats-panel');
   const content = $('#torrent-stats-content');
