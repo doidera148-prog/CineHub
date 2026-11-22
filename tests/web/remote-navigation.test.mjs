@@ -20,6 +20,33 @@ await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 const failures = [];
+// O primeiro foco numa tela de TV deve ser o controle principal do conteúdo,
+// não a busca global que fica fixa no topo.
+const initialFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+initialFocusPage.on('pageerror', (error) => failures.push('[initial focus] erro JS: ' + error.message));
+await initialFocusPage.setContent(`<!doctype html><html><head>
+  <style>
+    body { margin: 0; }
+    .topbar { position: fixed; top: 0; right: 0; }
+    #main-content { padding: 80px 40px; }
+    .row { display: flex; gap: 20px; }
+  </style>
+</head><body class="tv-mode">
+  <header class="topbar"><input id="q" type="search" aria-label="Busca global"></header>
+  <aside class="sidebar"><nav id="nav-main"><a id="nav-home" class="active" href="#/">Início</a></nav></aside>
+  <main id="main-content"><section id="view"><section class="row"><a class="card" id="initial-primary" href="#/detail">Primeiro título</a></section></section></main>
+  <script src="${base}/remote-navigation.js"></script>
+</body></html>`);
+try {
+  await initialFocusPage.waitForFunction(() => document.activeElement?.id === 'initial-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[initial focus] abertura da tela não focou o primeiro controle principal do conteúdo');
+}
+if (await initialFocusPage.evaluate(() => document.activeElement?.id === 'q')) {
+  failures.push('[initial focus] a busca global não deve roubar o foco inicial da Google TV');
+}
+await initialFocusPage.close();
+
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
@@ -54,6 +81,8 @@ await page.setContent(`<!doctype html><html><head><style>
         </div>
       </section>
       <button id="action">Ação</button>
+      <label><input id="remote-toggle" type="checkbox"> Opção de teste</label>
+      <label><input id="remote-radio" type="radio" name="remote-choice"> Escolha de teste</label>
     </section>
   </main>
   <dialog id="test-dialog"><button id="dialog-first" value="cancel">Primeiro</button><button id="dialog-last">Último</button></dialog>
@@ -85,6 +114,15 @@ await expectFocus('card-1', 'coluna interna não deve saltar para o menu');
 await page.locator('#card-1').focus();
 await press('ArrowLeft');
 await expectFocus('nav-home', 'primeira coluna permite entrar no menu');
+await press('ArrowRight');
+await expectFocus('card-1', 'retorno do menu restaura o último controle do conteúdo');
+
+// O mesmo limite esquerdo vale em qualquer seção, não apenas na primeira linha.
+await page.locator('#card-4').focus();
+await press('ArrowLeft');
+await expectFocus('nav-home', 'primeiro card de outra seção também permite entrar no menu');
+await press('ArrowRight');
+await expectFocus('card-4', 'menu restaura o card focado da seção de origem');
 
 // Categorias são grupos de foco: navegação horizontal não escapa para outra linha.
 await page.locator('#card-3').focus();
@@ -98,61 +136,57 @@ await expectFocus('card-4', 'seta para baixo entre trilhos');
 await press('ArrowUp');
 await expectFocus('card-1', 'seta para cima entre trilhos');
 await press('ArrowUp');
-await expectFocus('card-1', 'limite superior não deve mover foco para outro eixo');
+await expectFocus('nav-home', 'primeiro trilho retorna ao menu quando não há destaque acima');
 
 await page.locator('#card-3').focus();
 await press('ArrowUp');
-await expectFocus('card-3', 'limite superior não pode saltar diagonalmente para a busca');
+await expectFocus('nav-home', 'seta para cima não deve saltar diagonalmente para a busca');
 await page.locator('#card-6').focus();
 await press('ArrowDown');
 await expectFocus('card-6', 'limite inferior não pode saltar diagonalmente para ação');
 
-// A busca direcional usa os limites dos retângulos, não apenas seus centros.
-// Um controle que começa acima do foco não pode vencer a seta para baixo
-// somente porque seu centro geométrico está alguns pixels mais abaixo.
-await page.evaluate(() => {
-  const group = document.createElement('div');
-  group.className = 'focus-direction-layout';
-  group.id = 'focus-direction-group';
-  group.style.cssText = 'position:relative;width:760px;height:420px;margin-top:24px';
-  const make = (id, left, top, height, label) => {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = label;
-    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:90px;height:${height}px`;
-    group.append(button);
-  };
-  make('focus-direction-current', 200, 200, 60, 'Atual');
-  make('focus-direction-overlap-above', 200, 180, 120, 'Começa acima');
-  make('focus-direction-valid-below', 200, 280, 60, 'Realmente abaixo');
-  document.querySelector('#view').append(group);
-});
-await page.locator('#focus-direction-current').focus();
+// Os trilhos usam pontos de entrada explícitos: DOWN/UP entram no primeiro
+// cartão da seção seguinte/anterior, como os FocusRequesters de cada LazyRow.
+await page.locator('#card-2').focus();
 await press('ArrowDown');
-await expectFocus('focus-direction-valid-below', 'seta para baixo não pode escolher controle que começa acima do foco só por ter centro abaixo');
+await expectFocus('card-4', 'item não inicial entra no primeiro card do próximo trilho');
+await press('ArrowUp');
+await expectFocus('card-1', 'retorno vertical entra no primeiro card do trilho anterior');
 
-// O algoritmo preserva a preferência de faixa (beam) do FocusFinder:
- // o alvo alinhado vence a diagonal quando está dentro do limite geométrico do Android.
+// Um trilho menor continua a receber foco pelo seu primeiro item; não há
+// cálculo de coluna dependente da quantidade de cards disponíveis.
 await page.evaluate(() => {
-  const group = document.createElement('div');
-  group.className = 'episodes';
-  group.id = 'focus-beam-group';
-  group.style.cssText = 'position:relative;width:500px;height:820px;margin-top:24px';
-  const make = (id, left, top, height, label) => {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = label;
-    button.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:48px;height:${height}px`;
-    group.append(button);
-  };
-  make('focus-beam-current', 200, 20, 60, 'Atual');
-  make('focus-beam-diagonal', 320, 82, 60, 'Diagonal próximo');
-  make('focus-beam-aligned', 200, 120, 60, 'Alinhado mais próximo');
-  document.querySelector('#view').append(group);
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.id = 'category-three';
+  row.innerHTML = '<div class="strip"><a id="card-7" href="#seven">Cartaz 7</a><a id="card-8" href="#eight">Cartaz 8</a></div>';
+  document.querySelector('#view').append(row);
 });
-await page.locator('#focus-beam-current').focus();
+await page.locator('#card-6').focus();
 await press('ArrowDown');
-await expectFocus('focus-beam-aligned', 'seta para baixo deve escolher o alvo direcional geometricamente mais próximo');
+await expectFocus('card-7', 'entrada no próximo trilho usa seu primeiro card');
+await press('ArrowUp');
+await expectFocus('card-4', 'retorno usa o primeiro card do trilho anterior');
+await press('ArrowUp');
+await expectFocus('card-1', 'navega mais uma seção para cima');
+await page.locator('#card-8').focus();
+await press('ArrowRight');
+await expectFocus('card-8', 'seta direita não faz wrap no fim do trilho');
+await press('ArrowDown');
+await expectFocus('card-8', 'último trilho não salta para ações fora da seção');
+
+// Os grupos mantêm o último foco interno quando o usuário sobe ao destaque.
+await page.evaluate(() => {
+  const hero = document.createElement('section');
+  hero.className = 'billboard';
+  hero.innerHTML = '<button id="hero-primary">Assistir</button>';
+  document.querySelector('#view').prepend(hero);
+});
+await page.locator('#card-2').focus();
+await press('ArrowUp');
+await expectFocus('hero-primary', 'primeiro trilho retorna ao botão principal do destaque');
+await press('ArrowDown');
+await expectFocus('card-2', 'destaque restaura o último cartão focado no grupo');
 
 // Menu: cima/baixo percorrem itens e direita retorna ao conteúdo.
 await page.locator('#nav-home').focus();
@@ -187,6 +221,135 @@ await page.evaluate(() => {
 });
 await press('Enter');
 if (await page.evaluate(() => window.__actionCount) !== 1) failures.push('[remote-navigation] Enter não ativou o botão exatamente uma vez');
+
+// OK do controle remoto deve ativar checkboxes e radio buttons sem depender de Tab.
+await page.locator('#remote-toggle').focus();
+await page.evaluate(() => {
+  window.__toggleChangeCount = 0;
+  document.querySelector('#remote-toggle').addEventListener('change', () => window.__toggleChangeCount++);
+  document.querySelector('#remote-toggle').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'DPAD_CENTER', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+if (!(await page.locator('#remote-toggle').isChecked())) failures.push('[remote-navigation] OK/DPAD_CENTER não marcou o checkbox focado');
+if (await page.evaluate(() => window.__toggleChangeCount) !== 1) failures.push('[remote-navigation] OK/DPAD_CENTER não deve alternar o checkbox mais de uma vez');
+
+await page.locator('#remote-radio').focus();
+await page.evaluate(() => {
+  window.__radioChangeCount = 0;
+  document.querySelector('#remote-radio').addEventListener('change', () => window.__radioChangeCount++);
+  document.querySelector('#remote-radio').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'DPAD_CENTER', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+if (!(await page.locator('#remote-radio').isChecked())) failures.push('[remote-navigation] OK/DPAD_CENTER não selecionou o radio focado');
+if (await page.evaluate(() => window.__radioChangeCount) !== 1) failures.push('[remote-navigation] OK/DPAD_CENTER não deve selecionar o radio mais de uma vez');
+
+// Em Google TV, OK direto no controle inicial também ativa o modo remoto.
+// A abertura assíncrona de detalhes deve transferir o foco ao botão principal.
+const directOkPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+directOkPage.on('pageerror', (error) => failures.push('[direct OK] erro JS: ' + error.message));
+await directOkPage.setContent('<!doctype html><html><body class="tv-mode"><aside class="sidebar"><nav id="nav-main"><a id="nav-movies" class="active" href="#/movies">Filmes</a></nav></aside><main id="main-content"><section id="view"><a id="detail-entry" href="#/detail">Abrir detalhes</a></section></main></body></html>');
+await directOkPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await directOkPage.evaluate(() => {
+  window.addEventListener('hashchange', () => {
+    const view = document.querySelector('#view');
+    view.replaceChildren();
+    const destination = location.hash;
+    setTimeout(() => {
+      if (destination === '#/detail') {
+        const primary = document.createElement('button');
+        primary.id = 'detail-primary';
+        primary.textContent = 'Reproduzir';
+        view.append(primary);
+      } else if (destination === '#/movies') {
+        const primary = document.createElement('button');
+        primary.id = 'movies-primary';
+        primary.textContent = 'Primeiro filme';
+        view.append(primary);
+      } else {
+        const homeCard = document.createElement('a');
+        homeCard.id = 'detail-entry';
+        homeCard.href = '#/detail';
+        homeCard.textContent = 'Abrir detalhes';
+        view.append(homeCard);
+      }
+    }, 80);
+  });
+});
+await directOkPage.locator('#detail-entry').focus();
+await directOkPage.keyboard.press('Enter');
+await directOkPage.waitForFunction(() => location.hash === '#/detail');
+try {
+  await directOkPage.waitForFunction(() => document.activeElement?.id === 'detail-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[direct OK] foco não foi transferido para o primeiro controle após abrir detalhes diretamente pelo OK');
+}
+// Voltar restaura o foco do cartão anterior, em vez de reiniciar a tela.
+const backToHome = await directOkPage.evaluate(() => window.__cinehubBack());
+if (backToHome !== true) failures.push('[route focus] Voltar nativo não tratou o retorno à tela anterior');
+try {
+  await directOkPage.waitForFunction(() => location.hash === '' && document.activeElement?.id === 'detail-entry', null, { timeout: 1500 });
+} catch {
+  failures.push('[route focus] a rota restaurada não recuperou o cartão que abriu os detalhes');
+}
+
+// Selecionar uma seção no menu lateral deve colocar o foco no conteúdo novo.
+await directOkPage.locator('#nav-movies').focus();
+await directOkPage.keyboard.press('Enter');
+await directOkPage.waitForFunction(() => location.hash === '#/movies');
+try {
+  await directOkPage.waitForFunction(() => document.activeElement?.id === 'movies-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[route focus] selecionar uma seção no menu não moveu o foco para o conteúdo');
+}
+await directOkPage.close();
+
+// Ao confirmar uma busca na Google TV, o foco vai para o primeiro resultado carregado.
+const searchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+searchFocusPage.on('pageerror', (error) => failures.push('[search focus] erro JS: ' + error.message));
+await searchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="sf"><input id="sq" type="search" aria-label="Pesquisar"><button type="submit">Pesquisar</button></form><p id="search-status">Digite um título</p><div id="rows"></div></section></main></body></html>');
+await searchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await searchFocusPage.evaluate(() => {
+  window.__searchSubmitCount = 0;
+  document.querySelector('#sf').addEventListener('submit', (event) => {
+    event.preventDefault();
+    window.__searchSubmitCount++;
+    const results = document.querySelector('#rows');
+    const status = document.querySelector('#search-status');
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Pesquisando…';
+    setTimeout(() => {
+      const row = document.createElement('section');
+      row.className = 'row';
+      row.innerHTML = '<a class="card" id="search-result" href="#/detail/movie/search-result">Resultado</a>';
+      results.replaceChildren(row);
+      results.removeAttribute('aria-busy');
+      status.textContent = '1 resultado';
+    }, 80);
+  });
+});
+await searchFocusPage.locator('#sq').focus();
+await searchFocusPage.keyboard.press('Enter');
+try {
+  await searchFocusPage.waitForFunction(() => document.activeElement?.id === 'search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[search focus] Enter na busca não transferiu o foco ao primeiro resultado carregado');
+}
+// DPAD_CENTER também confirma a busca quando o teclado envia keyCode 23.
+await searchFocusPage.locator('#sq').focus();
+await searchFocusPage.evaluate(() => {
+  document.querySelector('#sq').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Unidentified', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+await searchFocusPage.waitForFunction(() => window.__searchSubmitCount === 2);
+try {
+  await searchFocusPage.waitForFunction(() => document.activeElement?.id === 'search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[search focus] DPAD_CENTER não confirmou a busca e transferiu o foco ao resultado');
+}
+await searchFocusPage.close();
 
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
@@ -303,7 +466,8 @@ for (const viewport of tvViewports) {
     #nav-main { display: flex; flex-direction: column; gap: 12px; }
     #main-content { position: absolute; left: 200px; top: 0; width: calc(100vw - 220px); min-height: 100vh; }
     #view { padding-top: 24px; }
-    .strip { display: flex; gap: 16px; width: max-content; height: 96px; margin-bottom: 72px; }
+    .row { margin-bottom: 72px; }
+    .strip { display: flex; gap: 16px; width: max-content; height: 96px; }
     .strip a, #nav-main a { display: inline-flex; align-items: center; justify-content: center; width: 120px; height: 72px; }
   </style></head><body>
     <aside class="sidebar"><nav id="nav-main">
@@ -311,8 +475,8 @@ for (const viewport of tvViewports) {
       <a id="nav-movies" href="#movies">Filmes</a>
     </nav></aside>
     <main id="main-content"><section id="view">
-      <div class="strip"><a id="card-1" href="#one">Filme 1</a><a id="card-2" href="#two">Filme 2</a><a id="card-3" href="#three">Filme 3</a></div>
-      <div class="strip"><a id="card-4" href="#four">Filme 4</a><a id="card-5" href="#five">Filme 5</a><a id="card-6" href="#six">Filme 6</a></div>
+      <section class="row"><div class="strip"><a class="card" id="card-1" href="#one">Filme 1</a><a class="card" id="card-2" href="#two">Filme 2</a><a class="card" id="card-3" href="#three">Filme 3</a></div></section>
+      <section class="row"><div class="strip"><a class="card" id="card-4" href="#four">Filme 4</a><a class="card" id="card-5" href="#five">Filme 5</a><a class="card" id="card-6" href="#six">Filme 6</a></div></section>
     </section></main>
     <div id="toast" class="hidden"></div>
   </body></html>`);
@@ -329,9 +493,9 @@ for (const viewport of tvViewports) {
   await tvPage.keyboard.press('ArrowRight');
   await expectTvFocus('card-3', 'D-pad direita no trilho');
   await tvPage.keyboard.press('ArrowDown');
-  await expectTvFocus('card-6', 'D-pad baixo entre trilhos');
+  await expectTvFocus('card-4', 'D-pad baixo entra no primeiro card do próximo trilho');
   await tvPage.keyboard.press('ArrowUp');
-  await expectTvFocus('card-3', 'D-pad cima entre trilhos');
+  await expectTvFocus('card-1', 'D-pad cima entra no primeiro card do trilho anterior');
 
   await tvPage.locator('#card-4').focus();
   await tvPage.keyboard.press('ArrowLeft');
