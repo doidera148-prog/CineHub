@@ -129,10 +129,10 @@
       .filter((el) => el !== from && isVisible(el))
       .map((el) => ({ el, rect: rectOf(el) }))
       .filter(({ rect }) => {
-        if (direction === 'left') return rect.centerX < source.centerX;
-        if (direction === 'right') return rect.centerX > source.centerX;
-        if (direction === 'up') return rect.centerY < source.centerY;
-        if (direction === 'down') return rect.centerY > source.centerY;
+        if (direction === 'left') return rect.right <= source.left + 2;
+        if (direction === 'right') return rect.left >= source.right - 2;
+        if (direction === 'up') return rect.bottom <= source.top + 2;
+        if (direction === 'down') return rect.top >= source.bottom - 2;
         return false;
       });
 
@@ -161,7 +161,7 @@
   }
 
   function rowItems(row) {
-    const cards = focusables(row).filter((el) => el.matches('.card'));
+    const cards = focusables(row).filter((el) => el.matches('.card, .more'));
     return cards.length ? cards : focusables(row);
   }
 
@@ -181,6 +181,10 @@
       return targetItems[Math.min(sourceIndex, targetItems.length - 1)];
     }
     return null;
+  }
+
+  function rememberedGroupTarget(group) {
+    return findFocusByIdentity(group, groupFocusMemory.get(group));
   }
 
   function activeNavigationItem() {
@@ -288,14 +292,23 @@
           if (direction === 'up') {
             const hero = document.querySelector('#view .billboard, #view .hero');
             const heroItems = focusables(hero);
-            const target = heroItems[0] || (document.querySelectorAll('#view .row').length === 1
-              ? activeNavigationItem()
-              : null);
+            const target = rememberedGroupTarget(hero) || heroItems[0] ||
+              (document.querySelectorAll('#view .row').length === 1 ? activeNavigationItem() : null);
             if (target) focusElement(target);
           }
           // No último trilho, DOWN permanece no grupo, sem saltar para ações laterais.
           return;
         }
+      }
+
+      if (group.matches('.billboard') && direction === 'down') {
+        const firstRow = [...document.querySelectorAll('#view .row')]
+          .find((row) => rowItems(row).length > 0);
+        const target = firstRow
+          ? rememberedGroupTarget(firstRow) || rowItems(firstRow)[0]
+          : null;
+        if (target) focusElement(target);
+        return;
       }
 
       if (group.matches('#nav-main') && (direction === 'up' || direction === 'down')) {
