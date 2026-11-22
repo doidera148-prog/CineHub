@@ -1,3 +1,25 @@
+// Testes de regressão da navegação D-pad usando o script real da aplicação.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const WEB = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  const file = join(WEB, path === '/' ? 'index.html' : path);
+  if (!file.startsWith(WEB)) return res.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': extname(file) === '.js' ? 'text/javascript' : 'text/html' });
+    res.end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch();
+const failures = [];
 // O primeiro foco numa tela de TV deve ser o controle principal do conteúdo,
 // não a busca global que fica fixa no topo.
 const initialFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -25,28 +47,6 @@ if (await initialFocusPage.evaluate(() => document.activeElement?.id === 'q')) {
 }
 await initialFocusPage.close();
 
-// Testes de regressão da navegação D-pad usando o script real da aplicação.
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-
-const WEB = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
-const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  const file = join(WEB, path === '/' ? 'index.html' : path);
-  if (!file.startsWith(WEB)) return res.writeHead(403).end();
-  try {
-    const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': extname(file) === '.js' ? 'text/javascript' : 'text/html' });
-    res.end(body);
-  } catch { res.writeHead(404).end(); }
-});
-await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
-const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch();
-const failures = [];
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
