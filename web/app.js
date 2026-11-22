@@ -517,6 +517,7 @@ async function runAnimeSearch(raw) {
 }
 // Pesquisa: só executa após confirmação explícita (Enter ou botão); ignora respostas antigas.
 let searchSeq = 0;
+let focusSearchAfterNavigation = false;
 
 function searchPage(raw) {
   const q = normalizeSearchQuery(raw);
@@ -541,6 +542,11 @@ function searchPage(raw) {
   };
   input.addEventListener('compositionstart', () => composingSearchInputs.add(input));
   input.addEventListener('compositionend', () => composingSearchInputs.delete(input));
+  if (focusSearchAfterNavigation) {
+    focusSearchAfterNavigation = false;
+    input.focus();
+    input.select();
+  }
   runSearch(q);
 }
 
@@ -1177,10 +1183,8 @@ view.addEventListener('error', (event) => {
 }, true);
 
 function cardHtml(m) {
-  // O card de TV usa o cenário do título quando disponível e mantém o pôster como arte principal.
+  // Pôster vertical preenchido, seguindo PosterImage/MoviesRow do JetStream.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
-  const backdrop = isWebUrl(m.background) ? m.background : isWebUrl(m.poster) ? m.poster : '';
-  const backdropStyle = backdrop ? `style="--tv-card-image: ${cssUrl(backdrop)}"` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
   const p = progressFor(m.id);
   const pct = progressPercent(p);
@@ -1188,7 +1192,7 @@ function cardHtml(m) {
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
   return `
     <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}" aria-label="${esc(label)}">
-      <div class="poster" ${backdropStyle}>${art || esc(m.name)}${bar}${seen}</div>
+      <div class="poster">${art || esc(m.name)}${bar}${seen}</div>
       <div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.releaseInfo || '')}</div>
     </a>`;
@@ -2789,6 +2793,17 @@ document.addEventListener('keydown', (e) => {
   const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
   if (typing || !player.classList.contains('hidden') || confirmDialog.open) return;
   e.preventDefault();
+  if (document.body.classList.contains('tv-mode')) {
+    if (sectionOf() === 'search') {
+      const searchInput = $('#sq');
+      searchInput?.focus();
+      searchInput?.select();
+    } else {
+      focusSearchAfterNavigation = true;
+      location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
+    }
+    return;
+  }
   const target = sectionOf() === 'animes' ? $('#anime-search-input') : topQ;
   target?.focus();
   target?.select();

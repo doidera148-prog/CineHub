@@ -266,11 +266,13 @@
     }
 
     if (region.matches?.('.sidebar')) {
-      if (direction === 'up' || direction === 'down') {
+      // A barra superior segue o TabRow do JetStream: esquerda/direita
+      // percorrem destinos adjacentes; DOWN entra no conteúdo sem fazer wrap.
+      if (direction === 'left' || direction === 'right') {
         const index = items.indexOf(current);
-        const nextIndex = index + (direction === 'down' ? 1 : -1);
+        const nextIndex = index + (direction === 'right' ? 1 : -1);
         if (items[nextIndex]) focusElement(items[nextIndex]);
-      } else if (direction === 'right') {
+      } else if (direction === 'down') {
         const target = focusFromNavigation();
         if (target) focusElement(target);
       }
@@ -291,10 +293,8 @@
             focusElement(cards[nextIndex]);
             return;
           }
-          if (direction === 'left' && index <= 0) {
-            const target = activeNavigationItem();
-            if (target) focusElement(target);
-          }
+          // No início/fim do trilho, mantém o foco: o próximo eixo é
+          // vertical, como em uma LazyRow do Android TV.
           return;
         }
 
