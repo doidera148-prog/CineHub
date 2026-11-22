@@ -54,6 +54,7 @@ await page.setContent(`<!doctype html><html><head><style>
         </div>
       </section>
       <button id="action">Ação</button>
+      <label><input id="remote-toggle" type="checkbox"> Opção de teste</label>
     </section>
   </main>
   <dialog id="test-dialog"><button id="dialog-first" value="cancel">Primeiro</button><button id="dialog-last">Último</button></dialog>
@@ -187,6 +188,46 @@ await page.evaluate(() => {
 });
 await press('Enter');
 if (await page.evaluate(() => window.__actionCount) !== 1) failures.push('[remote-navigation] Enter não ativou o botão exatamente uma vez');
+
+// OK do controle remoto deve ativar checkboxes e radio buttons sem depender de Tab.
+await page.locator('#remote-toggle').focus();
+await page.evaluate(() => {
+  window.__toggleChangeCount = 0;
+  document.querySelector('#remote-toggle').addEventListener('change', () => window.__toggleChangeCount++);
+  document.querySelector('#remote-toggle').dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'DPAD_CENTER', keyCode: 23, which: 23, bubbles: true, cancelable: true
+  }));
+});
+if (!(await page.locator('#remote-toggle').isChecked())) failures.push('[remote-navigation] OK/DPAD_CENTER não marcou o checkbox focado');
+if (await page.evaluate(() => window.__toggleChangeCount) !== 1) failures.push('[remote-navigation] OK/DPAD_CENTER não deve alternar o checkbox mais de uma vez');
+
+// Em Google TV, OK direto no controle inicial também ativa o modo remoto.
+// A abertura assíncrona de detalhes deve transferir o foco ao botão principal.
+const directOkPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+directOkPage.on('pageerror', (error) => failures.push('[direct OK] erro JS: ' + error.message));
+await directOkPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><a id="detail-entry" href="#/detail">Abrir detalhes</a></section></main></body></html>');
+await directOkPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await directOkPage.evaluate(() => {
+  window.addEventListener('hashchange', () => {
+    const view = document.querySelector('#view');
+    view.replaceChildren();
+    setTimeout(() => {
+      const primary = document.createElement('button');
+      primary.id = 'detail-primary';
+      primary.textContent = 'Reproduzir';
+      view.append(primary);
+    }, 80);
+  });
+});
+await directOkPage.locator('#detail-entry').focus();
+await directOkPage.keyboard.press('Enter');
+await directOkPage.waitForFunction(() => location.hash === '#/detail');
+try {
+  await directOkPage.waitForFunction(() => document.activeElement?.id === 'detail-primary', null, { timeout: 1500 });
+} catch {
+  failures.push('[direct OK] foco não foi transferido para o primeiro controle após abrir detalhes diretamente pelo OK');
+}
+await directOkPage.close();
 
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
