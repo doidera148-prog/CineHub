@@ -412,7 +412,7 @@ try {
     'a fileira global de retomada deve preservar a categoria anime');
   assert.equal(
     await homeResumeAnimeCard.locator('.progress span').getAttribute('style'),
-    'width: 16.7%',
+    'width:16.7%',
     'o cartão deve mostrar o progresso do episódio atualizado mais recentemente'
   );
   await homeResumeAnimeCard.click();
