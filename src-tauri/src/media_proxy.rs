@@ -925,6 +925,18 @@ mod tests {
     }
 
     #[test]
+    fn blob_origin_does_not_recurse_for_nested_blob_urls() {
+        // Regressão para RUSTSEC-2026-0592: 10 mil prefixos blob: não podem
+        // causar recursão ilimitada nem stack overflow em Url::origin().
+        let nested = format!("{}https://example.com/", "blob:".repeat(10_000));
+        let url = Url::parse(&nested).expect("URL blob aninhada deve ser analisada");
+        assert!(
+            !url.origin().is_tuple(),
+            "blob: aninhado sem esquema interno permitido deve ter origem opaca"
+        );
+    }
+
+    #[test]
     fn redirected_hls_playlist_does_not_inherit_sensitive_headers() {
         let headers = vec![
             (
