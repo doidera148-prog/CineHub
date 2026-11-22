@@ -48,7 +48,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       window.__animeHomeFinished = true;
     }
     return {
-      rows: window.__animeHomeRowsEnabled && window.location.hash === '#/'
+      rows: window.__animeHomeRowsEnabled && args.kind === 'anime' && window.location.hash === '#/'
         ? [{
           title: 'Animes da página inicial',
           addon: 'Addon de anime',
