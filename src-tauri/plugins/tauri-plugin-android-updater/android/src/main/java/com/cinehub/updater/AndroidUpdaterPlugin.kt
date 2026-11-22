@@ -188,9 +188,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val uri = try { URI(raw) } catch (_: Exception) {
             throw IOException("O endereço do APK publicado é inválido.")
         }
-        if (!uri.scheme.equals("https", ignoreCase = true) ||
-            !uri.host.equals("github.com", ignoreCase = true) ||
-            !uri.path.startsWith(RELEASE_ASSET_PATH) ||
+        if (uri.scheme?.equals("https", ignoreCase = true) != true ||
+            uri.host?.equals("github.com", ignoreCase = true) != true ||
+            !uri.path.orEmpty().startsWith(RELEASE_ASSET_PATH) ||
             uri.userInfo != null
         ) {
             throw IOException("O APK não veio do endereço oficial de releases do CineHub.")
@@ -316,8 +316,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         for (redirect in 0..MAX_REDIRECTS) {
             val host = target.host?.lowercase(Locale.ROOT)
-            if (!target.scheme.equals("https", ignoreCase = true) ||
-                host !in ALLOWED_HTTPS_HOSTS ||
+            if (target.scheme?.equals("https", ignoreCase = true) != true ||
+                host == null || host !in ALLOWED_HTTPS_HOSTS ||
                 target.userInfo != null
             ) {
                 throw IOException("O servidor de atualização redirecionou para um domínio não permitido.")
