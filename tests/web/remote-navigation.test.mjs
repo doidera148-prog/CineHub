@@ -293,6 +293,37 @@ try {
 }
 await directOkPage.close();
 
+// Ao confirmar uma busca na Google TV, o foco vai para o primeiro resultado carregado.
+const searchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+searchFocusPage.on('pageerror', (error) => failures.push('[search focus] erro JS: ' + error.message));
+await searchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="sf"><input id="sq" type="search" aria-label="Pesquisar"><button type="submit">Pesquisar</button></form><p id="search-status">Digite um título</p><div id="rows"></div></section></main></body></html>');
+await searchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await searchFocusPage.evaluate(() => {
+  document.querySelector('#sf').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const results = document.querySelector('#rows');
+    const status = document.querySelector('#search-status');
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Pesquisando…';
+    setTimeout(() => {
+      const row = document.createElement('section');
+      row.className = 'row';
+      row.innerHTML = '<a class="card" id="search-result" href="#/detail/movie/search-result">Resultado</a>';
+      results.replaceChildren(row);
+      results.removeAttribute('aria-busy');
+      status.textContent = '1 resultado';
+    }, 80);
+  });
+});
+await searchFocusPage.locator('#sq').focus();
+await searchFocusPage.keyboard.press('Enter');
+try {
+  await searchFocusPage.waitForFunction(() => document.activeElement?.id === 'search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[search focus] Enter na busca não transferiu o foco ao primeiro resultado carregado');
+}
+await searchFocusPage.close();
+
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#dialog-last').focus();
