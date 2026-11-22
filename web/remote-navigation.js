@@ -166,20 +166,20 @@
     return cards.length ? cards : focusables(row);
   }
 
-  function adjacentRowTarget(group, current, direction) {
+  function adjacentRowTarget(group, direction) {
     const rows = [...document.querySelectorAll('#view .row')]
       .filter((row) => rowItems(row).length > 0);
     const currentRowIndex = rows.indexOf(group);
     if (currentRowIndex < 0) return null;
     const delta = direction === 'down' ? 1 : -1;
-    const sourceItems = rowItems(group);
-    const sourceIndex = Math.max(0, sourceItems.indexOf(current));
 
     for (let index = currentRowIndex + delta; index >= 0 && index < rows.length; index += delta) {
       const targetItems = rowItems(rows[index]);
       if (!targetItems.length) continue;
-      // Mantém a coluna ao atravessar trilhos; se o destino for menor, usa o último cartão.
-      return targetItems[Math.min(sourceIndex, targetItems.length - 1)];
+      // Cada trilho expõe seu primeiro card como FocusRequester de entrada.
+      // DOWN/UP seguem esse ponto de entrada, em vez de recalcular uma coluna
+      // geométrica que pode mudar conforme a largura ou a quantidade de cards.
+      return targetItems[0];
     }
     return null;
   }
@@ -299,7 +299,7 @@
         }
 
         if (direction === 'up' || direction === 'down') {
-          const nextRowItem = adjacentRowTarget(group, current, direction);
+          const nextRowItem = adjacentRowTarget(group, direction);
           if (nextRowItem) {
             focusElement(nextRowItem);
             return;
