@@ -253,21 +253,6 @@ try {
   await page.waitForFunction(() => document.querySelector('#anime-search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#anime-search-results').innerText(), /Anime naruto/);
   assert.equal(await page.locator('#anime-search-results').getAttribute('aria-busy'), null);
-  const animeResult = page.locator('#anime-search-results a.card').first();
-  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-naruto\/anime$/,
-    'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
-  await animeResult.click();
-  await page.waitForSelector('#fav');
-  await page.locator('#fav').click();
-  const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
-    .find((item) => item.id === 'search-naruto'));
-  assert.equal(savedAnime.type, 'series');
-  assert.equal(savedAnime.catalogKind, 'anime',
-    'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
-  await page.goto(`${base}/#/animes`);
-  await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
-  assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
-
   // Limpar remove também o resultado anterior sem disparar uma pesquisa vazia.
   const searchesBeforeClear = (await calls()).filter(call => call.kind === 'anime').length;
   await page.locator('#anime-search-clear').click();
@@ -297,6 +282,22 @@ try {
   assert.match(await page.locator('#anime-search-results').innerText(), /Anime rapido/);
   assert.doesNotMatch(await page.locator('#anime-search-results').innerText(), /Anime lento/,
     'resposta antiga de pesquisa de anime não pode sobrescrever a mais nova');
+
+  // A categoria anime precisa sobreviver ao detalhe e ao salvamento de um catálogo Stremio tipo series.
+  const animeResult = page.locator('#anime-search-results a.card').first();
+  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-naruto\/anime$/,
+    'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
+  await animeResult.click();
+  await page.waitForSelector('#fav');
+  await page.locator('#fav').click();
+  const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
+    .find((item) => item.id === 'search-naruto'));
+  assert.equal(savedAnime.type, 'series');
+  assert.equal(savedAnime.catalogKind, 'anime',
+    'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
+  await page.goto(`${base}/#/animes`);
+  await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
+  assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
