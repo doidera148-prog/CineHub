@@ -390,6 +390,39 @@ try {
   failures.push('[search focus] DPAD_CENTER não confirmou a busca e transferiu o foco ao resultado');
 }
 await searchFocusPage.close();
+await searchFocusPage.close();
+
+// A busca da aba Animes usa a mesma entrega de foco remoto dos demais destinos.
+const animeSearchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+animeSearchFocusPage.on('pageerror', (error) => failures.push('[anime search focus] erro JS: ' + error.message));
+await animeSearchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="anime-search-form"><input id="anime-search-input" type="search" aria-label="Pesquisar animes"><button type="submit">Pesquisar</button><button id="anime-search-clear" type="button" hidden>Limpar</button></form><p id="anime-search-status">Pesquise pelo nome</p><div id="anime-search-results" role="region"></div></section></main></body></html>');
+await animeSearchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await animeSearchFocusPage.evaluate(() => {
+  document.querySelector('#anime-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const results = document.querySelector('#anime-search-results');
+    const status = document.querySelector('#anime-search-status');
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Pesquisando animes…';
+    setTimeout(() => {
+      const row = document.createElement('section');
+      row.className = 'row';
+      row.innerHTML = '<a class="card" id="anime-search-result" href="#/detail/anime/resultado">Anime encontrado</a>';
+      results.replaceChildren(row);
+      results.removeAttribute('aria-busy');
+      status.textContent = '1 resultado';
+    }, 80);
+  });
+});
+await animeSearchFocusPage.locator('#anime-search-input').focus();
+await animeSearchFocusPage.keyboard.press('Enter');
+try {
+  await animeSearchFocusPage.waitForFunction(() => document.activeElement?.id === 'anime-search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[anime search focus] Enter na busca de animes não transferiu o foco ao primeiro resultado');
+}
+await animeSearchFocusPage.close();
+
 
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
