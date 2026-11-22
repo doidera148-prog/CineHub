@@ -160,7 +160,7 @@ await expectFocus('card-5', 'descer novamente restaura o último cartão usado n
 
 // O controle de paginação também tem identidade própria e não deve voltar
 // para o primeiro cartaz quando o usuário retorna ao trilho.
-await page.locator('#row-two .more').focus();
+await page.locator('#category-two .more').focus();
 await press('ArrowUp');
 await expectFocus('card-2', 'subir enquanto Carregar mais está focado restaura a fileira anterior');
 await press('ArrowDown');
