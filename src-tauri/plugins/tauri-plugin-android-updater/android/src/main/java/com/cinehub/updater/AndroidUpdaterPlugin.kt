@@ -87,11 +87,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
             val apk = downloadAndVerify(asset, release)
-            try {
-                startPackageInstaller(apk)
-            } catch (error: Exception) {
-                apk.delete()
-                throw error
+            withStagedApk(apk, ::startPackageInstaller) {
+                Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
             }
             JSObject().apply {
                 put("started", true)
