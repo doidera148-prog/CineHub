@@ -470,16 +470,15 @@ function renderBillboard(rows) {
 
 function animeContinueWatchingRow() {
   const seen = new Set();
-  const items = Object.values(store.get('progress', {}))
-    .filter((item) => {
-      if (!item || item.type !== 'anime' || !item.seriesId || !item.name ||
-          item.watched || item.duration <= 0 || item.t <= 5 || item.t >= item.duration - 60 ||
-          seen.has(item.seriesId)) return false;
-      seen.add(item.seriesId);
-      return true;
-    })
-    .sort((a, b) => (b.updated || 0) - (a.updated || 0))
-    .slice(0, 20);
+  const candidates = Object.values(store.get('progress', {}))
+    .filter((item) => item && item.type === 'anime' && item.seriesId && item.name &&
+      !item.watched && item.duration > 0 && item.t > 5 && item.t < item.duration - 60)
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const items = candidates.filter((item) => {
+    if (seen.has(item.seriesId)) return false;
+    seen.add(item.seriesId);
+    return true;
+  }).slice(0, 20);
   if (!items.length) return null;
   return {
     title: 'Continuar assistindo',
