@@ -463,16 +463,38 @@ const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 await page.waitForFunction((previous) => location.hash !== previous, routeBeforeBack);
 
-// Na tela inicial, a primeira pressão avisa e a segunda libera a saída do app.
+// Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
 await page.evaluate(() => { location.hash = '#/'; });
 await page.waitForFunction(() => location.hash === '#/');
-const firstHomeBack = await page.evaluate(() => window.__cinehubBack());
-if (firstHomeBack !== true) failures.push('[remote-navigation] primeira pressão de Voltar na tela inicial deve ser consumida');
-if (!(await page.locator('#toast').innerText()).includes('Pressione Voltar de novo para sair')) {
-  failures.push('[remote-navigation] aviso de saída não foi exibido na tela inicial');
+await page.locator('#card-2').focus();
+await press('Escape');
+await expectFocus('nav-home', 'Voltar no conteúdo deve focar o destino ativo do menu lateral');
+
+const alreadyOnActiveDestination = await page.evaluate(() => window.__cinehubBack());
+if (alreadyOnActiveDestination !== false) {
+  failures.push('[remote-navigation] Voltar com o destino ativo já focado deve liberar a saída para o Android');
 }
-const secondHomeBack = await page.evaluate(() => window.__cinehubBack());
-if (secondHomeBack !== false) failures.push('[remote-navigation] segunda pressão rápida deve permitir sair');
+if (!(await page.locator('#toast').evaluate((el) => el.classList.contains('hidden')))) {
+  failures.push('[remote-navigation] Voltar na raiz não deve exibir confirmação de saída');
+}
+
+// Se outro item do menu estiver focado, Voltar volta ao destino realmente ativo.
+await page.locator('#nav-movies').focus();
+const focusSelectedDestination = await page.evaluate(() => window.__cinehubBack());
+if (focusSelectedDestination !== true) failures.push('[remote-navigation] Voltar em item lateral não ativo deve restaurar o destino selecionado');
+await expectFocus('nav-home', 'Voltar deve focar o item lateral ativo, não o item vizinho');
+
+// Backspace preenchido continua editando o campo, sem alterar a rota.
+await page.locator('#search').focus();
+await page.locator('#search').evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+const hashBeforeTextBackspace = await page.evaluate(() => location.hash);
+await press('Backspace');
+if ((await page.locator('#search').inputValue()) !== 'ABC') {
+  failures.push('[remote-navigation] Backspace no campo de texto deve apagar um caractere');
+}
+if (await page.evaluate(() => location.hash) !== hashBeforeTextBackspace) {
+  failures.push('[remote-navigation] Backspace no campo de texto não deve navegar para trás');
+}
 
 // Revalida os movimentos essenciais em resoluções reais de sala de estar.
 const tvViewports = [
