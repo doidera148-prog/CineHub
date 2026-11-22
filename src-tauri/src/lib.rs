@@ -114,7 +114,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_exoplayer::init())
-        .plugin(tauri_plugin_android_updater::init())
         .plugin(desktop_shortcuts())
         .plugin(desktop_dialog())
         .setup(|app| {
