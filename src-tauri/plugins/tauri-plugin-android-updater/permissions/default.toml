@@ -1,0 +1,7 @@
+[default]
+description = "Permite consultar, baixar e iniciar a instalação de atualizações oficiais do CineHub no Android"
+permissions = [
+  "allow-check-update",
+  "allow-request-install-permission",
+  "allow-download-and-install",
+]
