@@ -64,11 +64,11 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v4
-      - name: Aplicar versão resolvida para os pacotes desktop
+      - name: Aplicar versão resolvida antes de compilar os pacotes desktop
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          python -c "import json, os; from pathlib import Path; p=Path('src-tauri/tauri.conf.json'); d=json.loads(p.read_text()); d['version']=os.environ['APP_VERSION']; p.write_text(json.dumps(d, indent=2))"
+          python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text(encoding="utf-8")); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2) + "\\n", encoding="utf-8")'
       - name: Dependências do Linux
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
