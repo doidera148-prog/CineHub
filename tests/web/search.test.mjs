@@ -41,7 +41,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       tagName: 'build-780',
       assetName: 'app-arm64-release.apk',
       apkSize: 1048576,
-      releaseNotes: 'Correções e melhorias de estabilidade.',
+      releaseNotes: 'Correções e melhorias de estabilidade.\\nA confirmação do Android continua obrigatória.',
       canRequestInstall: window.__androidInstallPermission
     };
   }
@@ -525,6 +525,17 @@ try {
   await updaterPage.waitForSelector('#android-update-check');
   await updaterPage.locator('#android-update-check').click();
   await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
+  assert.match(await updaterPage.locator('#android-update-notes').textContent(), /Correções e melhorias de estabilidade/);
+  assert.equal(
+    await updaterPage.locator('#android-update-notes').evaluate((el) => getComputedStyle(el).whiteSpace),
+    'pre-line',
+    'as notas de atualização devem preservar parágrafos para facilitar a leitura'
+  );
+  assert.equal(
+    await updaterPage.locator('#confirm-msg').evaluate((el) => getComputedStyle(el).whiteSpace),
+    'pre-line',
+    'a confirmação deve preservar as quebras das notas da versão'
+  );
   await updaterPage.locator('#confirm-ok').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('O Android ainda não autorizou'));
   assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false,
