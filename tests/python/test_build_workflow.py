@@ -325,14 +325,14 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         release = job_block(self.workflow, "release")
         self.assertIn("github.event_name != 'pull_request'", release)
         self.assertIn("always()", release)
-        self.assertIn("needs: [test, lint, web-smoke, desktop, android]", release)
+        self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
 
     def test_release_downloads_artifacts_and_publishes_notes_for_the_app_version(self):
         release = job_block(self.workflow, "release")
         checkout = release.find("actions/checkout@")
-        extract_notes = release.find("extract-release-notes.py")
+        extract_notes = release.find("Gerar notas automáticas da versão")
         download = release.find("actions/download-artifact@")
         publish = release.find("softprops/action-gh-release@")
         cleanup = release.find("gh release delete")
@@ -343,9 +343,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertGreater(cleanup, publish)
         self.assertIn("body_path: release-notes.md", release)
         self.assertIn("softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4", release)
-        self.assertIn("CHANGELOG.md", release)
+        self.assertIn("releases/generate-notes", release)
         self.assertIn(
-            "name: CineHub ${{ steps.release-notes.outputs.version }}",
+            "name: CineHub ${{ needs.prepare-release.outputs.version }}",
             release,
         )
         self.assertNotIn("(build ${{ github.run_number }})", release)
