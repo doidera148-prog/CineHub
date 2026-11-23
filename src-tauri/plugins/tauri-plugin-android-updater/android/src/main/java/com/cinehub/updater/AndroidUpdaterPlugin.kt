@@ -342,17 +342,17 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
             Log.i(TAG, details)
             if (installedSigners.isEmpty() || downloadedSigners.isEmpty()) {
-                saveSignatureDiagnostics(details + "\nResultado: metadados de assinatura indisponíveis. Instalação bloqueada.")
-                throw IOException(
-                    "Metadados de assinatura indisponíveis (instalado=" +
-                        installedSigners.size + ", APK=" + downloadedSigners.size + ")."
-                )
-            }
-            AndroidUpdatePolicy.hasSameSignerCertificates(installedSigners, downloadedSigners).also { matches ->
                 saveSignatureDiagnostics(
-                    details + "\nResultado: " +
-                        if (matches) "assinaturas correspondem." else "assinaturas divergentes. Instalação bloqueada."
+                    details + "\nResultado: metadados de assinatura indisponíveis. Instalação bloqueada."
                 )
+                false
+            } else {
+                AndroidUpdatePolicy.hasSameSignerCertificates(installedSigners, downloadedSigners).also { matches ->
+                    saveSignatureDiagnostics(
+                        details + "\nResultado: " +
+                            if (matches) "assinaturas correspondem." else "assinaturas divergentes. Instalação bloqueada."
+                    )
+                }
             }
         } catch (error: Exception) {
             saveSignatureDiagnostics(
