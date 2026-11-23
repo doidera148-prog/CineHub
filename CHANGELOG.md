@@ -2,11 +2,15 @@
 
 As notas abaixo são exibidas em Configurações → Atualizações e na confirmação antes do download. Cada nova versão deve ter uma seção própria, usando exatamente a versão de `src-tauri/tauri.conf.json`.
 
+## 0.2.4
+
+Desabilitada a lista Notify.Moe do Anime Catalogs porque o snapshot de dados publicado pelo upstream contém apenas dois títulos com referência de 2024. As demais listas ativas continuam disponíveis, evitando apresentar resultados antigos como animes em exibição.
+
 ## 0.2.3
 
 A aba Animes agora usa a mesma apresentação de catálogos, fileiras e cartões de Filmes e Séries. O progresso dos episódios e os favoritos de anime continuam disponíveis em fileiras próprias.
 
-Adicionado o Anime Catalogs à Comunidade com configuração pronta: catálogos de MyAnimeList, AniList, Kitsu, aniSearch, LiveChart e Notify.Moe, além de pesquisa e conversão de identificadores para Cinemeta. O addon fornece descoberta e metadados; a reprodução continua dependendo de addons com fontes de vídeo compatíveis.
+Adicionado o Anime Catalogs à Comunidade com configuração pronta: catálogos de MyAnimeList, AniList, Kitsu, aniSearch e LiveChart, além de pesquisa e conversão de identificadores para Cinemeta. O addon fornece descoberta e metadados; a reprodução continua dependendo de addons com fontes de vídeo compatíveis.
 
 A integração usa o projeto de código aberto [jaruba/stremio-anime-catalogs](https://github.com/jaruba/stremio-anime-catalogs), licenciado sob MIT. O addon configurado é instalado automaticamente; quem já tinha a versão antiga, limitada à pesquisa, é migrado após a validação do novo manifesto. A Comunidade também mostra o addon para consulta e gerenciamento.
 

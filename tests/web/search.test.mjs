@@ -381,7 +381,8 @@ try {
   assert.equal(animeCatalogConfig['kitsu_most-popular'], 'on');
   assert.equal(animeCatalogConfig['anisearch_trending'], 'on');
   assert.equal(animeCatalogConfig.livechart_popular, 'on');
-  assert.equal(animeCatalogConfig['notifymoe_airing-now'], 'on');
+  assert.equal(Object.hasOwn(animeCatalogConfig, 'notifymoe_airing-now'), false,
+    'a lista Notify.Moe deve permanecer desabilitada enquanto o upstream só fornece entradas antigas');
   await page.waitForFunction(() =>
     document.querySelector('[data-community-install="org.stremio.animecatalogs"]')?.textContent.includes('Instalado'));
 
