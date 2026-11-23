@@ -816,11 +816,11 @@ const ANIME_CATALOGS_CONFIG = Object.freeze({
   'myanimelist_top-airing': 'on',
   myanimelist_popular: 'on',
   'myanimelist_most-favorited': 'on',
-  anilist_trending-now: 'on',
-  anilist_popular-this-season: 'on',
-  anilist_upcoming-next-season: 'on',
-  anilist_all-time-popular: 'on',
-  anilist_top-anime: 'on',
+  'anilist_trending-now': 'on',
+  'anilist_popular-this-season': 'on',
+  'anilist_upcoming-next-season': 'on',
+  'anilist_all-time-popular': 'on',
+  'anilist_top-anime': 'on',
   kitsu_top-airing: 'on',
   kitsu_most-popular: 'on',
   kitsu_highest-rated: 'on',
@@ -829,7 +829,7 @@ const ANIME_CATALOGS_CONFIG = Object.freeze({
   anisearch_trending: 'on',
   anisearch_popular: 'on',
   livechart_popular: 'on',
-  notifymoe_airing-now: 'on',
+  'notifymoe_airing-now': 'on',
 });
 const ANIME_CATALOGS_MANIFEST_URL =
   'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/' +
