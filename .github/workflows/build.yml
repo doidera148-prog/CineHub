@@ -761,6 +761,7 @@ jobs:
         with:
           path: artifacts
       - name: Listar arquivos
+        if: steps.release-version.outputs.publish == 'true'
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
         if: steps.release-version.outputs.publish == 'true'
