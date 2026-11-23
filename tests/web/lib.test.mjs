@@ -26,7 +26,7 @@ test('deduplica animes por ID e por título normalizado entre catálogos', () =>
     { id: 'other:999', name: 'Demon Slayer', releaseInfo: '2019' },
     { id: 'new:1', name: 'Frieren', releaseInfo: '2023' },
   ], seen);
-  assert.deepEqual(second.map((item) => item.name), ['Frieren']);
+  assert.deepEqual(Array.from(second, (item) => item.name), ['Frieren']);
 });
 
 test('deduplicação de anime ignora acentos e pontuação, mas preserva anos diferentes', () => {
@@ -39,7 +39,7 @@ test('deduplicação de anime ignora acentos e pontuação, mas preserva anos di
     { id: 'c', name: 'Boku no Hero Academia', releaseInfo: '2024' },
   ], seen);
   assert.equal(first.length, 1);
-  assert.deepEqual(second.map((item) => item.id), ['c']);
+  assert.deepEqual(Array.from(second, (item) => item.id), ['c']);
 });
 
 test('paginação deduplica contra o conjunto compartilhado sem alterar títulos distintos', () => {
@@ -52,7 +52,7 @@ test('paginação deduplica contra o conjunto compartilhado sem alterar títulos
     { id: 'series:2', name: 'One Piece Film Red', releaseInfo: '2022' },
   ], seen);
   assert.equal(page1.length, 1);
-  assert.deepEqual(page2.map((item) => item.name), ['One Piece Film Red']);
+  assert.deepEqual(Array.from(page2, (item) => item.name), ['One Piece Film Red']);
 });
 
 test('seleciona todas as legendas externas e prioriza o idioma preferido', () => {
