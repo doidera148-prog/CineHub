@@ -253,7 +253,6 @@ pub fn run() {
         .expect("erro ao iniciar o CineHub");
 }
 
-
 #[cfg(test)]
 mod anime_default_tests {
     use super::*;
@@ -284,7 +283,10 @@ mod anime_default_tests {
             logo: None,
             types: vec!["anime".into(), "movie".into(), "series".into()],
             id_prefixes: None,
-            resources: vec!["catalog".into(), "meta".into()],
+            resources: vec![
+                addon::Resource::Name("catalog".into()),
+                addon::Resource::Name("meta".into()),
+            ],
             catalogs: Vec::new(),
         }
     }
