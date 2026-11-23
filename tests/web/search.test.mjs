@@ -28,6 +28,7 @@ window.__searchCalls = [];
 window.__metaCalls = [];
 window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__androidUpdateCalls = [];
+window.__androidInstallArgs = [];
 window.__androidInstallPermission = false;
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'plugin:android-updater|checkUpdate') {
@@ -50,8 +51,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   }
   if (cmd === 'plugin:android-updater|downloadAndInstall') {
     window.__androidUpdateCalls.push('install');
-    assert.equal(args.expectedTagName, 'build-780');
-    assert.equal(args.expectedVersionCode, 2000780);
+    window.__androidInstallArgs.push(args);
     return window.__androidInstallPermission
       ? { started: true, tagName: 'build-780' }
       : { permissionRequired: true };
@@ -537,6 +537,11 @@ try {
     'o resultado da preparação não deve ser substituído por uma mensagem genérica');
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
   assert.deepEqual(updaterCalls, ['check', 'check', 'install', 'permission', 'check', 'install']);
+  const updaterInstallArgs = await updaterPage.evaluate(() => window.__androidInstallArgs);
+  assert.deepEqual(updaterInstallArgs, [
+    { expectedTagName: 'build-780', expectedVersionCode: 2000780 },
+    { expectedTagName: 'build-780', expectedVersionCode: 2000780 },
+  ], 'o instalador nativo deve receber exatamente a versão confirmada');
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();
 
