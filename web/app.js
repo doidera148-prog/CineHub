@@ -30,7 +30,7 @@ async function call(cmd, args) {
   try {
     return await invoke(cmd, args);
   } catch (e) {
-    throw new Error(String(e));
+    throw new Error(describeError(e));
   }
 }
 
