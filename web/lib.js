@@ -32,6 +32,36 @@
     }
   }
 
+  // Chaves estáveis para deduplicar animes entre addons, mesmo quando usam IDs diferentes.
+  // O título normalizado + ano funciona como fallback entre catálogos de provedores distintos.
+  function animeMetaKeys(meta) {
+    if (!meta || typeof meta !== 'object') return [];
+    const keys = [];
+    const id = str(meta.id).trim().toLowerCase();
+    if (id) keys.push('id:' + id);
+    const title = str(meta.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (title) {
+      const info = str(meta.releaseInfo);
+      const year = (info.match(/\b(?:19|20)\d{2}\b/) || [])[0] || '';
+      keys.push('title:' + title + (year ? ':' + year : ''));
+    }
+    return keys;
+  }
+
+  // Mantém a primeira ocorrência (catálogo mais prioritário) e compartilha o Set
+  // entre fileiras e páginas para não reexibir o mesmo anime ao paginar.
+  function dedupeAnimeMetas(metas, seen = new Set()) {
+    const result = [];
+    for (const meta of Array.isArray(metas) ? metas : []) {
+      const keys = animeMetaKeys(meta);
+      if (keys.some((key) => seen.has(key))) continue;
+      for (const key of keys) seen.add(key);
+      result.push(meta);
+    }
+    return result;
+  }
+
   // Streams locais do motor torrent já estão preparados pelo backend e não podem passar pelo proxy externo.
   function isLocalTorrentStream(stream) {
     const url = String(stream?.url ?? '').trim();
@@ -355,6 +385,8 @@
 
   root.CineHubLib = {
     str,
+    animeMetaKeys,
+    dedupeAnimeMetas,
     isLocalTorrentStream,
     selectSubtitles,
     normalizeTrackLanguage,

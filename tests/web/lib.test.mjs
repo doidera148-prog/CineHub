@@ -13,6 +13,48 @@ vm.createContext(ctx);
 vm.runInContext(src, ctx);
 const L = ctx.CineHubLib;
 
+test('deduplica animes por ID e por título normalizado entre catálogos', () => {
+  const seen = new Set();
+  const first = L.dedupeAnimeMetas([
+    { id: 'kitsu:123', name: 'Jujutsu Kaisen', releaseInfo: '2020' },
+    { id: 'anilist:456', name: 'Demon Slayer', releaseInfo: '2019' },
+  ], seen);
+  assert.equal(first.length, 2);
+
+  const second = L.dedupeAnimeMetas([
+    { id: 'kitsu:123', name: 'Jujutsu Kaisen', releaseInfo: '2020' },
+    { id: 'other:999', name: 'Demon Slayer', releaseInfo: '2019' },
+    { id: 'new:1', name: 'Frieren', releaseInfo: '2023' },
+  ], seen);
+  assert.deepEqual(Array.from(second, (item) => item.name), ['Frieren']);
+});
+
+test('deduplicação de anime ignora acentos e pontuação, mas preserva anos diferentes', () => {
+  const seen = new Set();
+  const first = L.dedupeAnimeMetas([
+    { id: 'a', name: 'Boku no Hero Academia', releaseInfo: '2016' },
+  ], seen);
+  const second = L.dedupeAnimeMetas([
+    { id: 'b', name: 'Boku-no-Hero Academia!', releaseInfo: '2016' },
+    { id: 'c', name: 'Boku no Hero Academia', releaseInfo: '2024' },
+  ], seen);
+  assert.equal(first.length, 1);
+  assert.deepEqual(Array.from(second, (item) => item.id), ['c']);
+});
+
+test('paginação deduplica contra o conjunto compartilhado sem alterar títulos distintos', () => {
+  const seen = new Set();
+  const page1 = L.dedupeAnimeMetas([
+    { id: 'series:1', name: 'One Piece', releaseInfo: '1999' },
+  ], seen);
+  const page2 = L.dedupeAnimeMetas([
+    { id: 'series:1', name: 'One Piece', releaseInfo: '1999' },
+    { id: 'series:2', name: 'One Piece Film Red', releaseInfo: '2022' },
+  ], seen);
+  assert.equal(page1.length, 1);
+  assert.deepEqual(Array.from(page2, (item) => item.name), ['One Piece Film Red']);
+});
+
 test('seleciona todas as legendas externas e prioriza o idioma preferido', () => {
   const stream = { subtitles: [
     { lang: 'eng', url: 'https://subs.test/en.vtt' },
