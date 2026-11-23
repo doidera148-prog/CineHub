@@ -520,6 +520,7 @@ async function catalogPage(kind, title, alive) {
         pageable: false,
         targetId: 'anime-personal-rows',
         contentKind: 'anime',
+        dedupeState: animeSeen,
       });
     } else {
       $('#anime-personal-rows')?.remove();
@@ -530,10 +531,11 @@ async function catalogPage(kind, title, alive) {
     const result = await call('home', { kind });
     if (!alive()) return;
     const rows = Array.isArray(result?.rows) ? result.rows : [];
+  const animeSeen = isAnime ? new Set() : null;
     const emptyMessage = isAnime
       ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
       : 'Nenhum catálogo disponível para este tipo.';
-    renderRows(rows, emptyMessage, { contentKind: isAnime ? 'anime' : '' });
+    renderRows(rows, emptyMessage, { contentKind: isAnime ? 'anime' : '', dedupeState: animeSeen });
   } catch (error) {
     if (!alive()) return;
     const message = String(error?.message || error);
@@ -1130,7 +1132,7 @@ async function detailPage(kind, id, alive, contentKind = '') {
 
 // ---------- Componentes ----------
 
-function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', contentKind = '' } = {}) {
+function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', contentKind = '', dedupeState = null } = {}) {
   const box = $(`#${targetId}`);
   if (!box) return;
   box.className = '';
@@ -1139,11 +1141,16 @@ function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', conten
     box.innerHTML = `<p class="muted">${esc(emptyMsg)}</p>`;
     return;
   }
-  for (const row of rows) box.append(rowEl(row, pageable && Boolean(row.transportUrl), contentKind || row.contentKind || ''));
+  const effectiveKind = contentKind || rows.find((row) => row?.contentKind)?.contentKind || '';
+  const animeSeen = effectiveKind === 'anime' ? (dedupeState || new Set()) : null;
+  for (const row of rows) {
+    const element = rowEl(row, pageable && Boolean(row.transportUrl), effectiveKind, animeSeen);
+    if (element) box.append(element);
+  }
 }
 
 // Um trilho de catálogo. Quando o catálogo pode ser paginado, mostra "Carregar mais".
-function rowEl(row, pageable, contentKind = '') {
+function rowEl(row, pageable, contentKind = '', animeSeen = null) {
   const sec = document.createElement('section');
   sec.className = 'row';
   sec.innerHTML = `<h2>${esc(row.title)} <span class="muted small">· ${esc(row.addon)}</span></h2>`;
@@ -1184,17 +1191,23 @@ function rowEl(row, pageable, contentKind = '') {
   const seen = new Set();
   const append = (list) => {
     let added = 0;
-    for (const m of list) {
-      const key = `${m.type}:${m.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+    const candidates = contentKind === 'anime'
+      ? window.CineHubLib.dedupeAnimeMetas(list, animeSeen || seen)
+      : list.filter((m) => {
+        const key = `${m.type}:${m.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    for (const m of candidates) {
       strip.insertAdjacentHTML('beforeend', cardHtml(m, contentKind));
       added++;
     }
     updateArrows();
     return added;
   };
-  append(metas);
+  const initialAdded = append(metas);
+  if (contentKind === 'anime' && initialAdded === 0) return null;
 
   if (pageable && metas.length >= PAGE_HINT) {
     const more = document.createElement('button');
@@ -1213,7 +1226,7 @@ function rowEl(row, pageable, contentKind = '') {
         });
         const added = append(next);
         skip += next.length;
-        if (!next.length || !added) more.remove();
+        if (!next.length) more.remove();
         else more.disabled = false;
       } catch (e) {
         toast(e.message);
