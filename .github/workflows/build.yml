@@ -292,13 +292,43 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Android SDK e NDK
+        shell: bash
         run: |
-          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973" "emulator"
+
+          packages=(
+            "platform-tools"
+            "platforms;android-34"
+            "build-tools;34.0.0"
+            "ndk;27.0.12077973"
+            "emulator"
+          )
+
+          # O sdkmanager pode receber um ZIP truncado/corrompido do espelho.
+          # Limpa apenas caches temporários e tenta novamente; mantém os SDKs já instalados.
+          for attempt in 1 2 3; do
+            echo "Instalando componentes Android (tentativa $attempt/3)..."
+            if "$SDKMANAGER" --verbose "${packages[@]}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
+              exit 1
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Extensão FFmpeg do Media3 (opcional, artefato SHA-256 fixado)
         env:
