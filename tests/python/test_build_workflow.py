@@ -337,9 +337,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4", release)
         self.assertIn("CHANGELOG.md", release)
         self.assertIn(
-            "name: CineHub ${{ steps.release-notes.outputs.version }} (build ${{ github.run_number }})",
+            "name: CineHub ${{ steps.release-notes.outputs.version }}",
             release,
         )
+        self.assertNotIn("(build ${{ github.run_number }})", release)
+        self.assertIn("tag_name: build-${{ github.run_number }}", release)
         self.assertIn("tail -n +11", release)
         self.assertIn("fail_on_unmatched_files: false", release)
 
