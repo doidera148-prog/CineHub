@@ -2860,6 +2860,7 @@ async function settingsPage() {
     const permissionButton = $('#android-update-permission');
     const permissionHelp = $('#android-update-permission-help');
     const updateNotes = $('#android-update-notes');
+    let androidUpdateStatusOverride = '';
 
     const renderUpdateState = () => {
       if (!updateStatus.isConnected) return;
@@ -2874,6 +2875,10 @@ async function settingsPage() {
         updateStatus.textContent = 'Consultando a última versão publicada…';
         permissionButton.hidden = true;
         permissionHelp.hidden = true;
+        return;
+      }
+      if (androidUpdateStatusOverride) {
+        updateStatus.textContent = androidUpdateStatusOverride;
         return;
       }
       if (pendingAndroidUpdate) {
@@ -2924,17 +2929,20 @@ async function settingsPage() {
         );
         if (result.permissionRequired) {
           androidUpdatePermissionRequired = true;
-          updateStatus.textContent = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e toque em Atualizar novamente.';
+          androidUpdateStatusOverride = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e toque em Atualizar novamente.';
+          updateStatus.textContent = androidUpdateStatusOverride;
           permissionButton.hidden = false;
           permissionHelp.hidden = false;
           return;
         }
         pendingAndroidUpdate = null;
         androidUpdatePermissionRequired = false;
-        updateStatus.textContent = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android para concluir.';
+        androidUpdateStatusOverride = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android para concluir.';
+        updateStatus.textContent = androidUpdateStatusOverride;
         checkButton.textContent = 'Atualizações';
       } catch (error) {
-        updateStatus.textContent = `Falha ao preparar a atualização: ${error.message}`;
+        androidUpdateStatusOverride = `Falha ao preparar a atualização: ${error.message}`;
+        updateStatus.textContent = androidUpdateStatusOverride;
       } finally {
         if (updateStatus.isConnected) {
           checkButton.disabled = false;
@@ -2950,6 +2958,7 @@ async function settingsPage() {
       }
 
       checkButton.disabled = true;
+      androidUpdateStatusOverride = '';
       updateStatus.textContent = 'Consultando a última versão publicada…';
       permissionButton.hidden = true;
       permissionHelp.hidden = true;
@@ -2981,9 +2990,10 @@ async function settingsPage() {
           permissionButton.hidden = true;
           permissionHelp.hidden = true;
         }
-        updateStatus.textContent = result.opened
+        androidUpdateStatusOverride = result.opened
           ? 'Conclua a permissão nas configurações do Android. Depois volte ao CineHub e toque em Atualizar.'
           : 'A permissão para instalar apps já está liberada. Toque em Atualizar para continuar.';
+        updateStatus.textContent = androidUpdateStatusOverride;
       } catch (error) {
         updateStatus.textContent = `Não foi possível abrir a permissão do Android: ${error.message}`;
       } finally {
