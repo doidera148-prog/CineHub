@@ -38,8 +38,34 @@ pub struct AppState {
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
-const DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json";
+const DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%2C%22search%22%3A%22on%22%7D/manifest.json";
+const LEGACY_DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json";
 const DEFAULT_TORRENTIO_ADDON: &str = "https://torrentio.strem.fun/manifest.json";
+
+/// Atualiza a instalação padrão e remove somente o endereço legado explicitamente conhecido.
+/// A função só é chamada depois que o novo manifesto foi baixado e validado.
+fn upsert_default_addon(
+    list: &mut Vec<Installed>,
+    addon_url: &str,
+    manifest: addon::Manifest,
+    legacy_url: Option<&str>,
+) -> bool {
+    let mut changed = false;
+    if let Some(legacy_url) = legacy_url {
+        let previous_len = list.len();
+        list.retain(|installed| installed.transport_url != legacy_url);
+        changed |= list.len() != previous_len;
+    }
+
+    if !list.iter().any(|installed| installed.transport_url == addon_url) {
+        list.push(Installed {
+            transport_url: addon_url.into(),
+            manifest,
+        });
+        changed = true;
+    }
+    changed
+}
 
 /// Instala um addon padrão com novas tentativas (espera crescente), pois a rede pode não
 /// estar pronta logo ao abrir o app. A verificação é individual para não sobrescrever addons
@@ -48,6 +74,7 @@ async fn install_default_addon(
     handle: tauri::AppHandle,
     addon_url: &'static str,
     addon_name: &'static str,
+    legacy_url: Option<&'static str>,
 ) {
     let state = handle.state::<AppState>();
     let mut delay = std::time::Duration::from_secs(2);
@@ -55,17 +82,14 @@ async fn install_default_addon(
         match addon::fetch_manifest(&state.http, addon_url).await {
             Ok(manifest) => {
                 let _save = state.save_lock.lock().await;
-                let snapshot = {
+                let (changed, snapshot) = {
                     let mut list = state.addons.write().await;
-                    if list.iter().any(|a| a.transport_url == addon_url) {
-                        return;
-                    }
-                    list.push(Installed {
-                        transport_url: addon_url.into(),
-                        manifest,
-                    });
-                    list.clone()
+                    let changed = upsert_default_addon(&mut list, addon_url, manifest, legacy_url);
+                    (changed, list.clone())
                 };
+                if !changed {
+                    return;
+                }
                 if let Err(e) = store::save(&state.store_path, &snapshot) {
                     eprintln!("aviso: não consegui salvar os addons: {e}");
                 }
@@ -122,9 +146,13 @@ pub fn run() {
             let store_path = data_dir.join("addons.json");
             let installed = store::load(&store_path);
             let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
-            let needs_anime = !installed
+            let has_default_anime = installed
                 .iter()
                 .any(|a| a.transport_url == DEFAULT_ANIME_ADDON);
+            let has_legacy_anime = installed
+                .iter()
+                .any(|a| a.transport_url == LEGACY_DEFAULT_ANIME_ADDON);
+            let needs_anime = !has_default_anime || has_legacy_anime;
             let needs_torrentio = !installed
                 .iter()
                 .any(|a| a.transport_url == DEFAULT_TORRENTIO_ADDON);
@@ -163,6 +191,7 @@ pub fn run() {
                     handle,
                     DEFAULT_ADDON,
                     "Cinemeta",
+                    None,
                 ));
             }
             if needs_anime {
@@ -171,6 +200,7 @@ pub fn run() {
                     handle,
                     DEFAULT_ANIME_ADDON,
                     "Anime Catalogs",
+                    Some(LEGACY_DEFAULT_ANIME_ADDON),
                 ));
             }
             if needs_torrentio {
@@ -179,6 +209,7 @@ pub fn run() {
                     handle,
                     DEFAULT_TORRENTIO_ADDON,
                     "Torrentio",
+                    None,
                 ));
             }
             Ok(())
@@ -217,4 +248,80 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o CineHub");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture_addon(url: &str) -> Installed {
+        Installed {
+            transport_url: url.into(),
+            manifest: addon::Manifest {
+                id: "test.addon".into(),
+                version: "1.0.0".into(),
+                name: "Addon de teste".into(),
+                description: None,
+                logo: None,
+                types: Vec::new(),
+                id_prefixes: None,
+                resources: Vec::new(),
+                catalogs: Vec::new(),
+            },
+        }
+    }
+
+    fn fixture_manifest(name: &str) -> addon::Manifest {
+        addon::Manifest {
+            id: "test.default".into(),
+            version: "1.0.0".into(),
+            name: name.into(),
+            description: None,
+            logo: None,
+            types: Vec::new(),
+            id_prefixes: None,
+            resources: Vec::new(),
+            catalogs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn anime_default_migration_replaces_only_the_known_legacy_addon() {
+        let custom_url = "https://custom.example/manifest.json";
+        let mut installed = vec![
+            fixture_addon(LEGACY_DEFAULT_ANIME_ADDON),
+            fixture_addon(custom_url),
+        ];
+
+        let changed = upsert_default_addon(
+            &mut installed,
+            DEFAULT_ANIME_ADDON,
+            fixture_manifest("Anime Catalogs"),
+            Some(LEGACY_DEFAULT_ANIME_ADDON),
+        );
+
+        assert!(changed);
+        assert_eq!(installed.len(), 2);
+        assert!(installed.iter().any(|item| item.transport_url == DEFAULT_ANIME_ADDON));
+        assert!(installed.iter().any(|item| item.transport_url == custom_url));
+        assert!(!installed.iter().any(|item| item.transport_url == LEGACY_DEFAULT_ANIME_ADDON));
+    }
+
+    #[test]
+    fn default_addon_installation_is_idempotent() {
+        let mut installed = Vec::new();
+        assert!(upsert_default_addon(
+            &mut installed,
+            DEFAULT_ANIME_ADDON,
+            fixture_manifest("Anime Catalogs"),
+            None,
+        ));
+        assert!(!upsert_default_addon(
+            &mut installed,
+            DEFAULT_ANIME_ADDON,
+            fixture_manifest("Anime Catalogs"),
+            None,
+        ));
+        assert_eq!(installed.len(), 1);
+    }
 }

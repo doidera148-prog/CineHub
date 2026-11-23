@@ -23,7 +23,7 @@ O módulo `addon.rs` implementa o cliente HTTP do protocolo de addons:
 - Usa cache limitado por TTL, número de entradas e tamanho.
 - Limita respostas e redirecionamentos e bloqueia destinos de rede privados/reservados na resolução e conexão.
 
-O estado dos addons instalados é persistido por `store.rs`. Cinemeta e Anime Catalogs são pré-instalados pela aplicação. O catálogo comunitário apresenta addons e consulta a disponibilidade de seus manifestos; esse teste não certifica a segurança nem a reprodução de cada fonte.
+O estado dos addons instalados é persistido por `store.rs`. Cinemeta e Anime Catalogs são pré-instalados pela aplicação. O Anime Catalogs usa uma configuração explícita de listas do MyAnimeList, AniList, Kitsu e LiveChart; catálogos, busca, detalhes e paginação passam pelo mesmo cliente genérico de addons e pelos mesmos componentes visuais de filmes e séries. A migração do manifesto padrão substitui somente o endereço legado conhecido depois que o novo manifesto é validado, preservando addons personalizados e a instalação antiga em caso de falha de rede. O catálogo comunitário apresenta addons e consulta a disponibilidade de seus manifestos; esse teste não certifica a segurança nem a reprodução de cada fonte.
 
 ## Proxy de mídia
 

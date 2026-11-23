@@ -26,6 +26,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
 window.__searchCalls = [];
 window.__metaCalls = [];
+window.__catalogPageCalls = [];
 window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__androidUpdateCalls = [];
 window.__androidInstallArgs = [];
@@ -78,24 +79,48 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       }]
     }] };
   }
+  if (cmd === 'catalog_page') {
+    window.__catalogPageCalls.push({ ...args });
+    return { metas: [{
+      id: 'anime-catalog-next-21', type: 'series',
+      name: 'Anime da próxima página', poster: '', releaseInfo: '2026'
+    }] };
+  }
   if (cmd === 'home') {
     if (args.kind === 'anime') {
       window.__animeHomeStarted = true;
       await new Promise(resolve => setTimeout(resolve, 300));
       window.__animeHomeFinished = true;
     }
-    return {
-      rows: window.__animeHomeRowsEnabled && args.kind === 'anime' && window.location.hash === '#/'
-        ? [{
-          title: 'Animes da página inicial',
-          addon: 'Addon de anime',
-          metas: [{
-            id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
-            poster: '', background: 'https://img.example/anime-background.jpg'
-          }]
-        }]
-        : []
+    const homeRow = {
+      title: 'Animes da página inicial',
+      addon: 'Addon de anime',
+      metas: [{
+        id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
+        poster: '', background: 'https://img.example/anime-background.jpg'
+      }]
     };
+    const animeTabRow = {
+      title: 'Mais populares',
+      addon: 'Anime Catalogs',
+      transportUrl: 'https://anime-addon.test/manifest.json',
+      type: 'anime',
+      catalogId: 'myanimelist_popular',
+      metas: Array.from({ length: 20 }, (_, index) => ({
+        id: 'anime-catalog-' + (index + 1),
+        type: 'series',
+        name: 'Anime popular ' + (index + 1),
+        poster: '',
+        releaseInfo: '2026'
+      }))
+    };
+    const enabled = window.__animeHomeRowsEnabled && args.kind === 'anime';
+    const rows = enabled
+      ? (window.location.hash === '#/animes'
+        ? [animeTabRow]
+        : window.location.hash === '#/' ? [homeRow] : [])
+      : [];
+    return { rows };
   }
   if (cmd === 'meta') {
     window.__metaCalls.push({ kind: args.kind, id: args.id });
@@ -401,6 +426,30 @@ try {
   await page.goto(`${base}/#/animes`);
   await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
   assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
+
+  // Os catálogos do Anime Catalogs usam os mesmos cartões e a mesma paginação das outras abas.
+  await page.goto(`${base}/?animeHomeFixture=1#/animes`);
+  await page.waitForFunction(() => document.querySelector('#rows .row h2')?.textContent.includes('Mais populares'));
+  const animeCatalogRow = page.locator('#rows .row').first();
+  assert.equal(await animeCatalogRow.locator('a.card').count(), 20,
+    'a aba Animes deve renderizar os itens do catálogo com os cartões padrão');
+  assert.equal(await animeCatalogRow.locator('a.card').first().getAttribute('href'),
+    '#/detail/series/anime-catalog-1/anime',
+    'o cartão deve preservar o contexto anime ao abrir metadados técnicos do tipo series');
+  assert.equal(await animeCatalogRow.locator('button.more').innerText(), 'Carregar mais',
+    'catálogos de anime devem oferecer a mesma paginação de filmes e séries');
+  await animeCatalogRow.locator('button.more').click();
+  await page.waitForFunction(() => window.__catalogPageCalls.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__catalogPageCalls[0]), {
+    transportUrl: 'https://anime-addon.test/manifest.json',
+    kind: 'anime',
+    catalogId: 'myanimelist_popular',
+    skip: 20
+  });
+  await page.waitForFunction(() => document.querySelector(
+    '#rows a.card[href="#/detail/series/anime-catalog-next-21/anime"]'
+  ));
+  assert.match(await page.locator('#rows').innerText(), /Anime da próxima página/);
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);

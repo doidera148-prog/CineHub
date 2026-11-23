@@ -510,7 +510,7 @@ async function catalogPage(kind, title, alive) {
         <header class="anime-intro">
           <p class="eyebrow">ANIMAÇÃO JAPONESA</p>
           <h1>Animes</h1>
-          <p>Continue seus episódios, revisite sua lista ou explore os catálogos instalados.</p>
+          <p>Explore tendências, popularidade e animes em exibição do MyAnimeList, AniList, Kitsu e LiveChart. Seus episódios em andamento e sua lista ficam logo abaixo.</p>
         </header>
         <form id="anime-search-form" class="anime-search-form" role="search">
           <input id="anime-search-input" type="search" maxlength="200" enterkeyhint="search"
@@ -529,7 +529,7 @@ async function catalogPage(kind, title, alive) {
           <div id="anime-personal-rows"></div>
         </section>
         <section class="anime-catalog-section" aria-labelledby="anime-catalog-heading">
-          <h2 id="anime-catalog-heading" class="anime-section-heading">Explorar catálogos</h2>
+          <h2 id="anime-catalog-heading" class="anime-section-heading">Catálogos de anime</h2>
           <div id="rows">${skeleton()}${skeleton()}</div>
         </section>
       </div>`);
