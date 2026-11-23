@@ -19,7 +19,7 @@ function json(data, status = 200) {
   });
 }
 
-function cleanText(value, max = MAX_MESSAGE_CHARS) {
+export function cleanText(value, max = MAX_MESSAGE_CHARS) {
   return String(value ?? "")
     .replace(/https?:\/\/\S+/gi, "[url]")
     .replace(/magnet:\S+/gi, "[magnet]")
