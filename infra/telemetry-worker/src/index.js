@@ -87,7 +87,7 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Evento:** ${event.event}`,
     `- **Versão:** ${event.version}`,
     `- **Plataforma:** ${event.platform}`,
-    `- **Ocorrências:** 1 (este relato pode ser atualizado em envios futuros)`,
+    `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
     event.message,
