@@ -12,6 +12,7 @@ import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
@@ -28,6 +29,12 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
+
+@InvokeArg
+class DownloadAndInstallArgs {
+    var expectedTagName: String? = null
+    var expectedVersionCode: Long = 0L
+}
 
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
@@ -77,7 +84,20 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun downloadAndInstall(invoke: Invoke, expectedTagName: String, expectedVersionCode: Long) {
+    fun downloadAndInstall(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(DownloadAndInstallArgs::class.java)
+        } catch (error: Exception) {
+            invoke.reject("Argumentos inválidos para preparar a atualização.")
+            return
+        }
+        val expectedTagName = args.expectedTagName?.takeIf { it.isNotBlank() }
+        val expectedVersionCode = args.expectedVersionCode
+        if (expectedTagName == null || expectedVersionCode <= 0L) {
+            invoke.reject("A versão solicitada para atualização é inválida.")
+            return
+        }
+
         runInBackground(invoke) {
             if (!canRequestPackageInstalls()) {
                 return@runInBackground JSObject().apply { put("permissionRequired", true) }
