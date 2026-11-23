@@ -2886,8 +2886,8 @@ async function settingsPage() {
         toast(`Não foi possível copiar o diagnóstico: ${error.message}`);
       }
     };
-    signatureRefresh.onclick = loadSignatureDiagnostics;
-    signatureCopy.onclick = copySignatureDiagnostics;
+    if (signatureRefresh) signatureRefresh.onclick = loadSignatureDiagnostics;
+    if (signatureCopy) signatureCopy.onclick = copySignatureDiagnostics;
     void loadSignatureDiagnostics();
     const renderUpdateState = () => {
       if (!updateStatus.isConnected) return;
