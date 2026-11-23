@@ -6,7 +6,7 @@ As notas abaixo são exibidas em Configurações → Atualizações e na confirm
 
 A barra superior de pesquisa agora também fica visível na aba Animes, como em Filmes e Séries. Ela usa o mesmo formulário e a mesma pesquisa global, incluindo resultados dos catálogos de anime e preservando a categoria dos títulos.
 
-A configuração do Anime Catalogs instalada automaticamente pelo backend Rust foi alinhada à configuração da Comunidade, mantendo Notify.Moe desabilitado também em novas instalações e migrações.
+A configuração automática do Anime Catalogs no backend Rust foi alinhada à configuração da Comunidade. Ao iniciar após a atualização, o CineHub remove as duas URLs padrão antigas conhecidas — a versão limitada à pesquisa e o manifesto 0.2.4 que ainda incluía Notify.Moe — somente depois de validar o novo manifesto. Addons personalizados são preservados.
 
 ## 0.2.4
 
