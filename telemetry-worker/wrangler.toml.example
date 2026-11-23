@@ -1,0 +1,7 @@
+name = "cinehub-telemetry"
+main = "src/index.js"
+compatibility_date = "2026-11-23"
+
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "CONFIGURE_KV_NAMESPACE_ID"
