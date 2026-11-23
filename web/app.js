@@ -1809,7 +1809,11 @@ const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ANDROID_UPDATE_LAST_CHECK_KEY = 'androidUpdateLastCheckAt';
-let pendingAndroidUpdate = null;
+const ANDROID_UPDATE_PENDING_KEY = 'androidUpdatePendingRelease';
+let pendingAndroidUpdate = store.get(ANDROID_UPDATE_PENDING_KEY, null);
+if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) pendingAndroidUpdate = null;
+let androidUpdateInstallInProgress = false;
+let androidUpdateStatusOverride = '';
 let androidUpdatePermissionRequired = false;
 let lastAndroidUpdateResult = null;
 let androidUpdateCheckError = '';
@@ -1847,6 +1851,7 @@ async function checkAndroidUpdate({ manual = false } = {}) {
     store.set(ANDROID_UPDATE_LAST_CHECK_KEY, Date.now());
     lastAndroidUpdateResult = result;
     pendingAndroidUpdate = result.updateAvailable ? result : null;
+    store.set(ANDROID_UPDATE_PENDING_KEY, pendingAndroidUpdate);
     return result;
   })();
   androidUpdateCheckPromise = operation;
@@ -2860,19 +2865,17 @@ async function settingsPage() {
     const permissionButton = $('#android-update-permission');
     const permissionHelp = $('#android-update-permission-help');
     const updateNotes = $('#android-update-notes');
-    let androidUpdateStatusOverride = '';
-
     const renderUpdateState = () => {
       if (!updateStatus.isConnected) return;
-      checkButton.disabled = androidUpdateChecking;
+      checkButton.disabled = androidUpdateChecking || androidUpdateInstallInProgress;
       checkButton.textContent = androidUpdateChecking
         ? 'Verificando…'
         : pendingAndroidUpdate
           ? 'Atualizar'
           : 'Atualizações';
 
-      if (androidUpdateChecking) {
-        updateStatus.textContent = 'Consultando a última versão publicada…';
+      if (androidUpdateChecking || androidUpdateInstallInProgress) {
+        updateStatus.textContent = androidUpdateInstallInProgress ? 'Preparando a atualização…' : 'Consultando a última versão publicada…';
         permissionButton.hidden = true;
         permissionHelp.hidden = true;
         return;
@@ -2909,8 +2912,18 @@ async function settingsPage() {
     renderUpdateState();
 
     const prepareAndroidUpdate = async () => {
-      const release = pendingAndroidUpdate;
+      if (androidUpdateInstallInProgress) return;
+      let release = pendingAndroidUpdate;
       if (!release) return;
+      try {
+        const latest = await checkAndroidUpdate({ manual: true });
+        if (!latest?.updateAvailable) return;
+        release = latest;
+      } catch (error) {
+        androidUpdateStatusOverride = `Não foi possível atualizar os dados da versão: ${error.message}`;
+        renderUpdateState();
+        return;
+      }
       const notes = release.releaseNotes?.trim() || 'Melhorias de estabilidade e segurança.';
       const confirmed = await askConfirm(
         `Nova versão do CineHub disponível: ${release.tagName}.\n\n${notes}\n\nDeseja baixar e preparar a atualização agora?`,
@@ -2918,6 +2931,7 @@ async function settingsPage() {
       );
       if (!confirmed) return;
 
+      androidUpdateInstallInProgress = true;
       checkButton.disabled = true;
       permissionButton.hidden = true;
       permissionHelp.hidden = true;
@@ -2925,7 +2939,10 @@ async function settingsPage() {
       try {
         const result = await withBusy(
           'Baixando e verificando atualização…',
-          call('plugin:android-updater|downloadAndInstall'),
+          call('plugin:android-updater|downloadAndInstall', {
+            expectedTagName: release.tagName,
+            expectedVersionCode: release.latestVersionCode,
+          }),
         );
         if (result.permissionRequired) {
           androidUpdatePermissionRequired = true;
@@ -2936,6 +2953,7 @@ async function settingsPage() {
           return;
         }
         pendingAndroidUpdate = null;
+        store.set(ANDROID_UPDATE_PENDING_KEY, null);
         androidUpdatePermissionRequired = false;
         androidUpdateStatusOverride = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android para concluir.';
         updateStatus.textContent = androidUpdateStatusOverride;
@@ -2944,6 +2962,7 @@ async function settingsPage() {
         androidUpdateStatusOverride = `Falha ao preparar a atualização: ${error.message}`;
         updateStatus.textContent = androidUpdateStatusOverride;
       } finally {
+        androidUpdateInstallInProgress = false;
         if (updateStatus.isConnected) {
           checkButton.disabled = false;
           if (pendingAndroidUpdate) checkButton.textContent = 'Atualizar';
@@ -2973,9 +2992,9 @@ async function settingsPage() {
           toast('Você já está usando a versão mais recente.', 3500);
         }
       } catch (error) {
-        if (updateStatus.isConnected) {
-          updateStatus.textContent = `Não foi possível verificar atualizações: ${error.message}`;
-        }
+        androidUpdateCheckError = error.message || String(error);
+        androidUpdateStatusOverride = `Não foi possível verificar atualizações: ${androidUpdateCheckError}`;
+        if (updateStatus.isConnected) updateStatus.textContent = androidUpdateStatusOverride;
       } finally {
         if (updateStatus.isConnected) renderUpdateState();
       }
