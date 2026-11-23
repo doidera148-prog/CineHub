@@ -2838,7 +2838,7 @@ async function settingsPage() {
         return;
       }
       if (pendingAndroidUpdate) {
-        updateStatus.textContent = `Disponível: ${pendingAndroidUpdate.tagName} · ${formatBytes(pendingAndroidUpdate.apkSize)} · versionCode ${pendingAndroidUpdate.latestVersionCode}. Toque em Atualizar para continuar.`;
+        updateStatus.textContent = `Disponível: ${pendingAndroidUpdate.releaseName || 'Nova versão'} · ${formatBytes(pendingAndroidUpdate.apkSize)} · versionCode ${pendingAndroidUpdate.latestVersionCode}. Toque em Atualizar para continuar.`;
         permissionButton.hidden = !androidUpdatePermissionRequired;
         permissionHelp.hidden = !androidUpdatePermissionRequired;
         if (pendingAndroidUpdate.releaseNotes) {
@@ -2855,7 +2855,7 @@ async function settingsPage() {
       if (androidUpdateCheckError) {
         updateStatus.textContent = `Não foi possível verificar atualizações: ${androidUpdateCheckError}`;
       } else if (lastAndroidUpdateResult && !lastAndroidUpdateResult.updateAvailable) {
-        updateStatus.textContent = `O CineHub está atualizado (build ${lastAndroidUpdateResult.tagName || 'atual'}).`;
+        updateStatus.textContent = `O CineHub está atualizado (versão ${lastAndroidUpdateResult.currentVersionName || 'atual'}).`;
       } else {
         updateStatus.textContent = 'A verificação automática ocorre ao iniciar o app. Toque em Atualizações para consultar agora.';
       }
