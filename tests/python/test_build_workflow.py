@@ -279,6 +279,14 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("Baixando e verificando atualização…", app_js)
         self.assertNotIn("android-update-install", app_js)
 
+        self.assertIn("fun getSignatureDiagnostics(invoke: Invoke)", updater)
+        self.assertIn("saveSignatureDiagnostics(details", updater)
+        self.assertIn("DIAGNOSTICS_PREFS", updater)
+        self.assertIn('id="android-signature-diagnostic"', app_js)
+        self.assertIn('id="android-signature-copy"', app_js)
+        self.assertIn("plugin:android-updater|getSignatureDiagnostics", app_js)
+        self.assertIn("navigator.clipboard?.writeText", app_js)
+
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
