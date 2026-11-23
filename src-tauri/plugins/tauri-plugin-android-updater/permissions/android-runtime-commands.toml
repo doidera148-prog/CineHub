@@ -5,4 +5,5 @@ commands.allow = [
   "checkUpdate",
   "requestInstallPermission",
   "downloadAndInstall",
+  "getSignatureDiagnostics",
 ]
