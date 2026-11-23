@@ -266,7 +266,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("Intent.ACTION_INSTALL_PACKAGE", updater)
         self.assertIn("A instalação é concluída pelo instalador do sistema", app_js)
         self.assertIn("somente após sua confirmação", app_js)
-        self.assertIn("Baixar e preparar instalação", app_js)
+        self.assertIn('id="android-update-check"', app_js)
+        self.assertIn("Baixar e instalar", app_js)
+        self.assertIn("const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
+        self.assertIn("function checkAndroidUpdate({ manual = false } = {})", app_js)
+        self.assertIn("store.get(ANDROID_UPDATE_LAST_CHECK_KEY, 0)", app_js)
+        self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
+        self.assertIn("void checkAndroidUpdate().catch", app_js)
+        self.assertRegex(app_js, r"pendingAndroidUpdate\s*\?\s*'Atualizar'\s*:\s*'Atualizações'")
+        self.assertIn("await askConfirm(", app_js)
+        self.assertIn("Baixando e verificando atualização…", app_js)
+        self.assertNotIn("android-update-install", app_js)
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
