@@ -35,9 +35,6 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     fun checkUpdate(invoke: Invoke) {
         runInBackground(invoke) {
             val release = fetchLatestRelease()
-            if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
-                throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
-            }
             val current = currentPackageInfo()
             JSObject().apply {
                 put("updateAvailable", AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode))
@@ -87,6 +84,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
 
             val release = fetchLatestRelease()
+            if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
+                throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
+            }
             val current = currentPackageInfo()
             if (!AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)) {
                 throw IOException("O CineHub já está na versão mais recente.")
