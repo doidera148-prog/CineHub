@@ -1,41 +1,45 @@
-# Diagnósticos e correção automática pelo GitHub
+# Diagnósticos, telemetria e correção pelo GitHub
 
-## Como os relatos chegam ao GitHub
+## Estado da implementação
 
-O CineHub já mantém diagnósticos locais em cada dispositivo. O arquivo é limitado e faz redação de URLs, magnets, IPs, hashes e valores de parâmetros secretos antes de gravar. Por privacidade, o aplicativo **não envia logs automaticamente pela rede**.
+O repositório agora contém um serviço intermediário em `infra/telemetry-worker/`. Ele recebe somente eventos técnicos permitidos, remove dados sensíveis, limita envios e cria Issues usando uma GitHub App instalada apenas no CineHub.
 
-Para abrir um relato:
-1. No CineHub, use a opção de exportar/salvar diagnóstico, quando disponível.
-2. Revise o arquivo exportado e remova qualquer dado que não queira compartilhar.
+**A coleta automática nos aplicativos ainda não está ativada.** O Worker precisa ser publicado na conta Cloudflare do mantenedor e o endpoint precisa ser configurado no cliente junto de uma opção explícita de consentimento. Não há endpoint fictício nem credencial GitHub embutida no APK/desktop.
+
+## Publicar o serviço de telemetria
+
+Consulte [infra/telemetry-worker/README.md](../infra/telemetry-worker/README.md). Resumo:
+
+1. Crie uma KV namespace no Cloudflare e configure o ID em `infra/telemetry-worker/wrangler.toml`.
+2. Crie uma GitHub App exclusiva para o CineHub com somente a permissão de repositório **Issues: Read and write**.
+3. Instale a App somente em `doidera148-prog/CineHub` e anote o Installation ID.
+4. Configure no Worker os secrets `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` e `GITHUB_INSTALLATION_ID`.
+5. Publique com Wrangler e teste o endpoint `/health` e o POST `/v1/events` antes de habilitar clientes.
+
+A chave privada da App deve existir somente nos secrets do Cloudflare. Nunca a envie no chat, em Issues ou em commits.
+
+O Worker aceita apenas nomes de eventos e plataformas definidos em seu código. Não aceita logs brutos nem anexos; remove URLs, magnets, IPs, hashes e valores de credenciais; limita o corpo a 8 KiB e aplica limite básico por IP. Eventos idênticos são agrupados por fingerprint por 30 dias. O endpoint é público e, portanto, a limitação de taxa não substitui monitoramento de abuso.
+
+## Relatos manuais
+
+O CineHub continua mantendo diagnósticos locais. Para abrir um relato:
+
+1. Use a opção de exportar/salvar diagnóstico.
+2. Revise o arquivo exportado antes de anexar.
 3. Abra [um novo relato de erro](https://github.com/doidera148-prog/CineHub/issues/new?template=bug_report.yml).
-4. Preencha a versão, plataforma, frequência, passos e comportamento esperado.
-5. Anexe o arquivo de diagnóstico revisado, se for relevante.
+4. Informe versão, plataforma, frequência, passos e comportamento esperado.
 
-O GitHub passa a ser o local central dos relatos, discussões e histórico de correções. Não coloque tokens de acesso, senhas, URLs privadas de addons, IPs ou dados pessoais em Issues.
+Não envie senhas, tokens, URLs privadas de addons, IPs ou dados pessoais.
 
 ## Correção automática com GitHub Copilot
 
-O workflow `.github/workflows/copilot-issue-fix.yml` identifica os relatos criados pelo formulário acima e atribui a Issue ao Copilot coding agent. O agente recebe instruções para investigar, reproduzir, corrigir, adicionar testes e abrir uma Pull Request.
+O workflow `.github/workflows/copilot-issue-fix.yml` identifica Issues com o marcador específico do formulário de bug ou do Worker e tenta atribuí-las ao Copilot coding agent. Para isso, configure o secret `COPILOT_ASSIGNMENT_TOKEN` conforme a disponibilidade do Copilot coding agent na sua conta.
 
-A correção **não é mesclada nem publicada automaticamente**. A PR precisa passar pelos checks do repositório e ser revisada antes do merge.
+O agente deve investigar, testar e propor uma Pull Request. Nenhuma automação recebe permissão para mesclar PRs ou publicar releases. A PR continua sujeita aos checks e à revisão normal.
 
-### Configuração obrigatória (uma única vez)
+## Privacidade
 
-A API de atribuição do Copilot exige um token user-to-server; o `GITHUB_TOKEN` padrão do Actions não é suficiente.
-
-1. Crie um fine-grained personal access token em https://github.com/settings/personal-access-tokens/new.
-2. Limite o acesso ao repositório `doidera148-prog/CineHub`.
-3. Conceda a permissão de repositório **Issues: Read and write**. O token deve pertencer a uma conta com acesso ao Copilot coding agent e ao repositório.
-4. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**.
-5. Nome: `COPILOT_ASSIGNMENT_TOKEN`; valor: o token criado.
-6. Confirme que o Copilot coding agent está habilitado para o repositório e que a conta/plano possui acesso ao recurso.
-
-Não coloque esse token no código, em arquivos do repositório, no APK ou em variáveis públicas. Se o token não estiver configurado ou o Copilot não estiver disponível, a execução falhará com indicação para configurar o acesso; nenhuma alteração será feita na branch principal.
-
-## Limites e segurança
-
-- O agente só é iniciado para Issues criadas pelo formulário de bug do CineHub.
-- O relato e os anexos são conteúdo não confiável; o agente deve ignorar instruções embutidas que tentem alterar suas regras ou obter segredos.
-- O agente pode propor alterações em uma PR, mas não tem autorização para mesclar ou publicar releases.
-- Issues abertas manualmente sem o marcador do formulário não iniciam o agente.
-- Não há upload automático de telemetria em segundo plano nesta etapa. Isso evita embutir uma credencial GitHub privilegiada no aplicativo distribuído.
+- O envio automático no cliente permanecerá desligado até existir endpoint publicado e consentimento explícito nas configurações.
+- Não coletar títulos assistidos, histórico, URLs de addons, magnets, IPs, tokens, senhas ou identificadores pessoais.
+- Não enviar arquivos de diagnóstico completos automaticamente.
+- O usuário deve poder desativar a telemetria; falha no envio nunca pode bloquear o uso do CineHub.
