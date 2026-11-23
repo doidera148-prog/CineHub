@@ -1,6 +1,7 @@
 import pathlib
 import re
 import subprocess
+import tempfile
 import unittest
 
 
@@ -320,16 +321,63 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
 
-    def test_release_downloads_artifacts_before_publishing_and_limits_cleanup(self):
+    def test_release_downloads_artifacts_and_publishes_notes_for_the_app_version(self):
         release = job_block(self.workflow, "release")
+        checkout = release.find("actions/checkout@")
+        extract_notes = release.find("extract-release-notes.py")
         download = release.find("actions/download-artifact@")
         publish = release.find("softprops/action-gh-release@")
         cleanup = release.find("gh release delete")
-        self.assertGreaterEqual(download, 0)
+        self.assertGreaterEqual(checkout, 0)
+        self.assertGreater(extract_notes, checkout)
+        self.assertGreater(download, extract_notes)
         self.assertGreater(publish, download)
         self.assertGreater(cleanup, publish)
+        self.assertIn("body_path: release-notes.md", release)
+        self.assertIn("CHANGELOG.md", release)
+        self.assertIn(
+            "name: CineHub ${{ steps.release-notes.outputs.version }} (build ${{ github.run_number }})",
+            release,
+        )
         self.assertIn("tail -n +11", release)
         self.assertIn("fail_on_unmatched_files: false", release)
+
+    def test_release_notes_extractor_selects_one_version_and_fails_when_missing(self):
+        script = ROOT / ".github" / "scripts" / "extract-release-notes.py"
+        changelog_text = (
+            "# Histórico de versões\\n\\n"
+            "## 0.2.2\\nCorreção para a versão atual.\\n\\n"
+            "## 0.2.1\\nNotas antigas.\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = pathlib.Path(temporary_directory)
+            changelog = directory / "CHANGELOG.md"
+            output = directory / "release-notes.md"
+            changelog.write_text(changelog_text, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    "python3", str(script), "--changelog", str(changelog),
+                    "--version", "0.2.2", "--output", str(output),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(output.read_text(encoding="utf-8"), "Correção para a versão atual.\\n")
+            self.assertNotIn("Notas antigas", output.read_text(encoding="utf-8"))
+
+            missing = subprocess.run(
+                [
+                    "python3", str(script), "--changelog", str(changelog),
+                    "--version", "9.9.9", "--output", str(output),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("deve conter exatamente uma seção", missing.stderr)
 
     def test_android_and_emulator_critical_scripts_fail_fast(self):
         android = job_block(self.workflow, "android")
