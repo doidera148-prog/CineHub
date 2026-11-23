@@ -36,7 +36,7 @@ class ReleaseVersionTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
         self.assertIn("prepare-release:", workflow)
         self.assertIn("needs.prepare-release.outputs.version", workflow)
-        self.assertIn("Aplicar versão resolvida para os pacotes desktop", workflow)
+        self.assertIn("Aplicar versão resolvida antes de compilar os pacotes desktop", workflow)
         self.assertIn("Aplicar versão resolvida para o APK", workflow)
         self.assertIn("gh api", workflow)
         self.assertIn("releases/generate-notes", workflow)
