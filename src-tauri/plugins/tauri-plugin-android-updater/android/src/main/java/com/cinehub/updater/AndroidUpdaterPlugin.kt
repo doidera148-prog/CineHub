@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import app.tauri.annotation.Command
@@ -89,7 +90,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
             val apk = downloadAndVerify(asset, release)
-            withStagedApk(apk, ::startPackageInstaller) {
+            withStagedApk(apk, { stagedApk ->
+                startPackageInstaller(stagedApk, asset.downloadUrl)
+            }) {
                 Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
             }
             JSObject().apply {
@@ -315,10 +318,27 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
         }
 
-    private fun startPackageInstaller(apk: File) {
+    private fun startPackageInstaller(apk: File, downloadUrl: String) {
         val installer = activity.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setSize(apk.length())
+        params.setAppPackageName(activity.packageName)
+        params.setAppLabel(APP_LABEL)
+
+        // Informa a origem real do pacote ao Android; esses dados são metadados
+        // de procedência, não uma tentativa de alterar ou ignorar a verificação.
+        params.setOriginatingUid(Process.myUid())
+        params.setOriginatingUri(Uri.parse(downloadUrl))
+        params.setReferrerUri(Uri.parse(RELEASES_PAGE_URL))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+        }
+
+        // A instalação sempre permanece sujeita à confirmação explícita do usuário.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+        }
+
         val sessionId = installer.createSession(params)
         try {
             installer.openSession(sessionId).use { session ->
@@ -400,6 +420,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private companion object {
         const val TAG = "CineHubUpdater"
         const val RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
+        const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases/latest"
+        const val APP_LABEL = "CineHub"
         const val RELEASE_ASSET_PATH = "/doidera148-prog/CineHub/releases/download/"
         const val GITHUB_API_VERSION = "2022-11-28"
         const val USER_AGENT = "CineHub-Android-Updater"
