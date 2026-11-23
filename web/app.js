@@ -505,6 +505,7 @@ function animeContinueWatchingRow() {
 
 async function catalogPage(kind, title, alive) {
   const isAnime = kind === 'anime';
+  const animeSeen = isAnime ? new Set() : null;
   setView(`<h1>${title}</h1>${isAnime ? '<div id="anime-personal-rows"></div>' : ''}<div id="rows">${skeleton()}${skeleton()}</div>`);
 
   // O progresso e os favoritos de anime continuam locais e aparecem antes dos catálogos remotos.
@@ -531,7 +532,6 @@ async function catalogPage(kind, title, alive) {
     const result = await call('home', { kind });
     if (!alive()) return;
     const rows = Array.isArray(result?.rows) ? result.rows : [];
-  const animeSeen = isAnime ? new Set() : null;
     const emptyMessage = isAnime
       ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
       : 'Nenhum catálogo disponível para este tipo.';
