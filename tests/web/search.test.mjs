@@ -570,7 +570,7 @@ try {
   await updaterErrorPage.close();
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
-  console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');
+  console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e busca iniciada na aba Animes — OK');
 } finally {
   await page.close();
   await browser.close();
