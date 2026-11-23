@@ -60,6 +60,19 @@ class AndroidUpdatePolicyTest {
     }
 
     @Test
+    fun exposesStableSha256FingerprintsForSignerDiagnostics() {
+        val certificate = byteArrayOf(0x30, 0x01, 0x02)
+        val fingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(listOf(certificate))
+
+        assertEquals(1, fingerprints.size)
+        assertTrue(fingerprints.single().matches(Regex("^[a-f0-9]{64}$")))
+        assertEquals(
+            fingerprints,
+            AndroidUpdatePolicy.signerCertificateFingerprints(listOf(certificate.copyOf()))
+        )
+    }
+
+    @Test
     fun rejectsMissingOrDifferentSignerCertificates() {
         val installedCertificate = byteArrayOf(0x30, 0x01, 0x02)
         val differentCertificate = byteArrayOf(0x30, 0x01, 0x03)

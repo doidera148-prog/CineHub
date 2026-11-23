@@ -55,11 +55,12 @@ internal object AndroidUpdatePolicy {
         downloadedCertificates: Collection<ByteArray>,
     ): Boolean {
         if (installedCertificates.isEmpty() || downloadedCertificates.isEmpty()) return false
-        return signerCertificateDigests(installedCertificates) ==
-            signerCertificateDigests(downloadedCertificates)
+        return signerCertificateFingerprints(installedCertificates) ==
+            signerCertificateFingerprints(downloadedCertificates)
     }
 
-    private fun signerCertificateDigests(certificates: Collection<ByteArray>): Set<String> =
+    /** Returns stable SHA-256 fingerprints for diagnostics; never use empty sets as trusted. */
+    fun signerCertificateFingerprints(certificates: Collection<ByteArray>): Set<String> =
         certificates.map { certificate ->
             MessageDigest.getInstance("SHA-256")
                 .digest(certificate)

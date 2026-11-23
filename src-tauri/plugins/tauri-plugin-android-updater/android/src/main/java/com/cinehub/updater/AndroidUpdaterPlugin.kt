@@ -39,6 +39,17 @@ class DownloadAndInstallArgs {
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
+    fun getSignatureDiagnostics(invoke: Invoke) {
+        val diagnostic = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
+            .getString(DIAGNOSTICS_KEY, "")
+            .orEmpty()
+        invoke.resolve(JSObject().apply {
+            put("diagnostic", diagnostic)
+            put("available", diagnostic.isNotBlank())
+        })
+    }
+
+    @Command
     fun checkUpdate(invoke: Invoke) {
         runInBackground(invoke) {
             val release = fetchLatestRelease()
@@ -227,6 +238,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun downloadAndVerify(asset: ReleaseAsset, release: UpdateRelease): File {
+        saveSignatureDiagnostics(
+            "Verificação iniciada. Versão instalada: ${currentPackageInfo().versionName}; " +
+                "versão solicitada: ${release.name}; Android: ${Build.VERSION.SDK_INT}."
+        )
         val connection = openHttpsConnection(asset.downloadUrl, "application/octet-stream")
         val directory = File(activity.cacheDir, "app-updates")
         if (!directory.exists() && !directory.mkdirs()) {
@@ -308,11 +323,42 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 activity.packageName,
                 signingInfoFlags()
             )
-            AndroidUpdatePolicy.hasSameSignerCertificates(
-                signerCertificates(installedPackage),
-                signerCertificates(archive)
-            )
+            val installedSigners = signerCertificates(installedPackage)
+            val downloadedSigners = signerCertificates(archive)
+            val installedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(installedSigners)
+            val downloadedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(downloadedSigners)
+            val details = buildString {
+                appendLine("Diagnóstico da atualização CineHub")
+                appendLine("Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(java.util.Date())}")
+                appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                appendLine("Pacote: ${activity.packageName}")
+                appendLine("Versão instalada: ${currentPackageInfo().versionName}")
+                appendLine("Versão pretendida: ${release.name} (${release.tagName})")
+                appendLine("APK: ${asset.name}")
+                appendLine("Certificados instalados: ${installedSigners.size}")
+                appendLine("SHA-256 instalado: ${installedFingerprints.joinToString().ifBlank { "indisponível" }}")
+                appendLine("Certificados no APK: ${downloadedSigners.size}")
+                appendLine("SHA-256 do APK: ${downloadedFingerprints.joinToString().ifBlank { "indisponível" }}")
+            }
+            Log.i(TAG, details)
+            if (installedSigners.isEmpty() || downloadedSigners.isEmpty()) {
+                saveSignatureDiagnostics(
+                    details + "\nResultado: metadados de assinatura indisponíveis. Instalação bloqueada."
+                )
+                false
+            } else {
+                AndroidUpdatePolicy.hasSameSignerCertificates(installedSigners, downloadedSigners).also { matches ->
+                    saveSignatureDiagnostics(
+                        details + "\nResultado: " +
+                            if (matches) "assinaturas correspondem." else "assinaturas divergentes. Instalação bloqueada."
+                    )
+                }
+            }
         } catch (error: Exception) {
+            saveSignatureDiagnostics(
+                "Falha ao verificar a assinatura. Android API ${Build.VERSION.SDK_INT}. " +
+                    "Detalhe: ${error.message ?: error.javaClass.simpleName}. Instalação bloqueada."
+            )
             temporary.delete()
             throw IOException("Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.", error)
         }
@@ -332,18 +378,32 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Suppress("DEPRECATION")
     private fun signingInfoFlags(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            // Solicita os metadados atuais e o campo legado como fallback defensivo.
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         } else {
             PackageManager.GET_SIGNATURES
         }
 
     @Suppress("DEPRECATION")
-    private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> =
+    private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
-        } else {
-            packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
+            val currentSigners = packageInfo.signingInfo?.apkContentsSigners
+                ?.map { it.toByteArray() }
+                .orEmpty()
+            if (currentSigners.isNotEmpty()) return currentSigners
         }
+
+        // Alguns fornecedores/implementações de PackageManager podem omitir SigningInfo
+        // em metadados de APK arquivado; use o campo legado somente como fallback.
+        return packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
+    }
+
+    private fun saveSignatureDiagnostics(value: String) {
+        activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
+            .edit()
+            .putString(DIAGNOSTICS_KEY, value.take(MAX_DIAGNOSTICS_CHARS))
+            .apply()
+    }
 
     private fun startPackageInstaller(apk: File, downloadUrl: String) {
         val installer = activity.packageManager.packageInstaller
@@ -446,6 +506,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private companion object {
         const val TAG = "CineHubUpdater"
+        const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"
+        const val DIAGNOSTICS_KEY = "last_signature_diagnostic"
+        const val MAX_DIAGNOSTICS_CHARS = 8_000
         const val RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
         const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases/latest"
         const val APP_LABEL = "CineHub"
