@@ -15,7 +15,7 @@ const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" },
   });
 }
 
@@ -91,6 +91,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return json({ ok: true, service: "cinehub-telemetry" });
+    if (request.method === "OPTIONS" && url.pathname === "/v1/events") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     if (request.method !== "POST" || url.pathname !== "/v1/events") return json({ error: "not_found" }, 404);
     if (!env.TELEMETRY_KV || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
       return json({ error: "service_not_configured" }, 503);
