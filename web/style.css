@@ -210,9 +210,9 @@ main {
   padding: calc(var(--nav-h) + 0.75rem) var(--gutter) 2.5rem;
 }
 
-/* Na página de pesquisa, o campo interno é o único visível; evita duas buscas simultâneas. */
+/* Na página de pesquisa, o campo interno é o único visível; evita duas buscas simultâneas.
+ * Filmes, Séries e Animes usam a mesma barra superior para iniciar uma busca global. */
 body.search-active .topbar { display: none; }
-body.animes-active .topbar { display: none; }
 
 /* Busca: campo compacto à direita que abre ao receber foco. */
 .topbar {

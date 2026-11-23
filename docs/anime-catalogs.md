@@ -21,11 +21,11 @@ As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configura
 
 ## Como funciona no CineHub
 
-O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
+O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. A aba Animes mantém visível a mesma barra superior de pesquisa global usada em Filmes e Séries; ao pesquisar, o CineHub consulta os catálogos de anime e preserva a categoria nos resultados. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
 
 O addon fornece **catálogos e metadados**, não streams de vídeo. Para assistir, o usuário precisa ter addons de reprodução compatíveis instalados. A opção Cinemeta melhora a interoperabilidade dos identificadores quando há mapeamento para IMDb.
 
-Em instalações novas, o manifesto configurado é instalado automaticamente junto dos outros addons padrão. Quem atualiza de uma versão anterior tem o endereço antigo (que habilitava somente a pesquisa) substituído pelo novo somente depois que o manifesto completo é baixado e validado. A migração remove apenas o endereço legado conhecido, preserva addons personalizados e mantém a instalação antiga se a rede impedir a validação; uma nova inicialização tentará novamente. O addon também aparece na Comunidade para consulta e gerenciamento. O CineHub não incorpora as bases de dados do addon ao binário; consulta o manifesto público e os endpoints do serviço, sujeitos à disponibilidade e às políticas dos provedores externos.
+Em instalações novas, o manifesto configurado é instalado automaticamente junto dos outros addons padrão. Quem atualiza de uma versão anterior tem os dois endereços padrão obsoletos conhecidos substituídos pelo novo somente depois que o manifesto completo é baixado e validado: o endereço antigo, que habilitava somente a pesquisa, e o manifesto usado na 0.2.4, que ainda ativava Notify.Moe. A migração preserva addons personalizados e mantém as instalações antigas se a rede impedir a validação; uma nova inicialização tentará novamente. O addon também aparece na Comunidade para consulta e gerenciamento. O CineHub não incorpora as bases de dados do addon ao binário; consulta o manifesto público e os endpoints do serviço, sujeitos à disponibilidade e às políticas dos provedores externos.
 
 ## Atribuição
 
