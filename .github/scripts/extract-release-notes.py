@@ -11,6 +11,7 @@ VERSION_HEADING = re.compile(r"^## ([0-9]+\\.[0-9]+\\.[0-9]+)$")
 
 
 def extract_release_notes(changelog: str, version: str) -> str:
+    """Retorna somente o texto da seção SemVer solicitada."""
     lines = changelog.splitlines()
     headings = [
         (index, match.group(1))
