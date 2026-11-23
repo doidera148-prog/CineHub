@@ -1,6 +1,6 @@
-//! Registro de diagnóstico local. Fica no aparelho e só sai quando o usuário exporta.
+//! Registro local de diagnóstico e envio automático de eventos de erro sanitizados.
 //!
-//! Nada é enviado pela rede. Antes de gravar, cada mensagem passa por `redact`, que troca
+//! Antes de gravar ou enviar, cada mensagem passa por `redact`, que troca
 //! endereços (URLs, magnets, IPs), hashes de torrent e valores de chaves secretas por marcadores.
 //! Mesmo assim, quem registra deve mandar só a descrição do erro, nunca títulos ou dados pessoais.
 
@@ -122,7 +122,34 @@ fn log_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 #[tauri::command]
 pub fn log_event(app: tauri::AppHandle, level: String, message: String) -> Result<(), String> {
     let dir = log_dir(&app)?;
-    append(&dir, &level, &message).map_err(|e| format!("registro: {e}"))
+    let safe_message = redact(&message);
+    append(&dir, &level, &safe_message).map_err(|e| format!("registro: {e}"))?;
+
+    // O endpoint é público e não contém credenciais. A autenticação privilegiada fica
+    // exclusivamente no relay remoto (GitHub App); sem endpoint configurado, só há log local.
+    if level == "ERROR" {
+        if let Some(endpoint) = option_env!("CINEHUB_TELEMETRY_ENDPOINT")
+            .filter(|value| value.starts_with("https://"))
+        {
+            let endpoint = endpoint.to_string();
+            let payload = serde_json::json!({
+                "level": "ERROR",
+                "message": safe_message,
+                "version": env!("CARGO_PKG_VERSION"),
+                "platform": std::env::consts::OS,
+            });
+            tauri::async_runtime::spawn(async move {
+                let client = reqwest::Client::new();
+                let _ = client
+                    .post(endpoint)
+                    .timeout(std::time::Duration::from_secs(8))
+                    .json(&payload)
+                    .send()
+                    .await;
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Texto do diagnóstico, para o usuário salvar com o diálogo "Salvar como".
