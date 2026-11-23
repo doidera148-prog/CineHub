@@ -49,6 +49,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 put("currentVersionName", current.versionName)
                 put("latestVersionCode", release.versionCode)
                 put("tagName", release.tagName)
+                put("releaseName", release.name)
                 put("releaseNotes", release.notes)
                 put("canRequestInstall", canRequestPackageInstalls())
                 put("assetName", release.asset?.name ?: "")
@@ -146,6 +147,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     )
     private data class UpdateRelease(
         val tagName: String,
+        val name: String,
         val versionCode: Long,
         val notes: String,
         val asset: ReleaseAsset?,
@@ -175,6 +177,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         val tagName = json.optString("tag_name", "")
+        val releaseName = json.optString("name", "").trim().takeUnless { it.isEmpty() || it == "null" }
+            ?: "Nova versão"
         val latestVersionCode = AndroidUpdatePolicy.versionCodeFromTag(tagName)
             ?: throw IOException("A última release do GitHub não tem um tag build válido.")
         val currentCode = currentPackageInfo().versionCode
@@ -206,7 +210,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             null
         }
 
-        return UpdateRelease(tagName, latestVersionCode, notes, asset)
+        return UpdateRelease(tagName, releaseName, latestVersionCode, notes, asset)
     }
 
     private fun validateReleaseAssetUrl(raw: String) {
