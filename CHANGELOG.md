@@ -8,7 +8,7 @@ A aba Animes agora usa a mesma apresentação de catálogos, fileiras e cartões
 
 Adicionado o Anime Catalogs à Comunidade com configuração pronta: catálogos de MyAnimeList, AniList, Kitsu, aniSearch, LiveChart e Notify.Moe, além de pesquisa e conversão de identificadores para Cinemeta. O addon fornece descoberta e metadados; a reprodução continua dependendo de addons com fontes de vídeo compatíveis.
 
-A integração usa o projeto de código aberto [jaruba/stremio-anime-catalogs](https://github.com/jaruba/stremio-anime-catalogs), licenciado sob MIT. A instalação continua dependendo da confirmação do usuário em Addons.
+A integração usa o projeto de código aberto [jaruba/stremio-anime-catalogs](https://github.com/jaruba/stremio-anime-catalogs), licenciado sob MIT. O addon configurado é instalado automaticamente; quem já tinha a versão antiga, limitada à pesquisa, é migrado após a validação do novo manifesto. A Comunidade também mostra o addon para consulta e gerenciamento.
 
 ## 0.2.2
 
