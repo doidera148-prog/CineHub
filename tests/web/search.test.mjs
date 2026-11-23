@@ -50,6 +50,8 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   }
   if (cmd === 'plugin:android-updater|downloadAndInstall') {
     window.__androidUpdateCalls.push('install');
+    assert.equal(args.expectedTagName, 'build-780');
+    assert.equal(args.expectedVersionCode, 2000780);
     return window.__androidInstallPermission
       ? { started: true, tagName: 'build-780' }
       : { permissionRequired: true };
@@ -534,7 +536,7 @@ try {
   assert.match(await updaterPage.locator('#android-update-status').textContent(), /instalador oficial/,
     'o resultado da preparação não deve ser substituído por uma mensagem genérica');
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
-  assert.deepEqual(updaterCalls, ['check', 'install', 'permission', 'install']);
+  assert.deepEqual(updaterCalls, ['check', 'check', 'install', 'permission', 'check', 'install']);
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();
 
