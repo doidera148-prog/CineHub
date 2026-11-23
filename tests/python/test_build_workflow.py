@@ -334,6 +334,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertGreater(publish, download)
         self.assertGreater(cleanup, publish)
         self.assertIn("body_path: release-notes.md", release)
+        self.assertIn("softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4", release)
         self.assertIn("CHANGELOG.md", release)
         self.assertIn(
             "name: CineHub ${{ steps.release-notes.outputs.version }} (build ${{ github.run_number }})",
