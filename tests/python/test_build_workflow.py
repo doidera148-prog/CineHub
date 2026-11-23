@@ -344,10 +344,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_release_notes_extractor_selects_one_version_and_fails_when_missing(self):
         script = ROOT / ".github" / "scripts" / "extract-release-notes.py"
-        changelog_text = (
-            "# Histórico de versões\\n\\n"
-            "## 0.2.2\\nCorreção para a versão atual.\\n\\n"
-            "## 0.2.1\\nNotas antigas.\\n"
+        changelog_text = "\n".join(
+            [
+                "# Histórico de versões",
+                "",
+                "## 0.2.2",
+                "Correção para a versão atual.",
+                "",
+                "## 0.2.1",
+                "Notas antigas.",
+                "",
+            ]
         )
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = pathlib.Path(temporary_directory)
@@ -364,8 +371,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(output.read_text(encoding="utf-8"), "Correção para a versão atual.\\n")
-            self.assertNotIn("Notas antigas", output.read_text(encoding="utf-8"))
+            extracted = output.read_text(encoding="utf-8")
+            self.assertEqual(extracted, "Correção para a versão atual.\n")
+            self.assertNotIn("Notas antigas", extracted)
 
             missing = subprocess.run(
                 [
