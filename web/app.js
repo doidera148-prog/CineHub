@@ -1224,7 +1224,7 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
           catalogId: row.catalogId,
           skip,
         });
-        const added = append(next);
+        append(next);
         skip += next.length;
         if (!next.length) more.remove();
         else more.disabled = false;
