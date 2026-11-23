@@ -25,7 +25,7 @@ function cleanText(value, max = MAX_MESSAGE_CHARS) {
     .replace(/magnet:\S+/gi, "[magnet]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[ip]")
     .replace(/\b[\da-f]{32,40}\b/gi, "[hash]")
-    .replace(/(?:token|secret|password|apikey|api_key|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/(token|secret|password|apikey|api_key|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
     .replace(/[\r\n\t]+/g, " ")
     .slice(0, max);
 }
@@ -61,6 +61,7 @@ async function createIssue(env, token, event, fingerprint) {
   const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
   const body = [
     "<!-- cinehub-telemetry -->",
+    "<!-- cinehub-auto-fix -->",
     `<!-- cinehub-fingerprint:${fingerprint} -->`,
     "## Relatório automático do CineHub",
     "",
@@ -80,7 +81,7 @@ async function createIssue(env, token, event, fingerprint) {
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "x-github-api-version": "2022-11-28", "user-agent": "CineHub-Telemetry" },
-    body: JSON.stringify({ title, body, labels: ["telemetry", "bug"] }),
+    body: JSON.stringify({ title, body }),
   });
   if (!response.ok) throw new Error(`GitHub issue: HTTP ${response.status}`);
   return response.json();
