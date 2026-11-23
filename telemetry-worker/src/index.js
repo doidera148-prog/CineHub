@@ -71,7 +71,7 @@ export default {
           "User-Agent": "CineHub-Telemetry",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ title, body, labels: ["telemetry"] }),
+        body: JSON.stringify({ title, body }),
       });
       if (!response.ok) {
         const detail = await response.text();
