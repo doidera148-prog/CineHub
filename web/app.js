@@ -2775,12 +2775,12 @@ async function settingsPage() {
       ${IS_ANDROID ? `
       <section class="settings-section" id="android-update-section">
         <h2>Atualizações</h2>
-        <p class="muted small">Verifique a versão publicada do CineHub. O APK será validado antes de abrir o instalador oficial do Android.</p>
+        <p class="muted small">O CineHub consulta o GitHub Releases oficial, confere o APK e informa ao Android a origem do arquivo. A instalação é concluída pelo instalador do sistema, somente após sua confirmação.</p>
         <p id="android-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualização para consultar a versão mais recente.</p>
         <div class="dataactions">
           <button id="android-update-check" class="chip" type="button">Verificar atualização</button>
           <button id="android-update-permission" class="chip" type="button" hidden>Permitir instalação</button>
-          <button id="android-update-install" class="chip" type="button" hidden disabled>Baixar e instalar</button>
+          <button id="android-update-install" class="chip" type="button" hidden disabled>Baixar e preparar instalação</button>
         </div>
         <p id="android-update-permission-help" class="muted small" hidden>Ative a permissão para instalar apps desta fonte nas configurações do Android. Depois volte ao CineHub e verifique novamente.</p>
         <div id="android-update-notes" class="muted small" hidden></div>
@@ -2870,7 +2870,7 @@ async function settingsPage() {
           installButton.disabled = false;
           return;
         }
-        updateStatus.textContent = 'Download validado. O instalador do Android foi aberto; confirme a atualização na tela do sistema.';
+        updateStatus.textContent = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android para concluir.';
       } catch (error) {
         updateStatus.textContent = `Falha ao preparar a atualização: ${error.message}`;
         installButton.disabled = false;

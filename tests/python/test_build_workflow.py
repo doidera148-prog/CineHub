@@ -238,6 +238,36 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(audit_check=audit_check):
                 self.assertIn(audit_check, android)
 
+    def test_android_updater_passes_transparent_source_and_requires_user_confirmation(self):
+        updater = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdaterPlugin.kt"
+        ).read_text(encoding="utf-8")
+        manifest = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/AndroidManifest.xml"
+        ).read_text(encoding="utf-8")
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+
+        for required in (
+            "params.setAppPackageName(activity.packageName)",
+            "params.setAppLabel(APP_LABEL)",
+            "params.setOriginatingUid(Process.myUid())",
+            "params.setOriginatingUri(Uri.parse(downloadUrl))",
+            "params.setReferrerUri(Uri.parse(RELEASES_PAGE_URL))",
+            "params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)",
+            "params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)",
+            "startPackageInstaller(stagedApk, asset.downloadUrl)",
+        ):
+            with self.subTest(updater_metadata=required):
+                self.assertIn(required, updater)
+
+        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", manifest)
+        self.assertNotIn("Intent.ACTION_INSTALL_PACKAGE", updater)
+        self.assertIn("A instalação é concluída pelo instalador do sistema", app_js)
+        self.assertIn("somente após sua confirmação", app_js)
+        self.assertIn("Baixar e preparar instalação", app_js)
+
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)

@@ -530,7 +530,7 @@ try {
   await updaterPage.locator('#android-update-check').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-install')?.disabled === false);
   await updaterPage.locator('#android-update-install').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador do Android foi aberto'));
+  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador oficial'));
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
   assert.deepEqual(updaterCalls, ['check', 'permission', 'check', 'install']);
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
