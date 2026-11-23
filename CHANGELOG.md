@@ -2,9 +2,15 @@
 
 As notas abaixo são exibidas em Configurações → Atualizações e na confirmação antes do download. Cada nova versão deve ter uma seção própria, usando exatamente a versão de `src-tauri/tauri.conf.json`.
 
+## 0.2.5
+
+A barra superior de pesquisa agora também fica visível na aba Animes, como em Filmes e Séries. Ela usa o mesmo formulário e a mesma pesquisa global, incluindo resultados dos catálogos de anime e preservando a categoria dos títulos.
+
+A configuração do Anime Catalogs instalada automaticamente pelo backend Rust foi alinhada à configuração da Comunidade, mantendo Notify.Moe desabilitado também em novas instalações e migrações.
+
 ## 0.2.4
 
-Desabilitada a lista Notify.Moe do Anime Catalogs porque o snapshot de dados publicado pelo upstream contém apenas dois títulos com referência de 2024. As demais listas ativas continuam disponíveis, evitando apresentar resultados antigos como animes em exibição.
+Desabilitada a lista Notify.Moe do Anime Catalogs porque o snapshot publicado pelo upstream contém somente dois títulos com referência de 2024.
 
 ## 0.2.3
 

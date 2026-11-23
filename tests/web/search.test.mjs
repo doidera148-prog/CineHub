@@ -308,7 +308,9 @@ try {
   await page.waitForFunction(() => window.__animeHomeStarted === true);
   assert.equal(await page.locator('h1').innerText(), 'Animes');
   assert.equal(await page.locator('#anime-search-form').count(), 0,
-    'a aba Animes deve usar a mesma navegação/pesquisa global das outras categorias');
+    'a aba Animes não deve criar um formulário de busca separado');
+  assert.equal(await page.locator('#top-search-form').isVisible(), true,
+    'a aba Animes deve exibir a mesma barra superior de pesquisa de Filmes e Séries');
   assert.equal(await page.locator('#anime-personal-rows').isVisible(), true,
     'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
   assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
@@ -334,9 +336,14 @@ try {
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
 
-  // A pesquisa global reconhece catálogos do tipo anime e mantém a categoria nos cartões.
-  await page.goto(`${base}/#/search?q=anime-catalog`);
+  // A barra superior deve pesquisar animes diretamente da aba Animes usando o fluxo global.
+  await page.locator('#q').fill('  anime-catalog  ');
+  await submit('#q', '#top-search-submit');
+  await waitForQuery('anime-catalog', null);
+  await page.waitForFunction(() => location.hash.startsWith('#/search?q=anime-catalog'));
   await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Anime encontrado via catálogo'));
+
+  // A pesquisa global reconhece catálogos do tipo anime e mantém a categoria nos cartões.
   const animeResult = page.locator('#rows a.card').first();
   assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-anime-catalog\/anime$/,
     'resultados do addon devem manter a categoria anime mesmo quando o tipo técnico é series');
@@ -563,7 +570,7 @@ try {
   await updaterErrorPage.close();
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
-  console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');
+  console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e busca iniciada na aba Animes — OK');
 } finally {
   await page.close();
   await browser.close();
