@@ -32,6 +32,16 @@ class ReleaseVersionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.resolve("build-900", [])
 
+    def test_build_workflow_applies_one_resolved_version_to_android_and_desktop(self):
+        workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        self.assertIn("prepare-release:", workflow)
+        self.assertIn("needs.prepare-release.outputs.version", workflow)
+        self.assertIn("Aplicar versão resolvida para os pacotes desktop", workflow)
+        self.assertIn("Aplicar versão resolvida para o APK", workflow)
+        self.assertIn("gh api", workflow)
+        self.assertIn("releases/generate-notes", workflow)
+        self.assertNotIn("steps.release-version.outputs.publish", workflow)
+
     def test_cli_reads_github_release_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "releases.json"
