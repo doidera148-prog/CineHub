@@ -509,7 +509,7 @@ try {
   assert.equal(await fallbackSeriesCard.locator('.seen').count(), 0,
     'um episódio concluído não deve marcar a série inteira como assistida enquanto houver outro episódio retomável');
 
-  // O atualizador aparece no Android/Google TV e respeita a autorização do instalador do sistema.
+  // O atualizador aparece no Android/Google TV, confirma antes do download e preserva o resultado.
   const updaterPage = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Google TV) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
@@ -519,20 +519,22 @@ try {
   await updaterPage.addInitScript(fixture);
   await updaterPage.goto(`${base}/#/settings`);
   await updaterPage.waitForSelector('#android-update-check');
-  assert.equal(await updaterPage.locator('#android-update-install').isHidden(), true);
   await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('build-780'));
-  assert.equal(await updaterPage.locator('#android-update-install').isDisabled(), true,
-    'não deve iniciar instalação antes da autorização do Android');
-  assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false);
+  await updaterPage.waitForFunction(() => document.querySelector('#confirm-dialog')?.open);
+  await updaterPage.locator('#confirm-ok').click();
+  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('O Android ainda não autorizou'));
+  assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false,
+    'a permissão só deve ser solicitada depois da confirmação do usuário');
   await updaterPage.locator('#android-update-permission').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Conclua a permissão'));
   await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-install')?.disabled === false);
-  await updaterPage.locator('#android-update-install').click();
+  await updaterPage.waitForFunction(() => document.querySelector('#confirm-dialog')?.open);
+  await updaterPage.locator('#confirm-ok').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador oficial'));
+  assert.match(await updaterPage.locator('#android-update-status').textContent(), /instalador oficial/,
+    'o resultado da preparação não deve ser substituído por uma mensagem genérica');
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
-  assert.deepEqual(updaterCalls, ['check', 'permission', 'check', 'install']);
+  assert.deepEqual(updaterCalls, ['check', 'install', 'permission', 'install']);
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();
 
