@@ -1,0 +1,11 @@
+name = "cinehub-telemetry"
+main = "src/index.js"
+compatibility_date = "2026-11-23"
+
+[[kv_namespaces]]
+binding = "TELEMETRY_KV"
+id = "REPLACE_WITH_CLOUDFLARE_KV_NAMESPACE_ID"
+
+[vars]
+GITHUB_REPOSITORY = "doidera148-prog/CineHub"
+ALLOWED_ORIGINS = "tauri://localhost,http://tauri.localhost,https://tauri.localhost"
