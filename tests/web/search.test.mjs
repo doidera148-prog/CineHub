@@ -30,6 +30,7 @@ window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1'
 window.__androidUpdateCalls = [];
 window.__androidInstallArgs = [];
 window.__androidInstallPermission = false;
+window.__androidInstallFailure = null;
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'plugin:android-updater|checkUpdate') {
     window.__androidUpdateCalls.push('check');
@@ -40,7 +41,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       tagName: 'build-780',
       assetName: 'app-arm64-release.apk',
       apkSize: 1048576,
-      releaseNotes: 'Correções e melhorias de estabilidade.',
+      releaseNotes: 'Correções e melhorias de estabilidade.\\nA confirmação do Android continua obrigatória.',
       canRequestInstall: window.__androidInstallPermission
     };
   }
@@ -52,6 +53,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'plugin:android-updater|downloadAndInstall') {
     window.__androidUpdateCalls.push('install');
     window.__androidInstallArgs.push(args);
+    if (window.__androidInstallFailure) throw window.__androidInstallFailure;
     return window.__androidInstallPermission
       ? { started: true, tagName: 'build-780' }
       : { permissionRequired: true };
@@ -523,6 +525,17 @@ try {
   await updaterPage.waitForSelector('#android-update-check');
   await updaterPage.locator('#android-update-check').click();
   await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
+  assert.match(await updaterPage.locator('#android-update-notes').textContent(), /Correções e melhorias de estabilidade/);
+  assert.equal(
+    await updaterPage.locator('#android-update-notes').evaluate((el) => getComputedStyle(el).whiteSpace),
+    'pre-line',
+    'as notas de atualização devem preservar parágrafos para facilitar a leitura'
+  );
+  assert.equal(
+    await updaterPage.locator('#confirm-msg').evaluate((el) => getComputedStyle(el).whiteSpace),
+    'pre-line',
+    'a confirmação deve preservar as quebras das notas da versão'
+  );
   await updaterPage.locator('#confirm-ok').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('O Android ainda não autorizou'));
   assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false,
@@ -544,6 +557,26 @@ try {
   ], 'o instalador nativo deve receber exatamente a versão confirmada');
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();
+
+  // Erros de plugins Tauri podem chegar como objetos; a interface deve preservar a mensagem.
+  const updaterErrorPage = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Google TV) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
+  });
+  await updaterErrorPage.addInitScript(
+    `${fixture}\nwindow.__androidInstallPermission = true;\nwindow.__androidInstallFailure = { code: 'INSTALL_SESSION_FAILED', message: 'Falha simulada ao criar sessão do PackageInstaller' };`
+  );
+  await updaterErrorPage.goto(`${base}/#/settings`);
+  await updaterErrorPage.waitForSelector('#android-update-check');
+  await updaterErrorPage.locator('#android-update-check').click();
+  await updaterErrorPage.waitForFunction(() => document.querySelector('#confirm')?.open);
+  await updaterErrorPage.locator('#confirm-ok').click();
+  await updaterErrorPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Falha simulada ao criar sessão do PackageInstaller'));
+  const structuredErrorStatus = await updaterErrorPage.locator('#android-update-status').textContent();
+  assert.match(structuredErrorStatus, /Falha simulada ao criar sessão do PackageInstaller/);
+  assert.equal(structuredErrorStatus.includes('[object Object]'), false,
+    'a interface não deve converter erros estruturados em [object Object]');
+  await updaterErrorPage.close();
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
   console.log('Pesquisa UI: confirmação explícita, normalização, limpar, concorrência, vazio/erro, Escape, IME, barra superior e animes — OK');

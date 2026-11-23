@@ -26,3 +26,7 @@ A permissão `REQUEST_INSTALL_PACKAGES` é necessária para solicitar instalaç�
 ## Limites desta primeira etapa
 
 O atualizador desktop do Tauri permanece separado: exige geração e guarda segura de uma chave de assinatura Tauri, configuração da chave pública no app e assinatura dos instaladores publicados. Nenhuma chave privada é armazenada no repositório.
+
+## Notas de versão exibidas no aplicativo
+
+O corpo de cada GitHub Release é extraído da seção correspondente à versão em `CHANGELOG.md`. O job de publicação lê a versão de `src-tauri/tauri.conf.json` e exige exatamente uma seção com esse número. Assim, as notas mostradas em **Configurações → Atualizações** e antes da confirmação do download descrevem a versão que será instalada. Uma versão sem notas correspondentes interrompe a publicação em vez de mostrar uma descrição genérica.
