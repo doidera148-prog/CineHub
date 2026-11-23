@@ -821,9 +821,9 @@ const ANIME_CATALOGS_CONFIG = Object.freeze({
   'anilist_upcoming-next-season': 'on',
   'anilist_all-time-popular': 'on',
   'anilist_top-anime': 'on',
-  kitsu_top-airing: 'on',
-  kitsu_most-popular: 'on',
-  kitsu_highest-rated: 'on',
+  'kitsu_top-airing': 'on',
+  'kitsu_most-popular': 'on',
+  'kitsu_highest-rated': 'on',
   kitsu_newest: 'on',
   'anisearch_top-all-time': 'on',
   anisearch_trending: 'on',
@@ -3121,7 +3121,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  const target = sectionOf() === 'animes' ? $('#anime-search-input') : topQ;
+  const target = topQ;
   target?.focus();
   target?.select();
 });
