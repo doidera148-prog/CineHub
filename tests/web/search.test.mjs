@@ -563,7 +563,7 @@ try {
   await updaterErrorPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Falha simulada ao criar sessão do PackageInstaller'));
   const structuredErrorStatus = await updaterErrorPage.locator('#android-update-status').textContent();
   assert.match(structuredErrorStatus, /Falha simulada ao criar sessão do PackageInstaller/);
-  assert.doesNotMatch(structuredErrorStatus, /\\[object Object\\]/,
+  assert.equal(structuredErrorStatus.includes('[object Object]'), false,
     'a interface não deve converter erros estruturados em [object Object]');
   await updaterErrorPage.close();
 
