@@ -4,7 +4,7 @@ As notas abaixo são exibidas em Configurações → Atualizações e na confirm
 
 ## 0.2.4
 
-Desabilitada a lista Notify.Moe do Anime Catalogs porque o snapshot de dados publicado pelo upstream contém apenas dois títulos com referência de 2024. As demais listas ativas continuam disponíveis, evitando apresentar resultados antigos como animes em exibição.
+Desabilitada a lista Notify.Moe do Anime Catalogs porque o snapshot publicado pelo upstream contém somente dois títulos com referência de 2024. A configuração automática do backend foi alinhada à configuração da Comunidade para não reativar a lista. A barra de pesquisa superior também fica disponível na aba Animes, como em Filmes e Séries, usando a pesquisa global dos addons.
 
 ## 0.2.3
 

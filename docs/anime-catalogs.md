@@ -21,7 +21,7 @@ As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configura
 
 ## Como funciona no CineHub
 
-O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
+O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. A aba Animes mantém visível a mesma barra superior de pesquisa global usada em Filmes e Séries; ao pesquisar, o CineHub consulta os catálogos de anime e preserva a categoria nos resultados. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
 
 O addon fornece **catálogos e metadados**, não streams de vídeo. Para assistir, o usuário precisa ter addons de reprodução compatíveis instalados. A opção Cinemeta melhora a interoperabilidade dos identificadores quando há mapeamento para IMDb.
 
