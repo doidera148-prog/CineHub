@@ -6,11 +6,11 @@ import json
 import re
 from pathlib import Path
 
-VERSION_RE = re.compile(r"^CineHub (0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+VERSION_RE = re.compile(r"^CineHub (0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
 
 def parse_version(value: str) -> tuple[int, int, int]:
-    match = re.fullmatch(r"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", value)
+    match = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", value)
     if not match:
         raise ValueError(f"Versão inválida: {value!r}")
     return tuple(map(int, match.groups()))
