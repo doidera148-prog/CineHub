@@ -280,7 +280,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("android-update-install", app_js)
 
         self.assertIn("fun getSignatureDiagnostics(invoke: Invoke)", updater)
-        self.assertIn("saveSignatureDiagnostics(details", updater)
+        self.assertIn("details + \"\\nResultado:", updater)
         self.assertIn("DIAGNOSTICS_PREFS", updater)
         self.assertIn('id="android-signature-diagnostic"', app_js)
         self.assertIn('id="android-signature-copy"', app_js)
