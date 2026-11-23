@@ -4,20 +4,30 @@
 from __future__ import annotations
 
 import argparse
-import re
 from pathlib import Path
 
-VERSION_HEADING = re.compile(r"^## ([0-9]+\\.[0-9]+\\.[0-9]+)$")
+
+def version_heading(line: str) -> str | None:
+    """Retorna a versão de um cabeçalho SemVer de segundo nível."""
+    heading = line.strip()
+    if not heading.startswith("## "):
+        return None
+    version = heading[3:]
+    parts = version.split(".")
+    if len(parts) != 3 or any(not part.isdecimal() for part in parts):
+        return None
+    return version
 
 
 def extract_release_notes(changelog: str, version: str) -> str:
     """Retorna somente o texto da seção SemVer solicitada."""
     lines = changelog.splitlines()
-    headings = [
-        (index, match.group(1))
-        for index, line in enumerate(lines)
-        if (match := VERSION_HEADING.fullmatch(line.strip()))
-    ]
+    headings = []
+    for index, line in enumerate(lines):
+        heading = version_heading(line)
+        if heading is not None:
+            headings.append((index, heading))
+
     matching = [(index, item) for index, item in headings if item == version]
     if len(matching) != 1:
         raise ValueError(
