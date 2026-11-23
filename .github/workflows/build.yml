@@ -68,7 +68,7 @@ jobs:
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          python -c "import json, os; from pathlib import Path; p=Path('src-tauri/tauri.conf.json'); d=json.loads(p.read_text()); d['version']=os.environ['APP_VERSION']; p.write_text(json.dumps(d, indent=2)+'\\n')"
+          python -c "import json, os; from pathlib import Path; p=Path('src-tauri/tauri.conf.json'); d=json.loads(p.read_text()); d['version']=os.environ['APP_VERSION']; p.write_text(json.dumps(d, indent=2))"
       - name: Dependências do Linux
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
@@ -321,7 +321,7 @@ jobs:
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text()); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2)+"\\n")'
+          python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text()); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2))'
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
