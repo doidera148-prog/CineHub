@@ -1207,9 +1207,12 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
     return added;
   };
   const initialAdded = append(metas);
-  if (contentKind === 'anime' && initialAdded === 0) return null;
+  const canLoadMore = pageable && metas.length >= PAGE_HINT;
+  // Mesmo que todos os itens iniciais já tenham aparecido em outras fileiras,
+  // mantenha o controle de paginação: páginas seguintes ainda podem ter animes novos.
+  if (contentKind === 'anime' && initialAdded === 0 && !canLoadMore) return null;
 
-  if (pageable && metas.length >= PAGE_HINT) {
+  if (canLoadMore) {
     const more = document.createElement('button');
     more.className = 'chip more';
     more.setAttribute('data-focus-key', 'load-more');
@@ -1226,8 +1229,10 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
         });
         append(next);
         skip += next.length;
-        if (!next.length) more.remove();
-        else more.disabled = false;
+        if (!next.length) {
+          more.remove();
+          if (contentKind === 'anime' && !strip.children.length) sec.remove();
+        } else more.disabled = false;
       } catch (e) {
         toast(e.message);
         more.disabled = false;
