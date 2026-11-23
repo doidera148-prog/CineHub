@@ -16,9 +16,8 @@ A URL do manifesto é montada pelo CineHub com a mesma convenção de configura�
 - Kitsu: Top Airing, Most Popular, Highest Rated e Newest
 - aniSearch: Top All Time, Trending e Popular
 - LiveChart.me: Popular
-- Notify.Moe: Airing Now
 
-As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configuração porque os respectivos arquivos de catálogo no repositório consultado estavam vazios. A seleção pode ser alterada futuramente conforme a disponibilidade das fontes.
+As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configuração porque os respectivos arquivos de catálogo no repositório consultado estavam vazios. Notify.Moe também permanece desabilitado: o arquivo estático `db/notifymoe_airing-now.json` do upstream contém somente dois metadados, ambos com referência de lançamento de 2024. Isso evita exibir resultados antigos em uma lista apresentada como títulos em exibição.
 
 ## Como funciona no CineHub
 

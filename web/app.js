@@ -829,7 +829,6 @@ const ANIME_CATALOGS_CONFIG = Object.freeze({
   anisearch_trending: 'on',
   anisearch_popular: 'on',
   livechart_popular: 'on',
-  'notifymoe_airing-now': 'on',
 });
 const ANIME_CATALOGS_MANIFEST_URL =
   'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/' +
@@ -837,7 +836,7 @@ const ANIME_CATALOGS_MANIFEST_URL =
 
 const COMMUNITY_ADDONS = [
   { id: 'org.stremio.animecatalogs', name: 'Anime Catalogs', version: '1.0.3',
-    description: 'Catálogos de MyAnimeList, AniList, Kitsu, aniSearch, LiveChart e Notify.Moe, com pesquisa e integração de IDs Cinemeta. Fornece descoberta e metadados; fontes de vídeo dependem de addons de reprodução compatíveis.',
+    description: 'Catálogos de MyAnimeList, AniList, Kitsu, aniSearch e LiveChart, com pesquisa e integração de IDs Cinemeta. Fornece descoberta e metadados; fontes de vídeo dependem de addons de reprodução compatíveis.',
     url: ANIME_CATALOGS_MANIFEST_URL,
     logo: 'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/addon-logo.png',
     categories: ['anime', 'catalog'], tags: ['Anime', 'MyAnimeList', 'AniList', 'Kitsu', 'aniSearch', 'LiveChart', 'Busca', 'Metadados'] },
