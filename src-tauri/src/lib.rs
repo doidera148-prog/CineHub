@@ -39,7 +39,10 @@ pub struct AppState {
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
 const DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json";
-const LEGACY_DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json";
+const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
+    "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json",
+    "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%2C%22notifymoe-airing-now%22%3A%22on%22%7D/manifest.json",
+];
 const DEFAULT_TORRENTIO_ADDON: &str = "https://torrentio.strem.fun/manifest.json";
 
 /// Atualiza a instalação padrão e remove somente o endereço legado explicitamente conhecido.
@@ -48,12 +51,12 @@ fn upsert_default_addon(
     list: &mut Vec<Installed>,
     addon_url: &str,
     manifest: addon::Manifest,
-    legacy_url: Option<&str>,
+    legacy_urls: &[&str],
 ) -> bool {
     let mut changed = false;
-    if let Some(legacy_url) = legacy_url {
+    for legacy_url in legacy_urls {
         let previous_len = list.len();
-        list.retain(|installed| installed.transport_url != legacy_url);
+        list.retain(|installed| installed.transport_url != *legacy_url);
         changed |= list.len() != previous_len;
     }
 
@@ -77,7 +80,7 @@ async fn install_default_addon(
     handle: tauri::AppHandle,
     addon_url: &'static str,
     addon_name: &'static str,
-    legacy_url: Option<&'static str>,
+    legacy_urls: &'static [&'static str],
 ) {
     let state = handle.state::<AppState>();
     let mut delay = std::time::Duration::from_secs(2);
@@ -87,7 +90,7 @@ async fn install_default_addon(
                 let _save = state.save_lock.lock().await;
                 let (changed, snapshot) = {
                     let mut list = state.addons.write().await;
-                    let changed = upsert_default_addon(&mut list, addon_url, manifest, legacy_url);
+                    let changed = upsert_default_addon(&mut list, addon_url, manifest, legacy_urls);
                     (changed, list.clone())
                 };
                 if !changed {
@@ -154,7 +157,7 @@ pub fn run() {
                 .any(|a| a.transport_url == DEFAULT_ANIME_ADDON);
             let has_legacy_anime = installed
                 .iter()
-                .any(|a| a.transport_url == LEGACY_DEFAULT_ANIME_ADDON);
+                .any(|a| LEGACY_DEFAULT_ANIME_ADDONS.contains(&a.transport_url.as_str()));
             let needs_anime = !has_default_anime || has_legacy_anime;
             let needs_torrentio = !installed
                 .iter()
@@ -194,7 +197,7 @@ pub fn run() {
                     handle,
                     DEFAULT_ADDON,
                     "Cinemeta",
-                    None,
+                    &[],
                 ));
             }
             if needs_anime {
@@ -203,7 +206,7 @@ pub fn run() {
                     handle,
                     DEFAULT_ANIME_ADDON,
                     "Anime Catalogs",
-                    Some(LEGACY_DEFAULT_ANIME_ADDON),
+                    LEGACY_DEFAULT_ANIME_ADDONS,
                 ));
             }
             if needs_torrentio {
@@ -212,7 +215,7 @@ pub fn run() {
                     handle,
                     DEFAULT_TORRENTIO_ADDON,
                     "Torrentio",
-                    None,
+                    &[],
                 ));
             }
             Ok(())
@@ -299,7 +302,8 @@ mod anime_default_tests {
         );
         let custom_url = "https://custom.example/manifest.json";
         let mut installed = vec![
-            fixture_addon(LEGACY_DEFAULT_ANIME_ADDON),
+            fixture_addon(LEGACY_DEFAULT_ANIME_ADDONS[0]),
+            fixture_addon(LEGACY_DEFAULT_ANIME_ADDONS[1]),
             fixture_addon(custom_url),
         ];
 
@@ -307,7 +311,7 @@ mod anime_default_tests {
             &mut installed,
             DEFAULT_ANIME_ADDON,
             fixture_manifest(),
-            Some(LEGACY_DEFAULT_ANIME_ADDON),
+            LEGACY_DEFAULT_ANIME_ADDONS,
         );
 
         assert!(changed);
@@ -320,7 +324,7 @@ mod anime_default_tests {
             .any(|item| item.transport_url == custom_url));
         assert!(!installed
             .iter()
-            .any(|item| item.transport_url == LEGACY_DEFAULT_ANIME_ADDON));
+            .any(|item| LEGACY_DEFAULT_ANIME_ADDONS.contains(&item.transport_url.as_str())));
     }
 
     #[test]
@@ -330,7 +334,7 @@ mod anime_default_tests {
             &mut installed,
             DEFAULT_ANIME_ADDON,
             fixture_manifest(),
-            Some(LEGACY_DEFAULT_ANIME_ADDON),
+            LEGACY_DEFAULT_ANIME_ADDONS,
         ));
         assert_eq!(installed.len(), 1);
     }
