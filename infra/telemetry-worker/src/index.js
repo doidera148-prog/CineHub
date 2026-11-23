@@ -45,7 +45,24 @@ async function githubInstallationToken(env) {
   const unsigned = header + "." + payload;
   const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, "\n");
   const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  const der = Uint8Array.from(atob(body), c => c.charCodeAt(0));
+  let der = Uint8Array.from(atob(body), c => c.charCodeAt(0));
+  if (pem.includes("BEGIN RSA PRIVATE KEY")) {
+    const derLength = (length) => {
+      if (length < 128) return Uint8Array.of(length);
+      const bytes = [];
+      for (let n = length; n > 0; n = Math.floor(n / 256)) bytes.unshift(n & 255);
+      return Uint8Array.of(0x80 | bytes.length, ...bytes);
+    };
+    const algorithm = Uint8Array.from([0x30,0x0d,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01,0x05,0x00]);
+    const version = Uint8Array.from([0x02,0x01,0x00]);
+    const octetHeader = Uint8Array.from([0x04, ...derLength(der.length)]);
+    const inner = new Uint8Array(version.length + algorithm.length + octetHeader.length + der.length);
+    inner.set(version, 0);
+    inner.set(algorithm, version.length);
+    inner.set(octetHeader, version.length + algorithm.length);
+    inner.set(der, version.length + algorithm.length + octetHeader.length);
+    der = new Uint8Array([0x30, ...derLength(inner.length), ...inner]);
+  }
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
   const jwt = unsigned + "." + base64url(new Uint8Array(signature));
@@ -113,6 +130,7 @@ export default {
     if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: "payload_too_large" }, 413);
     let input;
     try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.message !== "string" || typeof input.version !== "string") return json({ error: "invalid_payload" }, 400);
     if (!ALLOWED_EVENTS.has(input.event) || !ALLOWED_PLATFORMS.has(input.platform)) return json({ error: "invalid_event" }, 400);
     const event = {
       event: input.event,
