@@ -2815,6 +2815,15 @@ async function settingsPage() {
         </div>
         <p id="android-update-permission-help" class="muted small" hidden>Ative a permissão para instalar apps desta fonte nas configurações do Android. Depois volte ao CineHub e toque em Atualizar.</p>
         <div id="android-update-notes" class="muted small" hidden></div>
+        <div class="signature-diagnostic">
+          <h3>Diagnóstico da assinatura</h3>
+          <p class="muted small">Mostra a última verificação feita pelo atualizador. Use Copiar diagnóstico para enviar o resultado ao suporte.</p>
+          <pre id="android-signature-diagnostic" class="muted small" role="status" aria-live="polite">Nenhum diagnóstico disponível. Tente preparar uma atualização primeiro.</pre>
+          <div class="dataactions">
+            <button id="android-signature-refresh" class="chip" type="button">Consultar diagnóstico</button>
+            <button id="android-signature-copy" class="chip" type="button">Copiar diagnóstico</button>
+          </div>
+        </div>
       </section>` : ''}
       <section class="settings-section">
         <h2>Dados e privacidade</h2>
@@ -2836,6 +2845,50 @@ async function settingsPage() {
     const permissionButton = $('#android-update-permission');
     const permissionHelp = $('#android-update-permission-help');
     const updateNotes = $('#android-update-notes');
+    const signatureDiagnostic = $('#android-signature-diagnostic');
+    const signatureRefresh = $('#android-signature-refresh');
+    const signatureCopy = $('#android-signature-copy');
+    const loadSignatureDiagnostics = async () => {
+      if (!signatureDiagnostic?.isConnected) return '';
+      signatureRefresh.disabled = true;
+      try {
+        const result = await call('plugin:android-updater|getSignatureDiagnostics');
+        const diagnostic = result?.diagnostic || 'Nenhum diagnóstico disponível. Tente preparar uma atualização primeiro.';
+        signatureDiagnostic.textContent = diagnostic;
+        return diagnostic;
+      } catch (error) {
+        signatureDiagnostic.textContent = `Não foi possível consultar o diagnóstico: ${error.message}`;
+        return '';
+      } finally {
+        if (signatureRefresh?.isConnected) signatureRefresh.disabled = false;
+      }
+    };
+    const copySignatureDiagnostics = async () => {
+      const diagnostic = await loadSignatureDiagnostics();
+      if (!diagnostic) return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(diagnostic);
+        } else {
+          const field = document.createElement('textarea');
+          field.value = diagnostic;
+          field.setAttribute('readonly', '');
+          field.style.position = 'fixed';
+          field.style.opacity = '0';
+          document.body.append(field);
+          field.select();
+          const copied = document.execCommand('copy');
+          field.remove();
+          if (!copied) throw new Error('A cópia não foi autorizada pelo sistema.');
+        }
+        toast('Diagnóstico copiado. Agora você pode colá-lo na conversa.');
+      } catch (error) {
+        toast(`Não foi possível copiar o diagnóstico: ${error.message}`);
+      }
+    };
+    signatureRefresh.onclick = loadSignatureDiagnostics;
+    signatureCopy.onclick = copySignatureDiagnostics;
+    void loadSignatureDiagnostics();
     const renderUpdateState = () => {
       if (!updateStatus.isConnected) return;
       checkButton.disabled = androidUpdateChecking || androidUpdateInstallInProgress;
@@ -2932,6 +2985,7 @@ async function settingsPage() {
       } catch (error) {
         androidUpdateStatusOverride = `Falha ao preparar a atualização: ${error.message}`;
         updateStatus.textContent = androidUpdateStatusOverride;
+        await loadSignatureDiagnostics();
       } finally {
         androidUpdateInstallInProgress = false;
         if (updateStatus.isConnected) {
