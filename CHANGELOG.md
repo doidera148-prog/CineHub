@@ -2,6 +2,14 @@
 
 As notas abaixo são exibidas em Configurações → Atualizações e na confirmação antes do download. Cada nova versão deve ter uma seção própria, usando exatamente a versão de `src-tauri/tauri.conf.json`.
 
+## 0.2.3
+
+A aba Animes agora usa a mesma apresentação de catálogos, fileiras e cartões de Filmes e Séries. O progresso dos episódios e os favoritos de anime continuam disponíveis em fileiras próprias.
+
+Adicionado o Anime Catalogs à Comunidade com configuração pronta: catálogos de MyAnimeList, AniList, Kitsu, aniSearch, LiveChart e Notify.Moe, além de pesquisa e conversão de identificadores para Cinemeta. O addon fornece descoberta e metadados; a reprodução continua dependendo de addons com fontes de vídeo compatíveis.
+
+A integração usa o projeto de código aberto [jaruba/stremio-anime-catalogs](https://github.com/jaruba/stremio-anime-catalogs), licenciado sob MIT. A instalação continua dependendo da confirmação do usuário em Addons.
+
 ## 0.2.2
 
 Corrigida a mensagem genérica que podia aparecer como `[object Object]` quando o Android retornava um erro durante a preparação da atualização. Agora o CineHub mostra a mensagem devolvida pelo sistema, ajudando a entender o que impediu a atualização.

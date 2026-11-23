@@ -691,7 +691,7 @@ mod tests {
                 name: "Anime Catalogs".into(),
                 description: None,
                 logo: None,
-                types: vec!["series".into()],
+                types: vec!["anime".into(), "series".into()],
                 id_prefixes: None,
                 resources: vec![],
                 catalogs: vec![],
@@ -706,6 +706,17 @@ mod tests {
         assert!(catalog_matches_kind(&addon, &catalog, "anime"));
         assert!(!catalog_matches_kind(&addon, &catalog, "movie"));
         assert!(catalog_matches_kind(&addon, &catalog, "series"));
+
+        // O addon de referência publica catálogos Stremio nativos do tipo "anime".
+        let native_anime = CatalogDef {
+            kind: "anime".into(),
+            id: "anilist_trending-now".into(),
+            name: Some("AniList - Trending Now".into()),
+            extra: vec![],
+        };
+        assert!(catalog_matches_kind(&addon, &native_anime, "anime"));
+        assert!(!catalog_matches_kind(&addon, &native_anime, "movie"));
+        assert!(!catalog_matches_kind(&addon, &native_anime, "series"));
     }
 
     #[test]

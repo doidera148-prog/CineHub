@@ -504,128 +504,44 @@ function animeContinueWatchingRow() {
 }
 
 async function catalogPage(kind, title, alive) {
-  if (kind === 'anime') {
-    setView(`
-      <div class="anime-page">
-        <header class="anime-intro">
-          <p class="eyebrow">ANIMAÇÃO JAPONESA</p>
-          <h1>Animes</h1>
-          <p>Continue seus episódios, revisite sua lista ou explore os catálogos instalados.</p>
-        </header>
-        <form id="anime-search-form" class="anime-search-form" role="search">
-          <input id="anime-search-input" type="search" maxlength="200" enterkeyhint="search"
-            placeholder="Pesquisar animes…" autocomplete="off" aria-label="Pesquisar animes"
-            aria-controls="anime-search-results" aria-describedby="anime-search-status">
-          <button type="submit">Pesquisar</button>
-          <button id="anime-search-clear" class="chip anime-search-clear" type="button"
-            aria-label="Limpar pesquisa de animes" aria-controls="anime-search-results" hidden>Limpar</button>
-        </form>
-        <p id="anime-search-status" class="anime-search-status muted small" role="status" aria-live="polite">
-          Pesquise pelo nome de um anime. Os resultados vêm dos addons instalados.
-        </p>
-        <div id="anime-search-results" class="anime-search-results" role="region" aria-label="Resultados da pesquisa de animes"></div>
-        <section id="anime-personal-section" class="anime-personal-section" aria-labelledby="anime-personal-heading" hidden>
-          <h2 id="anime-personal-heading" class="anime-section-heading">Sua programação</h2>
-          <div id="anime-personal-rows"></div>
-        </section>
-        <section class="anime-catalog-section" aria-labelledby="anime-catalog-heading">
-          <h2 id="anime-catalog-heading" class="anime-section-heading">Explorar catálogos</h2>
-          <div id="rows">${skeleton()}${skeleton()}</div>
-        </section>
-      </div>`);
-    const input = $('#anime-search-input');
-    const clearButton = $('#anime-search-clear');
-    const syncClearButton = () => { clearButton.hidden = !input.value; };
-    const clearAnimeSearch = (restoreFocus = false) => {
-      input.value = '';
-      syncClearButton();
-      runAnimeSearch('');
-      if (restoreFocus) input.focus({ preventScroll: true });
-    };
-    $('#anime-search-form').onsubmit = (event) => {
-      event.preventDefault();
-      flushSearch(input, (value) => runAnimeSearch(value));
-    };
-    input.addEventListener('input', syncClearButton);
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && input.value && !composingSearchInputs.has(input)) {
-        event.preventDefault();
-        clearAnimeSearch(true);
-      }
-    });
-    clearButton.onclick = () => clearAnimeSearch(true);
-    input.addEventListener('compositionstart', () => composingSearchInputs.add(input));
-    input.addEventListener('compositionend', () => composingSearchInputs.delete(input));
+  const isAnime = kind === 'anime';
+  setView(`<h1>${title}</h1>${isAnime ? '<div id="anime-personal-rows"></div>' : ''}<div id="rows">${skeleton()}${skeleton()}</div>`);
 
-    // Conteúdo pessoal é local: mostra antes de aguardar a rede dos addons.
+  // O progresso e os favoritos de anime continuam locais e aparecem antes dos catálogos remotos.
+  if (isAnime) {
     const personalRows = [];
     const resume = animeContinueWatchingRow();
     if (resume) personalRows.push(resume);
-    const saved = getFavs().filter((item) => item && (item.catalogKind === 'anime' || item.type === 'anime') && item.id && item.name);
+    const saved = getFavs().filter((item) =>
+      item && (item.catalogKind === 'anime' || item.type === 'anime') && item.id && item.name);
     if (saved.length) personalRows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
-    renderRows(personalRows, '', { pageable: false, targetId: 'anime-personal-rows', contentKind: 'anime' });
-    $('#anime-personal-section').hidden = personalRows.length === 0;
-
-    let rows = [];
-    let catalogError = '';
-    try {
-      const result = await call('home', { kind });
-      rows = Array.isArray(result?.rows) ? result.rows : [];
-    } catch (error) {
-      catalogError = String(error?.message || error);
-      logEvent('WARN', `catálogo de animes indisponível: ${catalogError}`);
-    }
-    if (!alive()) return;
-
-    if (rows.length) {
-      renderRows(rows, '', { targetId: 'rows', contentKind: 'anime' });
+    if (personalRows.length) {
+      renderRows(personalRows, '', {
+        pageable: false,
+        targetId: 'anime-personal-rows',
+        contentKind: 'anime',
+      });
     } else {
-      const catalogBox = $('#rows');
-      catalogBox.className = 'anime-empty';
-      catalogBox.innerHTML = catalogError
-        ? `<p>Não foi possível carregar os catálogos de animes.</p><p class="muted small">${esc(catalogError)}</p><a class="anime-addons-link" href="#/addons">Ver addons</a>`
-        : '<p>Nenhum catálogo de anime foi encontrado. Adicione addons com catálogos de anime ou pesquise um título.</p><a class="anime-addons-link" href="#/addons">Explorar addons</a>';
+      $('#anime-personal-rows')?.remove();
     }
-    return;
   }
-  setView(`<h1>${title}</h1><div id="rows">${skeleton()}${skeleton()}</div>`);
-  const { rows } = await call('home', { kind });
-  if (!alive()) return;
-  renderRows(rows, 'Nenhum catálogo disponível para este tipo.');
+
+  try {
+    const result = await call('home', { kind });
+    if (!alive()) return;
+    const rows = Array.isArray(result?.rows) ? result.rows : [];
+    const emptyMessage = isAnime
+      ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
+      : 'Nenhum catálogo disponível para este tipo.';
+    renderRows(rows, emptyMessage, { contentKind: isAnime ? 'anime' : '' });
+  } catch (error) {
+    if (!alive()) return;
+    const message = String(error?.message || error);
+    logEvent('WARN', `catálogo de ${isAnime ? 'animes' : kind} indisponível: ${message}`);
+    renderRows([], `Não foi possível carregar os catálogos. ${message}`);
+  }
 }
 
-let animeSearchSeq = 0;
-async function runAnimeSearch(raw) {
-  const q = normalizeSearchQuery(raw);
-  const seq = ++animeSearchSeq;
-  const stillHere = () => seq === animeSearchSeq && sectionOf() === 'animes';
-  const box = $('#anime-search-results');
-  const status = $('#anime-search-status');
-  if (!box) return;
-  if (!q) {
-    box.innerHTML = '';
-    box.removeAttribute('aria-busy');
-    if (status) status.textContent = 'Pesquise pelo nome de um anime. Os resultados vêm dos addons instalados.';
-    return;
-  }
-  box.setAttribute('aria-busy', 'true');
-  box.innerHTML = skeleton(3);
-  if (status) status.textContent = 'Pesquisando animes…';
-  try {
-    const result = await call('search', { q, kind: 'anime' });
-    if (!stillHere()) return;
-    const rows = Array.isArray(result?.rows) ? result.rows : [];
-    renderRows(rows, 'Nenhum anime encontrado para essa pesquisa.', { pageable: false, targetId: 'anime-search-results', contentKind: 'anime' });
-    box.removeAttribute('aria-busy');
-    const total = rows.reduce((count, row) => count + (Array.isArray(row.metas) ? row.metas.length : 0), 0);
-    if (status) status.textContent = total ? `${total} resultado${total === 1 ? '' : 's'}` : 'Nenhum resultado';
-  } catch (error) {
-    if (!stillHere()) return;
-    box.removeAttribute('aria-busy');
-    box.innerHTML = `<p class="muted">Erro na pesquisa: ${esc(error.message)}</p>`;
-    if (status) status.textContent = 'Erro na pesquisa de animes';
-  }
-}
 // Pesquisa: só executa após confirmação explícita (Enter ou botão); ignora respostas antigas.
 let searchSeq = 0;
 let focusSearchAfterNavigation = false;
@@ -694,7 +610,14 @@ async function runSearch(raw) {
   try {
     const result = await call('search', { q });
     if (!stillHere()) return;
-    const rows = Array.isArray(result?.rows) ? result.rows : [];
+    const rows = Array.isArray(result?.rows) ? result.rows.map((row) => {
+      if (row?.type !== 'anime') return row;
+      return {
+        ...row,
+        contentKind: 'anime',
+        metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+      };
+    }) : [];
     renderRows(rows, 'Nenhum resultado. Verifique se há addons de catálogo com busca instalados.', { pageable: false });
     // Quantidade anunciada para quem usa leitor de tela (o texto também fica visível).
     const total = rows.reduce((count, row) => count + (Array.isArray(row.metas) ? row.metas.length : 0), 0);
@@ -885,8 +808,39 @@ async function importData(file) {
   }
 }
 
-// Catálogo comunitário próprio do CineHub. URLs de manifest verificadas antes de serem incluídas.
+// Anime Catalogs: configuração pronta com catálogos populados, pesquisa e conversão Cinemeta.
+const ANIME_CATALOGS_CONFIG = Object.freeze({
+  cinemeta: 'on',
+  search: 'on',
+  'myanimelist_top-all-time': 'on',
+  'myanimelist_top-airing': 'on',
+  myanimelist_popular: 'on',
+  'myanimelist_most-favorited': 'on',
+  anilist_trending-now: 'on',
+  anilist_popular-this-season: 'on',
+  anilist_upcoming-next-season: 'on',
+  anilist_all-time-popular: 'on',
+  anilist_top-anime: 'on',
+  kitsu_top-airing: 'on',
+  kitsu_most-popular: 'on',
+  kitsu_highest-rated: 'on',
+  kitsu_newest: 'on',
+  'anisearch_top-all-time': 'on',
+  anisearch_trending: 'on',
+  anisearch_popular: 'on',
+  livechart_popular: 'on',
+  notifymoe_airing-now: 'on',
+});
+const ANIME_CATALOGS_MANIFEST_URL =
+  'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/' +
+  encodeURIComponent(JSON.stringify(ANIME_CATALOGS_CONFIG)) + '/manifest.json';
+
 const COMMUNITY_ADDONS = [
+  { id: 'org.stremio.animecatalogs', name: 'Anime Catalogs', version: '1.0.3',
+    description: 'Catálogos de MyAnimeList, AniList, Kitsu, aniSearch, LiveChart e Notify.Moe, com pesquisa e integração de IDs Cinemeta. Fornece descoberta e metadados; fontes de vídeo dependem de addons de reprodução compatíveis.',
+    url: ANIME_CATALOGS_MANIFEST_URL,
+    logo: 'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/addon-logo.png',
+    categories: ['anime', 'catalog'], tags: ['Anime', 'MyAnimeList', 'AniList', 'Kitsu', 'aniSearch', 'LiveChart', 'Busca', 'Metadados'] },
   { id: 'community.anime.kitsu', name: 'Anime Kitsu', version: '0.0.10',
     description: 'Catálogos de animes populares, em exibição e mais bem avaliados, com metadados do Kitsu.',
     url: 'https://anime-kitsu.strem.fun/manifest.json', logo: '',
