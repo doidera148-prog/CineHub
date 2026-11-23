@@ -31,6 +31,7 @@ window.__androidUpdateCalls = [];
 window.__androidInstallArgs = [];
 window.__androidInstallPermission = false;
 window.__androidInstallFailure = null;
+window.__addonInstallUrls = [];
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === 'plugin:android-updater|checkUpdate') {
     window.__androidUpdateCalls.push('check');
@@ -71,6 +72,14 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
         }]
       }] };
     }
+    if (args.q === 'anime-catalog') {
+      return { rows: [{
+        title: 'AniList · Em alta', addon: 'Anime Catalogs', type: 'anime', metas: [{
+          id: 'search-anime-catalog', type: 'series', name: 'Anime encontrado via catálogo',
+          poster: '', releaseInfo: '2026'
+        }]
+      }] };
+    }
     return { rows: args.q === 'vazio' ? [] : [{
       title: 'Pesquisa', addon: 'Addon de teste', metas: [{
         id: 'search-' + args.q, type: args.kind === 'anime' ? 'series' : args.kind || 'movie',
@@ -102,7 +111,20 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     return { meta: { id: args.id, type: args.kind, name: 'Anime encontrado na rota', poster: '', videos: [] } };
   }
   if (cmd === 'streams') return { streams: [] };
-  if (cmd === 'list_addons') return [];
+  if (cmd === 'check_addon_manifest') {
+    return { ok: true, name: 'Anime Catalogs', version: '1.0.3', versionMatches: true };
+  }
+  if (cmd === 'install_addon') {
+    window.__addonInstallUrls.push(args.url);
+    return { ok: true, name: 'Anime Catalogs' };
+  }
+  if (cmd === 'list_addons') return window.__addonInstallUrls.map((url) => ({
+    transportUrl: url,
+    manifest: {
+      id: 'org.stremio.animecatalogs', version: '1.0.3', name: 'Anime Catalogs',
+      types: ['anime', 'movie', 'series'], resources: ['catalog', 'meta'], catalogs: []
+    }
+  }));
   return {};
 } } };
 `;
@@ -279,20 +301,20 @@ try {
   await page.waitForFunction(() => document.querySelector('#search-status')?.textContent === '1 resultado');
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
-  // A aba Animes prioriza progresso e favoritos apenas do tipo anime.
+  // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
   await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
-  await page.waitForSelector('#anime-search-input');
+  await page.waitForSelector('#anime-personal-rows');
   await page.waitForFunction(() => window.__animeHomeStarted === true);
-  assert.equal(await page.locator('#anime-personal-section').isHidden(), false,
+  assert.equal(await page.locator('h1').innerText(), 'Animes');
+  assert.equal(await page.locator('#anime-search-form').count(), 0,
+    'a aba Animes deve usar a mesma navegação/pesquisa global das outras categorias');
+  assert.equal(await page.locator('#anime-personal-rows').isVisible(), true,
     'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
   assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
     'os catálogos devem continuar em carregamento enquanto as fileiras pessoais já estão visíveis');
   assert.equal(await page.evaluate(() => window.__animeHomeFinished === true), false);
   await page.waitForFunction(() => window.__animeHomeFinished === true);
-  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-controls'), 'anime-search-results');
-  assert.equal(await page.locator('#anime-search-input').getAttribute('aria-describedby'), 'anime-search-status');
-  assert.equal(await page.locator('#anime-personal-section').isHidden(), false);
   const personalContent = await page.locator('#anime-personal-rows').innerText();
   assert.match(personalContent, /Continuar assistindo/);
   assert.match(personalContent, /Anime para continuar/);
@@ -311,82 +333,21 @@ try {
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
-  assert.equal(await page.locator('#rows a[href="#/addons"]').innerText(), 'Explorar addons');
-  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
 
-  const beforeAnimeSearch = (await calls()).length;
-  await page.locator('#anime-search-input').fill('naruto');
-  await page.waitForTimeout(1200);
-  assert.equal((await calls()).length, beforeAnimeSearch, 'digitar não deve iniciar a pesquisa automaticamente');
-  assert.equal(await page.locator('#anime-search-clear').isVisible(), true);
-  await submit('#anime-search-input', '#anime-search-form button[type="submit"]');
-  await waitForQuery('naruto', 'anime');
-  await page.waitForFunction(() => document.querySelector('#anime-search-status')?.textContent === '1 resultado');
-  assert.match(await page.locator('#anime-search-results').innerText(), /Anime naruto/);
-  assert.equal(await page.locator('#anime-search-results').getAttribute('aria-busy'), null);
-  // Limpar remove também o resultado anterior sem disparar uma pesquisa vazia.
-  const searchesBeforeClear = (await calls()).filter(call => call.kind === 'anime').length;
-  await page.locator('#anime-search-clear').click();
-  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
-    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
-  assert.equal(await page.locator('#anime-search-results').innerText(), '');
-  assert.equal(await page.locator('#anime-search-clear').isHidden(), true);
-  assert.equal((await calls()).filter(call => call.kind === 'anime').length, searchesBeforeClear);
-
-  // Escape limpa a busca de animes após a composição IME, mas não a cancela no meio.
-  const animeSearchInput = page.locator('#anime-search-input');
-  await animeSearchInput.fill('日本語');
-  await animeSearchInput.evaluate((input) => {
-    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-  });
-  const composingEscape = await animeSearchInput.evaluate((input) => {
-    const event = new KeyboardEvent('keydown', {
-      key: 'Escape', bubbles: true, cancelable: true, isComposing: true, keyCode: 229
-    });
-    input.dispatchEvent(event);
-    return {
-      value: input.value,
-      defaultPrevented: event.defaultPrevented,
-      focused: document.activeElement === input,
-    };
-  });
-  assert.deepEqual(composingEscape, { value: '日本語', defaultPrevented: false, focused: true },
-    'Escape deve permanecer disponível para cancelar a composição IME sem limpar a consulta nem tirar o foco');
-  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
-  await animeSearchInput.evaluate((input) => {
-    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本語' }));
-  });
-  await animeSearchInput.press('Escape');
-  await page.waitForFunction(() => document.querySelector('#anime-search-input')?.value === '' &&
-    document.querySelector('#anime-search-status')?.textContent.includes('Pesquise pelo nome'));
-  assert.equal(await page.locator('#anime-search-results').innerText(), '');
-  assert.equal((await calls()).filter(call => call.q === '日本語').length, 0);
-
-  // Uma resposta atrasada da busca de anime não pode substituir a consulta mais recente.
-  await page.locator('#anime-search-input').fill('lento');
-  await submit('#anime-search-input');
-  await waitForQuery('lento', 'anime');
-  await page.locator('#anime-search-input').fill('rapido');
-  await submit('#anime-search-input');
-  await waitForQuery('rapido', 'anime');
-  await page.waitForFunction(() => document.querySelector('#anime-search-results')?.textContent.includes('Anime rapido'));
-  await page.waitForTimeout(800);
-  assert.match(await page.locator('#anime-search-results').innerText(), /Anime rapido/);
-  assert.doesNotMatch(await page.locator('#anime-search-results').innerText(), /Anime lento/,
-    'resposta antiga de pesquisa de anime não pode sobrescrever a mais nova');
-
-  // A categoria anime precisa sobreviver ao detalhe e ao salvamento de um catálogo Stremio tipo series.
-  const animeResult = page.locator('#anime-search-results a.card').first();
-  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-rapido\/anime$/,
-    'resultados de anime devem manter a categoria ao abrir um catálogo do tipo series');
+  // A pesquisa global reconhece catálogos do tipo anime e mantém a categoria nos cartões.
+  await page.goto(`${base}/#/search?q=anime-catalog`);
+  await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Anime encontrado via catálogo'));
+  const animeResult = page.locator('#rows a.card').first();
+  assert.match(await animeResult.getAttribute('href'), /\/detail\/series\/search-anime-catalog\/anime$/,
+    'resultados do addon devem manter a categoria anime mesmo quando o tipo técnico é series');
   await animeResult.hover();
   await page.waitForSelector('.preview-card.is-open');
-  await page.waitForFunction(() => window.__metaCalls.some((call) => call.kind === 'series' && call.id === 'search-rapido'));
+  await page.waitForFunction(() => window.__metaCalls.some((call) => call.kind === 'series' && call.id === 'search-anime-catalog'));
   const previewLinks = await page.locator('.preview-card.is-open .preview-actions a').evaluateAll((links) =>
     links.map((link) => link.getAttribute('href')));
   assert.deepEqual(previewLinks, [
-    '#/detail/series/search-rapido/anime',
-    '#/detail/series/search-rapido/anime',
+    '#/detail/series/search-anime-catalog/anime',
+    '#/detail/series/search-anime-catalog/anime',
   ], 'ações da prévia devem preservar a categoria anime e o ID real do catálogo');
   await page.mouse.move(0, 0);
   await page.waitForFunction(() => !document.querySelector('.preview-card.is-open'));
@@ -394,13 +355,35 @@ try {
   await page.waitForSelector('#fav');
   await page.locator('#fav').click();
   const savedAnime = await page.evaluate(() => JSON.parse(localStorage.getItem('favs') || '[]')
-    .find((item) => item.id === 'search-rapido'));
+    .find((item) => item.id === 'search-anime-catalog'));
   assert.equal(savedAnime.type, 'series');
   assert.equal(savedAnime.catalogKind, 'anime',
     'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
   await page.goto(`${base}/#/animes`);
   await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
   assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
+
+  // O catálogo da comunidade instala a URL já configurada, incluindo busca e conversão Cinemeta.
+  await page.goto(`${base}/#/addons`);
+  const animeCatalogInstall = page.locator('[data-community-install="org.stremio.animecatalogs"]');
+  await animeCatalogInstall.waitFor({ state: 'visible' });
+  await animeCatalogInstall.click();
+  await page.waitForFunction(() => window.__addonInstallUrls.length === 1);
+  const animeCatalogConfig = await page.evaluate(() => {
+    const installedUrl = window.__addonInstallUrls[0];
+    const encodedConfig = new URL(installedUrl).pathname.split('/').filter(Boolean).at(-2);
+    return JSON.parse(decodeURIComponent(encodedConfig));
+  });
+  assert.equal(animeCatalogConfig.search, 'on', 'a configuração pronta deve ativar pesquisa');
+  assert.equal(animeCatalogConfig.cinemeta, 'on', 'a configuração pronta deve ativar conversão de IDs para Cinemeta');
+  assert.equal(animeCatalogConfig['anilist_trending-now'], 'on');
+  assert.equal(animeCatalogConfig['myanimelist_top-all-time'], 'on');
+  assert.equal(animeCatalogConfig['kitsu_most-popular'], 'on');
+  assert.equal(animeCatalogConfig['anisearch_trending'], 'on');
+  assert.equal(animeCatalogConfig.livechart_popular, 'on');
+  assert.equal(animeCatalogConfig['notifymoe_airing-now'], 'on');
+  await page.waitForFunction(() =>
+    document.querySelector('[data-community-install="org.stremio.animecatalogs"]')?.textContent.includes('Instalado'));
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);

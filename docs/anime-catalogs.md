@@ -1,0 +1,33 @@
+# Integração do Anime Catalogs
+
+O CineHub instala automaticamente o **Anime Catalogs** com a configuração abaixo e também o disponibiliza em Addons → Comunidade para consulta e gerenciamento, usando o serviço hospedado do projeto de referência:
+
+- Projeto: https://github.com/jaruba/stremio-anime-catalogs
+- Licença declarada pelo repositório: MIT
+- Versão do addon integrada: 1.0.3
+- Manifesto configurado: Anime Catalogs hospedado em `1fe84bc728af-stremio-anime-catalogs.baby-beamup.club`
+
+## Configuração aplicada
+
+A URL do manifesto é montada pelo CineHub com a mesma convenção de configuração do addon original. Ela ativa a pesquisa, a conversão de identificadores para Cinemeta e os catálogos disponíveis com dados no repositório de referência:
+
+- MyAnimeList: Top All Time, Top Airing, Popular e Most Favorited
+- AniList: Trending Now, Popular This Season, Upcoming Next Season, All Time Popular e Top Anime
+- Kitsu: Top Airing, Most Popular, Highest Rated e Newest
+- aniSearch: Top All Time, Trending e Popular
+- LiveChart.me: Popular
+- Notify.Moe: Airing Now
+
+As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configuração porque os respectivos arquivos de catálogo no repositório consultado estavam vazios. A seleção pode ser alterada futuramente conforme a disponibilidade das fontes.
+
+## Como funciona no CineHub
+
+O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
+
+O addon fornece **catálogos e metadados**, não streams de vídeo. Para assistir, o usuário precisa ter addons de reprodução compatíveis instalados. A opção Cinemeta melhora a interoperabilidade dos identificadores quando há mapeamento para IMDb.
+
+Em instalações novas, o manifesto configurado é instalado automaticamente junto dos outros addons padrão. Quem atualiza de uma versão anterior tem o endereço antigo (que habilitava somente a pesquisa) substituído pelo novo somente depois que o manifesto completo é baixado e validado. A migração remove apenas o endereço legado conhecido, preserva addons personalizados e mantém a instalação antiga se a rede impedir a validação; uma nova inicialização tentará novamente. O addon também aparece na Comunidade para consulta e gerenciamento. O CineHub não incorpora as bases de dados do addon ao binário; consulta o manifesto público e os endpoints do serviço, sujeitos à disponibilidade e às políticas dos provedores externos.
+
+## Atribuição
+
+O projeto `jaruba/stremio-anime-catalogs` é desenvolvido e mantido por seu autor. Esta integração usa o manifesto hospedado e a configuração prevista pelo addon; não representa endosso nem controle do CineHub sobre os serviços externos. Consulte o repositório de origem para os termos completos da licença MIT.
