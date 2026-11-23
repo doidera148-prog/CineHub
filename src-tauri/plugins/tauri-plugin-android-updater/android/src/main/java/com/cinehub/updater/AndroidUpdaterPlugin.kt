@@ -308,10 +308,23 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 activity.packageName,
                 signingInfoFlags()
             )
-            AndroidUpdatePolicy.hasSameSignerCertificates(
-                signerCertificates(installedPackage),
-                signerCertificates(archive)
+            val installedSigners = signerCertificates(installedPackage)
+            val downloadedSigners = signerCertificates(archive)
+            val installedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(installedSigners)
+            val downloadedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(downloadedSigners)
+            Log.i(
+                TAG,
+                "Diagnóstico de assinatura: Android " + Build.VERSION.SDK_INT +
+                    "; instalado=" + installedSigners.size + " certificado(s) " + installedFingerprints.joinToString() +
+                    "; APK=" + downloadedSigners.size + " certificado(s) " + downloadedFingerprints.joinToString() + "."
             )
+            if (installedSigners.isEmpty() || downloadedSigners.isEmpty()) {
+                throw IOException(
+                    "Metadados de assinatura indisponíveis (instalado=" +
+                        installedSigners.size + ", APK=" + downloadedSigners.size + ")."
+                )
+            }
+            AndroidUpdatePolicy.hasSameSignerCertificates(installedSigners, downloadedSigners)
         } catch (error: Exception) {
             temporary.delete()
             throw IOException("Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.", error)
@@ -332,18 +345,25 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Suppress("DEPRECATION")
     private fun signingInfoFlags(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            // Solicita os metadados atuais e o campo legado como fallback defensivo.
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         } else {
             PackageManager.GET_SIGNATURES
         }
 
     @Suppress("DEPRECATION")
-    private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> =
+    private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
-        } else {
-            packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
+            val currentSigners = packageInfo.signingInfo?.apkContentsSigners
+                ?.map { it.toByteArray() }
+                .orEmpty()
+            if (currentSigners.isNotEmpty()) return currentSigners
         }
+
+        // Alguns fornecedores/implementações de PackageManager podem omitir SigningInfo
+        // em metadados de APK arquivado; use o campo legado somente como fallback.
+        return packageInfo.signatures?.map { it.toByteArray() }.orEmpty()
+    }
 
     private fun startPackageInstaller(apk: File, downloadUrl: String) {
         val installer = activity.packageManager.packageInstaller
