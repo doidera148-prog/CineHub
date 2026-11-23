@@ -780,14 +780,11 @@ jobs:
           test -s release-notes.md || echo "Atualização do CineHub." > release-notes.md
           echo "Versão publicada: ${APP_VERSION}"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: steps.release-version.outputs.publish == 'true'
         with:
           path: artifacts
       - name: Listar arquivos
-        if: steps.release-version.outputs.publish == 'true'
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
-        if: steps.release-version.outputs.publish == 'true'
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: build-${{ github.run_number }}
@@ -802,7 +799,6 @@ jobs:
             artifacts/**/*.apk
           fail_on_unmatched_files: false
       - name: Limpar releases antigas (manter as 10 mais recentes)
-        if: steps.release-version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
