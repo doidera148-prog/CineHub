@@ -741,6 +741,18 @@ jobs:
           version="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"])')"
           python3 .github/scripts/extract-release-notes.py --changelog CHANGELOG.md --version "$version" --output release-notes.md
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Impedir release com versão já publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ steps.release-notes.outputs.version }}
+        run: |
+          set -euo pipefail
+          release_name="CineHub ${APP_VERSION}"
+          if gh release list --repo "${GITHUB_REPOSITORY}" --limit 200 --json name --jq "any(.[]; .name == \"${release_name}\")" | grep -qx true; then
+            echo "::error::A versão ${APP_VERSION} já possui um release publicado (${release_name}). Atualize a versão em src-tauri/tauri.conf.json e crie a seção correspondente no CHANGELOG.md antes de publicar outro release."
+            exit 1
+          fi
+          echo "Versão ${APP_VERSION} ainda não publicada; release autorizado."
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
