@@ -520,7 +520,7 @@ try {
   await updaterPage.goto(`${base}/#/settings`);
   await updaterPage.waitForSelector('#android-update-check');
   await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#confirm-dialog')?.open);
+  await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
   await updaterPage.locator('#confirm-ok').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('O Android ainda não autorizou'));
   assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false,
@@ -528,7 +528,7 @@ try {
   await updaterPage.locator('#android-update-permission').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Conclua a permissão'));
   await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#confirm-dialog')?.open);
+  await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
   await updaterPage.locator('#confirm-ok').click();
   await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador oficial'));
   assert.match(await updaterPage.locator('#android-update-status').textContent(), /instalador oficial/,
