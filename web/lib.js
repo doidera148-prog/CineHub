@@ -39,11 +39,11 @@
     const keys = [];
     const id = str(meta.id).trim().toLowerCase();
     if (id) keys.push('id:' + id);
-    const title = str(meta.name).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    const title = str(meta.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (title) {
       const info = str(meta.releaseInfo);
-      const year = (info.match(/\\b(?:19|20)\\d{2}\\b/) || [])[0] || '';
+      const year = (info.match(/\b(?:19|20)\d{2}\b/) || [])[0] || '';
       keys.push('title:' + title + (year ? ':' + year : ''));
     }
     return keys;
