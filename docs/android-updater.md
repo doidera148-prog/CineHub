@@ -19,7 +19,7 @@ O atualizador Android consulta a última release pública do CineHub no GitHub e
 - O CineHub compara os certificados de assinatura do APK baixado com os do aplicativo instalado. O PackageInstaller do Android também realiza suas próprias verificações antes de substituir o pacote.
 - O app não usa instalação silenciosa. O usuário confirma a instalação na interface do sistema Android.
 
-O workflow calcula `versionCode = 2.000.000 + GITHUB_RUN_NUMBER`. O valor fica acima do código derivado do SemVer usado pelos APKs legados (CineHub 0.2.0) e aumenta a cada execução do workflow. Builds de PR usam uma chave descartável e não são atualizações compatíveis com instalações de produção.
+O workflow calcula `versionCode = 2.000.000 + GITHUB_RUN_NUMBER`. O valor fica acima do código derivado do SemVer usado pelos APKs legados e aumenta a cada execução do workflow. Builds de PR usam uma chave descartável e não são atualizações compatíveis com instalações de produção.
 
 A permissão `REQUEST_INSTALL_PACKAGES` é necessária para solicitar instalação de APKs fora de uma loja. A distribuição atual é por GitHub Releases/sideload; antes de publicar na Google Play é necessário reavaliar a política da loja para essa permissão. Em aparelhos comuns, o Android ainda exige autorização de origem e confirmação da instalação.
 
