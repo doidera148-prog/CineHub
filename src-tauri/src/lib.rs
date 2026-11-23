@@ -57,7 +57,10 @@ fn upsert_default_addon(
         changed |= list.len() != previous_len;
     }
 
-    if !list.iter().any(|installed| installed.transport_url == addon_url) {
+    if !list
+        .iter()
+        .any(|installed| installed.transport_url == addon_url)
+    {
         list.push(Installed {
             transport_url: addon_url.into(),
             manifest,
@@ -302,9 +305,15 @@ mod tests {
 
         assert!(changed);
         assert_eq!(installed.len(), 2);
-        assert!(installed.iter().any(|item| item.transport_url == DEFAULT_ANIME_ADDON));
-        assert!(installed.iter().any(|item| item.transport_url == custom_url));
-        assert!(!installed.iter().any(|item| item.transport_url == LEGACY_DEFAULT_ANIME_ADDON));
+        assert!(installed
+            .iter()
+            .any(|item| item.transport_url == DEFAULT_ANIME_ADDON));
+        assert!(installed
+            .iter()
+            .any(|item| item.transport_url == custom_url));
+        assert!(!installed
+            .iter()
+            .any(|item| item.transport_url == LEGACY_DEFAULT_ANIME_ADDON));
     }
 
     #[test]
