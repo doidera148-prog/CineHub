@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchResponse } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchResponse, fetchError = false } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
@@ -15,7 +15,7 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => values.set(key, value),
     },
-    fetch: async (...args) => { requests.push(args); return fetchResponse || { ok: true, status: 201, json: async () => ({ ok: true, issue: 123 }) }; },
+    fetch: async (...args) => { requests.push(args); if (fetchError) throw new Error("offline"); return fetchResponse || { ok: true, status: 201, json: async () => ({ ok: true, issue: 123 }) }; },
     Date,
     Object,
     String,
