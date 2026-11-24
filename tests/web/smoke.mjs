@@ -301,7 +301,9 @@ async function checkWindowsNativePlayerSerialization() {
   await page.evaluate(() => window.__finishNativePlayer?.({ positionMs: 5000, durationMs: 10000 }));
   await page.waitForFunction(() => window.__calls.filter((call) => call.cmd === 'player_play').length === 2);
   await page.waitForFunction(() => typeof window.__eventListeners['player-state'] === 'function');
-  if ((await page.locator('#player-title').innerText()) !== 'Segundo título') {
+  try {
+    await page.waitForFunction(() => document.querySelector('#player-title')?.textContent === 'Segundo título');
+  } catch {
     failures.push('[windows-player-session] a limpeza da sessão antiga sobrescreveu o título da sessão nova');
   }
   await page.evaluate(() => window.__finishNativePlayer?.({ positionMs: 7000, durationMs: 10000 }));

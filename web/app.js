@@ -2218,11 +2218,14 @@ $('#native-volume').addEventListener('change', (event) => {
 
 // Keep the UI state/listener lifecycle aligned with the backend's single native session.
 let nativePlaybackQueue = Promise.resolve();
+let nativePlaybackQueuePending = 0;
 
 function playNative(stream, label, id, meta, subs, segments = []) {
-  const playback = nativePlaybackQueue.then(() =>
-    playNativeSession(stream, label, id, meta, subs, segments),
-  );
+  nativePlaybackQueuePending++;
+  const playback = nativePlaybackQueue.then(() => {
+    nativePlaybackQueuePending--;
+    return playNativeSession(stream, label, id, meta, subs, segments,);
+  });
   nativePlaybackQueue = playback.then(() => undefined, () => undefined);
   return playback;
 }
@@ -2318,7 +2321,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     if (IS_WINDOWS && nativePlayerActive) {
       nativePlayerActive = false;
       document.body.classList.remove('native-composition-mode');
-      closePlayer(false, false);
+      closePlayer(false, false, nativePlaybackQueuePending > 0);
     }
     document.body.classList.remove('native-player-fullscreen', 'native-controls-idle');
     nativeControls.hidden = true;
@@ -2761,7 +2764,7 @@ vjsPlayer.on('error', () => {
   toast(nativeFailure ? `${reason} (player nativo: ${nativeFailure})` : reason);
 });
 
-function closePlayer(fromHistory = false, save = true) {
+function closePlayer(fromHistory = false, save = true, preserveHistory = false) {
   if (player.classList.contains('hidden')) return;
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
@@ -2789,7 +2792,7 @@ function closePlayer(fromHistory = false, save = true) {
   $('#player-title').textContent = '';
   keepScreenOn(false);
   document.title = 'CineHub';
-  if (!fromHistory && history.state?.player) history.back();
+  if (!fromHistory && !preserveHistory && history.state?.player) history.back();
 }
 
 // Fila de títulos com progresso parcial, do mais recente ao mais antigo.
