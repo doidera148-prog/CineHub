@@ -2216,7 +2216,18 @@ $('#native-volume').addEventListener('change', (event) => {
   sendNativePlayerControl('set-volume', Number(event.currentTarget.value));
 });
 
-async function playNative(stream, label, id, meta, subs, segments = []) {
+// Keep the UI state/listener lifecycle aligned with the backend's single native session.
+let nativePlaybackQueue = Promise.resolve();
+
+function playNative(stream, label, id, meta, subs, segments = []) {
+  const playback = nativePlaybackQueue.then(() =>
+    playNativeSession(stream, label, id, meta, subs, segments),
+  );
+  nativePlaybackQueue = playback.then(() => undefined, () => undefined);
+  return playback;
+}
+
+async function playNativeSession(stream, label, id, meta, subs, segments = []) {
   const torrentToken = stream?.torrentToken || null;
   let completed = false;
   const saved = store.get('progress', {})[id];
