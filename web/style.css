@@ -1552,3 +1552,48 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   text-decoration: none;
 }
 .anime-addons-link:hover { background: var(--chip-hover); }
+
+
+/* Preparação PWA: respeita as áreas seguras dos iPhones com notch/Dynamic Island. */
+html { min-height: 100%; }
+body { min-height: 100vh; min-height: 100dvh; }
+@supports (padding: env(safe-area-inset-bottom)) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .sidebar { padding-top: env(safe-area-inset-top); }
+  main { padding-bottom: calc(2.5rem + env(safe-area-inset-bottom)); }
+}
+.pwa-compat {
+  width: min(100%, 42rem);
+  margin: clamp(2rem, 9vh, 6rem) auto 3rem;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: linear-gradient(145deg, var(--bg-raised), var(--panel));
+  box-shadow: var(--shadow-2);
+}
+.pwa-compat-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 1.5rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.8rem;
+}
+.pwa-compat .eyebrow {
+  margin: 0 0 .6rem;
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.pwa-compat h1 { margin-bottom: 1rem; font-size: clamp(1.7rem, 6vw, 2.4rem); }
+.pwa-compat > p:not(.eyebrow) { color: var(--text-2); line-height: 1.65; }
+.pwa-compat-list { display: grid; gap: .8rem; margin: 1.5rem 0; }
+.pwa-compat-list > div { display: grid; gap: .25rem; padding: 1rem; border-radius: var(--radius); background: var(--surface-2); }
+.pwa-compat-list span { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+body.pwa-preview .sidebar,
+body.pwa-preview .topbar { display: none; }
+body.pwa-preview main { padding: max(1.25rem, env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom)); }
