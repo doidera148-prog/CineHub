@@ -3329,7 +3329,7 @@ function requestTelemetryConsent() {
     <div class="dialog-box">
       <h2 id="telemetry-consent-title">Ajude a melhorar o CineHub</h2>
       <p id="telemetry-consent-description">Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?</p>
-      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
+      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O servidor processa temporariamente o IP para limitar abusos, mas não o inclui nos relatórios; a chave de limite é armazenada como hash por até 2 minutos. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
       <div class="dialog-actions">
         <button id="telemetry-consent-no" class="chip" type="button">Não permitir</button>
         <button id="telemetry-consent-yes" class="danger" type="button">Permitir</button>
