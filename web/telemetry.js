@@ -50,7 +50,7 @@
   // Classificação determinística: somente valores de uma lista fixa saem do aparelho.
   // A mensagem original é usada localmente para classificar, nunca é transmitida.
   function classify(level, message) {
-    const hint = String(message ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const hint = String(message ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
     if (hint.startsWith('promessa rejeitada:')) {
       return { event: 'frontend.unhandled_rejection', subsystem: 'runtime', failure: 'unhandled_promise', severity };
