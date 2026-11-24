@@ -42,11 +42,18 @@
     return 'unknown';
   }
 
-  function eventFor(level) {
+  function eventFor(level, message) {
+    const hint = String(message ?? '').toLowerCase();
+    if (hint.startsWith('promessa rejeitada:')) return 'frontend.unhandled_rejection';
+    if (hint.includes('torrent') || hint.includes('reprodução')) {
+      return String(level).toUpperCase() === 'ERROR' ? 'playback.start_failure' : 'playback.error';
+    }
+    if (hint.includes('atualização') || hint.includes('atualizador')) return 'updater.error';
+    if (hint.includes('addon') || hint.includes('catálogo')) return 'catalog.error';
     return String(level).toUpperCase() === 'ERROR' ? 'frontend.error' : 'ui.anomaly';
   }
 
-  async function send(level) {
+  async function send(level, message) {
     if (!isEnabled() || !navigator.onLine || !['ERROR', 'WARN'].includes(String(level).toUpperCase())) return;
     const now = Date.now();
     sentAt = sentAt.filter((time) => now - time < 60_000);
@@ -55,7 +62,7 @@
 
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
-      event: eventFor(level),
+      event: eventFor(level, message),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
         : 'Anomalia técnica capturada pelo aplicativo.',
