@@ -34,7 +34,7 @@ Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente C
 
 ## Diagnóstico operacional
 
-Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão.
+Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão. Falhas IPC são separadas por grupo de comando (catálogo, addons, player, torrent, atualizador, armazenamento, diagnósticos, pesquisa ou outros). Falhas de decoder Android identificam hardware/software quando o sistema fornece essa informação; versões anteriores à API 29 e metadados ambíguos são classificados como desconhecidos, sem inferência pelo nome do codec.
 
 ## API
 
