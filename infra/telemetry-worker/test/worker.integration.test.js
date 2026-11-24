@@ -125,3 +125,161 @@ test("rejects oversized and invalid event payloads before upstream calls", async
     assert.equal(f.requests.length, 0);
   } finally { f.restore(); }
 });
+
+
+test("health endpoint is public and reports the telemetry service", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/health"), f.env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, service: "cinehub-telemetry" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("returns 404 for unsupported methods and paths", async () => {
+  const f = fixture();
+  try {
+    const wrongPath = await worker.fetch(new Request("https://worker.test/other", { method: "POST" }), f.env);
+    assert.equal(wrongPath.status, 404);
+    const wrongMethod = await worker.fetch(new Request("https://worker.test/v1/events", { method: "GET" }), f.env);
+    assert.equal(wrongMethod.status, 404);
+  } finally { f.restore(); }
+});
+
+test("rejects requests from disallowed origins before contacting GitHub", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { origin: "https://untrusted.example", "content-type": "application/json" },
+      body: JSON.stringify({ event: "frontend.error" }),
+    }), f.env);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "origin_not_allowed" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("fails closed when required Worker configuration is missing", async () => {
+  const f = fixture();
+  try {
+    const env = { ...f.env, GITHUB_APP_PRIVATE_KEY: "" };
+    const response = await f.send.call(null);
+    const direct = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { origin: "tauri://localhost", "content-type": "application/json" },
+      body: JSON.stringify({
+        event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+        version: "0.3.0", platform: "android",
+      }),
+    }), env);
+    assert.equal(direct.status, 503);
+    assert.deepEqual(await direct.json(), { error: "service_not_configured" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("rejects malformed JSON and non-object payloads", async () => {
+  const f = fixture();
+  try {
+    for (const body of ["{", "null", "[]", '"text"']) {
+      const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+        method: "POST",
+        headers: { origin: "tauri://localhost", "content-type": "application/json", "CF-Connecting-IP": "203.0.113.42" },
+        body,
+      }), f.env);
+      assert.equal(response.status, 400, body);
+    }
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("rejects unsupported platform, missing fields and oversized declared bodies", async () => {
+  const f = fixture();
+  try {
+    const base = {
+      event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.3.0", platform: "android",
+    };
+    const invalidPlatform = await f.send({ ...base, platform: "smart-fridge" });
+    assert.equal(invalidPlatform.status, 400);
+    const missingMessage = await f.send({ ...base, message: "" });
+    assert.equal(missingMessage.status, 400);
+    const oversized = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: {
+        origin: "tauri://localhost", "content-type": "application/json",
+        "content-length": "9000", "CF-Connecting-IP": "203.0.113.42",
+      },
+      body: "{}",
+    }), f.env);
+    assert.equal(oversized.status, 413);
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("sanitizes URLs, magnets, IP addresses, hashes and credential-like values before creating an Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      message: "URL https://private.example/path magnet:?xt=secret 203.0.113.42 abcdef0123456789abcdef0123456789 token=topsecret",
+    });
+    assert.equal(response.status, 201);
+    const issueRequest = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issueRequest.options.body).body;
+    assert.match(body, /\[url\]/);
+    assert.match(body, /\[magnet\]/);
+    assert.match(body, /\[ip\]/);
+    assert.match(body, /\[hash\]/);
+    assert.match(body, /token=\[redacted\]/);
+    for (const secret of ["private.example", "topsecret", "203.0.113.42", "abcdef0123456789"]) {
+      assert.equal(body.includes(secret), false, secret);
+    }
+  } finally { f.restore(); }
+});
+
+test("converts legacy numeric deduplication values without creating a duplicate Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send();
+    const dedupe = [...f.values.entries()].find(([key]) => key.startsWith("dedupe:"));
+    assert.ok(dedupe);
+    await f.env.TELEMETRY_KV.put(dedupe[0], "321");
+    f.requests.length = 0;
+    const repeated = await f.send();
+    assert.equal(repeated.status, 200);
+    assert.deepEqual(await repeated.json(), { ok: true, deduplicated: true, issue: 321, occurrences: 2 });
+    assert.equal(f.requests.some(x => x.url.endsWith("/issues")), false);
+    const stored = JSON.parse(await f.env.TELEMETRY_KV.get(dedupe[0]));
+    assert.equal(stored.issue, 321);
+    assert.equal(stored.count, 2);
+  } finally { f.restore(); }
+});
+
+test("maps GitHub token and issue API failures to a sanitized 502 response", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ message: "sensitive upstream detail" }), { status: 401 });
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal(await response.text().catch(() => ""), "");
+  } finally { f.restore(); }
+});
+
+test("accepts requests without an Origin header for native clients", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.42" },
+      body: JSON.stringify({
+        event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+        version: "0.3.0", platform: "android",
+      }),
+    }), f.env);
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  } finally { f.restore(); }
+});
