@@ -440,7 +440,7 @@ test("maps actual Tauri commands to fixed diagnostic groups without exposing com
     ["torrent_select_file", "falha IPC torrent"],
     ["plugin:android-updater|downloadAndInstall", "falha IPC updater"],
     ["save_export", "falha IPC storage"],
-    ["diagnostics_text", "falha IPC storage"],
+    ["diagnostics_text", "falha IPC diagnostics"],
     ["search", "falha IPC search"],
     ["unrecognized_command_with_private_argument", "falha IPC other"],
   ];
