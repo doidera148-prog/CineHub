@@ -84,3 +84,23 @@ test("classifies a rejection without transmitting its original message", async (
   assert.equal(payload.message, "Erro técnico capturado pelo aplicativo.");
   assert.equal(c.requests[0][1].body.includes("private"), false);
 });
+
+test("classifies generic playback errors separately from startup failures", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "reprodução falhou (código 4): fonte indisponível");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "playback.error");
+});
+
+test("classifies explicit native and torrent startup failures", async () => {
+  for (const message of [
+    "abrir torrent falhou: timeout",
+    "player nativo indisponível, usando o do navegador: decoder",
+    "falha ao iniciar reprodução: erro",
+  ]) {
+    const c = client({ consent: "true" });
+    await c.api.send("WARN", message);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, "playback.start_failure", message);
+  }
+});

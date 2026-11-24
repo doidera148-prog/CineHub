@@ -24,6 +24,11 @@
     catch { return false; }
   }
 
+  function hasDecision() {
+    try { return localStorage.getItem(CONSENT_KEY) !== null; }
+    catch { return false; }
+  }
+
   function setEnabled(enabled) {
     try {
       localStorage.setItem(CONSENT_KEY, enabled === true ? 'true' : 'false');
@@ -45,9 +50,15 @@
   function eventFor(level, message) {
     const hint = String(message ?? '').toLowerCase();
     if (hint.startsWith('promessa rejeitada:')) return 'frontend.unhandled_rejection';
-    if (hint.includes('torrent') || hint.includes('reprodução')) {
-      return String(level).toUpperCase() === 'ERROR' ? 'playback.start_failure' : 'playback.error';
-    }
+    // Só classifica como falha de início quando a mensagem identifica explicitamente
+    // uma operação de abertura. Erros genéricos do Video.js também ocorrem durante
+    // reprodução já iniciada e não devem ser rotulados como falha de inicialização.
+    if (
+      hint.startsWith('abrir torrent falhou:')
+      || hint.startsWith('player nativo indisponível')
+      || hint.startsWith('falha ao iniciar reprodução:')
+    ) return 'playback.start_failure';
+    if (hint.includes('torrent') || hint.includes('reprodução')) return 'playback.error';
     if (hint.includes('atualização') || hint.includes('atualizador')) return 'updater.error';
     if (hint.includes('addon') || hint.includes('catálogo')) return 'catalog.error';
     return String(level).toUpperCase() === 'ERROR' ? 'frontend.error' : 'ui.anomaly';
@@ -90,5 +101,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, setEnabled, send });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send });
 })();
