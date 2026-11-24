@@ -106,7 +106,7 @@
         if (!retryable || attempt === 2) return;
         const retryAfter = Number(response.headers?.get?.('retry-after'));
         const delay = Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(3000, retryAfter * 1000)
+          ? Math.min(60_000, retryAfter * 1000)
           : [250, 750][attempt];
         await new Promise((resolve) => setTimeout(resolve, delay));
       } catch {
