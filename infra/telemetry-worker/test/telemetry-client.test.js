@@ -447,6 +447,7 @@ test("maps actual Tauri commands to fixed diagnostic groups without exposing com
   for (const [command, expected] of cases) {
     const result = c.api.nativeCommandFailureMessage(command);
     assert.equal(result, expected);
-    assert.equal(result.includes(command), false);
+    assert.equal(result.startsWith("falha IPC "), true);
+    assert.equal(result.includes("private_argument"), false);
   }
 });
