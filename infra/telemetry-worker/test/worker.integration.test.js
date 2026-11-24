@@ -483,3 +483,33 @@ test("keeps backward compatibility with older clients that omit diagnostic taxon
     assert.match(body, /\*\*Tipo de falha:\*\* uncategorized/);
   } finally { f.restore(); }
 });
+
+
+test("accepts and stores allowlisted native command and decoder failure categories", async () => {
+  const f = fixture();
+  try {
+    for (const failure of [
+      "ipc_catalog",
+      "ipc_playback",
+      "ipc_torrent",
+      "decoder_hardware_failure",
+      "decoder_software_failure",
+      "decoder_unknown_failure",
+    ]) {
+      const response = await f.send({
+        event: failure.startsWith("decoder_") ? "playback.error" : "frontend.error",
+        subsystem: failure.startsWith("decoder_") ? "playback" : "native_bridge",
+        failure,
+        severity: "error",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, failure);
+    }
+    const issueBodies = f.requests
+      .filter(x => x.url.endsWith("/issues"))
+      .map(x => JSON.parse(x.options.body).body);
+    for (const failure of ["ipc_catalog", "ipc_playback", "ipc_torrent", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure"]) {
+      assert.ok(issueBodies.some(body => body.includes(`**Tipo de falha:** ${failure}`)), failure);
+    }
+  } finally { f.restore(); }
+});
