@@ -109,6 +109,19 @@
     return { event: severity === 'error' ? 'frontend.error' : 'ui.anomaly', subsystem: 'ui', failure: 'uncategorized', severity };
   }
 
+  function nativeCommandFailureMessage(command) {
+    const name = String(command ?? "");
+    if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "falha IPC catalog";
+    if (/addon/.test(name)) return "falha IPC addons";
+    if (/player|media_proxy/.test(name)) return "falha IPC playback";
+    if (/torrent/.test(name)) return "falha IPC torrent";
+    if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "falha IPC updater";
+    if (/export|diagnostics_text|save_diagnostics/.test(name)) return "falha IPC storage";
+    if (/diagnostics/.test(name)) return "falha IPC diagnostics";
+    if (/search|home/.test(name)) return "falha IPC search";
+    return "falha IPC other";
+  }
+
   async function send(level, message) {
     if (!isEnabled() || !navigator.onLine || !['ERROR', 'WARN'].includes(String(level).toUpperCase())) return;
     const now = Date.now();
@@ -161,5 +174,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, nativeCommandFailureMessage });
 })();
