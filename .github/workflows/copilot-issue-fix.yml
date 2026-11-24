@@ -17,8 +17,11 @@ concurrency:
 jobs:
   assign-copilot:
     name: Encaminhar relatório para o Copilot
+    # Aceita issues humanas e as criadas pela GitHub App oficial de telemetria.
+    # Outros bots continuam bloqueados para evitar loops/acionamentos indevidos.
     if: >-
-      github.event.issue.user.type != 'Bot' &&
+      (github.event.issue.user.type != 'Bot' ||
+       github.event.issue.user.login == 'cinehub-telemetry[bot]') &&
       contains(github.event.issue.body, '<!-- cinehub-auto-fix -->')
     runs-on: ubuntu-latest
     steps:
