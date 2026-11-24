@@ -542,8 +542,23 @@ jobs:
             out="signed/$(basename "${apk/-unsigned/}")"
             "$BT/zipalign" -f -p 4 "$apk" aligned.apk
             "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --ks-key-alias "$ALIAS" \
-              --key-pass "pass:$KPASS" --out "$out" aligned.apk
-            "$BT/apksigner" verify --verbose "$out"
+              --key-pass "pass:$KPASS" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --out "$out" aligned.apk
+            verification=$("$BT/apksigner" verify --verbose "$out" 2>&1)
+            printf '%s\n' "$verification"
+            if ! grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v1."
+              exit 1
+            fi
+            if ! grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v2."
+              exit 1
+            fi
+            if ! grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v3."
+              exit 1
+            fi
           done
           ls -la signed
       - name: Verificar APK Google TV ARM64
