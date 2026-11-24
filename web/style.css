@@ -210,9 +210,27 @@ main {
   padding: calc(var(--nav-h) + 0.75rem) var(--gutter) 2.5rem;
 }
 
-/* Na página de pesquisa, o campo interno é o único visível; evita duas buscas simultâneas.
- * Filmes, Séries e Animes usam a mesma barra superior para iniciar uma busca global. */
-body.search-active .topbar { display: none; }
+/* Na página de pesquisa e nos catálogos, a busca global do topo fica oculta.
+ * Cada catálogo mantém somente sua busca contextual; a pesquisa global segue no menu. */
+body.search-active .topbar,
+body.catalog-active .topbar { display: none; }
+
+/* Pesquisa contextual restrita ao catálogo da aba atual. */
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(100%, 42rem);
+  margin: 0.9rem 0 1.2rem;
+}
+.catalog-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.catalog-search button {
+  min-height: 2.6rem;
+  white-space: nowrap;
+}
 
 /* Busca: campo compacto à direita que abre ao receber foco. */
 .topbar {

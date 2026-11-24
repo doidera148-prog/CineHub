@@ -42,6 +42,9 @@ function logEvent(level, message) {
   } catch {
     /* sem backend (ex.: pré-visualização): nada a registrar */
   }
+  // O envio remoto só ocorre após consentimento explícito nas configurações.
+  // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
+  window.CineHubTelemetry?.send(level, message);
 }
 window.addEventListener('error', (e) => logEvent('ERROR', `erro de script: ${e.message || 'desconhecido'}`));
 window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', `promessa rejeitada: ${describeError(e.reason)}`));
@@ -506,7 +509,69 @@ function animeContinueWatchingRow() {
 async function catalogPage(kind, title, alive) {
   const isAnime = kind === 'anime';
   const animeSeen = isAnime ? new Set() : null;
-  setView(`<h1>${title}</h1>${isAnime ? '<div id="anime-personal-rows"></div>' : ''}<div id="rows">${skeleton()}${skeleton()}</div>`);
+  setView(`<h1>${title}</h1>
+    <form id="catalog-search-form" class="catalog-search" role="search">
+      <input id="catalog-search-input" type="search" maxlength="200" placeholder="Pesquisar ${isAnime ? 'animes' : kind === 'movie' ? 'filmes' : 'séries'} neste catálogo…" autocomplete="off" aria-label="Pesquisar ${isAnime ? 'animes' : kind === 'movie' ? 'filmes' : 'séries'}" aria-controls="catalog-search-results">
+      <button type="submit">Pesquisar</button>
+    </form>
+    <p id="catalog-search-status" class="muted small" role="status" aria-live="polite"></p>
+    <div id="catalog-search-results" hidden></div>
+    ${isAnime ? '<div id="anime-personal-rows"></div>' : ''}<div id="rows">${skeleton()}${skeleton()}</div>`);
+
+  const catalogSearchForm = $('#catalog-search-form');
+  const catalogSearchInput = $('#catalog-search-input');
+  const catalogSearchResults = $('#catalog-search-results');
+  const catalogSearchStatus = $('#catalog-search-status');
+  let catalogSearchSeq = 0;
+  const runCatalogSearch = async (raw) => {
+    const q = normalizeSearchQuery(raw);
+    const seq = ++catalogSearchSeq;
+    if (!q) {
+      catalogSearchResults.hidden = true;
+      catalogSearchResults.innerHTML = '';
+      catalogSearchStatus.textContent = '';
+      $('#rows').hidden = false;
+      $('#anime-personal-rows')?.removeAttribute('hidden');
+      return;
+    }
+    catalogSearchResults.hidden = false;
+    catalogSearchResults.innerHTML = skeleton(4);
+    $('#rows').hidden = true;
+    $('#anime-personal-rows')?.setAttribute('hidden', '');
+    catalogSearchStatus.textContent = 'Pesquisando neste catálogo…';
+    try {
+      // O backend restringe a consulta aos catálogos do tipo solicitado.
+      const result = await call('search', { q, kind });
+      if (!alive() || seq !== catalogSearchSeq) return;
+      const rows = Array.isArray(result?.rows) ? result.rows.map((row) => isAnime
+        ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })) }
+        : row) : [];
+      renderRows(rows, `Nenhum resultado encontrado em ${title.toLocaleLowerCase()}.`, {
+        pageable: false,
+        targetId: 'catalog-search-results',
+        contentKind: isAnime ? 'anime' : '',
+      });
+      const total = rows.reduce((count, row) => count + (Array.isArray(row.metas) ? row.metas.length : 0), 0);
+      catalogSearchStatus.textContent = total ? `${total} resultado${total === 1 ? '' : 's'} neste catálogo` : 'Nenhum resultado neste catálogo';
+    } catch (error) {
+      if (!alive() || seq !== catalogSearchSeq) return;
+      catalogSearchResults.innerHTML = `<p class="muted">Erro: ${esc(error.message || error)}</p>`;
+      catalogSearchStatus.textContent = 'Erro na pesquisa deste catálogo';
+    }
+  };
+  catalogSearchInput.addEventListener('compositionstart', () => composingSearchInputs.add(catalogSearchInput));
+  catalogSearchInput.addEventListener('compositionend', () => composingSearchInputs.delete(catalogSearchInput));
+  catalogSearchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && catalogSearchInput.value) {
+      event.preventDefault();
+      catalogSearchInput.value = '';
+      flushSearch(catalogSearchInput, runCatalogSearch);
+    }
+  });
+  catalogSearchForm.onsubmit = (event) => {
+    event.preventDefault();
+    flushSearch(catalogSearchInput, runCatalogSearch);
+  };
 
   // O progresso e os favoritos de anime continuam locais e aparecem antes dos catálogos remotos.
   if (isAnime) {
@@ -2828,6 +2893,11 @@ async function settingsPage() {
       <section class="settings-section">
         <h2>Dados e privacidade</h2>
         <p class="muted small">Biblioteca, progresso e preferências ficam armazenados localmente neste aparelho.</p>
+        <label class="setting-toggle" for="telemetry-consent">
+          <span><strong>Compartilhar diagnósticos técnicos</strong><small>Opcional e desligado por padrão. Envia apenas categorias de erros, versão do app quando disponível e plataforma. Não envia títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis.</small></span>
+          <input id="telemetry-consent" type="checkbox"${window.CineHubTelemetry?.isEnabled() ? ' checked' : ''}>
+        </label>
+        <p id="telemetry-consent-status" class="muted small" role="status" aria-live="polite">Você pode alterar esta escolha a qualquer momento.</p>
         <div class="dataactions">
           <button id="open-library" class="chip" type="button">Abrir biblioteca</button>
           <button id="export-diag" class="chip" type="button">Exportar diagnóstico</button>
@@ -2839,6 +2909,15 @@ async function settingsPage() {
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
   $('#open-library').onclick = () => { location.hash = '#/library'; };
   $('#export-diag').onclick = exportDiagnostics;
+  const telemetryConsent = $('#telemetry-consent');
+  const telemetryStatus = $('#telemetry-consent-status');
+  telemetryConsent.onchange = () => {
+    const enabled = window.CineHubTelemetry?.setEnabled(telemetryConsent.checked) === true;
+    telemetryConsent.checked = enabled;
+    telemetryStatus.textContent = enabled
+      ? 'Compartilhamento ativado. Somente eventos técnicos futuros serão enviados.'
+      : 'Compartilhamento desativado. Nenhum novo evento será enviado.';
+  };
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
     const checkButton = $('#android-update-check');
@@ -3153,6 +3232,7 @@ async function route() {
   const [section, kind, id, contentKind] = path.split('/');
   const active = section === 'detail' ? '' : section || 'home';
   document.body.classList.toggle('search-active', active === 'search');
+  document.body.classList.toggle('catalog-active', ['movies', 'series', 'animes'].includes(active));
   document.body.classList.toggle('animes-active', active === 'animes');
   if (player.classList.contains('hidden') && section !== 'detail') {
     document.title = PAGE_TITLES[active] ? `${PAGE_TITLES[active]} · CineHub` : 'CineHub';
@@ -3181,8 +3261,9 @@ document.addEventListener('keydown', (e) => {
   const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
   if (typing || !player.classList.contains('hidden') || confirmDialog.open) return;
   e.preventDefault();
+  const section = sectionOf();
   if (document.body.classList.contains('tv-mode')) {
-    if (sectionOf() === 'search') {
+    if (section === 'search') {
       const searchInput = $('#sq');
       searchInput?.focus();
       searchInput?.select();
@@ -3190,6 +3271,12 @@ document.addEventListener('keydown', (e) => {
       focusSearchAfterNavigation = true;
       location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
     }
+    return;
+  }
+  const catalogInput = ['movies', 'series', 'animes'].includes(section) ? $('#catalog-search-input') : null;
+  if (catalogInput) {
+    catalogInput.focus();
+    catalogInput.select();
     return;
   }
   const target = topQ;

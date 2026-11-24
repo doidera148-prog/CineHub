@@ -21,7 +21,7 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 5. Publique com Wrangler: npx wrangler deploy.
 6. Verifique https://SEU-WORKER.workers.dev/health.
 
-Não coloque os valores dos secrets em commits, Issues ou mensagens. A URL real do Worker deve ser definida no cliente apenas depois de publicar e testar este serviço.
+Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente CineHub usa o endpoint publicado `https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events`. Mantenha `ALLOWED_ORIGINS` alinhado às origens Tauri usadas nos builds.
 
 ## Diagnóstico operacional
 

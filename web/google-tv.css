@@ -653,3 +653,31 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
   outline: 3px solid #fff;
   outline-offset: 4px;
 }
+
+
+/* The catalog-local search stays reachable but does not steal the first TV focus. */
+.tv-mode .catalog-search {
+  width: min(100%, 980px);
+  gap: 12px;
+  margin: 16px 0 10px;
+}
+.tv-mode .catalog-search input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  background: var(--tv-surface);
+  color: var(--tv-on-surface);
+  font-size: 18px;
+}
+.tv-mode .catalog-search button {
+  min-width: 132px;
+  min-height: 56px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}

@@ -4,7 +4,7 @@
 
 O repositório agora contém um serviço intermediário em `infra/telemetry-worker/`. Ele recebe somente eventos técnicos permitidos, remove dados sensíveis, limita envios e cria Issues usando uma GitHub App instalada apenas no CineHub.
 
-**A coleta automática nos aplicativos ainda não está ativada.** O Worker precisa ser publicado na conta Cloudflare do mantenedor e o endpoint precisa ser configurado no cliente junto de uma opção explícita de consentimento. Não há endpoint fictício nem credencial GitHub embutida no APK/desktop.
+**O envio no cliente agora está implementado, mas permanece desligado por padrão.** Em Configurações → Dados e privacidade, o usuário pode ativar ou revogar o compartilhamento. Sem consentimento, nenhum evento é enviado. O cliente transmite somente uma categoria técnica fixa, versão (quando disponível pelo Tauri) e plataforma; não transmite a mensagem original do log, títulos assistidos, histórico, addons, URLs, magnets, IPs, arquivos ou credenciais. O envio é limitado localmente a cinco eventos por minuto, não tenta novamente quando falha e nunca bloqueia o aplicativo.
 
 ## Publicar o serviço de telemetria
 
@@ -18,7 +18,7 @@ Consulte [infra/telemetry-worker/README.md](../infra/telemetry-worker/README.md)
 
 A chave privada da App deve existir somente nos secrets do Cloudflare. Nunca a envie no chat, em Issues ou em commits.
 
-O Worker aceita apenas nomes de eventos e plataformas definidos em seu código. Não aceita logs brutos nem anexos; remove URLs, magnets, IPs, hashes e valores de credenciais; limita o corpo a 8 KiB e aplica limite básico por IP. Eventos idênticos são agrupados por fingerprint por 30 dias. O endpoint é público e, portanto, a limitação de taxa não substitui monitoramento de abuso.
+O Worker aceita apenas nomes de eventos e plataformas definidos em seu código. Não aceita logs brutos nem anexos; remove URLs, magnets, IPs, hashes e valores de credenciais; limita o corpo a 8 KiB e aplica limite básico por IP. Eventos idênticos são agrupados por fingerprint por 30 dias. O endpoint é público e, portanto, a limitação de taxa não substitui monitoramento de abuso. O Worker usa o IP de origem somente como chave temporária de limitação de taxa no KV, com expiração de 120 segundos; ele não é incluído na Issue.
 
 ## Relatos manuais
 
@@ -33,13 +33,15 @@ Não envie senhas, tokens, URLs privadas de addons, IPs ou dados pessoais.
 
 ## Correção automática com GitHub Copilot
 
-O workflow `.github/workflows/copilot-issue-fix.yml` identifica Issues com o marcador específico do formulário de bug ou do Worker e tenta atribuí-las ao Copilot coding agent. Para isso, configure o secret `COPILOT_ASSIGNMENT_TOKEN` conforme a disponibilidade do Copilot coding agent na sua conta.
+O workflow `.github/workflows/copilot-issue-fix.yml` identifica Issues com o marcador específico do formulário de bug ou do Worker e tenta atribuí-las ao Copilot coding agent.
+
+A API de atribuição exige um token **user-to-server**. Para um fine-grained PAT, a documentação do GitHub exige Metadata: read e Actions, Contents, Issues e Pull requests: read/write; para um classic PAT, exige o escopo `repo`. Também é necessário que o Copilot coding agent esteja disponível no plano e habilitado para o repositório. Um `HTTP 403` não identifica sozinho a causa: pode ser autorização/escopo, agente indisponível ou uma restrição de uso/conta. Se o limite de uso do Copilot tiver sido atingido, aguarde a renovação da cota ou ajuste o plano; não há correção segura por rotação automática do token. Nunca coloque o valor do token em logs ou Issues.
 
 O agente deve investigar, testar e propor uma Pull Request. Nenhuma automação recebe permissão para mesclar PRs ou publicar releases. A PR continua sujeita aos checks e à revisão normal.
 
 ## Privacidade
 
-- O envio automático no cliente permanecerá desligado até existir endpoint publicado e consentimento explícito nas configurações.
+- O envio no cliente fica desligado por padrão e só começa após ativação explícita em Configurações → Dados e privacidade. A escolha pode ser revogada a qualquer momento.
 - Não coletar títulos assistidos, histórico, URLs de addons, magnets, IPs, tokens, senhas ou identificadores pessoais.
 - Não enviar arquivos de diagnóstico completos automaticamente.
 - O usuário deve poder desativar a telemetria; falha no envio nunca pode bloquear o uso do CineHub.

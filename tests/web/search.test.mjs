@@ -289,19 +289,53 @@ try {
   await submit('#sq');
   await waitForQuery('nihongo', null);
 
-  // Barra superior navega para a pesquisa e mantém a mesma normalização.
+  // Cada aba de catálogo pesquisa somente o tipo de conteúdo daquela aba.
   await page.goto(`${base}/#/movies`);
-  const beforeTopSearch = (await calls()).length;
-  await page.locator('#q').fill('  topo  ');
-  await page.waitForTimeout(1200);
-  assert.equal((await calls()).length, beforeTopSearch, 'campo superior não deve pesquisar durante digitação');
-  await submit('#q', '#top-search-submit');
-  await waitForQuery('topo', null);
-  await page.waitForFunction(() => location.hash.startsWith('#/search?q=topo'));
-  await page.waitForFunction(() => document.querySelector('#search-status')?.textContent === '1 resultado');
-  assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
+  await page.locator('#catalog-search-input').fill('filme-local');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('filme-local', 'movie');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
+  assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado filme-local/);
+  assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
+
+  await page.goto(`${base}/#/series`);
+  await page.locator('#catalog-search-input').fill('serie-local');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('serie-local', 'series');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
+  assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado serie-local/);
+
+  await page.goto(`${base}/#/animes`);
+  await page.locator('#catalog-search-input').fill('anime-catalog');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('anime-catalog', 'anime');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-results')?.textContent.includes('Anime encontrado via catálogo'));
+  assert.match(await page.locator('#catalog-search-results a.card').first().getAttribute('href'), /\/detail\/series\/search-anime-catalog\/anime$/,
+    'a busca local de animes deve manter o contexto anime mesmo quando o tipo técnico é series');
+  assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
+
+  // A busca global não aparece nas abas de catálogo; cada uma mantém apenas a busca contextual.
+  for (const route of ['movies', 'series', 'animes']) {
+    await page.goto(`${base}/#/${route}`);
+    await page.waitForSelector('#catalog-search-input');
+    assert.equal(await page.locator('#top-search-form').isVisible(), false,
+      `a barra global deve ficar oculta na aba ${route}`);
+    assert.equal(await page.locator('#catalog-search-form').isVisible(), true,
+      `a busca contextual deve continuar visível na aba ${route}`);
+  }
+
+  // A pesquisa global continua acessível fora dos catálogos.
+  await page.goto(`${base}/#/`);
+  assert.equal(await page.locator('#top-search-form').isVisible(), true,
+    'a barra global deve continuar disponível na página inicial');
 
   // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
+  // A busca contextual de anime acima já visitou essa rota; reinicia os marcadores da fixture
+  // para que este teste volte a validar o estado intermediário de carregamento.
+  await page.evaluate(() => {
+    window.__animeHomeStarted = false;
+    window.__animeHomeFinished = false;
+  });
   await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#anime-personal-rows');
@@ -309,8 +343,8 @@ try {
   assert.equal(await page.locator('h1').innerText(), 'Animes');
   assert.equal(await page.locator('#anime-search-form').count(), 0,
     'a aba Animes não deve criar um formulário de busca separado');
-  assert.equal(await page.locator('#top-search-form').isVisible(), true,
-    'a aba Animes deve exibir a mesma barra superior de pesquisa de Filmes e Séries');
+  assert.equal(await page.locator('#top-search-form').isVisible(), false,
+    'a aba Animes deve ocultar a barra global e manter somente a busca contextual');
   assert.equal(await page.locator('#anime-personal-rows').isVisible(), true,
     'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
   assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
@@ -334,11 +368,17 @@ try {
     'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
+  await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Nenhum catálogo de anime'));
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
 
-  // A barra superior deve pesquisar animes diretamente da aba Animes usando o fluxo global.
-  await page.locator('#q').fill('  anime-catalog  ');
-  await submit('#q', '#top-search-submit');
+  // A pesquisa global continua disponível na rota Pesquisar, fora das abas de catálogo.
+  await page.goto(`${base}/#/search`);
+  assert.equal(await page.locator('#top-search-form').isVisible(), false,
+    'a barra superior deve continuar oculta na tela dedicada de pesquisa');
+  assert.equal(await page.locator('#sf').isVisible(), true,
+    'o formulário de pesquisa global deve continuar disponível na tela Pesquisar');
+  await page.locator('#sq').fill('  anime-catalog  ');
+  await submit('#sq', '#sf button[type="submit"]');
   await waitForQuery('anime-catalog', null);
   await page.waitForFunction(() => location.hash.startsWith('#/search?q=anime-catalog'));
   await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Anime encontrado via catálogo'));
@@ -411,7 +451,7 @@ try {
 
 
   // Layout desktop: cabeçalho em duas faixas sem sobrepor marca, navegação e pesquisa.
-  await page.goto(`${base}/#/movies`);
+  await page.goto(`${base}/#/`);
   for (const width of [768, 900, 1024, 1100, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     const layout = await page.evaluate(() => {
