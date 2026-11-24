@@ -372,10 +372,12 @@ try {
 
   // A pesquisa global continua disponível na rota Pesquisar, fora das abas de catálogo.
   await page.goto(`${base}/#/search`);
-  assert.equal(await page.locator('#top-search-form').isVisible(), true,
-    'a barra global deve continuar disponível na aba Pesquisar');
-  await page.locator('#q').fill('  anime-catalog  ');
-  await submit('#q', '#top-search-submit');
+  assert.equal(await page.locator('#top-search-form').isVisible(), false,
+    'a barra superior deve continuar oculta na tela dedicada de pesquisa');
+  assert.equal(await page.locator('#sf').isVisible(), true,
+    'o formulário de pesquisa global deve continuar disponível na tela Pesquisar');
+  await page.locator('#sq').fill('  anime-catalog  ');
+  await submit('#sq', '#sf button[type="submit"]');
   await waitForQuery('anime-catalog', null);
   await page.waitForFunction(() => location.hash.startsWith('#/search?q=anime-catalog'));
   await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Anime encontrado via catálogo'));
