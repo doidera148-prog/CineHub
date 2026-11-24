@@ -302,9 +302,13 @@ async function checkWindowsNativePlayerSerialization() {
   await page.waitForFunction(() => window.__calls.filter((call) => call.cmd === 'player_play').length === 2);
   await page.waitForFunction(() => typeof window.__eventListeners['player-state'] === 'function');
   try {
-    await page.waitForFunction(() => document.querySelector('#player-title')?.textContent === 'Segundo título');
+    await page.waitForFunction(() => {
+      const player = document.querySelector('#player');
+      return document.querySelector('#player-title')?.textContent === 'Segundo título'
+        && player && !player.classList.contains('hidden') && history.state?.player === true;
+    });
   } catch {
-    failures.push('[windows-player-session] a limpeza da sessão antiga sobrescreveu o título da sessão nova');
+    failures.push('[windows-player-session] a limpeza da sessão antiga alterou o título, ocultou o player ou removeu seu estado de histórico');
   }
   await page.evaluate(() => window.__finishNativePlayer?.({ positionMs: 7000, durationMs: 10000 }));
   await page.locator('#player').waitFor({ state: 'hidden' });
