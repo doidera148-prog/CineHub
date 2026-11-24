@@ -3317,6 +3317,46 @@ $('#top-search-form').onsubmit = (event) => {
   flushSearch(topQ, (value) => setSearch(value));
 };
 
+// Solicita consentimento uma única vez, logo na primeira abertura do app.
+function requestTelemetryConsent() {
+  const telemetry = window.CineHubTelemetry;
+  if (!telemetry || telemetry.hasDecision()) return;
+
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby', 'telemetry-consent-title');
+  dialog.setAttribute('aria-describedby', 'telemetry-consent-description');
+  dialog.innerHTML = `
+    <div class="dialog-box">
+      <h2 id="telemetry-consent-title">Ajude a melhorar o CineHub</h2>
+      <p id="telemetry-consent-description">Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?</p>
+      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
+      <div class="dialog-actions">
+        <button id="telemetry-consent-no" class="chip" type="button">Não permitir</button>
+        <button id="telemetry-consent-yes" class="danger" type="button">Permitir</button>
+      </div>
+    </div>`;
+  document.body.append(dialog);
+
+  const saveChoice = (enabled) => {
+    if (!telemetry.setEnabled(enabled)) {
+      toast('Não foi possível salvar sua escolha neste aparelho. O envio de diagnósticos permanecerá desativado.');
+      telemetry.setEnabled(false);
+    }
+    dialog.close();
+    dialog.remove();
+  };
+  dialog.querySelector('#telemetry-consent-no').addEventListener('click', () => saveChoice(false));
+  dialog.querySelector('#telemetry-consent-yes').addEventListener('click', () => saveChoice(true));
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    saveChoice(false);
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+requestTelemetryConsent();
+
 logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
 route();
