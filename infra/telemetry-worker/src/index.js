@@ -1,0 +1,177 @@
+const MAX_BODY_BYTES = 8 * 1024;
+const MAX_MESSAGE_CHARS = 240;
+const ALLOWED_EVENTS = new Set([
+  "frontend.error",
+  "frontend.unhandled_rejection",
+  "playback.error",
+  "playback.start_failure",
+  "updater.error",
+  "catalog.error",
+  "ui.anomaly",
+  "performance.slow_operation",
+]);
+const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
+
+function json(data, status = 200, origin = "") {
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin" };
+  if (origin) headers["access-control-allow-origin"] = origin;
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+export function cleanText(value, max = MAX_MESSAGE_CHARS) {
+  return String(value ?? "")
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/magnet:\S+/gi, "[magnet]")
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[ip]")
+    .replace(/\b[\da-f]{32,40}\b/gi, "[hash]")
+    .replace(/(token|secret|password|apikey|api_key|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, max);
+}
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function githubInstallationToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const payload = base64url(new TextEncoder().encode(JSON.stringify({
+    iat: now - 30, exp: now + 8 * 60, iss: env.GITHUB_APP_ID,
+  })));
+  const unsigned = header + "." + payload;
+  const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, "\n");
+  const body = pem.replace(/-----BEGIN (?:RSA )?PRIVATE KEY-----|-----END (?:RSA )?PRIVATE KEY-----|\s/g, "");
+  let der = Uint8Array.from(atob(body), c => c.charCodeAt(0));
+  if (pem.includes("BEGIN RSA PRIVATE KEY")) {
+    const derLength = (length) => {
+      if (length < 128) return Uint8Array.of(length);
+      const bytes = [];
+      for (let n = length; n > 0; n = Math.floor(n / 256)) bytes.unshift(n & 255);
+      return Uint8Array.of(0x80 | bytes.length, ...bytes);
+    };
+    const algorithm = Uint8Array.from([0x30,0x0d,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01,0x05,0x00]);
+    const version = Uint8Array.from([0x02,0x01,0x00]);
+    const octetHeader = Uint8Array.from([0x04, ...derLength(der.length)]);
+    const inner = new Uint8Array(version.length + algorithm.length + octetHeader.length + der.length);
+    inner.set(version, 0);
+    inner.set(algorithm, version.length);
+    inner.set(octetHeader, version.length + algorithm.length);
+    inner.set(der, version.length + algorithm.length + octetHeader.length);
+    der = new Uint8Array([0x30, ...derLength(inner.length), ...inner]);
+  }
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const jwt = unsigned + "." + base64url(new Uint8Array(signature));
+  const response = await fetch(`https://api.github.com/app/installations/${env.GITHUB_INSTALLATION_ID}/access_tokens`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${jwt}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "CineHub-Telemetry" },
+  });
+  if (!response.ok) throw new Error(`GitHub installation token: HTTP ${response.status}`);
+  return (await response.json()).token;
+}
+
+async function createIssue(env, token, event, fingerprint) {
+  const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
+  const body = [
+    "<!-- cinehub-telemetry -->",
+    "<!-- cinehub-auto-fix -->",
+    `<!-- cinehub-fingerprint:${fingerprint} -->`,
+    "## Relatório automático do CineHub",
+    "",
+    "> Relatório técnico sanitizado. Não contém logs brutos, títulos assistidos, URLs de addons ou identificadores pessoais.",
+    "",
+    `- **Evento:** ${event.event}`,
+    `- **Versão:** ${event.version}`,
+    `- **Plataforma:** ${event.platform}`,
+    `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
+    "",
+    "### Mensagem",
+    event.message,
+    "",
+    "### Observação",
+    "Issue criada automaticamente. Investigue a causa raiz, acrescente testes e proponha a correção em uma PR. Não faça merge nem publique releases.",
+  ].join("\n");
+  const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "x-github-api-version": "2022-11-28", "user-agent": "CineHub-Telemetry" },
+    body: JSON.stringify({ title, body }),
+  });
+  if (!response.ok) throw new Error(`GitHub issue: HTTP ${response.status}`);
+  return response.json();
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("origin") || "";
+    const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+    const originAllowed = !origin || allowedOrigins.includes(origin);
+    const responseOrigin = origin && originAllowed ? origin : "";
+    const reply = (data, status = 200) => json(data, status, responseOrigin);
+    if (request.method === "GET" && url.pathname === "/health") return reply({ ok: true, service: "cinehub-telemetry" });
+    if (request.method === "OPTIONS" && url.pathname === "/v1/events") {
+      if (!originAllowed) return new Response(null, { status: 403, headers: { "vary": "Origin" } });
+      return new Response(null, { status: 204, headers: {
+        ...(responseOrigin ? { "access-control-allow-origin": responseOrigin } : {}),
+        "access-control-allow-methods": "POST, OPTIONS",
+        "access-control-allow-headers": "content-type",
+        "access-control-max-age": "86400",
+        "vary": "Origin"
+      } });
+    }
+    if (request.method !== "POST" || url.pathname !== "/v1/events") return reply({ error: "not_found" }, 404);
+    if (!env.TELEMETRY_KV || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
+      return reply({ error: "service_not_configured" }, 503);
+    }
+    if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const minute = Math.floor(Date.now() / 60000);
+    const rateKey = `rate:${ip}:${minute}`;
+    const count = Number(await env.TELEMETRY_KV.get(rateKey) || 0);
+    if (count >= 10) return reply({ error: "rate_limited" }, 429);
+    await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
+
+    let raw;
+    try { raw = await request.text(); } catch { return reply({ error: "invalid_body" }, 400); }
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_json" }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.message !== "string" || typeof input.version !== "string") return reply({ error: "invalid_payload" }, 400);
+    if (!ALLOWED_EVENTS.has(input.event) || !ALLOWED_PLATFORMS.has(input.platform)) return reply({ error: "invalid_event" }, 400);
+    const event = {
+      event: input.event,
+      message: cleanText(input.message),
+      version: cleanText(input.version, 32),
+      platform: input.platform,
+    };
+    if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
+
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform].join("|"));
+    const digest = await crypto.subtle.digest("SHA-256", material);
+    const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
+    const dedupeKey = `dedupe:${fingerprint}`;
+    const existing = await env.TELEMETRY_KV.get(dedupeKey);
+    if (existing) return reply({ ok: true, deduplicated: true, issue: existing });
+
+    let upstreamStage = "installation_token";
+    try {
+      const token = await githubInstallationToken(env);
+      upstreamStage = "create_issue";
+      const issue = await createIssue(env, token, event, fingerprint);
+      await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
+      return reply({ ok: true, deduplicated: false, issue: issue.number }, 201);
+    } catch (error) {
+      // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
+      console.error("telemetry_upstream_failed", {
+        stage: upstreamStage,
+        reason: String(error?.message || "unknown").slice(0, 120),
+      });
+      return reply({ error: "upstream_failed" }, 502);
+    }
+  },
+};

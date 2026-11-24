@@ -1,0 +1,84 @@
+name: Relatar erro do CineHub
+description: Envie um problema técnico para análise e tentativa de correção automática.
+title: "[Bug] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o CineHub.
+
+        **Privacidade:** não informe senhas, tokens, URLs privadas de addons, IPs ou dados pessoais. Se anexar um diagnóstico, exporte-o pelo próprio aplicativo e revise o conteúdo antes de enviar.
+        <!-- cinehub-auto-fix -->
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão do CineHub
+      description: Informe a versão exibida em Configurações/Sobre.
+      placeholder: "0.2.6"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      options:
+        - Android
+        - Android TV / Google TV
+        - Windows
+        - Linux
+        - macOS
+        - Outra
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Frequência
+      options:
+        - Sempre
+        - Frequentemente
+        - Às vezes
+        - Aconteceu uma vez
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o erro ou comportamento inesperado. Não inclua dados pessoais.
+      placeholder: Ao abrir a tela...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir?
+      description: Liste os passos necessários para reproduzir o problema.
+      placeholder: |
+        1. Abrir...
+        2. Selecionar...
+        3. O erro aparece...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que deveria acontecer?
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnóstico (opcional)
+      description: Exporte o relatório de diagnóstico pelo aplicativo, revise-o e anexe o arquivo .txt ao issue. Não cole URLs privadas, tokens ou dados pessoais aqui.
+      placeholder: "Relatório anexado (sim/não) e observações relevantes."
+    validations:
+      required: false
