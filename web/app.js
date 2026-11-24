@@ -2216,7 +2216,23 @@ $('#native-volume').addEventListener('change', (event) => {
   sendNativePlayerControl('set-volume', Number(event.currentTarget.value));
 });
 
-async function playNative(stream, label, id, meta, subs, segments = []) {
+// Keep the UI state/listener lifecycle aligned with the backend's single native session.
+let nativePlaybackQueue = Promise.resolve();
+let nativePlaybackQueuePending = 0;
+
+function playNative(stream, label, id, meta, subs, segments = []) {
+  nativePlaybackQueuePending++;
+  const playback = nativePlaybackQueue.then(() => {
+    nativePlaybackQueuePending--;
+    return playNativeSession(stream, label, id, meta, subs, segments,);
+  });
+  nativePlaybackQueue = playback.then(() => undefined, () => undefined);
+  return playback;
+}
+
+async function playNativeSession(stream, label, id, meta, subs, segments = []) {
+  skipSegs = segments;
+  nativeFailure = null;
   const torrentToken = stream?.torrentToken || null;
   let completed = false;
   const saved = store.get('progress', {})[id];
@@ -2305,7 +2321,7 @@ async function playNative(stream, label, id, meta, subs, segments = []) {
     if (IS_WINDOWS && nativePlayerActive) {
       nativePlayerActive = false;
       document.body.classList.remove('native-composition-mode');
-      closePlayer(false, false);
+      closePlayer(false, false, nativePlaybackQueuePending > 0);
     }
     document.body.classList.remove('native-player-fullscreen', 'native-controls-idle');
     nativeControls.hidden = true;
@@ -2327,7 +2343,6 @@ async function play(stream, label, id, meta, subs) {
   }
   // Ao mudar para uma fonte não-torrent, libera a sessão anterior antes de iniciar outra.
   if (!stream?.torrentToken) await closeActiveTorrent();
-  nativeFailure = null;
   // Torrents já abertos são servidos pelo endpoint local do backend e nunca passam
   // pelo proxy HTTP público. Apenas fontes HTTP/HTTPS externas usam o proxy de mídia.
   if (window.CineHubLib.shouldUseMediaProxy(stream)) {
@@ -2348,7 +2363,6 @@ async function play(stream, label, id, meta, subs) {
     }
   }
   const segments = await skipSegmentsFor(id, meta);
-  skipSegs = segments;
   // No Windows, libmpv é o player principal para todos os formatos de mídia:
   // vídeo, áudio, contêineres e protocolos suportados pelo próprio mpv.
   // Não restringir por extensão: URLs sem extensão e streams também são válidos.
@@ -2750,7 +2764,7 @@ vjsPlayer.on('error', () => {
   toast(nativeFailure ? `${reason} (player nativo: ${nativeFailure})` : reason);
 });
 
-function closePlayer(fromHistory = false, save = true) {
+function closePlayer(fromHistory = false, save = true, preserveHistory = false) {
   if (player.classList.contains('hidden')) return;
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
@@ -2778,7 +2792,7 @@ function closePlayer(fromHistory = false, save = true) {
   $('#player-title').textContent = '';
   keepScreenOn(false);
   document.title = 'CineHub';
-  if (!fromHistory && history.state?.player) history.back();
+  if (!fromHistory && !preserveHistory && history.state?.player) history.back();
 }
 
 // Fila de títulos com progresso parcial, do mais recente ao mais antigo.

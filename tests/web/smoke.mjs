@@ -263,6 +263,58 @@ async function checkWindowsNativeOverlayClose() {
   await page.close();
 }
 
+async function checkWindowsNativePlayerSerialization() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+  });
+  await page.addInitScript(`window.__holdNativePlayer = true; ${fixtures}`);
+  await page.goto(`${base}/#/detail/movie/tt1`);
+  await page.locator('.stream').waitFor({ state: 'visible' });
+  await page.locator('.stream').click();
+  await page.waitForFunction(() => window.__calls.filter((call) => call.cmd === 'player_play').length === 1);
+  await page.waitForFunction(() => typeof window.__eventListeners['player-state'] === 'function');
+
+  // Trigger a second request while the first native session is still unresolved.
+  await page.evaluate(() => {
+    window.__secondNativePlayback = window.play(
+      {
+        name: 'Fonte do segundo título',
+        title: '720p',
+        url: 'https://stream.test/second.mp4',
+        mimeType: 'video/mp4',
+      },
+      'Segundo título',
+      'tt-second',
+      { id: 'tt-second', type: 'movie', name: 'Segundo título' },
+      [],
+    );
+  });
+  await page.waitForFunction(() => window.__calls.filter((call) => call.cmd === 'skip_segments').length >= 2);
+  const overlappingStarts = await page.evaluate(
+    () => window.__calls.filter((call) => call.cmd === 'player_play').length,
+  );
+  if (overlappingStarts !== 1) {
+    failures.push('[windows-player-session] uma segunda reprodução nativa foi iniciada antes do término da primeira');
+  }
+
+  await page.evaluate(() => window.__finishNativePlayer?.({ positionMs: 5000, durationMs: 10000 }));
+  await page.waitForFunction(() => window.__calls.filter((call) => call.cmd === 'player_play').length === 2);
+  await page.waitForFunction(() => typeof window.__eventListeners['player-state'] === 'function');
+  try {
+    await page.waitForFunction(() => {
+      const player = document.querySelector('#player');
+      return document.querySelector('#player-title')?.textContent === 'Segundo título'
+        && player && !player.classList.contains('hidden') && history.state?.player === true;
+    });
+  } catch {
+    failures.push('[windows-player-session] a limpeza da sessão antiga alterou o título, ocultou o player ou removeu seu estado de histórico');
+  }
+  await page.evaluate(() => window.__finishNativePlayer?.({ positionMs: 7000, durationMs: 10000 }));
+  await page.locator('#player').waitFor({ state: 'hidden' });
+  await page.close();
+}
+
 async function checkWindowsOverlayFailureKeepsPlayback() {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
@@ -658,7 +710,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
 
   await page.close();
 }
-try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');

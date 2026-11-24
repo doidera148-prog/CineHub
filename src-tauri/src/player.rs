@@ -39,6 +39,14 @@ enum PlayerControl {
 static PLAYER_CONTROL_SENDER: std::sync::Mutex<Option<std::sync::mpsc::Sender<PlayerControl>>> =
     std::sync::Mutex::new(None);
 
+/// The native player control sender and window handles are process-global.
+/// Only one native playback session may own them at a time.
+static PLAYER_SESSION_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn acquire_player_session() -> tokio::sync::MutexGuard<'static, ()> {
+    PLAYER_SESSION_LOCK.lock().await
+}
+
 fn parse_player_control(action: &str, value: Option<f64>) -> Result<PlayerControl, String> {
     match action {
         "toggle-pause" => Ok(PlayerControl::TogglePause),
@@ -316,6 +324,9 @@ pub async fn player_play(
     if !is_playable_url(&url) {
         return Err("endereço de vídeo inválido".into());
     }
+    // This lock must cover setup, playback, and cleanup. Otherwise a newer
+    // session can replace the global sender and an older session can clear it.
+    let _session_guard = acquire_player_session().await;
     let start = start_ms.unwrap_or(0).max(0);
     // A legenda é baixada aqui (com as mesmas validações do resto do app) e entregue ao mpv
     // como arquivo local. Se falhar, o vídeo toca sem legenda.
@@ -1170,6 +1181,42 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::is_playable_url;
+
+    #[tokio::test]
+    async fn native_player_sessions_are_serialized() {
+        use std::sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        };
+
+        let first = super::acquire_player_session().await;
+        let second_entered = Arc::new(AtomicBool::new(false));
+        let second_entered_task = Arc::clone(&second_entered);
+        let (attempted_tx, attempted_rx) = tokio::sync::oneshot::channel();
+
+        let second = tokio::spawn(async move {
+            let _ = attempted_tx.send(());
+            let _guard = super::acquire_player_session().await;
+            second_entered_task.store(true, Ordering::SeqCst);
+        });
+
+        attempted_rx
+            .await
+            .expect("a segunda sessão precisa iniciar a tentativa de bloqueio");
+        assert!(
+            !second_entered.load(Ordering::SeqCst),
+            "uma segunda sessão não pode entrar enquanto a primeira ainda está ativa"
+        );
+
+        drop(first);
+        second
+            .await
+            .expect("a segunda sessão deve concluir após a liberação da primeira");
+        assert!(
+            second_entered.load(Ordering::SeqCst),
+            "a segunda sessão deve adquirir o bloqueio após a primeira terminar"
+        );
+    }
 
     #[test]
     fn player_control_actions_validate_and_clamp_values() {
