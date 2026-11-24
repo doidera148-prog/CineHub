@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
-const source = await readFile(new URL("../../web/telemetry.js", import.meta.url), "utf8");
+const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
 function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)" } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
