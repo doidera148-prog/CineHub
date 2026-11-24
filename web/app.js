@@ -737,15 +737,6 @@ function libraryPage() {
   }`);
   $('#export-data').onclick = exportData;
   $('#export-diag').onclick = exportDiagnostics;
-  const telemetryConsent = $('#telemetry-consent');
-  const telemetryStatus = $('#telemetry-consent-status');
-  telemetryConsent.onchange = () => {
-    const enabled = window.CineHubTelemetry?.setEnabled(telemetryConsent.checked) === true;
-    telemetryConsent.checked = enabled;
-    telemetryStatus.textContent = enabled
-      ? 'Compartilhamento ativado. Somente eventos técnicos futuros serão enviados.'
-      : 'Compartilhamento desativado. Nenhum novo evento será enviado.';
-  };
   $('#sub-lang').onchange = (e) => store.set('subLang', e.target.value);
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
   $('#theme-pref').onchange = (e) => {
@@ -2918,6 +2909,15 @@ async function settingsPage() {
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
   $('#open-library').onclick = () => { location.hash = '#/library'; };
   $('#export-diag').onclick = exportDiagnostics;
+  const telemetryConsent = $('#telemetry-consent');
+  const telemetryStatus = $('#telemetry-consent-status');
+  telemetryConsent.onchange = () => {
+    const enabled = window.CineHubTelemetry?.setEnabled(telemetryConsent.checked) === true;
+    telemetryConsent.checked = enabled;
+    telemetryStatus.textContent = enabled
+      ? 'Compartilhamento ativado. Somente eventos técnicos futuros serão enviados.'
+      : 'Compartilhamento desativado. Nenhum novo evento será enviado.';
+  };
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
     const checkButton = $('#android-update-check');
