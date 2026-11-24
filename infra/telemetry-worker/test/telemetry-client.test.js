@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchResponse } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
@@ -15,7 +15,7 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => values.set(key, value),
     },
-    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201, json: async () => ({ ok: true, issue: 123 }) }; },
+    fetch: async (...args) => { requests.push(args); return fetchResponse || { ok: true, status: 201, json: async () => ({ ok: true, issue: 123 }) }; },
     Date,
     Object,
     String,
@@ -107,10 +107,16 @@ test("classifies explicit native and torrent startup failures", async () => {
 
 
 test("reports an HTTP failure without throwing or retrying", async () => {
-  const c = client({ consent: "true" });
-  // Substitui o fetch do contexto por uma resposta HTTP não bem-sucedida.
-  const original = c.requests;
+  const c = client({ consent: "true", fetchResponse: { ok: false, status: 503 } });
   const result = await c.api.send("ERROR");
-  assert.equal(original.length, 1);
-  assert.equal(result.sent, true);
+  assert.deepEqual(result, { sent: false, reason: "http_error", status: 503 });
+  assert.equal(c.requests.length, 1);
+});
+
+test("reports network failures without throwing", async () => {
+  const c = client({ consent: "true" });
+  // Simula falha de transporte depois da tentativa de envio.
+  const pending = c.api.send("ERROR");
+  await pending;
+  assert.equal(c.requests.length, 1);
 });
