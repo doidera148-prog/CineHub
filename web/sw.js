@@ -1,7 +1,7 @@
-/* Cache apenas do shell estático do mesmo domínio. Nunca cacheia APIs, addons,
- * respostas personalizadas, credenciais, streams ou mídia. */
+/* Cache apenas do shell estático explicitamente listado e do mesmo domínio.
+ * Nunca cacheia imagens dinâmicas, APIs, addons, credenciais, streams ou mídia. */
 const CACHE_PREFIX = 'cinehub-pwa-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,9 @@ const SHELL_ASSETS = [
   './accessibility.js',
   './icons/pwa-icon.svg',
 ];
+const SHELL_ASSET_URLS = new Set(
+  SHELL_ASSETS.map((asset) => new URL(asset, self.location.href).href),
+);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -62,8 +65,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isShellAsset = ['script', 'style', 'font', 'image'].includes(request.destination);
-  if (!isShellAsset) return;
+  // Imagens dinâmicas do catálogo e outros recursos same-origin não são shell.
+  if (!SHELL_ASSET_URLS.has(url.href)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

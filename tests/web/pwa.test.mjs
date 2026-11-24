@@ -80,6 +80,8 @@ try {
   const sw = await (await page.request.get(base + 'sw.js')).text();
   assert.match(sw, /request\.method !== 'GET'/);
   assert.match(sw, /url\.origin !== self\.location\.origin/);
+  assert.match(sw, /SHELL_ASSET_URLS\.has\(url\.href\)/, 'only explicitly listed static assets may enter the cache');
+  assert.match(sw, /CACHE_PREFIX}v2/, 'new cache version evicts entries from the previous policy');
   assert.doesNotMatch(sw, /Cache-Control|Authorization|localStorage/);
   console.log('PWA: GitHub Pages subpath, local assets, fallback, manifest and static-only service worker passed.');
 } finally {
