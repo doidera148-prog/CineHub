@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchImpl, sleepImpl } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
@@ -15,14 +15,15 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => values.set(key, value),
     },
-    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201 }; },
+    fetch: async (...args) => { requests.push(args); return fetchImpl ? fetchImpl(...args) : { ok: true, status: 201 }; },
+    setTimeout: sleepImpl || setTimeout,
     Date,
     Object,
     String,
     JSON,
   };
   vm.runInNewContext(source, context);
-  return { api: context.window.CineHubTelemetry, requests, values };
+  return { api: context.window.CineHubTelemetry, requests, values, context };
 }
 
 test("does not send anything until explicit consent", async () => {
@@ -42,6 +43,9 @@ test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
   const payload = JSON.parse(options.body);
   assert.deepEqual(payload, {
     event: "frontend.error",
+    subsystem: "ui",
+    failure: "uncategorized",
+    severity: "error",
     message: "Erro técnico capturado pelo aplicativo.",
     version: "unknown",
     platform: "windows",
@@ -102,5 +106,348 @@ test("classifies explicit native and torrent startup failures", async () => {
     await c.api.send("WARN", message);
     const payload = JSON.parse(c.requests[0][1].body);
     assert.equal(payload.event, "playback.start_failure", message);
+  }
+});
+
+
+test("retries a transient server failure and then accepts delivery", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1 ? { ok: false, status: 503 } : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+});
+
+test("does not retry permanent client errors", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 400 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
+});
+
+
+test("honors Retry-After from rate limiting instead of retrying inside the same window", async () => {
+  let calls = 0;
+  const delays = [];
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback, delay) => { delays.push(delay); callback(); },
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1
+        ? { ok: false, status: 429, headers: { get: (name) => name === "retry-after" ? "12" : null } }
+        : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [12000]);
+});
+
+test("caps a server-provided Retry-After to one minute", async () => {
+  let calls = 0;
+  const delays = [];
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback, delay) => { delays.push(delay); callback(); },
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1
+        ? { ok: false, status: 429, headers: { get: () => "3600" } }
+        : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [60000]);
+});
+
+test("retries a network failure without exposing the original error", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) throw new Error("private URL https://secret.invalid");
+      return { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR", "falha com dado privado");
+  assert.equal(calls, 2);
+  assert.equal(c.requests[0][1].body.includes("secret"), false);
+});
+
+
+test("records consent decisions and fails closed when storage is unavailable", async () => {
+  const c = client();
+  assert.equal(c.api.hasDecision(), false);
+  assert.equal(c.api.setEnabled(true), true);
+  assert.equal(c.api.hasDecision(), true);
+  assert.equal(c.api.isEnabled(), true);
+  assert.equal(c.api.setEnabled(false), true);
+  assert.equal(c.api.isEnabled(), false);
+
+  const values = new Map();
+  const context = {
+    window: {},
+    navigator: { onLine: true, userAgent: "Android" },
+    localStorage: {
+      getItem() { throw new Error("storage unavailable"); },
+      setItem() { throw new Error("storage unavailable"); },
+    },
+    fetch: async () => { throw new Error("must not send"); },
+    setTimeout,
+    Date, Object, String, JSON,
+  };
+  vm.runInNewContext(source, context);
+  assert.equal(context.window.CineHubTelemetry.hasDecision(), false);
+  assert.equal(context.window.CineHubTelemetry.isEnabled(), false);
+  assert.equal(context.window.CineHubTelemetry.setEnabled(true), false);
+  await context.window.CineHubTelemetry.send("ERROR");
+});
+
+test("ignores unsupported log levels and caps client sends at five per minute", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("INFO", "informational");
+  assert.equal(c.requests.length, 0);
+  for (let i = 0; i < 8; i++) await c.api.send("ERROR", "error " + i);
+  assert.equal(c.requests.length, 5);
+});
+
+test("does not retry after consent is revoked during backoff", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => {
+      c.api.setEnabled(false);
+      callback();
+    },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
+  assert.equal(c.api.isEnabled(), false);
+});
+
+test("stops retrying after three transient failures", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 3);
+});
+
+test("uses Tauri app version and recognizes Android TV and unknown platforms", async () => {
+  const androidTv = client({
+    consent: "true",
+    userAgent: "Mozilla/5.0 (Linux; Android 13; GoogleTV)",
+    getVersion: async () => "0.3.7",
+  });
+  await androidTv.api.send("ERROR");
+  const tvPayload = JSON.parse(androidTv.requests[0][1].body);
+  assert.equal(tvPayload.platform, "android-tv");
+  assert.equal(tvPayload.version, "0.3.7");
+
+  const unknown = client({ consent: "true", userAgent: "Some unusual device" });
+  await unknown.api.send("WARN");
+  assert.equal(JSON.parse(unknown.requests[0][1].body).platform, "unknown");
+});
+
+test("maps catalog and updater errors to their dedicated event types", async () => {
+  for (const [message, expected] of [
+    ["catálogo indisponível", "catalog.error"],
+    ["falha na atualização", "updater.error"],
+    ["addon inválido", "catalog.error"],
+  ]) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", message);
+    assert.equal(JSON.parse(c.requests[0][1].body).event, expected);
+  }
+});
+
+
+test("does not expose original warning details in the transmitted payload", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "ui anomaly: account user@example.com at https://private.example");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "ui.anomaly");
+  assert.equal(payload.message, "Anomalia técnica capturada pelo aplicativo.");
+  assert.equal(JSON.stringify(payload).includes("user@example.com"), false);
+  assert.equal(JSON.stringify(payload).includes("private.example"), false);
+});
+
+test("accepts any successful 2xx response without retrying", async () => {
+  for (const status of [200, 202, 204]) {
+    let calls = 0;
+    const c = client({
+      consent: "true",
+      fetchImpl: async () => { calls++; return { ok: true, status }; },
+    });
+    await c.api.send("ERROR");
+    assert.equal(calls, 1, "status " + status);
+  }
+});
+
+test("does not retry after the device goes offline during backoff", async () => {
+  let calls = 0;
+  let c;
+  c = client({
+    consent: "true",
+    sleepImpl: (callback) => {
+      c.context.navigator.onLine = false;
+      callback();
+    },
+    fetchImpl: async () => { calls++; return { ok: false, status: 503 }; },
+  });
+  // The client harness exposes its VM context for deterministic connectivity changes.
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
+});
+
+test("does not retry a rate-limited request more than the configured attempt count", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 429, headers: { get: () => "1" } };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 3);
+});
+
+test("falls back to unknown version when the native version provider rejects", async () => {
+  const c = client({
+    consent: "true",
+    getVersion: async () => { throw new Error("private runtime detail"); },
+  });
+  await c.api.send("ERROR");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.version, "unknown");
+  assert.equal(c.requests[0][1].body.includes("private runtime detail"), false);
+});
+
+
+test("classifies failures by subsystem without transmitting raw diagnostic text", async () => {
+  const cases = [
+    ["ERROR", "falha IPC do backend", "frontend.error", "native_bridge", "ipc_operation"],
+    ["WARN", "operação do backend lenta", "performance.slow_operation", "performance", "operation_timeout"],
+    ["WARN", "falha ao carregar recurso da interface", "ui.anomaly", "resources", "resource_load_failure"],
+    ["WARN", "reprodução aguardando dados por mais de 15 segundos", "playback.error", "playback", "playback_stall"],
+    ["WARN", "falha ao instalar addon privado", "catalog.error", "catalog", "catalog_source"],
+    ["WARN", "verificação automática de atualização falhou", "updater.error", "updater", "update_flow"],
+    ["ERROR", "falha ao salvar armazenamento local", "frontend.error", "storage", "storage_operation"],
+  ];
+  for (const [level, message, event, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send(level, message);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, event, message);
+    assert.equal(payload.subsystem, subsystem, message);
+    assert.equal(payload.failure, failure, message);
+    assert.equal(payload.message.includes(message), false);
+  }
+});
+
+test("normalizes accented Portuguese messages for stable classification", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "catálogo de animes indisponível");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "catalog.error");
+  assert.equal(payload.subsystem, "catalog");
+  assert.equal(payload.failure, "catalog_source");
+});
+
+test("never includes raw URLs, hashes, titles or exception messages in structured metadata", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "reprodução falhou: título secreto https://private.example 0123456789abcdef0123456789abcdef");
+  const body = c.requests[0][1].body;
+  for (const value of ["título secreto", "private.example", "0123456789abcdef"]) assert.equal(body.includes(value), false);
+  const payload = JSON.parse(body);
+  assert.equal(payload.subsystem, "playback");
+  assert.equal(payload.failure, "playback_pipeline");
+});
+
+
+test("classifies native command failures without transmitting command names or arguments", async () => {
+  const cases = [
+    ["catalog", "frontend.error", "native_bridge", "ipc_catalog"],
+    ["addons", "frontend.error", "native_bridge", "ipc_addons"],
+    ["playback", "frontend.error", "native_bridge", "ipc_playback"],
+    ["torrent", "frontend.error", "native_bridge", "ipc_torrent"],
+    ["updater", "frontend.error", "native_bridge", "ipc_updater"],
+    ["storage", "frontend.error", "native_bridge", "ipc_storage"],
+    ["diagnostics", "frontend.error", "native_bridge", "ipc_diagnostics"],
+    ["search", "frontend.error", "native_bridge", "ipc_search"],
+    ["other", "frontend.error", "native_bridge", "ipc_other"],
+  ];
+  for (const [group, event, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", `falha IPC ${group}`);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, event);
+    assert.equal(payload.subsystem, subsystem);
+    assert.equal(payload.failure, failure);
+    assert.equal(payload.message.includes(group), false);
+  }
+});
+
+test("classifies Android decoder failures by hardware, software or unknown", async () => {
+  for (const [kind, failure] of [
+    ["hardware", "decoder_hardware_failure"],
+    ["software", "decoder_software_failure"],
+    ["desconhecido", "decoder_unknown_failure"],
+  ]) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", `falha decoder ${kind}`);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, "playback.error");
+    assert.equal(payload.subsystem, "playback");
+    assert.equal(payload.failure, failure);
+  }
+});
+
+
+test("maps actual Tauri commands to fixed diagnostic groups without exposing command text", () => {
+  const c = client();
+  const cases = [
+    ["catalog_page", "falha IPC catalog"],
+    ["install_addon", "falha IPC addons"],
+    ["player_control", "falha IPC playback"],
+    ["torrent_select_file", "falha IPC torrent"],
+    ["plugin:android-updater|downloadAndInstall", "falha IPC updater"],
+    ["save_export", "falha IPC storage"],
+    ["diagnostics_text", "falha IPC diagnostics"],
+    ["search", "falha IPC search"],
+    ["unrecognized_command_with_private_argument", "falha IPC other"],
+  ];
+  for (const [command, expected] of cases) {
+    const result = c.api.nativeCommandFailureMessage(command);
+    assert.equal(result, expected);
+    assert.equal(result.startsWith("falha IPC "), true);
+    assert.equal(result.includes("private_argument"), false);
   }
 });

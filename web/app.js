@@ -27,10 +27,17 @@ const esc = (s) =>
 // Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 async function call(cmd, args) {
+  const started = globalThis.performance?.now?.() ?? Date.now();
   try {
     return await invoke(cmd, args);
   } catch (e) {
+    // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
+    // nunca são incluídos no evento remoto.
+    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other');
     throw new Error(describeError(e));
+  } finally {
+    const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
+    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta');
   }
 }
 
@@ -46,8 +53,17 @@ function logEvent(level, message) {
   // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
   window.CineHubTelemetry?.send(level, message);
 }
-window.addEventListener('error', (e) => logEvent('ERROR', `erro de script: ${e.message || 'desconhecido'}`));
-window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', `promessa rejeitada: ${describeError(e.reason)}`));
+window.addEventListener('error', (e) => {
+  if (e.target && e.target !== window) {
+    const tag = String(e.target.tagName || '').toLowerCase();
+    if (['script', 'link', 'img', 'video', 'audio'].includes(tag)) {
+      logEvent('WARN', 'falha ao carregar recurso da interface');
+    }
+    return;
+  }
+  logEvent('ERROR', 'erro de script não tratado');
+});
+window.addEventListener('unhandledrejection', () => logEvent('ERROR', 'promessa rejeitada não tratada'));
 
 // Armazenamento local protegido: em janelas privadas ou com dados bloqueados, o app segue sem salvar.
 const store = {
@@ -1324,6 +1340,29 @@ function progressFor(id) {
   return episodes.find((progress) => !progress.watched && progress.duration > 0 &&
     progress.t > 5 && progress.t < progress.duration - 60) || episodes[0] || null;
 }
+
+// Detecta buffering prolongado sem registrar URL, fonte, título ou posição do vídeo.
+let playbackStallTimer = null;
+let playbackStallReported = false;
+function beginPlaybackStallWatch() {
+  if (playbackStallTimer !== null || playbackStallReported) return;
+  playbackStallTimer = setTimeout(() => {
+    playbackStallTimer = null;
+    playbackStallReported = true;
+    logEvent('WARN', 'reprodução aguardando dados por mais de 15 segundos');
+  }, 15_000);
+}
+function clearPlaybackStallWatch() {
+  if (playbackStallTimer !== null) clearTimeout(playbackStallTimer);
+  playbackStallTimer = null;
+  playbackStallReported = false;
+}
+video?.addEventListener('waiting', beginPlaybackStallWatch);
+video?.addEventListener('stalled', beginPlaybackStallWatch);
+video?.addEventListener('playing', clearPlaybackStallWatch);
+video?.addEventListener('canplay', clearPlaybackStallWatch);
+video?.addEventListener('pause', clearPlaybackStallWatch);
+video?.addEventListener('emptied', clearPlaybackStallWatch);
 
 // Cartaz remoto indisponível: substitui a imagem quebrada pelo título, sem deixar ícone de erro.
 view.addEventListener('error', (event) => {
@@ -3329,7 +3368,7 @@ function requestTelemetryConsent() {
     <div class="dialog-box">
       <h2 id="telemetry-consent-title">Ajude a melhorar o CineHub</h2>
       <p id="telemetry-consent-description">Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?</p>
-      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
+      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub. Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos; a infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
       <div class="dialog-actions">
         <button id="telemetry-consent-no" class="chip" type="button">Não permitir</button>
         <button id="telemetry-consent-yes" class="danger" type="button">Permitir</button>
