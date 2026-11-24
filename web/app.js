@@ -3215,6 +3215,7 @@ async function route() {
   const [section, kind, id, contentKind] = path.split('/');
   const active = section === 'detail' ? '' : section || 'home';
   document.body.classList.toggle('search-active', active === 'search');
+  document.body.classList.toggle('catalog-active', ['movies', 'series', 'animes'].includes(active));
   document.body.classList.toggle('animes-active', active === 'animes');
   if (player.classList.contains('hidden') && section !== 'detail') {
     document.title = PAGE_TITLES[active] ? `${PAGE_TITLES[active]} · CineHub` : 'CineHub';
@@ -3243,8 +3244,9 @@ document.addEventListener('keydown', (e) => {
   const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
   if (typing || !player.classList.contains('hidden') || confirmDialog.open) return;
   e.preventDefault();
+  const section = sectionOf();
   if (document.body.classList.contains('tv-mode')) {
-    if (sectionOf() === 'search') {
+    if (section === 'search') {
       const searchInput = $('#sq');
       searchInput?.focus();
       searchInput?.select();
@@ -3252,6 +3254,12 @@ document.addEventListener('keydown', (e) => {
       focusSearchAfterNavigation = true;
       location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
     }
+    return;
+  }
+  const catalogInput = ['movies', 'series', 'animes'].includes(section) ? $('#catalog-search-input') : null;
+  if (catalogInput) {
+    catalogInput.focus();
+    catalogInput.select();
     return;
   }
   const target = topQ;
