@@ -589,6 +589,9 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.evaluate(() => { location.hash = '#/movies'; });
   await page.locator('#view .strip a').first().waitFor({ state: 'visible', timeout: 8000 });
   await page.locator('#view .strip a').first().focus();
+  if (await page.evaluate(() => document.activeElement !== document.querySelector('#view .strip a'))) {
+    failures.push(`[${label}] o foco do cartão deve permanecer no conteúdo antes do atalho global`);
+  }
   await page.keyboard.press('/');
   await page.locator('#sq').waitFor({ state: 'visible', timeout: 8000 });
   const slashSearchFocus = await page.evaluate(() => ({
