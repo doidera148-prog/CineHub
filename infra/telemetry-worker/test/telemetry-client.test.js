@@ -429,3 +429,24 @@ test("classifies Android decoder failures by hardware, software or unknown", asy
     assert.equal(payload.failure, failure);
   }
 });
+
+
+test("maps actual Tauri commands to fixed diagnostic groups without exposing command text", () => {
+  const c = client();
+  const cases = [
+    ["catalog_page", "falha IPC catalog"],
+    ["install_addon", "falha IPC addons"],
+    ["player_control", "falha IPC playback"],
+    ["torrent_select_file", "falha IPC torrent"],
+    ["plugin:android-updater|downloadAndInstall", "falha IPC updater"],
+    ["save_export", "falha IPC storage"],
+    ["diagnostics_text", "falha IPC storage"],
+    ["search", "falha IPC search"],
+    ["unrecognized_command_with_private_argument", "falha IPC other"],
+  ];
+  for (const [command, expected] of cases) {
+    const result = c.api.nativeCommandFailureMessage(command);
+    assert.equal(result, expected);
+    assert.equal(result.includes(command), false);
+  }
+});
