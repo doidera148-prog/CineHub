@@ -29,7 +29,7 @@ async function checkTelemetryConsent() {
   const dialog = denied.locator('#telemetry-consent-title');
   if (!(await dialog.isVisible())) failures.push('[telemetria] pergunta de consentimento não apareceu na primeira abertura');
   await denied.locator('#telemetry-consent-no').click();
-  if (await denied.evaluate(() => localStorage.getItem('cineHubTelemetryConsent')) !== 'false') failures.push('[telemetria] recusa não foi persistida');
+  if (await denied.evaluate(() => localStorage.getItem('cinehubTelemetryConsent')) !== 'false') failures.push('[telemetria] recusa não foi persistida');
   await denied.evaluate(() => window.CineHubTelemetry.send('ERROR', 'erro de teste'));
   if (await denied.evaluate(() => window.__telemetryRequests.length) !== 0) failures.push('[telemetria] enviou diagnóstico após recusa');
   await denied.reload();
@@ -41,7 +41,7 @@ async function checkTelemetryConsent() {
   await allowed.goto(base);
   if (!(await allowed.locator('#telemetry-consent-title').isVisible())) failures.push('[telemetria] pergunta de consentimento não apareceu para novo usuário');
   await allowed.locator('#telemetry-consent-yes').click();
-  if (await allowed.evaluate(() => localStorage.getItem('cineHubTelemetryConsent')) !== 'true') failures.push('[telemetria] autorização não foi persistida');
+  if (await allowed.evaluate(() => localStorage.getItem('cinehubTelemetryConsent')) !== 'true') failures.push('[telemetria] autorização não foi persistida');
   await allowed.evaluate(() => window.CineHubTelemetry.send('ERROR', 'erro de teste'));
   await allowed.waitForFunction(() => window.__telemetryRequests.length === 1);
   const request = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[0][1].body));
@@ -57,7 +57,7 @@ async function check(viewport, label) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (response) => { if (response.status() === 403) errors.push(`HTTP 403: ${response.url()}`); });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.addInitScript(`localStorage.setItem('cineHubTelemetryConsent', 'false');\n${fixtures}`);
+  await page.addInitScript(`localStorage.setItem('cinehubTelemetryConsent', 'false');\n${fixtures}`);
   for (const hash of routes) {
     await page.goto(`${base}/${hash}`);
     await page.waitForTimeout(300);
