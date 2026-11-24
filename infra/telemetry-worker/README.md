@@ -2,15 +2,24 @@
 
 Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da GitHub App permanece exclusivamente nos secrets do Cloudflare Worker.
 
-## Recursos de segurança
+## Privacidade e segurança
 
+- O envio remoto depende de consentimento explícito, salvo localmente e revogável em Configurações → Dados e privacidade. Se a escolha não puder ser salva, o envio permanece desativado.
+- O cliente envia somente categorias técnicas fixas, versão e plataforma; nunca envia mensagem bruta, título assistido, histórico, addon, URL, magnet ou arquivo.
+- Para limitar abusos, o Worker recebe o IP de conexão do Cloudflare, calcula um hash SHA-256 combinado com o minuto atual e usa somente esse hash como chave de rate limit no KV. A chave expira em até 120 segundos; o IP não é armazenado no KV nem incluído na Issue do GitHub. A infraestrutura Cloudflare pode processar metadados de conexão conforme seus próprios controles e políticas.
 - Aceita somente eventos e plataformas permitidos; não aceita logs brutos nem anexos.
 - Sanitiza URLs, magnets, IPs, hashes e valores de credenciais.
-- Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV).
-- Deduplica eventos iguais por fingerprint durante 30 dias.
+- Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV). O rate limit com KV é uma proteção básica e não é atômico sob concorrência; não deve ser tratado como barreira contra abuso distribuído.
+- Deduplica fingerprints por 30 dias. Cada repetição atualiza `count` e `lastSeen` e mantém `firstSeen` e o número da Issue. A contagem é best-effort: operações KV concorrentes podem se sobrepor.
 - Usa token de instalação de GitHub App de curta duração; nenhum PAT fica no cliente.
 - Não executa código enviado pelo dispositivo e não faz merge nem publica releases.
-- Em falhas upstream, registra no log do Worker somente a etapa (installation_token ou create_issue) e o status HTTP, sem registrar credenciais ou payload.
+- Em falhas upstream, registra somente a etapa e o status HTTP, sem registrar credenciais ou payload.
+
+## Entrega e repetição
+
+O cliente verifica o status HTTP. Repetições de rede, HTTP 429 e erros 5xx recebem no máximo duas novas tentativas, com espera curta e limitada; erros 4xx permanentes não são repetidos. O Worker devolve `Retry-After` em respostas 429. A interface não aguarda a telemetria para continuar funcionando.
+
+As repetições são seguras em condições normais porque o Worker deduplica o fingerprint. Como a deduplicação usa KV, uma corrida concorrente ainda pode criar Issues duplicadas; não existe garantia de entrega exatamente uma vez.
 
 ## Configuração
 
@@ -25,7 +34,7 @@ Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente C
 
 ## Diagnóstico operacional
 
-Consulte os logs do Worker no Cloudflare Dashboard. O evento telemetry_upstream_failed informa apenas stage e reason sanitizados, suficientes para distinguir falhas na emissão do token de instalação de falhas ao criar a Issue.
+Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe a primeira ocorrência, a última ocorrência e a contagem de repetições para ajudar a priorizar falhas recorrentes.
 
 ## API
 
@@ -42,4 +51,4 @@ Eventos aceitos: frontend.error, frontend.unhandled_rejection, playback.error, p
 
 Plataformas aceitas: android, android-tv, windows, linux, macos, unknown.
 
-A resposta não expõe tokens nem mensagens internas do GitHub. O limite por IP é uma proteção básica, não uma barreira contra abuso distribuído. Antes de habilitar envio em produção, implemente consentimento explícito no cliente e teste com uma instalação isolada.
+A resposta não expõe tokens nem mensagens internas do GitHub. O consentimento explícito já está implementado no cliente; a recusa ou impossibilidade de persistir a escolha mantém o envio desativado.
