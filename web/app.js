@@ -3335,8 +3335,6 @@ function requestTelemetryConsent() {
         <button id="telemetry-consent-yes" class="danger" type="button">Permitir</button>
       </div>
     </div>`;
-  document.body.append(dialog);
-
   const saveChoice = (enabled) => {
     if (!telemetry.setEnabled(enabled)) {
       toast('Não foi possível salvar sua escolha neste aparelho. O envio de diagnósticos permanecerá desativado.');
