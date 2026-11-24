@@ -129,12 +129,22 @@ export default {
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    // Não grava o IP bruto no KV: usa somente um digest para a chave temporária.
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipKey = Array.from(new Uint8Array(ipDigest)).slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join("");
     const minute = Math.floor(Date.now() / 60000);
-    const rateKey = `rate:${ip}:${minute}`;
-    const count = Number(await env.TELEMETRY_KV.get(rateKey) || 0);
-    if (count >= 10) return reply({ error: "rate_limited" }, 429);
-    await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
+    const rateKey = `rate:${ipKey}:${minute}`;
+    let count;
+    try {
+      count = Number(await env.TELEMETRY_KV.get(rateKey) || 0);
+      if (!Number.isFinite(count) || count < 0) count = 0;
+      if (count >= 10) return reply({ error: "rate_limited" }, 429);
+      await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
+    } catch {
+      // Sem KV não é seguro aceitar eventos sem deduplicação/limite.
+      return reply({ error: "temporarily_unavailable" }, 503);
+    }
 
     let raw;
     try { raw = await request.text(); } catch { return reply({ error: "invalid_body" }, 400); }
@@ -155,7 +165,12 @@ export default {
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;
-    const existing = await env.TELEMETRY_KV.get(dedupeKey);
+    let existing;
+    try {
+      existing = await env.TELEMETRY_KV.get(dedupeKey);
+    } catch {
+      return reply({ error: "temporarily_unavailable" }, 503);
+    }
     if (existing) return reply({ ok: true, deduplicated: true, issue: existing });
 
     let upstreamStage = "installation_token";
@@ -163,13 +178,21 @@ export default {
       const token = await githubInstallationToken(env);
       upstreamStage = "create_issue";
       const issue = await createIssue(env, token, event, fingerprint);
-      await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: false, issue: issue.number }, 201);
+      // A Issue já existe mesmo se o KV falhar ao persistir o marcador.
+      // Não responde 502 nesse caso: isso incentivaria reenvio e possível duplicação.
+      let dedupeSaved = true;
+      try {
+        await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
+      } catch {
+        dedupeSaved = false;
+      }
+      return reply({ ok: true, deduplicated: false, dedupe_saved: dedupeSaved, issue: issue.number }, 201);
     } catch (error) {
       // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
+      const statusMatch = String(error?.message || "").match(/HTTP (\\d{3})/);
       console.error("telemetry_upstream_failed", {
         stage: upstreamStage,
-        reason: String(error?.message || "unknown").slice(0, 120),
+        status: statusMatch ? Number(statusMatch[1]) : 0,
       });
       return reply({ error: "upstream_failed" }, 502);
     }
