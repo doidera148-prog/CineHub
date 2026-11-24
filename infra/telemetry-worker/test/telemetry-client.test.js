@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const source = await readFile(new URL("../../web/telemetry.js", import.meta.url), "utf8");
+
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)" } = {}) {
+  const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
+  const requests = [];
+  const context = {
+    window: {},
+    navigator: { onLine: online, userAgent },
+    localStorage: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+    },
+    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201 }; },
+    Date,
+    Object,
+    String,
+    JSON,
+  };
+  vm.runInNewContext(source, context);
+  return { api: context.window.CineHubTelemetry, requests, values };
+}
+
+test("does not send anything until explicit consent", async () => {
+  const c = client();
+  await c.api.send("ERROR");
+  assert.equal(c.requests.length, 0);
+  assert.equal(c.api.isEnabled(), false);
+});
+
+test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
+  const c = client({ consent: "true", userAgent: "Mozilla/5.0 (Windows NT 10.0)" });
+  await c.api.send("ERROR");
+  assert.equal(c.requests.length, 1);
+  const [url, options] = c.requests[0];
+  assert.equal(url, "https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events");
+  assert.equal(options.credentials, "omit");
+  const payload = JSON.parse(options.body);
+  assert.deepEqual(payload, {
+    event: "frontend.error",
+    message: "Erro técnico capturado pelo aplicativo.",
+    version: "unknown",
+    platform: "windows",
+  });
+  assert.equal(options.body.includes("private"), false);
+});
+
+test("allows the user to revoke consent", async () => {
+  const c = client({ consent: "true" });
+  assert.equal(c.api.setEnabled(false), true);
+  await c.api.send("ERROR");
+  assert.equal(c.requests.length, 0);
+  assert.equal(c.values.get("cinehubTelemetryConsent"), "false");
+});
+
+test("does not send while offline", async () => {
+  const c = client({ consent: "true", online: false });
+  await c.api.send("WARN");
+  assert.equal(c.requests.length, 0);
+});
