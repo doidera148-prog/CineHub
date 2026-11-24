@@ -3329,7 +3329,7 @@ function requestTelemetryConsent() {
     <div class="dialog-box">
       <h2 id="telemetry-consent-title">Ajude a melhorar o CineHub</h2>
       <p id="telemetry-consent-description">Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?</p>
-      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
+      <p class="muted small">Opcional. Enviamos somente categorias de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub. Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos; a infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha a qualquer momento em Configurações → Dados e privacidade.</p>
       <div class="dialog-actions">
         <button id="telemetry-consent-no" class="chip" type="button">Não permitir</button>
         <button id="telemetry-consent-yes" class="danger" type="button">Permitir</button>
