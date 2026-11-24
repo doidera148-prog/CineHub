@@ -1,0 +1,71 @@
+// Telemetria opcional do CineHub. Nenhum envio sem consentimento explícito.
+(() => {
+  'use strict';
+
+  const ENDPOINT = 'https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events';
+  const CONSENT_KEY = 'cinehubTelemetryConsent';
+  const MAX_PER_MINUTE = 5;
+  let sentAt = [];
+
+  function isEnabled() {
+    try { return localStorage.getItem(CONSENT_KEY) === 'true'; }
+    catch { return false; }
+  }
+
+  function setEnabled(enabled) {
+    try {
+      localStorage.setItem(CONSENT_KEY, enabled === true ? 'true' : 'false');
+      return isEnabled() === (enabled === true);
+    } catch {
+      return false;
+    }
+  }
+
+  function platform() {
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return /TV|BRAVIA|AFT|GoogleTV/i.test(ua) ? 'android-tv' : 'android';
+    if (/Windows/i.test(ua)) return 'windows';
+    if (/Macintosh|Mac OS X/i.test(ua)) return 'macos';
+    if (/Linux/i.test(ua)) return 'linux';
+    return 'unknown';
+  }
+
+  function eventFor(level) {
+    return String(level).toUpperCase() === 'ERROR' ? 'frontend.error' : 'ui.anomaly';
+  }
+
+  async function send(level) {
+    if (!isEnabled() || !navigator.onLine || !['ERROR', 'WARN'].includes(String(level).toUpperCase())) return;
+    const now = Date.now();
+    sentAt = sentAt.filter((time) => now - time < 60_000);
+    if (sentAt.length >= MAX_PER_MINUTE) return;
+    sentAt.push(now);
+
+    // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
+    const payload = {
+      event: eventFor(level),
+      message: String(level).toUpperCase() === 'ERROR'
+        ? 'Erro técnico capturado pelo aplicativo.'
+        : 'Anomalia técnica capturada pelo aplicativo.',
+      version: 'unknown',
+      platform: platform(),
+    };
+
+    try {
+      await fetch(ENDPOINT, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        keepalive: true,
+        referrerPolicy: 'no-referrer',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Telemetria nunca pode interromper ou atrasar o uso do aplicativo.
+    }
+  }
+
+  window.CineHubTelemetry = Object.freeze({ isEnabled, setEnabled, send });
+})();
