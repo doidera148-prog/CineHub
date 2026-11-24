@@ -67,3 +67,18 @@ Por isso, apenas acrescentar \`manifest.webmanifest\` e um service worker deixar
 ## Escopo desta PR
 
 Somente documenta a arquitetura e as etapas necessárias. Não adiciona manifesto/service worker incompletos, não publica site, não altera Cloudflare/DNS, não muda o comportamento Android/desktop e não afirma que a PWA já está pronta para uso.
+
+## Progresso da implementação (PR #74)
+
+A primeira base técnica foi adicionada na branch desta PR:
+
+- Manifesto web com modo standalone, escopo relativo e ícone SVG.
+- Metadados de instalação e cor de interface no HTML.
+- Registro do service worker somente em HTTP/HTTPS.
+- Cache versionado restrito ao shell estático do mesmo domínio; não intercepta POST, APIs, outros domínios, addons, credenciais, streams ou mídia.
+- Migração/limpeza de versões antigas do cache e navegação de rede com fallback para o HTML armazenado.
+- Proteção explícita no frontend: sem runtime Tauri, a interface mostra uma tela informativa e não tenta chamar comandos nativos inexistentes.
+- Estilos iniciais para safe areas do iPhone.
+- Teste Playwright para fallback de navegador, manifesto e ativação do service worker.
+
+**Limitação atual deliberada:** esta base é instalável como PWA, mas ainda não é o CineHub funcional no Safari. A tela informa isso claramente. Catálogos, addons, biblioteca e reprodução dependem de comandos Rust/Tauri e só devem ser habilitados depois de existir uma API web segura e testada. A hospedagem HTTPS também não foi ativada. Para uma experiência iOS melhor, ainda falta gerar um ícone PNG dedicado para `apple-touch-icon`.
