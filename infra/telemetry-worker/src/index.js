@@ -11,8 +11,8 @@ const ALLOWED_EVENTS = new Set([
   "performance.slow_operation",
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
-const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "ui"]);
-const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "uncategorized"]);
+const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "resources", "ui"]);
+const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "playback_stall", "resource_load_failure", "uncategorized"]);
 const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
