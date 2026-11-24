@@ -27,10 +27,17 @@ const esc = (s) =>
 // Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 async function call(cmd, args) {
+  const started = globalThis.performance?.now?.() ?? Date.now();
   try {
     return await invoke(cmd, args);
   } catch (e) {
+    // Captura falhas de IPC mesmo quando um chamador trata o erro apenas com toast.
+    // O cliente remoto transmite somente a categoria fixa, nunca o nome/argumentos do comando.
+    logEvent('ERROR', 'falha IPC do backend');
     throw new Error(describeError(e));
+  } finally {
+    const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
+    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta');
   }
 }
 
@@ -46,8 +53,17 @@ function logEvent(level, message) {
   // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
   window.CineHubTelemetry?.send(level, message);
 }
-window.addEventListener('error', (e) => logEvent('ERROR', `erro de script: ${e.message || 'desconhecido'}`));
-window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', `promessa rejeitada: ${describeError(e.reason)}`));
+window.addEventListener('error', (e) => {
+  if (e.target && e.target !== window) {
+    const tag = String(e.target.tagName || '').toLowerCase();
+    if (['script', 'link', 'img', 'video', 'audio'].includes(tag)) {
+      logEvent('WARN', 'falha ao carregar recurso da interface');
+    }
+    return;
+  }
+  logEvent('ERROR', 'erro de script não tratado');
+});
+window.addEventListener('unhandledrejection', () => logEvent('ERROR', 'promessa rejeitada não tratada'));
 
 // Armazenamento local protegido: em janelas privadas ou com dados bloqueados, o app segue sem salvar.
 const store = {
@@ -1324,6 +1340,29 @@ function progressFor(id) {
   return episodes.find((progress) => !progress.watched && progress.duration > 0 &&
     progress.t > 5 && progress.t < progress.duration - 60) || episodes[0] || null;
 }
+
+// Detecta buffering prolongado sem registrar URL, fonte, título ou posição do vídeo.
+let playbackStallTimer = null;
+let playbackStallReported = false;
+function beginPlaybackStallWatch() {
+  if (playbackStallTimer !== null || playbackStallReported) return;
+  playbackStallTimer = setTimeout(() => {
+    playbackStallTimer = null;
+    playbackStallReported = true;
+    logEvent('WARN', 'reprodução aguardando dados por mais de 15 segundos');
+  }, 15_000);
+}
+function clearPlaybackStallWatch() {
+  if (playbackStallTimer !== null) clearTimeout(playbackStallTimer);
+  playbackStallTimer = null;
+  playbackStallReported = false;
+}
+video?.addEventListener('waiting', beginPlaybackStallWatch);
+video?.addEventListener('stalled', beginPlaybackStallWatch);
+video?.addEventListener('playing', clearPlaybackStallWatch);
+video?.addEventListener('canplay', clearPlaybackStallWatch);
+video?.addEventListener('pause', clearPlaybackStallWatch);
+video?.addEventListener('emptied', clearPlaybackStallWatch);
 
 // Cartaz remoto indisponível: substitui a imagem quebrada pelo título, sem deixar ícone de erro.
 view.addEventListener('error', (event) => {
