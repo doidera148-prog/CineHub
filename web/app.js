@@ -24,8 +24,13 @@ function flushSearch(input, callback) {
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+// O modo web ainda não tem equivalência para os comandos nativos Rust/Tauri.
+// Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
+const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
+const invoke = (cmd, args) => {
+  if (!IS_TAURI) return Promise.reject(new Error('Este recurso ainda não está disponível na versão web do CineHub.'));
+  return window.__TAURI__.core.invoke(cmd, args);
+};
 async function call(cmd, args) {
   try {
     return await invoke(cmd, args);
@@ -3221,6 +3226,24 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
+  if (!IS_TAURI) {
+    document.body.classList.add('pwa-preview');
+    document.title = 'CineHub · versão web em preparação';
+    document.querySelectorAll('[data-nav]').forEach((link) => link.removeAttribute('aria-current'));
+    setView(`
+      <section class="pwa-compat" aria-labelledby="pwa-compat-title">
+        <div class="pwa-compat-mark" aria-hidden="true">▶</div>
+        <p class="eyebrow">CINEHUB PARA IPHONE</p>
+        <h1 id="pwa-compat-title">A versão web está em preparação</h1>
+        <p>Esta versão já pode ser instalada como atalho na tela inicial, mas os recursos do CineHub ainda dependem do aplicativo nativo e não estão disponíveis no Safari.</p>
+        <div class="pwa-compat-list">
+          <div><strong>O que estamos preparando</strong><span>Catálogos, addons, biblioteca e reprodução compatíveis com o Safari.</span></div>
+          <div><strong>Atualizações</strong><span>Quando a versão web estiver pronta, os arquivos da interface poderão ser atualizados pelo servidor.</span></div>
+        </div>
+        <p class="muted small">Não é necessário instalar agora. Esta página não substitui a versão Android ou desktop.</p>
+      </section>`);
+    return;
+  }
   const seq = ++routeSeq;
   const alive = () => seq === routeSeq;
   if (sectionOf() !== 'settings' && torrentStatsTimer !== null) {
