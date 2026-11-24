@@ -62,3 +62,12 @@ test("does not send while offline", async () => {
   await c.api.send("WARN");
   assert.equal(c.requests.length, 0);
 });
+
+test("classifies a rejection without transmitting its original message", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "promessa rejeitada: título privado e https://private.example");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "frontend.unhandled_rejection");
+  assert.equal(payload.message, "Erro técnico capturado pelo aplicativo.");
+  assert.equal(c.requests[0][1].body.includes("private"), false);
+});
