@@ -1,7 +1,7 @@
 /* Cache apenas do shell estático explicitamente listado e do mesmo domínio.
  * Nunca cacheia imagens dinâmicas, APIs, addons, credenciais, streams ou mídia. */
 const CACHE_PREFIX = 'cinehub-pwa-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const SHELL_ASSETS = [
   './lib.js',
   './telemetry.js',
   './pwa.js',
+  './pwa-local.js',
   './app.js',
   './torrent-playback.js',
   './kodi.js',

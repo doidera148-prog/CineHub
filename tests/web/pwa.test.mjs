@@ -47,9 +47,33 @@ try {
     if (request.url().startsWith(base)) failedLocalRequests.push(request.url());
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.locator('.pwa-compat').waitFor({ state: 'visible' });
-  assert.match(await page.locator('#pwa-compat-title').textContent(), /versão web está em preparação/i);
-  assert.equal(await page.locator('.pwa-compat').count(), 1);
+  await page.locator('.pwa-app').waitFor({ state: 'visible' });
+  assert.match(await page.locator('.pwa-header h1').textContent(), /sua lista/i);
+  await page.locator('#pwa-title').fill('Interestelar');
+  await page.locator('#pwa-type').selectOption('Filme');
+  await page.locator('#pwa-add-form button[type="submit"]').click();
+  await page.locator('.pwa-item').waitFor({ state: 'visible' });
+  assert.match(await page.locator('.pwa-item').innerText(), /Interestelar/);
+  await page.locator('[data-pwa-action="toggle"]').click();
+  assert.match(await page.locator('.pwa-item').innerText(), /Já assisti/);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.pwa-item').waitFor({ state: 'visible' });
+  assert.match(await page.locator('.pwa-item').innerText(), /Interestelar/, 'local list persists after reload');
+  await page.locator('[data-pwa-filter="watched"]').click();
+  assert.equal(await page.locator('.pwa-item').count(), 1);
+  await page.locator('[data-pwa-filter="want"]').click();
+  assert.equal(await page.locator('.pwa-item').count(), 0);
+  await page.locator('[data-pwa-filter="all"]').click();
+  await page.locator('#pwa-search').fill('não existe');
+  assert.match(await page.locator('#pwa-list').innerText(), /nenhum conteúdo/i);
+  await page.locator('#pwa-search').fill('interestelar');
+  assert.equal(await page.locator('.pwa-item').count(), 1);
+  await page.locator('[href="#/install"]').click();
+  assert.match(await page.locator('#view').innerText(), /Adicionar o CineHub à Tela de Início/);
+  await page.locator('[href="#/about"]').click();
+  assert.match(await page.locator('#view').innerText(), /O que ainda não funciona/);
+  await page.locator('[href="#/library"]').click();
+  assert.equal(await page.locator('.pwa-item').count(), 1);
   assert.equal(await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute('href')), './manifest.webmanifest');
 
   const manifest = await (await page.request.get(base + 'manifest.webmanifest')).json();
@@ -81,7 +105,8 @@ try {
   assert.match(sw, /request\.method !== 'GET'/);
   assert.match(sw, /url\.origin !== self\.location\.origin/);
   assert.match(sw, /SHELL_ASSET_URLS\.has\(url\.href\)/, 'only explicitly listed static assets may enter the cache');
-  assert.match(sw, /CACHE_PREFIX}v2/, 'new cache version evicts entries from the previous policy');
+  assert.match(sw, /CACHE_PREFIX}v3/, 'new cache version includes local PWA features');
+  assert.match(sw, /pwa-local\\.js/, 'local PWA module is explicitly cached');
   assert.doesNotMatch(sw, /Cache-Control|Authorization|localStorage/);
   console.log('PWA: GitHub Pages subpath, local assets, fallback, manifest and static-only service worker passed.');
 } finally {

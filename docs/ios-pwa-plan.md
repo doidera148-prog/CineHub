@@ -35,8 +35,11 @@ Esta é uma evolução progressiva. Instalar a interface não significa que todo
 
 ### Etapa 2 — Recursos web locais
 
-- Separar capacidades da UI e persistir preferências/biblioteca localmente quando o modelo de dados permitir.
-- Implementar importação/exportação local sem enviar dados a servidores.
+- [x] Biblioteca pessoal independente do backend: adicionar títulos, categorias, busca, filtros e marcação de assistidos.
+- [x] Persistência local, sem conta, sincronização remota ou telemetria de conteúdo.
+- [x] Exportação/importação de backup JSON com validação e limites.
+- [x] Instruções de instalação no iPhone e explicação transparente das limitações.
+- [ ] Validar persistência e restauração em Safari real, inclusive após adicionar à Tela de Início.
 - Não duplicar lógica Rust em JavaScript sem testes de contrato.
 
 ### Etapa 3 — Catálogos online gratuitos (condicional)
@@ -67,4 +70,4 @@ Nenhum deploy, habilitação de Pages, domínio/DNS, Worker, upgrade ou publica�
 
 ## Progresso da PR #74
 
-A branch contém a base inicial do manifesto, service worker, metadados iOS, fallback de compatibilidade e testes. Isso ainda não é um CineHub funcional no Safari e não foi publicado.
+A branch contém manifesto, service worker com allowlist explícita e biblioteca pessoal local com busca, filtros, marcação de assistidos e backup/importação. Catálogos, addons e reprodução continuam indisponíveis no Safari. A PWA ainda não foi publicada.
