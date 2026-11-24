@@ -214,6 +214,23 @@ main {
  * Filmes, Séries e Animes usam a mesma barra superior para iniciar uma busca global. */
 body.search-active .topbar { display: none; }
 
+/* Pesquisa contextual restrita ao catálogo da aba atual. */
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(100%, 42rem);
+  margin: 0.9rem 0 1.2rem;
+}
+.catalog-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.catalog-search button {
+  min-height: 2.6rem;
+  white-space: nowrap;
+}
+
 /* Busca: campo compacto à direita que abre ao receber foco. */
 .topbar {
   position: fixed;
