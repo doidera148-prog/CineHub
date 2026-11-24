@@ -58,6 +58,12 @@
     if (/abrir torrent falhou|player nativo indisponivel|falha ao iniciar reproducao/.test(hint)) {
       return { event: 'playback.start_failure', subsystem: 'playback', failure: 'start_failed', severity };
     }
+    if (/reproduc.*aguardando dados|reproduc.*travada/.test(hint)) {
+      return { event: 'playback.error', subsystem: 'playback', failure: 'playback_stall', severity: 'warning' };
+    }
+    if (/falha ao carregar recurso/.test(hint)) {
+      return { event: 'ui.anomaly', subsystem: 'resources', failure: 'resource_load_failure', severity: 'warning' };
+    }
     if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|libmpv/.test(hint)) {
       return { event: 'playback.error', subsystem: 'playback', failure: 'playback_pipeline', severity };
     }
