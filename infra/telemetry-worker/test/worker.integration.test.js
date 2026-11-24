@@ -88,7 +88,7 @@ test("deduplicates an event while tracking first, last and occurrence count", as
     const updates = f.requests.filter(x => x.url.endsWith("/issues/321") && x.options.method === "PATCH");
     assert.equal(updates.length, 1);
     const updatedBody = JSON.parse(updates[0].options.body).body;
-    assert.match(updatedBody, /Total recebido:\\*\\* 2/);
+    assert.match(updatedBody, /Total recebido:\*\* 2/);
     const stored = [...f.values.entries()].find(([key]) => key.startsWith("dedupe:"));
     const occurrence = JSON.parse(stored[1]);
     assert.equal(occurrence.issue, 321);
