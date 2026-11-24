@@ -165,7 +165,6 @@ test("fails closed when required Worker configuration is missing", async () => {
   const f = fixture();
   try {
     const env = { ...f.env, GITHUB_APP_PRIVATE_KEY: "" };
-    const response = await f.send.call(null);
     const direct = await worker.fetch(new Request("https://worker.test/v1/events", {
       method: "POST",
       headers: { origin: "tauri://localhost", "content-type": "application/json" },
@@ -264,7 +263,6 @@ test("maps GitHub token and issue API failures to a sanitized 502 response", asy
     const response = await f.send();
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), { error: "upstream_failed" });
-    assert.equal(await response.text().catch(() => ""), "");
   } finally { f.restore(); }
 });
 
