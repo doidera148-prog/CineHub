@@ -43,7 +43,7 @@ async function githubInstallationToken(env) {
   })));
   const unsigned = header + "." + payload;
   const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, "\n");
-  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const body = pem.replace(/-----BEGIN (?:RSA )?PRIVATE KEY-----|-----END (?:RSA )?PRIVATE KEY-----|\s/g, "");
   let der = Uint8Array.from(atob(body), c => c.charCodeAt(0));
   if (pem.includes("BEGIN RSA PRIVATE KEY")) {
     const derLength = (length) => {
