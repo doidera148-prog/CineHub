@@ -294,6 +294,7 @@ try {
   await page.locator('#catalog-search-input').fill('filme-local');
   await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
   await waitForQuery('filme-local', 'movie');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
   assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado filme-local/);
   assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
 
@@ -301,6 +302,7 @@ try {
   await page.locator('#catalog-search-input').fill('serie-local');
   await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
   await waitForQuery('serie-local', 'series');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
   assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado serie-local/);
 
   await page.goto(`${base}/#/animes`);
