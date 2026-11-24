@@ -42,6 +42,9 @@ function logEvent(level, message) {
   } catch {
     /* sem backend (ex.: pré-visualização): nada a registrar */
   }
+  // O envio remoto só ocorre após consentimento explícito nas configurações.
+  // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
+  window.CineHubTelemetry?.send(level, message);
 }
 window.addEventListener('error', (e) => logEvent('ERROR', `erro de script: ${e.message || 'desconhecido'}`));
 window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', `promessa rejeitada: ${describeError(e.reason)}`));
@@ -2890,6 +2893,11 @@ async function settingsPage() {
       <section class="settings-section">
         <h2>Dados e privacidade</h2>
         <p class="muted small">Biblioteca, progresso e preferências ficam armazenados localmente neste aparelho.</p>
+        <label class="setting-toggle" for="telemetry-consent">
+          <span><strong>Compartilhar diagnósticos técnicos</strong><small>Opcional e desligado por padrão. Envia apenas categorias de erros, versão do app quando disponível e plataforma. Não envia títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis.</small></span>
+          <input id="telemetry-consent" type="checkbox"${window.CineHubTelemetry?.isEnabled() ? ' checked' : ''}>
+        </label>
+        <p id="telemetry-consent-status" class="muted small" role="status" aria-live="polite">Você pode alterar esta escolha a qualquer momento.</p>
         <div class="dataactions">
           <button id="open-library" class="chip" type="button">Abrir biblioteca</button>
           <button id="export-diag" class="chip" type="button">Exportar diagnóstico</button>
@@ -2901,6 +2909,15 @@ async function settingsPage() {
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
   $('#open-library').onclick = () => { location.hash = '#/library'; };
   $('#export-diag').onclick = exportDiagnostics;
+  const telemetryConsent = $('#telemetry-consent');
+  const telemetryStatus = $('#telemetry-consent-status');
+  telemetryConsent.onchange = () => {
+    const enabled = window.CineHubTelemetry?.setEnabled(telemetryConsent.checked) === true;
+    telemetryConsent.checked = enabled;
+    telemetryStatus.textContent = enabled
+      ? 'Compartilhamento ativado. Somente eventos técnicos futuros serão enviados.'
+      : 'Compartilhamento desativado. Nenhum novo evento será enviado.';
+  };
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
     const checkButton = $('#android-update-check');
