@@ -43,6 +43,9 @@ test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
   const payload = JSON.parse(options.body);
   assert.deepEqual(payload, {
     event: "frontend.error",
+    subsystem: "ui",
+    failure: "uncategorized",
+    severity: "error",
     message: "Erro técnico capturado pelo aplicativo.",
     version: "unknown",
     platform: "windows",
@@ -345,4 +348,45 @@ test("falls back to unknown version when the native version provider rejects", a
   const payload = JSON.parse(c.requests[0][1].body);
   assert.equal(payload.version, "unknown");
   assert.equal(c.requests[0][1].body.includes("private runtime detail"), false);
+});
+
+
+test("classifies failures by subsystem without transmitting raw diagnostic text", async () => {
+  const cases = [
+    ["ERROR", "falha IPC do backend", "frontend.error", "native_bridge", "ipc_operation"],
+    ["WARN", "operação do backend lenta", "performance.slow_operation", "performance", "operation_timeout"],
+    ["WARN", "falha ao carregar recurso da interface", "ui.anomaly", "resources", "resource_load_failure"],
+    ["WARN", "reprodução aguardando dados por mais de 15 segundos", "playback.error", "playback", "playback_stall"],
+    ["WARN", "falha ao instalar addon privado", "catalog.error", "catalog", "catalog_source"],
+    ["WARN", "verificação automática de atualização falhou", "updater.error", "updater", "update_flow"],
+    ["ERROR", "falha ao salvar armazenamento local", "frontend.error", "storage", "storage_operation"],
+  ];
+  for (const [level, message, event, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send(level, message);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, event, message);
+    assert.equal(payload.subsystem, subsystem, message);
+    assert.equal(payload.failure, failure, message);
+    assert.equal(payload.message.includes(message), false);
+  }
+});
+
+test("normalizes accented Portuguese messages for stable classification", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "catálogo de animes indisponível");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "catalog.error");
+  assert.equal(payload.subsystem, "catalog");
+  assert.equal(payload.failure, "catalog_source");
+});
+
+test("never includes raw URLs, hashes, titles or exception messages in structured metadata", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "reprodução falhou: título secreto https://private.example 0123456789abcdef0123456789abcdef");
+  const body = c.requests[0][1].body;
+  for (const value of ["título secreto", "private.example", "0123456789abcdef"]) assert.equal(body.includes(value), false);
+  const payload = JSON.parse(body);
+  assert.equal(payload.subsystem, "playback");
+  assert.equal(payload.failure, "playback_pipeline");
 });
