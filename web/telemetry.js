@@ -47,21 +47,42 @@
     return 'unknown';
   }
 
-  function eventFor(level, message) {
-    const hint = String(message ?? '').toLowerCase();
-    if (hint.startsWith('promessa rejeitada:')) return 'frontend.unhandled_rejection';
-    // Só classifica como falha de início quando a mensagem identifica explicitamente
-    // uma operação de abertura. Erros genéricos do Video.js também ocorrem durante
-    // reprodução já iniciada e não devem ser rotulados como falha de inicialização.
-    if (
-      hint.startsWith('abrir torrent falhou:')
-      || hint.startsWith('player nativo indisponível')
-      || hint.startsWith('falha ao iniciar reprodução:')
-    ) return 'playback.start_failure';
-    if (hint.includes('torrent') || hint.includes('reprodução')) return 'playback.error';
-    if (hint.includes('atualização') || hint.includes('atualizador')) return 'updater.error';
-    if (hint.includes('addon') || hint.includes('catálogo')) return 'catalog.error';
-    return String(level).toUpperCase() === 'ERROR' ? 'frontend.error' : 'ui.anomaly';
+  // Classificação determinística: somente valores de uma lista fixa saem do aparelho.
+  // A mensagem original é usada localmente para classificar, nunca é transmitida.
+  function classify(level, message) {
+    const hint = String(message ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
+    if (hint.startsWith('promessa rejeitada:')) {
+      return { event: 'frontend.unhandled_rejection', subsystem: 'runtime', failure: 'unhandled_promise', severity };
+    }
+    if (/abrir torrent falhou|player nativo indisponivel|falha ao iniciar reproducao/.test(hint)) {
+      return { event: 'playback.start_failure', subsystem: 'playback', failure: 'start_failed', severity };
+    }
+    if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|libmpv/.test(hint)) {
+      return { event: 'playback.error', subsystem: 'playback', failure: 'playback_pipeline', severity };
+    }
+    if (/torrent|magnet|peer|seeder|download/.test(hint)) {
+      return { event: 'playback.error', subsystem: 'torrent', failure: 'torrent_session', severity };
+    }
+    if (/catalogo|addon|provedor|fonte|buscar fontes/.test(hint)) {
+      return { event: 'catalog.error', subsystem: 'catalog', failure: 'catalog_source', severity };
+    }
+    if (/atualiz|updater|update/.test(hint)) {
+      return { event: 'updater.error', subsystem: 'updater', failure: 'update_flow', severity };
+    }
+    if (/armazen|storage|localstorage|backup|persist/.test(hint)) {
+      return { event: 'frontend.error', subsystem: 'storage', failure: 'storage_operation', severity };
+    }
+    if (/ipc|invoke|tauri|comando do player|backend/.test(hint)) {
+      return { event: 'frontend.error', subsystem: 'native_bridge', failure: 'ipc_operation', severity };
+    }
+    if (/slow|lenta|demorou|timeout|tempo limite/.test(hint)) {
+      return { event: 'performance.slow_operation', subsystem: 'performance', failure: 'operation_timeout', severity: 'warning' };
+    }
+    if (/erro de script|script error/.test(hint)) {
+      return { event: 'frontend.error', subsystem: 'runtime', failure: 'script_error', severity };
+    }
+    return { event: severity === 'error' ? 'frontend.error' : 'ui.anomaly', subsystem: 'ui', failure: 'uncategorized', severity };
   }
 
   async function send(level, message) {
@@ -73,7 +94,7 @@
 
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
-      event: eventFor(level, message),
+      ...classify(level, message),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
         : 'Anomalia técnica capturada pelo aplicativo.',
