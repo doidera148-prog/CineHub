@@ -325,7 +325,7 @@ try {
   }
 
   // A pesquisa global continua acessível fora dos catálogos.
-  await page.goto(`${base}/#/ `.replace('/#/', '#/'));
+  await page.goto(`${base}/#/`);
   assert.equal(await page.locator('#top-search-form').isVisible(), true,
     'a barra global deve continuar disponível na página inicial');
 
@@ -445,7 +445,7 @@ try {
 
 
   // Layout desktop: cabeçalho em duas faixas sem sobrepor marca, navegação e pesquisa.
-  await page.goto(`${base}/#/movies`);
+  await page.goto(`${base}/#/`);
   for (const width of [768, 900, 1024, 1100, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     const layout = await page.evaluate(() => {
