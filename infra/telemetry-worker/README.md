@@ -17,7 +17,7 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 
 ## Entrega e repetição
 
-O cliente verifica o status HTTP. Repetições de rede, HTTP 429 e erros 5xx recebem no máximo duas novas tentativas, com espera curta e limitada; erros 4xx permanentes não são repetidos. O Worker devolve `Retry-After` em respostas 429. A interface não aguarda a telemetria para continuar funcionando.
+O cliente verifica o status HTTP. Repetições de rede, HTTP 429 e erros 5xx recebem no máximo duas novas tentativas, com espera limitada a 60 segundos (respeitando `Retry-After` do Worker); erros 4xx permanentes não são repetidos. O Worker devolve `Retry-After` em respostas 429. A interface não aguarda a telemetria para continuar funcionando.
 
 As repetições são seguras em condições normais porque o Worker deduplica o fingerprint. Como a deduplicação usa KV, uma corrida concorrente ainda pode criar Issues duplicadas; não existe garantia de entrega exatamente uma vez.
 
