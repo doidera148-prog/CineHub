@@ -18,7 +18,7 @@ Consulte [infra/telemetry-worker/README.md](../infra/telemetry-worker/README.md)
 
 A chave privada da App deve existir somente nos secrets do Cloudflare. Nunca a envie no chat, em Issues ou em commits.
 
-O Worker aceita apenas nomes de eventos e plataformas definidos em seu código. Não aceita logs brutos nem anexos; remove URLs, magnets, IPs, hashes e valores de credenciais; limita o corpo a 8 KiB e aplica limite básico por IP. Eventos idênticos são agrupados por fingerprint por 30 dias. O endpoint é público e, portanto, a limitação de taxa não substitui monitoramento de abuso.
+O Worker aceita apenas nomes de eventos e plataformas definidos em seu código. Não aceita logs brutos nem anexos; remove URLs, magnets, IPs, hashes e valores de credenciais; limita o corpo a 8 KiB e aplica limite básico por IP. Eventos idênticos são agrupados por fingerprint por 30 dias. O endpoint é público e, portanto, a limitação de taxa não substitui monitoramento de abuso. O Worker usa o IP de origem somente como chave temporária de limitação de taxa no KV, com expiração de 120 segundos; ele não é incluído na Issue.
 
 ## Relatos manuais
 
