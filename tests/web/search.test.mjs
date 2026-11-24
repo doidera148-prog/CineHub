@@ -343,8 +343,8 @@ try {
   assert.equal(await page.locator('h1').innerText(), 'Animes');
   assert.equal(await page.locator('#anime-search-form').count(), 0,
     'a aba Animes não deve criar um formulário de busca separado');
-  assert.equal(await page.locator('#top-search-form').isVisible(), true,
-    'a aba Animes deve exibir a mesma barra superior de pesquisa de Filmes e Séries');
+  assert.equal(await page.locator('#top-search-form').isVisible(), false,
+    'a aba Animes deve ocultar a barra global e manter somente a busca contextual');
   assert.equal(await page.locator('#anime-personal-rows').isVisible(), true,
     'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
   assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
@@ -370,7 +370,10 @@ try {
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
 
-  // A barra superior deve pesquisar animes diretamente da aba Animes usando o fluxo global.
+  // A pesquisa global continua disponível na rota Pesquisar, fora das abas de catálogo.
+  await page.goto(`${base}/#/search`);
+  assert.equal(await page.locator('#top-search-form').isVisible(), true,
+    'a barra global deve continuar disponível na aba Pesquisar');
   await page.locator('#q').fill('  anime-catalog  ');
   await submit('#q', '#top-search-submit');
   await waitForQuery('anime-catalog', null);
