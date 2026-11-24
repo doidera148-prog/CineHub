@@ -390,3 +390,42 @@ test("never includes raw URLs, hashes, titles or exception messages in structure
   assert.equal(payload.subsystem, "playback");
   assert.equal(payload.failure, "playback_pipeline");
 });
+
+
+test("classifies native command failures without transmitting command names or arguments", async () => {
+  const cases = [
+    ["catalog", "frontend.error", "native_bridge", "ipc_catalog"],
+    ["addons", "frontend.error", "native_bridge", "ipc_addons"],
+    ["playback", "frontend.error", "native_bridge", "ipc_playback"],
+    ["torrent", "frontend.error", "native_bridge", "ipc_torrent"],
+    ["updater", "frontend.error", "native_bridge", "ipc_updater"],
+    ["storage", "frontend.error", "native_bridge", "ipc_storage"],
+    ["diagnostics", "frontend.error", "native_bridge", "ipc_diagnostics"],
+    ["search", "frontend.error", "native_bridge", "ipc_search"],
+    ["other", "frontend.error", "native_bridge", "ipc_other"],
+  ];
+  for (const [group, event, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", `falha IPC ${group}`);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, event);
+    assert.equal(payload.subsystem, subsystem);
+    assert.equal(payload.failure, failure);
+    assert.equal(payload.message.includes(group), false);
+  }
+});
+
+test("classifies Android decoder failures by hardware, software or unknown", async () => {
+  for (const [kind, failure] of [
+    ["hardware", "decoder_hardware_failure"],
+    ["software", "decoder_software_failure"],
+    ["desconhecido", "decoder_unknown_failure"],
+  ]) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", `falha decoder ${kind}`);
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, "playback.error");
+    assert.equal(payload.subsystem, "playback");
+    assert.equal(payload.failure, failure);
+  }
+});
