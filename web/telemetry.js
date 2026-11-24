@@ -86,7 +86,7 @@
     if (!isEnabled() || !navigator.onLine) return;
 
     try {
-      await fetch(ENDPOINT, {
+      const response = await fetch(ENDPOINT, {
         method: 'POST',
         mode: 'cors',
         credentials: 'omit',
@@ -96,8 +96,17 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      // Não repetir automaticamente: o servidor pode ter criado a Issue antes
+      // de uma falha de rede/resposta, e um retry poderia gerar duplicatas.
+      if (!response || response.ok !== true) {
+        return { sent: false, reason: 'http_error', status: Number(response?.status) || 0 };
+      }
+      let result = null;
+      try { result = await response.json(); } catch { /* resposta sem JSON */ }
+      return { sent: result?.ok === true, reason: result?.ok === true ? null : 'invalid_response', status: response.status };
     } catch {
       // Telemetria nunca pode interromper ou atrasar o uso do aplicativo.
+      return { sent: false, reason: 'network_error', status: 0 };
     }
   }
 
