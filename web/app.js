@@ -2894,7 +2894,7 @@ async function settingsPage() {
         <h2>Dados e privacidade</h2>
         <p class="muted small">Biblioteca, progresso e preferências ficam armazenados localmente neste aparelho.</p>
         <label class="setting-toggle" for="telemetry-consent">
-          <span><strong>Compartilhar diagnósticos técnicos</strong><small>Opcional e desligado por padrão. Envia apenas categorias de erros, versão indisponível e plataforma. Não envia títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis.</small></span>
+          <span><strong>Compartilhar diagnósticos técnicos</strong><small>Opcional e desligado por padrão. Envia apenas categorias de erros, versão do app quando disponível e plataforma. Não envia títulos assistidos, histórico, addons, URLs, magnets, arquivos ou mensagens brutas. O envio pode consumir dados móveis.</small></span>
           <input id="telemetry-consent" type="checkbox"${window.CineHubTelemetry?.isEnabled() ? ' checked' : ''}>
         </label>
         <p id="telemetry-consent-status" class="muted small" role="status" aria-live="polite">Você pode alterar esta escolha a qualquer momento.</p>
