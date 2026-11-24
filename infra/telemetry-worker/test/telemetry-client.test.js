@@ -5,11 +5,11 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)" } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
-    window: {},
+    window: getVersion ? { __TAURI__: { app: { getVersion } } } : {},
     navigator: { onLine: online, userAgent },
     localStorage: {
       getItem: (key) => values.get(key) ?? null,
@@ -61,6 +61,19 @@ test("does not send while offline", async () => {
   const c = client({ consent: "true", online: false });
   await c.api.send("WARN");
   assert.equal(c.requests.length, 0);
+});
+
+test("does not send if consent is revoked while app version is loading", async () => {
+  let resolveVersion;
+  const versionPromise = new Promise((resolve) => { resolveVersion = resolve; });
+  const c = client({ consent: "true", getVersion: () => versionPromise });
+  const pendingSend = c.api.send("ERROR");
+  await Promise.resolve();
+  c.api.setEnabled(false);
+  resolveVersion("0.2.9");
+  await pendingSend;
+  assert.equal(c.requests.length, 0);
+  assert.equal(c.api.isEnabled(), false);
 });
 
 test("classifies a rejection without transmitting its original message", async () => {
