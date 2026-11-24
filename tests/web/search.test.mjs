@@ -368,6 +368,7 @@ try {
     'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
+  await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Nenhum catálogo de anime'));
   assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
 
   // A pesquisa global continua disponível na rota Pesquisar, fora das abas de catálogo.
