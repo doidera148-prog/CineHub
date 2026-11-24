@@ -33,7 +33,11 @@ function fixture() {
       return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
     }
     if (String(url).endsWith("/issues")) {
-      return new Response(JSON.stringify({ number: 321 }), { status: 201 });
+      const body = JSON.parse(options.body || "{}").body || "";
+      return new Response(JSON.stringify({ number: 321, body }), { status: 201 });
+    }
+    if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
+      return new Response(JSON.stringify({ number: 321 }), { status: 200 });
     }
     throw new Error("unexpected upstream URL");
   };
@@ -81,6 +85,10 @@ test("deduplicates an event while tracking first, last and occurrence count", as
     assert.equal(second.status, 200);
     assert.deepEqual(await second.json(), { ok: true, deduplicated: true, issue: 321, occurrences: 2 });
     assert.equal(f.requests.filter(x => x.url.endsWith("/issues")).length, 1);
+    const updates = f.requests.filter(x => x.url.endsWith("/issues/321") && x.options.method === "PATCH");
+    assert.equal(updates.length, 1);
+    const updatedBody = JSON.parse(updates[0].options.body).body;
+    assert.match(updatedBody, /Total recebido:\\*\\* 2/);
     const stored = [...f.values.entries()].find(([key]) => key.startsWith("dedupe:"));
     const occurrence = JSON.parse(stored[1]);
     assert.equal(occurrence.issue, 321);
