@@ -6,7 +6,9 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 
 - Aceita somente eventos e plataformas permitidos; não aceita logs brutos nem anexos.
 - Sanitiza URLs, magnets, IPs, hashes e valores de credenciais.
-- Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV).
+- Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV); a chave temporária usa SHA-256 do IP, nunca o IP bruto, e expira em 120 segundos.
+- Se o KV estiver indisponível, rejeita temporariamente a requisição em vez de aceitar eventos sem proteção.
+- Não repete automaticamente envios com falha no cliente, pois a Issue pode ter sido criada antes de uma falha de resposta.
 - Deduplica eventos iguais por fingerprint durante 30 dias.
 - Usa token de instalação de GitHub App de curta duração; nenhum PAT fica no cliente.
 - Não executa código enviado pelo dispositivo e não faz merge nem publica releases.
