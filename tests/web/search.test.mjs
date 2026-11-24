@@ -314,17 +314,20 @@ try {
     'a busca local de animes deve manter o contexto anime mesmo quando o tipo técnico é series');
   assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
 
-  // Barra superior continua sendo uma pesquisa global, separada da busca contextual da aba.
-  await page.goto(`${base}/#/movies`);
-  const beforeTopSearch = (await calls()).length;
-  await page.locator('#q').fill('  topo  ');
-  await page.waitForTimeout(1200);
-  assert.equal((await calls()).length, beforeTopSearch, 'campo superior não deve pesquisar durante digitação');
-  await submit('#q', '#top-search-submit');
-  await waitForQuery('topo', null);
-  await page.waitForFunction(() => location.hash.startsWith('#/search?q=topo'));
-  await page.waitForFunction(() => document.querySelector('#search-status')?.textContent === '1 resultado');
-  assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
+  // A busca global não aparece nas abas de catálogo; cada uma mantém apenas a busca contextual.
+  for (const route of ['movies', 'series', 'animes']) {
+    await page.goto(`${base}/#/${route}`);
+    await page.waitForSelector('#catalog-search-input');
+    assert.equal(await page.locator('#top-search-form').isVisible(), false,
+      `a barra global deve ficar oculta na aba ${route}`);
+    assert.equal(await page.locator('#catalog-search-form').isVisible(), true,
+      `a busca contextual deve continuar visível na aba ${route}`);
+  }
+
+  // A pesquisa global continua acessível fora dos catálogos.
+  await page.goto(`${base}/#/ `.replace('/#/', '#/'));
+  assert.equal(await page.locator('#top-search-form').isVisible(), true,
+    'a barra global deve continuar disponível na página inicial');
 
   // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
   // A busca contextual de anime acima já visitou essa rota; reinicia os marcadores da fixture
