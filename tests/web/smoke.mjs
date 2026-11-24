@@ -66,7 +66,7 @@ async function check(viewport, label) {
   if (label === 'desktop') {
     await page.goto(`${base}/#/movies`); await page.waitForTimeout(250);
     await page.locator('body').click({ position: { x: 2, y: 2 } }); await page.keyboard.press('/');
-    if (await page.evaluate(() => document.activeElement?.id) !== 'q') failures.push('[desktop] atalho / não focou busca');
+    if (await page.evaluate(() => document.activeElement?.id) !== 'catalog-search-input') failures.push('[desktop] atalho / não focou a busca contextual do catálogo');
   }
   if (label === 'celular') {
     // Página nova: o teste acima usou teclado, e isso liga o modo controle remoto (foco vai para a lista).
