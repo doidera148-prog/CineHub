@@ -24,6 +24,8 @@ const server = createServer(async (req, res) => {
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const base = `http://127.0.0.1:${server.address().port}`;
 const fixture = `
+// Os testes de pesquisa não avaliam consentimento; simulam recusa antes do app iniciar.
+try { localStorage.setItem('cinehubTelemetryConsent', 'false'); } catch {}
 window.__searchCalls = [];
 window.__metaCalls = [];
 window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
