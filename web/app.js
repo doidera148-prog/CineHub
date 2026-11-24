@@ -44,7 +44,7 @@ function logEvent(level, message) {
   }
   // O envio remoto só ocorre após consentimento explícito nas configurações.
   // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
-  window.CineHubTelemetry?.send(level);
+  window.CineHubTelemetry?.send(level, message);
 }
 window.addEventListener('error', (e) => logEvent('ERROR', `erro de script: ${e.message || 'desconhecido'}`));
 window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', `promessa rejeitada: ${describeError(e.reason)}`));
