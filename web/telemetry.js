@@ -70,6 +70,10 @@
       platform: platform(),
     };
 
+    // O usuário pode revogar o consentimento enquanto appVersion() está pendente.
+    // Revalidar imediatamente antes do fetch impede esse envio tardio.
+    if (!isEnabled() || !navigator.onLine) return;
+
     try {
       await fetch(ENDPOINT, {
         method: 'POST',
