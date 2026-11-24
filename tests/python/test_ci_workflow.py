@@ -6,15 +6,15 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
-CHECKOUT_V4_SHA = "fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
+CHECKOUT_V7_0_1_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 
 class CiWorkflowTests(unittest.TestCase):
-    def test_all_checkout_steps_use_the_pinned_v4_revision(self):
+    def test_all_checkout_steps_use_the_pinned_v7_0_1_revision(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         checkout_refs = re.findall(r"uses:\s*actions/checkout@([0-9a-f]+)", workflow)
         self.assertGreater(len(checkout_refs), 0)
-        self.assertEqual(checkout_refs, [CHECKOUT_V4_SHA] * len(checkout_refs))
+        self.assertEqual(checkout_refs, [CHECKOUT_V7_0_1_SHA] * len(checkout_refs))
 
     def test_every_external_github_action_is_pinned_to_a_full_commit_sha(self):
         action_refs = []
