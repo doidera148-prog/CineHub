@@ -430,3 +430,56 @@ test("does not leak upstream error details in the response body", async () => {
     assert.equal(body.includes("secret repository"), false);
   } finally { f.restore(); }
 });
+
+
+test("stores structured diagnostic taxonomy in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "playback_stall",
+      severity: "warning",
+      message: "Anomalia técnica capturada pelo aplicativo.",
+    });
+    assert.equal(response.status, 201);
+    const issue = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issue.options.body).body;
+    assert.match(body, /\*\*Subsistema:\*\* playback/);
+    assert.match(body, /\*\*Tipo de falha:\*\* playback_stall/);
+    assert.match(body, /\*\*Severidade:\*\* warning/);
+  } finally { f.restore(); }
+});
+
+test("rejects unknown diagnostic taxonomy instead of accepting arbitrary client strings", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [
+      { subsystem: "private-user-data" },
+      { failure: "https://private.example/path" },
+      { severity: "critical-secret" },
+    ]) {
+      const response = await f.send(payload);
+      assert.equal(response.status, 400);
+    }
+    assert.equal(f.requests.length, 0);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("keeps backward compatibility with older clients that omit diagnostic taxonomy", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "frontend.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.2.9",
+      platform: "android",
+    });
+    assert.equal(response.status, 201);
+    const issue = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issue.options.body).body;
+    assert.match(body, /\*\*Subsistema:\*\* ui/);
+    assert.match(body, /\*\*Tipo de falha:\*\* uncategorized/);
+  } finally { f.restore(); }
+});
