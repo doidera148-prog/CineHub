@@ -89,3 +89,10 @@ A primeira base técnica foi adicionada na branch desta PR:
 A análise do backend confirmou que o cliente de addons e suas proteções DNS/SSRF estão acoplados ao runtime Rust/Tauri; o `axum` existente não é uma API hospedada. Por segurança, a próxima API começará somente com catálogos padrão e metadados, usando upstreams fixos no servidor. A primeira fase não aceitará URLs arbitrárias nem funcionará como proxy de addons personalizados. O contrato, as ameaças e os critérios mínimos estão em [ios-pwa-api-architecture.md](ios-pwa-api-architecture.md).
 
 **Bloqueio antes da implementação:** escolher e validar um runtime de API capaz de vincular a conexão ao endereço DNS validado, definir a origem HTTPS oficial e implementar rate limiting/CORS. Uma checagem DNS seguida de um fetch que resolve novamente o host não é suficiente. Nenhum endpoint ou serviço foi publicado nesta etapa.
+
+
+## Decisão de infraestrutura (24/11/2026)
+
+O alvo recomendado para a API é Workers como gateway HTTP fino + Cloudflare Containers para executar o serviço Rust, com egress bloqueado por padrão (`enableInternet = false`) e allowlist de hosts HTTPS exatos. A decisão, os limites de segurança, os hosts candidatos e os pré-requisitos estão em [ios-pwa-infrastructure-decision.md](ios-pwa-infrastructure-decision.md).
+
+A consulta somente de leitura à conta Cloudflare retornou HTTP 401: implantação de Containers exige Workers Paid. Nenhum plano foi alterado nem recurso criado. Antes de ativar esse caminho será necessária autorização explícita para eventual custo e prova de integração entre o resolvedor DNS Rust e o outbound interception.
