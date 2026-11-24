@@ -26,18 +26,6 @@ const esc = (s) =>
 
 // Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
-function nativeCommandGroup(command) {
-  const name = String(command ?? "");
-  if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "catalog";
-  if (/addon/.test(name)) return "addons";
-  if (/player|media_proxy/.test(name)) return "playback";
-  if (/torrent/.test(name)) return "torrent";
-  if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "updater";
-  if (/export|diagnostics_text|save_diagnostics/.test(name)) return "storage";
-  if (/diagnostics/.test(name)) return "diagnostics";
-  if (/search|home/.test(name)) return "search";
-  return "other";
-}
 async function call(cmd, args) {
   const started = globalThis.performance?.now?.() ?? Date.now();
   try {
@@ -45,7 +33,7 @@ async function call(cmd, args) {
   } catch (e) {
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
-    logEvent('ERROR', `falha IPC ${nativeCommandGroup(cmd)}`);
+    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other');
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
