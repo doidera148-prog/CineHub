@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchImpl } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
@@ -15,7 +15,8 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => values.set(key, value),
     },
-    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201 }; },
+    fetch: async (...args) => { requests.push(args); return fetchImpl ? fetchImpl(...args) : { ok: true, status: 201 }; },
+    setTimeout,
     Date,
     Object,
     String,
@@ -103,4 +104,31 @@ test("classifies explicit native and torrent startup failures", async () => {
     const payload = JSON.parse(c.requests[0][1].body);
     assert.equal(payload.event, "playback.start_failure", message);
   }
+});
+
+
+test("retries a transient server failure and then accepts delivery", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1 ? { ok: false, status: 503 } : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+});
+
+test("does not retry permanent client errors", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 400 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
 });
