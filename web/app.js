@@ -2228,6 +2228,8 @@ function playNative(stream, label, id, meta, subs, segments = []) {
 }
 
 async function playNativeSession(stream, label, id, meta, subs, segments = []) {
+  skipSegs = segments;
+  nativeFailure = null;
   const torrentToken = stream?.torrentToken || null;
   let completed = false;
   const saved = store.get('progress', {})[id];
@@ -2338,7 +2340,6 @@ async function play(stream, label, id, meta, subs) {
   }
   // Ao mudar para uma fonte não-torrent, libera a sessão anterior antes de iniciar outra.
   if (!stream?.torrentToken) await closeActiveTorrent();
-  nativeFailure = null;
   // Torrents já abertos são servidos pelo endpoint local do backend e nunca passam
   // pelo proxy HTTP público. Apenas fontes HTTP/HTTPS externas usam o proxy de mídia.
   if (window.CineHubLib.shouldUseMediaProxy(stream)) {
@@ -2359,7 +2360,6 @@ async function play(stream, label, id, meta, subs) {
     }
   }
   const segments = await skipSegmentsFor(id, meta);
-  skipSegs = segments;
   // No Windows, libmpv é o player principal para todos os formatos de mídia:
   // vídeo, áudio, contêineres e protocolos suportados pelo próprio mpv.
   // Não restringir por extensão: URLs sem extensão e streams também são válidos.
