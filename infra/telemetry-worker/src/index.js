@@ -192,8 +192,19 @@ export default {
         // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
         occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
       }
-      occurrence.count = Math.min(1_000_000, Math.max(1, Number(occurrence.count) || 1) + 1);
+      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
       occurrence.lastSeen = new Date().toISOString();
+      if (occurrence.body && occurrence.issue) {
+        let upstreamStage = "installation_token";
+        try {
+          const token = await githubInstallationToken(env);
+          upstreamStage = "update_issue";
+          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
+        } catch (error) {
+          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
+          return reply({ error: "upstream_failed" }, 502);
+        }
+      }
       await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
       return reply({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
     }
@@ -206,6 +217,7 @@ export default {
       const now = new Date().toISOString();
       await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
         issue: issue.number,
+        body: issue.body || "",
         firstSeen: now,
         lastSeen: now,
         count: 1,
