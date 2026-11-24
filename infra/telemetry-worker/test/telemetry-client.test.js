@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
 
-function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchImpl } = {}) {
+function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windows NT 10.0)", getVersion, fetchImpl, sleepImpl } = {}) {
   const values = new Map(consent === null ? [] : [["cinehubTelemetryConsent", consent]]);
   const requests = [];
   const context = {
@@ -16,7 +16,7 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       setItem: (key, value) => values.set(key, value),
     },
     fetch: async (...args) => { requests.push(args); return fetchImpl ? fetchImpl(...args) : { ok: true, status: 201 }; },
-    setTimeout,
+    setTimeout: sleepImpl || setTimeout,
     Date,
     Object,
     String,
@@ -131,4 +131,57 @@ test("does not retry permanent client errors", async () => {
   });
   await c.api.send("ERROR");
   assert.equal(calls, 1);
+});
+
+
+test("honors Retry-After from rate limiting instead of retrying inside the same window", async () => {
+  let calls = 0;
+  const delays = [];
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback, delay) => { delays.push(delay); callback(); },
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1
+        ? { ok: false, status: 429, headers: { get: (name) => name === "retry-after" ? "12" : null } }
+        : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [12000]);
+});
+
+test("caps a server-provided Retry-After to one minute", async () => {
+  let calls = 0;
+  const delays = [];
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback, delay) => { delays.push(delay); callback(); },
+    fetchImpl: async () => {
+      calls++;
+      return calls === 1
+        ? { ok: false, status: 429, headers: { get: () => "3600" } }
+        : { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [60000]);
+});
+
+test("retries a network failure without exposing the original error", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: async (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) throw new Error("private URL https://secret.invalid");
+      return { ok: true, status: 201 };
+    },
+  });
+  await c.api.send("ERROR", "falha com dado privado");
+  assert.equal(calls, 2);
+  assert.equal(c.requests[0][1].body.includes("secret"), false);
 });
