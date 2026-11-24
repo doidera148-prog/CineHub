@@ -19,6 +19,7 @@ const server = createServer(async (req, res) => {
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const base = `http://127.0.0.1:${server.address().port}`;
 const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026'}));switch(cmd){case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:[]};case'list_addons':return[];case'meta':return{meta:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); ${fixtures}`;
 const routes = ['#/', '#/movies', '#/series', '#/animes', '#/search?q=filme', '#/library', '#/addons', '#/detail/movie/tt1'];
 const failures = [];
 const browser = await chromium.launch();
@@ -57,7 +58,7 @@ async function check(viewport, label) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (response) => { if (response.status() === 403) errors.push(`HTTP 403: ${response.url()}`); });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.addInitScript(`localStorage.setItem('cinehubTelemetryConsent', 'false');\n${fixtures}`);
+  await page.addInitScript(`localStorage.setItem('cinehubTelemetryConsent', 'false');\n${fixturesWithConsent}`);
   for (const hash of routes) {
     await page.goto(`${base}/${hash}`);
     await page.waitForTimeout(300);
@@ -100,7 +101,7 @@ async function check(viewport, label) {
   if (label === 'celular') {
     // Página nova: o teste acima usou teclado, e isso liga o modo controle remoto (foco vai para a lista).
     const fresh = await browser.newPage({ viewport });
-    await fresh.addInitScript(fixtures);
+    await fresh.addInitScript(fixturesWithConsent);
     await fresh.goto(`${base}/#/movies`); await fresh.waitForTimeout(250);
     if (await fresh.evaluate(() => document.activeElement?.tagName) !== 'BODY') failures.push('[celular] foco inicial não esperado');
     await fresh.close();
@@ -130,7 +131,7 @@ async function checkWindowsPlayer() {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(`window.__preserveMediaUrl = true;
       window.__streamForTest = ${JSON.stringify({ name: 'Fonte ' + url, title: 'Teste ' + url, url, mimeType })};
-      ${fixtures}`);
+      ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
     await page.locator('.stream').waitFor({ state: 'visible' });
     await page.evaluate(() => localStorage.setItem('progress', JSON.stringify({
@@ -159,7 +160,7 @@ async function checkWindowsNativeOverlayClose() {
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
   });
-  await page.addInitScript(`window.__holdNativePlayer = true; ${fixtures}`);
+  await page.addInitScript(`window.__holdNativePlayer = true; ${fixturesWithConsent}`);
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.locator('.stream').waitFor({ state: 'visible' });
   await page.evaluate(() => {
@@ -297,7 +298,7 @@ async function checkWindowsNativePlayerSerialization() {
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
   });
-  await page.addInitScript(`window.__holdNativePlayer = true; ${fixtures}`);
+  await page.addInitScript(`window.__holdNativePlayer = true; ${fixturesWithConsent}`);
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.locator('.stream').waitFor({ state: 'visible' });
   await page.locator('.stream').click();
@@ -350,7 +351,7 @@ async function checkWindowsOverlayFailureKeepsPlayback() {
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
   });
   await page.addInitScript(`window.__holdNativePlayer = true;
-    window.__rejectNativeGeometry = true; ${fixtures}`);
+    window.__rejectNativeGeometry = true; ${fixturesWithConsent}`);
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.locator('.stream').waitFor({ state: 'visible' });
   await page.locator('.stream').click();
@@ -370,7 +371,7 @@ async function checkWindowsPlayerFailure() {
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
   });
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.locator('.stream').waitFor({ state: 'visible' });
@@ -392,7 +393,7 @@ async function checkAndroidPlayer() {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.locator('.stream').waitFor({ state: 'visible' });
   await page.evaluate(() => localStorage.setItem('progress', JSON.stringify({
@@ -419,7 +420,7 @@ async function checkAndroidPlayerFallback() {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
   await page.route('**/sample.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(1024) }));
   await page.goto(`${base}/#/detail/movie/tt1`);
@@ -451,7 +452,7 @@ async function checkUntrustedMetadataEscaping() {
   const payload = '<img src=x onerror=alert(1)>';
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.addInitScript((value) => { window.__maliciousMetaName = value; }, payload);
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.waitForFunction(() => document.querySelector('#view')?.textContent.includes('onerror'));
@@ -469,7 +470,7 @@ async function checkBackupImport() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.goto(`${base}/#/library`);
   await page.waitForTimeout(200);
   const valid = JSON.stringify({
@@ -498,7 +499,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     deviceScaleFactor,
     userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
   });
-  await page.addInitScript(fixtures);
+  await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => {
     const original = window.matchMedia.bind(window);
     window.matchMedia = (query) => {
