@@ -55,6 +55,24 @@
     if (hint.startsWith('promessa rejeitada:')) {
       return { event: 'frontend.unhandled_rejection', subsystem: 'runtime', failure: 'unhandled_promise', severity };
     }
+    const ipcGroups = ["catalog", "addons", "playback", "torrent", "updater", "storage", "diagnostics", "search", "other"];
+    for (const group of ipcGroups) {
+      if (hint === `falha ipc ${group}`) {
+        return { event: "frontend.error", subsystem: "native_bridge", failure: `ipc_${group}`, severity };
+      }
+    }
+    if (/falha decoder hardware/.test(hint)) {
+      return { event: "playback.error", subsystem: "playback", failure: "decoder_hardware_failure", severity };
+    }
+    if (/falha decoder software/.test(hint)) {
+      return { event: "playback.error", subsystem: "playback", failure: "decoder_software_failure", severity };
+    }
+    if (/falha decoder desconhecido/.test(hint)) {
+      return { event: "playback.error", subsystem: "playback", failure: "decoder_unknown_failure", severity };
+    }
+    if (/falha decoder/.test(hint)) {
+      return { event: "playback.error", subsystem: "playback", failure: "decoder_failure", severity };
+    }
     if (/abrir torrent falhou|player nativo indisponivel|falha ao iniciar reproducao/.test(hint)) {
       return { event: 'playback.start_failure', subsystem: 'playback', failure: 'start_failed', severity };
     }
