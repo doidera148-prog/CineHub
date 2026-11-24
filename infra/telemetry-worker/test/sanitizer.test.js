@@ -14,3 +14,9 @@ test("redacts credential-like values", () => {
 test("bounds message length", () => {
   assert.equal(cleanText("x".repeat(1000)).length, 240);
 });
+
+
+test("redacts bearer tokens, JWTs and expanded credential names", () => {
+  const value = cleanText("Authorization: Bearer abc.def-123 token=secret access_token=xyz client-secret:topsecret");
+  assert.equal(value, "Authorization=[redacted] Bearer [redacted] token=[redacted] access_token=[redacted] client-secret=[redacted]");
+});
