@@ -335,3 +335,98 @@ test("does not advance deduplication state when updating an existing Issue fails
     assert.equal(await f.env.TELEMETRY_KV.get(key), before);
   } finally { f.restore(); }
 });
+
+
+test("rate limits are isolated by client network fingerprint", async () => {
+  const f = fixture();
+  try {
+    const sendFrom = (ip, version) => worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: {
+        origin: "tauri://localhost",
+        "content-type": "application/json",
+        "CF-Connecting-IP": ip,
+      },
+      body: JSON.stringify({
+        event: "frontend.error",
+        message: "Erro técnico capturado pelo aplicativo.",
+        version,
+        platform: "android",
+      }),
+    }), f.env);
+    for (let i = 0; i < 10; i++) {
+      const response = await sendFrom("203.0.113.10", "0.3." + i);
+      assert.ok(response.status === 201 || response.status === 200);
+    }
+    assert.equal((await sendFrom("203.0.113.10", "0.4.0")).status, 429);
+    const otherClient = await sendFrom("203.0.113.11", "0.4.0");
+    assert.equal(otherClient.status, 201);
+  } finally { f.restore(); }
+});
+
+test("stores rate-limit and deduplication entries with bounded expirations", async () => {
+  const f = fixture();
+  try {
+    const writes = [];
+    const originalPut = f.env.TELEMETRY_KV.put;
+    f.env.TELEMETRY_KV.put = async (key, value, options) => {
+      writes.push({ key, value, options });
+      return originalPut(key, value, options);
+    };
+    const response = await f.send();
+    assert.equal(response.status, 201);
+    const rate = writes.find(x => x.key.startsWith("rate:"));
+    const dedupe = writes.find(x => x.key.startsWith("dedupe:"));
+    assert.equal(rate.options.expirationTtl, 120);
+    assert.equal(dedupe.options.expirationTtl, 60 * 60 * 24 * 30);
+    assert.equal(rate.key.includes("203.0.113.42"), false);
+    assert.equal(rate.value.includes("203.0.113.42"), false);
+  } finally { f.restore(); }
+});
+
+test("creates separate fingerprints for distinct diagnostic categories and versions", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ event: "frontend.error", version: "0.3.1" });
+    const second = await f.send({ event: "playback.error", version: "0.3.1" });
+    const third = await f.send({ event: "frontend.error", version: "0.3.2" });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 201);
+    assert.equal(third.status, 201);
+    assert.equal(f.requests.filter(x => x.url.endsWith("/issues")).length, 3);
+    assert.equal([...f.values.keys()].filter(key => key.startsWith("dedupe:")).length, 3);
+  } finally { f.restore(); }
+});
+
+test("keeps invalid client payloads out of GitHub and does not persist deduplication entries", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      { event: "frontend.error", message: "", version: "0.3.0", platform: "android" },
+      { event: "frontend.error", message: "ok", version: "", platform: "android" },
+      { event: "not.allowed", message: "ok", version: "0.3.0", platform: "android" },
+      { event: "frontend.error", message: "ok", version: "0.3.0", platform: "not-allowed" },
+    ];
+    for (const payload of cases) {
+      const response = await f.send(payload);
+      assert.equal(response.status, 400);
+    }
+    assert.equal(f.requests.length, 0);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("does not leak upstream error details in the response body", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      message: "secret repository https://private.example token=super-secret",
+    }), { status: 403 });
+    const response = await f.send();
+    const body = await response.text();
+    assert.equal(response.status, 502);
+    assert.equal(body.includes("private.example"), false);
+    assert.equal(body.includes("super-secret"), false);
+    assert.equal(body.includes("secret repository"), false);
+  } finally { f.restore(); }
+});
