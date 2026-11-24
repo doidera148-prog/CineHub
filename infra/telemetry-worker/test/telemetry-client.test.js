@@ -185,3 +185,100 @@ test("retries a network failure without exposing the original error", async () =
   assert.equal(calls, 2);
   assert.equal(c.requests[0][1].body.includes("secret"), false);
 });
+
+
+test("records consent decisions and fails closed when storage is unavailable", async () => {
+  const c = client();
+  assert.equal(c.api.hasDecision(), false);
+  assert.equal(c.api.setEnabled(true), true);
+  assert.equal(c.api.hasDecision(), true);
+  assert.equal(c.api.isEnabled(), true);
+  assert.equal(c.api.setEnabled(false), true);
+  assert.equal(c.api.isEnabled(), false);
+
+  const values = new Map();
+  const context = {
+    window: {},
+    navigator: { onLine: true, userAgent: "Android" },
+    localStorage: {
+      getItem() { throw new Error("storage unavailable"); },
+      setItem() { throw new Error("storage unavailable"); },
+    },
+    fetch: async () => { throw new Error("must not send"); },
+    setTimeout,
+    Date, Object, String, JSON,
+  };
+  vm.runInNewContext(source, context);
+  assert.equal(context.window.CineHubTelemetry.hasDecision(), false);
+  assert.equal(context.window.CineHubTelemetry.isEnabled(), false);
+  assert.equal(context.window.CineHubTelemetry.setEnabled(true), false);
+  await context.window.CineHubTelemetry.send("ERROR");
+});
+
+test("ignores unsupported log levels and caps client sends at five per minute", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("INFO", "informational");
+  assert.equal(c.requests.length, 0);
+  for (let i = 0; i < 8; i++) await c.api.send("ERROR", "error " + i);
+  assert.equal(c.requests.length, 5);
+});
+
+test("does not retry after consent is revoked during backoff", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => {
+      c.api.setEnabled(false);
+      callback();
+    },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
+  assert.equal(c.api.isEnabled(), false);
+});
+
+test("stops retrying after three transient failures", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 3);
+});
+
+test("uses Tauri app version and recognizes Android TV and unknown platforms", async () => {
+  const androidTv = client({
+    consent: "true",
+    userAgent: "Mozilla/5.0 (Linux; Android 13; GoogleTV)",
+    getVersion: async () => "0.3.7",
+  });
+  await androidTv.api.send("ERROR");
+  const tvPayload = JSON.parse(androidTv.requests[0][1].body);
+  assert.equal(tvPayload.platform, "android-tv");
+  assert.equal(tvPayload.version, "0.3.7");
+
+  const unknown = client({ consent: "true", userAgent: "Some unusual device" });
+  await unknown.api.send("WARN");
+  assert.equal(JSON.parse(unknown.requests[0][1].body).platform, "unknown");
+});
+
+test("maps catalog and updater errors to their dedicated event types", async () => {
+  for (const [message, expected] of [
+    ["catálogo indisponível", "catalog.error"],
+    ["falha na atualização", "updater.error"],
+    ["addon inválido", "catalog.error"],
+  ]) {
+    const c = client({ consent: "true" });
+    await c.api.send("ERROR", message);
+    assert.equal(JSON.parse(c.requests[0][1].body).event, expected);
+  }
+});
