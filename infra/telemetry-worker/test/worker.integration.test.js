@@ -281,3 +281,57 @@ test("accepts requests without an Origin header for native clients", async () =>
     assert.equal(response.headers.get("access-control-allow-origin"), null);
   } finally { f.restore(); }
 });
+
+
+test("preflight advertises only the required method and content-type header", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "OPTIONS", headers: { origin: "https://tauri.localhost" },
+    }), f.env);
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+    assert.equal(response.headers.get("access-control-allow-headers"), "content-type");
+    assert.equal(response.headers.get("access-control-max-age"), "86400");
+    assert.equal(response.headers.get("vary"), "Origin");
+  } finally { f.restore(); }
+});
+
+test("returns a sanitized gateway error when GitHub cannot create the Issue", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ message: "private repository detail" }), { status: 500 });
+    };
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("does not advance deduplication state when updating an existing Issue fails", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send();
+    assert.equal(first.status, 201);
+    const key = [...f.values.keys()].find(value => value.startsWith("dedupe:"));
+    const before = await f.env.TELEMETRY_KV.get(key);
+    globalThis.fetch = async (url, options = {}) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
+        return new Response(JSON.stringify({ message: "private issue details" }), { status: 500 });
+      }
+      throw new Error("unexpected upstream URL");
+    };
+    const repeated = await f.send();
+    assert.equal(repeated.status, 502);
+    assert.deepEqual(await repeated.json(), { error: "upstream_failed" });
+    assert.equal(await f.env.TELEMETRY_KV.get(key), before);
+  } finally { f.restore(); }
+});
