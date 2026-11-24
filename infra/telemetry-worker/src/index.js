@@ -158,13 +158,19 @@ export default {
     const existing = await env.TELEMETRY_KV.get(dedupeKey);
     if (existing) return reply({ ok: true, deduplicated: true, issue: existing });
 
+    let upstreamStage = "installation_token";
     try {
       const token = await githubInstallationToken(env);
+      upstreamStage = "create_issue";
       const issue = await createIssue(env, token, event, fingerprint);
       await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
       return reply({ ok: true, deduplicated: false, issue: issue.number }, 201);
     } catch (error) {
-      // Não devolve detalhes internos nem credenciais ao cliente.
+      // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
+      console.error("telemetry_upstream_failed", {
+        stage: upstreamStage,
+        reason: String(error?.message || "unknown").slice(0, 120),
+      });
       return reply({ error: "upstream_failed" }, 502);
     }
   },
