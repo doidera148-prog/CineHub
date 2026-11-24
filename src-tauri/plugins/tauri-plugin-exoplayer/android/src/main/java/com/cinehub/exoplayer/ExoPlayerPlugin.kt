@@ -10,6 +10,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.net.Uri
+import android.media.MediaCodecList
+import androidx.media3.common.Format
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -82,6 +86,25 @@ internal object TrackLanguagePreference {
             "rus", "ru" -> "ru"
             else -> token.takeIf { it.matches(Regex("[a-z]{2,3}")) }
         }
+    }
+}
+
+/** Classifica o decoder pelo sinal oficial do Android quando disponível. */
+internal object VideoDecoderType {
+    fun describe(codecName: String, sdkInt: Int): String {
+        if (sdkInt >= 29) {
+            val codec = try {
+                MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.firstOrNull { it.name == codecName }
+            } catch (_: Exception) { null }
+            return when (codec?.isHardwareAccelerated) {
+                true -> "Hardware"
+                false -> "Software"
+                null -> "Não identificado"
+            }
+        }
+        val normalized = codecName.lowercase()
+        return if (normalized.startsWith("omx.google.") || normalized.startsWith("c2.android.") || normalized.contains("ffmpeg"))
+            "Software (estimado)" else "Provável hardware (estimado)"
     }
 }
 
@@ -278,6 +301,28 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val player = ExoPlayer.Builder(act, renderers)
             .setMediaSourceFactory(mediaSource)
             .build()
+        var activeVideoDecoder: String? = null
+        var previousVideoDecoder: String? = null
+        var videoFormat: Format? = null
+        var currentVideoSize: VideoSize? = null
+        var firstVideoFrameRendered = false
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                if (activeVideoDecoder != decoderName) {
+                    previousVideoDecoder = activeVideoDecoder
+                    activeVideoDecoder = decoderName
+                }
+            }
+            override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+                videoFormat = format
+            }
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                firstVideoFrameRendered = true
+            }
+        })
+        player.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) { currentVideoSize = videoSize }
+        })
         val preferences = act.getSharedPreferences("cinehub_player_preferences", Context.MODE_PRIVATE)
         val preferredAudio = TrackLanguagePreference.normalize(preferences.getString("audioLanguage", null))
             ?: TrackLanguagePreference.normalize(args.audioLanguage)
@@ -398,6 +443,45 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                             dialog.dismiss()
                         }.setNegativeButton("Fechar", null).show()
                 }
+            }
+        }
+        val diagnosticsButton = Button(act).apply {
+            id = View.generateViewId()
+            text = "ⓘ Vídeo"
+            isAllCaps = false
+            visibility = View.GONE
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnClickListener {
+                val decoder = activeVideoDecoder
+                val type = decoder?.let { VideoDecoderType.describe(it, Build.VERSION.SDK_INT) } ?: "Aguardando decoder de vídeo"
+                val format = videoFormat
+                val size = currentVideoSize
+                val resolution = size?.let { "${it.width} × ${it.height}" }
+                    ?: format?.let { if (it.width > 0 && it.height > 0) "${it.width} × ${it.height}" else null }
+                    ?: "Indisponível"
+                val fps = format?.frameRate?.takeIf { it > 0f }?.let { String.format(java.util.Locale.US, "%.2f FPS", it) } ?: "Indisponível"
+                val mime = format?.sampleMimeType ?: "Indisponível"
+                val codec = format?.codecs?.takeIf { it.isNotBlank() } ?: "Não informado pela fonte"
+                val fallback = when {
+                    previousVideoDecoder != null && decoder != null &&
+                        VideoDecoderType.describe(previousVideoDecoder!!, Build.VERSION.SDK_INT).startsWith("Hardware") && type.startsWith("Software") ->
+                        "Possível fallback para software (houve troca de decoder)"
+                    previousVideoDecoder != null -> "Houve troca de decoder; isso também pode ocorrer por adaptação do fluxo"
+                    else -> "Nenhum fallback/troca detectado nesta sessão"
+                }
+                val message = listOf(
+                    "Decodificador: ${decoder ?: "Ainda não inicializado"}",
+                    "Tipo: $type",
+                    "Codec: $mime${if (codec == "Não informado pela fonte") "" else " ($codec)"}",
+                    "Resolução: $resolution",
+                    "Taxa informada: $fps",
+                    "Primeiro quadro renderizado: ${if (firstVideoFrameRendered) "Sim" else "Ainda não"}",
+                    "Fallback: $fallback",
+                    "\nObservação: FPS e fallback são estimativas baseadas nos eventos/formato reportados pelo Media3; a troca de decoder, sozinha, não prova fallback."
+                ).joinToString("\n")
+                AlertDialog.Builder(act).setTitle("Diagnóstico do vídeo")
+                    .setMessage(message).setPositiveButton("Fechar", null).show()
             }
         }
         // O botão de pular trecho é criado antes do mapa de foco para participar
@@ -523,11 +607,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         fun updateTrackButtons(visible: Boolean) {
             // Não remova da hierarquia um seletor que ainda está focado pelo D-pad.
             val keepFocusedOverlayButton = audioButton.hasFocus() || subtitleButton.hasFocus() ||
-                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
+                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus() || diagnosticsButton.hasFocus()
             val shouldShow = visible || keepFocusedOverlayButton
             audioButton.visibility = if (hasMultipleAudioTracks && shouldShow) View.VISIBLE else View.GONE
             // Botão fica disponível mesmo sem faixa para explicar que a fonte não oferece legenda.
             subtitleButton.visibility = if (shouldShow) View.VISIBLE else View.GONE
+            diagnosticsButton.visibility = if (shouldShow) View.VISIBLE else View.GONE
             updatePlayerFocusNavigation()
         }
         player.addListener(object : Player.Listener {
@@ -554,11 +639,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // visíveis; ao sair, restaure os 6 segundos normais de auto-ocultação.
         fun updateOverlayButtonFocusTimeout() {
             val overlayButtonHasFocus = audioButton.hasFocus() || subtitleButton.hasFocus() ||
-                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
+                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus() || diagnosticsButton.hasFocus()
             view.setControllerShowTimeoutMs(PlayerControllerFocusPolicy.timeoutMs(overlayButtonHasFocus))
             if (overlayButtonHasFocus) view.showController()
         }
-        listOf(audioButton, subtitleButton, skipButton, nextEpisodeButton, cancelNextEpisodeButton).forEach { button ->
+        listOf(audioButton, subtitleButton, skipButton, nextEpisodeButton, cancelNextEpisodeButton, diagnosticsButton).forEach { button ->
             button.setOnFocusChangeListener { _, _ -> updateOverlayButtonFocusTimeout() }
         }
         view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
@@ -728,6 +813,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         subtitleButtonParams.setMargins(0, margin + (56 * density).toInt(), margin, 0)
         frame.addView(subtitleButton, subtitleButtonParams)
+        val diagnosticsButtonParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        )
+        diagnosticsButtonParams.setMargins(0, margin + (112 * density).toInt(), margin, 0)
+        frame.addView(diagnosticsButton, diagnosticsButtonParams)
         val nextEpisodePanelParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
