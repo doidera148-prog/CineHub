@@ -327,6 +327,12 @@ try {
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
   // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
+  // A busca contextual de anime acima já visitou essa rota; reinicia os marcadores da fixture
+  // para que este teste volte a validar o estado intermediário de carregamento.
+  await page.evaluate(() => {
+    window.__animeHomeStarted = false;
+    window.__animeHomeFinished = false;
+  });
   await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#anime-personal-rows');
