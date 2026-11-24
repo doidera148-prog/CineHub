@@ -12,7 +12,7 @@
     DpadUp: 'up', DpadDown: 'down', DpadLeft: 'left', DpadRight: 'right'
   };
   const KEYCODE_DIRECTIONS = { 19: 'up', 20: 'down', 21: 'left', 22: 'right' };
-  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list, #sf, #anime-search-form, .billboard';
+  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list, #sf, #catalog-search-form, #anime-search-form, .billboard';
   const TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'file', 'range', 'submit', 'reset', 'color']);
   let remoteMode = false;
   let initialFocusPending = true;
@@ -89,6 +89,17 @@
   function focusables(root = document) {
     if (!root) return [];
     return [...root.querySelectorAll(FOCUSABLE)].filter(isVisible);
+  }
+
+  // Em páginas de catálogo, prioriza o primeiro título quando o foco entra na tela.
+  // A barra contextual continua acessível por Tab e pelo movimento UP do primeiro trilho,
+  // sem abrir o teclado virtual imediatamente ao navegar entre abas na Google TV.
+  function preferredViewTarget(root) {
+    if (root?.querySelector('#catalog-search-form')) {
+      const firstCard = root.querySelector('.row .strip a.card');
+      if (isVisible(firstCard)) return firstCard;
+    }
+    return focusables(root)[0] || null;
   }
 
   function focusElement(el, { scroll = true } = {}) {
@@ -204,7 +215,7 @@
     const main = document.querySelector('#main-content');
     if (isVisible(lastMainFocus) && main?.contains(lastMainFocus)) return lastMainFocus;
     const remembered = findFocusByIdentity(document.querySelector('#view'), routeFocusMemory.get(activeRouteKey));
-    return remembered || focusables(document.querySelector('#view'))[0] || null;
+    return remembered || preferredViewTarget(document.querySelector('#view'));
   }
 
   function restorePendingSearchFocus() {
@@ -303,6 +314,12 @@
           }
 
           if (direction === 'up') {
+            const catalogSearch = document.querySelector('#catalog-search-form');
+            const searchInput = catalogSearch?.querySelector('input:not(:disabled)');
+            if (isVisible(searchInput)) {
+              focusElement(searchInput);
+              return;
+            }
             const hero = document.querySelector('#view .billboard, #view .hero');
             const heroItems = focusables(hero);
             const target = rememberedGroupTarget(hero) || heroItems[0] || activeNavigationItem();
@@ -373,7 +390,7 @@
 
     const view = document.querySelector('#view');
     const remembered = findFocusByIdentity(view, routeFocusTarget);
-    const target = remembered || focusables(view)[0];
+    const target = remembered || preferredViewTarget(view);
     if (target && focusElement(target)) {
       pendingRouteFocus = false;
       routeFocusOrigin = null;
@@ -394,7 +411,8 @@
       initialFocusPending = false;
       return;
     }
-    const controls = focusables(document.querySelector('#view'));
+    const view = document.querySelector('#view');
+    const controls = focusables(view);
     const safeTop = Math.max(24, Math.round(innerHeight * 0.05));
     const safeBottom = innerHeight - safeTop;
     const fitsViewport = (el) => {
@@ -409,7 +427,9 @@
     };
     // O foco inicial deve ficar em um controle já visível, sem rolar a página
     // para baixo da busca fixa. A rolagem normal continua nas ações do usuário.
-    const first = controls.find(fitsViewport) || controls.find(intersectsViewport);
+    const preferred = preferredViewTarget(view);
+    const first = (preferred && fitsViewport(preferred) ? preferred : null) ||
+      controls.find(fitsViewport) || controls.find(intersectsViewport);
     if (first && focusElement(first, { scroll: false })) initialFocusPending = false;
   }
 

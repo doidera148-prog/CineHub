@@ -289,7 +289,32 @@ try {
   await submit('#sq');
   await waitForQuery('nihongo', null);
 
-  // Barra superior navega para a pesquisa e mantém a mesma normalização.
+  // Cada aba de catálogo pesquisa somente o tipo de conteúdo daquela aba.
+  await page.goto(`${base}/#/movies`);
+  await page.locator('#catalog-search-input').fill('filme-local');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('filme-local', 'movie');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
+  assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado filme-local/);
+  assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
+
+  await page.goto(`${base}/#/series`);
+  await page.locator('#catalog-search-input').fill('serie-local');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('serie-local', 'series');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-status')?.textContent === '1 resultado neste catálogo');
+  assert.match(await page.locator('#catalog-search-results').innerText(), /Resultado serie-local/);
+
+  await page.goto(`${base}/#/animes`);
+  await page.locator('#catalog-search-input').fill('anime-catalog');
+  await submit('#catalog-search-input', '#catalog-search-form button[type="submit"]');
+  await waitForQuery('anime-catalog', 'anime');
+  await page.waitForFunction(() => document.querySelector('#catalog-search-results')?.textContent.includes('Anime encontrado via catálogo'));
+  assert.match(await page.locator('#catalog-search-results a.card').first().getAttribute('href'), /\/detail\/series\/search-anime-catalog\/anime$/,
+    'a busca local de animes deve manter o contexto anime mesmo quando o tipo técnico é series');
+  assert.equal(await page.locator('#catalog-search-status').textContent(), '1 resultado neste catálogo');
+
+  // Barra superior continua sendo uma pesquisa global, separada da busca contextual da aba.
   await page.goto(`${base}/#/movies`);
   const beforeTopSearch = (await calls()).length;
   await page.locator('#q').fill('  topo  ');
@@ -302,6 +327,12 @@ try {
   assert.match(await page.locator('#rows').innerText(), /Resultado topo/);
 
   // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
+  // A busca contextual de anime acima já visitou essa rota; reinicia os marcadores da fixture
+  // para que este teste volte a validar o estado intermediário de carregamento.
+  await page.evaluate(() => {
+    window.__animeHomeStarted = false;
+    window.__animeHomeFinished = false;
+  });
   await seedAnimePersonalLibrary();
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#anime-personal-rows');
