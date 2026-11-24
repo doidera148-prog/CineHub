@@ -11,6 +11,9 @@ const ALLOWED_EVENTS = new Set([
   "performance.slow_operation",
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
+const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "ui"]);
+const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "uncategorized"]);
+const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -106,6 +109,9 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Evento:** ${event.event}`,
     `- **Versão:** ${event.version}`,
     `- **Plataforma:** ${event.platform}`,
+    `- **Subsistema:** ${event.subsystem}`,
+    `- **Tipo de falha:** ${event.failure}`,
+    `- **Severidade:** ${event.severity}`,
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
@@ -170,15 +176,25 @@ export default {
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_json" }, 400); }
     if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.message !== "string" || typeof input.version !== "string") return reply({ error: "invalid_payload" }, 400);
     if (!ALLOWED_EVENTS.has(input.event) || !ALLOWED_PLATFORMS.has(input.platform)) return reply({ error: "invalid_event" }, 400);
+    // Campos diagnósticos são enums fechados. Compatibilidade: clientes antigos recebem defaults.
+    const subsystem = input.subsystem ?? "ui";
+    const failure = input.failure ?? "uncategorized";
+    const severity = input.severity ?? (input.event === "ui.anomaly" ? "warning" : "error");
+    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)) {
+      return reply({ error: "invalid_diagnostic_metadata" }, 400);
+    }
     const event = {
       event: input.event,
       message: cleanText(input.message),
       version: cleanText(input.version, 32),
       platform: input.platform,
+      subsystem,
+      failure,
+      severity,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;
