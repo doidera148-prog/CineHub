@@ -210,9 +210,10 @@ main {
   padding: calc(var(--nav-h) + 0.75rem) var(--gutter) 2.5rem;
 }
 
-/* Na página de pesquisa, o campo interno é o único visível; evita duas buscas simultâneas.
- * Filmes, Séries e Animes usam a mesma barra superior para iniciar uma busca global. */
-body.search-active .topbar { display: none; }
+/* Na página de pesquisa e nos catálogos, a busca global do topo fica oculta.
+ * Cada catálogo mantém somente sua busca contextual; a pesquisa global segue no menu. */
+body.search-active .topbar,
+body.catalog-active .topbar { display: none; }
 
 /* Pesquisa contextual restrita ao catálogo da aba atual. */
 .catalog-search {
