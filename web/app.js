@@ -3245,12 +3245,6 @@ document.addEventListener('keydown', (e) => {
   if (typing || !player.classList.contains('hidden') || confirmDialog.open) return;
   e.preventDefault();
   const section = sectionOf();
-  const catalogInput = ['movies', 'series', 'animes'].includes(section) ? $('#catalog-search-input') : null;
-  if (catalogInput) {
-    catalogInput.focus();
-    catalogInput.select();
-    return;
-  }
   if (document.body.classList.contains('tv-mode')) {
     if (section === 'search') {
       const searchInput = $('#sq');
@@ -3260,6 +3254,12 @@ document.addEventListener('keydown', (e) => {
       focusSearchAfterNavigation = true;
       location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
     }
+    return;
+  }
+  const catalogInput = ['movies', 'series', 'animes'].includes(section) ? $('#catalog-search-input') : null;
+  if (catalogInput) {
+    catalogInput.focus();
+    catalogInput.select();
     return;
   }
   const target = topQ;
