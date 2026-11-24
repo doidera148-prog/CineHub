@@ -23,7 +23,7 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
     JSON,
   };
   vm.runInNewContext(source, context);
-  return { api: context.window.CineHubTelemetry, requests, values };
+  return { api: context.window.CineHubTelemetry, requests, values, context };
 }
 
 test("does not send anything until explicit consent", async () => {
@@ -281,4 +281,68 @@ test("maps catalog and updater errors to their dedicated event types", async () 
     await c.api.send("ERROR", message);
     assert.equal(JSON.parse(c.requests[0][1].body).event, expected);
   }
+});
+
+
+test("does not expose original warning details in the transmitted payload", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "ui anomaly: account user@example.com at https://private.example");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "ui.anomaly");
+  assert.equal(payload.message, "Anomalia técnica capturada pelo aplicativo.");
+  assert.equal(JSON.stringify(payload).includes("user@example.com"), false);
+  assert.equal(JSON.stringify(payload).includes("private.example"), false);
+});
+
+test("accepts any successful 2xx response without retrying", async () => {
+  for (const status of [200, 202, 204]) {
+    let calls = 0;
+    const c = client({
+      consent: "true",
+      fetchImpl: async () => { calls++; return { ok: true, status }; },
+    });
+    await c.api.send("ERROR");
+    assert.equal(calls, 1, "status " + status);
+  }
+});
+
+test("does not retry after the device goes offline during backoff", async () => {
+  let calls = 0;
+  let c;
+  c = client({
+    consent: "true",
+    sleepImpl: (callback) => {
+      c.context.navigator.onLine = false;
+      callback();
+    },
+    fetchImpl: async () => { calls++; return { ok: false, status: 503 }; },
+  });
+  // The client harness exposes its VM context for deterministic connectivity changes.
+  await c.api.send("ERROR");
+  assert.equal(calls, 1);
+});
+
+test("does not retry a rate-limited request more than the configured attempt count", async () => {
+  let calls = 0;
+  const c = client({
+    consent: "true",
+    sleepImpl: (callback) => callback(),
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 429, headers: { get: () => "1" } };
+    },
+  });
+  await c.api.send("ERROR");
+  assert.equal(calls, 3);
+});
+
+test("falls back to unknown version when the native version provider rejects", async () => {
+  const c = client({
+    consent: "true",
+    getVersion: async () => { throw new Error("private runtime detail"); },
+  });
+  await c.api.send("ERROR");
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.version, "unknown");
+  assert.equal(c.requests[0][1].body.includes("private runtime detail"), false);
 });
