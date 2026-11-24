@@ -74,7 +74,7 @@ try {
   await page.locator('[href="#/about"]').click();
   await page.locator('#view').getByRole('heading', { name: 'O que funciona' }).waitFor({ state: 'visible' });
   assert.match(await page.locator('#view').innerText(), /O que ainda não funciona/);
-  await page.locator('[href="#/library"]').click();
+  await page.locator('#view').getByRole('link', { name: 'Minha lista', exact: true }).click();
   await page.locator('#pwa-add-form').waitFor({ state: 'visible' });
   assert.equal(await page.locator('.pwa-item').count(), 1);
   assert.equal(await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute('href')), './manifest.webmanifest');
