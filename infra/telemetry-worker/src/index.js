@@ -12,8 +12,8 @@ const ALLOWED_EVENTS = new Set([
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
 
-function json(data, status = 200, origin = "") {
-  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin" };
+function json(data, status = 200, origin = "", extraHeaders = {}) {
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
   if (origin) headers["access-control-allow-origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -110,7 +110,7 @@ export default {
     const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
     const originAllowed = !origin || allowedOrigins.includes(origin);
     const responseOrigin = origin && originAllowed ? origin : "";
-    const reply = (data, status = 200) => json(data, status, responseOrigin);
+    const reply = (data, status = 200, extraHeaders = {}) => json(data, status, responseOrigin, extraHeaders);
     if (request.method === "GET" && url.pathname === "/health") return reply({ ok: true, service: "cinehub-telemetry" });
     if (request.method === "OPTIONS" && url.pathname === "/v1/events") {
       if (!originAllowed) return new Response(null, { status: 403, headers: { "vary": "Origin" } });
@@ -129,11 +129,18 @@ export default {
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    // O endereço de rede é usado somente em memória para derivar uma chave pseudônima.
+    // O KV recebe apenas o hash, com expiração curta; o IP não é enviado ao GitHub.
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const minute = Math.floor(Date.now() / 60000);
-    const rateKey = `rate:${ip}:${minute}`;
+    const rateDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${minute}|${ip}`));
+    const rateFingerprint = Array.from(new Uint8Array(rateDigest)).slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join("");
+    const rateKey = `rate:${rateFingerprint}:${minute}`;
     const count = Number(await env.TELEMETRY_KV.get(rateKey) || 0);
-    if (count >= 10) return reply({ error: "rate_limited" }, 429);
+    if (count >= 10) {
+      const retryAfter = Math.max(1, 60 - Math.floor((Date.now() % 60000) / 1000));
+      return reply({ error: "rate_limited" }, 429, { "retry-after": String(retryAfter) });
+    }
     await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
 
     let raw;
@@ -156,15 +163,34 @@ export default {
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;
     const existing = await env.TELEMETRY_KV.get(dedupeKey);
-    if (existing) return reply({ ok: true, deduplicated: true, issue: existing });
+    if (existing) {
+      let occurrence;
+      try {
+        occurrence = JSON.parse(existing);
+        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
+      } catch {
+        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
+        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
+      }
+      occurrence.count = Math.min(1_000_000, Math.max(1, Number(occurrence.count) || 1) + 1);
+      occurrence.lastSeen = new Date().toISOString();
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
+      return reply({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
+    }
 
     let upstreamStage = "installation_token";
     try {
       const token = await githubInstallationToken(env);
       upstreamStage = "create_issue";
       const issue = await createIssue(env, token, event, fingerprint);
-      await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: false, issue: issue.number }, 201);
+      const now = new Date().toISOString();
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
+        issue: issue.number,
+        firstSeen: now,
+        lastSeen: now,
+        count: 1,
+      }), { expirationTtl: 60 * 60 * 24 * 30 });
+      return reply({ ok: true, deduplicated: false, issue: issue.number, occurrences: 1 }, 201);
     } catch (error) {
       // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
       console.error("telemetry_upstream_failed", {
