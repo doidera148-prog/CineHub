@@ -22,13 +22,42 @@ const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTaur
 const routes = ['#/', '#/movies', '#/series', '#/animes', '#/search?q=filme', '#/library', '#/addons', '#/detail/movie/tt1'];
 const failures = [];
 const browser = await chromium.launch();
+async function checkTelemetryConsent() {
+  const denied = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await denied.addInitScript(`window.__telemetryRequests = []; const originalFetch = window.fetch.bind(window); window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`);
+  await denied.goto(base);
+  const dialog = denied.locator('#telemetry-consent-title');
+  if (!(await dialog.isVisible())) failures.push('[telemetria] pergunta de consentimento não apareceu na primeira abertura');
+  await denied.locator('#telemetry-consent-no').click();
+  if (await denied.evaluate(() => localStorage.getItem('cineHubTelemetryConsent')) !== 'false') failures.push('[telemetria] recusa não foi persistida');
+  await denied.evaluate(() => window.CineHubTelemetry.send('ERROR', 'erro de teste'));
+  if (await denied.evaluate(() => window.__telemetryRequests.length) !== 0) failures.push('[telemetria] enviou diagnóstico após recusa');
+  await denied.reload();
+  if (await denied.locator('#telemetry-consent-title').count()) failures.push('[telemetria] voltou a perguntar após a recusa salva');
+  await denied.close();
+
+  const allowed = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await allowed.addInitScript(`window.__telemetryRequests = []; window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`);
+  await allowed.goto(base);
+  if (!(await allowed.locator('#telemetry-consent-title').isVisible())) failures.push('[telemetria] pergunta de consentimento não apareceu para novo usuário');
+  await allowed.locator('#telemetry-consent-yes').click();
+  if (await allowed.evaluate(() => localStorage.getItem('cineHubTelemetryConsent')) !== 'true') failures.push('[telemetria] autorização não foi persistida');
+  await allowed.evaluate(() => window.CineHubTelemetry.send('ERROR', 'erro de teste'));
+  await allowed.waitForFunction(() => window.__telemetryRequests.length === 1);
+  const request = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[0][1].body));
+  if (request.message !== 'Erro técnico capturado pelo aplicativo.' || request.event !== 'frontend.error') failures.push('[telemetria] payload autorizado não respeitou a sanitização');
+  await allowed.reload();
+  if (await allowed.locator('#telemetry-consent-title').count()) failures.push('[telemetria] voltou a perguntar após a autorização salva');
+  await allowed.close();
+}
+
 async function check(viewport, label) {
   const page = await browser.newPage({ viewport });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (response) => { if (response.status() === 403) errors.push(`HTTP 403: ${response.url()}`); });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.addInitScript(fixtures);
+  await page.addInitScript(`localStorage.setItem('cineHubTelemetryConsent', 'false');\n${fixtures}`);
   for (const hash of routes) {
     await page.goto(`${base}/${hash}`);
     await page.waitForTimeout(300);
@@ -710,7 +739,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
 
   await page.close();
 }
-try { await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
