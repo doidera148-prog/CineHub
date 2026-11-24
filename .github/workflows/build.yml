@@ -552,12 +552,12 @@ jobs:
               echo "::error::O arquivo de assinatura v4 não foi gerado para $out."
               exit 1
             fi
-            v4_verification=$("$BT/apksigner" verify --verbose --v4-signature-file "$idsig" "$out" 2>&1)
-            printf '%s\\n' "$v4_verification"
-            if [ "$?" -ne 0 ]; then
+            if ! v4_verification=$("$BT/apksigner" verify --verbose --v4-signature-file "$idsig" "$out" 2>&1); then
+              printf '%s\\n' "$v4_verification"
               echo "::error::A assinatura v4 do APK $out não foi validada."
               exit 1
             fi
+            printf '%s\\n' "$v4_verification"
             # O apksigner usa minSdkVersion do manifesto por padrão e pode imprimir
             # v1=false quando o app declara API 24 ou superior, mesmo que a assinatura
             # JAR esteja presente. Verifique v1 no intervalo em que ele é relevante
