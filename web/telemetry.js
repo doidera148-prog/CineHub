@@ -50,7 +50,7 @@
     // reprodução já iniciada e não devem ser rotulados como falha de inicialização.
     if (
       hint.startsWith('abrir torrent falhou:')
-      || hint.startsWith('player nativo indisponível:')
+      || hint.startsWith('player nativo indisponível')
       || hint.startsWith('falha ao iniciar reprodução:')
     ) return 'playback.start_failure';
     if (hint.includes('torrent') || hint.includes('reprodução')) return 'playback.error';
