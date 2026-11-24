@@ -82,3 +82,10 @@ A primeira base técnica foi adicionada na branch desta PR:
 - Teste Playwright para fallback de navegador, manifesto e ativação do service worker.
 
 **Limitação atual deliberada:** esta base é instalável como PWA, mas ainda não é o CineHub funcional no Safari. A tela informa isso claramente. Catálogos, addons, biblioteca e reprodução dependem de comandos Rust/Tauri e só devem ser habilitados depois de existir uma API web segura e testada. A hospedagem HTTPS também não foi ativada. Para uma experiência iOS melhor, ainda falta gerar um ícone PNG dedicado para `apple-touch-icon`.
+
+
+## Decisão da API web (24/11/2026)
+
+A análise do backend confirmou que o cliente de addons e suas proteções DNS/SSRF estão acoplados ao runtime Rust/Tauri; o `axum` existente não é uma API hospedada. Por segurança, a próxima API começará somente com catálogos padrão e metadados, usando upstreams fixos no servidor. A primeira fase não aceitará URLs arbitrárias nem funcionará como proxy de addons personalizados. O contrato, as ameaças e os critérios mínimos estão em [ios-pwa-api-architecture.md](ios-pwa-api-architecture.md).
+
+**Bloqueio antes da implementação:** escolher e validar um runtime de API capaz de vincular a conexão ao endereço DNS validado, definir a origem HTTPS oficial e implementar rate limiting/CORS. Uma checagem DNS seguida de um fetch que resolve novamente o host não é suficiente. Nenhum endpoint ou serviço foi publicado nesta etapa.
