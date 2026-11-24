@@ -35,6 +35,12 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.os.Build
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.Button
 import android.webkit.WebView
 import android.util.Base64
@@ -193,6 +199,28 @@ private data class Skip(val kind: String, val start: Double, val end: Double) {
             "credits" -> "Pular créditos"
             else -> "Pular"
         }
+}
+
+/**
+ * Coloca a janela nativa do player em modo imersivo e edge-to-edge.
+ * Os insets do sistema não devem reservar uma faixa lateral em paisagem;
+ * o vídeo continua usando RESIZE_MODE_FIT para preservar sua proporção.
+ */
+internal object PlayerFullscreenWindowPolicy {
+    fun apply(window: Window) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 }
 
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
@@ -739,6 +767,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         })
         dialog.setOnDismissListener { answer() }
         dialog.show()
+        dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
         view.requestFocus()
         handler.post(skipTick)
 
