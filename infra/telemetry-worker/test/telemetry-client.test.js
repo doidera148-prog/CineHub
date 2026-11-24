@@ -95,7 +95,7 @@ test("classifies generic playback errors separately from startup failures", asyn
 test("classifies explicit native and torrent startup failures", async () => {
   for (const message of [
     "abrir torrent falhou: timeout",
-    "player nativo indisponível: decoder",
+    "player nativo indisponível, usando o do navegador: decoder",
     "falha ao iniciar reprodução: erro",
   ]) {
     const c = client({ consent: "true" });
