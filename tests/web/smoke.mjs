@@ -525,7 +525,13 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.keyboard.press('ArrowLeft');
   if (await page.evaluate(() => document.activeElement !== document.querySelector('#view .strip a'))) failures.push(`[${label}] início do trilho deve manter foco sem wrap`);
   await page.keyboard.press('ArrowUp');
-  if (!await page.evaluate(() => document.querySelector('#nav-main').contains(document.activeElement))) failures.push(`[${label}] UP no primeiro trilho não retornou à TabRow`);
+  if (await page.evaluate(() => document.activeElement?.id) !== 'catalog-search-input') {
+    failures.push(`[${label}] UP no primeiro trilho não alcançou a busca contextual do catálogo`);
+  }
+  await page.keyboard.press('ArrowUp');
+  if (!await page.evaluate(() => document.querySelector('#nav-main').contains(document.activeElement))) {
+    failures.push(`[${label}] UP a partir da busca contextual não retornou à TabRow`);
+  }
 
   const secondaryScreens = [
     ['#/library', '#view > h1', 'biblioteca'],
