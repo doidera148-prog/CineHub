@@ -79,11 +79,11 @@
     if (/armazen|storage|localstorage|backup|persist/.test(hint)) {
       return { event: 'frontend.error', subsystem: 'storage', failure: 'storage_operation', severity };
     }
-    if (/ipc|invoke|tauri|comando do player|backend/.test(hint)) {
-      return { event: 'frontend.error', subsystem: 'native_bridge', failure: 'ipc_operation', severity };
-    }
     if (/slow|lenta|demorou|timeout|tempo limite/.test(hint)) {
       return { event: 'performance.slow_operation', subsystem: 'performance', failure: 'operation_timeout', severity: 'warning' };
+    }
+    if (/ipc|invoke|tauri|comando do player|backend/.test(hint)) {
+      return { event: 'frontend.error', subsystem: 'native_bridge', failure: 'ipc_operation', severity };
     }
     if (/erro de script|script error/.test(hint)) {
       return { event: 'frontend.error', subsystem: 'runtime', failure: 'script_error', severity };
