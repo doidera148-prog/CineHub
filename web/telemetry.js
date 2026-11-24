@@ -24,6 +24,11 @@
     catch { return false; }
   }
 
+  function hasDecision() {
+    try { return localStorage.getItem(CONSENT_KEY) !== null; }
+    catch { return false; }
+  }
+
   function setEnabled(enabled) {
     try {
       localStorage.setItem(CONSENT_KEY, enabled === true ? 'true' : 'false');
@@ -96,5 +101,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, setEnabled, send });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send });
 })();
