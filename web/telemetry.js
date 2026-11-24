@@ -6,6 +6,18 @@
   const CONSENT_KEY = 'cinehubTelemetryConsent';
   const MAX_PER_MINUTE = 5;
   let sentAt = [];
+  let versionPromise = null;
+
+  async function appVersion() {
+    if (!versionPromise) {
+      const getVersion = window.__TAURI__?.app?.getVersion;
+      versionPromise = typeof getVersion === 'function'
+        ? Promise.resolve().then(() => getVersion.call(window.__TAURI__.app)).catch(() => 'unknown')
+        : Promise.resolve('unknown');
+    }
+    const value = await versionPromise;
+    return typeof value === 'string' && value.length <= 32 ? value : 'unknown';
+  }
 
   function isEnabled() {
     try { return localStorage.getItem(CONSENT_KEY) === 'true'; }
@@ -47,7 +59,7 @@
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
         : 'Anomalia técnica capturada pelo aplicativo.',
-      version: 'unknown',
+      version: await appVersion(),
       platform: platform(),
     };
 
