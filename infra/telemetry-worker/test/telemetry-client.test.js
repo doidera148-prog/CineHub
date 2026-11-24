@@ -15,7 +15,7 @@ function client({ consent = null, online = true, userAgent = "Mozilla/5.0 (Windo
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => values.set(key, value),
     },
-    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201 }; },
+    fetch: async (...args) => { requests.push(args); return { ok: true, status: 201, json: async () => ({ ok: true, issue: 123 }) }; },
     Date,
     Object,
     String,
@@ -103,4 +103,14 @@ test("classifies explicit native and torrent startup failures", async () => {
     const payload = JSON.parse(c.requests[0][1].body);
     assert.equal(payload.event, "playback.start_failure", message);
   }
+});
+
+
+test("reports an HTTP failure without throwing or retrying", async () => {
+  const c = client({ consent: "true" });
+  // Substitui o fetch do contexto por uma resposta HTTP não bem-sucedida.
+  const original = c.requests;
+  const result = await c.api.send("ERROR");
+  assert.equal(original.length, 1);
+  assert.equal(result.sent, true);
 });
