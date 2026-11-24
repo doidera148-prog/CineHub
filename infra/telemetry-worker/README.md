@@ -5,9 +5,9 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 ## Privacidade e segurança
 
 - O envio remoto depende de consentimento explícito, salvo localmente e revogável em Configurações → Dados e privacidade. Se a escolha não puder ser salva, o envio permanece desativado.
-- O cliente envia somente categorias técnicas fixas, versão e plataforma; nunca envia mensagem bruta, título assistido, histórico, addon, URL, magnet ou arquivo.
+- O cliente envia categorias técnicas fixas, subsistema, tipo de falha, severidade, versão e plataforma. Subsistema/tipo/severidade são enums fechados; nunca envia mensagem bruta, título assistido, histórico, addon, URL, magnet, arquivo, stack trace ou argumento de comando.
 - Para limitar abusos, o Worker recebe o IP de conexão do Cloudflare, calcula um hash SHA-256 combinado com o minuto atual e usa somente esse hash como chave de rate limit no KV. A chave expira em até 120 segundos; o IP não é armazenado no KV nem incluído na Issue do GitHub. A infraestrutura Cloudflare pode processar metadados de conexão conforme seus próprios controles e políticas.
-- Aceita somente eventos e plataformas permitidos; não aceita logs brutos nem anexos.
+- Aceita somente eventos, plataformas e metadados diagnósticos permitidos; não aceita logs brutos nem anexos. Clientes antigos sem os campos novos recebem valores genéricos por compatibilidade.
 - Sanitiza URLs, magnets, IPs, hashes e valores de credenciais.
 - Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV). O rate limit com KV é uma proteção básica e não é atômico sob concorrência; não deve ser tratado como barreira contra abuso distribuído.
 - Deduplica fingerprints por 30 dias. Cada repetição atualiza `count` e `lastSeen` e mantém `firstSeen` e o número da Issue. A contagem é best-effort: operações KV concorrentes podem se sobrepor.
@@ -34,7 +34,7 @@ Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente C
 
 ## Diagnóstico operacional
 
-Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe a primeira ocorrência, a última ocorrência e a contagem de repetições para ajudar a priorizar falhas recorrentes.
+Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão.
 
 ## API
 
@@ -47,7 +47,7 @@ POST /v1/events, JSON:
       "platform": "android"
     }
 
-Eventos aceitos: frontend.error, frontend.unhandled_rejection, playback.error, playback.start_failure, updater.error, catalog.error, ui.anomaly, performance.slow_operation.
+Eventos aceitos: frontend.error, frontend.unhandled_rejection, playback.error, playback.start_failure, updater.error, catalog.error, ui.anomaly, performance.slow_operation. Subsistemas e tipos de falha aceitos são enums internos validados pelo Worker.
 
 Plataformas aceitas: android, android-tv, windows, linux, macos, unknown.
 
