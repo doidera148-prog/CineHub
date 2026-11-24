@@ -85,19 +85,34 @@
     // Revalidar imediatamente antes do fetch impede esse envio tardio.
     if (!isEnabled() || !navigator.onLine) return;
 
-    try {
-      await fetch(ENDPOINT, {
-        method: 'POST',
-        mode: 'cors',
-        credentials: 'omit',
-        cache: 'no-store',
-        keepalive: true,
-        referrerPolicy: 'no-referrer',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-    } catch {
-      // Telemetria nunca pode interromper ou atrasar o uso do aplicativo.
+    const request = {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      keepalive: true,
+      referrerPolicy: 'no-referrer',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    };
+    // Repetições curtas e limitadas: não bloqueiam a interface e são seguras
+    // porque o Worker deduplica o fingerprint no servidor.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!isEnabled() || !navigator.onLine) return;
+      try {
+        const response = await fetch(ENDPOINT, request);
+        if (response.ok) return;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt === 2) return;
+        const retryAfter = Number(response.headers?.get?.('retry-after'));
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(3000, retryAfter * 1000)
+          : [250, 750][attempt];
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      } catch {
+        if (attempt === 2) return;
+        await new Promise((resolve) => setTimeout(resolve, [250, 750][attempt]));
+      }
     }
   }
 
