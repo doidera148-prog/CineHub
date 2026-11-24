@@ -73,6 +73,26 @@ async function githubInstallationToken(env) {
   return (await response.json()).token;
 }
 
+async function updateIssueOccurrences(env, token, occurrence) {
+  const summary = [
+    "### Ocorrências",
+    "",
+    "- **Primeira ocorrência:** " + occurrence.firstSeen,
+    "- **Última ocorrência:** " + occurrence.lastSeen,
+    "- **Total recebido:** " + occurrence.count,
+  ].join("\n");
+  const previous = String(occurrence.body || "");
+  const body = previous.includes("### Ocorrências")
+    ? previous.slice(0, previous.indexOf("### Ocorrências")).trimEnd() + "\n\n" + summary
+    : (previous + "\n\n" + summary).trim();
+  const response = await fetch("https://api.github.com/repos/" + env.GITHUB_REPOSITORY + "/issues/" + occurrence.issue, {
+    method: "PATCH",
+    headers: { authorization: "Bearer " + token, accept: "application/vnd.github+json", "content-type": "application/json", "x-github-api-version": "2022-11-28", "user-agent": "CineHub-Telemetry" },
+    body: JSON.stringify({ body }),
+  });
+  if (!response.ok) throw new Error("GitHub issue update: HTTP " + response.status);
+  return body;
+}
 async function createIssue(env, token, event, fingerprint) {
   const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
   const body = [
