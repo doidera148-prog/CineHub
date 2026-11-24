@@ -116,8 +116,8 @@
     if (/player|media_proxy/.test(name)) return "falha IPC playback";
     if (/torrent/.test(name)) return "falha IPC torrent";
     if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "falha IPC updater";
-    if (/export|diagnostics_text|save_diagnostics/.test(name)) return "falha IPC storage";
     if (/diagnostics/.test(name)) return "falha IPC diagnostics";
+    if (/export/.test(name)) return "falha IPC storage";
     if (/search|home/.test(name)) return "falha IPC search";
     return "falha IPC other";
   }
