@@ -153,6 +153,26 @@
     };
   }
 
+  function classifyDiagnostic(level, operation) {
+    const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
+    const map = {
+      catalog: ['catalog.error', 'catalog', 'catalog_source'],
+      addons: ['catalog.error', 'addons', 'addon_failure'],
+      playback: ['playback.error', 'playback', 'playback_pipeline'],
+      torrent: ['playback.error', 'torrent', 'torrent_session'],
+      updater: ['updater.error', 'updater', 'update_flow'],
+      storage: ['frontend.error', 'storage', 'storage_operation'],
+      search: ['frontend.error', 'search', 'search_failure'],
+      network: ['frontend.error', 'network', 'network_failure'],
+      permissions: ['frontend.error', 'permissions', 'permission_failure'],
+      configuration: ['frontend.error', 'configuration', 'configuration_failure'],
+      backend: ['frontend.error', 'backend', 'backend_failure'],
+      diagnostics: ['frontend.error', 'backend', 'backend_failure'],
+    };
+    const item = map[operation];
+    return item ? { event: item[0], subsystem: item[1], failure: item[2], severity } : null;
+  }
+
   function report(level, details = {}) {
     const safeDetails = {
       source: DIAGNOSTIC_SOURCES.has(details.source) ? details.source : 'application_log',
@@ -177,6 +197,7 @@
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
       ...classify(level, message),
+      ...(classifyDiagnostic(level, details.operation) || {}),
       ...safeDiagnosticDetails(details),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
