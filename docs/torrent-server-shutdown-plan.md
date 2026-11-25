@@ -25,19 +25,23 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Um segundo teste segura uma requisição HTTP ativa com um handler controlado, inicia o shutdown e verifica que o servidor aguarda a resposta antes de encerrar.
 - Teste local com torrent de um byte, sem DHT/tracker/LSD, força um erro real de `Session::delete` e verifica que o ID ativo e o token HTTP permanecem registrados.
 - Teste da rotina de retry confirma exatamente três tentativas e a propagação do último erro.
+- Teste concorrente valida que `close` e shutdown não deixam torrent ativo ou rota órfã.
+- Teste concorrente valida que `select_file` não recria uma rota depois do sinal de shutdown.
+- A espera pelo mutex de uma operação de torrent no shutdown agora tem limite de 5 segundos; timeout preserva o estado e propaga erro.
 
 ## Limitações conhecidas
 
-- O timeout de 5 segundos pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
+- O timeout de 5 segundos do servidor pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
+- A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; o encerramento do processo continua sendo solicitado pelo ciclo de vida do Tauri.
 - No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
 - O teste de falha real usa um ID já removido da sessão local; falhas físicas de I/O durante a remoção de arquivos ainda não são injetadas.
-- Corridas reais entre `open`, `select_file`, `close` e shutdown precisam de cobertura adicional.
+- Testes concorrentes cobrem `open) aguardando o mutex, `select_file` após sinalização e `close` contra shutdown. Ainda falta testar operações de rede/arquivo longas em dispositivo real.
 
 ## Testes pendentes
 
 - Confirmar na CI o teste de drenagem HTTP em andamento e ampliar a cobertura para clientes com keep-alive e conexões interrompidas.
 - Ampliar testes de keep-alive/conexões interrompidas e falhas de I/O do sistema de arquivos.
-- Corridas entre abertura, seleção de arquivo, fechamento e shutdown.
+- Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite
