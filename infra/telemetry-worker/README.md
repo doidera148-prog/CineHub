@@ -32,6 +32,16 @@ As repetições são seguras em condições normais porque o Worker deduplica o 
 
 Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente CineHub usa o endpoint publicado `https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events`. Mantenha `ALLOWED_ORIGINS` alinhado às origens Tauri usadas nos builds.
 
+## Taxonomia global de diagnóstico
+
+O catálogo de diagnóstico não é exclusivo do ExoPlayer. Os campos `component`, `operation`, `phase` e `code_ref` são enums fechados validados no cliente e novamente no Worker.
+
+Componentes nativos são separados por domínio: catálogo, addons, reprodução, torrent, atualizador, armazenamento, pesquisa, diagnósticos e backend genérico. A camada web também possui categorias para catálogo, addons, pesquisa, armazenamento, atualizador, rede, runtime e carregamento de recursos. Operações incluem rede, permissões, configuração e backend, além dos domínios já existentes. Etapas padronizadas permitem registrar validação, início de requisição, validação de resposta, parsing, persistência, checagem de permissão, inicialização e encerramento.
+
+A ponte Tauri classifica comandos por grupos fixos sem enviar o nome do comando ou seus argumentos. O componente é derivado do grupo, evitando rotular toda falha como player Android. A API `CineHubTelemetry.report(level, details)` oferece uma entrada estruturada para novos subsistemas; valores fora das listas permitidas viram `unknown`. O Worker só aceita os enums conhecidos e continua aplicando compatibilidade para clientes antigos.
+
+As referências de código continuam sendo identificadores simbólicos aprovados. Até que um ponto de captura seja instrumentado e mapeado contra o código real, a localização é apresentada como genérica; não se inventam caminhos ou funções.
+
 ## Diagnóstico operacional
 
 Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, origem diagnóstica, tipo de erro, grupo de operação, duração quando aplicável, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão. Falhas IPC são separadas por grupo de comando (catálogo, addons, player, torrent, atualizador, armazenamento, diagnósticos, pesquisa ou outros). Falhas de decoder Android identificam hardware/software quando o sistema fornece essa informação; versões anteriores à API 29 e metadados ambíguos são classificados como desconhecidos, sem inferência pelo nome do codec.
