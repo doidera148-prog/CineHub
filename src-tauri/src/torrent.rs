@@ -21,9 +21,10 @@ use librqbit::{
     api::TorrentIdOrHash, AddTorrent, DhtSessionConfig, ManagedTorrent, Session, SessionOptions,
 };
 use serde::Serialize;
+use tauri::async_runtime::JoinHandle;
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt},
-    sync::{OnceCell, RwLock},
+    sync::{watch, OnceCell, RwLock},
 };
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
@@ -31,6 +32,8 @@ use uuid::Uuid;
 const MAX_TORRENT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_MAGNET_BYTES: usize = 16 * 1024;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(90);
+/// Limita a espera por uma operação do player/torrent que ainda detém o estado ativo.
+const SHUTDOWN_ACTIVE_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
 /// Bound individual range reads to keep seeks/buffering responsive on low-memory devices.
 const MAX_RANGE_BYTES: u64 = 8 * 1024 * 1024;
 
@@ -75,6 +78,15 @@ pub struct TorrentEngine {
     listener: Mutex<Option<std::net::TcpListener>>,
     base_url: String,
     server_failed: Arc<AtomicBool>,
+    shutdown_tx: watch::Sender<bool>,
+    pending_cleanup: Mutex<HashSet<usize>>,
+}
+
+/// Mantém a tarefa do servidor observável e oferece encerramento idempotente.
+pub struct TorrentServerTask {
+    engine: Arc<TorrentEngine>,
+    task: tokio::sync::Mutex<Option<JoinHandle<Result<(), String>>>>,
+    shutdown_lock: tokio::sync::Mutex<()>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,6 +149,7 @@ impl TorrentEngine {
             .local_addr()
             .map_err(|e| format!("endereço do servidor de mídia: {e}"))?;
 
+        let (shutdown_tx, _) = watch::channel(false);
         Ok(Self {
             session: OnceCell::new(),
             download_dir,
@@ -145,7 +158,88 @@ impl TorrentEngine {
             listener: Mutex::new(Some(listener)),
             base_url: format!("http://{addr}"),
             server_failed: Arc::new(AtomicBool::new(false)),
+            shutdown_tx,
+            pending_cleanup: Mutex::new(HashSet::new()),
         })
+    }
+
+    /// Solicita o encerramento do servidor sem bloquear a thread chamadora.
+    pub fn request_shutdown(&self) {
+        self.shutdown_tx.send_replace(true);
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        *self.shutdown_tx.borrow()
+    }
+
+    /// Registra IDs cuja limpeza compensatória falhou, para nova tentativa no shutdown.
+    async fn delete_or_track(&self, session: &Session, id: usize) -> Result<(), String> {
+        track_cleanup_with(&self.pending_cleanup, id, || async {
+            session
+                .delete(TorrentIdOrHash::Id(id), true)
+                .await
+                .map_err(|error| format!("{error:#}"))
+        })
+        .await
+    }
+
+    /// Repete a limpeza dos torrents órfãos conhecidos sem tocar no torrent ativo.
+    async fn retry_pending_cleanup(&self, session: &Session) -> Result<(), String> {
+        retry_pending_cleanup_with(&self.pending_cleanup, |id| async move {
+            session
+                .delete(TorrentIdOrHash::Id(id), true)
+                .await
+                .map_err(|error| format!("{error:#}"))
+        })
+        .await
+    }
+
+    /// Para as tarefas internas da sessão librqbit, mesmo se a remoção de um
+    /// torrent tiver falhado ou o mutex ativo tiver excedido o timeout.
+    async fn stop_session(&self) {
+        if let Some(session) = self.session.get() {
+            session.stop().await;
+        }
+    }
+
+    /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
+    async fn shutdown_active_torrent(&self) -> Result<(), String> {
+        self.shutdown_active_torrent_with_lock_timeout(SHUTDOWN_ACTIVE_LOCK_TIMEOUT)
+            .await
+    }
+
+    async fn shutdown_active_torrent_with_lock_timeout(
+        &self,
+        lock_timeout: Duration,
+    ) -> Result<(), String> {
+        // Uma abertura pode aguardar até OPEN_TIMEOUT. Não deixe o encerramento
+        // do aplicativo preso indefinidamente esperando o mutex dessa operação.
+        let mut active = tokio::time::timeout(lock_timeout, self.active.lock())
+            .await
+            .map_err(|_| {
+                "operação de torrent ainda está em andamento; shutdown excedeu o limite de espera e preservou o estado ativo".to_string()
+            })?;
+        let Some(id) = *active else {
+            self.files.write().await.clear();
+            if self
+                .pending_cleanup
+                .lock()
+                .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                .is_empty()
+            {
+                return Ok(());
+            }
+            let session = self.session().await?;
+            return self.retry_pending_cleanup(&session).await;
+        };
+        let session = self.session().await?;
+        delete_torrent_with_retry(&session, id)
+            .await
+            .map_err(|error| format!("não foi possível encerrar o torrent ativo: {error}"))?;
+        *active = None;
+        // Só invalida o estado local depois que a exclusão foi confirmada.
+        self.files.write().await.clear();
+        self.retry_pending_cleanup(&session).await
     }
 
     /// The local media endpoint binds only to loopback; stream URLs include a random token.
@@ -163,9 +257,8 @@ impl TorrentEngine {
             .with_state(HttpState {
                 files: self.files.clone(),
             });
-        let result = axum::serve(listener, router)
-            .await
-            .map_err(|e| format!("servidor de mídia parou: {e}"));
+        let shutdown_rx = self.shutdown_tx.subscribe();
+        let result = serve_router(listener, router, shutdown_rx).await;
         if result.is_err() {
             self.server_failed.store(true, Ordering::Relaxed);
         }
@@ -222,10 +315,16 @@ impl TorrentEngine {
         if self.server_failed.load(Ordering::Relaxed) {
             return Err("o servidor de mídia parou; reinicie o CineHub".into());
         }
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let mut active = self.active.lock().await;
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let session = self.session().await?;
 
-        let added = tokio::time::timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
+        let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
             .await
             .map_err(|_| "o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
             .map_err(|e| format!("não foi possível abrir o torrent: {e:#}"))?;
@@ -233,11 +332,31 @@ impl TorrentEngine {
             .into_handle()
             .ok_or_else(|| "o torrent não produziu um arquivo reproduzível".to_string())?;
         let id = handle.id();
+        let mut shutdown_rx = self.shutdown_tx.subscribe();
 
-        match tokio::time::timeout(OPEN_TIMEOUT, handle.wait_until_initialized()).await {
+        // Se o shutdown chegar durante a inicialização, interrompe a espera e
+        // remove o torrent recém-adicionado antes de liberar o mutex ativo.
+        let initialized = wait_or_shutdown(
+            tokio::time::timeout(OPEN_TIMEOUT, handle.wait_until_initialized()),
+            &mut shutdown_rx,
+        )
+        .await;
+        let initialized = match initialized {
+            Ok(result) => result,
+            Err(()) => {
+                let cleanup = self.delete_or_track(&session, id).await;
+                return Err(match cleanup {
+                    Ok(()) => "abertura cancelada porque o aplicativo está encerrando".into(),
+                    Err(error) => format!(
+                        "abertura cancelada durante a inicialização; não foi possível limpar o torrent: {error}"
+                    ),
+                });
+            }
+        };
+        match initialized {
             Ok(Ok(())) => {}
             Ok(Err(e)) => {
-                let cleanup = delete_torrent_with_retry(&session, id).await;
+                let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
                     Ok(()) => format!("não foi possível inicializar o torrent: {e:#}"),
                     Err(cleanup_error) => format!(
@@ -246,7 +365,7 @@ impl TorrentEngine {
                 });
             }
             Err(_) => {
-                let cleanup = delete_torrent_with_retry(&session, id).await;
+                let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
                     Ok(()) => "a inicialização do torrent demorou demais".into(),
                     Err(cleanup_error) => format!(
@@ -256,24 +375,47 @@ impl TorrentEngine {
             }
         }
 
-        let plan = match prepare(&session, &handle, requested).await {
-            Ok(plan) => plan,
-            Err(e) => {
+        let plan_result =
+            wait_or_shutdown(prepare(&session, &handle, requested), &mut shutdown_rx).await;
+        let plan = match plan_result {
+            Err(()) => {
                 if *active != Some(id) {
-                    if let Err(cleanup_error) = delete_torrent_with_retry(&session, id).await {
+                    if let Err(error) = self.delete_or_track(&session, id).await {
                         return Err(format!(
-                            "{e}; não foi possível limpar o torrent incompleto: {cleanup_error}"
+                            "abertura cancelada durante a preparação; não foi possível limpar o torrent: {error}"
                         ));
                     }
                 }
-                return Err(e);
+                return Err("abertura cancelada porque o aplicativo está encerrando".into());
+            }
+            Ok(Ok(plan)) => plan,
+            Ok(Err(error)) => {
+                if *active != Some(id) {
+                    if let Err(cleanup_error) = self.delete_or_track(&session, id).await {
+                        return Err(format!(
+                            "{error}; não foi possível limpar o torrent incompleto: {cleanup_error}"
+                        ));
+                    }
+                }
+                return Err(error);
             }
         };
+
+        if *shutdown_rx.borrow() {
+            if *active != Some(id) {
+                if let Err(error) = self.delete_or_track(&session, id).await {
+                    return Err(format!(
+                        "abertura cancelada; não foi possível limpar o torrent: {error}"
+                    ));
+                }
+            }
+            return Err("abertura cancelada porque o aplicativo está encerrando".into());
+        }
 
         if let Some(previous) = *active {
             if previous != id {
                 if let Err(error) = delete_torrent_with_retry(&session, previous).await {
-                    let cleanup = delete_torrent_with_retry(&session, id).await;
+                    let cleanup = self.delete_or_track(&session, id).await;
                     let detail = cleanup
                         .err()
                         .map(|cleanup_error| {
@@ -284,12 +426,28 @@ impl TorrentEngine {
                         "não foi possível encerrar o torrent anterior: {error}{detail}"
                     ));
                 }
+                // O torrent anterior já foi removido. Se o shutdown chegar
+                // daqui em diante, o novo ID precisa representar o estado real.
+                *active = None;
             }
         }
-        *active = Some(id);
+
         let token = Uuid::new_v4().simple().to_string();
         {
             let mut files = self.files.write().await;
+            if *shutdown_rx.borrow() {
+                drop(files);
+                if *active != Some(id) {
+                    if let Err(error) = self.delete_or_track(&session, id).await {
+                        *active = Some(id);
+                        return Err(format!(
+                            "abertura cancelada; limpeza pendente do torrent {id}: {error}"
+                        ));
+                    }
+                }
+                return Err("abertura cancelada porque o aplicativo está encerrando".into());
+            }
+            *active = Some(id);
             files.clear();
             files.insert(
                 token.clone(),
@@ -361,6 +519,9 @@ impl TorrentEngine {
         const GONE: &str = "o torrent não está mais aberto; abra de novo";
         // Serializa a troca de arquivo com abertura e encerramento da sessão.
         let _active = self.active.lock().await;
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let (torrent, videos) = {
             let files = self.files.read().await;
             let entry = files.get(token).ok_or(GONE)?;
@@ -432,14 +593,183 @@ impl TorrentEngine {
     }
 }
 
+/// Executa o servidor HTTP com o mesmo mecanismo de shutdown usado em produção.
+/// Separar esta etapa permite testar uma requisição em andamento sem precisar de
+/// um torrent real ou de um tracker externo.
+async fn serve_router(
+    listener: tokio::net::TcpListener,
+    router: Router,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> Result<(), String> {
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            if !*shutdown_rx.borrow() {
+                let _ = shutdown_rx.changed().await;
+            }
+        })
+        .await
+        .map_err(|error| format!("servidor de mídia parou: {error}"))
+}
+
+impl TorrentServerTask {
+    /// Sinaliza o listener para o caso de reinício, sem aguardar o término.
+    pub fn request_shutdown(&self) {
+        self.engine.request_shutdown();
+    }
+
+    /// Inicia o servidor e conserva o JoinHandle para observar seu término.
+    pub fn start(engine: Arc<TorrentEngine>) -> Arc<Self> {
+        let serve_engine = engine.clone();
+        let task = tauri::async_runtime::spawn(async move {
+            let result = serve_engine.clone().serve().await;
+            if let Err(error) = &result {
+                // Também cobre falhas anteriores ao axum::serve (listener ausente,
+                // conversão do socket ou tentativa duplicada de inicialização).
+                serve_engine.server_failed.store(true, Ordering::Relaxed);
+                eprintln!("aviso: servidor HTTP local de torrent falhou: {error}");
+            }
+            result
+        });
+        Arc::new(Self {
+            engine,
+            task: tokio::sync::Mutex::new(Some(task)),
+            shutdown_lock: tokio::sync::Mutex::new(()),
+        })
+    }
+
+    /// Para o listener, aguarda a tarefa e então tenta encerrar o torrent ativo.
+    pub async fn shutdown(&self) -> Result<(), String> {
+        // Serializa chamadas concorrentes: todas aguardam o mesmo shutdown real.
+        let _shutdown = self.shutdown_lock.lock().await;
+        self.engine.request_shutdown();
+        let task = self.task.lock().await.take();
+        let server_result = if let Some(mut task) = task {
+            match tokio::time::timeout(Duration::from_secs(5), &mut task).await {
+                Ok(Ok(result)) => result,
+                Ok(Err(error)) => Err(format!("tarefa do servidor falhou: {error}")),
+                Err(_) => {
+                    task.abort();
+                    let _ = task.await;
+                    Err("servidor não concluiu o shutdown gracioso em 5 segundos; tarefa interrompida".into())
+                }
+            }
+        } else {
+            Ok(())
+        };
+        let torrent_result = self.engine.shutdown_active_torrent().await;
+        // Session::stop pausa os torrents restantes e cancela as tarefas internas
+        // do librqbit. Isso também precisa ocorrer se a limpeza acima falhar.
+        self.engine.stop_session().await;
+        match (server_result, torrent_result) {
+            (Ok(()), Ok(())) => Ok(()),
+            (Err(server), Ok(())) => Err(server),
+            (Ok(()), Err(torrent)) => Err(torrent),
+            (Err(server), Err(torrent)) => Err(format!("{server}; {torrent}")),
+        }
+    }
+}
+
+/// Aguarda uma operação assíncrona ou o sinal de shutdown. Ao receber shutdown,
+/// cancela a future para que o chamador possa executar a limpeza compensatória.
+async fn wait_or_shutdown<F, T>(future: F, shutdown_rx: &mut watch::Receiver<bool>) -> Result<T, ()>
+where
+    F: std::future::Future<Output = T>,
+{
+    if *shutdown_rx.borrow() {
+        return Err(());
+    }
+    tokio::select! {
+        result = future => Ok(result),
+        changed = shutdown_rx.changed() => {
+            let _ = changed;
+            Err(())
+        }
+    }
+}
+
+/// Aplica timeout cancelável a uma operação de abertura, descartando sua future
+/// quando o prazo expira (por exemplo, durante a resolução de metadados de magnet).
+async fn wait_with_timeout<F, T>(duration: Duration, future: F) -> Result<T, ()>
+where
+    F: std::future::Future<Output = T>,
+{
+    tokio::time::timeout(duration, future).await.map_err(|_| ())
+}
+
+/// Executa a limpeza e registra o ID quando todas as tentativas falham.
+/// A closure desacopla o controle de estado da implementação concreta de I/O.
+async fn track_cleanup_with<F, Fut>(
+    pending: &Mutex<HashSet<usize>>,
+    id: usize,
+    delete: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    match retry_torrent_delete(delete).await {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            pending
+                .lock()
+                .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                .insert(id);
+            Err(error)
+        }
+    }
+}
+
+/// Reprocessa IDs pendentes. Só remove um ID do conjunto após exclusão confirmada.
+async fn retry_pending_cleanup_with<F, Fut>(
+    pending: &Mutex<HashSet<usize>>,
+    mut delete: F,
+) -> Result<(), String>
+where
+    F: FnMut(usize) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    let ids = pending
+        .lock()
+        .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+        .iter()
+        .copied()
+        .collect::<Vec<_>>();
+    let mut failures = Vec::new();
+
+    for id in ids {
+        match retry_torrent_delete(|| delete(id)).await {
+            Ok(()) => {
+                pending
+                    .lock()
+                    .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                    .remove(&id);
+            }
+            Err(error) => failures.push(format!("torrent {id}: {error}")),
+        }
+    }
+
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "não foi possível limpar torrents pendentes: {}",
+            failures.join("; ")
+        ))
+    }
+}
+
 /// Repete exclusões que falham por condições transitórias do motor torrent.
-async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), String> {
+async fn retry_torrent_delete<F, Fut>(mut delete: F) -> Result<(), String>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
     let mut last_error = None;
     for attempt in 0..3 {
-        match session.delete(TorrentIdOrHash::Id(id), true).await {
+        match delete().await {
             Ok(()) => return Ok(()),
             Err(error) => {
-                last_error = Some(format!("{error:#}"));
+                last_error = Some(error);
                 if attempt < 2 {
                     tokio::time::sleep(Duration::from_millis(150 * (attempt as u64 + 1))).await;
                 }
@@ -447,6 +777,16 @@ async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), S
         }
     }
     Err(last_error.unwrap_or_else(|| "falha desconhecida ao excluir torrent".into()))
+}
+
+async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), String> {
+    retry_torrent_delete(|| async {
+        session
+            .delete(TorrentIdOrHash::Id(id), true)
+            .await
+            .map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
 async fn prepare(
@@ -734,6 +1074,219 @@ mod tests {
         }
     }
 
+    async fn local_torrent_fixture(
+        engine: &TorrentEngine,
+        session_dir: PathBuf,
+    ) -> (Arc<Session>, Arc<ManagedTorrent>) {
+        let session_options = SessionOptions {
+            dht: None,
+            disable_trackers: true,
+            disable_local_service_discovery: true,
+            listen: None,
+            ..SessionOptions::default()
+        };
+        let session = Session::new_with_opts(session_dir, session_options)
+            .await
+            .expect("sessão local sem rede pública deve iniciar");
+        let mut torrent_bytes =
+            b"d4:infod6:lengthi1e4:name8:clip.mp412:piece lengthi16384e6:pieces20:".to_vec();
+        torrent_bytes.extend_from_slice(&[0u8; 20]);
+        torrent_bytes.extend_from_slice(b"ee");
+        let added = session
+            .add_torrent(AddTorrent::from_bytes(torrent_bytes), None)
+            .await
+            .expect("fixture .torrent local deve ser aceita");
+        let handle = added
+            .into_handle()
+            .expect("fixture com metadados deve produzir um torrent");
+        tokio::time::timeout(Duration::from_secs(3), handle.wait_until_initialized())
+            .await
+            .expect("metadados locais devem inicializar rapidamente")
+            .expect("torrent local deve inicializar");
+        engine
+            .session
+            .get_or_init(|| async { session.clone() })
+            .await;
+        (session, handle)
+    }
+    #[derive(Clone)]
+    struct InflightRequestState {
+        started: Arc<tokio::sync::Notify>,
+        release: Arc<tokio::sync::Notify>,
+    }
+
+    async fn hold_http_request(State(state): State<InflightRequestState>) -> &'static str {
+        state.started.notify_one();
+        state.release.notified().await;
+        "request-finished"
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_waits_for_in_flight_http_request() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let state = InflightRequestState {
+            started: Arc::new(tokio::sync::Notify::new()),
+            release: Arc::new(tokio::sync::Notify::new()),
+        };
+        let router = Router::new()
+            .route("/in-flight", get(hold_http_request))
+            .with_state(state.clone());
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+        tokio::time::timeout(Duration::from_secs(2), state.started.notified())
+            .await
+            .expect("handler deve iniciar antes do shutdown");
+
+        shutdown_tx.send_replace(true);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut server_task)
+                .await
+                .is_err(),
+            "servidor não deve concluir enquanto a requisição HTTP estiver bloqueada"
+        );
+
+        state.release.notify_one();
+        let mut response = Vec::new();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut response),
+        )
+        .await
+        .expect("requisição em andamento deve terminar depois de liberada")
+        .expect("cliente deve ler a resposta HTTP");
+        assert!(
+            response.starts_with(b"HTTP/1.1 200")
+                && response
+                    .windows(b"request-finished".len())
+                    .any(|window| window == b"request-finished"),
+            "resposta HTTP inesperada: {}",
+            String::from_utf8_lossy(&response)
+        );
+
+        tokio::time::timeout(Duration::from_secs(2), server_task)
+            .await
+            .expect("servidor deve concluir após a requisição em andamento")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_closes_idle_keep_alive_connection() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let router = Router::new().route("/health", get(|| async { "ok" }));
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n")
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+
+        let mut response = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let mut chunk = [0u8; 256];
+                let read = connection.read(&mut chunk).await?;
+                if read == 0 {
+                    break;
+                }
+                response.extend_from_slice(&chunk[..read]);
+                if response.windows(2).any(|window| window == b"ok") {
+                    break;
+                }
+            }
+            Ok::<(), std::io::Error>(())
+        })
+        .await
+        .expect("servidor deve responder mantendo a conexão aberta")
+        .expect("resposta HTTP deve ser lida");
+        assert!(
+            response.starts_with(b"HTTP/1.1 200")
+                && response.windows(2).any(|window| window == b"ok"),
+            "resposta HTTP inesperada: {}",
+            String::from_utf8_lossy(&response)
+        );
+
+        shutdown_tx.send_replace(true);
+        tokio::time::timeout(Duration::from_secs(2), &mut server_task)
+            .await
+            .expect("shutdown deve fechar conexão keep-alive ociosa")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+
+        let mut trailing = Vec::new();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut trailing),
+        )
+        .await
+        .expect("socket keep-alive deve ser fechado pelo servidor")
+        .expect("EOF da conexão deve ser observado");
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_finishes_after_client_disconnects_in_flight() {
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let state = InflightRequestState {
+            started: Arc::new(tokio::sync::Notify::new()),
+            release: Arc::new(tokio::sync::Notify::new()),
+        };
+        let router = Router::new()
+            .route("/in-flight", get(hold_http_request))
+            .with_state(state.clone());
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(
+                b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
+            )
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+        tokio::time::timeout(Duration::from_secs(2), state.started.notified())
+            .await
+            .expect("handler deve iniciar antes da desconexão");
+
+        drop(connection);
+        shutdown_tx.send_replace(true);
+        state.release.notify_one();
+
+        tokio::time::timeout(Duration::from_secs(2), &mut server_task)
+            .await
+            .expect("shutdown deve concluir após o cliente desconectar")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+    }
+
     #[test]
     fn byte_ranges_are_valid_and_bounded() {
         assert_eq!(parse_range(None, 100), Ok((0, 99, false)));
@@ -814,5 +1367,504 @@ mod tests {
         assert_eq!(pick_video(&files, Some(2)).map(|c| c.index), Ok(2));
         assert!(pick_video(&files, Some(1)).is_err());
         assert!(pick_video(&[], None).is_err());
+    }
+
+    #[tokio::test]
+    async fn injected_cleanup_failure_is_tracked_without_real_filesystem_io() {
+        let pending = Mutex::new(HashSet::new());
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+
+        let error = track_cleanup_with(&pending, 73, move || {
+            let attempt = attempts_for_delete.fetch_add(1, Ordering::SeqCst) + 1;
+            async move { Err(format!("falha injetada #{attempt}")) }
+        })
+        .await
+        .expect_err("falha injetada deve ser propagada");
+
+        assert_eq!(error, "falha injetada #3");
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+        assert!(pending.lock().unwrap().contains(&73));
+    }
+
+    #[tokio::test]
+    async fn injected_pending_cleanup_failure_preserves_id_until_later_success() {
+        let pending = Mutex::new(HashSet::from([11, 22]));
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+
+        let error = retry_pending_cleanup_with(&pending, move |id| {
+            let attempts = attempts_for_delete.clone();
+            async move {
+                attempts.fetch_add(1, Ordering::SeqCst);
+                if id == 11 {
+                    Err("falha transitória injetada".to_string())
+                } else {
+                    Ok(())
+                }
+            }
+        })
+        .await
+        .expect_err("a falha de um ID deve ser reportada");
+
+        assert!(error.contains("torrent 11"));
+        assert!(pending.lock().unwrap().contains(&11));
+        assert!(!pending.lock().unwrap().contains(&22));
+        assert_eq!(attempts.load(Ordering::SeqCst), 4);
+
+        retry_pending_cleanup_with(&pending, |_id| async { Ok(()) })
+            .await
+            .expect("a tentativa seguinte deve limpar o ID recuperado");
+        assert!(pending.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn persistent_torrent_delete_failure_is_retried_exactly_three_times() {
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+        let error = retry_torrent_delete(move || {
+            let attempt = attempts_for_delete.fetch_add(1, Ordering::SeqCst) + 1;
+            async move { Err(format!("falha persistente #{attempt}")) }
+        })
+        .await
+        .expect_err("três falhas consecutivas devem ser propagadas");
+
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+        assert_eq!(error, "falha persistente #3");
+    }
+
+    #[tokio::test]
+    async fn shutdown_preserves_active_id_and_stream_route_when_session_delete_fails() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-delete-failure-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let torrent_id = handle.id();
+
+        // Simula a remoção externa da sessão. O estado do CineHub ainda aponta
+        // para o torrent e deve ser preservado quando a próxima exclusão falhar.
+        session
+            .delete(TorrentIdOrHash::Id(torrent_id), false)
+            .await
+            .expect("remoção inicial do fixture deve funcionar");
+        *engine.active.lock().await = Some(torrent_id);
+        let token = "preserve-after-delete-error".to_string();
+        engine.files.write().await.insert(
+            token.clone(),
+            StreamFile {
+                torrent: handle,
+                file_index: 0,
+                size: 1,
+                mime_type: "video/mp4",
+                videos: vec![],
+            },
+        );
+
+        let error = engine
+            .shutdown_active_torrent()
+            .await
+            .expect_err("Session::delete deve falhar para um ID já removido");
+        assert!(
+            error.contains("did not exist"),
+            "erro de exclusão inesperado: {error}"
+        );
+        assert_eq!(
+            *engine.active.lock().await,
+            Some(torrent_id),
+            "o ID ativo não pode ser apagado depois de uma exclusão malsucedida"
+        );
+        assert!(
+            engine.files.read().await.contains_key(&token),
+            "a rota/token de streaming precisa continuar disponível para recuperação"
+        );
+
+        session.stop().await;
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn magnet_resolution_timeout_drops_in_flight_add_operation() {
+        use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+        struct DropFlag(Arc<AtomicBool>);
+        impl Drop for DropFlag {
+            fn drop(&mut self) {
+                self.0.store(true, AtomicOrdering::Release);
+            }
+        }
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let future_dropped = dropped.clone();
+        let operation = async move {
+            let _drop_flag = DropFlag(future_dropped);
+            std::future::pending::<()>().await;
+        };
+
+        let result = wait_with_timeout(Duration::from_millis(20), operation).await;
+        assert!(
+            result.is_err(),
+            "a resolução sem resposta deve atingir timeout"
+        );
+        assert!(
+            dropped.load(AtomicOrdering::Acquire),
+            "a future de add_torrent deve ser descartada ao expirar o timeout"
+        );
+    }
+
+    #[tokio::test]
+    async fn shutdown_cancels_an_in_flight_open_phase() {
+        use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+        struct DropFlag(Arc<AtomicBool>);
+        impl Drop for DropFlag {
+            fn drop(&mut self) {
+                self.0.store(true, AtomicOrdering::Release);
+            }
+        }
+
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let dropped = Arc::new(AtomicBool::new(false));
+        let future_dropped = dropped.clone();
+        let operation = async move {
+            let _drop_flag = DropFlag(future_dropped);
+            std::future::pending::<()>().await;
+        };
+        let task = tokio::spawn(async move { wait_or_shutdown(operation, &mut shutdown_rx).await });
+
+        tokio::task::yield_now().await;
+        shutdown_tx.send_replace(true);
+
+        assert!(
+            task.await
+                .expect("task de teste não deve entrar em panic")
+                .is_err(),
+            "shutdown deve interromper a fase em andamento"
+        );
+        assert!(
+            dropped.load(AtomicOrdering::Acquire),
+            "a future da operação precisa ser descartada para permitir a limpeza compensatória"
+        );
+    }
+
+    #[tokio::test]
+    async fn shutdown_bounds_wait_for_in_flight_torrent_operation_and_preserves_state() {
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-lock-timeout-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(directory.clone()).unwrap();
+        let mut active = engine.active.lock().await;
+        *active = Some(42);
+
+        let error = engine
+            .shutdown_active_torrent_with_lock_timeout(Duration::from_millis(20))
+            .await
+            .expect_err("shutdown não deve esperar indefinidamente por operação ativa");
+        assert!(
+            error.contains("limite de espera"),
+            "mensagem de timeout inesperada: {error}"
+        );
+        assert_eq!(
+            *active,
+            Some(42),
+            "timeout não pode limpar o ID ativo antes da exclusão"
+        );
+        drop(active);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
+    async fn open_waiting_for_active_lock_is_rejected_after_shutdown_is_requested() {
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-open-race-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        let mut active = engine.active.lock().await;
+        *active = Some(42);
+
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let open_engine = engine.clone();
+        let open_task = tokio::spawn(async move {
+            let mut torrent_bytes =
+                b"d4:infod6:lengthi1e4:name8:clip.mp412:piece lengthi16384e6:pieces20:".to_vec();
+            torrent_bytes.extend_from_slice(&[0u8; 20]);
+            torrent_bytes.extend_from_slice(b"ee");
+            let _ = started_tx.send(());
+            open_engine.add_torrent_file(torrent_bytes, Some(0)).await
+        });
+        started_rx.await.expect("operação de abertura deve iniciar");
+        // A task já tentou adquirir o mutex e ficou aguardando a operação que
+        // mantém o estado ativo. O shutdown deve impedir que ela publique novo token.
+        engine.request_shutdown();
+        drop(active);
+
+        let error = tokio::time::timeout(Duration::from_secs(2), open_task)
+            .await
+            .expect("abertura deve terminar após liberar o mutex")
+            .expect("task de abertura não deve entrar em panic")
+            .expect_err("nova abertura deve ser recusada durante shutdown");
+        assert!(error.contains("encerrado"), "erro inesperado: {error}");
+        assert_eq!(*engine.active.lock().await, Some(42));
+        assert!(engine.files.read().await.is_empty());
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    async fn assert_close_shutdown_order(root: PathBuf, shutdown_first: bool) {
+        let engine = Arc::new(TorrentEngine::new(root.join("engine")).unwrap());
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+        *engine.active.lock().await = Some(id);
+        let token = "close-shutdown-race".to_string();
+        engine.files.write().await.insert(
+            token.clone(),
+            StreamFile {
+                torrent: handle.clone(),
+                file_index: 0,
+                size: 1,
+                mime_type: "video/mp4",
+                videos: vec![candidate(0, 1, "clip.mp4")],
+            },
+        );
+        engine.request_shutdown();
+
+        if shutdown_first {
+            let (shutdown_result, close_result) =
+                tokio::join!(engine.shutdown_active_torrent(), engine.close(&token));
+            shutdown_result.expect("shutdown que obtém o mutex primeiro deve concluir");
+            assert!(
+                !close_result.expect("close posterior deve ser idempotente"),
+                "close não deve encontrar rota depois que shutdown a removeu"
+            );
+        } else {
+            let (close_result, shutdown_result) =
+                tokio::join!(engine.close(&token), engine.shutdown_active_torrent());
+            assert!(
+                close_result.expect("close que obtém o mutex primeiro deve concluir"),
+                "close deve remover o torrent enquanto ainda possui a rota"
+            );
+            shutdown_result.expect("shutdown posterior deve concluir com estado inativo");
+        }
+
+        assert_eq!(*engine.active.lock().await, None);
+        assert!(engine.files.read().await.is_empty());
+        assert!(!engine.network_stats().await.active);
+
+        drop(handle);
+        session.stop().await;
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn close_and_shutdown_are_safe_in_both_serialization_orders() {
+        for (suffix, shutdown_first) in [("close-first", false), ("shutdown-first", true)] {
+            let root = std::env::temp_dir().join(format!(
+                "cinehub-torrent-{suffix}-{}",
+                Uuid::new_v4().simple()
+            ));
+            assert_close_shutdown_order(root, shutdown_first).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn select_file_racing_shutdown_cannot_recreate_stream_route() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-select-race-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(root.join("engine")).unwrap());
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+        *engine.active.lock().await = Some(id);
+        let token = "select-shutdown-race".to_string();
+        engine.files.write().await.insert(
+            token.clone(),
+            StreamFile {
+                torrent: handle.clone(),
+                file_index: 0,
+                size: 1,
+                mime_type: "video/mp4",
+                videos: vec![candidate(0, 1, "clip.mp4")],
+            },
+        );
+        engine.request_shutdown();
+
+        let (select_result, shutdown_result) = tokio::join!(
+            engine.select_file(&token, 0),
+            engine.shutdown_active_torrent()
+        );
+        let select_error = select_result
+            .expect_err("seleção de arquivo deve ser recusada após sinalizar shutdown");
+        assert!(
+            select_error.contains("encerrado"),
+            "erro inesperado: {select_error}"
+        );
+        shutdown_result.expect("shutdown deve encerrar torrent depois da seleção");
+        assert_eq!(*engine.active.lock().await, None);
+        assert!(engine.files.read().await.is_empty());
+        assert!(!engine.network_stats().await.active);
+
+        drop(handle);
+        session.stop().await;
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_stops_initialized_librqbit_session() {
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-session-stop-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        let session = engine.session().await.expect("sessão deve inicializar");
+        assert!(
+            !session.cancellation_token().is_cancelled(),
+            "sessão deve iniciar sem cancelamento"
+        );
+
+        let server = TorrentServerTask::start(engine);
+        server
+            .shutdown()
+            .await
+            .expect("shutdown sem torrent ativo deve concluir");
+
+        assert!(
+            session.cancellation_token().is_cancelled(),
+            "shutdown deve cancelar as tarefas internas da sessão librqbit"
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_serves_http_then_closes_listener_and_is_idempotent() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-shutdown-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        let address: std::net::SocketAddr = engine
+            .base_url
+            .trim_start_matches("http://")
+            .parse()
+            .unwrap();
+        let engine_for_assertions = engine.clone();
+        let server = TorrentServerTask::start(engine);
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("listener deve aceitar conexão antes do shutdown");
+        connection
+            .write_all(
+                b"GET /stream/not-found HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            )
+            .await
+            .expect("deve enviar requisição HTTP");
+        let mut response = Vec::new();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut response),
+        )
+        .await
+        .expect("endpoint HTTP deve responder dentro do limite")
+        .expect("resposta HTTP deve ser lida");
+        assert!(
+            response.starts_with(b"HTTP/1.1 404"),
+            "rota sem token deve responder 404; resposta: {}",
+            String::from_utf8_lossy(&response)
+        );
+        drop(connection);
+
+        let (first, second) = tokio::join!(server.shutdown(), server.shutdown());
+        first.expect("primeiro shutdown deve concluir");
+        second.expect("shutdown concorrente deve aguardar e concluir");
+        assert!(engine_for_assertions.is_shutting_down());
+        let open_error = engine_for_assertions
+            .add_magnet(
+                "magnet:?xt=urn:btih:0123456789012345678901234567890123456789".into(),
+                None,
+            )
+            .await
+            .expect_err("nova abertura deve ser recusada após o shutdown");
+        assert!(
+            open_error.contains("encerrado"),
+            "mensagem inesperada ao bloquear abertura: {open_error}"
+        );
+        let select_error = engine_for_assertions
+            .select_file("expired", 0)
+            .await
+            .expect_err("troca de arquivo deve ser recusada após o shutdown");
+        assert!(
+            select_error.contains("encerrado"),
+            "mensagem inesperada ao bloquear troca de arquivo: {select_error}"
+        );
+        assert!(!engine_for_assertions.network_stats().await.active);
+        server
+            .shutdown()
+            .await
+            .expect("chamadas repetidas de shutdown devem ser seguras");
+
+        assert!(
+            tokio::net::TcpStream::connect(address).await.is_err(),
+            "listener não deve aceitar conexões depois do shutdown"
+        );
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
+    async fn failed_compensating_cleanup_is_tracked_for_later_retry() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-pending-cleanup-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+
+        session
+            .delete(TorrentIdOrHash::Id(id), false)
+            .await
+            .expect("remoção externa do fixture deve funcionar");
+        let error = engine
+            .delete_or_track(&session, id)
+            .await
+            .expect_err("falha de limpeza deve ser propagada");
+        assert!(!error.is_empty());
+        assert!(engine.pending_cleanup.lock().unwrap().contains(&id));
+
+        session.stop().await;
+        drop(handle);
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn shutdown_retry_clears_successfully_removed_pending_torrent() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-pending-retry-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+        engine.pending_cleanup.lock().unwrap().insert(id);
+
+        engine
+            .retry_pending_cleanup(&session)
+            .await
+            .expect("retry deve remover o torrent pendente");
+        assert!(!engine.pending_cleanup.lock().unwrap().contains(&id));
+
+        session.stop().await;
+        drop(handle);
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
     }
 }
