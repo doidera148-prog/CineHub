@@ -200,15 +200,8 @@ impl TorrentEngine {
             .with_state(HttpState {
                 files: self.files.clone(),
             });
-        let mut shutdown_rx = self.shutdown_tx.subscribe();
-        let result = axum::serve(listener, router)
-            .with_graceful_shutdown(async move {
-                if !*shutdown_rx.borrow() {
-                    let _ = shutdown_rx.changed().await;
-                }
-            })
-            .await
-            .map_err(|e| format!("servidor de mídia parou: {e}"));
+        let shutdown_rx = self.shutdown_tx.subscribe();
+        let result = serve_router(listener, router, shutdown_rx).await;
         if result.is_err() {
             self.server_failed.store(true, Ordering::Relaxed);
         }
@@ -482,6 +475,25 @@ impl TorrentEngine {
         *active = None;
         Ok(true)
     }
+}
+
+
+/// Executa o servidor HTTP com o mesmo mecanismo de shutdown usado em produção.
+/// Separar esta etapa permite testar uma requisição em andamento sem precisar de
+/// um torrent real ou de um tracker externo.
+async fn serve_router(
+    listener: tokio::net::TcpListener,
+    router: Router,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> Result<(), String> {
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            if !*shutdown_rx.borrow() {
+                let _ = shutdown_rx.changed().await;
+            }
+        })
+        .await
+        .map_err(|error| format!("servidor de mídia parou: {error}"))
 }
 
 impl TorrentServerTask {
@@ -840,6 +852,82 @@ mod tests {
             mime: mime_for_extension(extension).unwrap_or("video/mp4"),
         }
     }
+    #[derive(Clone)]
+    struct InflightRequestState {
+        started: Arc<tokio::sync::Notify>,
+        release: Arc<tokio::sync::Notify>,
+    }
+
+    async fn hold_http_request(State(state): State<InflightRequestState>) -> &'static str {
+        state.started.notify_one();
+        state.release.notified().await;
+        "request-finished"
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_waits_for_in_flight_http_request() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let state = InflightRequestState {
+            started: Arc::new(tokio::sync::Notify::new()),
+            release: Arc::new(tokio::sync::Notify::new()),
+        };
+        let router = Router::new()
+            .route("/in-flight", get(hold_http_request))
+            .with_state(state.clone());
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(
+                b"GET /in-flight HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n",
+            )
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+        tokio::time::timeout(Duration::from_secs(2), state.started.notified())
+            .await
+            .expect("handler deve iniciar antes do shutdown");
+
+        shutdown_tx.send_replace(true);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut server_task)
+                .await
+                .is_err(),
+            "servidor não deve concluir enquanto a requisição HTTP estiver bloqueada"
+        );
+
+        state.release.notify_one();
+        let mut response = Vec::new();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut response),
+        )
+        .await
+        .expect("requisição em andamento deve terminar depois de liberada")
+        .expect("cliente deve ler a resposta HTTP");
+        assert!(
+            response.starts_with(b"HTTP/1.1 200")
+                && response
+                    .windows(b"request-finished".len())
+                    .any(|window| window == b"request-finished"),
+            "resposta HTTP inesperada: {}",
+            String::from_utf8_lossy(&response)
+        );
+
+        tokio::time::timeout(Duration::from_secs(2), server_task)
+            .await
+            .expect("servidor deve concluir após a requisição em andamento")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+    }
+
 
     #[test]
     fn byte_ranges_are_valid_and_bounded() {
