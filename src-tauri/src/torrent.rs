@@ -1536,4 +1536,48 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(directory);
     }
+
+    #[tokio::test]
+    async fn failed_compensating_cleanup_is_tracked_for_later_retry() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-pending-cleanup-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+
+        session.delete(TorrentIdOrHash::Id(id), false).await
+            .expect("remoção externa do fixture deve funcionar");
+        let error = engine.delete_or_track(&session, id).await
+            .expect_err("falha de limpeza deve ser propagada");
+        assert!(!error.is_empty());
+        assert!(engine.pending_cleanup.lock().unwrap().contains(&id));
+
+        session.stop().await;
+        drop(handle);
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn shutdown_retry_clears_successfully_removed_pending_torrent() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-pending-retry-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
+        let id = handle.id();
+        engine.pending_cleanup.lock().unwrap().insert(id);
+
+        engine.retry_pending_cleanup(&session).await
+            .expect("retry deve remover o torrent pendente");
+        assert!(!engine.pending_cleanup.lock().unwrap().contains(&id));
+
+        session.stop().await;
+        drop(handle);
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
+    }
 }
