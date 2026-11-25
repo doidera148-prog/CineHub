@@ -477,7 +477,6 @@ impl TorrentEngine {
     }
 }
 
-
 /// Executa o servidor HTTP com o mesmo mecanismo de shutdown usado em produção.
 /// Separar esta etapa permite testar uma requisição em andamento sem precisar de
 /// um torrent real ou de um tracker externo.
@@ -886,9 +885,7 @@ mod tests {
             .await
             .expect("cliente deve conectar ao servidor");
         connection
-            .write_all(
-                b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-            )
+            .write_all(b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
             .await
             .expect("cliente deve enviar requisição HTTP");
         tokio::time::timeout(Duration::from_secs(2), state.started.notified())
@@ -927,7 +924,6 @@ mod tests {
             .expect("tarefa do servidor não deve entrar em panic")
             .expect("shutdown gracioso deve terminar sem erro");
     }
-
 
     #[test]
     fn byte_ranges_are_valid_and_bounded() {
