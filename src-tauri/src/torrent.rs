@@ -291,8 +291,28 @@ impl TorrentEngine {
             .into_handle()
             .ok_or_else(|| "o torrent não produziu um arquivo reproduzível".to_string())?;
         let id = handle.id();
+        let mut shutdown_rx = self.shutdown_tx.subscribe();
 
-        match tokio::time::timeout(OPEN_TIMEOUT, handle.wait_until_initialized()).await {
+        // Se o shutdown chegar durante a inicialização, interrompe a espera e
+        // remove o torrent recém-adicionado antes de liberar o mutex ativo.
+        let initialized = wait_or_shutdown(
+            tokio::time::timeout(OPEN_TIMEOUT, handle.wait_until_initialized()),
+            &mut shutdown_rx,
+        )
+        .await;
+        let initialized = match initialized {
+            Ok(result) => result,
+            Err(()) => {
+                let cleanup = delete_torrent_with_retry(&session, id).await;
+                return Err(match cleanup {
+                    Ok(()) => "abertura cancelada porque o aplicativo está encerrando".into(),
+                    Err(error) => format!(
+                        "abertura cancelada durante a inicialização; não foi possível limpar o torrent: {error}"
+                    ),
+                });
+            }
+        };
+        match initialized {
             Ok(Ok(())) => {}
             Ok(Err(e)) => {
                 let cleanup = delete_torrent_with_retry(&session, id).await;
@@ -314,19 +334,45 @@ impl TorrentEngine {
             }
         }
 
-        let plan = match prepare(&session, &handle, requested).await {
-            Ok(plan) => plan,
-            Err(e) => {
+        let plan_result = wait_or_shutdown(
+            prepare(&session, &handle, requested),
+            &mut shutdown_rx,
+        )
+        .await;
+        let plan = match plan_result {
+            Err(()) => {
                 if *active != Some(id) {
-                    if let Err(cleanup_error) = delete_torrent_with_retry(&session, id).await {
+                    if let Err(error) = delete_torrent_with_retry(&session, id).await {
                         return Err(format!(
-                            "{e}; não foi possível limpar o torrent incompleto: {cleanup_error}"
+                            "abertura cancelada durante a preparação; não foi possível limpar o torrent: {error}"
                         ));
                     }
                 }
-                return Err(e);
+                return Err("abertura cancelada porque o aplicativo está encerrando".into());
+            }
+            Ok(Ok(plan)) => plan,
+            Ok(Err(error)) => {
+                if *active != Some(id) {
+                    if let Err(cleanup_error) = delete_torrent_with_retry(&session, id).await {
+                        return Err(format!(
+                            "{error}; não foi possível limpar o torrent incompleto: {cleanup_error}"
+                        ));
+                    }
+                }
+                return Err(error);
             }
         };
+
+        if *shutdown_rx.borrow() {
+            if *active != Some(id) {
+                if let Err(error) = delete_torrent_with_retry(&session, id).await {
+                    return Err(format!(
+                        "abertura cancelada; não foi possível limpar o torrent: {error}"
+                    ));
+                }
+            }
+            return Err("abertura cancelada porque o aplicativo está encerrando".into());
+        }
 
         if let Some(previous) = *active {
             if previous != id {
@@ -342,12 +388,28 @@ impl TorrentEngine {
                         "não foi possível encerrar o torrent anterior: {error}{detail}"
                     ));
                 }
+                // O torrent anterior já foi removido. Se o shutdown chegar
+                // daqui em diante, o novo ID precisa representar o estado real.
+                *active = None;
             }
         }
-        *active = Some(id);
+
         let token = Uuid::new_v4().simple().to_string();
         {
             let mut files = self.files.write().await;
+            if *shutdown_rx.borrow() {
+                drop(files);
+                if *active != Some(id) {
+                    if let Err(error) = delete_torrent_with_retry(&session, id).await {
+                        *active = Some(id);
+                        return Err(format!(
+                            "abertura cancelada; limpeza pendente do torrent {id}: {error}"
+                        ));
+                    }
+                }
+                return Err("abertura cancelada porque o aplicativo está encerrando".into());
+            }
+            *active = Some(id);
             files.clear();
             files.insert(
                 token.clone(),
@@ -562,6 +624,27 @@ impl TorrentServerTask {
             (Err(server), Ok(())) => Err(server),
             (Ok(()), Err(torrent)) => Err(torrent),
             (Err(server), Err(torrent)) => Err(format!("{server}; {torrent}")),
+        }
+    }
+}
+
+/// Aguarda uma operação assíncrona ou o sinal de shutdown. Ao receber shutdown,
+/// cancela a future para que o chamador possa executar a limpeza compensatória.
+async fn wait_or_shutdown<F, T>(
+    future: F,
+    shutdown_rx: &mut watch::Receiver<bool>,
+) -> Result<T, ()>
+where
+    F: std::future::Future<Output = T>,
+{
+    if *shutdown_rx.borrow() {
+        return Err(());
+    }
+    tokio::select! {
+        result = future => Ok(result),
+        changed = shutdown_rx.changed() => {
+            let _ = changed;
+            Err(())
         }
     }
 }
@@ -1138,6 +1221,41 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn shutdown_cancels_an_in_flight_open_phase() {
+        use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+        struct DropFlag(Arc<AtomicBool>);
+        impl Drop for DropFlag {
+            fn drop(&mut self) {
+                self.0.store(true, AtomicOrdering::Release);
+            }
+        }
+
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let dropped = Arc::new(AtomicBool::new(false));
+        let future_dropped = dropped.clone();
+        let operation = async move {
+            let _drop_flag = DropFlag(future_dropped);
+            std::future::pending::<()>().await;
+        };
+        let task = tokio::spawn(async move {
+            wait_or_shutdown(operation, &mut shutdown_rx).await
+        });
+
+        tokio::task::yield_now().await;
+        shutdown_tx.send_replace(true);
+
+        assert!(
+            task.await.expect("task de teste não deve entrar em panic").is_err(),
+            "shutdown deve interromper a fase em andamento"
+        );
+        assert!(
+            dropped.load(AtomicOrdering::Acquire),
+            "a future da operação precisa ser descartada para permitir a limpeza compensatória"
+        );
     }
 
     #[tokio::test]
