@@ -136,7 +136,8 @@ impl TorrentEngine {
     pub fn new(download_dir: PathBuf) -> Result<Self, String> {
         // Nunca apague recursivamente o diretório recebido: ele fica sob app_data_dir
         // e pode conter arquivos que o usuário espera preservar após uma reinicialização.
-        // A limpeza dos dados pertencentes a uma sessão é feita pelo librqbit no shutdown.
+        // O shutdown encerra a sessão e suas tarefas, mas não é uma política de remoção
+        // dos arquivos baixados; os dados existentes permanecem sob controle do usuário.
         std::fs::create_dir_all(&download_dir).map_err(|e| format!("pasta de torrents: {e}"))?;
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .map_err(|e| format!("não foi possível iniciar o servidor de mídia: {e}"))?;
