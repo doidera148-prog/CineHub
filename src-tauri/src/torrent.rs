@@ -716,9 +716,7 @@ async fn wait_with_timeout<F, T>(duration: Duration, future: F) -> Result<T, ()>
 where
     F: std::future::Future<Output = T>,
 {
-    tokio::time::timeout(duration, future)
-        .await
-        .map_err(|_| ())
+    tokio::time::timeout(duration, future).await.map_err(|_| ())
 }
 
 /// Repete exclusões que falham por condições transitórias do motor torrent.
@@ -1418,7 +1416,10 @@ mod tests {
         };
 
         let result = wait_with_timeout(Duration::from_millis(20), operation).await;
-        assert!(result.is_err(), "a resolução sem resposta deve atingir timeout");
+        assert!(
+            result.is_err(),
+            "a resolução sem resposta deve atingir timeout"
+        );
         assert!(
             dropped.load(AtomicOrdering::Acquire),
             "a future de add_torrent deve ser descartada ao expirar o timeout"
