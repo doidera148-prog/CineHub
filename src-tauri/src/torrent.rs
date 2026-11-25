@@ -164,6 +164,10 @@ impl TorrentEngine {
         self.shutdown_tx.send_replace(true);
     }
 
+    fn is_shutting_down(&self) -> bool {
+        *self.shutdown_tx.borrow()
+    }
+
     /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
     async fn shutdown_active_torrent(&self) -> Result<(), String> {
         let mut active = self.active.lock().await;
@@ -259,7 +263,13 @@ impl TorrentEngine {
         if self.server_failed.load(Ordering::Relaxed) {
             return Err("o servidor de mídia parou; reinicie o CineHub".into());
         }
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let mut active = self.active.lock().await;
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let session = self.session().await?;
 
         let added = tokio::time::timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
@@ -398,6 +408,9 @@ impl TorrentEngine {
         const GONE: &str = "o torrent não está mais aberto; abra de novo";
         // Serializa a troca de arquivo com abertura e encerramento da sessão.
         let _active = self.active.lock().await;
+        if self.is_shutting_down() {
+            return Err("o servidor de mídia está sendo encerrado; reinicie o CineHub".into());
+        }
         let (torrent, videos) = {
             let files = self.files.read().await;
             let entry = files.get(token).ok_or(GONE)?;
@@ -908,6 +921,7 @@ mod tests {
             .trim_start_matches("http://")
             .parse()
             .unwrap();
+        let engine_for_assertions = engine.clone();
         let server = TorrentServerTask::start(engine);
 
         let connection = tokio::net::TcpStream::connect(address)
@@ -916,6 +930,7 @@ mod tests {
         drop(connection);
 
         server.shutdown().await.expect("shutdown deve concluir");
+        assert!(engine_for_assertions.is_shutting_down());
         server
             .shutdown()
             .await
