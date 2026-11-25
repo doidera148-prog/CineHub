@@ -32,6 +32,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Teste concorrente valida que `select_file` não recria uma rota depois do sinal de shutdown.
 - A espera pelo mutex de uma operação de torrent no shutdown agora tem limite de 5 segundos; timeout preserva o estado e propaga erro.
 - Teste com future controlada confirma que uma fase cancelável de `open()` é descartada quando chega o sinal de shutdown.
+- Teste controlado confirma que o timeout aplicado à chamada de `session.add_torrent()` descarta a future pendente, cobrindo o cancelamento da operação de resolução de magnet sem depender de rede pública.
 - Testes verificam que falhas de limpeza compensatória são registradas e que o retry remove IDs pendentes com sucesso.
 - Teste de integração confirma que o shutdown cancela o token de lifecycle da sessão `librqbit`.
 
@@ -47,7 +48,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 
 ## Validação CI
 
-- CI #1053, no head `c9261361895566375df9eda16e982d11d0a2635a`, passou integralmente: lint, 72 testes Rust, 7 testes complementares, smoke web e builds Android, Windows, Linux e macOS.
+- CI #1062, no head `6053c4a2149c3bfa22dcdde3ff09b853e0c90912`, passou integralmente: lint, testes, smoke web e builds Android, Linux, macOS e Windows.
 - A etapa de release foi ignorada; nenhuma release foi publicada.
 
 ## Próximos testes recomendados
@@ -55,7 +56,8 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Ampliar testes de keep-alive/conexões interrompidas e falhas de I/O do sistema de arquivos.
 - Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
 - Tornar o registro de limpeza pendente durável entre reinicializações, se houver uma forma segura de reconciliar IDs com a sessão `librqbit` restaurada.
-- Adicionar teste controlado para timeout/cancelamento durante resolução de magnet e confirmar que a sessão não registra entrada órfã; manter injeção de falhas físicas de I/O como cobertura pendente.
+- Validar em dispositivo real o timeout/cancelamento de resolução de magnet e reconciliar o estado da sessão após timeout; a future controlada cobre o descarte, mas não substitui esse teste de integração.
+- Manter injeção determinística de falhas físicas de I/O como cobertura pendente; evitar testes baseados apenas em permissões do sistema, pois são inconsistentes entre Windows, Linux, macOS e Android.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite
