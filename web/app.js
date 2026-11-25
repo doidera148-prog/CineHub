@@ -65,7 +65,7 @@ window.addEventListener('error', (e) => {
     const tag = String(e.target.tagName || '').toLowerCase();
     if (['script', 'link', 'img', 'video', 'audio'].includes(tag)) {
       logEvent('WARN', 'falha ao carregar recurso da interface', {
-        source: 'resource_load',
+        source: 'resource_load', component: 'resource_loader', phase: 'resource_loading', codeRef: 'web.app.resource_load',
         operation: ({ script: 'script', link: 'stylesheet', img: 'image', video: 'video', audio: 'audio' })[tag] || 'unknown',
       });
     }
