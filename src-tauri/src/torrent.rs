@@ -134,11 +134,9 @@ struct Plan {
 
 impl TorrentEngine {
     pub fn new(download_dir: PathBuf) -> Result<Self, String> {
-        if download_dir.exists() {
-            if let Err(e) = std::fs::remove_dir_all(&download_dir) {
-                eprintln!("aviso: não consegui limpar a pasta de torrents: {e}");
-            }
-        }
+        // Nunca apague recursivamente o diretório recebido: ele fica sob app_data_dir
+        // e pode conter arquivos que o usuário espera preservar após uma reinicialização.
+        // A limpeza dos dados pertencentes a uma sessão é feita pelo librqbit no shutdown.
         std::fs::create_dir_all(&download_dir).map_err(|e| format!("pasta de torrents: {e}"))?;
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .map_err(|e| format!("não foi possível iniciar o servidor de mídia: {e}"))?;
@@ -1285,6 +1283,29 @@ mod tests {
             .expect("shutdown deve concluir após o cliente desconectar")
             .expect("tarefa do servidor não deve entrar em panic")
             .expect("shutdown gracioso deve terminar sem erro");
+    }
+
+    #[test]
+    fn engine_initialization_preserves_existing_files_in_download_directory() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-preserve-{}",
+            Uuid::new_v4().simple()
+        ));
+        let download_dir = root.join("torrents");
+        std::fs::create_dir_all(&download_dir).unwrap();
+        let sentinel = download_dir.join("user-data.keep");
+        std::fs::write(&sentinel, b"preserve across startup").unwrap();
+
+        let engine = TorrentEngine::new(download_dir.clone())
+            .expect("engine deve iniciar com diretório existente");
+        assert_eq!(
+            std::fs::read(&sentinel).unwrap(),
+            b"preserve across startup",
+            "inicializar o motor não pode remover arquivos preexistentes"
+        );
+
+        drop(engine);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
