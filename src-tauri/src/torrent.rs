@@ -894,4 +894,36 @@ mod tests {
         assert!(pick_video(&files, Some(1)).is_err());
         assert!(pick_video(&[], None).is_err());
     }
+
+    #[tokio::test]
+    async fn graceful_shutdown_closes_listener_and_is_idempotent() {
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-shutdown-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        let address: std::net::SocketAddr = engine
+            .base_url
+            .trim_start_matches("http://")
+            .parse()
+            .unwrap();
+        let server = TorrentServerTask::start(engine);
+
+        let connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("listener deve aceitar conexão antes do shutdown");
+        drop(connection);
+
+        server.shutdown().await.expect("shutdown deve concluir");
+        server
+            .shutdown()
+            .await
+            .expect("chamadas repetidas de shutdown devem ser seguras");
+
+        assert!(
+            tokio::net::TcpStream::connect(address).await.is_err(),
+            "listener não deve aceitar conexões depois do shutdown"
+        );
+        let _ = std::fs::remove_dir_all(directory);
+    }
 }
