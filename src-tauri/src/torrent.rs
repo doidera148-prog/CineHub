@@ -1152,7 +1152,7 @@ mod tests {
             .expect("cliente deve conectar ao servidor");
         connection
             .write_all(
-                b"GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: keep-alive\\r\\n\\r\\n",
+                b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
             )
             .await
             .expect("cliente deve enviar requisição HTTP");
@@ -1218,7 +1218,7 @@ mod tests {
             .await
             .expect("cliente deve conectar ao servidor");
         connection
-            .write_all(b"GET /in-flight HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: keep-alive\\r\\n\\r\\n")
+            .write_all(b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n")
             .await
             .expect("cliente deve enviar requisição HTTP");
         tokio::time::timeout(Duration::from_secs(2), state.started.notified())
