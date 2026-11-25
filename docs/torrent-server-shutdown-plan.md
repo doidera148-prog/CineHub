@@ -43,7 +43,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - O timeout de 5 segundos do servidor pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
 - A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; em seguida, `Session::stop()` ainda cancela as tarefas internas do motor antes do encerramento do processo.
 - No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
-- O teste de falha real usa um ID já removido da sessão local; falhas físicas de I/O durante a remoção de arquivos ainda não são injetadas.
+- O teste de falha real do `Session::delete` usa um ID já removido da sessão local. A lógica de rastreamento/retry foi extraída para helpers injetáveis e agora tem testes determinísticos de falha persistente, preservação do ID pendente e recuperação posterior; isso simula falhas da operação, não falhas físicas de I/O no sistema de arquivos.
 - Testes concorrentes cobrem `open` aguardando o mutex, `select_file` após sinalização e `close` contra shutdown. Ainda falta testar operações de rede/arquivo longas em dispositivo real.
 
 ## Validação CI
@@ -57,7 +57,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
 - Tornar o registro de limpeza pendente durável entre reinicializações, se houver uma forma segura de reconciliar IDs com a sessão `librqbit` restaurada.
 - Validar em dispositivo real o timeout/cancelamento de resolução de magnet e reconciliar o estado da sessão após timeout; a future controlada cobre o descarte, mas não substitui esse teste de integração.
-- Manter injeção determinística de falhas físicas de I/O como cobertura pendente; evitar testes baseados apenas em permissões do sistema, pois são inconsistentes entre Windows, Linux, macOS e Android.
+- Avaliar injeção no nível do adaptador de filesystem caso a remoção direta de arquivos passe a fazer parte do shutdown; os testes atuais injetam falhas na operação de exclusão de torrent, não simulam falha física de disco. Evitar testes baseados apenas em permissões do sistema, pois são inconsistentes entre Windows, Linux, macOS e Android.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite
