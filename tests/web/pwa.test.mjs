@@ -47,6 +47,14 @@ try {
     if (request.url().startsWith(base)) failedLocalRequests.push(request.url());
   });
   await page.goto(base, { waitUntil: 'networkidle' });
+  // A primeira abertura solicita consentimento; o teste recusa explicitamente
+  // para não deixar o diálogo modal interceptar os cliques do fluxo PWA.
+  const consentTitle = page.locator('#telemetry-consent-title');
+  if (await consentTitle.count()) {
+    await consentTitle.waitFor({ state: 'visible' });
+    await page.locator('#telemetry-consent-no').click();
+    await consentTitle.waitFor({ state: 'detached' });
+  }
   await page.locator('.pwa-app').waitFor({ state: 'visible' });
   assert.match(await page.locator('.pwa-header h1').textContent(), /sua lista/i);
   await page.locator('#pwa-title').fill('Interestelar');
