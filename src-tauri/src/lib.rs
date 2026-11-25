@@ -259,7 +259,7 @@ pub fn run() {
     let shutdown_started = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let shutdown_complete = Arc::new(std::sync::atomic::AtomicBool::new(false));
     app.run(move |app_handle, event| {
-        if let tauri::RunEvent::ExitRequested { api, code } = event {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
             // O Tauri ignora prevent_exit para reinício; não atrapalhamos esse fluxo.
             if code == Some(tauri::RESTART_EXIT_CODE) {
                 let server = app_handle.state::<AppState>().torrent_server.clone();
