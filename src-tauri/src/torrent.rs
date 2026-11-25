@@ -551,13 +551,17 @@ impl TorrentServerTask {
 }
 
 /// Repete exclusões que falham por condições transitórias do motor torrent.
-async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), String> {
+async fn retry_torrent_delete<F, Fut>(mut delete: F) -> Result<(), String>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
     let mut last_error = None;
     for attempt in 0..3 {
-        match session.delete(TorrentIdOrHash::Id(id), true).await {
+        match delete().await {
             Ok(()) => return Ok(()),
             Err(error) => {
-                last_error = Some(format!("{error:#}"));
+                last_error = Some(error);
                 if attempt < 2 {
                     tokio::time::sleep(Duration::from_millis(150 * (attempt as u64 + 1))).await;
                 }
@@ -565,6 +569,16 @@ async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), S
         }
     }
     Err(last_error.unwrap_or_else(|| "falha desconhecida ao excluir torrent".into()))
+}
+
+async fn delete_torrent_with_retry(session: &Session, id: usize) -> Result<(), String> {
+    retry_torrent_delete(|| async {
+        session
+            .delete(TorrentIdOrHash::Id(id), true)
+            .await
+            .map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
 async fn prepare(
@@ -1005,6 +1019,104 @@ mod tests {
         assert_eq!(pick_video(&files, Some(2)).map(|c| c.index), Ok(2));
         assert!(pick_video(&files, Some(1)).is_err());
         assert!(pick_video(&[], None).is_err());
+    }
+
+    #[tokio::test]
+    async fn persistent_torrent_delete_failure_is_retried_exactly_three_times() {
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+        let error = retry_torrent_delete(move || {
+            let attempt = attempts_for_delete.fetch_add(1, Ordering::SeqCst) + 1;
+            async move { Err(format!("falha persistente #{attempt}")) }
+        })
+        .await
+        .expect_err("três falhas consecutivas devem ser propagadas");
+
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+        assert_eq!(error, "falha persistente #3");
+    }
+
+    #[tokio::test]
+    async fn shutdown_preserves_active_id_and_stream_route_when_session_delete_fails() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-delete-failure-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.join("engine")).unwrap();
+        let session_options = SessionOptions {
+            dht: None,
+            disable_trackers: true,
+            disable_local_service_discovery: true,
+            listen: None,
+            ..SessionOptions::default()
+        };
+        let session = Session::new_with_opts(root.join("session"), session_options)
+            .await
+            .expect("sessão local sem rede pública deve iniciar");
+
+        // Metadados mínimos e locais: um único arquivo de vídeo de um byte.
+        // Não há announce/tracker, e DHT/LSD estão desativados.
+        let mut torrent_bytes =
+            b"d4:infod6:lengthi1e4:name8:clip.mp412:piece lengthi16384e6:pieces20:".to_vec();
+        torrent_bytes.extend_from_slice(&[0u8; 20]);
+        torrent_bytes.extend_from_slice(b"ee");
+        let added = session
+            .add_torrent(AddTorrent::from_bytes(torrent_bytes), None)
+            .await
+            .expect("fixture .torrent local deve ser aceita");
+        let handle = added
+            .into_handle()
+            .expect("fixture com metadados deve produzir um torrent");
+        tokio::time::timeout(Duration::from_secs(3), handle.wait_until_initialized())
+            .await
+            .expect("metadados locais devem inicializar rapidamente")
+            .expect("torrent local deve inicializar");
+        let torrent_id = handle.id();
+
+        // Simula a remoção externa da sessão. O estado do CineHub ainda aponta
+        // para o torrent e deve ser preservado quando a próxima exclusão falhar.
+        session
+            .delete(TorrentIdOrHash::Id(torrent_id), false)
+            .await
+            .expect("remoção inicial do fixture deve funcionar");
+        engine
+            .session
+            .get_or_init(|| async { session.clone() })
+            .await;
+        *engine.active.lock().await = Some(torrent_id);
+        let token = "preserve-after-delete-error".to_string();
+        engine.files.write().await.insert(
+            token.clone(),
+            StreamFile {
+                torrent: handle,
+                file_index: 0,
+                size: 1,
+                mime_type: "video/mp4",
+                videos: vec![],
+            },
+        );
+
+        let error = engine
+            .shutdown_active_torrent()
+            .await
+            .expect_err("Session::delete deve falhar para um ID já removido");
+        assert!(
+            error.contains("did not exist"),
+            "erro de exclusão inesperado: {error}"
+        );
+        assert_eq!(
+            *engine.active.lock().await,
+            Some(torrent_id),
+            "o ID ativo não pode ser apagado depois de uma exclusão malsucedida"
+        );
+        assert!(
+            engine.files.read().await.contains_key(&token),
+            "a rota/token de streaming precisa continuar disponível para recuperação"
+        );
+
+        session.stop().await;
+        drop(engine);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
