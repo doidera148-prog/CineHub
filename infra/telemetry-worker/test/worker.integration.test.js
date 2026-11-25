@@ -650,3 +650,15 @@ test("defaults diagnostic context for older clients", async () => {
     assert.doesNotMatch(body, /\*\*Duração:/);
   } finally { f.restore(); }
 });
+
+test("does not split deduplication fingerprints when slow-operation duration changes", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 8100 });
+    const second = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 12400 });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 200);
+    assert.equal(f.createdIssues.length, 1);
+    assert.equal((await second.json()).occurrences, 2);
+  } finally { f.restore(); }
+});
