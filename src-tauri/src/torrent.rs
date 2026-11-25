@@ -79,6 +79,7 @@ pub struct TorrentEngine {
     base_url: String,
     server_failed: Arc<AtomicBool>,
     shutdown_tx: watch::Sender<bool>,
+    pending_cleanup: Mutex<HashSet<usize>>,
 }
 
 /// Mantém a tarefa do servidor observável e oferece encerramento idempotente.
@@ -158,6 +159,7 @@ impl TorrentEngine {
             base_url: format!("http://{addr}"),
             server_failed: Arc::new(AtomicBool::new(false)),
             shutdown_tx,
+            pending_cleanup: Mutex::new(HashSet::new()),
         })
     }
 
@@ -168,6 +170,43 @@ impl TorrentEngine {
 
     fn is_shutting_down(&self) -> bool {
         *self.shutdown_tx.borrow()
+    }
+
+    /// Registra IDs cuja limpeza compensatória falhou, para nova tentativa no shutdown.
+    async fn delete_or_track(&self, session: &Session, id: usize) -> Result<(), String> {
+        match delete_torrent_with_retry(session, id).await {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.pending_cleanup
+                    .lock()
+                    .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                    .insert(id);
+                Err(error)
+            }
+        }
+    }
+
+    /// Repete a limpeza dos torrents órfãos conhecidos sem tocar no torrent ativo.
+    async fn retry_pending_cleanup(&self, session: &Session) -> Result<(), String> {
+        let pending = self.pending_cleanup
+            .lock()
+            .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+            .iter().copied().collect::<Vec<_>>();
+        let mut failures = Vec::new();
+        for id in pending {
+            match delete_torrent_with_retry(session, id).await {
+                Ok(()) => {
+                    self.pending_cleanup
+                        .lock()
+                        .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                        .remove(&id);
+                }
+                Err(error) => failures.push(format!("torrent {id}: {error}")),
+            }
+        }
+        if failures.is_empty() { Ok(()) } else {
+            Err(format!("não foi possível limpar torrents pendentes: {}", failures.join("; ")))
+        }
     }
 
     /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
@@ -189,7 +228,11 @@ impl TorrentEngine {
             })?;
         let Some(id) = *active else {
             self.files.write().await.clear();
-            return Ok(());
+            if self.pending_cleanup.lock().map_err(|_| "registro de limpeza pendente indisponível".to_string())?.is_empty() {
+                return Ok(());
+            }
+            let session = self.session().await?;
+            return self.retry_pending_cleanup(&session).await;
         };
         let session = self.session().await?;
         delete_torrent_with_retry(&session, id)
@@ -198,7 +241,7 @@ impl TorrentEngine {
         *active = None;
         // Só invalida o estado local depois que a exclusão foi confirmada.
         self.files.write().await.clear();
-        Ok(())
+        self.retry_pending_cleanup(&session).await
     }
 
     /// The local media endpoint binds only to loopback; stream URLs include a random token.
@@ -303,7 +346,7 @@ impl TorrentEngine {
         let initialized = match initialized {
             Ok(result) => result,
             Err(()) => {
-                let cleanup = delete_torrent_with_retry(&session, id).await;
+                let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
                     Ok(()) => "abertura cancelada porque o aplicativo está encerrando".into(),
                     Err(error) => format!(
@@ -315,7 +358,7 @@ impl TorrentEngine {
         match initialized {
             Ok(Ok(())) => {}
             Ok(Err(e)) => {
-                let cleanup = delete_torrent_with_retry(&session, id).await;
+                let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
                     Ok(()) => format!("não foi possível inicializar o torrent: {e:#}"),
                     Err(cleanup_error) => format!(
@@ -324,7 +367,7 @@ impl TorrentEngine {
                 });
             }
             Err(_) => {
-                let cleanup = delete_torrent_with_retry(&session, id).await;
+                let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
                     Ok(()) => "a inicialização do torrent demorou demais".into(),
                     Err(cleanup_error) => format!(
@@ -339,7 +382,7 @@ impl TorrentEngine {
         let plan = match plan_result {
             Err(()) => {
                 if *active != Some(id) {
-                    if let Err(error) = delete_torrent_with_retry(&session, id).await {
+                    if let Err(error) = self.delete_or_track(&session, id).await {
                         return Err(format!(
                             "abertura cancelada durante a preparação; não foi possível limpar o torrent: {error}"
                         ));
@@ -350,7 +393,7 @@ impl TorrentEngine {
             Ok(Ok(plan)) => plan,
             Ok(Err(error)) => {
                 if *active != Some(id) {
-                    if let Err(cleanup_error) = delete_torrent_with_retry(&session, id).await {
+                    if let Err(cleanup_error) = self.delete_or_track(&session, id).await {
                         return Err(format!(
                             "{error}; não foi possível limpar o torrent incompleto: {cleanup_error}"
                         ));
@@ -362,7 +405,7 @@ impl TorrentEngine {
 
         if *shutdown_rx.borrow() {
             if *active != Some(id) {
-                if let Err(error) = delete_torrent_with_retry(&session, id).await {
+                if let Err(error) = self.delete_or_track(&session, id).await {
                     return Err(format!(
                         "abertura cancelada; não foi possível limpar o torrent: {error}"
                     ));
@@ -374,7 +417,7 @@ impl TorrentEngine {
         if let Some(previous) = *active {
             if previous != id {
                 if let Err(error) = delete_torrent_with_retry(&session, previous).await {
-                    let cleanup = delete_torrent_with_retry(&session, id).await;
+                    let cleanup = self.delete_or_track(&session, id).await;
                     let detail = cleanup
                         .err()
                         .map(|cleanup_error| {
@@ -397,7 +440,7 @@ impl TorrentEngine {
             if *shutdown_rx.borrow() {
                 drop(files);
                 if *active != Some(id) {
-                    if let Err(error) = delete_torrent_with_retry(&session, id).await {
+                    if let Err(error) = self.delete_or_track(&session, id).await {
                         *active = Some(id);
                         return Err(format!(
                             "abertura cancelada; limpeza pendente do torrent {id}: {error}"
