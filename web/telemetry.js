@@ -5,6 +5,12 @@
   const ENDPOINT = 'https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events';
   const CONSENT_KEY = 'cinehubTelemetryConsent';
   const MAX_PER_MINUTE = 5;
+  const DIAGNOSTIC_SOURCES = new Set(['application_log','window_error','unhandled_rejection','ipc','slow_operation','resource_load']);
+  const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','unknown']);
+  const OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
+  const COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
+  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','web.app.native_call','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
@@ -52,7 +58,7 @@
   function classify(level, message) {
     const hint = String(message ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
-    if (hint.startsWith('promessa rejeitada:')) {
+    if (hint.startsWith('promessa rejeitada:') || hint.startsWith('promessa rejeitada nao tratada')) {
       return { event: 'frontend.unhandled_rejection', subsystem: 'runtime', failure: 'unhandled_promise', severity };
     }
     const ipcGroups = ["catalog", "addons", "playback", "torrent", "updater", "storage", "diagnostics", "search", "other"];
@@ -82,7 +88,7 @@
     if (/falha ao carregar recurso/.test(hint)) {
       return { event: 'ui.anomaly', subsystem: 'resources', failure: 'resource_load_failure', severity: 'warning' };
     }
-    if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|libmpv/.test(hint)) {
+    if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|falha player android|libmpv/.test(hint)) {
       return { event: 'playback.error', subsystem: 'playback', failure: 'playback_pipeline', severity };
     }
     if (/torrent|magnet|peer|seeder|download/.test(hint)) {
@@ -109,20 +115,79 @@
     return { event: severity === 'error' ? 'frontend.error' : 'ui.anomaly', subsystem: 'ui', failure: 'uncategorized', severity };
   }
 
-  function nativeCommandFailureMessage(command) {
+  function nativeCommandCategory(command) {
     const name = String(command ?? "");
-    if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "falha IPC catalog";
-    if (/addon/.test(name)) return "falha IPC addons";
-    if (/player|media_proxy/.test(name)) return "falha IPC playback";
-    if (/torrent/.test(name)) return "falha IPC torrent";
-    if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "falha IPC updater";
-    if (/diagnostics/.test(name)) return "falha IPC diagnostics";
-    if (/export/.test(name)) return "falha IPC storage";
-    if (/search|home/.test(name)) return "falha IPC search";
-    return "falha IPC other";
+    if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "catalog";
+    if (/addon/.test(name)) return "addons";
+    if (/player|media_proxy/.test(name)) return "playback";
+    if (/torrent/.test(name)) return "torrent";
+    if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "updater";
+    if (/diagnostics/.test(name)) return "diagnostics";
+    if (/export/.test(name)) return "storage";
+    if (/search|home/.test(name)) return "search";
+    return "other";
+  }
+  function nativeCommandComponent(command) {
+    const category = nativeCommandCategory(command);
+    return ({ catalog: 'native_catalog', addons: 'addon_manager', playback: 'native_playback',
+      torrent: 'native_torrent', updater: 'native_updater', storage: 'native_storage',
+      diagnostics: 'native_diagnostics', search: 'native_search', other: 'native_backend' })[category] || 'native_backend';
+  }
+  function nativeCommandFailureMessage(command) { return "falha IPC " + nativeCommandCategory(command); }
+  function safeErrorType(value) {
+    const name = typeof value === "string" ? value : value?.name;
+    return ERROR_TYPES.has(name) ? name : "unknown";
+  }
+  function safeDiagnosticDetails(details = {}) {
+    const source = DIAGNOSTIC_SOURCES.has(details.source) ? details.source : "application_log";
+    const operation = OPERATIONS.has(details.operation) ? details.operation : "unknown";
+    const duration = Number(details.durationMs);
+    return {
+      diagnostic_source: source,
+      error_type: safeErrorType(details.errorType),
+      operation,
+      component: COMPONENTS.has(details.component) ? details.component : 'unknown',
+      phase: PHASES.has(details.phase) ? details.phase : 'unknown',
+      code_ref: CODE_REFS.has(details.codeRef) ? details.codeRef : 'unknown',
+      ...(Number.isFinite(duration) && duration >= 0 ? { duration_ms: Math.min(600000, Math.round(duration)) } : {}),
+    };
   }
 
-  async function send(level, message) {
+  function classifyDiagnostic(level, operation) {
+    const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
+    const map = {
+      catalog: ['catalog.error', 'catalog', 'catalog_source'],
+      addons: ['catalog.error', 'addons', 'addon_failure'],
+      playback: ['playback.error', 'playback', 'playback_pipeline'],
+      torrent: ['playback.error', 'torrent', 'torrent_session'],
+      updater: ['updater.error', 'updater', 'update_flow'],
+      storage: ['frontend.error', 'storage', 'storage_operation'],
+      search: ['frontend.error', 'search', 'search_failure'],
+      network: ['frontend.error', 'network', 'network_failure'],
+      permissions: ['frontend.error', 'permissions', 'permission_failure'],
+      configuration: ['frontend.error', 'configuration', 'configuration_failure'],
+      backend: ['frontend.error', 'backend', 'backend_failure'],
+      diagnostics: ['frontend.error', 'backend', 'backend_failure'],
+    };
+    const item = map[operation];
+    return item ? { event: item[0], subsystem: item[1], failure: item[2], severity } : null;
+  }
+
+  function report(level, details = {}) {
+    const safeDetails = {
+      source: DIAGNOSTIC_SOURCES.has(details.source) ? details.source : 'application_log',
+      operation: OPERATIONS.has(details.operation) ? details.operation : 'other',
+      component: COMPONENTS.has(details.component) ? details.component : 'unknown',
+      phase: PHASES.has(details.phase) ? details.phase : 'unknown',
+      codeRef: CODE_REFS.has(details.codeRef) ? details.codeRef : 'unknown',
+      errorType: safeErrorType(details.errorType),
+    };
+    const durationMs = Number(details.durationMs);
+    if (Number.isFinite(durationMs) && durationMs >= 0) safeDetails.durationMs = Math.min(600000, Math.round(durationMs));
+    return send(level, 'anomalia técnica', safeDetails);
+  }
+
+  async function send(level, message, details = {}) {
     if (!isEnabled() || !navigator.onLine || !['ERROR', 'WARN'].includes(String(level).toUpperCase())) return;
     const now = Date.now();
     sentAt = sentAt.filter((time) => now - time < 60_000);
@@ -132,6 +197,8 @@
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
       ...classify(level, message),
+      ...(classifyDiagnostic(level, details.operation) || {}),
+      ...safeDiagnosticDetails(details),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
         : 'Anomalia técnica capturada pelo aplicativo.',
@@ -174,5 +241,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, nativeCommandFailureMessage });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory });
 })();

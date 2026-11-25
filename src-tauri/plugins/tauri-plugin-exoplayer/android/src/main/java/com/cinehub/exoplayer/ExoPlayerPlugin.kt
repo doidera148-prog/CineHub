@@ -246,19 +246,18 @@ internal object PlayerFullscreenWindowPolicy {
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @Volatile private var diagnosticWebView: WebView? = null
 
-    private fun reportTelemetry(message: String) {
-        // Somente rótulos constantes podem atravessar a ponte para o WebView.
-        val allowed = setOf(
-            "falha decoder hardware",
-            "falha decoder software",
-            "falha decoder desconhecido",
-        )
-        if (message !in allowed) return
+    private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown") {
+        // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
+        // argumentos do player, nomes de arquivos ou caminhos locais.
+        val allowedMessages = setOf("falha decoder hardware", "falha decoder software", "falha decoder desconhecido", "falha player android")
+        val allowedPhases = setOf("argument_validation", "media_validation", "player_initialization", "subtitle_configuration", "media_item_setup", "seek", "prepare", "decoder_initialization", "decoder_decoding", "playback_runtime")
+        val allowedCodeRefs = setOf("android.exoplayer.play.validate_args", "android.exoplayer.play.validate_media", "android.exoplayer.player.build", "android.exoplayer.subtitles.configure", "android.exoplayer.media_item.set", "android.exoplayer.player.seek", "android.exoplayer.player.prepare", "android.exoplayer.decoder.initialize", "android.exoplayer.decoder.decode", "android.exoplayer.playback.listener_error")
+        if (message !in allowedMessages || phase !in allowedPhases || codeRef !in allowedCodeRefs) return
+        val safeTypes = setOf("Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError", "EvalError", "PlaybackException", "IOException", "IllegalStateException", "IllegalArgumentException", "SecurityException")
+        val safeType = if (errorType in safeTypes) errorType else "unknown"
         diagnosticWebView?.post {
-            diagnosticWebView?.evaluateJavascript(
-                "window.CineHubTelemetry?.send('ERROR', '$message')",
-                null,
-            )
+            val script = "window.CineHubTelemetry?.send('ERROR', '$message', {source:'application_log', operation:'playback', component:'android_exoplayer', phase:'$phase', codeRef:'$codeRef', errorType:'$safeType'})"
+            diagnosticWebView?.evaluateJavascript(script, null)
         }
     }
 
@@ -303,10 +302,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val args = try {
             invoke.parseArgs(PlayArgs::class.java)
         } catch (e: Exception) {
+            reportTelemetry("falha player android", "argument_validation", "android.exoplayer.play.validate_args", e.javaClass.simpleName)
             invoke.reject("argumentos inválidos para o player nativo")
             return
         }
         if (!ExoPlayerUrlValidator.isPlayableUrl(args.url)) {
+            reportTelemetry("falha player android", "media_validation", "android.exoplayer.play.validate_media", "IllegalArgumentException")
             invoke.reject("endereço de vídeo inválido")
             return
         }
@@ -326,9 +327,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setAllowCrossProtocolRedirects(true)
         val dataSource = DefaultDataSource.Factory(act, httpDataSource)
         val mediaSource = DefaultMediaSourceFactory(act).setDataSourceFactory(dataSource)
-        val player = ExoPlayer.Builder(act, renderers)
-            .setMediaSourceFactory(mediaSource)
-            .build()
+        val player = try {
+            ExoPlayer.Builder(act, renderers)
+                .setMediaSourceFactory(mediaSource)
+                .build()
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "player_initialization", "android.exoplayer.player.build", e.javaClass.simpleName)
+            invoke.reject("não foi possível inicializar o player Android")
+            return
+        }
         val preferences = act.getSharedPreferences("cinehub_player_preferences", Context.MODE_PRIVATE)
         val preferredAudio = TrackLanguagePreference.normalize(preferences.getString("audioLanguage", null))
             ?: TrackLanguagePreference.normalize(args.audioLanguage)
@@ -824,12 +831,16 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                val decoderFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
-                ) {
-                    reportTelemetry("falha decoder $activeVideoDecoderType")
+                if (decoderFailure) {
+                    val phase = if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) "decoder_initialization" else "decoder_decoding"
+                    val codeRef = if (phase == "decoder_initialization") "android.exoplayer.decoder.initialize" else "android.exoplayer.decoder.decode"
+                    reportTelemetry("falha decoder $activeVideoDecoderType", phase, codeRef, "PlaybackException")
+                } else {
+                    reportTelemetry("falha player android", "playback_runtime", "android.exoplayer.playback.listener_error", "PlaybackException")
                 }
                 errorMessage = friendlyMessage(error)
                 dialog.dismiss()
@@ -868,18 +879,42 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 )
             }
         } catch (e: Exception) {
+            reportTelemetry("falha player android", "subtitle_configuration", "android.exoplayer.subtitles.configure", e.javaClass.simpleName)
             android.util.Log.w("CineHubExoPlayer", "Não foi possível preparar uma ou mais legendas externas", e)
         }
         if (subtitleConfigurations.isNotEmpty()) item.setSubtitleConfigurations(subtitleConfigurations)
-        player.setMediaItem(item.build())
+        try {
+            player.setMediaItem(item.build())
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "media_item_setup", "android.exoplayer.media_item.set", e.javaClass.simpleName)
+            errorMessage = "não foi possível preparar a mídia para reprodução"
+            dialog.dismiss()
+            return
+        }
         if (preferences.getBoolean("subtitlesDisabled", args.subtitlesDisabled)) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
             subtitleButton.text = "Legendas: desativadas ▾"
         }
-        if (args.startMs > 0) player.seekTo(args.startMs)
-        player.prepare()
+        if (args.startMs > 0) {
+            try {
+                player.seekTo(args.startMs)
+            } catch (e: Exception) {
+                reportTelemetry("falha player android", "seek", "android.exoplayer.player.seek", e.javaClass.simpleName)
+                errorMessage = "não foi possível posicionar a reprodução"
+                dialog.dismiss()
+                return
+            }
+        }
+        try {
+            player.prepare()
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "prepare", "android.exoplayer.player.prepare", e.javaClass.simpleName)
+            errorMessage = "não foi possível preparar a reprodução"
+            dialog.dismiss()
+            return
+        }
         player.playWhenReady = true
     }
 

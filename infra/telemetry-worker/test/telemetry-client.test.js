@@ -46,6 +46,12 @@ test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
     subsystem: "ui",
     failure: "uncategorized",
     severity: "error",
+    diagnostic_source: "application_log",
+    error_type: "unknown",
+    operation: "unknown",
+    component: "unknown",
+    phase: "unknown",
+    code_ref: "unknown",
     message: "Erro técnico capturado pelo aplicativo.",
     version: "unknown",
     platform: "windows",
@@ -89,6 +95,35 @@ test("classifies a rejection without transmitting its original message", async (
   assert.equal(c.requests[0][1].body.includes("private"), false);
 });
 
+test("classifies the exact unhandled rejection message emitted by app.js", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "promessa rejeitada não tratada", {
+    source: "unhandled_rejection",
+    errorType: "TypeError",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "frontend.unhandled_rejection");
+  assert.equal(payload.subsystem, "runtime");
+  assert.equal(payload.failure, "unhandled_promise");
+  assert.equal(payload.diagnostic_source, "unhandled_rejection");
+  assert.equal(payload.error_type, "TypeError");
+  assert.equal(payload.message.includes("promessa rejeitada"), false);
+});
+
+test("classifies Android ExoPlayer stage errors as playback failures", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "falha player android", {
+    component: "android_exoplayer", phase: "player_initialization",
+    codeRef: "android.exoplayer.player.build", errorType: "IllegalStateException",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "playback.error");
+  assert.equal(payload.subsystem, "playback");
+  assert.equal(payload.failure, "playback_pipeline");
+  assert.equal(payload.component, "android_exoplayer");
+  assert.equal(payload.phase, "player_initialization");
+  assert.equal(payload.code_ref, "android.exoplayer.player.build");
+});
 test("classifies generic playback errors separately from startup failures", async () => {
   const c = client({ consent: "true" });
   await c.api.send("ERROR", "reprodução falhou (código 4): fonte indisponível");
@@ -449,5 +484,95 @@ test("maps actual Tauri commands to fixed diagnostic groups without exposing com
     assert.equal(result, expected);
     assert.equal(result.startsWith("falha IPC "), true);
     assert.equal(result.includes("private_argument"), false);
+  }
+});
+
+test("sends allowlisted diagnostic context and duration without stack or raw message", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "private https://private.example", { source: "ipc", operation: "playback", errorType: "TypeError", durationMs: 8123, stack: "/home/user/private" });
+  const body = c.requests[0][1].body;
+  const payload = JSON.parse(body);
+  assert.equal(payload.diagnostic_source, "ipc");
+  assert.equal(payload.error_type, "TypeError");
+  assert.equal(payload.operation, "playback");
+  assert.equal(payload.duration_ms, 8123);
+  assert.equal(body.includes("private.example"), false);
+  assert.equal(body.includes("/home/user"), false);
+});
+test("sends allowlisted component, phase and code reference without raw stack data", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "falha player android", {
+    source: "application_log", errorType: "PlaybackException", operation: "playback",
+    component: "android_exoplayer", phase: "prepare", codeRef: "android.exoplayer.player.prepare",
+    stack: "/private/user/secret.kt:99",
+  });
+  const body = c.requests[0][1].body;
+  const payload = JSON.parse(body);
+  assert.equal(payload.component, "android_exoplayer");
+  assert.equal(payload.phase, "prepare");
+  assert.equal(payload.code_ref, "android.exoplayer.player.prepare");
+  assert.equal(payload.error_type, "PlaybackException");
+  assert.equal(body.includes("secret.kt"), false);
+  assert.equal(body.includes("/private/user"), false);
+});
+
+test("normalizes unapproved code location metadata to unknown", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "erro", { component: "private/path", phase: "private-stage", codeRef: "/home/user/app.kt:42" });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.component, "unknown");
+  assert.equal(payload.phase, "unknown");
+  assert.equal(payload.code_ref, "unknown");
+});
+test("normalizes unknown diagnostic values and caps durations", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "slow", { source: "private", operation: "private-command", errorType: "PrivateError", durationMs: 9000000 });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.diagnostic_source, "application_log");
+  assert.equal(payload.error_type, "unknown");
+  assert.equal(payload.operation, "unknown");
+  assert.equal(payload.duration_ms, 600000);
+});
+
+
+test("maps every native command group to a distinct diagnostic component", () => {
+  const api = client().api;
+  const cases = [
+    ["catalog_page", "native_catalog"],
+    ["install_addon", "addon_manager"],
+    ["player_control", "native_playback"],
+    ["torrent_select_file", "native_torrent"],
+    ["plugin:android-updater|downloadAndInstall", "native_updater"],
+    ["save_export", "native_storage"],
+    ["diagnostics_text", "native_diagnostics"],
+    ["search", "native_search"],
+    ["unknown_private_command", "native_backend"],
+  ];
+  for (const [command, component] of cases) assert.equal(api.nativeCommandComponent(command), component);
+});
+
+test("report sends structured non-player subsystem diagnostics using fixed enums", async () => {
+  const cases = [
+    ["catalog", "catalog", "catalog_source"],
+    ["addons", "addons", "addon_failure"],
+    ["network", "network", "network_failure"],
+    ["permissions", "permissions", "permission_failure"],
+    ["configuration", "configuration", "configuration_failure"],
+    ["search", "search", "search_failure"],
+    ["backend", "backend", "backend_failure"],
+  ];
+  for (const [operation, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.report("ERROR", {
+      operation, component: operation === "addons" ? "addon_manager" : "native_backend",
+      phase: "response_validation", codeRef: "web.app.native_call",
+      errorType: "TypeError", stack: "/private/user/path",
+    });
+    const body = c.requests[0][1].body;
+    const payload = JSON.parse(body);
+    assert.equal(payload.subsystem, subsystem);
+    assert.equal(payload.failure, failure);
+    assert.equal(payload.operation, operation);
+    assert.equal(body.includes("/private/user"), false);
   }
 });

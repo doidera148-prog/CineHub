@@ -11,9 +11,32 @@ const ALLOWED_EVENTS = new Set([
   "performance.slow_operation",
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
-const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "resources", "ui"]);
-const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "playback_stall", "resource_load_failure", "decoder_failure", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure", "ipc_catalog", "ipc_addons", "ipc_playback", "ipc_torrent", "ipc_updater", "ipc_storage", "ipc_diagnostics", "ipc_search", "ipc_other", "uncategorized"]);
+const ALLOWED_SUBSYSTEMS = new Set(["runtime","playback","torrent","catalog","updater","storage","native_bridge","performance","resources","ui","addons","search","network","permissions","configuration","backend"]);
+const ALLOWED_FAILURES = new Set(["unhandled_promise","start_failed","playback_pipeline","torrent_session","catalog_source","update_flow","storage_operation","ipc_operation","operation_timeout","script_error","playback_stall","resource_load_failure","decoder_failure","decoder_hardware_failure","decoder_software_failure","decoder_unknown_failure","ipc_catalog","ipc_addons","ipc_playback","ipc_torrent","ipc_updater","ipc_storage","ipc_diagnostics","ipc_search","ipc_other","network_failure","addon_failure","search_failure","backend_failure","permission_failure","configuration_failure","uncategorized"]);
 const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
+const ALLOWED_DIAGNOSTIC_SOURCES = new Set(["application_log","window_error","unhandled_rejection","ipc","slow_operation","resource_load"]);
+const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","URIError","EvalError","PlaybackException","IOException","IllegalStateException","IllegalArgumentException","SecurityException","unknown"]);
+const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
+const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
+const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","web.app.native_call","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
+const CODE_REF_LOCATIONS = {
+  "android.exoplayer.play.validate_args": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.play.validate_media": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.player.build": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.subtitles.configure": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.media_item.set": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.seek": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.prepare": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.decoder.initialize": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "android.exoplayer.decoder.decode": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "android.exoplayer.playback.listener_error": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "web.app.native_call": "web/app.js#call",
+  "web.app.unhandled_rejection": "web/app.js#unhandledrejection",
+  "web.app.window_error": "web/app.js#window.error",
+  "web.app.resource_load": "web/app.js#resource.load",
+  unknown: "não identificado",
+};
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -139,6 +162,14 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Subsistema:** ${event.subsystem}`,
     `- **Tipo de falha:** ${event.failure}`,
     `- **Severidade:** ${event.severity}`,
+    `- **Origem diagnóstica:** ${event.diagnosticSource}`,
+    `- **Tipo de erro:** ${event.errorType}`,
+    `- **Operação:** ${event.operation}`,
+    `- **Componente:** ${event.component}`,
+    `- **Etapa:** ${event.phase}`,
+    `- **Referência de código:** ${event.codeRef}`,
+    `- **Localização sugerida:** ${CODE_REF_LOCATIONS[event.codeRef] || CODE_REF_LOCATIONS.unknown}`,
+    ...(event.durationMs === null ? [] : [`- **Duração:** ${event.durationMs} ms`]),
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
@@ -293,21 +324,28 @@ export default {
     const subsystem = input.subsystem ?? "ui";
     const failure = input.failure ?? "uncategorized";
     const severity = input.severity ?? (input.event === "ui.anomaly" ? "warning" : "error");
-    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)) {
+    const diagnosticSource = input.diagnostic_source ?? "application_log";
+    const errorType = input.error_type ?? "unknown";
+    const operation = input.operation ?? "unknown";
+    const durationMs = input.duration_ms ?? null;
+    const component = input.component ?? "unknown";
+    const phase = input.phase ?? "unknown";
+    const codeRef = input.code_ref ?? "unknown";
+    if (!ALLOWED_COMPONENTS.has(component) || !ALLOWED_PHASES.has(phase) || !ALLOWED_CODE_REFS.has(codeRef)
+      || !ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)
+      || !ALLOWED_DIAGNOSTIC_SOURCES.has(diagnosticSource) || !ALLOWED_ERROR_TYPES.has(errorType)
+      || !ALLOWED_OPERATIONS.has(operation)
+      || (durationMs !== null && (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > 600000))) {
       return reply({ error: "invalid_diagnostic_metadata" }, 400);
     }
     const event = {
-      event: input.event,
-      message: cleanText(input.message),
-      version: cleanText(input.version, 32),
-      platform: input.platform,
-      subsystem,
-      failure,
-      severity,
+      event: input.event, message: cleanText(input.message), version: cleanText(input.version, 32),
+      platform: input.platform, subsystem, failure, severity,
+      diagnosticSource, errorType, operation, component, phase, codeRef, durationMs,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation, event.component, event.phase, event.codeRef].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     if (!env.TELEMETRY_DEDUPE) return reply({ error: "service_not_configured" }, 503);

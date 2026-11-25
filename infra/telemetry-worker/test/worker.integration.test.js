@@ -183,6 +183,33 @@ test("recovers an Issue by its fingerprint when creation succeeded but KV persis
   } finally { f.restore(); }
 });
 
+test("stores allowlisted Android ExoPlayer component, phase and code reference in the Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "playback", failure: "playback_pipeline",
+      diagnostic_source: "application_log", error_type: "PlaybackException", operation: "playback",
+      component: "android_exoplayer", phase: "prepare", code_ref: "android.exoplayer.player.prepare",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Componente:\*\* android_exoplayer/);
+    assert.match(issue, /Etapa:\*\* prepare/);
+    assert.match(issue, /Referência de código:\*\* android\.exoplayer\.player\.prepare/);
+    assert.match(issue, /Tipo de erro:\*\* PlaybackException/);
+    assert.match(issue, /ExoPlayerPlugin\.kt#openPlayer/);
+  } finally { f.restore(); }
+});
+
+test("rejects arbitrary file paths and code references from clients", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ component: "android_exoplayer", phase: "prepare", code_ref: "/home/user/private.kt:42" });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
 test("fails closed when fingerprint search returns a malformed successful response", async () => {
   const f = fixture();
   try {
@@ -641,6 +668,86 @@ test("accepts and stores allowlisted native command and decoder failure categori
       .map(x => JSON.parse(x.options.body).body);
     for (const failure of ["ipc_catalog", "ipc_playback", "ipc_torrent", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure"]) {
       assert.ok(issueBodies.some(body => body.includes(`**Tipo de falha:** ${failure}`)), failure);
+    }
+  } finally { f.restore(); }
+});
+
+test("stores validated diagnostic context and duration in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ event: "playback.error", subsystem: "playback", failure: "decoder_hardware_failure", severity: "error", diagnostic_source: "ipc", error_type: "TypeError", operation: "playback", duration_ms: 8123 });
+    assert.equal(response.status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* ipc/);
+    assert.match(body, /\*\*Tipo de erro:\*\* TypeError/);
+    assert.match(body, /\*\*Operação:\*\* playback/);
+    assert.match(body, /\*\*Duração:\*\* 8123 ms/);
+  } finally { f.restore(); }
+});
+test("rejects invalid diagnostic context and duration", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [{ diagnostic_source: "https://private.example" }, { error_type: "PrivateError" }, { operation: "private-command" }, { duration_ms: -1 }, { duration_ms: 600001 }, { duration_ms: 1.5 }]) {
+      assert.equal((await f.send(payload)).status, 400);
+    }
+    assert.equal(f.createdIssues.length, 0);
+  } finally { f.restore(); }
+});
+test("defaults diagnostic context for older clients", async () => {
+  const f = fixture();
+  try {
+    assert.equal((await f.send()).status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* application_log/);
+    assert.match(body, /\*\*Tipo de erro:\*\* unknown/);
+    assert.match(body, /\*\*Operação:\*\* unknown/);
+    assert.doesNotMatch(body, /\*\*Duração:/);
+  } finally { f.restore(); }
+});
+
+test("does not split deduplication fingerprints when slow-operation duration changes", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 8100 });
+    const second = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 12400 });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 200);
+    assert.equal(f.createdIssues.length, 1);
+    assert.equal((await second.json()).occurrences, 2);
+  } finally { f.restore(); }
+});
+
+
+test("accepts global non-player component and operation metadata in Issues", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      ["native_catalog", "catalog", "catalog", "catalog_source"],
+      ["addon_manager", "addons", "addons", "addon_failure"],
+      ["native_torrent", "torrent", "torrent", "torrent_session"],
+      ["native_updater", "updater", "updater", "update_flow"],
+      ["native_storage", "storage", "storage", "storage_operation"],
+      ["native_search", "search", "search", "search_failure"],
+      ["web_network", "network", "network", "network_failure"],
+      ["native_backend", "backend", "backend", "backend_failure"],
+    ];
+    for (const [component, operation, subsystem, failure] of cases) {
+      const response = await f.send({
+        event: operation === "catalog" || operation === "addons" ? "catalog.error"
+          : operation === "updater" ? "updater.error"
+          : operation === "torrent" ? "playback.error" : "frontend.error",
+        component, operation, subsystem, failure,
+        phase: "response_validation", code_ref: "web.app.native_call",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, component);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const [component, operation, subsystem, failure] of cases) {
+      assert.ok(bodies.some(body => body.includes("**Componente:** " + component)), component);
+      assert.ok(bodies.some(body => body.includes("**Operação:** " + operation)), operation);
+      assert.ok(bodies.some(body => body.includes("**Subsistema:** " + subsystem)), subsystem);
+      assert.ok(bodies.some(body => body.includes("**Tipo de falha:** " + failure)), failure);
     }
   } finally { f.restore(); }
 });
