@@ -31,11 +31,12 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Teste concorrente valida que `select_file` não recria uma rota depois do sinal de shutdown.
 - A espera pelo mutex de uma operação de torrent no shutdown agora tem limite de 5 segundos; timeout preserva o estado e propaga erro.
 - Teste com future controlada confirma que uma fase cancelável de `open()` é descartada quando chega o sinal de shutdown.
+- Testes verificam que falhas de limpeza compensatória são registradas e que o retry remove IDs pendentes com sucesso.
 
 ## Limitações conhecidas
 
-- `session.add_torrent()` ainda não é cancelado por `wait_or_shutdown`: cancelar essa future pode deixar efeitos parciais na sessão sem fornecer um ID/handle confiável para limpeza. O shutdown pode, portanto, continuar aguardando o mutex enquanto essa chamada estiver em andamento.
-- Se a limpeza compensatória de um torrent recém-adicionado falhar, ainda não há uma fila persistente de IDs pendentes para retry; esse cenário merece cobertura e tratamento próprios.
+- `session.add_torrent()` não observa o canal de shutdown; atualmente há um timeout de 90 segundos, e o timeout pode descartar a future sem fornecer um ID/handle confiável para limpeza. Efeitos parciais nessa janela ainda exigem investigação.
+- Falhas de limpeza compensatória de torrents cujo ID já é conhecido agora são registradas em memória e tentadas novamente durante o shutdown. O registro não sobrevive ao encerramento do processo; se a remoção do torrent ativo falhar, os IDs pendentes permanecem registrados para uma chamada posterior de shutdown.
 - O timeout de 5 segundos do servidor pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
 - A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; o encerramento do processo continua sendo solicitado pelo ciclo de vida do Tauri.
 - No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
@@ -51,7 +52,8 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 
 - Ampliar testes de keep-alive/conexões interrompidas e falhas de I/O do sistema de arquivos.
 - Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
-- Testar falha da limpeza compensatória e introduzir rastreamento/retry de torrents órfãos, se a API permitir fazê-lo com segurança.
+- Tornar o registro de limpeza pendente durável entre reinicializações, se houver uma forma segura de reconciliar IDs com a sessão `librqbit` restaurada.
+- Cobrir falhas de `add_torrent()`/timeout antes de obter um ID confiável e injeção de falhas físicas de I/O.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite
