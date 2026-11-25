@@ -193,7 +193,11 @@ test("does not create an Issue when fingerprint recovery search fails", async ()
 
 test("rate limits the eleventh request and returns Retry-After", async () => {
   const f = fixture();
+  const originalNow = Date.now;
   try {
+    // Todas as requisições devem usar a mesma janela do rate limiter.
+    // Congelar o relógio evita flakiness se o teste atravessar a virada do minuto.
+    Date.now = () => 1_800_000_000_000;
     for (let i = 0; i < 10; i++) {
       const response = await f.send({ version: `0.3.${i}` });
       assert.ok(response.status === 201 || response.status === 200);
@@ -202,7 +206,10 @@ test("rate limits the eleventh request and returns Retry-After", async () => {
     assert.equal(limited.status, 429);
     assert.ok(Number(limited.headers.get("retry-after")) >= 1);
     assert.deepEqual(await limited.json(), { error: "rate_limited" });
-  } finally { f.restore(); }
+  } finally {
+    Date.now = originalNow;
+    f.restore();
+  }
 });
 
 test("rejects oversized and invalid event payloads before upstream calls", async () => {
