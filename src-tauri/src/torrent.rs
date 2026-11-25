@@ -24,8 +24,9 @@ use serde::Serialize;
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt},
     sync::{watch, OnceCell, RwLock},
-    task::JoinHandle,
+
 };
+use tauri::async_runtime::JoinHandle;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
@@ -477,7 +478,7 @@ impl TorrentServerTask {
     /// Inicia o servidor e conserva o JoinHandle para observar seu término.
     pub fn start(engine: Arc<TorrentEngine>) -> Arc<Self> {
         let serve_engine = engine.clone();
-        let task = tokio::spawn(async move { serve_engine.serve().await });
+        let task = tauri::async_runtime::spawn(async move { serve_engine.serve().await });
         Arc::new(Self {
             engine,
             task: tokio::sync::Mutex::new(Some(task)),
