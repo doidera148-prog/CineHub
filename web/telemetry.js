@@ -6,7 +6,7 @@
   const CONSENT_KEY = 'cinehubTelemetryConsent';
   const MAX_PER_MINUTE = 5;
   const DIAGNOSTIC_SOURCES = new Set(['application_log','window_error','unhandled_rejection','ipc','slow_operation','resource_load']);
-  const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','unknown']);
+  const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','unknown']);
   const OPERATIONS = new Set(['catalog','addons','playback','torrent','updater','storage','diagnostics','search','other','script','stylesheet','image','video','audio','unknown']);
   const COMPONENTS = new Set(['android_exoplayer','android_updater','web_player','torrent_engine','native_bridge','web_runtime','resource_loader','catalog','storage','unknown']);
   const PHASES = new Set(['argument_validation','media_validation','player_initialization','subtitle_configuration','media_item_setup','seek','prepare','decoder_initialization','decoder_decoding','playback_runtime','native_bridge_call','script_execution','resource_loading','unknown']);
