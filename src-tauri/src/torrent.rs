@@ -162,11 +162,9 @@ fn torrent_session_options() -> SessionOptions {
 
 impl TorrentEngine {
     pub fn new(download_dir: PathBuf) -> Result<Self, String> {
-        if download_dir.exists() {
-            if let Err(e) = std::fs::remove_dir_all(&download_dir) {
-                eprintln!("aviso: não consegui limpar a pasta de torrents: {e}");
-            }
-        }
+        // Nunca apague recursivamente o diretório recebido: ele fica sob app_data_dir
+        // e pode conter arquivos que o usuário espera preservar após uma reinicialização.
+        // Encerrar a sessão librqbit não é uma política de remoção dos arquivos baixados.
         std::fs::create_dir_all(&download_dir).map_err(|e| format!("pasta de torrents: {e}"))?;
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .map_err(|e| format!("não foi possível iniciar o servidor de mídia: {e}"))?;
@@ -1306,6 +1304,86 @@ mod tests {
             .expect("shutdown deve concluir após o cliente desconectar")
             .expect("tarefa do servidor não deve entrar em panic")
             .expect("shutdown gracioso deve terminar sem erro");
+    }
+
+    #[test]
+    fn engine_initialization_preserves_existing_files_in_download_directory() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-preserve-{}",
+            Uuid::new_v4().simple()
+        ));
+        let download_dir = root.join("torrents");
+        std::fs::create_dir_all(&download_dir).unwrap();
+        let sentinel = download_dir.join("user-data.keep");
+        std::fs::write(&sentinel, b"preserve across startup").unwrap();
+
+        let engine = TorrentEngine::new(download_dir.clone())
+            .expect("engine deve iniciar com diretório existente");
+        assert_eq!(
+            std::fs::read(&sentinel).unwrap(),
+            b"preserve across startup",
+            "inicializar o motor não pode remover arquivos preexistentes"
+        );
+
+        drop(engine);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn malformed_and_oversized_magnets_are_rejected_before_session_creation() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-invalid-magnet-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.clone()).unwrap();
+
+        let malformed = engine
+            .add_magnet("https://example.invalid/not-a-magnet".into(), None)
+            .await
+            .expect_err("URL que não é magnet deve ser rejeitada");
+        assert!(malformed.contains("magnet inválido"));
+
+        let oversized = format!("magnet:?xt=urn:btih:{}", "a".repeat(MAX_MAGNET_BYTES));
+        let oversized_error = engine
+            .add_magnet(oversized, None)
+            .await
+            .expect_err("magnet acima do limite deve ser rejeitado");
+        assert!(oversized_error.contains("magnet inválido"));
+        assert!(
+            engine.session.get().is_none(),
+            "entrada inválida não deve inicializar sessão nem rede"
+        );
+
+        drop(engine);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn empty_and_oversized_torrent_files_are_rejected_before_session_creation() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-invalid-file-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = TorrentEngine::new(root.clone()).unwrap();
+
+        let empty = engine
+            .add_torrent_file(Vec::new(), None)
+            .await
+            .expect_err("arquivo torrent vazio deve ser rejeitado");
+        assert!(empty.contains("vazio"));
+
+        let oversized = engine
+            .add_torrent_file(vec![0; MAX_TORRENT_BYTES + 1], None)
+            .await
+            .expect_err("arquivo torrent acima do limite deve ser rejeitado");
+        assert!(oversized.contains("8 MiB"));
+        assert!(
+            engine.session.get().is_none(),
+            "arquivo inválido não deve inicializar sessão nem rede"
+        );
+
+        drop(engine);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
