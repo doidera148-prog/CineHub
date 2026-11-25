@@ -737,8 +737,8 @@ test("stores operation-specific torrent diagnostics and maps code references to 
     });
     assert.equal(response.status, 201);
     const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
-    assert.match(issue, /Etapa:\\*\\* torrent_select_file/);
-    assert.match(issue, /Referência de código:\\*\\* web\\.app\\.torrent\\.select_file/);
-    assert.match(issue, /web\\/app\\.js#pickTorrentVideo/);
+    assert.match(issue, /Etapa:\*\* torrent_select_file/);
+    assert.match(issue, /Referência de código:\*\* web\.app\.torrent\.select_file/);
+    assert.match(issue, /web\/app\.js#pickTorrentVideo/);
   } finally { f.restore(); }
 });
