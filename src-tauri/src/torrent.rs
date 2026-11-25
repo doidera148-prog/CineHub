@@ -887,7 +887,7 @@ mod tests {
             .expect("cliente deve conectar ao servidor");
         connection
             .write_all(
-                b"GET /in-flight HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n",
+                b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
             )
             .await
             .expect("cliente deve enviar requisição HTTP");
