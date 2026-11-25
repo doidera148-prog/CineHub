@@ -2,46 +2,50 @@
 
 ## Estado
 
-Implementação inicial adicionada à PR; os critérios abaixo continuam sendo a lista de validação e cobertura pendente.
+Implementação em revisão na PR #91. A branch ainda não foi integrada à `main`.
 
 ## Diagnóstico confirmado
 
 - `TorrentEngine::new` cria um listener TCP em loopback e guarda o listener até `serve()`.
-- `TorrentEngine::serve` consome o listener e executa `axum::serve(listener, router).await`.
-- `src-tauri/src/lib.rs` inicia `serve()` com `tauri::async_runtime::spawn` e descarta o JoinHandle.
-- O servidor não recebe atualmente um sinal de shutdown nem usa `with_graceful_shutdown`.
-- O motor mantém uma sessão `librqbit::Session` inicializada sob demanda e uma sessão ativa identificada por token.
+- O servidor local anterior era iniciado em tarefa destacada, sem guardar seu `JoinHandle` nem coordenar o encerramento.
+- O motor mantém uma sessão `librqbit::Session` sob demanda e uma sessão ativa identificada por token.
 
-Isso demonstra ausência de coordenação explícita de shutdown no código; não demonstra, por si só, vazamento de recursos depois que o processo termina.
+A ausência de coordenação explícita de shutdown no código não demonstra, por si só, vazamento de recursos depois que o processo termina.
 
-## Implementação já adicionada\n\n- Sinal de shutdown via `tokio::sync::watch`.\n- `axum::serve(...).with_graceful_shutdown(...)`.\n- `TorrentServerTask` conserva o `JoinHandle`, aguarda até 5 segundos e aborta a tarefa se o prazo expirar.\n- No `ExitRequested` normal do Tauri, o evento é impedido temporariamente; o shutdown roda em tarefa assíncrona e a saída é solicitada novamente ao concluir.\n- Rotas/tokens são invalidados e a exclusão do torrent ativo é tentada depois do listener.\n- Teste assíncrono verifica listener antes/depois e idempotência.\n\n## Escopo complementar e validação pendente
+## Implementado na PR
 
-1. Adicionar um sinal de cancelamento/watch ao `TorrentEngine`, sem expor o listener fora do módulo.
-2. Usar `axum::serve(...).with_graceful_shutdown(...)` para parar de aceitar novas conexões e aguardar requisições em andamento conforme o contrato do Axum 0.8.
-3. Definir o encerramento da sessão ativa: invalidar token/rota, remover torrent ativo com política limitada de tentativas e propagar falhas de limpeza sem ocultá-las.
-4. Manter o encerramento idempotente e seguro diante de chamadas concorrentes de `open`, `select_file` e `close`.
-5. Revisar e testar o ciclo de vida Tauri em Android e desktop. O reinício programático não aguarda o shutdown porque o Tauri documenta que `prevent_exit` não bloqueia reinícios.
-6. Não bloquear a thread principal indefinidamente; estabelecer timeout e registrar falha sanitizada caso o shutdown exceda o limite.
+- Sinalização de encerramento via `tokio::sync::watch`.
+- `axum::serve(...).with_graceful_shutdown(...)` para encerrar a aceitação de novas conexões e aguardar as requisições em andamento.
+- `TorrentServerTask` mantém o `JoinHandle`, observa o resultado e aplica timeout de 5 segundos, com interrupção da tarefa como último recurso.
+- No `ExitRequested` normal do Tauri, o encerramento é aguardado em tarefa assíncrona antes de solicitar novamente a saída.
+- Abertura de torrent e troca de arquivo são recusadas depois que o shutdown começa.
+- A remoção do torrent ativo só invalida o estado local depois que a exclusão é confirmada.
+- Qualquer erro ao iniciar ou executar a tarefa do servidor marca `server_failed`, inclusive falhas anteriores à inicialização do Axum.
+- Teste assíncrono valida uma resposta HTTP 404 real, fechamento do listener, idempotência e bloqueio de novas operações após o shutdown.
 
-## Testes necessários
+## Limitações conhecidas
 
-- O listener inicia em loopback e responde enquanto está ativo.
-- O shutdown encerra o listener; após aguardar a tarefa, uma nova conexão à porta falha.
-- Duas chamadas de shutdown são idempotentes.
-- Requisições em andamento terminam ou são canceladas conforme política explícita.
-- `close` invalida o token antigo e a rota responde 404.
-- Falha persistente de `Session::delete` restaura o estado/token quando apropriado e não declara encerramento bem-sucedido.
-- Corridas entre `open`, `select_file`, `close` e shutdown não deixam tokens órfãos nem estado ativo inconsistente.
-- Teste de integração com fixture .torrent local controlada, sem depender de trackers públicos ou conteúdo externo.
-- Build/testes para Android e desktop.
+- O timeout de 5 segundos pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
+- No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
+- Não há ainda teste de integração com fixture .torrent local para exercitar uma sessão real do `librqbit`.
+- Falha persistente de `Session::delete` ainda precisa ser exercitada em teste controlado.
+- Corridas reais entre `open`, `select_file`, `close` e shutdown precisam de cobertura adicional.
+
+## Testes pendentes
+
+- Requisição HTTP em andamento durante o shutdown, confirmando o comportamento dentro do timeout.
+- Falha persistente de `Session::delete`, verificando que o erro é propagado e que o estado ativo não é declarado encerrado.
+- Corridas entre abertura, seleção de arquivo, fechamento e shutdown.
+- Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
+- Fixture .torrent local, sem trackers públicos, downloads externos ou serviços pagos.
 
 ## Critérios de aceite
 
-- Nenhum listener permanece aceitando conexões após o shutdown confirmado.
-- A tarefa do servidor é aguardada e seu resultado observado.
+- Nenhum listener permanece aceitando conexões após shutdown confirmado.
+- O resultado da tarefa do servidor é observado e erros são propagados.
 - A sessão ativa não é reportada como encerrada se a remoção falhar.
 - O shutdown não causa deadlock com o mutex `active`.
-- Testes não dependem de rede pública, torrents reais ou serviços pagos.
+- Testes e builds não dependem de rede pública ou serviços pagos.
 
 ## Fora de escopo
 

@@ -171,8 +171,8 @@ impl TorrentEngine {
     /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
     async fn shutdown_active_torrent(&self) -> Result<(), String> {
         let mut active = self.active.lock().await;
-        self.files.write().await.clear();
         let Some(id) = *active else {
+            self.files.write().await.clear();
             return Ok(());
         };
         let session = self.session().await?;
@@ -180,6 +180,8 @@ impl TorrentEngine {
             .await
             .map_err(|error| format!("não foi possível encerrar o torrent ativo: {error}"))?;
         *active = None;
+        // Só invalida o estado local depois que a exclusão foi confirmada.
+        self.files.write().await.clear();
         Ok(())
     }
 
@@ -491,7 +493,16 @@ impl TorrentServerTask {
     /// Inicia o servidor e conserva o JoinHandle para observar seu término.
     pub fn start(engine: Arc<TorrentEngine>) -> Arc<Self> {
         let serve_engine = engine.clone();
-        let task = tauri::async_runtime::spawn(async move { serve_engine.serve().await });
+        let task = tauri::async_runtime::spawn(async move {
+            let result = serve_engine.clone().serve().await;
+            if let Err(error) = &result {
+                // Também cobre falhas anteriores ao axum::serve (listener ausente,
+                // conversão do socket ou tentativa duplicada de inicialização).
+                serve_engine.server_failed.store(true, Ordering::Relaxed);
+                eprintln!("aviso: servidor HTTP local de torrent falhou: {error}");
+            }
+            result
+        });
         Arc::new(Self {
             engine,
             task: tokio::sync::Mutex::new(Some(task)),
@@ -913,7 +924,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn graceful_shutdown_closes_listener_and_is_idempotent() {
+    async fn graceful_shutdown_serves_http_then_closes_listener_and_is_idempotent() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
         let directory = std::env::temp_dir().join(format!(
             "cinehub-torrent-shutdown-{}",
             Uuid::new_v4().simple()
@@ -927,15 +940,48 @@ mod tests {
         let engine_for_assertions = engine.clone();
         let server = TorrentServerTask::start(engine);
 
-        let connection = tokio::net::TcpStream::connect(address)
+        let mut connection = tokio::net::TcpStream::connect(address)
             .await
             .expect("listener deve aceitar conexão antes do shutdown");
+        connection
+            .write_all(
+                b"GET /stream/not-found HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            )
+            .await
+            .expect("deve enviar requisição HTTP");
+        let mut response = Vec::new();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut response),
+        )
+        .await
+        .expect("endpoint HTTP deve responder dentro do limite")
+        .expect("resposta HTTP deve ser lida");
+        assert!(
+            response.starts_with(b"HTTP/1.1 404"),
+            "rota sem token deve responder 404; resposta: {}",
+            String::from_utf8_lossy(&response)
+        );
         drop(connection);
 
         let (first, second) = tokio::join!(server.shutdown(), server.shutdown());
         first.expect("primeiro shutdown deve concluir");
         second.expect("shutdown concorrente deve aguardar e concluir");
         assert!(engine_for_assertions.is_shutting_down());
+        assert!(matches!(
+            engine_for_assertions
+                .add_magnet(
+                    "magnet:?xt=urn:btih:0123456789012345678901234567890123456789".into(),
+                    None
+                )
+                .await,
+            Err(message) if message.contains("encerrando")
+        ));
+        assert!(matches!(
+            engine_for_assertions.select_file("expired", 0).await,
+            Err(message) if message.contains("encerrando")
+        ));
+        assert!(!engine_for_assertions.network_stats().await.active);
         server
             .shutdown()
             .await
