@@ -188,10 +188,13 @@ impl TorrentEngine {
 
     /// Repete a limpeza dos torrents órfãos conhecidos sem tocar no torrent ativo.
     async fn retry_pending_cleanup(&self, session: &Session) -> Result<(), String> {
-        let pending = self.pending_cleanup
+        let pending = self
+            .pending_cleanup
             .lock()
             .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
-            .iter().copied().collect::<Vec<_>>();
+            .iter()
+            .copied()
+            .collect::<Vec<_>>();
         let mut failures = Vec::new();
         for id in pending {
             match delete_torrent_with_retry(session, id).await {
@@ -204,8 +207,13 @@ impl TorrentEngine {
                 Err(error) => failures.push(format!("torrent {id}: {error}")),
             }
         }
-        if failures.is_empty() { Ok(()) } else {
-            Err(format!("não foi possível limpar torrents pendentes: {}", failures.join("; ")))
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "não foi possível limpar torrents pendentes: {}",
+                failures.join("; ")
+            ))
         }
     }
 
@@ -228,7 +236,12 @@ impl TorrentEngine {
             })?;
         let Some(id) = *active else {
             self.files.write().await.clear();
-            if self.pending_cleanup.lock().map_err(|_| "registro de limpeza pendente indisponível".to_string())?.is_empty() {
+            if self
+                .pending_cleanup
+                .lock()
+                .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                .is_empty()
+            {
                 return Ok(());
             }
             let session = self.session().await?;
@@ -1547,9 +1560,13 @@ mod tests {
         let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
         let id = handle.id();
 
-        session.delete(TorrentIdOrHash::Id(id), false).await
+        session
+            .delete(TorrentIdOrHash::Id(id), false)
+            .await
             .expect("remoção externa do fixture deve funcionar");
-        let error = engine.delete_or_track(&session, id).await
+        let error = engine
+            .delete_or_track(&session, id)
+            .await
             .expect_err("falha de limpeza deve ser propagada");
         assert!(!error.is_empty());
         assert!(engine.pending_cleanup.lock().unwrap().contains(&id));
@@ -1571,7 +1588,9 @@ mod tests {
         let id = handle.id();
         engine.pending_cleanup.lock().unwrap().insert(id);
 
-        engine.retry_pending_cleanup(&session).await
+        engine
+            .retry_pending_cleanup(&session)
+            .await
             .expect("retry deve remover o torrent pendente");
         assert!(!engine.pending_cleanup.lock().unwrap().contains(&id));
 
