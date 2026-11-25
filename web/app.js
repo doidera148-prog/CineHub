@@ -34,12 +34,10 @@ async function call(cmd, args) {
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
-    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: e?.name,
-      component: isAndroid && operation === 'playback' ? 'android_exoplayer' : 'native_bridge',
-      phase: 'native_bridge_call',
-      codeRef: 'web.app.native_call',
+      source: 'ipc', operation, errorType: e?.name, component,
+      phase: 'native_bridge_call', codeRef: 'web.app.native_call',
     });
     throw new Error(describeError(e));
   } finally {
