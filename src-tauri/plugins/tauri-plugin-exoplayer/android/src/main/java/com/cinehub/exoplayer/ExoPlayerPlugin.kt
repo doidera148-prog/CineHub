@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import android.media.MediaCodecList
 import android.content.Context
 import android.app.AlertDialog
 import android.app.Dialog
@@ -21,6 +22,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -35,6 +37,12 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.os.Build
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.Button
 import android.webkit.WebView
 import android.util.Base64
@@ -75,6 +83,22 @@ internal object TrackLanguagePreference {
             "kor", "ko" -> "ko"
             "rus", "ru" -> "ru"
             else -> token.takeIf { it.matches(Regex("[a-z]{2,3}")) }
+        }
+    }
+}
+
+/** Classificação conservadora: Android anterior à API 29 não expõe o indicador confiável. */
+internal object DecoderTypePolicy {
+    const val HARDWARE = "hardware"
+    const val SOFTWARE = "software"
+    const val UNKNOWN = "desconhecido"
+
+    fun classify(apiLevel: Int, isHardwareAccelerated: Boolean?, isSoftwareOnly: Boolean?): String {
+        if (apiLevel < 29) return UNKNOWN
+        return when {
+            isHardwareAccelerated == true && isSoftwareOnly != true -> HARDWARE
+            isSoftwareOnly == true && isHardwareAccelerated != true -> SOFTWARE
+            else -> UNKNOWN
         }
     }
 }
@@ -195,15 +219,70 @@ private data class Skip(val kind: String, val start: Double, val end: Double) {
         }
 }
 
+/**
+ * Coloca a janela nativa do player em modo imersivo e edge-to-edge.
+ * Os insets do sistema não devem reservar uma faixa lateral em paisagem;
+ * o vídeo continua usando RESIZE_MODE_FIT para preservar sua proporção.
+ */
+internal object PlayerFullscreenWindowPolicy {
+    fun apply(window: Window) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    @Volatile private var diagnosticWebView: WebView? = null
+
+    private fun reportTelemetry(message: String) {
+        // Somente rótulos constantes podem atravessar a ponte para o WebView.
+        val allowed = setOf(
+            "falha decoder hardware",
+            "falha decoder software",
+            "falha decoder desconhecido",
+        )
+        if (message !in allowed) return
+        diagnosticWebView?.post {
+            diagnosticWebView?.evaluateJavascript(
+                "window.CineHubTelemetry?.send('ERROR', '$message')",
+                null,
+            )
+        }
+    }
+
+    private fun decoderType(decoderName: String): String {
+        if (Build.VERSION.SDK_INT < 29) return DecoderTypePolicy.UNKNOWN
+        return try {
+            val codec = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
+                .firstOrNull { it.name.equals(decoderName, ignoreCase = true) }
+            DecoderTypePolicy.classify(
+                Build.VERSION.SDK_INT,
+                codec?.isHardwareAccelerated,
+                codec?.isSoftwareOnly,
+            )
+        } catch (_: Exception) {
+            DecoderTypePolicy.UNKNOWN
+        }
+    }
     /**
      * A página fecha primeiro os overlays e retorna entre destinos. No menu lateral,
      * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
      */
     override fun load(webView: WebView) {
         super.load(webView)
+        diagnosticWebView = webView
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -502,6 +581,18 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             subtitleButton.visibility = if (shouldShow) View.VISIBLE else View.GONE
             updatePlayerFocusNavigation()
         }
+        var activeVideoDecoderType = DecoderTypePolicy.UNKNOWN
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                activeVideoDecoderType = decoderType(decoderName)
+                android.util.Log.i("CineHubExoPlayer", "Decoder de vídeo classificado como $activeVideoDecoderType")
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 availableAudioTracks = tracks.groups
@@ -733,12 +824,20 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+                ) {
+                    reportTelemetry("falha decoder $activeVideoDecoderType")
+                }
                 errorMessage = friendlyMessage(error)
                 dialog.dismiss()
             }
         })
         dialog.setOnDismissListener { answer() }
         dialog.show()
+        dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
         view.requestFocus()
         handler.post(skipTick)
 

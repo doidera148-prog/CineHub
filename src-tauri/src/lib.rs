@@ -30,6 +30,8 @@ pub struct AppState {
     pub store_path: PathBuf,
     /// Motor de torrent. `None` se ele não puder ser iniciado: o resto do app segue funcionando.
     pub torrent: Option<Arc<torrent::TorrentEngine>>,
+    /// Tarefa do servidor HTTP local, mantida para shutdown e observação do resultado.
+    pub torrent_server: Option<Arc<torrent::TorrentServerTask>>,
     /// Garante que as gravações de addons.json aconteçam uma de cada vez.
     pub save_lock: tokio::sync::Mutex<()>,
     /// Proxy HTTP progressivo, iniciado sob demanda e restrito ao loopback.
@@ -141,7 +143,7 @@ fn desktop_dialog<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_exoplayer::init())
         .plugin(tauri_plugin_android_updater::init())
@@ -163,20 +165,15 @@ pub fn run() {
                 .iter()
                 .any(|a| a.transport_url == DEFAULT_TORRENTIO_ADDON);
             let torrent_dir = data_dir.join("torrents");
-            let torrent = match torrent::TorrentEngine::new(torrent_dir) {
+            let (torrent, torrent_server) = match torrent::TorrentEngine::new(torrent_dir) {
                 Ok(engine) => {
                     let engine = Arc::new(engine);
-                    let serve_torrent = engine.clone();
-                    tauri::async_runtime::spawn(async move {
-                        if let Err(e) = serve_torrent.serve().await {
-                            eprintln!("servidor de torrent local falhou: {e}");
-                        }
-                    });
-                    Some(engine)
+                    let server = torrent::TorrentServerTask::start(engine.clone());
+                    (Some(engine), Some(server))
                 }
                 Err(e) => {
                     eprintln!("aviso: motor de torrent indisponível: {e}");
-                    None
+                    (None, None)
                 }
             };
 
@@ -187,6 +184,7 @@ pub fn run() {
                 addons: RwLock::new(installed),
                 store_path,
                 torrent,
+                torrent_server,
                 save_lock: tokio::sync::Mutex::new(()),
                 media_proxy: tokio::sync::OnceCell::new(),
             });
@@ -252,8 +250,54 @@ pub fn run() {
             player::player_control,
             skip::skip_segments,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("erro ao iniciar o CineHub");
+
+    // O loop de eventos precisa aguardar o shutdown assíncrono antes de permitir
+    // que o processo/Activity termine. O segundo ExitRequested, disparado por
+    // app_handle.exit(), passa porque shutdown_complete já estará marcado.
+    let shutdown_started = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let shutdown_complete = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    app.run(move |app_handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+            // O Tauri ignora prevent_exit para reinício; não atrapalhamos esse fluxo.
+            if code == Some(tauri::RESTART_EXIT_CODE) {
+                let server = app_handle.state::<AppState>().torrent_server.clone();
+                if let Some(server) = server {
+                    server.request_shutdown();
+                }
+                return;
+            }
+            if shutdown_complete.load(std::sync::atomic::Ordering::Acquire) {
+                return;
+            }
+            api.prevent_exit();
+            if shutdown_started
+                .compare_exchange(
+                    false,
+                    true,
+                    std::sync::atomic::Ordering::AcqRel,
+                    std::sync::atomic::Ordering::Acquire,
+                )
+                .is_err()
+            {
+                return;
+            }
+            let handle = app_handle.clone();
+            let exit_code = code.unwrap_or(0);
+            let completed = shutdown_complete.clone();
+            tauri::async_runtime::spawn(async move {
+                let server = handle.state::<AppState>().torrent_server.clone();
+                if let Some(server) = server {
+                    if let Err(error) = server.shutdown().await {
+                        eprintln!("aviso: encerramento do servidor torrent: {error}");
+                    }
+                }
+                completed.store(true, std::sync::atomic::Ordering::Release);
+                handle.exit(exit_code);
+            });
+        }
+    });
 }
 
 #[cfg(test)]
