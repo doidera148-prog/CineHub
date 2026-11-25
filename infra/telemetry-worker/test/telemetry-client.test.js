@@ -594,3 +594,23 @@ test("maps torrent IPC commands to specific allowlisted operation diagnostics", 
   }
   assert.equal(api.nativeCommandDiagnostic("player_control"), null);
 });
+
+ 
+test("captures recoverable Media3 codec and dropped-frame anomalies with fixed diagnostic references", async () => {
+  const cases = [
+    ["WARN", "falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
+    ["WARN", "falha codec audio", "decoder_runtime", "android.exoplayer.analytics.audio_codec_error", "DecoderException"],
+    ["WARN", "anomalia quadros descartados", "decoder_runtime", "android.exoplayer.analytics.dropped_frames", "unknown"],
+  ];
+  for (const [level, message, phase, codeRef, errorType] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send(level, message, { operation: "playback", component: "android_exoplayer", phase, codeRef, errorType });
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.event, "playback.error");
+    assert.equal(payload.severity, "warning");
+    assert.equal(payload.phase, phase);
+    assert.equal(payload.code_ref, codeRef);
+    assert.equal(payload.error_type, errorType);
+    assert.equal(payload.message.includes(message), false);
+  }
+});

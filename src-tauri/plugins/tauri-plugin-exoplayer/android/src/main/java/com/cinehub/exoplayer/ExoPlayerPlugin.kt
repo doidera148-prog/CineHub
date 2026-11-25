@@ -246,17 +246,18 @@ internal object PlayerFullscreenWindowPolicy {
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @Volatile private var diagnosticWebView: WebView? = null
 
-    private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown") {
+    private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown", level: String = "ERROR") {
         // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
         // argumentos do player, nomes de arquivos ou caminhos locais.
-        val allowedMessages = setOf("falha decoder hardware", "falha decoder software", "falha decoder desconhecido", "falha player android")
-        val allowedPhases = setOf("argument_validation", "media_validation", "player_initialization", "subtitle_configuration", "media_item_setup", "seek", "prepare", "decoder_initialization", "decoder_decoding", "playback_runtime")
-        val allowedCodeRefs = setOf("android.exoplayer.play.validate_args", "android.exoplayer.play.validate_media", "android.exoplayer.player.build", "android.exoplayer.subtitles.configure", "android.exoplayer.media_item.set", "android.exoplayer.player.seek", "android.exoplayer.player.prepare", "android.exoplayer.decoder.initialize", "android.exoplayer.decoder.decode", "android.exoplayer.playback.listener_error")
+        val allowedMessages = setOf("falha decoder hardware", "falha decoder software", "falha decoder desconhecido", "falha player android", "falha codec video", "falha codec audio", "anomalia quadros descartados")
+        val allowedPhases = setOf("argument_validation", "media_validation", "player_initialization", "subtitle_configuration", "media_item_setup", "seek", "prepare", "decoder_initialization", "decoder_decoding", "decoder_runtime", "playback_runtime")
+        val allowedCodeRefs = setOf("android.exoplayer.play.validate_args", "android.exoplayer.play.validate_media", "android.exoplayer.player.build", "android.exoplayer.subtitles.configure", "android.exoplayer.media_item.set", "android.exoplayer.player.seek", "android.exoplayer.player.prepare", "android.exoplayer.decoder.initialize", "android.exoplayer.decoder.decode", "android.exoplayer.playback.listener_error", "android.exoplayer.analytics.audio_codec_error", "android.exoplayer.analytics.video_codec_error", "android.exoplayer.analytics.dropped_frames")
         if (message !in allowedMessages || phase !in allowedPhases || codeRef !in allowedCodeRefs) return
-        val safeTypes = setOf("Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError", "EvalError", "PlaybackException", "IOException", "IllegalStateException", "IllegalArgumentException", "SecurityException")
+        val safeTypes = setOf("Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError", "EvalError", "PlaybackException", "IOException", "IllegalStateException", "IllegalArgumentException", "SecurityException", "CodecException", "DecoderException", "DecoderInitializationException", "AudioSinkWriteException")
         val safeType = if (errorType in safeTypes) errorType else "unknown"
+        val safeLevel = if (level == "WARN") "WARN" else "ERROR"
         diagnosticWebView?.post {
-            val script = "window.CineHubTelemetry?.send('ERROR', '$message', {source:'application_log', operation:'playback', component:'android_exoplayer', phase:'$phase', codeRef:'$codeRef', errorType:'$safeType'})"
+            val script = "window.CineHubTelemetry?.send('$safeLevel', '$message', {source:'application_log', operation:'playback', component:'android_exoplayer', phase:'$phase', codeRef:'$codeRef', errorType:'$safeType'})"
             diagnosticWebView?.evaluateJavascript(script, null)
         }
     }
@@ -598,6 +599,21 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             ) {
                 activeVideoDecoderType = decoderType(decoderName)
                 android.util.Log.i("CineHubExoPlayer", "Decoder de vídeo classificado como $activeVideoDecoderType")
+            }
+
+            // Callbacks recuperáveis: não representam necessariamente falha fatal do player.
+            override fun onVideoCodecError(eventTime: AnalyticsListener.EventTime, videoCodecError: Exception) {
+                reportTelemetry("falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", videoCodecError.javaClass.simpleName, "WARN")
+            }
+
+            override fun onAudioCodecError(eventTime: AnalyticsListener.EventTime, audioCodecError: Exception) {
+                reportTelemetry("falha codec audio", "decoder_runtime", "android.exoplayer.analytics.audio_codec_error", audioCodecError.javaClass.simpleName, "WARN")
+            }
+
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                if (droppedFrames >= 30 && elapsedMs >= 1_000) {
+                    reportTelemetry("anomalia quadros descartados", "decoder_runtime", "android.exoplayer.analytics.dropped_frames", "unknown", "WARN")
+                }
             }
         })
         player.addListener(object : Player.Listener {
