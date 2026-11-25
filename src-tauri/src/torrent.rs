@@ -1207,12 +1207,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(directory);
     }
 
-    #[tokio::test]
-    async fn close_racing_shutdown_leaves_no_active_torrent_or_stream_route() {
-        let root = std::env::temp_dir().join(format!(
-            "cinehub-torrent-close-race-{}",
-            Uuid::new_v4().simple()
-        ));
+    async fn assert_close_shutdown_order(root: PathBuf, shutdown_first: bool) {
         let engine = Arc::new(TorrentEngine::new(root.join("engine")).unwrap());
         let (session, handle) =
             local_torrent_fixture(&engine, root.join("session")).await;
@@ -1231,12 +1226,28 @@ mod tests {
         );
         engine.request_shutdown();
 
-        let (close_result, shutdown_result) = tokio::join!(
-            engine.close(&token),
-            engine.shutdown_active_torrent()
-        );
-        close_result.expect("close concorrente deve concluir sem erro");
-        shutdown_result.expect("shutdown concorrente deve concluir sem erro");
+        if shutdown_first {
+            let (shutdown_result, close_result) = tokio::join!(
+                engine.shutdown_active_torrent(),
+                engine.close(&token)
+            );
+            shutdown_result.expect("shutdown que obtém o mutex primeiro deve concluir");
+            assert!(
+                !close_result.expect("close posterior deve ser idempotente"),
+                "close não deve encontrar rota depois que shutdown a removeu"
+            );
+        } else {
+            let (close_result, shutdown_result) = tokio::join!(
+                engine.close(&token),
+                engine.shutdown_active_torrent()
+            );
+            assert!(
+                close_result.expect("close que obtém o mutex primeiro deve concluir"),
+                "close deve remover o torrent enquanto ainda possui a rota"
+            );
+            shutdown_result.expect("shutdown posterior deve concluir com estado inativo");
+        }
+
         assert_eq!(*engine.active.lock().await, None);
         assert!(engine.files.read().await.is_empty());
         assert!(!engine.network_stats().await.active);
@@ -1245,6 +1256,17 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn close_and_shutdown_are_safe_in_both_serialization_orders() {
+        for (suffix, shutdown_first) in [("close-first", false), ("shutdown-first", true)] {
+            let root = std::env::temp_dir().join(format!(
+                "cinehub-torrent-{suffix}-{}",
+                Uuid::new_v4().simple()
+            ));
+            assert_close_shutdown_order(root, shutdown_first).await;
+        }
     }
 
     #[tokio::test]
