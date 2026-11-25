@@ -2,7 +2,7 @@
 
 ## Estado
 
-Planejamento técnico inicial. Nenhuma alteração no fluxo de produção foi feita neste commit.
+Implementação inicial adicionada à PR; os critérios abaixo continuam sendo a lista de validação e cobertura pendente.
 
 ## Diagnóstico confirmado
 
@@ -14,13 +14,13 @@ Planejamento técnico inicial. Nenhuma alteração no fluxo de produção foi fe
 
 Isso demonstra ausência de coordenação explícita de shutdown no código; não demonstra, por si só, vazamento de recursos depois que o processo termina.
 
-## Escopo proposto
+## Implementação já adicionada\n\n- Sinal de shutdown via `tokio::sync::watch`.\n- `axum::serve(...).with_graceful_shutdown(...)`.\n- `TorrentServerTask` conserva o `JoinHandle`, aguarda até 5 segundos e aborta a tarefa se o prazo expirar.\n- No `ExitRequested` normal do Tauri, o evento é impedido temporariamente; o shutdown roda em tarefa assíncrona e a saída é solicitada novamente ao concluir.\n- Rotas/tokens são invalidados e a exclusão do torrent ativo é tentada depois do listener.\n- Teste assíncrono verifica listener antes/depois e idempotência.\n\n## Escopo complementar e validação pendente
 
 1. Adicionar um sinal de cancelamento/watch ao `TorrentEngine`, sem expor o listener fora do módulo.
 2. Usar `axum::serve(...).with_graceful_shutdown(...)` para parar de aceitar novas conexões e aguardar requisições em andamento conforme o contrato do Axum 0.8.
 3. Definir o encerramento da sessão ativa: invalidar token/rota, remover torrent ativo com política limitada de tentativas e propagar falhas de limpeza sem ocultá-las.
 4. Manter o encerramento idempotente e seguro diante de chamadas concorrentes de `open`, `select_file` e `close`.
-5. Guardar e aguardar o JoinHandle do servidor no ciclo de vida do aplicativo Tauri. Confirmar a API de evento de saída para Android e desktop antes de ligar o shutdown ao callback global.
+5. Revisar e testar o ciclo de vida Tauri em Android e desktop. O reinício programático não aguarda o shutdown porque o Tauri documenta que `prevent_exit` não bloqueia reinícios.
 6. Não bloquear a thread principal indefinidamente; estabelecer timeout e registrar falha sanitizada caso o shutdown exceda o limite.
 
 ## Testes necessários
