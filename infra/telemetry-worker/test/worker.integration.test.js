@@ -689,3 +689,38 @@ test("does not split deduplication fingerprints when slow-operation duration cha
     assert.equal((await second.json()).occurrences, 2);
   } finally { f.restore(); }
 });
+
+
+test("accepts global non-player component and operation metadata in Issues", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      ["native_catalog", "catalog", "catalog", "catalog_source"],
+      ["addon_manager", "addons", "addons", "addon_failure"],
+      ["native_torrent", "torrent", "torrent", "torrent_session"],
+      ["native_updater", "updater", "updater", "update_flow"],
+      ["native_storage", "storage", "storage", "storage_operation"],
+      ["native_search", "search", "search", "search_failure"],
+      ["web_network", "network", "network", "network_failure"],
+      ["native_backend", "backend", "backend", "backend_failure"],
+    ];
+    for (const [component, operation, subsystem, failure] of cases) {
+      const response = await f.send({
+        event: operation === "catalog" || operation === "addons" ? "catalog.error"
+          : operation === "updater" ? "updater.error"
+          : operation === "torrent" ? "playback.error" : "frontend.error",
+        component, operation, subsystem, failure,
+        phase: "response_validation", code_ref: "web.app.native_call",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, component);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const [component, operation, subsystem, failure] of cases) {
+      assert.ok(bodies.some(body => body.includes("**Componente:** " + component)), component);
+      assert.ok(bodies.some(body => body.includes("**Operação:** " + operation)), operation);
+      assert.ok(bodies.some(body => body.includes("**Subsistema:** " + subsystem)), subsystem);
+      assert.ok(bodies.some(body => body.includes("**Tipo de falha:** " + failure)), failure);
+    }
+  } finally { f.restore(); }
+});
