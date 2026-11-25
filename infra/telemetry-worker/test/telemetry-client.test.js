@@ -49,6 +49,9 @@ test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
     diagnostic_source: "application_log",
     error_type: "unknown",
     operation: "unknown",
+    component: "unknown",
+    phase: "unknown",
+    code_ref: "unknown",
     message: "Erro técnico capturado pelo aplicativo.",
     version: "unknown",
     platform: "windows",
@@ -481,6 +484,31 @@ test("sends allowlisted diagnostic context and duration without stack or raw mes
   assert.equal(payload.duration_ms, 8123);
   assert.equal(body.includes("private.example"), false);
   assert.equal(body.includes("/home/user"), false);
+});
+test("sends allowlisted component, phase and code reference without raw stack data", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "falha player android", {
+    source: "application_log", errorType: "PlaybackException", operation: "playback",
+    component: "android_exoplayer", phase: "prepare", codeRef: "android.exoplayer.player.prepare",
+    stack: "/private/user/secret.kt:99",
+  });
+  const body = c.requests[0][1].body;
+  const payload = JSON.parse(body);
+  assert.equal(payload.component, "android_exoplayer");
+  assert.equal(payload.phase, "prepare");
+  assert.equal(payload.code_ref, "android.exoplayer.player.prepare");
+  assert.equal(payload.error_type, "PlaybackException");
+  assert.equal(body.includes("secret.kt"), false);
+  assert.equal(body.includes("/private/user"), false);
+});
+
+test("normalizes unapproved code location metadata to unknown", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "erro", { component: "private/path", phase: "private-stage", codeRef: "/home/user/app.kt:42" });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.component, "unknown");
+  assert.equal(payload.phase, "unknown");
+  assert.equal(payload.code_ref, "unknown");
 });
 test("normalizes unknown diagnostic values and caps durations", async () => {
   const c = client({ consent: "true" });
