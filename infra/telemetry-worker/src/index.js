@@ -115,9 +115,10 @@ async function findIssueByFingerprint(env, token, fingerprint) {
     });
     if (!response.ok) throw new Error("GitHub issue recovery search: HTTP " + response.status);
     const result = await response.json();
-    const issue = Array.isArray(result.items)
-      ? result.items.find(item => String(item.body || "").includes(marker))
-      : null;
+    if (!result || !Array.isArray(result.items)) {
+      throw new Error("GitHub issue recovery search: invalid response");
+    }
+    const issue = result.items.find(item => String(item.body || "").includes(marker));
     if (issue) return issue;
   }
   return null;
