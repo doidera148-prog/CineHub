@@ -23,7 +23,8 @@ use librqbit::{
 use serde::Serialize;
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt},
-    sync::{OnceCell, RwLock},
+    sync::{watch, OnceCell, RwLock},
+    task::JoinHandle,
 };
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
@@ -75,6 +76,13 @@ pub struct TorrentEngine {
     listener: Mutex<Option<std::net::TcpListener>>,
     base_url: String,
     server_failed: Arc<AtomicBool>,
+    shutdown_tx: watch::Sender<bool>,
+}
+
+/// Mantém a tarefa do servidor observável e oferece encerramento idempotente.
+pub struct TorrentServerTask {
+    engine: Arc<TorrentEngine>,
+    task: tokio::sync::Mutex<Option<JoinHandle<Result<(), String>>>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,6 +145,7 @@ impl TorrentEngine {
             .local_addr()
             .map_err(|e| format!("endereço do servidor de mídia: {e}"))?;
 
+        let (shutdown_tx, _) = watch::channel(false);
         Ok(Self {
             session: OnceCell::new(),
             download_dir,
@@ -145,7 +154,28 @@ impl TorrentEngine {
             listener: Mutex::new(Some(listener)),
             base_url: format!("http://{addr}"),
             server_failed: Arc::new(AtomicBool::new(false)),
+            shutdown_tx,
         })
+    }
+
+    /// Solicita o encerramento do servidor sem bloquear a thread chamadora.
+    pub fn request_shutdown(&self) {
+        self.shutdown_tx.send_replace(true);
+    }
+
+    /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
+    async fn shutdown_active_torrent(&self) -> Result<(), String> {
+        let mut active = self.active.lock().await;
+        self.files.write().await.clear();
+        let Some(id) = *active else {
+            return Ok(());
+        };
+        let session = self.session().await?;
+        delete_torrent_with_retry(&session, id)
+            .await
+            .map_err(|error| format!("não foi possível encerrar o torrent ativo: {error}"))?;
+        *active = None;
+        Ok(())
     }
 
     /// The local media endpoint binds only to loopback; stream URLs include a random token.
@@ -163,7 +193,13 @@ impl TorrentEngine {
             .with_state(HttpState {
                 files: self.files.clone(),
             });
+        let mut shutdown_rx = self.shutdown_tx.subscribe();
         let result = axum::serve(listener, router)
+            .with_graceful_shutdown(async move {
+                if !*shutdown_rx.borrow() {
+                    let _ = shutdown_rx.changed().await;
+                }
+            })
             .await
             .map_err(|e| format!("servidor de mídia parou: {e}"));
         if result.is_err() {
@@ -429,6 +465,44 @@ impl TorrentEngine {
 
         *active = None;
         Ok(true)
+    }
+}
+
+impl TorrentServerTask {
+    /// Inicia o servidor e conserva o JoinHandle para observar seu término.
+    pub fn start(engine: Arc<TorrentEngine>) -> Arc<Self> {
+        let serve_engine = engine.clone();
+        let task = tokio::spawn(async move { serve_engine.serve().await });
+        Arc::new(Self {
+            engine,
+            task: tokio::sync::Mutex::new(Some(task)),
+        })
+    }
+
+    /// Para o listener, aguarda a tarefa e então tenta encerrar o torrent ativo.
+    pub async fn shutdown(&self) -> Result<(), String> {
+        self.engine.request_shutdown();
+        let task = self.task.lock().await.take();
+        let server_result = if let Some(mut task) = task {
+            match tokio::time::timeout(Duration::from_secs(5), &mut task).await {
+                Ok(Ok(result)) => result,
+                Ok(Err(error)) => Err(format!("tarefa do servidor falhou: {error}")),
+                Err(_) => {
+                    task.abort();
+                    let _ = task.await;
+                    Err("servidor não concluiu o shutdown gracioso em 5 segundos; tarefa interrompida".into())
+                }
+            }
+        } else {
+            Ok(())
+        };
+        let torrent_result = self.engine.shutdown_active_torrent().await;
+        match (server_result, torrent_result) {
+            (Ok(()), Ok(())) => Ok(()),
+            (Err(server), Ok(())) => Err(server),
+            (Ok(()), Err(torrent)) => Err(torrent),
+            (Err(server), Err(torrent)) => Err(format!("{server}; {torrent}")),
+        }
     }
 }
 
