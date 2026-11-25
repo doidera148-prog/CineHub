@@ -22,6 +22,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - A remoção do torrent ativo só invalida o estado local depois que a exclusão é confirmada.
 - Qualquer erro ao iniciar ou executar a tarefa do servidor marca `server_failed`, inclusive falhas anteriores à inicialização do Axum.
 - Teste assíncrono valida uma resposta HTTP 404 real, fechamento do listener, idempotência e bloqueio de novas operações após o shutdown.
+- Um segundo teste segura uma requisição HTTP ativa com um handler controlado, inicia o shutdown e verifica que o servidor aguarda a resposta antes de encerrar.
 
 ## Limitações conhecidas
 
@@ -33,7 +34,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 
 ## Testes pendentes
 
-- Requisição HTTP em andamento durante o shutdown, confirmando o comportamento dentro do timeout.
+- Confirmar na CI o teste de drenagem HTTP em andamento e ampliar a cobertura para clientes com keep-alive e conexões interrompidas.
 - Falha persistente de `Session::delete`, verificando que o erro é propagado e que o estado ativo não é declarado encerrado.
 - Corridas entre abertura, seleção de arquivo, fechamento e shutdown.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
