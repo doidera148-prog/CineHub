@@ -18,7 +18,8 @@ use axum::{
     Router,
 };
 use librqbit::{
-    api::TorrentIdOrHash, AddTorrent, DhtSessionConfig, ManagedTorrent, Session, SessionOptions,
+    api::TorrentIdOrHash, AddTorrent, ConnectionOptions, DhtSessionConfig, ManagedTorrent,
+    PeerConnectionOptions, Session, SessionOptions,
 };
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
@@ -130,6 +131,33 @@ struct Plan {
     size: u64,
     mime: &'static str,
     videos: Vec<Candidate>,
+}
+
+/// Orçamento conservador para o único torrent ativo suportado pelo CineHub.
+///
+/// peer_limit é por torrent; o app serializa aberturas e mantém apenas um torrent ativo.
+/// A janela limita solicitações de blocos pendentes por peer, reduzindo memória em trânsito
+/// e a latência de seek em TV Boxes. runtime_worker_threads limita o pool bloqueante interno
+/// do librqbit, não as threads do runtime Tokio/Tauri.
+fn torrent_session_options() -> SessionOptions {
+    SessionOptions {
+        disable_local_service_discovery: true,
+        dht: Some(DhtSessionConfig {
+            persistence: None,
+            ..DhtSessionConfig::default()
+        }),
+        peer_limit: Some(16),
+        concurrent_init_limit: Some(1),
+        runtime_worker_threads: Some(2),
+        connect: Some(ConnectionOptions {
+            peer_opts: Some(PeerConnectionOptions {
+                max_request_window: Some(32),
+                ..PeerConnectionOptions::default()
+            }),
+            ..ConnectionOptions::default()
+        }),
+        ..SessionOptions::default()
+    }
 }
 
 impl TorrentEngine {
@@ -268,14 +296,7 @@ impl TorrentEngine {
     async fn session(&self) -> Result<Arc<Session>, String> {
         self.session
             .get_or_try_init(|| async {
-                let opts = SessionOptions {
-                    disable_local_service_discovery: true,
-                    dht: Some(DhtSessionConfig {
-                        persistence: None,
-                        ..DhtSessionConfig::default()
-                    }),
-                    ..SessionOptions::default()
-                };
+                let opts = torrent_session_options();
                 Session::new_with_opts(self.download_dir.clone(), opts)
                     .await
                     .map_err(|e| format!("não foi possível iniciar o motor torrent: {e:#}"))
@@ -1712,6 +1733,28 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn torrent_session_options_apply_low_resource_limits() {
+        let options = torrent_session_options();
+
+        assert_eq!(options.peer_limit, Some(16));
+        assert_eq!(options.concurrent_init_limit, Some(1));
+        assert_eq!(options.runtime_worker_threads, Some(2));
+        assert_eq!(
+            options
+                .connect
+                .as_ref()
+                .and_then(|connect| connect.peer_opts)
+                .and_then(|peer| peer.max_request_window),
+            Some(32)
+        );
+        assert!(options.disable_local_service_discovery);
+        assert_eq!(
+            options.dht.as_ref().and_then(|dht| dht.persistence.as_ref()),
+            None
+        );
     }
 
     #[tokio::test]
