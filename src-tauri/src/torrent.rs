@@ -968,19 +968,25 @@ mod tests {
         first.expect("primeiro shutdown deve concluir");
         second.expect("shutdown concorrente deve aguardar e concluir");
         assert!(engine_for_assertions.is_shutting_down());
-        assert!(matches!(
-            engine_for_assertions
-                .add_magnet(
-                    "magnet:?xt=urn:btih:0123456789012345678901234567890123456789".into(),
-                    None
-                )
-                .await,
-            Err(message) if message.contains("encerrando")
-        ));
-        assert!(matches!(
-            engine_for_assertions.select_file("expired", 0).await,
-            Err(message) if message.contains("encerrando")
-        ));
+        let open_error = engine_for_assertions
+            .add_magnet(
+                "magnet:?xt=urn:btih:0123456789012345678901234567890123456789".into(),
+                None,
+            )
+            .await
+            .expect_err("nova abertura deve ser recusada após o shutdown");
+        assert!(
+            open_error.contains("encerrado"),
+            "mensagem inesperada ao bloquear abertura: {open_error}"
+        );
+        let select_error = engine_for_assertions
+            .select_file("expired", 0)
+            .await
+            .expect_err("troca de arquivo deve ser recusada após o shutdown");
+        assert!(
+            select_error.contains("encerrado"),
+            "mensagem inesperada ao bloquear troca de arquivo: {select_error}"
+        );
         assert!(!engine_for_assertions.network_stats().await.active);
         server
             .shutdown()
