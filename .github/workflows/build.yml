@@ -773,22 +773,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_NUMBER}"
-          # A geração automática de notas é auxiliar: uma resposta vazia/temporariamente
-          # inválida da API não pode bloquear a publicação dos artefatos já validados.
-          if ! gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
-            -f tag_name="$tag" \
-            -f target_commitish="$GITHUB_SHA" \
-            --jq .body > release-notes.md; then
-            echo "::warning::A API do GitHub não conseguiu gerar as notas automaticamente; usando texto padrão."
-            : > release-notes.md
-          fi
-          if [ ! -s release-notes.md ]; then
-            printf 'Atualização do CineHub (versão %s).\n' "$APP_VERSION" > release-notes.md
-          fi
-          echo "Notas de lançamento preparadas para a versão: ${APP_VERSION}"
+        run: bash .github/scripts/generate-release-notes.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
