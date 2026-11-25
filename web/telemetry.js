@@ -88,7 +88,7 @@
     if (/falha ao carregar recurso/.test(hint)) {
       return { event: 'ui.anomaly', subsystem: 'resources', failure: 'resource_load_failure', severity: 'warning' };
     }
-    if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|libmpv/.test(hint)) {
+    if (/reproduc|video|decoder|codec|midia|legenda|audio|player nativo|falha player android|libmpv/.test(hint)) {
       return { event: 'playback.error', subsystem: 'playback', failure: 'playback_pipeline', severity };
     }
     if (/torrent|magnet|peer|seeder|download/.test(hint)) {
