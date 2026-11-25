@@ -39,6 +39,8 @@ const CODE_REF_LOCATIONS = {
   "web.app.torrent.select_file": "web/app.js#pickTorrentVideo (torrent_select_file)",
   "web.app.torrent.close": "web/app.js#closeTorrentToken (torrent_close)",
   "web.app.torrent.stats": "web/app.js#call (torrent_stats)",
+  "web.app.updater.check_update": "web/app.js#call (checkUpdate)",
+  "web.app.updater.download_install": "web/app.js#call (downloadAndInstall)",
   "web.app.unhandled_rejection": "web/app.js#unhandledrejection",
   "web.app.window_error": "web/app.js#window.error",
   "web.app.resource_load": "web/app.js#resource.load",
