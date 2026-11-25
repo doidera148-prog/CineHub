@@ -44,7 +44,16 @@ async function call(cmd, args) {
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
-    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta', { source: 'slow_operation', operation: window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other', durationMs: elapsed });
+    if (elapsed >= 8000) {
+      const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
+      const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
+      logEvent('WARN', 'operação do backend lenta', {
+        source: 'slow_operation', operation, durationMs: elapsed,
+        component: window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend',
+        phase: 'native_bridge_call', codeRef: 'web.app.native_call',
+        ...commandDiagnostic,
+      });
+    }
   }
 }
 
