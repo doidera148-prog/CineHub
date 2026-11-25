@@ -21,27 +21,37 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Abertura de torrent e troca de arquivo são recusadas depois que o shutdown começa.
 - A remoção do torrent ativo só invalida o estado local depois que a exclusão é confirmada.
 - Qualquer erro ao iniciar ou executar a tarefa do servidor marca `server_failed`, inclusive falhas anteriores à inicialização do Axum.
+- A espera por `wait_until_initialized()` e pela preparação do arquivo em `open()` observa o sinal de shutdown e cancela a future em andamento; nos casos tratados, o código tenta remover o torrent recém-adicionado.
+- Antes de publicar token e rota HTTP, o fluxo verifica novamente se o shutdown foi solicitado.
 - Teste assíncrono valida uma resposta HTTP 404 real, fechamento do listener, idempotência e bloqueio de novas operações após o shutdown.
-- Um segundo teste segura uma requisição HTTP ativa com um handler controlado, inicia o shutdown e verifica que o servidor aguarda a resposta antes de encerrar.
+- Um teste segura uma requisição HTTP ativa com um handler controlado, inicia o shutdown e verifica que o servidor aguarda a resposta antes de encerrar.
 - Teste local com torrent de um byte, sem DHT/tracker/LSD, força um erro real de `Session::delete` e verifica que o ID ativo e o token HTTP permanecem registrados.
 - Teste da rotina de retry confirma exatamente três tentativas e a propagação do último erro.
 - Teste concorrente valida que `close` e shutdown não deixam torrent ativo ou rota órfã nos dois ordenamentos possíveis.
 - Teste concorrente valida que `select_file` não recria uma rota depois do sinal de shutdown.
 - A espera pelo mutex de uma operação de torrent no shutdown agora tem limite de 5 segundos; timeout preserva o estado e propaga erro.
+- Teste com future controlada confirma que uma fase cancelável de `open()` é descartada quando chega o sinal de shutdown.
 
 ## Limitações conhecidas
 
+- `session.add_torrent()` ainda não é cancelado por `wait_or_shutdown`: cancelar essa future pode deixar efeitos parciais na sessão sem fornecer um ID/handle confiável para limpeza. O shutdown pode, portanto, continuar aguardando o mutex enquanto essa chamada estiver em andamento.
+- Se a limpeza compensatória de um torrent recém-adicionado falhar, ainda não há uma fila persistente de IDs pendentes para retry; esse cenário merece cobertura e tratamento próprios.
 - O timeout de 5 segundos do servidor pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
 - A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; o encerramento do processo continua sendo solicitado pelo ciclo de vida do Tauri.
 - No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
 - O teste de falha real usa um ID já removido da sessão local; falhas físicas de I/O durante a remoção de arquivos ainda não são injetadas.
 - Testes concorrentes cobrem `open` aguardando o mutex, `select_file` após sinalização e `close` contra shutdown. Ainda falta testar operações de rede/arquivo longas em dispositivo real.
 
-## Testes pendentes
+## Validação CI
 
-- CI #1046 e #1047 aprovadas nos respectivos heads; confirmar na CI do head atual o novo limite de espera e os testes de concorrência.
+- CI #1053, no head `c9261361895566375df9eda16e982d11d0a2635a`, passou integralmente: lint, 72 testes Rust, 7 testes complementares, smoke web e builds Android, Windows, Linux e macOS.
+- A etapa de release foi ignorada; nenhuma release foi publicada.
+
+## Próximos testes recomendados
+
 - Ampliar testes de keep-alive/conexões interrompidas e falhas de I/O do sistema de arquivos.
 - Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
+- Testar falha da limpeza compensatória e introduzir rastreamento/retry de torrents órfãos, se a API permitir fazê-lo com segurança.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite
