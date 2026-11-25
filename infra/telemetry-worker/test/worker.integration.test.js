@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, webcrypto } from "node:crypto";
-import worker from "../src/index.js";
+import worker, { TelemetryDedupe } from "../src/index.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -18,15 +18,29 @@ function fixture() {
     async get(key) { return values.get(key) ?? null; },
     async put(key, value) { values.set(key, value); },
   };
-  const env = {
+  const env = {};
+  const dedupeObjects = new Map();
+  const envRef = {};
+  const dedupeNamespace = {
+    idFromName(name) { return name; },
+    get(id) {
+      if (!dedupeObjects.has(id)) dedupeObjects.set(id, new TelemetryDedupe({ id }, envRef));
+      const object = dedupeObjects.get(id);
+      return { fetch: (url, init) => object.fetch(new Request(url, init)) };
+    },
+  };
+  Object.assign(envRef, {
     TELEMETRY_KV: kv,
+    TELEMETRY_DEDUPE: dedupeNamespace,
     GITHUB_APP_ID: "12345",
     GITHUB_APP_PRIVATE_KEY: privateKey,
     GITHUB_INSTALLATION_ID: "67890",
     GITHUB_REPOSITORY: "doidera148-prog/CineHub",
     ALLOWED_ORIGINS: "tauri://localhost,https://tauri.localhost",
-  };
+  });
   const requests = [];
+  Object.assign(env, envRef);
+
   const createdIssues = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
@@ -112,6 +126,19 @@ test("deduplicates an event while tracking first, last and occurrence count", as
     const rateKeys = [...f.values.keys()].filter(key => key.startsWith("rate:"));
     assert.equal(rateKeys.length, 1);
     assert.equal(rateKeys[0].includes("203.0.113.42"), false);
+  } finally { f.restore(); }
+});
+
+test("serializes concurrent identical deliveries through one Durable Object and creates only one Issue", async () => {
+  const f = fixture();
+  try {
+    const responses = await Promise.all([f.send(), f.send(), f.send(), f.send()]);
+    assert.equal(f.createdIssues.length, 1, "concurrent requests must not create duplicate Issues");
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 200, 200, 201]);
+    const stored = JSON.parse([...f.values.entries()].find(([key]) => key.startsWith("dedupe:"))[1]);
+    assert.equal(stored.issue, 321);
+    assert.equal(stored.count, 4);
+    assert.ok(f.requests.some(request => request.options.method === "PATCH"), "repeated events update the single Issue");
   } finally { f.restore(); }
 });
 
