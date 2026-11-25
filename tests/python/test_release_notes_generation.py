@@ -20,7 +20,7 @@ class ReleaseNotesGenerationTests(unittest.TestCase):
                 """#!/usr/bin/env bash
 set -euo pipefail
 case "$GH_TEST_SCENARIO" in
-  valid) printf '%s\\n' 'Notas automáticas válidas.' ;;
+  valid) printf '%s\n' 'Notas automáticas válidas.' ;;
   null|empty) : ;;
   malformed) echo 'unexpected end of JSON input' >&2; exit 1 ;;
   api_failure) echo 'GitHub API indisponível' >&2; exit 1 ;;
@@ -55,29 +55,29 @@ esac
     def test_valid_body_is_preserved(self):
         result, notes = self.run_generator("valid")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(notes, "Notas automáticas válidas.\\n")
+        self.assertEqual(notes, "Notas automáticas válidas.\n")
 
     def test_null_body_uses_versioned_fallback(self):
         result, notes = self.run_generator("null")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\\n")
+        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\n")
 
     def test_empty_body_uses_versioned_fallback(self):
         result, notes = self.run_generator("empty")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\\n")
+        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\n")
 
     def test_malformed_json_response_uses_versioned_fallback(self):
         result, notes = self.run_generator("malformed")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("unexpected end of JSON input", result.stderr)
         self.assertIn("::warning::", result.stdout)
-        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\\n")
+        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\n")
 
     def test_api_failure_uses_versioned_fallback(self):
         result, notes = self.run_generator("api_failure")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\\n")
+        self.assertEqual(notes, "Atualização do CineHub (versão 0.2.17).\n")
 
 
 if __name__ == "__main__":
