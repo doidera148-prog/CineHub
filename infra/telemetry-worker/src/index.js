@@ -11,9 +11,36 @@ const ALLOWED_EVENTS = new Set([
   "performance.slow_operation",
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
-const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "resources", "ui"]);
-const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "playback_stall", "resource_load_failure", "decoder_failure", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure", "ipc_catalog", "ipc_addons", "ipc_playback", "ipc_torrent", "ipc_updater", "ipc_storage", "ipc_diagnostics", "ipc_search", "ipc_other", "uncategorized"]);
+const ALLOWED_SUBSYSTEMS = new Set(["runtime","playback","torrent","catalog","updater","storage","native_bridge","performance","resources","ui","addons","search","network","permissions","configuration","backend"]);
+const ALLOWED_FAILURES = new Set(["unhandled_promise","start_failed","playback_pipeline","torrent_session","catalog_source","update_flow","storage_operation","ipc_operation","operation_timeout","script_error","playback_stall","resource_load_failure","decoder_failure","decoder_hardware_failure","decoder_software_failure","decoder_unknown_failure","ipc_catalog","ipc_addons","ipc_playback","ipc_torrent","ipc_updater","ipc_storage","ipc_diagnostics","ipc_search","ipc_other","network_failure","addon_failure","search_failure","backend_failure","permission_failure","configuration_failure","uncategorized"]);
 const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
+const ALLOWED_DIAGNOSTIC_SOURCES = new Set(["application_log","window_error","unhandled_rejection","ipc","slow_operation","resource_load"]);
+const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","URIError","EvalError","PlaybackException","IOException","IllegalStateException","IllegalArgumentException","SecurityException","unknown"]);
+const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
+const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
+const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","web.app.native_call","web.app.torrent.open","web.app.torrent.select_file","web.app.torrent.close","web.app.torrent.stats","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
+const CODE_REF_LOCATIONS = {
+  "android.exoplayer.play.validate_args": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.play.validate_media": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.player.build": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.subtitles.configure": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.media_item.set": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.seek": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.prepare": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.decoder.initialize": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "android.exoplayer.decoder.decode": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "android.exoplayer.playback.listener_error": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+  "web.app.native_call": "web/app.js#call",
+  "web.app.torrent.open": "web/app.js#openTorrentSource (torrent_open)",
+  "web.app.torrent.select_file": "web/app.js#pickTorrentVideo (torrent_select_file)",
+  "web.app.torrent.close": "web/app.js#closeTorrentToken (torrent_close)",
+  "web.app.torrent.stats": "web/app.js#call (torrent_stats)",
+  "web.app.unhandled_rejection": "web/app.js#unhandledrejection",
+  "web.app.window_error": "web/app.js#window.error",
+  "web.app.resource_load": "web/app.js#resource.load",
+  unknown: "não identificado",
+};
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -96,6 +123,33 @@ async function updateIssueOccurrences(env, token, occurrence) {
   if (!response.ok) throw new Error("GitHub issue update: HTTP " + response.status);
   return body;
 }
+async function findIssueByFingerprint(env, token, fingerprint) {
+  const marker = `<!-- cinehub-fingerprint:${fingerprint} -->`;
+  const query = `repo:${env.GITHUB_REPOSITORY} is:issue in:body "${marker}"`;
+  const url = "https://api.github.com/search/issues?q=" + encodeURIComponent(query) + "&per_page=1";
+  // Esta busca roda dentro do coordenador por fingerprint. As tentativas também
+  // recuperam uma Issue criada antes de uma interrupção, caso o KV ainda não a registre.
+  for (const delayMs of [0, 250, 750]) {
+    if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+    const response = await fetch(url, {
+      headers: {
+        authorization: "Bearer " + token,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "CineHub-Telemetry",
+      },
+    });
+    if (!response.ok) throw new Error("GitHub issue recovery search: HTTP " + response.status);
+    const result = await response.json();
+    if (!result || !Array.isArray(result.items)) {
+      throw new Error("GitHub issue recovery search: invalid response");
+    }
+    const issue = result.items.find(item => String(item.body || "").includes(marker));
+    if (issue) return issue;
+  }
+  return null;
+}
+
 async function createIssue(env, token, event, fingerprint) {
   const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
   const body = [
@@ -112,6 +166,14 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Subsistema:** ${event.subsystem}`,
     `- **Tipo de falha:** ${event.failure}`,
     `- **Severidade:** ${event.severity}`,
+    `- **Origem diagnóstica:** ${event.diagnosticSource}`,
+    `- **Tipo de erro:** ${event.errorType}`,
+    `- **Operação:** ${event.operation}`,
+    `- **Componente:** ${event.component}`,
+    `- **Etapa:** ${event.phase}`,
+    `- **Referência de código:** ${event.codeRef}`,
+    `- **Localização sugerida:** ${CODE_REF_LOCATIONS[event.codeRef] || CODE_REF_LOCATIONS.unknown}`,
+    ...(event.durationMs === null ? [] : [`- **Duração:** ${event.durationMs} ms`]),
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
@@ -127,6 +189,92 @@ async function createIssue(env, token, event, fingerprint) {
   });
   if (!response.ok) throw new Error(`GitHub issue: HTTP ${response.status}`);
   return response.json();
+}
+
+
+// One Durable Object per fingerprint serializes all deliveries for that event key.
+// Unlike KV, a Durable Object is a single coordination point across Worker isolates.
+export class TelemetryDedupe {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.queue = Promise.resolve();
+  }
+
+  fetch(request) {
+    const operation = this.queue.then(() => this.process(request));
+    this.queue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  async process(request) {
+    const { event, fingerprint } = await request.json();
+    if (!event || !/^[a-f0-9]{24}$/.test(fingerprint || "")) {
+      return json({ error: "invalid_internal_request" }, 400);
+    }
+    const env = this.env;
+    const dedupeKey = `dedupe:${fingerprint}`;
+    const existing = await env.TELEMETRY_KV.get(dedupeKey);
+    if (existing) {
+      let occurrence;
+      try {
+        occurrence = JSON.parse(existing);
+        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
+      } catch {
+        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
+        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
+      }
+      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
+      occurrence.lastSeen = new Date().toISOString();
+      if (occurrence.body && occurrence.issue) {
+        let upstreamStage = "installation_token";
+        try {
+          const token = await githubInstallationToken(env);
+          upstreamStage = "update_issue";
+          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
+        } catch (error) {
+          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
+          return json({ error: "upstream_failed" }, 502);
+        }
+      }
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
+      return json({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
+    }
+
+    let upstreamStage = "installation_token";
+    try {
+      const token = await githubInstallationToken(env);
+      upstreamStage = "recover_issue";
+      // Recupera uma Issue criada antes de uma falha parcial ou reinicialização do objeto.
+      const recovered = await findIssueByFingerprint(env, token, fingerprint);
+      let issue = recovered;
+      if (!issue) {
+        upstreamStage = "create_issue";
+        issue = await createIssue(env, token, event, fingerprint);
+      }
+      if (!Number.isInteger(issue?.number)) throw new Error("GitHub issue response: invalid issue");
+      const now = new Date().toISOString();
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
+        issue: issue.number,
+        body: issue.body || "",
+        firstSeen: now,
+        lastSeen: now,
+        count: 1,
+      }), { expirationTtl: 60 * 60 * 24 * 30 });
+      return json({
+        ok: true,
+        deduplicated: Boolean(recovered),
+        issue: issue.number,
+        occurrences: 1,
+      }, recovered ? 200 : 201);
+    } catch (error) {
+      console.error("telemetry_upstream_failed", {
+        stage: upstreamStage,
+        reason: String(error?.message || "unknown").slice(0, 120),
+      });
+      return json({ error: "upstream_failed" }, 502);
+    }
+  }
 }
 
 export default {
@@ -149,7 +297,7 @@ export default {
       } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/events") return reply({ error: "not_found" }, 404);
-    if (!env.TELEMETRY_KV || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
+    if (!env.TELEMETRY_KV || !env.TELEMETRY_DEDUPE || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
       return reply({ error: "service_not_configured" }, 503);
     }
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
@@ -180,69 +328,43 @@ export default {
     const subsystem = input.subsystem ?? "ui";
     const failure = input.failure ?? "uncategorized";
     const severity = input.severity ?? (input.event === "ui.anomaly" ? "warning" : "error");
-    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)) {
+    const diagnosticSource = input.diagnostic_source ?? "application_log";
+    const errorType = input.error_type ?? "unknown";
+    const operation = input.operation ?? "unknown";
+    const durationMs = input.duration_ms ?? null;
+    const component = input.component ?? "unknown";
+    const phase = input.phase ?? "unknown";
+    const codeRef = input.code_ref ?? "unknown";
+    if (!ALLOWED_COMPONENTS.has(component) || !ALLOWED_PHASES.has(phase) || !ALLOWED_CODE_REFS.has(codeRef)
+      || !ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)
+      || !ALLOWED_DIAGNOSTIC_SOURCES.has(diagnosticSource) || !ALLOWED_ERROR_TYPES.has(errorType)
+      || !ALLOWED_OPERATIONS.has(operation)
+      || (durationMs !== null && (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > 600000))) {
       return reply({ error: "invalid_diagnostic_metadata" }, 400);
     }
     const event = {
-      event: input.event,
-      message: cleanText(input.message),
-      version: cleanText(input.version, 32),
-      platform: input.platform,
-      subsystem,
-      failure,
-      severity,
+      event: input.event, message: cleanText(input.message), version: cleanText(input.version, 32),
+      platform: input.platform, subsystem, failure, severity,
+      diagnosticSource, errorType, operation, component, phase, codeRef, durationMs,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation, event.component, event.phase, event.codeRef].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
-    const dedupeKey = `dedupe:${fingerprint}`;
-    const existing = await env.TELEMETRY_KV.get(dedupeKey);
-    if (existing) {
-      let occurrence;
-      try {
-        occurrence = JSON.parse(existing);
-        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
-      } catch {
-        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
-        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
-      }
-      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
-      occurrence.lastSeen = new Date().toISOString();
-      if (occurrence.body && occurrence.issue) {
-        let upstreamStage = "installation_token";
-        try {
-          const token = await githubInstallationToken(env);
-          upstreamStage = "update_issue";
-          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
-        } catch (error) {
-          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
-          return reply({ error: "upstream_failed" }, 502);
-        }
-      }
-      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
-    }
-
-    let upstreamStage = "installation_token";
+    if (!env.TELEMETRY_DEDUPE) return reply({ error: "service_not_configured" }, 503);
+    const id = env.TELEMETRY_DEDUPE.idFromName(fingerprint);
     try {
-      const token = await githubInstallationToken(env);
-      upstreamStage = "create_issue";
-      const issue = await createIssue(env, token, event, fingerprint);
-      const now = new Date().toISOString();
-      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
-        issue: issue.number,
-        body: issue.body || "",
-        firstSeen: now,
-        lastSeen: now,
-        count: 1,
-      }), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: false, issue: issue.number, occurrences: 1 }, 201);
+      const stub = env.TELEMETRY_DEDUPE.get(id);
+      const result = await stub.fetch("https://telemetry-dedupe.internal/process", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event, fingerprint }),
+      });
+      const data = await result.json();
+      return reply(data, result.status);
     } catch (error) {
-      // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
-      console.error("telemetry_upstream_failed", {
-        stage: upstreamStage,
+      console.error("telemetry_dedupe_coordinator_failed", {
         reason: String(error?.message || "unknown").slice(0, 120),
       });
       return reply({ error: "upstream_failed" }, 502);

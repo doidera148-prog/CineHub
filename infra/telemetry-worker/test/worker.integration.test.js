@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, webcrypto } from "node:crypto";
-import worker from "../src/index.js";
+import worker, { TelemetryDedupe } from "../src/index.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -12,29 +12,57 @@ const { privateKey } = generateKeyPairSync("rsa", {
 });
 
 function fixture() {
+  let forcedSearchMisses = 0;
   const values = new Map();
   const kv = {
     async get(key) { return values.get(key) ?? null; },
     async put(key, value) { values.set(key, value); },
   };
-  const env = {
+  const env = {};
+  const dedupeObjects = new Map();
+  const envRef = {};
+  const dedupeNamespace = {
+    idFromName(name) { return name; },
+    get(id) {
+      if (!dedupeObjects.has(id)) dedupeObjects.set(id, new TelemetryDedupe({ id }, envRef));
+      const object = dedupeObjects.get(id);
+      return { fetch: (url, init) => object.fetch(new Request(url, init)) };
+    },
+  };
+  Object.assign(envRef, {
     TELEMETRY_KV: kv,
+    TELEMETRY_DEDUPE: dedupeNamespace,
     GITHUB_APP_ID: "12345",
     GITHUB_APP_PRIVATE_KEY: privateKey,
     GITHUB_INSTALLATION_ID: "67890",
     GITHUB_REPOSITORY: "doidera148-prog/CineHub",
     ALLOWED_ORIGINS: "tauri://localhost,https://tauri.localhost",
-  };
+  });
   const requests = [];
+  Object.assign(env, envRef);
+
+  const createdIssues = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     requests.push({ url: String(url), options });
     if (String(url).includes("/access_tokens")) {
       return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
     }
+    if (String(url).includes("/search/issues?")) {
+      const query = new URL(String(url)).searchParams.get("q") || "";
+      const marker = query.match(/<!-- cinehub-fingerprint:[a-f0-9]+ -->/)?.[0];
+      if (forcedSearchMisses > 0) {
+        forcedSearchMisses -= 1;
+        return new Response(JSON.stringify({ total_count: 0, items: [] }), { status: 200 });
+      }
+      const found = marker && createdIssues.find(issue => issue.body.includes(marker));
+      return new Response(JSON.stringify({ total_count: found ? 1 : 0, items: found ? [found] : [] }), { status: 200 });
+    }
     if (String(url).endsWith("/issues")) {
       const body = JSON.parse(options.body || "{}").body || "";
-      return new Response(JSON.stringify({ number: 321, body }), { status: 201 });
+      const issue = { number: 321, body };
+      createdIssues.push(issue);
+      return new Response(JSON.stringify(issue), { status: 201 });
     }
     if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
       return new Response(JSON.stringify({ number: 321 }), { status: 200 });
@@ -56,7 +84,7 @@ function fixture() {
       ...payload,
     }),
   }), env);
-  return { env, values, requests, send, restore: () => { globalThis.fetch = originalFetch; } };
+  return { env, values, requests, createdIssues, send, setSearchMisses: count => { forcedSearchMisses = count; }, restore: () => { globalThis.fetch = originalFetch; } };
 }
 
 test("preflight allows configured Tauri origins and rejects unknown origins", async () => {
@@ -101,9 +129,129 @@ test("deduplicates an event while tracking first, last and occurrence count", as
   } finally { f.restore(); }
 });
 
-test("rate limits the eleventh request and returns Retry-After", async () => {
+test("serializes concurrent identical deliveries through one Durable Object and creates only one Issue", async () => {
   const f = fixture();
   try {
+    const responses = await Promise.all([f.send(), f.send(), f.send(), f.send()]);
+    assert.equal(f.createdIssues.length, 1, "concurrent requests must not create duplicate Issues");
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 200, 200, 201]);
+    const stored = JSON.parse([...f.values.entries()].find(([key]) => key.startsWith("dedupe:"))[1]);
+    assert.equal(stored.issue, 321);
+    assert.equal(stored.count, 4);
+    assert.ok(f.requests.some(request => request.options.method === "PATCH"), "repeated events update the single Issue");
+  } finally { f.restore(); }
+});
+
+test("recovers an Issue by its fingerprint when creation succeeded but KV persistence failed", async () => {
+  const f = fixture();
+  try {
+    let failDedupeWrite = true;
+    const originalPut = f.env.TELEMETRY_KV.put;
+    f.env.TELEMETRY_KV.put = async (key, value, options) => {
+      if (key.startsWith("dedupe:") && failDedupeWrite) {
+        failDedupeWrite = false;
+        throw new Error("simulated KV write failure");
+      }
+      return originalPut(key, value, options);
+    };
+
+    const first = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "decoder_hardware_failure",
+      severity: "error",
+    });
+    assert.equal(first.status, 502);
+    assert.equal(f.createdIssues.length, 1);
+
+    // Simula atraso de indexação: a primeira busca do retry ainda não encontra a Issue.
+    f.setSearchMisses(1);
+    const retry = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "decoder_hardware_failure",
+      severity: "error",
+    });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), {
+      ok: true, deduplicated: true, issue: 321, occurrences: 1,
+    });
+    assert.equal(f.createdIssues.length, 1, "recovery must not create a second Issue");
+    const recovered = JSON.parse([...f.values.entries()].find(([key]) => key.startsWith("dedupe:"))[1]);
+    assert.equal(recovered.issue, 321);
+    assert.match(recovered.body, /decoder_hardware_failure/);
+  } finally { f.restore(); }
+});
+
+test("stores allowlisted Android ExoPlayer component, phase and code reference in the Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "playback", failure: "playback_pipeline",
+      diagnostic_source: "application_log", error_type: "PlaybackException", operation: "playback",
+      component: "android_exoplayer", phase: "prepare", code_ref: "android.exoplayer.player.prepare",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Componente:\*\* android_exoplayer/);
+    assert.match(issue, /Etapa:\*\* prepare/);
+    assert.match(issue, /Referência de código:\*\* android\.exoplayer\.player\.prepare/);
+    assert.match(issue, /Tipo de erro:\*\* PlaybackException/);
+    assert.match(issue, /ExoPlayerPlugin\.kt#openPlayer/);
+  } finally { f.restore(); }
+});
+
+test("rejects arbitrary file paths and code references from clients", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ component: "android_exoplayer", phase: "prepare", code_ref: "/home/user/private.kt:42" });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+test("fails closed when fingerprint search returns a malformed successful response", async () => {
+  const f = fixture();
+  try {
+    let issueCreationAttempted = false;
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("/access_tokens")) return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      if (String(url).includes("/search/issues?")) return new Response(JSON.stringify({ total_count: 0 }), { status: 200 });
+      if (String(url).endsWith("/issues")) issueCreationAttempted = true;
+      throw new Error("unexpected upstream URL");
+    };
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal(issueCreationAttempted, false, "malformed search data must never trigger Issue creation");
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("does not create an Issue when fingerprint recovery search fails", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ message: "search unavailable" }), { status: 503 });
+    };
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal(f.requests.some(x => x.url.endsWith("/issues")), false);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("rate limits the eleventh request and returns Retry-After", async () => {
+  const f = fixture();
+  const originalNow = Date.now;
+  try {
+    // Todas as requisições devem usar a mesma janela do rate limiter.
+    // Congelar o relógio evita flakiness se o teste atravessar a virada do minuto.
+    Date.now = () => 1_800_000_000_000;
     for (let i = 0; i < 10; i++) {
       const response = await f.send({ version: `0.3.${i}` });
       assert.ok(response.status === 201 || response.status === 200);
@@ -112,7 +260,10 @@ test("rate limits the eleventh request and returns Retry-After", async () => {
     assert.equal(limited.status, 429);
     assert.ok(Number(limited.headers.get("retry-after")) >= 1);
     assert.deepEqual(await limited.json(), { error: "rate_limited" });
-  } finally { f.restore(); }
+  } finally {
+    Date.now = originalNow;
+    f.restore();
+  }
 });
 
 test("rejects oversized and invalid event payloads before upstream calls", async () => {
@@ -339,7 +490,11 @@ test("does not advance deduplication state when updating an existing Issue fails
 
 test("rate limits are isolated by client network fingerprint", async () => {
   const f = fixture();
+  const originalNow = Date.now;
   try {
+    // Mantém todas as requisições na mesma janela de 60 segundos; sem isso,
+    // o teste pode atravessar a virada do minuto e ficar não determinístico.
+    Date.now = () => 1_800_000_000_000;
     const sendFrom = (ip, version) => worker.fetch(new Request("https://worker.test/v1/events", {
       method: "POST",
       headers: {
@@ -361,7 +516,10 @@ test("rate limits are isolated by client network fingerprint", async () => {
     assert.equal((await sendFrom("203.0.113.10", "0.4.0")).status, 429);
     const otherClient = await sendFrom("203.0.113.11", "0.4.0");
     assert.equal(otherClient.status, 201);
-  } finally { f.restore(); }
+  } finally {
+    Date.now = originalNow;
+    f.restore();
+  }
 });
 
 test("stores rate-limit and deduplication entries with bounded expirations", async () => {
@@ -511,5 +669,103 @@ test("accepts and stores allowlisted native command and decoder failure categori
     for (const failure of ["ipc_catalog", "ipc_playback", "ipc_torrent", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure"]) {
       assert.ok(issueBodies.some(body => body.includes(`**Tipo de falha:** ${failure}`)), failure);
     }
+  } finally { f.restore(); }
+});
+
+test("stores validated diagnostic context and duration in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ event: "playback.error", subsystem: "playback", failure: "decoder_hardware_failure", severity: "error", diagnostic_source: "ipc", error_type: "TypeError", operation: "playback", duration_ms: 8123 });
+    assert.equal(response.status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* ipc/);
+    assert.match(body, /\*\*Tipo de erro:\*\* TypeError/);
+    assert.match(body, /\*\*Operação:\*\* playback/);
+    assert.match(body, /\*\*Duração:\*\* 8123 ms/);
+  } finally { f.restore(); }
+});
+test("rejects invalid diagnostic context and duration", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [{ diagnostic_source: "https://private.example" }, { error_type: "PrivateError" }, { operation: "private-command" }, { duration_ms: -1 }, { duration_ms: 600001 }, { duration_ms: 1.5 }]) {
+      assert.equal((await f.send(payload)).status, 400);
+    }
+    assert.equal(f.createdIssues.length, 0);
+  } finally { f.restore(); }
+});
+test("defaults diagnostic context for older clients", async () => {
+  const f = fixture();
+  try {
+    assert.equal((await f.send()).status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* application_log/);
+    assert.match(body, /\*\*Tipo de erro:\*\* unknown/);
+    assert.match(body, /\*\*Operação:\*\* unknown/);
+    assert.doesNotMatch(body, /\*\*Duração:/);
+  } finally { f.restore(); }
+});
+
+test("does not split deduplication fingerprints when slow-operation duration changes", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 8100 });
+    const second = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 12400 });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 200);
+    assert.equal(f.createdIssues.length, 1);
+    assert.equal((await second.json()).occurrences, 2);
+  } finally { f.restore(); }
+});
+
+
+test("accepts global non-player component and operation metadata in Issues", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      ["native_catalog", "catalog", "catalog", "catalog_source"],
+      ["addon_manager", "addons", "addons", "addon_failure"],
+      ["native_torrent", "torrent", "torrent", "torrent_session"],
+      ["native_updater", "updater", "updater", "update_flow"],
+      ["native_storage", "storage", "storage", "storage_operation"],
+      ["native_search", "search", "search", "search_failure"],
+      ["web_network", "network", "network", "network_failure"],
+      ["native_backend", "backend", "backend", "backend_failure"],
+    ];
+    for (const [component, operation, subsystem, failure] of cases) {
+      const response = await f.send({
+        event: operation === "catalog" || operation === "addons" ? "catalog.error"
+          : operation === "updater" ? "updater.error"
+          : operation === "torrent" ? "playback.error" : "frontend.error",
+        component, operation, subsystem, failure,
+        phase: "response_validation", code_ref: "web.app.native_call",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, component);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const [component, operation, subsystem, failure] of cases) {
+      assert.ok(bodies.some(body => body.includes("**Componente:** " + component)), component);
+      assert.ok(bodies.some(body => body.includes("**Operação:** " + operation)), operation);
+      assert.ok(bodies.some(body => body.includes("**Subsistema:** " + subsystem)), subsystem);
+      assert.ok(bodies.some(body => body.includes("**Tipo de falha:** " + failure)), failure);
+    }
+  } finally { f.restore(); }
+});
+
+
+test("stores operation-specific torrent diagnostics and maps code references to call sites", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "torrent", failure: "torrent_session",
+      diagnostic_source: "ipc", error_type: "TypeError", operation: "torrent",
+      component: "native_torrent", phase: "torrent_select_file",
+      code_ref: "web.app.torrent.select_file",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\*\* torrent_select_file/);
+    assert.match(issue, /Referência de código:\*\* web\.app\.torrent\.select_file/);
+    assert.match(issue, /web\/app\.js#pickTorrentVideo/);
   } finally { f.restore(); }
 });
