@@ -26,15 +26,24 @@ function fixture() {
     ALLOWED_ORIGINS: "tauri://localhost,https://tauri.localhost",
   };
   const requests = [];
+  const createdIssues = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     requests.push({ url: String(url), options });
     if (String(url).includes("/access_tokens")) {
       return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
     }
+    if (String(url).includes("/search/issues?")) {
+      const query = new URL(String(url)).searchParams.get("q") || "";
+      const marker = query.match(/<!-- cinehub-fingerprint:[a-f0-9]+ -->/)?.[0];
+      const found = marker && createdIssues.find(issue => issue.body.includes(marker));
+      return new Response(JSON.stringify({ total_count: found ? 1 : 0, items: found ? [found] : [] }), { status: 200 });
+    }
     if (String(url).endsWith("/issues")) {
       const body = JSON.parse(options.body || "{}").body || "";
-      return new Response(JSON.stringify({ number: 321, body }), { status: 201 });
+      const issue = { number: 321, body };
+      createdIssues.push(issue);
+      return new Response(JSON.stringify(issue), { status: 201 });
     }
     if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
       return new Response(JSON.stringify({ number: 321 }), { status: 200 });
@@ -56,7 +65,7 @@ function fixture() {
       ...payload,
     }),
   }), env);
-  return { env, values, requests, send, restore: () => { globalThis.fetch = originalFetch; } };
+  return { env, values, requests, createdIssues, send, restore: () => { globalThis.fetch = originalFetch; } };
 }
 
 test("preflight allows configured Tauri origins and rejects unknown origins", async () => {
@@ -98,6 +107,62 @@ test("deduplicates an event while tracking first, last and occurrence count", as
     const rateKeys = [...f.values.keys()].filter(key => key.startsWith("rate:"));
     assert.equal(rateKeys.length, 1);
     assert.equal(rateKeys[0].includes("203.0.113.42"), false);
+  } finally { f.restore(); }
+});
+
+test("recovers an Issue by its fingerprint when creation succeeded but KV persistence failed", async () => {
+  const f = fixture();
+  try {
+    let failDedupeWrite = true;
+    const originalPut = f.env.TELEMETRY_KV.put;
+    f.env.TELEMETRY_KV.put = async (key, value, options) => {
+      if (key.startsWith("dedupe:") && failDedupeWrite) {
+        failDedupeWrite = false;
+        throw new Error("simulated KV write failure");
+      }
+      return originalPut(key, value, options);
+    };
+
+    const first = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "decoder_hardware_failure",
+      severity: "error",
+    });
+    assert.equal(first.status, 502);
+    assert.equal(f.createdIssues.length, 1);
+
+    const retry = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "decoder_hardware_failure",
+      severity: "error",
+    });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), {
+      ok: true, deduplicated: true, issue: 321, occurrences: 1,
+    });
+    assert.equal(f.createdIssues.length, 1, "recovery must not create a second Issue");
+    const recovered = JSON.parse([...f.values.entries()].find(([key]) => key.startsWith("dedupe:"))[1]);
+    assert.equal(recovered.issue, 321);
+    assert.match(recovered.body, /decoder_hardware_failure/);
+  } finally { f.restore(); }
+});
+
+test("does not create an Issue when fingerprint recovery search fails", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ message: "search unavailable" }), { status: 503 });
+    };
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal(f.requests.some(x => x.url.endsWith("/issues")), false);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
   } finally { f.restore(); }
 });
 
