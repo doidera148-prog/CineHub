@@ -533,3 +533,46 @@ test("normalizes unknown diagnostic values and caps durations", async () => {
   assert.equal(payload.operation, "unknown");
   assert.equal(payload.duration_ms, 600000);
 });
+
+
+test("maps every native command group to a distinct diagnostic component", () => {
+  const api = client().api;
+  const cases = [
+    ["catalog_page", "native_catalog"],
+    ["install_addon", "addon_manager"],
+    ["player_control", "native_playback"],
+    ["torrent_select_file", "native_torrent"],
+    ["plugin:android-updater|downloadAndInstall", "native_updater"],
+    ["save_export", "native_storage"],
+    ["diagnostics_text", "native_diagnostics"],
+    ["search", "native_search"],
+    ["unknown_private_command", "native_backend"],
+  ];
+  for (const [command, component] of cases) assert.equal(api.nativeCommandComponent(command), component);
+});
+
+test("report sends structured non-player subsystem diagnostics using fixed enums", async () => {
+  const cases = [
+    ["catalog", "catalog", "catalog_source"],
+    ["addons", "addons", "addon_failure"],
+    ["network", "network", "network_failure"],
+    ["permissions", "permissions", "permission_failure"],
+    ["configuration", "configuration", "configuration_failure"],
+    ["search", "search", "search_failure"],
+    ["backend", "backend", "backend_failure"],
+  ];
+  for (const [operation, subsystem, failure] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.report("ERROR", {
+      operation, component: operation === "addons" ? "addon_manager" : "native_backend",
+      phase: "response_validation", codeRef: "web.app.native_call",
+      errorType: "TypeError", stack: "/private/user/path",
+    });
+    const body = c.requests[0][1].body;
+    const payload = JSON.parse(body);
+    assert.equal(payload.subsystem, subsystem);
+    assert.equal(payload.failure, failure);
+    assert.equal(payload.operation, operation);
+    assert.equal(body.includes("/private/user"), false);
+  }
+});
