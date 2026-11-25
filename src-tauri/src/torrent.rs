@@ -469,6 +469,11 @@ impl TorrentEngine {
 }
 
 impl TorrentServerTask {
+    /// Sinaliza o listener para o caso de reinício, sem aguardar o término.
+    pub fn request_shutdown(&self) {
+        self.engine.request_shutdown();
+    }
+
     /// Inicia o servidor e conserva o JoinHandle para observar seu término.
     pub fn start(engine: Arc<TorrentEngine>) -> Arc<Self> {
         let serve_engine = engine.clone();
