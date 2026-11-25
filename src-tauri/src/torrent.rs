@@ -174,47 +174,24 @@ impl TorrentEngine {
 
     /// Registra IDs cuja limpeza compensatória falhou, para nova tentativa no shutdown.
     async fn delete_or_track(&self, session: &Session, id: usize) -> Result<(), String> {
-        match delete_torrent_with_retry(session, id).await {
-            Ok(()) => Ok(()),
-            Err(error) => {
-                self.pending_cleanup
-                    .lock()
-                    .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
-                    .insert(id);
-                Err(error)
-            }
-        }
+        track_cleanup_with(&self.pending_cleanup, id, || async {
+            session
+                .delete(TorrentIdOrHash::Id(id), true)
+                .await
+                .map_err(|error| format!("{error:#}"))
+        })
+        .await
     }
 
     /// Repete a limpeza dos torrents órfãos conhecidos sem tocar no torrent ativo.
     async fn retry_pending_cleanup(&self, session: &Session) -> Result<(), String> {
-        let pending = self
-            .pending_cleanup
-            .lock()
-            .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
-            .iter()
-            .copied()
-            .collect::<Vec<_>>();
-        let mut failures = Vec::new();
-        for id in pending {
-            match delete_torrent_with_retry(session, id).await {
-                Ok(()) => {
-                    self.pending_cleanup
-                        .lock()
-                        .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
-                        .remove(&id);
-                }
-                Err(error) => failures.push(format!("torrent {id}: {error}")),
-            }
-        }
-        if failures.is_empty() {
-            Ok(())
-        } else {
-            Err(format!(
-                "não foi possível limpar torrents pendentes: {}",
-                failures.join("; ")
-            ))
-        }
+        retry_pending_cleanup_with(&self.pending_cleanup, |id| async move {
+            session
+                .delete(TorrentIdOrHash::Id(id), true)
+                .await
+                .map_err(|error| format!("{error:#}"))
+        })
+        .await
     }
 
     /// Para as tarefas internas da sessão librqbit, mesmo se a remoção de um
@@ -717,6 +694,68 @@ where
     F: std::future::Future<Output = T>,
 {
     tokio::time::timeout(duration, future).await.map_err(|_| ())
+}
+
+/// Executa a limpeza e registra o ID quando todas as tentativas falham.
+/// A closure desacopla o controle de estado da implementação concreta de I/O.
+async fn track_cleanup_with<F, Fut>(
+    pending: &Mutex<HashSet<usize>>,
+    id: usize,
+    delete: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    match retry_torrent_delete(delete).await {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            pending
+                .lock()
+                .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                .insert(id);
+            Err(error)
+        }
+    }
+}
+
+/// Reprocessa IDs pendentes. Só remove um ID do conjunto após exclusão confirmada.
+async fn retry_pending_cleanup_with<F, Fut>(
+    pending: &Mutex<HashSet<usize>>,
+    mut delete: F,
+) -> Result<(), String>
+where
+    F: FnMut(usize) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    let ids = pending
+        .lock()
+        .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+        .iter()
+        .copied()
+        .collect::<Vec<_>>();
+    let mut failures = Vec::new();
+
+    for id in ids {
+        match retry_torrent_delete(|| delete(id)).await {
+            Ok(()) => {
+                pending
+                    .lock()
+                    .map_err(|_| "registro de limpeza pendente indisponível".to_string())?
+                    .remove(&id);
+            }
+            Err(error) => failures.push(format!("torrent {id}: {error}")),
+        }
+    }
+
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "não foi possível limpar torrents pendentes: {}",
+            failures.join("; ")
+        ))
+    }
 }
 
 /// Repete exclusões que falham por condições transitórias do motor torrent.
@@ -1328,6 +1367,55 @@ mod tests {
         assert_eq!(pick_video(&files, Some(2)).map(|c| c.index), Ok(2));
         assert!(pick_video(&files, Some(1)).is_err());
         assert!(pick_video(&[], None).is_err());
+    }
+
+    #[tokio::test]
+    async fn injected_cleanup_failure_is_tracked_without_real_filesystem_io() {
+        let pending = Mutex::new(HashSet::new());
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+
+        let error = track_cleanup_with(&pending, 73, move || {
+            let attempt = attempts_for_delete.fetch_add(1, Ordering::SeqCst) + 1;
+            async move { Err(format!("falha injetada #{attempt}")) }
+        })
+        .await
+        .expect_err("falha injetada deve ser propagada");
+
+        assert_eq!(error, "falha injetada #3");
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+        assert!(pending.lock().unwrap().contains(&73));
+    }
+
+    #[tokio::test]
+    async fn injected_pending_cleanup_failure_preserves_id_until_later_success() {
+        let pending = Mutex::new(HashSet::from([11, 22]));
+        let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_for_delete = attempts.clone();
+
+        let error = retry_pending_cleanup_with(&pending, move |id| {
+            let attempts = attempts_for_delete.clone();
+            async move {
+                attempts.fetch_add(1, Ordering::SeqCst);
+                if id == 11 {
+                    Err("falha transitória injetada".to_string())
+                } else {
+                    Ok(())
+                }
+            }
+        })
+        .await
+        .expect_err("a falha de um ID deve ser reportada");
+
+        assert!(error.contains("torrent 11"));
+        assert!(pending.lock().unwrap().contains(&11));
+        assert!(!pending.lock().unwrap().contains(&22));
+        assert_eq!(attempts.load(Ordering::SeqCst), 4);
+
+        retry_pending_cleanup_with(&pending, |_id| async { Ok(()) })
+            .await
+            .expect("a tentativa seguinte deve limpar o ID recuperado");
+        assert!(pending.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
