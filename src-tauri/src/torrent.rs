@@ -893,11 +893,9 @@ mod tests {
             listen: None,
             ..SessionOptions::default()
         };
-        let session = Arc::new(
-            Session::new_with_opts(session_dir, session_options)
-                .await
-                .expect("sessão local sem rede pública deve iniciar"),
-        );
+        let session = Session::new_with_opts(session_dir, session_options)
+            .await
+            .expect("sessão local sem rede pública deve iniciar");
         let mut torrent_bytes =
             b"d4:infod6:lengthi1e4:name8:clip.mp412:piece lengthi16384e6:pieces20:".to_vec();
         torrent_bytes.extend_from_slice(&[0u8; 20]);
