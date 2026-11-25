@@ -8,6 +8,9 @@
   const DIAGNOSTIC_SOURCES = new Set(['application_log','window_error','unhandled_rejection','ipc','slow_operation','resource_load']);
   const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','unknown']);
   const OPERATIONS = new Set(['catalog','addons','playback','torrent','updater','storage','diagnostics','search','other','script','stylesheet','image','video','audio','unknown']);
+  const COMPONENTS = new Set(['android_exoplayer','android_updater','web_player','torrent_engine','native_bridge','web_runtime','resource_loader','catalog','storage','unknown']);
+  const PHASES = new Set(['argument_validation','media_validation','player_initialization','subtitle_configuration','media_item_setup','seek','prepare','decoder_initialization','decoder_decoding','playback_runtime','native_bridge_call','script_execution','resource_loading','unknown']);
+  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','web.app.native_call','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
