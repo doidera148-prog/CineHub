@@ -55,7 +55,7 @@
   function classify(level, message) {
     const hint = String(message ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
-    if (hint.startsWith('promessa rejeitada:')) {
+    if (hint.startsWith('promessa rejeitada:') || hint.startsWith('promessa rejeitada nao tratada')) {
       return { event: 'frontend.unhandled_rejection', subsystem: 'runtime', failure: 'unhandled_promise', severity };
     }
     const ipcGroups = ["catalog", "addons", "playback", "torrent", "updater", "storage", "diagnostics", "search", "other"];
