@@ -4,7 +4,7 @@
 
 O repositório agora contém um serviço intermediário em `infra/telemetry-worker/`. Ele recebe somente eventos técnicos permitidos, remove dados sensíveis, limita envios e cria Issues usando uma GitHub App instalada apenas no CineHub.
 
-**O envio no cliente agora está implementado, mas permanece desligado por padrão.** Em Configurações → Dados e privacidade, o usuário pode ativar ou revogar o compartilhamento. Sem consentimento, nenhum evento é enviado. O cliente transmite somente uma categoria técnica fixa, versão (quando disponível pelo Tauri) e plataforma; não transmite a mensagem original do log, títulos assistidos, histórico, addons, URLs, magnets, IPs, arquivos ou credenciais. O envio é limitado localmente a cinco eventos por minuto, não tenta novamente quando falha e nunca bloqueia o aplicativo.
+**O envio no cliente agora está implementado, mas permanece desligado por padrão.** Em Configurações → Dados e privacidade, o usuário pode ativar ou revogar o compartilhamento. Sem consentimento, nenhum evento é enviado. O cliente transmite somente categorias técnicas fixas, versão, plataforma, origem diagnóstica, tipo de erro, grupo de operação, componente, etapa e referência de código de uma lista fechada, além de duração limitada quando aplicável. Para falhas do Android ExoPlayer, os campos identificam etapas como validação de argumentos/mídia, criação do player, configuração de legendas, preparação, inicialização/decodificação do decoder e erro durante a reprodução. A referência é um identificador simbólico fixo (por exemplo, `android.exoplayer.player.prepare`), não um caminho de arquivo nem número de linha. Não transmite mensagem original, stack trace, caminhos locais, títulos assistidos, histórico, addons, URLs, magnets, IPs, arquivos ou credenciais. O envio é limitado localmente a cinco eventos por minuto, não tenta novamente quando falha e nunca bloqueia o aplicativo.
 
 ## Publicar o serviço de telemetria
 
@@ -45,3 +45,8 @@ O agente deve investigar, testar e propor uma Pull Request. Nenhuma automação 
 - Não coletar títulos assistidos, histórico, URLs de addons, magnets, IPs, tokens, senhas ou identificadores pessoais.
 - Não enviar arquivos de diagnóstico completos automaticamente.
 - O usuário deve poder desativar a telemetria; falha no envio nunca pode bloquear o uso do CineHub.
+
+
+## Contexto técnico adicional (sem dados sensíveis)
+
+As Issues automáticas incluem origem do diagnóstico, tipo de erro JavaScript em lista fechada, grupo de operação em lista fechada e duração em milissegundos quando aplicável. O cliente nunca envia stack trace, nome de arquivo, URL, caminho local, argumentos de comandos ou mensagem original. O Worker valida os campos e rejeita valores fora das listas ou durações fora de 0 a 600000 ms.
