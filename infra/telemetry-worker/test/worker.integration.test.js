@@ -769,3 +769,27 @@ test("stores operation-specific torrent diagnostics and maps code references to 
     assert.match(issue, /web\/app\.js#pickTorrentVideo/);
   } finally { f.restore(); }
 });
+
+ 
+test("stores recoverable Media3 codec and dropped-frame anomaly references", async () => {
+  const f = fixture();
+  try {
+    for (const [phase, codeRef, errorType] of [
+      ["decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
+      ["decoder_runtime", "android.exoplayer.analytics.audio_codec_error", "DecoderException"],
+      ["decoder_runtime", "android.exoplayer.analytics.dropped_frames", "unknown"],
+    ]) {
+      const response = await f.send({
+        event: "playback.error", subsystem: "playback", failure: "playback_pipeline", severity: "warning",
+        diagnostic_source: "application_log", error_type: errorType, operation: "playback",
+        component: "android_exoplayer", phase, code_ref: codeRef,
+      });
+      assert.equal(response.status, 201);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const codeRef of ["android.exoplayer.analytics.video_codec_error", "android.exoplayer.analytics.audio_codec_error", "android.exoplayer.analytics.dropped_frames"]) {
+      assert.ok(bodies.some(body => body.includes("**Referência de código:** " + codeRef)), codeRef);
+      assert.ok(bodies.some(body => body.includes("**Etapa:** decoder_runtime")));
+    }
+  } finally { f.restore(); }
+});
