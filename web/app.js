@@ -35,9 +35,11 @@ async function call(cmd, args) {
     // nunca são incluídos no evento remoto.
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
     const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
+    const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: e?.name, component,
       phase: 'native_bridge_call', codeRef: 'web.app.native_call',
+      ...commandDiagnostic,
     });
     throw new Error(describeError(e));
   } finally {
