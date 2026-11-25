@@ -123,9 +123,8 @@ async function findIssueByFingerprint(env, token, fingerprint) {
   const marker = `<!-- cinehub-fingerprint:${fingerprint} -->`;
   const query = `repo:${env.GITHUB_REPOSITORY} is:issue in:body "${marker}"`;
   const url = "https://api.github.com/search/issues?q=" + encodeURIComponent(query) + "&per_page=1";
-  // A busca de Issues pode levar alguns instantes para indexar uma Issue recém-criada.
-  // Repetir somente resultados vazios reduz duplicatas após falha parcial sem mascarar
-  // erros upstream. Isso é best-effort e não serializa requisições concorrentes.
+  // Esta busca roda dentro do coordenador por fingerprint. As tentativas também
+  // recuperam uma Issue criada antes de uma interrupção, caso o KV ainda não a registre.
   for (const delayMs of [0, 250, 750]) {
     if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
     const response = await fetch(url, {
@@ -188,6 +187,92 @@ async function createIssue(env, token, event, fingerprint) {
   return response.json();
 }
 
+
+// One Durable Object per fingerprint serializes all deliveries for that event key.
+// Unlike KV, a Durable Object is a single coordination point across Worker isolates.
+export class TelemetryDedupe {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.queue = Promise.resolve();
+  }
+
+  fetch(request) {
+    const operation = this.queue.then(() => this.process(request));
+    this.queue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  async process(request) {
+    const { event, fingerprint } = await request.json();
+    if (!event || !/^[a-f0-9]{24}$/.test(fingerprint || "")) {
+      return json({ error: "invalid_internal_request" }, 400);
+    }
+    const env = this.env;
+    const dedupeKey = `dedupe:${fingerprint}`;
+    const existing = await env.TELEMETRY_KV.get(dedupeKey);
+    if (existing) {
+      let occurrence;
+      try {
+        occurrence = JSON.parse(existing);
+        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
+      } catch {
+        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
+        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
+      }
+      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
+      occurrence.lastSeen = new Date().toISOString();
+      if (occurrence.body && occurrence.issue) {
+        let upstreamStage = "installation_token";
+        try {
+          const token = await githubInstallationToken(env);
+          upstreamStage = "update_issue";
+          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
+        } catch (error) {
+          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
+          return json({ error: "upstream_failed" }, 502);
+        }
+      }
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
+      return json({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
+    }
+
+    let upstreamStage = "installation_token";
+    try {
+      const token = await githubInstallationToken(env);
+      upstreamStage = "recover_issue";
+      // Recupera uma Issue criada antes de uma falha parcial ou reinicialização do objeto.
+      const recovered = await findIssueByFingerprint(env, token, fingerprint);
+      let issue = recovered;
+      if (!issue) {
+        upstreamStage = "create_issue";
+        issue = await createIssue(env, token, event, fingerprint);
+      }
+      if (!Number.isInteger(issue?.number)) throw new Error("GitHub issue response: invalid issue");
+      const now = new Date().toISOString();
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
+        issue: issue.number,
+        body: issue.body || "",
+        firstSeen: now,
+        lastSeen: now,
+        count: 1,
+      }), { expirationTtl: 60 * 60 * 24 * 30 });
+      return json({
+        ok: true,
+        deduplicated: Boolean(recovered),
+        issue: issue.number,
+        occurrences: 1,
+      }, recovered ? 200 : 201);
+    } catch (error) {
+      console.error("telemetry_upstream_failed", {
+        stage: upstreamStage,
+        reason: String(error?.message || "unknown").slice(0, 120),
+      });
+      return json({ error: "upstream_failed" }, 502);
+    }
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -208,7 +293,7 @@ export default {
       } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/events") return reply({ error: "not_found" }, 404);
-    if (!env.TELEMETRY_KV || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
+    if (!env.TELEMETRY_KV || !env.TELEMETRY_DEDUPE || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.GITHUB_INSTALLATION_ID || !env.GITHUB_REPOSITORY) {
       return reply({ error: "service_not_configured" }, 503);
     }
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
@@ -263,64 +348,19 @@ export default {
     const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation, event.component, event.phase, event.codeRef].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
-    const dedupeKey = `dedupe:${fingerprint}`;
-    const existing = await env.TELEMETRY_KV.get(dedupeKey);
-    if (existing) {
-      let occurrence;
-      try {
-        occurrence = JSON.parse(existing);
-        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
-      } catch {
-        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
-        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
-      }
-      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
-      occurrence.lastSeen = new Date().toISOString();
-      if (occurrence.body && occurrence.issue) {
-        let upstreamStage = "installation_token";
-        try {
-          const token = await githubInstallationToken(env);
-          upstreamStage = "update_issue";
-          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
-        } catch (error) {
-          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
-          return reply({ error: "upstream_failed" }, 502);
-        }
-      }
-      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
-    }
-
-    let upstreamStage = "installation_token";
+    if (!env.TELEMETRY_DEDUPE) return reply({ error: "service_not_configured" }, 503);
+    const id = env.TELEMETRY_DEDUPE.idFromName(fingerprint);
     try {
-      const token = await githubInstallationToken(env);
-      upstreamStage = "recover_issue";
-      // Se a Issue foi criada mas a gravação KV falhou, recupere-a pelo marcador
-      // imutável antes de tentar criar outra. Se a busca falhar, não crie às cegas.
-      const recovered = await findIssueByFingerprint(env, token, fingerprint);
-      let issue = recovered;
-      if (!issue) {
-        upstreamStage = "create_issue";
-        issue = await createIssue(env, token, event, fingerprint);
-      }
-      const now = new Date().toISOString();
-      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
-        issue: issue.number,
-        body: issue.body || "",
-        firstSeen: now,
-        lastSeen: now,
-        count: 1,
-      }), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({
-        ok: true,
-        deduplicated: Boolean(recovered),
-        issue: issue.number,
-        occurrences: 1,
-      }, recovered ? 200 : 201);
+      const stub = env.TELEMETRY_DEDUPE.get(id);
+      const result = await stub.fetch("https://telemetry-dedupe.internal/process", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event, fingerprint }),
+      });
+      const data = await result.json();
+      return reply(data, result.status);
     } catch (error) {
-      // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
-      console.error("telemetry_upstream_failed", {
-        stage: upstreamStage,
+      console.error("telemetry_dedupe_coordinator_failed", {
         reason: String(error?.message || "unknown").slice(0, 120),
       });
       return reply({ error: "upstream_failed" }, 502);
