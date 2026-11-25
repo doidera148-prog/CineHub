@@ -10,7 +10,7 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 - Aceita somente eventos, plataformas e metadados diagnósticos permitidos; não aceita logs brutos nem anexos. Clientes antigos sem os campos novos recebem valores genéricos por compatibilidade.
 - Sanitiza URLs, magnets, IPs, hashes e valores de credenciais.
 - Limita o corpo a 8 KiB e a taxa a 10 requisições por IP/minuto (KV). O rate limit com KV é uma proteção básica e não é atômico sob concorrência; não deve ser tratado como barreira contra abuso distribuído.
-- Deduplica fingerprints por 30 dias. Cada repetição atualiza `count` e `lastSeen` e mantém `firstSeen` e o número da Issue. A contagem é best-effort: operações KV concorrentes podem se sobrepor.
+- Deduplica fingerprints por 30 dias. Cada repetição atualiza `count` e `lastSeen` e mantém `firstSeen` e o número da Issue. Antes de criar uma Issue, consulta o marcador de fingerprint no GitHub para recuperar uma criação anterior cuja gravação KV tenha falhado; se a busca estiver indisponível, falha de forma segura e não cria uma Issue às cegas. Isso reduz duplicatas após falhas parciais, mas não garante exatamente uma Issue em requisições simultâneas: KV não oferece compare-and-set/locks atômicos e duas requisições podem pesquisar antes de qualquer uma criar a Issue.
 - Usa token de instalação de GitHub App de curta duração; nenhum PAT fica no cliente.
 - Não executa código enviado pelo dispositivo e não faz merge nem publica releases.
 - Em falhas upstream, registra somente a etapa e o status HTTP, sem registrar credenciais ou payload.
@@ -19,7 +19,7 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 
 O cliente verifica o status HTTP. Repetições de rede, HTTP 429 e erros 5xx recebem no máximo duas novas tentativas, com espera limitada a 60 segundos (respeitando `Retry-After` do Worker); erros 4xx permanentes não são repetidos. O Worker devolve `Retry-After` em respostas 429. A interface não aguarda a telemetria para continuar funcionando.
 
-As repetições são seguras em condições normais porque o Worker deduplica o fingerprint. Como a deduplicação usa KV, uma corrida concorrente ainda pode criar Issues duplicadas; não existe garantia de entrega exatamente uma vez.
+As repetições são seguras em condições normais porque o Worker deduplica o fingerprint e tenta recuperar no GitHub uma Issue já criada caso a persistência KV falhe. Essa recuperação não elimina a corrida entre requisições simultâneas: KV não é transacional e não existe garantia de entrega exatamente uma vez.
 
 ## Configuração
 
