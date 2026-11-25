@@ -12,6 +12,7 @@ const { privateKey } = generateKeyPairSync("rsa", {
 });
 
 function fixture() {
+  let forcedSearchMisses = 0;
   const values = new Map();
   const kv = {
     async get(key) { return values.get(key) ?? null; },
@@ -36,6 +37,10 @@ function fixture() {
     if (String(url).includes("/search/issues?")) {
       const query = new URL(String(url)).searchParams.get("q") || "";
       const marker = query.match(/<!-- cinehub-fingerprint:[a-f0-9]+ -->/)?.[0];
+      if (forcedSearchMisses > 0) {
+        forcedSearchMisses -= 1;
+        return new Response(JSON.stringify({ total_count: 0, items: [] }), { status: 200 });
+      }
       const found = marker && createdIssues.find(issue => issue.body.includes(marker));
       return new Response(JSON.stringify({ total_count: found ? 1 : 0, items: found ? [found] : [] }), { status: 200 });
     }
@@ -65,7 +70,7 @@ function fixture() {
       ...payload,
     }),
   }), env);
-  return { env, values, requests, createdIssues, send, restore: () => { globalThis.fetch = originalFetch; } };
+  return { env, values, requests, createdIssues, send, setSearchMisses: count => { forcedSearchMisses = count; }, restore: () => { globalThis.fetch = originalFetch; } };
 }
 
 test("preflight allows configured Tauri origins and rejects unknown origins", async () => {
@@ -132,6 +137,8 @@ test("recovers an Issue by its fingerprint when creation succeeded but KV persis
     assert.equal(first.status, 502);
     assert.equal(f.createdIssues.length, 1);
 
+    // Simula atraso de indexação: a primeira busca do retry ainda não encontra a Issue.
+    f.setSearchMisses(1);
     const retry = await f.send({
       event: "playback.error",
       subsystem: "playback",
