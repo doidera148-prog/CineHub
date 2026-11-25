@@ -262,8 +262,9 @@ pub fn run() {
         if let tauri::RunEvent::ExitRequested { api, code } = event {
             // O Tauri ignora prevent_exit para reinício; não atrapalhamos esse fluxo.
             if code == Some(tauri::RESTART_EXIT_CODE) {
-                if let Some(server) = app_handle.state::<AppState>().torrent_server.as_ref() {
-                    server.engine_request_shutdown_for_restart();
+                let server = app_handle.state::<AppState>().torrent_server.clone();
+                if let Some(server) = server {
+                    server.request_shutdown();
                 }
                 return;
             }
@@ -286,7 +287,8 @@ pub fn run() {
             let exit_code = code.unwrap_or(0);
             let completed = shutdown_complete.clone();
             tauri::async_runtime::spawn(async move {
-                if let Some(server) = handle.state::<AppState>().torrent_server.as_ref() {
+                let server = handle.state::<AppState>().torrent_server.clone();
+                if let Some(server) = server {
                     if let Err(error) = server.shutdown().await {
                         eprintln!("aviso: encerramento do servidor torrent: {error}");
                     }
