@@ -83,6 +83,7 @@ pub struct TorrentEngine {
 pub struct TorrentServerTask {
     engine: Arc<TorrentEngine>,
     task: tokio::sync::Mutex<Option<JoinHandle<Result<(), String>>>>,
+    shutdown_lock: tokio::sync::Mutex<()>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -494,11 +495,14 @@ impl TorrentServerTask {
         Arc::new(Self {
             engine,
             task: tokio::sync::Mutex::new(Some(task)),
+            shutdown_lock: tokio::sync::Mutex::new(()),
         })
     }
 
     /// Para o listener, aguarda a tarefa e então tenta encerrar o torrent ativo.
     pub async fn shutdown(&self) -> Result<(), String> {
+        // Serializa chamadas concorrentes: todas aguardam o mesmo shutdown real.
+        let _shutdown = self.shutdown_lock.lock().await;
         self.engine.request_shutdown();
         let task = self.task.lock().await.take();
         let server_result = if let Some(mut task) = task {
@@ -928,7 +932,9 @@ mod tests {
             .expect("listener deve aceitar conexão antes do shutdown");
         drop(connection);
 
-        server.shutdown().await.expect("shutdown deve concluir");
+        let (first, second) = tokio::join!(server.shutdown(), server.shutdown());
+        first.expect("primeiro shutdown deve concluir");
+        second.expect("shutdown concorrente deve aguardar e concluir");
         assert!(engine_for_assertions.is_shutting_down());
         server
             .shutdown()
