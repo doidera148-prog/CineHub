@@ -100,20 +100,27 @@ async function findIssueByFingerprint(env, token, fingerprint) {
   const marker = `<!-- cinehub-fingerprint:${fingerprint} -->`;
   const query = `repo:${env.GITHUB_REPOSITORY} is:issue in:body "${marker}"`;
   const url = "https://api.github.com/search/issues?q=" + encodeURIComponent(query) + "&per_page=1";
-  const response = await fetch(url, {
-    headers: {
-      authorization: "Bearer " + token,
-      accept: "application/vnd.github+json",
-      "x-github-api-version": "2022-11-28",
-      "user-agent": "CineHub-Telemetry",
-    },
-  });
-  if (!response.ok) throw new Error("GitHub issue recovery search: HTTP " + response.status);
-  const result = await response.json();
-  const issue = Array.isArray(result.items)
-    ? result.items.find(item => String(item.body || "").includes(marker))
-    : null;
-  return issue || null;
+  // A busca de Issues pode levar alguns instantes para indexar uma Issue recém-criada.
+  // Repetir somente resultados vazios reduz duplicatas após falha parcial sem mascarar
+  // erros upstream. Isso é best-effort e não serializa requisições concorrentes.
+  for (const delayMs of [0, 250, 750]) {
+    if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+    const response = await fetch(url, {
+      headers: {
+        authorization: "Bearer " + token,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "CineHub-Telemetry",
+      },
+    });
+    if (!response.ok) throw new Error("GitHub issue recovery search: HTTP " + response.status);
+    const result = await response.json();
+    const issue = Array.isArray(result.items)
+      ? result.items.find(item => String(item.body || "").includes(marker))
+      : null;
+    if (issue) return issue;
+  }
+  return null;
 }
 
 async function createIssue(env, token, event, fingerprint) {
