@@ -140,6 +140,9 @@
       diagnostic_source: source,
       error_type: safeErrorType(details.errorType),
       operation,
+      component: COMPONENTS.has(details.component) ? details.component : 'unknown',
+      phase: PHASES.has(details.phase) ? details.phase : 'unknown',
+      code_ref: CODE_REFS.has(details.codeRef) ? details.codeRef : 'unknown',
       ...(Number.isFinite(duration) && duration >= 0 ? { duration_ms: Math.min(600000, Math.round(duration)) } : {}),
     };
   }
