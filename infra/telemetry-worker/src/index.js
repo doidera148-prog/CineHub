@@ -17,6 +17,9 @@ const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
 const ALLOWED_DIAGNOSTIC_SOURCES = new Set(["application_log","window_error","unhandled_rejection","ipc","slow_operation","resource_load"]);
 const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","URIError","EvalError","unknown"]);
 const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","unknown"]);
+const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","unknown"]);
+const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","script_execution","resource_loading","unknown"]);
+const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","web.app.native_call","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -146,6 +149,9 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Origem diagnóstica:** ${event.diagnosticSource}`,
     `- **Tipo de erro:** ${event.errorType}`,
     `- **Operação:** ${event.operation}`,
+    `- **Componente:** ${event.component}`,
+    `- **Etapa:** ${event.phase}`,
+    `- **Referência de código:** ${event.codeRef}`,
     ...(event.durationMs === null ? [] : [`- **Duração:** ${event.durationMs} ms`]),
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
@@ -219,7 +225,11 @@ export default {
     const errorType = input.error_type ?? "unknown";
     const operation = input.operation ?? "unknown";
     const durationMs = input.duration_ms ?? null;
-    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)
+    const component = input.component ?? "unknown";
+    const phase = input.phase ?? "unknown";
+    const codeRef = input.code_ref ?? "unknown";
+    if (!ALLOWED_COMPONENTS.has(component) || !ALLOWED_PHASES.has(phase) || !ALLOWED_CODE_REFS.has(codeRef)
+      || !ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)
       || !ALLOWED_DIAGNOSTIC_SOURCES.has(diagnosticSource) || !ALLOWED_ERROR_TYPES.has(errorType)
       || !ALLOWED_OPERATIONS.has(operation)
       || (durationMs !== null && (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > 600000))) {
@@ -228,11 +238,11 @@ export default {
     const event = {
       event: input.event, message: cleanText(input.message), version: cleanText(input.version, 32),
       platform: input.platform, subsystem, failure, severity,
-      diagnosticSource, errorType, operation, durationMs,
+      diagnosticSource, errorType, operation, component, phase, codeRef, durationMs,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation, event.component, event.phase, event.codeRef].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;
