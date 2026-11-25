@@ -20,6 +20,23 @@ const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","upd
 const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","unknown"]);
 const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","script_execution","resource_loading","unknown"]);
 const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","web.app.native_call","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
+const CODE_REF_LOCATIONS = {
+  "android.exoplayer.play.validate_args": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.play.validate_media": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
+  "android.exoplayer.player.build": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.subtitles.configure": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.media_item.set": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.seek": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.player.prepare": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+  "android.exoplayer.decoder.initialize": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#onPlayerError",
+  "android.exoplayer.decoder.decode": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#onPlayerError",
+  "android.exoplayer.playback.listener_error": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#onPlayerError",
+  "web.app.native_call": "web/app.js#call",
+  "web.app.unhandled_rejection": "web/app.js#unhandledrejection",
+  "web.app.window_error": "web/app.js#window.error",
+  "web.app.resource_load": "web/app.js#resource.load",
+  unknown: "não identificado",
+};
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -152,6 +169,7 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Componente:** ${event.component}`,
     `- **Etapa:** ${event.phase}`,
     `- **Referência de código:** ${event.codeRef}`,
+    `- **Localização sugerida:** ${CODE_REF_LOCATIONS[event.codeRef] || CODE_REF_LOCATIONS.unknown}`,
     ...(event.durationMs === null ? [] : [`- **Duração:** ${event.durationMs} ms`]),
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
