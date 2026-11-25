@@ -246,19 +246,18 @@ internal object PlayerFullscreenWindowPolicy {
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @Volatile private var diagnosticWebView: WebView? = null
 
-    private fun reportTelemetry(message: String) {
-        // Somente rótulos constantes podem atravessar a ponte para o WebView.
-        val allowed = setOf(
-            "falha decoder hardware",
-            "falha decoder software",
-            "falha decoder desconhecido",
-        )
-        if (message !in allowed) return
+    private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown") {
+        // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
+        // argumentos do player, nomes de arquivos ou caminhos locais.
+        val allowedMessages = setOf("falha decoder hardware", "falha decoder software", "falha decoder desconhecido", "falha player android")
+        val allowedPhases = setOf("argument_validation", "media_validation", "player_initialization", "subtitle_configuration", "media_item_setup", "seek", "prepare", "decoder_initialization", "decoder_decoding", "playback_runtime")
+        val allowedCodeRefs = setOf("android.exoplayer.play.validate_args", "android.exoplayer.play.validate_media", "android.exoplayer.player.build", "android.exoplayer.subtitles.configure", "android.exoplayer.media_item.set", "android.exoplayer.player.seek", "android.exoplayer.player.prepare", "android.exoplayer.decoder.initialize", "android.exoplayer.decoder.decode", "android.exoplayer.playback.listener_error")
+        if (message !in allowedMessages || phase !in allowedPhases || codeRef !in allowedCodeRefs) return
+        val safeTypes = setOf("Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError", "EvalError", "PlaybackException", "IOException", "IllegalStateException", "IllegalArgumentException", "SecurityException")
+        val safeType = if (errorType in safeTypes) errorType else "unknown"
         diagnosticWebView?.post {
-            diagnosticWebView?.evaluateJavascript(
-                "window.CineHubTelemetry?.send('ERROR', '$message')",
-                null,
-            )
+            val script = "window.CineHubTelemetry?.send('ERROR', '$message', {source:'application_log', operation:'playback', component:'android_exoplayer', phase:'$phase', codeRef:'$codeRef', errorType:'$safeType'})"
+            diagnosticWebView?.evaluateJavascript(script, null)
         }
     }
 
