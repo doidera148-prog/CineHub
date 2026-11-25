@@ -334,11 +334,8 @@ impl TorrentEngine {
             }
         }
 
-        let plan_result = wait_or_shutdown(
-            prepare(&session, &handle, requested),
-            &mut shutdown_rx,
-        )
-        .await;
+        let plan_result =
+            wait_or_shutdown(prepare(&session, &handle, requested), &mut shutdown_rx).await;
         let plan = match plan_result {
             Err(()) => {
                 if *active != Some(id) {
@@ -630,10 +627,7 @@ impl TorrentServerTask {
 
 /// Aguarda uma operação assíncrona ou o sinal de shutdown. Ao receber shutdown,
 /// cancela a future para que o chamador possa executar a limpeza compensatória.
-async fn wait_or_shutdown<F, T>(
-    future: F,
-    shutdown_rx: &mut watch::Receiver<bool>,
-) -> Result<T, ()>
+async fn wait_or_shutdown<F, T>(future: F, shutdown_rx: &mut watch::Receiver<bool>) -> Result<T, ()>
 where
     F: std::future::Future<Output = T>,
 {
@@ -1241,15 +1235,15 @@ mod tests {
             let _drop_flag = DropFlag(future_dropped);
             std::future::pending::<()>().await;
         };
-        let task = tokio::spawn(async move {
-            wait_or_shutdown(operation, &mut shutdown_rx).await
-        });
+        let task = tokio::spawn(async move { wait_or_shutdown(operation, &mut shutdown_rx).await });
 
         tokio::task::yield_now().await;
         shutdown_tx.send_replace(true);
 
         assert!(
-            task.await.expect("task de teste não deve entrar em panic").is_err(),
+            task.await
+                .expect("task de teste não deve entrar em panic")
+                .is_err(),
             "shutdown deve interromper a fase em andamento"
         );
         assert!(
