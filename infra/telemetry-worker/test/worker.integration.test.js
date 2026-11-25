@@ -751,3 +751,21 @@ test("accepts global non-player component and operation metadata in Issues", asy
     }
   } finally { f.restore(); }
 });
+
+
+test("stores operation-specific torrent diagnostics and maps code references to call sites", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "torrent", failure: "torrent_session",
+      diagnostic_source: "ipc", error_type: "TypeError", operation: "torrent",
+      component: "native_torrent", phase: "torrent_select_file",
+      code_ref: "web.app.torrent.select_file",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\*\* torrent_select_file/);
+    assert.match(issue, /Referência de código:\*\* web\.app\.torrent\.select_file/);
+    assert.match(issue, /web\/app\.js#pickTorrentVideo/);
+  } finally { f.restore(); }
+});

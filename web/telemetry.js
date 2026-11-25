@@ -9,8 +9,8 @@
   const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','unknown']);
   const OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
   const COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
-  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
-  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','web.app.native_call','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
+  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','web.app.native_call','web.app.torrent.open','web.app.torrent.select_file','web.app.torrent.close','web.app.torrent.stats','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
@@ -134,6 +134,18 @@
       diagnostics: 'native_diagnostics', search: 'native_search', other: 'native_backend' })[category] || 'native_backend';
   }
   function nativeCommandFailureMessage(command) { return "falha IPC " + nativeCommandCategory(command); }
+  // Contexto por operação: valores fixos e allowlisted, nunca derivados de argumentos.
+  function nativeCommandDiagnostic(command) {
+    const name = String(command ?? "");
+    const torrent = {
+      torrent_open: ["torrent_open", "web.app.torrent.open"],
+      torrent_select_file: ["torrent_select_file", "web.app.torrent.select_file"],
+      torrent_close: ["torrent_close", "web.app.torrent.close"],
+      torrent_stats: ["torrent_stats", "web.app.torrent.stats"],
+    }[name];
+    if (!torrent) return null;
+    return { operation: "torrent", component: "native_torrent", phase: torrent[0], codeRef: torrent[1] };
+  }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
     return ERROR_TYPES.has(name) ? name : "unknown";
@@ -241,5 +253,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic });
 })();

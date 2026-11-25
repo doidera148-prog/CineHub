@@ -576,3 +576,21 @@ test("report sends structured non-player subsystem diagnostics using fixed enums
     assert.equal(body.includes("/private/user"), false);
   }
 });
+
+
+test("maps torrent IPC commands to specific allowlisted operation diagnostics", () => {
+  const api = client().api;
+  const cases = [
+    ["torrent_open", "torrent_open", "web.app.torrent.open"],
+    ["torrent_select_file", "torrent_select_file", "web.app.torrent.select_file"],
+    ["torrent_close", "torrent_close", "web.app.torrent.close"],
+    ["torrent_stats", "torrent_stats", "web.app.torrent.stats"],
+  ];
+  for (const [command, phase, codeRef] of cases) {
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(api.nativeCommandDiagnostic(command))),
+      { operation: "torrent", component: "native_torrent", phase, codeRef },
+    );
+  }
+  assert.equal(api.nativeCommandDiagnostic("player_control"), null);
+});
