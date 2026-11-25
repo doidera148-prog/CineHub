@@ -1151,9 +1151,7 @@ mod tests {
             .await
             .expect("cliente deve conectar ao servidor");
         connection
-            .write_all(
-                b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
-            )
+            .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n")
             .await
             .expect("cliente deve enviar requisição HTTP");
 
@@ -1190,10 +1188,13 @@ mod tests {
             .expect("shutdown gracioso deve terminar sem erro");
 
         let mut trailing = Vec::new();
-        tokio::time::timeout(Duration::from_secs(2), connection.read_to_end(&mut trailing))
-            .await
-            .expect("socket keep-alive deve ser fechado pelo servidor")
-            .expect("EOF da conexão deve ser observado");
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            connection.read_to_end(&mut trailing),
+        )
+        .await
+        .expect("socket keep-alive deve ser fechado pelo servidor")
+        .expect("EOF da conexão deve ser observado");
     }
 
     #[tokio::test]
@@ -1218,7 +1219,9 @@ mod tests {
             .await
             .expect("cliente deve conectar ao servidor");
         connection
-            .write_all(b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n")
+            .write_all(
+                b"GET /in-flight HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
+            )
             .await
             .expect("cliente deve enviar requisição HTTP");
         tokio::time::timeout(Duration::from_secs(2), state.started.notified())
