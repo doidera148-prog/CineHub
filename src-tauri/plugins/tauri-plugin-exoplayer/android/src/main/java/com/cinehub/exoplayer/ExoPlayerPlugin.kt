@@ -303,10 +303,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val args = try {
             invoke.parseArgs(PlayArgs::class.java)
         } catch (e: Exception) {
+            reportTelemetry("falha player android", "argument_validation", "android.exoplayer.play.validate_args", e.javaClass.simpleName)
             invoke.reject("argumentos inválidos para o player nativo")
             return
         }
         if (!ExoPlayerUrlValidator.isPlayableUrl(args.url)) {
+            reportTelemetry("falha player android", "media_validation", "android.exoplayer.play.validate_media", "IllegalArgumentException")
             invoke.reject("endereço de vídeo inválido")
             return
         }
@@ -326,9 +328,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setAllowCrossProtocolRedirects(true)
         val dataSource = DefaultDataSource.Factory(act, httpDataSource)
         val mediaSource = DefaultMediaSourceFactory(act).setDataSourceFactory(dataSource)
-        val player = ExoPlayer.Builder(act, renderers)
-            .setMediaSourceFactory(mediaSource)
-            .build()
+        val player = try {
+            ExoPlayer.Builder(act, renderers)
+                .setMediaSourceFactory(mediaSource)
+                .build()
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "player_initialization", "android.exoplayer.player.build", e.javaClass.simpleName)
+            invoke.reject("não foi possível inicializar o player Android")
+            return
+        }
         val preferences = act.getSharedPreferences("cinehub_player_preferences", Context.MODE_PRIVATE)
         val preferredAudio = TrackLanguagePreference.normalize(preferences.getString("audioLanguage", null))
             ?: TrackLanguagePreference.normalize(args.audioLanguage)
@@ -824,12 +832,16 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                val decoderFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
-                ) {
-                    reportTelemetry("falha decoder $activeVideoDecoderType")
+                if (decoderFailure) {
+                    val phase = if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) "decoder_initialization" else "decoder_decoding"
+                    val codeRef = if (phase == "decoder_initialization") "android.exoplayer.decoder.initialize" else "android.exoplayer.decoder.decode"
+                    reportTelemetry("falha decoder $activeVideoDecoderType", phase, codeRef, "PlaybackException")
+                } else {
+                    reportTelemetry("falha player android", "playback_runtime", "android.exoplayer.playback.listener_error", "PlaybackException")
                 }
                 errorMessage = friendlyMessage(error)
                 dialog.dismiss()
@@ -868,18 +880,42 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 )
             }
         } catch (e: Exception) {
+            reportTelemetry("falha player android", "subtitle_configuration", "android.exoplayer.subtitles.configure", e.javaClass.simpleName)
             android.util.Log.w("CineHubExoPlayer", "Não foi possível preparar uma ou mais legendas externas", e)
         }
         if (subtitleConfigurations.isNotEmpty()) item.setSubtitleConfigurations(subtitleConfigurations)
-        player.setMediaItem(item.build())
+        try {
+            player.setMediaItem(item.build())
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "media_item_setup", "android.exoplayer.media_item.set", e.javaClass.simpleName)
+            errorMessage = "não foi possível preparar a mídia para reprodução"
+            dialog.dismiss()
+            return
+        }
         if (preferences.getBoolean("subtitlesDisabled", args.subtitlesDisabled)) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
             subtitleButton.text = "Legendas: desativadas ▾"
         }
-        if (args.startMs > 0) player.seekTo(args.startMs)
-        player.prepare()
+        if (args.startMs > 0) {
+            try {
+                player.seekTo(args.startMs)
+            } catch (e: Exception) {
+                reportTelemetry("falha player android", "seek", "android.exoplayer.player.seek", e.javaClass.simpleName)
+                errorMessage = "não foi possível posicionar a reprodução"
+                dialog.dismiss()
+                return
+            }
+        }
+        try {
+            player.prepare()
+        } catch (e: Exception) {
+            reportTelemetry("falha player android", "prepare", "android.exoplayer.player.prepare", e.javaClass.simpleName)
+            errorMessage = "não foi possível preparar a reprodução"
+            dialog.dismiss()
+            return
+        }
         player.playWhenReady = true
     }
 
