@@ -19,6 +19,10 @@ class ReleaseNotesGenerationTests(unittest.TestCase):
             fake_gh.write_text(
                 """#!/usr/bin/env bash
 set -euo pipefail
+if [[ "$*" != *"--jq .body // empty"* ]]; then
+  echo "filtro jq incorreto" >&2
+  exit 3
+fi
 case "$GH_TEST_SCENARIO" in
   valid) printf '%s\n' 'Notas automáticas válidas.' ;;
   null|empty) : ;;
