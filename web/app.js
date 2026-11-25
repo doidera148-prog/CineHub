@@ -33,8 +33,13 @@ async function call(cmd, args) {
   } catch (e) {
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
+    const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation: window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other', errorType: e?.name,
+      source: 'ipc', operation, errorType: e?.name,
+      component: isAndroid && operation === 'playback' ? 'android_exoplayer' : 'native_bridge',
+      phase: 'native_bridge_call',
+      codeRef: 'web.app.native_call',
     });
     throw new Error(describeError(e));
   } finally {
@@ -66,10 +71,10 @@ window.addEventListener('error', (e) => {
     }
     return;
   }
-  logEvent('ERROR', 'erro de script não tratado', { source: 'window_error', errorType: e.error?.name });
+  logEvent('ERROR', 'erro de script não tratado', { source: 'window_error', errorType: e.error?.name, component: 'web_runtime', phase: 'script_execution', codeRef: 'web.app.window_error' });
 });
 window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', 'promessa rejeitada não tratada', {
-  source: 'unhandled_rejection', errorType: e.reason?.name,
+  source: 'unhandled_rejection', errorType: e.reason?.name, component: 'web_runtime', phase: 'script_execution', codeRef: 'web.app.unhandled_rejection',
 }));
 
 // Armazenamento local protegido: em janelas privadas ou com dados bloqueados, o app segue sem salvar.
