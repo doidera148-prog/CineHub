@@ -168,8 +168,9 @@ test("stores allowlisted Android ExoPlayer component, phase and code reference i
     const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
     assert.match(issue, /Componente:\*\* android_exoplayer/);
     assert.match(issue, /Etapa:\*\* prepare/);
-    assert.match(issue, /Referência de código:\*\* android\\.exoplayer\\.player\\.prepare/);
+    assert.match(issue, /Referência de código:\*\* android\.exoplayer\.player\.prepare/);
     assert.match(issue, /Tipo de erro:\*\* PlaybackException/);
+    assert.match(issue, /ExoPlayerPlugin\.kt#openPlayer/);
   } finally { f.restore(); }
 });
 
