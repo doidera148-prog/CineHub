@@ -18,7 +18,7 @@ if ! gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
 fi
 
 if [ ! -s release-notes.md ]; then
-  printf 'Atualização do CineHub (versão %s).\\n' "$APP_VERSION" > release-notes.md
+  printf 'Atualização do CineHub (versão %s).\n' "$APP_VERSION" > release-notes.md
 fi
 
 echo "Notas de lançamento preparadas para a versão: ${APP_VERSION}"
