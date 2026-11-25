@@ -1,0 +1,515 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, webcrypto } from "node:crypto";
+import worker from "../src/index.js";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+const { privateKey } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+
+function fixture() {
+  const values = new Map();
+  const kv = {
+    async get(key) { return values.get(key) ?? null; },
+    async put(key, value) { values.set(key, value); },
+  };
+  const env = {
+    TELEMETRY_KV: kv,
+    GITHUB_APP_ID: "12345",
+    GITHUB_APP_PRIVATE_KEY: privateKey,
+    GITHUB_INSTALLATION_ID: "67890",
+    GITHUB_REPOSITORY: "doidera148-prog/CineHub",
+    ALLOWED_ORIGINS: "tauri://localhost,https://tauri.localhost",
+  };
+  const requests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), options });
+    if (String(url).includes("/access_tokens")) {
+      return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+    }
+    if (String(url).endsWith("/issues")) {
+      const body = JSON.parse(options.body || "{}").body || "";
+      return new Response(JSON.stringify({ number: 321, body }), { status: 201 });
+    }
+    if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
+      return new Response(JSON.stringify({ number: 321 }), { status: 200 });
+    }
+    throw new Error("unexpected upstream URL");
+  };
+  const send = (payload = {}) => worker.fetch(new Request("https://worker.test/v1/events", {
+    method: "POST",
+    headers: {
+      origin: "tauri://localhost",
+      "content-type": "application/json",
+      "CF-Connecting-IP": "203.0.113.42",
+    },
+    body: JSON.stringify({
+      event: "frontend.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.3.0",
+      platform: "android",
+      ...payload,
+    }),
+  }), env);
+  return { env, values, requests, send, restore: () => { globalThis.fetch = originalFetch; } };
+}
+
+test("preflight allows configured Tauri origins and rejects unknown origins", async () => {
+  const f = fixture();
+  try {
+    const allowed = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "OPTIONS", headers: { origin: "tauri://localhost" },
+    }), f.env);
+    assert.equal(allowed.status, 204);
+    assert.equal(allowed.headers.get("access-control-allow-origin"), "tauri://localhost");
+    const denied = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "OPTIONS", headers: { origin: "https://attacker.example" },
+    }), f.env);
+    assert.equal(denied.status, 403);
+    assert.equal(denied.headers.get("access-control-allow-origin"), null);
+  } finally { f.restore(); }
+});
+
+test("deduplicates an event while tracking first, last and occurrence count", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send();
+    assert.equal(first.status, 201);
+    assert.deepEqual(await first.json(), { ok: true, deduplicated: false, issue: 321, occurrences: 1 });
+    const second = await f.send();
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { ok: true, deduplicated: true, issue: 321, occurrences: 2 });
+    assert.equal(f.requests.filter(x => x.url.endsWith("/issues")).length, 1);
+    const updates = f.requests.filter(x => x.url.endsWith("/issues/321") && x.options.method === "PATCH");
+    assert.equal(updates.length, 1);
+    const updatedBody = JSON.parse(updates[0].options.body).body;
+    assert.match(updatedBody, /Total recebido:\*\* 2/);
+    const stored = [...f.values.entries()].find(([key]) => key.startsWith("dedupe:"));
+    const occurrence = JSON.parse(stored[1]);
+    assert.equal(occurrence.issue, 321);
+    assert.equal(occurrence.count, 2);
+    assert.ok(occurrence.firstSeen);
+    assert.ok(occurrence.lastSeen);
+    const rateKeys = [...f.values.keys()].filter(key => key.startsWith("rate:"));
+    assert.equal(rateKeys.length, 1);
+    assert.equal(rateKeys[0].includes("203.0.113.42"), false);
+  } finally { f.restore(); }
+});
+
+test("rate limits the eleventh request and returns Retry-After", async () => {
+  const f = fixture();
+  try {
+    for (let i = 0; i < 10; i++) {
+      const response = await f.send({ version: `0.3.${i}` });
+      assert.ok(response.status === 201 || response.status === 200);
+    }
+    const limited = await f.send({ version: "0.3.11" });
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get("retry-after")) >= 1);
+    assert.deepEqual(await limited.json(), { error: "rate_limited" });
+  } finally { f.restore(); }
+});
+
+test("rejects oversized and invalid event payloads before upstream calls", async () => {
+  const f = fixture();
+  try {
+    const oversized = await f.send({ message: "x".repeat(9000) });
+    assert.equal(oversized.status, 413);
+    const invalid = await f.send({ event: "arbitrary.event" });
+    assert.equal(invalid.status, 400);
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+
+test("health endpoint is public and reports the telemetry service", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/health"), f.env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, service: "cinehub-telemetry" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("returns 404 for unsupported methods and paths", async () => {
+  const f = fixture();
+  try {
+    const wrongPath = await worker.fetch(new Request("https://worker.test/other", { method: "POST" }), f.env);
+    assert.equal(wrongPath.status, 404);
+    const wrongMethod = await worker.fetch(new Request("https://worker.test/v1/events", { method: "GET" }), f.env);
+    assert.equal(wrongMethod.status, 404);
+  } finally { f.restore(); }
+});
+
+test("rejects requests from disallowed origins before contacting GitHub", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { origin: "https://untrusted.example", "content-type": "application/json" },
+      body: JSON.stringify({ event: "frontend.error" }),
+    }), f.env);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "origin_not_allowed" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("fails closed when required Worker configuration is missing", async () => {
+  const f = fixture();
+  try {
+    const env = { ...f.env, GITHUB_APP_PRIVATE_KEY: "" };
+    const direct = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { origin: "tauri://localhost", "content-type": "application/json" },
+      body: JSON.stringify({
+        event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+        version: "0.3.0", platform: "android",
+      }),
+    }), env);
+    assert.equal(direct.status, 503);
+    assert.deepEqual(await direct.json(), { error: "service_not_configured" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("rejects malformed JSON and non-object payloads", async () => {
+  const f = fixture();
+  try {
+    for (const body of ["{", "null", "[]", '"text"']) {
+      const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+        method: "POST",
+        headers: { origin: "tauri://localhost", "content-type": "application/json", "CF-Connecting-IP": "203.0.113.42" },
+        body,
+      }), f.env);
+      assert.equal(response.status, 400, body);
+    }
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("rejects unsupported platform, missing fields and oversized declared bodies", async () => {
+  const f = fixture();
+  try {
+    const base = {
+      event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.3.0", platform: "android",
+    };
+    const invalidPlatform = await f.send({ ...base, platform: "smart-fridge" });
+    assert.equal(invalidPlatform.status, 400);
+    const missingMessage = await f.send({ ...base, message: "" });
+    assert.equal(missingMessage.status, 400);
+    const oversized = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: {
+        origin: "tauri://localhost", "content-type": "application/json",
+        "content-length": "9000", "CF-Connecting-IP": "203.0.113.42",
+      },
+      body: "{}",
+    }), f.env);
+    assert.equal(oversized.status, 413);
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
+
+test("sanitizes URLs, magnets, IP addresses, hashes and credential-like values before creating an Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      message: "URL https://private.example/path magnet:?xt=secret 203.0.113.42 abcdef0123456789abcdef0123456789 token=topsecret",
+    });
+    assert.equal(response.status, 201);
+    const issueRequest = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issueRequest.options.body).body;
+    assert.match(body, /\[url\]/);
+    assert.match(body, /\[magnet\]/);
+    assert.match(body, /\[ip\]/);
+    assert.match(body, /\[hash\]/);
+    assert.match(body, /token=\[redacted\]/);
+    for (const secret of ["private.example", "topsecret", "203.0.113.42", "abcdef0123456789"]) {
+      assert.equal(body.includes(secret), false, secret);
+    }
+  } finally { f.restore(); }
+});
+
+test("converts legacy numeric deduplication values without creating a duplicate Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send();
+    const dedupe = [...f.values.entries()].find(([key]) => key.startsWith("dedupe:"));
+    assert.ok(dedupe);
+    await f.env.TELEMETRY_KV.put(dedupe[0], "321");
+    f.requests.length = 0;
+    const repeated = await f.send();
+    assert.equal(repeated.status, 200);
+    assert.deepEqual(await repeated.json(), { ok: true, deduplicated: true, issue: 321, occurrences: 2 });
+    assert.equal(f.requests.some(x => x.url.endsWith("/issues")), false);
+    const stored = JSON.parse(await f.env.TELEMETRY_KV.get(dedupe[0]));
+    assert.equal(stored.issue, 321);
+    assert.equal(stored.count, 2);
+  } finally { f.restore(); }
+});
+
+test("maps GitHub token and issue API failures to a sanitized 502 response", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ message: "sensitive upstream detail" }), { status: 401 });
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+  } finally { f.restore(); }
+});
+
+test("accepts requests without an Origin header for native clients", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.42" },
+      body: JSON.stringify({
+        event: "frontend.error", message: "Erro técnico capturado pelo aplicativo.",
+        version: "0.3.0", platform: "android",
+      }),
+    }), f.env);
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  } finally { f.restore(); }
+});
+
+
+test("preflight advertises only the required method and content-type header", async () => {
+  const f = fixture();
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "OPTIONS", headers: { origin: "https://tauri.localhost" },
+    }), f.env);
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+    assert.equal(response.headers.get("access-control-allow-headers"), "content-type");
+    assert.equal(response.headers.get("access-control-max-age"), "86400");
+    assert.equal(response.headers.get("vary"), "Origin");
+  } finally { f.restore(); }
+});
+
+test("returns a sanitized gateway error when GitHub cannot create the Issue", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ message: "private repository detail" }), { status: 500 });
+    };
+    const response = await f.send();
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "upstream_failed" });
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("does not advance deduplication state when updating an existing Issue fails", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send();
+    assert.equal(first.status, 201);
+    const key = [...f.values.keys()].find(value => value.startsWith("dedupe:"));
+    const before = await f.env.TELEMETRY_KV.get(key);
+    globalThis.fetch = async (url, options = {}) => {
+      if (String(url).includes("/access_tokens")) {
+        return new Response(JSON.stringify({ token: "test-installation-token" }), { status: 201 });
+      }
+      if (String(url).endsWith("/issues/321") && options.method === "PATCH") {
+        return new Response(JSON.stringify({ message: "private issue details" }), { status: 500 });
+      }
+      throw new Error("unexpected upstream URL");
+    };
+    const repeated = await f.send();
+    assert.equal(repeated.status, 502);
+    assert.deepEqual(await repeated.json(), { error: "upstream_failed" });
+    assert.equal(await f.env.TELEMETRY_KV.get(key), before);
+  } finally { f.restore(); }
+});
+
+
+test("rate limits are isolated by client network fingerprint", async () => {
+  const f = fixture();
+  try {
+    const sendFrom = (ip, version) => worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: {
+        origin: "tauri://localhost",
+        "content-type": "application/json",
+        "CF-Connecting-IP": ip,
+      },
+      body: JSON.stringify({
+        event: "frontend.error",
+        message: "Erro técnico capturado pelo aplicativo.",
+        version,
+        platform: "android",
+      }),
+    }), f.env);
+    for (let i = 0; i < 10; i++) {
+      const response = await sendFrom("203.0.113.10", "0.3." + i);
+      assert.ok(response.status === 201 || response.status === 200);
+    }
+    assert.equal((await sendFrom("203.0.113.10", "0.4.0")).status, 429);
+    const otherClient = await sendFrom("203.0.113.11", "0.4.0");
+    assert.equal(otherClient.status, 201);
+  } finally { f.restore(); }
+});
+
+test("stores rate-limit and deduplication entries with bounded expirations", async () => {
+  const f = fixture();
+  try {
+    const writes = [];
+    const originalPut = f.env.TELEMETRY_KV.put;
+    f.env.TELEMETRY_KV.put = async (key, value, options) => {
+      writes.push({ key, value, options });
+      return originalPut(key, value, options);
+    };
+    const response = await f.send();
+    assert.equal(response.status, 201);
+    const rate = writes.find(x => x.key.startsWith("rate:"));
+    const dedupe = writes.find(x => x.key.startsWith("dedupe:"));
+    assert.equal(rate.options.expirationTtl, 120);
+    assert.equal(dedupe.options.expirationTtl, 60 * 60 * 24 * 30);
+    assert.equal(rate.key.includes("203.0.113.42"), false);
+    assert.equal(rate.value.includes("203.0.113.42"), false);
+  } finally { f.restore(); }
+});
+
+test("creates separate fingerprints for distinct diagnostic categories and versions", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ event: "frontend.error", version: "0.3.1" });
+    const second = await f.send({ event: "playback.error", version: "0.3.1" });
+    const third = await f.send({ event: "frontend.error", version: "0.3.2" });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 201);
+    assert.equal(third.status, 201);
+    assert.equal(f.requests.filter(x => x.url.endsWith("/issues")).length, 3);
+    assert.equal([...f.values.keys()].filter(key => key.startsWith("dedupe:")).length, 3);
+  } finally { f.restore(); }
+});
+
+test("keeps invalid client payloads out of GitHub and does not persist deduplication entries", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      { event: "frontend.error", message: "", version: "0.3.0", platform: "android" },
+      { event: "frontend.error", message: "ok", version: "", platform: "android" },
+      { event: "not.allowed", message: "ok", version: "0.3.0", platform: "android" },
+      { event: "frontend.error", message: "ok", version: "0.3.0", platform: "not-allowed" },
+    ];
+    for (const payload of cases) {
+      const response = await f.send(payload);
+      assert.equal(response.status, 400);
+    }
+    assert.equal(f.requests.length, 0);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("does not leak upstream error details in the response body", async () => {
+  const f = fixture();
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      message: "secret repository https://private.example token=super-secret",
+    }), { status: 403 });
+    const response = await f.send();
+    const body = await response.text();
+    assert.equal(response.status, 502);
+    assert.equal(body.includes("private.example"), false);
+    assert.equal(body.includes("super-secret"), false);
+    assert.equal(body.includes("secret repository"), false);
+  } finally { f.restore(); }
+});
+
+
+test("stores structured diagnostic taxonomy in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error",
+      subsystem: "playback",
+      failure: "playback_stall",
+      severity: "warning",
+      message: "Anomalia técnica capturada pelo aplicativo.",
+    });
+    assert.equal(response.status, 201);
+    const issue = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issue.options.body).body;
+    assert.match(body, /\*\*Subsistema:\*\* playback/);
+    assert.match(body, /\*\*Tipo de falha:\*\* playback_stall/);
+    assert.match(body, /\*\*Severidade:\*\* warning/);
+  } finally { f.restore(); }
+});
+
+test("rejects unknown diagnostic taxonomy instead of accepting arbitrary client strings", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [
+      { subsystem: "private-user-data" },
+      { failure: "https://private.example/path" },
+      { severity: "critical-secret" },
+    ]) {
+      const response = await f.send(payload);
+      assert.equal(response.status, 400);
+    }
+    assert.equal(f.requests.length, 0);
+    assert.equal([...f.values.keys()].some(key => key.startsWith("dedupe:")), false);
+  } finally { f.restore(); }
+});
+
+test("keeps backward compatibility with older clients that omit diagnostic taxonomy", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "frontend.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.2.9",
+      platform: "android",
+    });
+    assert.equal(response.status, 201);
+    const issue = f.requests.find(x => x.url.endsWith("/issues"));
+    const body = JSON.parse(issue.options.body).body;
+    assert.match(body, /\*\*Subsistema:\*\* ui/);
+    assert.match(body, /\*\*Tipo de falha:\*\* uncategorized/);
+  } finally { f.restore(); }
+});
+
+
+test("accepts and stores allowlisted native command and decoder failure categories", async () => {
+  const f = fixture();
+  try {
+    for (const failure of [
+      "ipc_catalog",
+      "ipc_playback",
+      "ipc_torrent",
+      "decoder_hardware_failure",
+      "decoder_software_failure",
+      "decoder_unknown_failure",
+    ]) {
+      const response = await f.send({
+        event: failure.startsWith("decoder_") ? "playback.error" : "frontend.error",
+        subsystem: failure.startsWith("decoder_") ? "playback" : "native_bridge",
+        failure,
+        severity: "error",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, failure);
+    }
+    const issueBodies = f.requests
+      .filter(x => x.url.endsWith("/issues"))
+      .map(x => JSON.parse(x.options.body).body);
+    for (const failure of ["ipc_catalog", "ipc_playback", "ipc_torrent", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure"]) {
+      assert.ok(issueBodies.some(body => body.includes(`**Tipo de falha:** ${failure}`)), failure);
+    }
+  } finally { f.restore(); }
+});

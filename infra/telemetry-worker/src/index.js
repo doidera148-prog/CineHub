@@ -11,9 +11,12 @@ const ALLOWED_EVENTS = new Set([
   "performance.slow_operation",
 ]);
 const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", "macos", "unknown"]);
+const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "resources", "ui"]);
+const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "playback_stall", "resource_load_failure", "decoder_failure", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure", "ipc_catalog", "ipc_addons", "ipc_playback", "ipc_torrent", "ipc_updater", "ipc_storage", "ipc_diagnostics", "ipc_search", "ipc_other", "uncategorized"]);
+const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
 
-function json(data, status = 200, origin = "") {
-  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin" };
+function json(data, status = 200, origin = "", extraHeaders = {}) {
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
   if (origin) headers["access-control-allow-origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -73,6 +76,26 @@ async function githubInstallationToken(env) {
   return (await response.json()).token;
 }
 
+async function updateIssueOccurrences(env, token, occurrence) {
+  const summary = [
+    "### Ocorrências",
+    "",
+    "- **Primeira ocorrência:** " + occurrence.firstSeen,
+    "- **Última ocorrência:** " + occurrence.lastSeen,
+    "- **Total recebido:** " + occurrence.count,
+  ].join("\n");
+  const previous = String(occurrence.body || "");
+  const body = previous.includes("### Ocorrências")
+    ? previous.slice(0, previous.indexOf("### Ocorrências")).trimEnd() + "\n\n" + summary
+    : (previous + "\n\n" + summary).trim();
+  const response = await fetch("https://api.github.com/repos/" + env.GITHUB_REPOSITORY + "/issues/" + occurrence.issue, {
+    method: "PATCH",
+    headers: { authorization: "Bearer " + token, accept: "application/vnd.github+json", "content-type": "application/json", "x-github-api-version": "2022-11-28", "user-agent": "CineHub-Telemetry" },
+    body: JSON.stringify({ body }),
+  });
+  if (!response.ok) throw new Error("GitHub issue update: HTTP " + response.status);
+  return body;
+}
 async function createIssue(env, token, event, fingerprint) {
   const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
   const body = [
@@ -86,6 +109,9 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Evento:** ${event.event}`,
     `- **Versão:** ${event.version}`,
     `- **Plataforma:** ${event.platform}`,
+    `- **Subsistema:** ${event.subsystem}`,
+    `- **Tipo de falha:** ${event.failure}`,
+    `- **Severidade:** ${event.severity}`,
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
@@ -110,7 +136,7 @@ export default {
     const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
     const originAllowed = !origin || allowedOrigins.includes(origin);
     const responseOrigin = origin && originAllowed ? origin : "";
-    const reply = (data, status = 200) => json(data, status, responseOrigin);
+    const reply = (data, status = 200, extraHeaders = {}) => json(data, status, responseOrigin, extraHeaders);
     if (request.method === "GET" && url.pathname === "/health") return reply({ ok: true, service: "cinehub-telemetry" });
     if (request.method === "OPTIONS" && url.pathname === "/v1/events") {
       if (!originAllowed) return new Response(null, { status: 403, headers: { "vary": "Origin" } });
@@ -129,11 +155,18 @@ export default {
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    // O endereço de rede é usado somente em memória para derivar uma chave pseudônima.
+    // O KV recebe apenas o hash, com expiração curta; o IP não é enviado ao GitHub.
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const minute = Math.floor(Date.now() / 60000);
-    const rateKey = `rate:${ip}:${minute}`;
+    const rateDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${minute}|${ip}`));
+    const rateFingerprint = Array.from(new Uint8Array(rateDigest)).slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join("");
+    const rateKey = `rate:${rateFingerprint}:${minute}`;
     const count = Number(await env.TELEMETRY_KV.get(rateKey) || 0);
-    if (count >= 10) return reply({ error: "rate_limited" }, 429);
+    if (count >= 10) {
+      const retryAfter = Math.max(1, 60 - Math.floor((Date.now() % 60000) / 1000));
+      return reply({ error: "rate_limited" }, 429, { "retry-after": String(retryAfter) });
+    }
     await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
 
     let raw;
@@ -143,28 +176,69 @@ export default {
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_json" }, 400); }
     if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.message !== "string" || typeof input.version !== "string") return reply({ error: "invalid_payload" }, 400);
     if (!ALLOWED_EVENTS.has(input.event) || !ALLOWED_PLATFORMS.has(input.platform)) return reply({ error: "invalid_event" }, 400);
+    // Campos diagnósticos são enums fechados. Compatibilidade: clientes antigos recebem defaults.
+    const subsystem = input.subsystem ?? "ui";
+    const failure = input.failure ?? "uncategorized";
+    const severity = input.severity ?? (input.event === "ui.anomaly" ? "warning" : "error");
+    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)) {
+      return reply({ error: "invalid_diagnostic_metadata" }, 400);
+    }
     const event = {
       event: input.event,
       message: cleanText(input.message),
       version: cleanText(input.version, 32),
       platform: input.platform,
+      subsystem,
+      failure,
+      severity,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;
     const existing = await env.TELEMETRY_KV.get(dedupeKey);
-    if (existing) return reply({ ok: true, deduplicated: true, issue: existing });
+    if (existing) {
+      let occurrence;
+      try {
+        occurrence = JSON.parse(existing);
+        if (!occurrence || typeof occurrence !== "object") throw new Error("legacy");
+      } catch {
+        // Compatibilidade com fingerprints gravados pela versão anterior (somente número da Issue).
+        occurrence = { issue: Number(existing), firstSeen: new Date().toISOString(), lastSeen: null, count: 1 };
+      }
+      occurrence.count = Math.min(1000000, Math.max(1, Number(occurrence.count) || 1) + 1);
+      occurrence.lastSeen = new Date().toISOString();
+      if (occurrence.body && occurrence.issue) {
+        let upstreamStage = "installation_token";
+        try {
+          const token = await githubInstallationToken(env);
+          upstreamStage = "update_issue";
+          occurrence.body = await updateIssueOccurrences(env, token, occurrence);
+        } catch (error) {
+          console.error("telemetry_upstream_failed", { stage: upstreamStage, reason: String(error?.message || "unknown").slice(0, 120) });
+          return reply({ error: "upstream_failed" }, 502);
+        }
+      }
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify(occurrence), { expirationTtl: 60 * 60 * 24 * 30 });
+      return reply({ ok: true, deduplicated: true, issue: occurrence.issue, occurrences: occurrence.count });
+    }
 
     let upstreamStage = "installation_token";
     try {
       const token = await githubInstallationToken(env);
       upstreamStage = "create_issue";
       const issue = await createIssue(env, token, event, fingerprint);
-      await env.TELEMETRY_KV.put(dedupeKey, String(issue.number), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: false, issue: issue.number }, 201);
+      const now = new Date().toISOString();
+      await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
+        issue: issue.number,
+        body: issue.body || "",
+        firstSeen: now,
+        lastSeen: now,
+        count: 1,
+      }), { expirationTtl: 60 * 60 * 24 * 30 });
+      return reply({ ok: true, deduplicated: false, issue: issue.number, occurrences: 1 }, 201);
     } catch (error) {
       // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
       console.error("telemetry_upstream_failed", {
