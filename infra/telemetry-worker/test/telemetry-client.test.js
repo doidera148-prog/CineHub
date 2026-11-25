@@ -46,6 +46,9 @@ test("sends only a fixed, non-sensitive diagnostic after consent", async () => {
     subsystem: "ui",
     failure: "uncategorized",
     severity: "error",
+    diagnostic_source: "application_log",
+    error_type: "unknown",
+    operation: "unknown",
     message: "Erro técnico capturado pelo aplicativo.",
     version: "unknown",
     platform: "windows",
@@ -450,4 +453,26 @@ test("maps actual Tauri commands to fixed diagnostic groups without exposing com
     assert.equal(result.startsWith("falha IPC "), true);
     assert.equal(result.includes("private_argument"), false);
   }
+});
+
+test("sends allowlisted diagnostic context and duration without stack or raw message", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "private https://private.example", { source: "ipc", operation: "playback", errorType: "TypeError", durationMs: 8123, stack: "/home/user/private" });
+  const body = c.requests[0][1].body;
+  const payload = JSON.parse(body);
+  assert.equal(payload.diagnostic_source, "ipc");
+  assert.equal(payload.error_type, "TypeError");
+  assert.equal(payload.operation, "playback");
+  assert.equal(payload.duration_ms, 8123);
+  assert.equal(body.includes("private.example"), false);
+  assert.equal(body.includes("/home/user"), false);
+});
+test("normalizes unknown diagnostic values and caps durations", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "slow", { source: "private", operation: "private-command", errorType: "PrivateError", durationMs: 9000000 });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.diagnostic_source, "application_log");
+  assert.equal(payload.error_type, "unknown");
+  assert.equal(payload.operation, "unknown");
+  assert.equal(payload.duration_ms, 600000);
 });

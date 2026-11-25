@@ -14,6 +14,9 @@ const ALLOWED_PLATFORMS = new Set(["android", "android-tv", "windows", "linux", 
 const ALLOWED_SUBSYSTEMS = new Set(["runtime", "playback", "torrent", "catalog", "updater", "storage", "native_bridge", "performance", "resources", "ui"]);
 const ALLOWED_FAILURES = new Set(["unhandled_promise", "start_failed", "playback_pipeline", "torrent_session", "catalog_source", "update_flow", "storage_operation", "ipc_operation", "operation_timeout", "script_error", "playback_stall", "resource_load_failure", "decoder_failure", "decoder_hardware_failure", "decoder_software_failure", "decoder_unknown_failure", "ipc_catalog", "ipc_addons", "ipc_playback", "ipc_torrent", "ipc_updater", "ipc_storage", "ipc_diagnostics", "ipc_search", "ipc_other", "uncategorized"]);
 const ALLOWED_SEVERITIES = new Set(["error", "warning"]);
+const ALLOWED_DIAGNOSTIC_SOURCES = new Set(["application_log","window_error","unhandled_rejection","ipc","slow_operation","resource_load"]);
+const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","URIError","EvalError","unknown"]);
+const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","unknown"]);
 
 function json(data, status = 200, origin = "", extraHeaders = {}) {
   const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "vary": "Origin", ...extraHeaders };
@@ -140,6 +143,10 @@ async function createIssue(env, token, event, fingerprint) {
     `- **Subsistema:** ${event.subsystem}`,
     `- **Tipo de falha:** ${event.failure}`,
     `- **Severidade:** ${event.severity}`,
+    `- **Origem diagnóstica:** ${event.diagnosticSource}`,
+    `- **Tipo de erro:** ${event.errorType}`,
+    `- **Operação:** ${event.operation}`,
+    ...(event.durationMs === null ? [] : [`- **Duração:** ${event.durationMs} ms`]),
     `- **Deduplicação:** envios idênticos serão suprimidos por 30 dias`,
     "",
     "### Mensagem",
@@ -208,21 +215,24 @@ export default {
     const subsystem = input.subsystem ?? "ui";
     const failure = input.failure ?? "uncategorized";
     const severity = input.severity ?? (input.event === "ui.anomaly" ? "warning" : "error");
-    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)) {
+    const diagnosticSource = input.diagnostic_source ?? "application_log";
+    const errorType = input.error_type ?? "unknown";
+    const operation = input.operation ?? "unknown";
+    const durationMs = input.duration_ms ?? null;
+    if (!ALLOWED_SUBSYSTEMS.has(subsystem) || !ALLOWED_FAILURES.has(failure) || !ALLOWED_SEVERITIES.has(severity)
+      || !ALLOWED_DIAGNOSTIC_SOURCES.has(diagnosticSource) || !ALLOWED_ERROR_TYPES.has(errorType)
+      || !ALLOWED_OPERATIONS.has(operation)
+      || (durationMs !== null && (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > 600000))) {
       return reply({ error: "invalid_diagnostic_metadata" }, 400);
     }
     const event = {
-      event: input.event,
-      message: cleanText(input.message),
-      version: cleanText(input.version, 32),
-      platform: input.platform,
-      subsystem,
-      failure,
-      severity,
+      event: input.event, message: cleanText(input.message), version: cleanText(input.version, 32),
+      platform: input.platform, subsystem, failure, severity,
+      diagnosticSource, errorType, operation, durationMs,
     };
     if (!event.message || !event.version) return reply({ error: "missing_fields" }, 400);
 
-    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity].join("|"));
+    const material = new TextEncoder().encode([event.event, event.message, event.version, event.platform, event.subsystem, event.failure, event.severity, event.diagnosticSource, event.errorType, event.operation, event.durationMs ?? ""].join("|"));
     const digest = await crypto.subtle.digest("SHA-256", material);
     const fingerprint = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
     const dedupeKey = `dedupe:${fingerprint}`;

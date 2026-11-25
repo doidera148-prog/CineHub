@@ -5,6 +5,9 @@
   const ENDPOINT = 'https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events';
   const CONSENT_KEY = 'cinehubTelemetryConsent';
   const MAX_PER_MINUTE = 5;
+  const DIAGNOSTIC_SOURCES = new Set(['application_log','window_error','unhandled_rejection','ipc','slow_operation','resource_load']);
+  const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','unknown']);
+  const OPERATIONS = new Set(['catalog','addons','playback','torrent','updater','storage','diagnostics','search','other','script','stylesheet','image','video','audio','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
@@ -109,20 +112,36 @@
     return { event: severity === 'error' ? 'frontend.error' : 'ui.anomaly', subsystem: 'ui', failure: 'uncategorized', severity };
   }
 
-  function nativeCommandFailureMessage(command) {
+  function nativeCommandCategory(command) {
     const name = String(command ?? "");
-    if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "falha IPC catalog";
-    if (/addon/.test(name)) return "falha IPC addons";
-    if (/player|media_proxy/.test(name)) return "falha IPC playback";
-    if (/torrent/.test(name)) return "falha IPC torrent";
-    if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "falha IPC updater";
-    if (/diagnostics/.test(name)) return "falha IPC diagnostics";
-    if (/export/.test(name)) return "falha IPC storage";
-    if (/search|home/.test(name)) return "falha IPC search";
-    return "falha IPC other";
+    if (/catalog|meta|streams|subtitle|skip_segments/.test(name)) return "catalog";
+    if (/addon/.test(name)) return "addons";
+    if (/player|media_proxy/.test(name)) return "playback";
+    if (/torrent/.test(name)) return "torrent";
+    if (/updater|checkUpdate|downloadAndInstall|requestInstallPermission/.test(name)) return "updater";
+    if (/diagnostics/.test(name)) return "diagnostics";
+    if (/export/.test(name)) return "storage";
+    if (/search|home/.test(name)) return "search";
+    return "other";
+  }
+  function nativeCommandFailureMessage(command) { return "falha IPC " + nativeCommandCategory(command); }
+  function safeErrorType(value) {
+    const name = typeof value === "string" ? value : value?.name;
+    return ERROR_TYPES.has(name) ? name : "unknown";
+  }
+  function safeDiagnosticDetails(details = {}) {
+    const source = DIAGNOSTIC_SOURCES.has(details.source) ? details.source : "application_log";
+    const operation = OPERATIONS.has(details.operation) ? details.operation : "unknown";
+    const duration = Number(details.durationMs);
+    return {
+      diagnostic_source: source,
+      error_type: safeErrorType(details.errorType),
+      operation,
+      ...(Number.isFinite(duration) && duration >= 0 ? { duration_ms: Math.min(600000, Math.round(duration)) } : {}),
+    };
   }
 
-  async function send(level, message) {
+  async function send(level, message, details = {}) {
     if (!isEnabled() || !navigator.onLine || !['ERROR', 'WARN'].includes(String(level).toUpperCase())) return;
     const now = Date.now();
     sentAt = sentAt.filter((time) => now - time < 60_000);
@@ -132,6 +151,7 @@
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
       ...classify(level, message),
+      ...safeDiagnosticDetails(details),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
         : 'Anomalia técnica capturada pelo aplicativo.',
@@ -174,5 +194,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, nativeCommandFailureMessage });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, nativeCommandFailureMessage, nativeCommandCategory });
 })();

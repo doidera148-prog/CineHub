@@ -5,7 +5,7 @@ Endpoint intermediário entre os clientes CineHub e o GitHub. A chave privada da
 ## Privacidade e segurança
 
 - O envio remoto depende de consentimento explícito, salvo localmente e revogável em Configurações → Dados e privacidade. Se a escolha não puder ser salva, o envio permanece desativado.
-- O cliente envia categorias técnicas fixas, subsistema, tipo de falha, severidade, versão e plataforma. Subsistema/tipo/severidade são enums fechados; nunca envia mensagem bruta, título assistido, histórico, addon, URL, magnet, arquivo, stack trace ou argumento de comando.
+- O cliente envia categorias técnicas fixas, subsistema, tipo de falha, severidade, origem diagnóstica, tipo de erro, grupo de operação, duração limitada quando aplicável, versão e plataforma. Subsistema/tipo/severidade são enums fechados; nunca envia mensagem bruta, título assistido, histórico, addon, URL, magnet, arquivo, stack trace, caminho local ou argumento de comando.
 - Para limitar abusos, o Worker recebe o IP de conexão do Cloudflare, calcula um hash SHA-256 combinado com o minuto atual e usa somente esse hash como chave de rate limit no KV. A chave expira em até 120 segundos; o IP não é armazenado no KV nem incluído na Issue do GitHub. A infraestrutura Cloudflare pode processar metadados de conexão conforme seus próprios controles e políticas.
 - Aceita somente eventos, plataformas e metadados diagnósticos permitidos; não aceita logs brutos nem anexos. Clientes antigos sem os campos novos recebem valores genéricos por compatibilidade.
 - Sanitiza URLs, magnets, IPs, hashes e valores de credenciais.
@@ -34,7 +34,7 @@ Não coloque os valores dos secrets em commits, Issues ou mensagens. O cliente C
 
 ## Diagnóstico operacional
 
-Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão. Falhas IPC são separadas por grupo de comando (catálogo, addons, player, torrent, atualizador, armazenamento, diagnósticos, pesquisa ou outros). Falhas de decoder Android identificam hardware/software quando o sistema fornece essa informação; versões anteriores à API 29 e metadados ambíguos são classificados como desconhecidos, sem inferência pelo nome do codec.
+Consulte os logs do Worker no Cloudflare Dashboard. O evento `telemetry_upstream_failed` informa somente a etapa e o status HTTP. A Issue de telemetria exibe evento, subsistema, tipo de falha, severidade, origem diagnóstica, tipo de erro, grupo de operação, duração quando aplicável, versão, plataforma, primeira ocorrência, última ocorrência e contagem de repetições para ajudar a separar falhas de player, torrent, catálogo, atualizador, armazenamento, ponte nativa, recursos da interface e lentidão. Falhas IPC são separadas por grupo de comando (catálogo, addons, player, torrent, atualizador, armazenamento, diagnósticos, pesquisa ou outros). Falhas de decoder Android identificam hardware/software quando o sistema fornece essa informação; versões anteriores à API 29 e metadados ambíguos são classificados como desconhecidos, sem inferência pelo nome do codec.
 
 ## API
 

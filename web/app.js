@@ -33,17 +33,19 @@ async function call(cmd, args) {
   } catch (e) {
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
-    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other');
+    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
+      source: 'ipc', operation: window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other', errorType: e?.name,
+    });
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
-    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta');
+    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta', { source: 'slow_operation', operation: window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other', durationMs: elapsed });
   }
 }
 
 // Registro local de diagnóstico: fica no aparelho e só sai se o usuário exportar.
 // Passe só a descrição do erro, nunca títulos ou dados pessoais (o backend também redige endereços).
-function logEvent(level, message) {
+function logEvent(level, message, diagnosticDetails = {}) {
   try {
     invoke('log_event', { level, message: String(message ?? '').slice(0, 500) }).catch(() => {});
   } catch {
@@ -51,19 +53,24 @@ function logEvent(level, message) {
   }
   // O envio remoto só ocorre após consentimento explícito nas configurações.
   // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
-  window.CineHubTelemetry?.send(level, message);
+  window.CineHubTelemetry?.send(level, message, diagnosticDetails);
 }
 window.addEventListener('error', (e) => {
   if (e.target && e.target !== window) {
     const tag = String(e.target.tagName || '').toLowerCase();
     if (['script', 'link', 'img', 'video', 'audio'].includes(tag)) {
-      logEvent('WARN', 'falha ao carregar recurso da interface');
+      logEvent('WARN', 'falha ao carregar recurso da interface', {
+        source: 'resource_load',
+        operation: ({ script: 'script', link: 'stylesheet', img: 'image', video: 'video', audio: 'audio' })[tag] || 'unknown',
+      });
     }
     return;
   }
-  logEvent('ERROR', 'erro de script não tratado');
+  logEvent('ERROR', 'erro de script não tratado', { source: 'window_error', errorType: e.error?.name });
 });
-window.addEventListener('unhandledrejection', () => logEvent('ERROR', 'promessa rejeitada não tratada'));
+window.addEventListener('unhandledrejection', (e) => logEvent('ERROR', 'promessa rejeitada não tratada', {
+  source: 'unhandled_rejection', errorType: e.reason?.name,
+}));
 
 // Armazenamento local protegido: em janelas privadas ou com dados bloqueados, o app segue sem salvar.
 const store = {

@@ -617,3 +617,36 @@ test("accepts and stores allowlisted native command and decoder failure categori
     }
   } finally { f.restore(); }
 });
+
+test("stores validated diagnostic context and duration in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ event: "playback.error", subsystem: "playback", failure: "decoder_hardware_failure", severity: "error", diagnostic_source: "ipc", error_type: "TypeError", operation: "playback", duration_ms: 8123 });
+    assert.equal(response.status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* ipc/);
+    assert.match(body, /\*\*Tipo de erro:\*\* TypeError/);
+    assert.match(body, /\*\*Operação:\*\* playback/);
+    assert.match(body, /\*\*Duração:\*\* 8123 ms/);
+  } finally { f.restore(); }
+});
+test("rejects invalid diagnostic context and duration", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [{ diagnostic_source: "https://private.example" }, { error_type: "PrivateError" }, { operation: "private-command" }, { duration_ms: -1 }, { duration_ms: 600001 }, { duration_ms: 1.5 }]) {
+      assert.equal((await f.send(payload)).status, 400);
+    }
+    assert.equal(f.createdIssues.length, 0);
+  } finally { f.restore(); }
+});
+test("defaults diagnostic context for older clients", async () => {
+  const f = fixture();
+  try {
+    assert.equal((await f.send()).status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* application_log/);
+    assert.match(body, /\*\*Tipo de erro:\*\* unknown/);
+    assert.match(body, /\*\*Operação:\*\* unknown/);
+    assert.doesNotMatch(body, /\*\*Duração:/);
+  } finally { f.restore(); }
+});
