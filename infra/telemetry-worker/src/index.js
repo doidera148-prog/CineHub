@@ -96,6 +96,34 @@ async function updateIssueOccurrences(env, token, occurrence) {
   if (!response.ok) throw new Error("GitHub issue update: HTTP " + response.status);
   return body;
 }
+async function findIssueByFingerprint(env, token, fingerprint) {
+  const marker = `<!-- cinehub-fingerprint:${fingerprint} -->`;
+  const query = `repo:${env.GITHUB_REPOSITORY} is:issue in:body "${marker}"`;
+  const url = "https://api.github.com/search/issues?q=" + encodeURIComponent(query) + "&per_page=1";
+  // A busca de Issues pode levar alguns instantes para indexar uma Issue recém-criada.
+  // Repetir somente resultados vazios reduz duplicatas após falha parcial sem mascarar
+  // erros upstream. Isso é best-effort e não serializa requisições concorrentes.
+  for (const delayMs of [0, 250, 750]) {
+    if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+    const response = await fetch(url, {
+      headers: {
+        authorization: "Bearer " + token,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "CineHub-Telemetry",
+      },
+    });
+    if (!response.ok) throw new Error("GitHub issue recovery search: HTTP " + response.status);
+    const result = await response.json();
+    if (!result || !Array.isArray(result.items)) {
+      throw new Error("GitHub issue recovery search: invalid response");
+    }
+    const issue = result.items.find(item => String(item.body || "").includes(marker));
+    if (issue) return issue;
+  }
+  return null;
+}
+
 async function createIssue(env, token, event, fingerprint) {
   const title = `[Telemetria] ${event.event}: ${event.message.slice(0, 90)}`;
   const body = [
@@ -228,8 +256,15 @@ export default {
     let upstreamStage = "installation_token";
     try {
       const token = await githubInstallationToken(env);
-      upstreamStage = "create_issue";
-      const issue = await createIssue(env, token, event, fingerprint);
+      upstreamStage = "recover_issue";
+      // Se a Issue foi criada mas a gravação KV falhou, recupere-a pelo marcador
+      // imutável antes de tentar criar outra. Se a busca falhar, não crie às cegas.
+      const recovered = await findIssueByFingerprint(env, token, fingerprint);
+      let issue = recovered;
+      if (!issue) {
+        upstreamStage = "create_issue";
+        issue = await createIssue(env, token, event, fingerprint);
+      }
       const now = new Date().toISOString();
       await env.TELEMETRY_KV.put(dedupeKey, JSON.stringify({
         issue: issue.number,
@@ -238,7 +273,12 @@ export default {
         lastSeen: now,
         count: 1,
       }), { expirationTtl: 60 * 60 * 24 * 30 });
-      return reply({ ok: true, deduplicated: false, issue: issue.number, occurrences: 1 }, 201);
+      return reply({
+        ok: true,
+        deduplicated: Boolean(recovered),
+        issue: issue.number,
+        occurrences: 1,
+      }, recovered ? 200 : 201);
     } catch (error) {
       // Registra somente etapa e status HTTP; nunca registra tokens, PEM ou payloads.
       console.error("telemetry_upstream_failed", {

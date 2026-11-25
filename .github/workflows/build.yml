@@ -811,12 +811,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_NUMBER}"
-          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md
-          test -s release-notes.md || echo "Atualização do CineHub." > release-notes.md
-          echo "Versão publicada: ${APP_VERSION}"
+        # O script usa gh api .../releases/generate-notes com fallback testado.
+        run: bash .github/scripts/generate-release-notes.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
