@@ -92,6 +92,21 @@ test("classifies a rejection without transmitting its original message", async (
   assert.equal(c.requests[0][1].body.includes("private"), false);
 });
 
+test("classifies the exact unhandled rejection message emitted by app.js", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "promessa rejeitada não tratada", {
+    source: "unhandled_rejection",
+    errorType: "TypeError",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "frontend.unhandled_rejection");
+  assert.equal(payload.subsystem, "runtime");
+  assert.equal(payload.failure, "unhandled_promise");
+  assert.equal(payload.diagnostic_source, "unhandled_rejection");
+  assert.equal(payload.error_type, "TypeError");
+  assert.equal(payload.message.includes("promessa rejeitada"), false);
+});
+
 test("classifies generic playback errors separately from startup failures", async () => {
   const c = client({ consent: "true" });
   await c.api.send("ERROR", "reprodução falhou (código 4): fonte indisponível");
