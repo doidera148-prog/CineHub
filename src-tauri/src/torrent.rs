@@ -1135,6 +1135,107 @@ mod tests {
             .expect("shutdown gracioso deve terminar sem erro");
     }
 
+    #[tokio::test]
+    async fn graceful_shutdown_closes_idle_keep_alive_connection() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let router = Router::new().route("/health", get(|| async { "ok" }));
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(
+                b"GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: keep-alive\\r\\n\\r\\n",
+            )
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+
+        let mut response = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let mut chunk = [0u8; 256];
+                let read = connection.read(&mut chunk).await?;
+                if read == 0 {
+                    break;
+                }
+                response.extend_from_slice(&chunk[..read]);
+                if response.windows(2).any(|window| window == b"ok") {
+                    break;
+                }
+            }
+            Ok::<(), std::io::Error>(())
+        })
+        .await
+        .expect("servidor deve responder mantendo a conexão aberta")
+        .expect("resposta HTTP deve ser lida");
+        assert!(
+            response.starts_with(b"HTTP/1.1 200")
+                && response.windows(2).any(|window| window == b"ok"),
+            "resposta HTTP inesperada: {}",
+            String::from_utf8_lossy(&response)
+        );
+
+        shutdown_tx.send_replace(true);
+        tokio::time::timeout(Duration::from_secs(2), &mut server_task)
+            .await
+            .expect("shutdown deve fechar conexão keep-alive ociosa")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+
+        let mut trailing = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), connection.read_to_end(&mut trailing))
+            .await
+            .expect("socket keep-alive deve ser fechado pelo servidor")
+            .expect("EOF da conexão deve ser observado");
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_finishes_after_client_disconnects_in_flight() {
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener de teste deve iniciar em loopback");
+        let address = listener.local_addr().unwrap();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let state = InflightRequestState {
+            started: Arc::new(tokio::sync::Notify::new()),
+            release: Arc::new(tokio::sync::Notify::new()),
+        };
+        let router = Router::new()
+            .route("/in-flight", get(hold_http_request))
+            .with_state(state.clone());
+        let mut server_task = tokio::spawn(serve_router(listener, router, shutdown_rx));
+
+        let mut connection = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("cliente deve conectar ao servidor");
+        connection
+            .write_all(b"GET /in-flight HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: keep-alive\\r\\n\\r\\n")
+            .await
+            .expect("cliente deve enviar requisição HTTP");
+        tokio::time::timeout(Duration::from_secs(2), state.started.notified())
+            .await
+            .expect("handler deve iniciar antes da desconexão");
+
+        drop(connection);
+        shutdown_tx.send_replace(true);
+        state.release.notify_one();
+
+        tokio::time::timeout(Duration::from_secs(2), &mut server_task)
+            .await
+            .expect("shutdown deve concluir após o cliente desconectar")
+            .expect("tarefa do servidor não deve entrar em panic")
+            .expect("shutdown gracioso deve terminar sem erro");
+    }
+
     #[test]
     fn byte_ranges_are_valid_and_bounded() {
         assert_eq!(parse_range(None, 100), Ok((0, 99, false)));
