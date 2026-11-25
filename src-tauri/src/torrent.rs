@@ -1097,8 +1097,7 @@ mod tests {
             Uuid::new_v4().simple()
         ));
         let engine = TorrentEngine::new(root.join("engine")).unwrap();
-        let (session, handle) =
-            local_torrent_fixture(&engine, root.join("session")).await;
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
         let torrent_id = handle.id();
 
         // Simula a remoção externa da sessão. O estado do CineHub ainda aponta
@@ -1209,8 +1208,7 @@ mod tests {
 
     async fn assert_close_shutdown_order(root: PathBuf, shutdown_first: bool) {
         let engine = Arc::new(TorrentEngine::new(root.join("engine")).unwrap());
-        let (session, handle) =
-            local_torrent_fixture(&engine, root.join("session")).await;
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
         let id = handle.id();
         *engine.active.lock().await = Some(id);
         let token = "close-shutdown-race".to_string();
@@ -1227,20 +1225,16 @@ mod tests {
         engine.request_shutdown();
 
         if shutdown_first {
-            let (shutdown_result, close_result) = tokio::join!(
-                engine.shutdown_active_torrent(),
-                engine.close(&token)
-            );
+            let (shutdown_result, close_result) =
+                tokio::join!(engine.shutdown_active_torrent(), engine.close(&token));
             shutdown_result.expect("shutdown que obtém o mutex primeiro deve concluir");
             assert!(
                 !close_result.expect("close posterior deve ser idempotente"),
                 "close não deve encontrar rota depois que shutdown a removeu"
             );
         } else {
-            let (close_result, shutdown_result) = tokio::join!(
-                engine.close(&token),
-                engine.shutdown_active_torrent()
-            );
+            let (close_result, shutdown_result) =
+                tokio::join!(engine.close(&token), engine.shutdown_active_torrent());
             assert!(
                 close_result.expect("close que obtém o mutex primeiro deve concluir"),
                 "close deve remover o torrent enquanto ainda possui a rota"
@@ -1276,8 +1270,7 @@ mod tests {
             Uuid::new_v4().simple()
         ));
         let engine = Arc::new(TorrentEngine::new(root.join("engine")).unwrap());
-        let (session, handle) =
-            local_torrent_fixture(&engine, root.join("session")).await;
+        let (session, handle) = local_torrent_fixture(&engine, root.join("session")).await;
         let id = handle.id();
         *engine.active.lock().await = Some(id);
         let token = "select-shutdown-race".to_string();
@@ -1299,7 +1292,10 @@ mod tests {
         );
         let select_error = select_result
             .expect_err("seleção de arquivo deve ser recusada após sinalizar shutdown");
-        assert!(select_error.contains("encerrado"), "erro inesperado: {select_error}");
+        assert!(
+            select_error.contains("encerrado"),
+            "erro inesperado: {select_error}"
+        );
         shutdown_result.expect("shutdown deve encerrar torrent depois da seleção");
         assert_eq!(*engine.active.lock().await, None);
         assert!(engine.files.read().await.is_empty());
