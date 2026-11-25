@@ -110,6 +110,20 @@ test("classifies the exact unhandled rejection message emitted by app.js", async
   assert.equal(payload.message.includes("promessa rejeitada"), false);
 });
 
+test("classifies Android ExoPlayer stage errors as playback failures", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("ERROR", "falha player android", {
+    component: "android_exoplayer", phase: "player_initialization",
+    codeRef: "android.exoplayer.player.build", errorType: "IllegalStateException",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "playback.error");
+  assert.equal(payload.subsystem, "playback");
+  assert.equal(payload.failure, "playback_pipeline");
+  assert.equal(payload.component, "android_exoplayer");
+  assert.equal(payload.phase, "player_initialization");
+  assert.equal(payload.code_ref, "android.exoplayer.player.build");
+});
 test("classifies generic playback errors separately from startup failures", async () => {
   const c = client({ consent: "true" });
   await c.api.send("ERROR", "reprodução falhou (código 4): fonte indisponível");
