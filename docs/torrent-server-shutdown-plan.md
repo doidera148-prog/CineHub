@@ -20,6 +20,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - No `ExitRequested` normal do Tauri, o encerramento é aguardado em tarefa assíncrona antes de solicitar novamente a saída.
 - Abertura de torrent e troca de arquivo são recusadas depois que o shutdown começa.
 - A remoção do torrent ativo só invalida o estado local depois que a exclusão é confirmada.
+- Depois da tentativa de limpeza dos torrents, `Session::stop()` pausa torrents restantes e cancela as tarefas internas do `librqbit`, inclusive quando a remoção falha.
 - Qualquer erro ao iniciar ou executar a tarefa do servidor marca `server_failed`, inclusive falhas anteriores à inicialização do Axum.
 - A espera por `wait_until_initialized()` e pela preparação do arquivo em `open()` observa o sinal de shutdown e cancela a future em andamento; nos casos tratados, o código tenta remover o torrent recém-adicionado.
 - Antes de publicar token e rota HTTP, o fluxo verifica novamente se o shutdown foi solicitado.
@@ -32,13 +33,14 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - A espera pelo mutex de uma operação de torrent no shutdown agora tem limite de 5 segundos; timeout preserva o estado e propaga erro.
 - Teste com future controlada confirma que uma fase cancelável de `open()` é descartada quando chega o sinal de shutdown.
 - Testes verificam que falhas de limpeza compensatória são registradas e que o retry remove IDs pendentes com sucesso.
+- Teste de integração confirma que o shutdown cancela o token de lifecycle da sessão `librqbit`.
 
 ## Limitações conhecidas
 
-- `session.add_torrent()` não observa o canal de shutdown; atualmente há um timeout de 90 segundos, e o timeout pode descartar a future sem fornecer um ID/handle confiável para limpeza. Efeitos parciais nessa janela ainda exigem investigação.
+- `session.add_torrent()` não observa diretamente o canal de shutdown; há timeout de 90 segundos. Na versão 9.1.0 efetivamente travada, magnet resolve metadados antes do registro em `SessionDatabase`; para torrents com metadados, a espera pelo semáforo e a criação síncrona do storage também antecedem o registro. Com `SessionOptions::persistence=None` (configuração atual), depois da inserção não há novo ponto de suspensão assíncrona antes de retornar o handle. Assim, a inspeção do código não encontrou janela de cancelamento que deixe um torrent registrado sem ID/handle. O timeout ainda pode cancelar resolução de magnet em andamento, que não cria entrada na sessão.
 - Falhas de limpeza compensatória de torrents cujo ID já é conhecido agora são registradas em memória e tentadas novamente durante o shutdown. O registro não sobrevive ao encerramento do processo; se a remoção do torrent ativo falhar, os IDs pendentes permanecem registrados para uma chamada posterior de shutdown.
 - O timeout de 5 segundos do servidor pode interromper conexões HTTP ainda em andamento; nesse caso, a tarefa é abortada e o shutdown retorna erro.
-- A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; o encerramento do processo continua sendo solicitado pelo ciclo de vida do Tauri.
+- A espera pelo mutex do torrent também tem limite de 5 segundos. Se uma operação longa ainda possuir o mutex, o shutdown retorna erro e preserva o estado local em vez de aguardar indefinidamente; em seguida, `Session::stop()` ainda cancela as tarefas internas do motor antes do encerramento do processo.
 - No reinício programático do Tauri, `prevent_exit` não impede o reinício. O código apenas sinaliza o servidor, sem conseguir aguardar a limpeza nesse fluxo.
 - O teste de falha real usa um ID já removido da sessão local; falhas físicas de I/O durante a remoção de arquivos ainda não são injetadas.
 - Testes concorrentes cobrem `open` aguardando o mutex, `select_file` após sinalização e `close` contra shutdown. Ainda falta testar operações de rede/arquivo longas em dispositivo real.
@@ -53,7 +55,7 @@ A ausência de coordenação explícita de shutdown no código não demonstra, p
 - Ampliar testes de keep-alive/conexões interrompidas e falhas de I/O do sistema de arquivos.
 - Exercitar `open` e `select_file` já em execução no meio de operações longas, em especial durante leituras/escritas de disco.
 - Tornar o registro de limpeza pendente durável entre reinicializações, se houver uma forma segura de reconciliar IDs com a sessão `librqbit` restaurada.
-- Cobrir falhas de `add_torrent()`/timeout antes de obter um ID confiável e injeção de falhas físicas de I/O.
+- Adicionar teste controlado para timeout/cancelamento durante resolução de magnet e confirmar que a sessão não registra entrada órfã; manter injeção de falhas físicas de I/O como cobertura pendente.
 - Ciclo de vida real no Android/Google TV e desktop, incluindo saída e reinício do aplicativo.
 
 ## Critérios de aceite

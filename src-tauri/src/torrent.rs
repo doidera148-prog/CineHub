@@ -217,6 +217,14 @@ impl TorrentEngine {
         }
     }
 
+    /// Para as tarefas internas da sessão librqbit, mesmo se a remoção de um
+    /// torrent tiver falhado ou o mutex ativo tiver excedido o timeout.
+    async fn stop_session(&self) {
+        if let Some(session) = self.session.get() {
+            session.stop().await;
+        }
+    }
+
     /// Remove o torrent ativo depois que o listener deixou de aceitar requisições.
     async fn shutdown_active_torrent(&self) -> Result<(), String> {
         self.shutdown_active_torrent_with_lock_timeout(SHUTDOWN_ACTIVE_LOCK_TIMEOUT)
@@ -672,6 +680,9 @@ impl TorrentServerTask {
             Ok(())
         };
         let torrent_result = self.engine.shutdown_active_torrent().await;
+        // Session::stop pausa os torrents restantes e cancela as tarefas internas
+        // do librqbit. Isso também precisa ocorrer se a limpeza acima falhar.
+        self.engine.stop_session().await;
         match (server_result, torrent_result) {
             (Ok(()), Ok(())) => Ok(()),
             (Err(server), Ok(())) => Err(server),
@@ -1471,6 +1482,33 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn graceful_shutdown_stops_initialized_librqbit_session() {
+        let directory = std::env::temp_dir().join(format!(
+            "cinehub-torrent-session-stop-{}",
+            Uuid::new_v4().simple()
+        ));
+        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        let session = engine.session().await.expect("sessão deve inicializar");
+        assert!(
+            !session.cancellation_token().is_cancelled(),
+            "sessão deve iniciar sem cancelamento"
+        );
+
+        let server = TorrentServerTask::start(engine);
+        server
+            .shutdown()
+            .await
+            .expect("shutdown sem torrent ativo deve concluir");
+
+        assert!(
+            session.cancellation_token().is_cancelled(),
+            "shutdown deve cancelar as tarefas internas da sessão librqbit"
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(directory);
     }
 
     #[tokio::test]
