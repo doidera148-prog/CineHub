@@ -156,6 +156,32 @@ test("recovers an Issue by its fingerprint when creation succeeded but KV persis
   } finally { f.restore(); }
 });
 
+test("stores allowlisted Android ExoPlayer component, phase and code reference in the Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "playback", failure: "playback_pipeline",
+      diagnostic_source: "application_log", error_type: "PlaybackException", operation: "playback",
+      component: "android_exoplayer", phase: "prepare", code_ref: "android.exoplayer.player.prepare",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Componente:\*\* android_exoplayer/);
+    assert.match(issue, /Etapa:\*\* prepare/);
+    assert.match(issue, /Referência de código:\*\* android\\.exoplayer\\.player\\.prepare/);
+    assert.match(issue, /Tipo de erro:\*\* PlaybackException/);
+  } finally { f.restore(); }
+});
+
+test("rejects arbitrary file paths and code references from clients", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ component: "android_exoplayer", phase: "prepare", code_ref: "/home/user/private.kt:42" });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
 test("fails closed when fingerprint search returns a malformed successful response", async () => {
   const f = fixture();
   try {
