@@ -347,7 +347,7 @@ impl TorrentEngine {
         }
         let session = self.session().await?;
 
-        let added = tokio::time::timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
+        let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
             .await
             .map_err(|_| "o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
             .map_err(|e| format!("não foi possível abrir o torrent: {e:#}"))?;
@@ -708,6 +708,17 @@ where
             Err(())
         }
     }
+}
+
+/// Aplica timeout cancelável a uma operação de abertura, descartando sua future
+/// quando o prazo expira (por exemplo, durante a resolução de metadados de magnet).
+async fn wait_with_timeout<F, T>(duration: Duration, future: F) -> Result<T, ()>
+where
+    F: std::future::Future<Output = T>,
+{
+    tokio::time::timeout(duration, future)
+        .await
+        .map_err(|_| ())
 }
 
 /// Repete exclusões que falham por condições transitórias do motor torrent.
@@ -1386,6 +1397,32 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn magnet_resolution_timeout_drops_in_flight_add_operation() {
+        use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+        struct DropFlag(Arc<AtomicBool>);
+        impl Drop for DropFlag {
+            fn drop(&mut self) {
+                self.0.store(true, AtomicOrdering::Release);
+            }
+        }
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let future_dropped = dropped.clone();
+        let operation = async move {
+            let _drop_flag = DropFlag(future_dropped);
+            std::future::pending::<()>().await;
+        };
+
+        let result = wait_with_timeout(Duration::from_millis(20), operation).await;
+        assert!(result.is_err(), "a resolução sem resposta deve atingir timeout");
+        assert!(
+            dropped.load(AtomicOrdering::Acquire),
+            "a future de add_torrent deve ser descartada ao expirar o timeout"
+        );
     }
 
     #[tokio::test]
