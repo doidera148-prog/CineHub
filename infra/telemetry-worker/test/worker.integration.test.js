@@ -429,7 +429,11 @@ test("does not advance deduplication state when updating an existing Issue fails
 
 test("rate limits are isolated by client network fingerprint", async () => {
   const f = fixture();
+  const originalNow = Date.now;
   try {
+    // Mantém todas as requisições na mesma janela de 60 segundos; sem isso,
+    // o teste pode atravessar a virada do minuto e ficar não determinístico.
+    Date.now = () => 1_800_000_000_000;
     const sendFrom = (ip, version) => worker.fetch(new Request("https://worker.test/v1/events", {
       method: "POST",
       headers: {
@@ -451,7 +455,10 @@ test("rate limits are isolated by client network fingerprint", async () => {
     assert.equal((await sendFrom("203.0.113.10", "0.4.0")).status, 429);
     const otherClient = await sendFrom("203.0.113.11", "0.4.0");
     assert.equal(otherClient.status, 201);
-  } finally { f.restore(); }
+  } finally {
+    Date.now = originalNow;
+    f.restore();
+  }
 });
 
 test("stores rate-limit and deduplication entries with bounded expirations", async () => {
