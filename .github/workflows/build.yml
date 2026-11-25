@@ -773,6 +773,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+        # O script usa gh api .../releases/generate-notes com fallback testado.
         run: bash .github/scripts/generate-release-notes.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
