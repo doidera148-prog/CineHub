@@ -1,35 +1,68 @@
 package com.cinehub.exoplayer
 
 import android.view.KeyEvent
-import androidx.test.core.app.ActivityScenario
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class CineHubComposeShellActivityTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<CineHubComposeShellActivity>()
+
     @Test
-    fun composeShellLaunchesAndRemainsAliveDuringDpadNavigation() {
-        ActivityScenario.launch(CineHubComposeShellActivity::class.java).use { scenario ->
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.waitForIdleSync()
+    fun dpadMovesFocusAcrossTheExplicitFocusGraph() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
 
-            listOf(
-                KeyEvent.KEYCODE_DPAD_DOWN,
-                KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_DPAD_LEFT,
-                KeyEvent.KEYCODE_DPAD_UP,
-                KeyEvent.KEYCODE_DPAD_CENTER,
-            ).forEach { keyCode ->
-                instrumentation.sendKeyDownUpSync(keyCode)
-                instrumentation.waitForIdleSync()
-            }
-
-            scenario.onActivity { activity ->
-                assertFalse("Compose preview must remain open during D-pad navigation", activity.isFinishing)
-            }
+        composeRule.onNodeWithTag("compose-featured").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
         }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+
+        composeRule.onNodeWithTag("compose-first-catalog-tile").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
+
+        composeRule.onNodeWithTag("compose-featured").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-close").assertIsFocused()
+
+        composeRule.onNodeWithTag("compose-close").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
+    }
+
+    @Test
+    fun focusIsRestoredAfterActivityRecreation() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-featured").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+    }
+
+    @Test
+    fun backKeyFinishesThePreviewActivity() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        composeRule.waitForIdle()
+        assertTrue(composeRule.activity.isFinishing)
     }
 }
