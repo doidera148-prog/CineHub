@@ -18,31 +18,7 @@ class CineHubComposeShellActivityTest {
     val composeRule = createAndroidComposeRule<CineHubComposeShellActivity>()
 
     @Test
-    fun dpadMovesFocusAcrossTheExplicitFocusGraph() {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
-
-        composeRule.onNodeWithTag("compose-featured").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
-
-        composeRule.onNodeWithTag("compose-first-catalog-tile").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionRight)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-second-catalog-tile").assertIsFocused()
-
-        composeRule.onNodeWithTag("compose-second-catalog-tile").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionLeft)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
-
-        composeRule.onNodeWithTag("compose-first-catalog-tile").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
+    fun dpadMovesFocusAcrossAvailablePrimaryControlsWithoutCatalogData() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-featured").assertIsFocused()
 
@@ -63,14 +39,14 @@ class CineHubComposeShellActivityTest {
     fun focusIsRestoredAfterActivityRecreation() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-featured").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+        composeRule.onNodeWithTag("compose-close").assertIsFocused()
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+        composeRule.onNodeWithTag("compose-close").assertIsFocused()
     }
 
     @Test
