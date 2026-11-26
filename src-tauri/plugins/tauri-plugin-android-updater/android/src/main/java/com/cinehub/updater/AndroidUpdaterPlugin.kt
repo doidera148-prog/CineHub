@@ -71,7 +71,15 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun requestInstallPermission(invoke: Invoke) {
-        if (canRequestPackageInstalls()) {
+        val canInstall = try {
+            withUpdaterStage("updater_check_permission") { canRequestPackageInstalls() }
+        } catch (error: Exception) {
+            val cause = (error as? UpdaterStageException)?.cause ?: error
+            invoke.reject(updaterDiagnosticPrefix("updater_check_permission", cause) +
+                "Não foi possível consultar a permissão de instalação.")
+            return
+        }
+        if (canInstall) {
             invoke.resolve(JSObject().apply {
                 put("opened", false)
                 put("alreadyAllowed", true)
@@ -90,7 +98,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     put("alreadyAllowed", false)
                 })
             } catch (error: Exception) {
-                invoke.reject("Não foi possível abrir a permissão de instalação do Android: ${error.message}")
+                invoke.reject(updaterDiagnosticPrefix("updater_install_permission_ui", error) +
+                    "Não foi possível abrir a permissão de instalação do Android.")
             }
         }
     }
