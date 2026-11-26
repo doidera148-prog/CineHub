@@ -18,7 +18,9 @@ const OLD_LOG_FILE: &str = "cinehub.log.1";
 /// Tamanho máximo de uma mensagem gravada.
 const MAX_MESSAGE_CHARS: usize = 500;
 /// Partes do nome de um parâmetro que indicam segredo (ex.: `?apikey=…`).
-const SECRET_KEYS: &[&str] = &["key", "token", "secret", "pass", "auth", "sig"];
+const SECRET_KEYS: &[&str] = &[
+    "key", "token", "secret", "pass", "auth", "sig", "session", "credential", "csrf", "jwt",
+];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
@@ -224,7 +226,7 @@ mod tests {
         );
         assert_eq!(
             redact(r#"headers {"Set-Cookie": "sid=private; HttpOnly"} failed"#),
-            r#"headers {"Set-Cookie":<redigido>"#
+            r#"headers {" Set-Cookie":<redigido>"#
         );
         assert_eq!(
             redact("hash 0123456789abcdef0123456789abcdef01234567 ok"),
@@ -243,6 +245,10 @@ mod tests {
             "conexão com <ip> caiu"
         );
         assert_eq!(redact("erro apikey=abc123 x"), "erro apikey=<redigido> x");
+        assert_eq!(
+            redact("cookie session=private session_id=secret"),
+            "cookie session=<redigido> session_id=<redigido>"
+        );
     }
 
     #[test]
