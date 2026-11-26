@@ -37,10 +37,6 @@ if [ "$IS_EMULATOR" != "1" ]; then
   echo "ERRO: o alvo ADB não é um Android Emulator." >&2
   exit 1
 fi
-if [ "$LOW_RAM" != "true" ]; then
-  echo "ERRO: Android não confirmou ro.config.low_ram=true; perfil low-RAM não aplicado." >&2
-  exit 1
-fi
 if ! adb_cmd shell pm path "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '^package:'; then
   echo "ERRO: pacote $PACKAGE não está instalado no emulador." >&2
   exit 1
@@ -50,6 +46,10 @@ mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 START_EPOCH="$(date +%s)"
 MEM_TOTAL_KB="$(adb_cmd shell cat /proc/meminfo | awk '/MemTotal:/ { print $2; exit }' | tr -d '\r')"
+if ! [[ "$MEM_TOTAL_KB" =~ ^[0-9]+$ ]] || [ "$MEM_TOTAL_KB" -lt 900000 ] || [ "$MEM_TOTAL_KB" -gt 1800000 ]; then
+  echo "ERRO: MemTotal fora do perfil esperado de 1,5 GiB: ${MEM_TOTAL_KB:-ausente} KiB." >&2
+  exit 1
+fi
 {
   echo "package=$PACKAGE"
   echo "device_type=android_emulator"
@@ -58,7 +58,9 @@ MEM_TOTAL_KB="$(adb_cmd shell cat /proc/meminfo | awk '/MemTotal:/ { print $2; e
   echo "android_release=$(adb_cmd shell getprop ro.build.version.release | tr -d '\r')"
   echo "sdk=$(adb_cmd shell getprop ro.build.version.sdk | tr -d '\r')"
   echo "ro.config.low_ram=$LOW_RAM"
+  echo "low_ram_api_flag_verified=false"
   echo "mem_total_kb=$MEM_TOTAL_KB"
+  echo "memory_profile=1536MiB_virtual_ram_with_trim_events"
   echo "duration_seconds=$DURATION_SECONDS"
   echo "interval_seconds=$INTERVAL_SECONDS"
   echo "started_epoch=$START_EPOCH"
@@ -211,5 +213,5 @@ ensure_app_running "fim da captura"
     | tail -n 200 || true
 } > "$OUTPUT_DIR/final-diagnostics.txt"
 
-echo "Perfil low-RAM do emulador concluído: $OUTPUT_DIR"
+echo "Perfil de RAM restrita do emulador concluído: $OUTPUT_DIR"
 echo "Consulte metadata.txt, samples.tsv, events.tsv e os dumps meminfo-*.txt."

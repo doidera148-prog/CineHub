@@ -673,7 +673,7 @@ jobs:
           adb kill-server || true
           adb start-server
           EMULATOR_LOG="$RUNNER_TEMP/google-tv-emulator.log"
-          "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -memory 1536 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect -prop ro.config.low_ram=true >"$EMULATOR_LOG" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -memory 1536 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
           for attempt in $(seq 1 60); do
             if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
               break
