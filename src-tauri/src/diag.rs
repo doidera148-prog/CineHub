@@ -65,9 +65,7 @@ fn redact_line(line: &str) -> String {
 
             let mut cursor = position + header.len();
             let bytes = lower.as_bytes();
-            while cursor < bytes.len()
-                && matches!(bytes[cursor], b'"' | b'\'' | b' ' | b'\t')
-            {
+            while cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'' | b' ' | b'\t') {
                 cursor += 1;
             }
             if cursor < bytes.len() && bytes[cursor] == b':' {
