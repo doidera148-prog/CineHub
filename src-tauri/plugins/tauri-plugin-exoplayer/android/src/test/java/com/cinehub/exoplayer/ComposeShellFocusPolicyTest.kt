@@ -6,14 +6,7 @@ import org.junit.Test
 
 class ComposeShellFocusPolicyTest {
     @Test
-    fun featuredMovesDownToCatalogAndUpToClose() {
-        assertEquals(
-            ComposeShellFocusPolicy.Node.CATALOG,
-            ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.FEATURED,
-                ComposeShellFocusPolicy.Direction.DOWN,
-            ),
-        )
+    fun featuredConnectsToCloseAndFirstCatalogTile() {
         assertEquals(
             ComposeShellFocusPolicy.Node.CLOSE,
             ComposeShellFocusPolicy.next(
@@ -21,28 +14,21 @@ class ComposeShellFocusPolicyTest {
                 ComposeShellFocusPolicy.Direction.UP,
             ),
         )
-    }
-
-    @Test
-    fun catalogAndSettingsKeepVerticalNavigationPredictable() {
         assertEquals(
-            ComposeShellFocusPolicy.Node.FEATURED,
+            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
             ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.CATALOG,
-                ComposeShellFocusPolicy.Direction.UP,
-            ),
-        )
-        assertEquals(
-            ComposeShellFocusPolicy.Node.SETTINGS,
-            ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.CATALOG,
+                ComposeShellFocusPolicy.Node.FEATURED,
                 ComposeShellFocusPolicy.Direction.DOWN,
             ),
         )
+    }
+
+    @Test
+    fun firstCatalogTileReturnsFocusToFeatured() {
         assertEquals(
-            ComposeShellFocusPolicy.Node.CATALOG,
+            ComposeShellFocusPolicy.Node.FEATURED,
             ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.SETTINGS,
+                ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
                 ComposeShellFocusPolicy.Direction.UP,
             ),
         )
@@ -58,7 +44,7 @@ class ComposeShellFocusPolicyTest {
         )
         assertNull(
             ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.SETTINGS,
+                ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
                 ComposeShellFocusPolicy.Direction.DOWN,
             ),
         )
