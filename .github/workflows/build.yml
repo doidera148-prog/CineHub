@@ -152,6 +152,10 @@ jobs:
       - name: Auditoria de vulnerabilidades das dependências web
         working-directory: tests/web
         run: npm audit --audit-level=high
+      - name: Selecionar espelhos Ubuntu V3 para dependências do Playwright
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99cinehub-network > /dev/null
       - name: Instalar Chromium do Playwright
         working-directory: tests/web
         run: npx playwright install --with-deps chromium
