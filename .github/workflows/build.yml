@@ -17,7 +17,7 @@ permissions:
 
 # Um build por branch: um push novo cancela o build anterior ainda em andamento.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -812,7 +812,7 @@ jobs:
   release:
     # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android]
     runs-on: ubuntu-22.04
     permissions:
