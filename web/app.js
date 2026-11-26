@@ -39,12 +39,15 @@ async function call(cmd, args) {
     const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
       invoke, cmd, operation, e,
     ) ?? null;
-    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
+    const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic) || {
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
       durationMs: nativeUpdaterDiagnostic?.durationMs,
       codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
+    };
+    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
+      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
+      ...failureDiagnostic,
     });
     throw new Error(describeError(e));
   } finally {
