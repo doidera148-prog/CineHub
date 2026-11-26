@@ -757,6 +757,23 @@ jobs:
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
+          # Valida a Activity Compose experimental sem substituir a Activity Tauri.
+          adb shell am start -n com.cinehub.app/com.cinehub.exoplayer.CineHubComposeShellActivity
+          sleep 5
+          check_app_alive "após abrir a shell Jetpack Compose"
+          if ! adb shell dumpsys activity activities | grep -Fq 'com.cinehub.exoplayer.CineHubComposeShellActivity'; then
+            echo "::error::A Activity Compose não apareceu na pilha de atividades Android."
+            adb logcat -d -b all -v threadtime -t 500 | tail -n 500 || true
+            exit 1
+          fi
+          for key in 19 20 21 22 23; do
+            adb shell input keyevent "$key"
+            sleep 1
+            check_app_alive "após D-pad na shell Compose keycode=$key"
+          done
+          adb shell input keyevent 4
+          sleep 2
+          check_app_alive "após fechar a shell Compose com Voltar"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cinehub-android-phone-tv
