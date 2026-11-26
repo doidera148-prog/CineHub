@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,6 +81,8 @@ private data class PreviewCatalog(
 @Composable
 private fun CineHubComposeShell(onClose: () -> Unit) {
     val featuredFocus = FocusRequester()
+    val catalogFocus = FocusRequester()
+    val closeFocus = FocusRequester()
     val catalogs = listOf(
         PreviewCatalog("Em alta", listOf("Destaques", "Novidades", "Populares", "Continuar assistindo")),
         PreviewCatalog("Filmes", listOf("Aventura", "Ficção científica", "Drama", "Comédia")),
@@ -119,6 +123,9 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     Button(
                         onClick = onClose,
+                        modifier = Modifier
+                            .focusRequester(closeFocus)
+                            .focusProperties { down = featuredFocus },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
                     ) {
                         Text("Fechar prévia")
@@ -151,6 +158,10 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                             onClick = { },
                             modifier = Modifier
                                 .focusRequester(featuredFocus)
+                                .focusProperties {
+                                    up = closeFocus
+                                    down = catalogFocus
+                                }
                                 .height(52.dp),
                         ) {
                             Text("Explorar catálogo")
@@ -159,7 +170,7 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                 }
             }
 
-            items(catalogs) { catalog ->
+            itemsIndexed(catalogs) { catalogIndex, catalog ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = catalog.title,
@@ -171,8 +182,13 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
-                        items(catalog.items) { label ->
-                            PreviewTile(label)
+                        itemsIndexed(catalog.items) { itemIndex, label ->
+                            val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
+                            PreviewTile(
+                                label = label,
+                                focusRequester = if (firstCatalogTile) catalogFocus else null,
+                                onFocusUp = if (firstCatalogTile) featuredFocus else null,
+                            )
                         }
                     }
                 }
@@ -190,11 +206,15 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
 }
 
 @Composable
-private fun PreviewTile(label: String) {
+private fun PreviewTile(\n    label: String,\n    focusRequester: FocusRequester?,\n    onFocusUp: FocusRequester?,\n) {
     Card(
         modifier = Modifier
             .width(220.dp)
             .height(116.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(
+                if (onFocusUp != null) Modifier.focusProperties { up = onFocusUp } else Modifier,
+            )
             .focusable(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2231)),
