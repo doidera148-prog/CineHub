@@ -62,10 +62,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_playwright_system_dependencies_use_ubuntu_mirror_v3(self):
         web = job_block(self.workflow, "web-smoke")
         selection = web.find("select-ubuntu-mirror.sh")
+        apt_config = web.find("99cinehub-network")
         playwright = web.find("playwright install --with-deps chromium")
         self.assertGreaterEqual(selection, 0)
-        self.assertGreater(playwright, selection)
-        self.assertIn("Acquire::Retries=5", web)
+        self.assertGreater(apt_config, selection)
+        self.assertGreater(playwright, apt_config)
+        self.assertIn('Acquire::Retries "5";', web)
+        self.assertIn('Acquire::http::Timeout "30";', web)
+        self.assertIn('Acquire::https::Timeout "30";', web)
+        self.assertNotRegex(web, r"(?m)^\\s*sudo apt-get\\b")
 
     def test_lint_checks_workflow_and_runs_python_suite_exactly_once(self):
         lint = job_block(self.workflow, "lint")
