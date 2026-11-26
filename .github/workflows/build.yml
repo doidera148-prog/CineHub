@@ -44,7 +44,7 @@ jobs:
           # A execução agendada só publica quando main recebeu commits desde
           # a última release. Evita versões diárias sem mudanças reais.
           if [ "$EVENT_NAME" = "schedule" ]; then
-            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName // empty')
+            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
             if [ -n "$latest_tag" ]; then
               git fetch --force --tags origin
               if ! git cat-file -e "${latest_tag}^{commit}" 2>/dev/null; then
@@ -810,9 +810,9 @@ jobs:
             audit/*.txt
 
   release:
-    # Publicação automática apenas na janela diária ou por disparo manual.
-    # Pushes normais à main continuam validando CI, mas não criam releases extras.
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
+    # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
+    # Pull requests apenas validam, sem publicar artefatos como release.
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android]
     runs-on: ubuntu-22.04
     permissions:
@@ -833,8 +833,9 @@ jobs:
       - name: Publicar binários no GitHub Releases
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: build-${{ github.run_number }}
-          name: CineHub ${{ needs.prepare-release.outputs.version }}
+          tag_name: ${{ github.event_name == 'push' && format('beta-build-{0}', github.run_number) || format('build-{0}', github.run_number) }}
+          name: ${{ github.event_name == 'push' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
+          prerelease: ${{ github.event_name == 'push' }}
           body_path: release-notes.md
           files: |
             artifacts/**/*.msi
@@ -848,6 +849,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName -q '.[].tagName' \
+          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' \
             | grep '^build-' | tail -n +11 \
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' \
+            | grep '^beta-build-' | tail -n +11 \
             | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
