@@ -344,6 +344,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         release = job_block(self.workflow, "release")
         self.assertIn("github.event_name == 'schedule'", release)
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", release)
+        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
         self.assertIn("always()", release)
         self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
