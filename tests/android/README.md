@@ -15,7 +15,7 @@ Na raiz do repositório, escolha um diretório explícito para conseguir marcá-
 
 ```bash
 OUT="artifacts/android-torrent-profile-$(date -u +%Y%m%dT%H%M%SZ)"
-printf '%s\\n' "$OUT" > /tmp/cinehub-android-profile-dir.txt
+printf '%s\n' "$OUT" > /tmp/cinehub-android-profile-dir.txt
 bash tests/android/profile-torrent-memory.sh 1800 5 "$OUT"
 ```
 
