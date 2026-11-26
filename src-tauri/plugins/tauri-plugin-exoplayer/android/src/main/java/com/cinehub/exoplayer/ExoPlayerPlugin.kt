@@ -105,7 +105,10 @@ internal object DecoderTypePolicy {
     }
 }
 
-/** Orçamento de buffer explícito para reduzir pressão de RAM em TV Boxes de entrada. */
+/**
+ * Media3 allocator target, not a hard cap for total process RAM (codec, surface and OS memory
+ * are separate). Keep one active player within a smaller, explicit buffering budget.
+ */
 internal data class PlayerBufferConfig(
     val minBufferMs: Int,
     val maxBufferMs: Int,
