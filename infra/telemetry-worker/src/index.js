@@ -58,8 +58,8 @@ export function cleanText(value, max = MAX_MESSAGE_CHARS) {
     // Header boundaries are ambiguous in free text; discard the rest of that line to prevent
     // values such as "Authorization: Bearer <token>" from leaking the second whitespace token.
     .replace(
-      /["']?(proxy-authorization|set-cookie|authorization|cookie|x-api-key|x-auth-token)["']?\s*:\s*[^\r\n]*/gi,
-      "$1=[redacted]",
+      /(^|[\\s{"',])["']?(proxy-authorization|set-cookie|authorization|cookie|x-api-key|x-auth-token)["']?[ \\t]*:[^\\r\\n]*/gim,
+      "$1$2=[redacted]",
     )
     .replace(/https?:\/\/\S+/gi, "[url]")
     .replace(/magnet:\S+/gi, "[magnet]")

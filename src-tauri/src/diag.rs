@@ -54,26 +54,36 @@ pub fn redact(input: &str) -> String {
 fn redact_line(line: &str) -> String {
     let lower = line.to_ascii_lowercase();
     for header in SENSITIVE_HEADERS {
-        let Some(position) = lower.find(header) else {
-            continue;
-        };
-        let mut cursor = position + header.len();
-        let bytes = lower.as_bytes();
-        while cursor < bytes.len() && matches!(bytes[cursor], b'"' | b' ') {
-            cursor += 1;
-        }
-        if cursor < bytes.len() && bytes[cursor] == b':' {
-            let prefix = line[..position]
-                .split_whitespace()
-                .map(redact_token)
-                .collect::<Vec<_>>()
-                .join(" ");
-            let label = &line[position..=cursor];
-            return if prefix.is_empty() {
-                format!("{label}<redigido>")
-            } else {
-                format!("{prefix} {label}<redigido>")
-            };
+        for (position, _) in lower.match_indices(header) {
+            let preceded_by_header_char = line[..position]
+                .chars()
+                .next_back()
+                .is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '-');
+            if preceded_by_header_char {
+                continue;
+            }
+
+            let mut cursor = position + header.len();
+            let bytes = lower.as_bytes();
+            while cursor < bytes.len()
+                && matches!(bytes[cursor], b'"' | b'\'' | b' ' | b'\t')
+            {
+                cursor += 1;
+            }
+            if cursor < bytes.len() && bytes[cursor] == b':' {
+                // JSON header maps may quote the key; discard that quote with trailing whitespace.
+                let prefix = line[..position]
+                    .trim_end_matches(['"', '\'', ' ', '\t'])
+                    .split_whitespace()
+                    .map(redact_token)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                return if prefix.is_empty() {
+                    format!("{header}:<redigido>")
+                } else {
+                    format!("{prefix} {header}:<redigido>")
+                };
+            }
         }
     }
 
@@ -230,8 +240,16 @@ mod tests {
             "request Cookie:<redigido>"
         );
         assert_eq!(
-            redact(r#"headers {"Set-Cookie": "sid=private; HttpOnly"} failed"#),
-            r#"headers {" Set-Cookie":<redigido>"#
+            redact("Authorization:\tBearer tab-secret\r\nnext line"),
+            "Authorization:<redigido> next line"
+        );
+        assert_eq!(
+            redact(r#"headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed"#),
+            "headers { Set-Cookie:<redigido>"
+        );
+        assert_eq!(
+            redact("notauthorization: keep-this-value"),
+            "notauthorization: keep-this-value"
         );
         assert_eq!(
             redact("hash 0123456789abcdef0123456789abcdef01234567 ok"),
