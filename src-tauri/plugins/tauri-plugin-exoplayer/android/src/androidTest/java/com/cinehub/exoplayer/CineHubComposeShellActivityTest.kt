@@ -79,4 +79,51 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
         assertTrue(composeRule.activity.isFinishing)
     }
+    @Test
+    fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(0, activity.loadedCatalogCount)
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun oversizedSnapshotIsRejectedWithoutCrashingTheActivity() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(
+                CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD,
+                "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1),
+            )
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(0, activity.loadedCatalogCount)
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun realCatalogSnapshotIsParsedAndActivityRemainsOpen() {
+        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = android.content.Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
+
+        androidx.test.core.app.ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                org.junit.Assert.assertEquals(1, activity.loadedCatalogCount)
+                org.junit.Assert.assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
 }
