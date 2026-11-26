@@ -1829,9 +1829,12 @@ mod tests {
             Some(32)
         );
         assert!(options.disable_local_service_discovery);
-        assert_eq!(
-            options.dht.as_ref().and_then(|dht| dht.persistence.as_ref()),
-            None
+        assert!(
+            options
+                .dht
+                .as_ref()
+                .is_some_and(|dht| dht.persistence.is_none()),
+            "persistência DHT deve permanecer desativada"
         );
     }
 
