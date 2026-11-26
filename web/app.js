@@ -37,7 +37,7 @@ async function call(cmd, args) {
     const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
     const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
     const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
-      invoke, cmd, operation,
+      invoke, cmd, operation, e,
     ) ?? null;
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
