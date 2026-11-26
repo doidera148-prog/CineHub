@@ -205,6 +205,7 @@ fn reserved_ranges_are_not_public() {
     use std::net::IpAddr;
     for ip in [
         "100.64.0.1",  // CGNAT
+        "192.88.99.1", // relay 6to4 obsoleto
         "0.1.2.3",     // 0.0.0.0/8
         "192.0.0.8",   // IETF
         "198.18.0.1",  // testes de rede
@@ -224,6 +225,7 @@ fn ipv6_global_unicast_and_iana_special_ranges_are_classified_safely() {
 
     for ip in [
         "2001:0::1",       // Teredo / IETF protocol assignments
+        "2001:1::4",       // unallocated IETF protocol assignment
         "2001:2::1",       // benchmarking
         "2001:db8::1",     // documentation
         "2002::1",         // 6to4
@@ -231,6 +233,8 @@ fn ipv6_global_unicast_and_iana_special_ranges_are_classified_safely() {
         "5f00::1",         // SRv6 SID space
         "64:ff9b:1::a00:1", // local-use NAT64 translation
         "100::1",          // discard-only
+        "fc00::1",         // unique-local
+        "fe80::1",         // link-local
     ] {
         let parsed: IpAddr = ip.parse().unwrap();
         assert!(!addon::ip_is_public(parsed), "{ip} should be rejected");
@@ -238,6 +242,7 @@ fn ipv6_global_unicast_and_iana_special_ranges_are_classified_safely() {
 
     for ip in [
         "2001:4860:4860::8888", // public global-unicast DNS address
+        "2001:1::1",            // IANA globally reachable PCP anycast
         "2001:3::1",            // IANA globally reachable AMT assignment
         "2001:20::1",           // IANA globally reachable ORCHIDv2 assignment
     ] {
