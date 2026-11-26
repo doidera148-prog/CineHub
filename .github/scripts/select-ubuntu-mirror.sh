@@ -43,13 +43,13 @@ for mirror in "${candidates[@]}"; do
 done
 
 probe_mirror() {
-  local mirror="$1" start elapsed suite
-  start=$(date +%s%N)
+  local mirror="$1" elapsed="0" request_time suite
   for suite in "$codename" "${codename}-updates" "${codename}-security"; do
-    curl --silent --show-error --fail --location --connect-timeout 3 --max-time 7 \
-      --output /dev/null "${mirror}/dists/${suite}/InRelease" 2>/dev/null || return 1
+    request_time=$(curl --silent --show-error --fail --location --connect-timeout 3 --max-time 7 \
+      --output /dev/null --write-out '%{time_total}' "${mirror}/dists/${suite}/InRelease" 2>/dev/null) || return 1
+    [[ "$request_time" =~ ^[0-9]+([.][0-9]+)?$ ]] || return 1
+    elapsed=$(awk -v total="$elapsed" -v current="$request_time" 'BEGIN { printf "%.6f", total + current }')
   done
-  elapsed=$(awk -v start="$start" -v end="$(date +%s%N)" 'BEGIN { printf "%.6f", (end-start)/1000000000 }')
   printf '%s\t%s\n' "$elapsed" "$mirror" >> "$result_file"
 }
 export -f probe_mirror
