@@ -165,8 +165,18 @@
     };
   }
 
-  function classifyDiagnostic(level, operation) {
+  function classifyDiagnostic(level, operation, source) {
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
+    // A slow operation is a performance signal even when the affected command belongs
+    // to updater/torrent/playback. Do not let the operation's subsystem overwrite its cause.
+    if (source === 'slow_operation') {
+      return {
+        event: 'performance.slow_operation',
+        subsystem: 'performance',
+        failure: 'operation_timeout',
+        severity: 'warning',
+      };
+    }
     const map = {
       catalog: ['catalog.error', 'catalog', 'catalog_source'],
       addons: ['catalog.error', 'addons', 'addon_failure'],
@@ -209,7 +219,7 @@
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
       ...classify(level, message),
-      ...(classifyDiagnostic(level, details.operation) || {}),
+      ...(classifyDiagnostic(level, details.operation, details.source) || {}),
       ...safeDiagnosticDetails(details),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
