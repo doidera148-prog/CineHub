@@ -386,6 +386,25 @@ test("falls back to unknown version when the native version provider rejects", a
 });
 
 
+test("classifies slow operations by diagnostic source before their underlying subsystem", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", {
+    source: "slow_operation",
+    operation: "updater",
+    durationMs: 9685,
+    component: "native_updater",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "performance.slow_operation");
+  assert.equal(payload.subsystem, "performance");
+  assert.equal(payload.failure, "operation_timeout");
+  assert.equal(payload.severity, "warning");
+  assert.equal(payload.diagnostic_source, "slow_operation");
+  assert.equal(payload.operation, "updater");
+  assert.equal(payload.duration_ms, 9685);
+  assert.equal(c.requests[0][1].body.includes("operação do backend lenta"), false);
+});
+
 test("classifies failures by subsystem without transmitting raw diagnostic text", async () => {
   const cases = [
     ["ERROR", "falha IPC do backend", "frontend.error", "native_bridge", "ipc_operation"],
