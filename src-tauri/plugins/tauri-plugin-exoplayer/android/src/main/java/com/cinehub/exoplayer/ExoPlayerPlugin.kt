@@ -242,14 +242,31 @@ internal object PlayerFullscreenWindowPolicy {
     }
 }
 
+@InvokeArg
+class ComposeHomeArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
-    /** Abre somente a shell Compose experimental; a Activity Tauri continua sendo a principal. */
+    /** Abre a Home Compose experimental com snapshot limitado da Home já carregada pelo Rust. */
     @Command
     fun openComposePreview(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeHomeArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para a prévia nativa Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("dados da prévia nativa excedem o limite permitido")
+            return
+        }
         try {
-            act.startActivity(Intent(act, CineHubComposeShellActivity::class.java))
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
+            act.startActivity(intent)
             invoke.resolve(JSObject())
         } catch (_: Exception) {
             invoke.reject("não foi possível abrir a prévia nativa Compose")
