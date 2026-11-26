@@ -36,12 +36,14 @@ async function call(cmd, args) {
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
     const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
     const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
+    const updaterDiagnostic = window.CineHubTelemetry?.nativeUpdaterErrorDiagnostic(e) || {};
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: e?.name, component,
       phase: 'native_bridge_call', codeRef: 'web.app.native_call',
-      ...commandDiagnostic,
+      ...commandDiagnostic, ...updaterDiagnostic,
     });
-    throw new Error(describeError(e));
+    const safeMessage = window.CineHubTelemetry?.stripNativeUpdaterDiagnostic(e) || describeError(e);
+    throw new Error(safeMessage);
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
     if (elapsed >= 8000) {
