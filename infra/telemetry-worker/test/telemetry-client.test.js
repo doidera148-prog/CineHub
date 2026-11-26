@@ -615,6 +615,27 @@ test("maps Android updater IPC commands to fixed diagnostic stages", () => {
   ]) assert.deepEqual(JSON.parse(JSON.stringify(api.nativeCommandDiagnostic(cmd))), { operation: "updater", component: "native_updater", phase, codeRef: ref });
 });
 
+test("parses only fixed native Android updater failure stages", () => {
+  const api = client().api;
+  const diagnostic = api.nativeUpdaterErrorDiagnostic({
+    message: "CINEHUB_UPDATER_DIAG|updater_download_verify_apk|IOException|sensitive detail"
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(diagnostic)), {
+    phase: "updater_download_verify_apk",
+    codeRef: "android.updater.download_verify_apk",
+    errorType: "IOException",
+  });
+  assert.equal(api.stripNativeUpdaterDiagnostic({
+    message: "CINEHUB_UPDATER_DIAG|updater_download_verify_apk|IOException|private path"
+  }), "private path");
+  assert.equal(api.nativeUpdaterErrorDiagnostic({
+    message: "CINEHUB_UPDATER_DIAG|arbitrary_phase|IOException|private"
+  }), null);
+  assert.equal(api.nativeUpdaterErrorDiagnostic({
+    message: "CINEHUB_UPDATER_DIAG|updater_download_verify_apk|SecretException|private"
+  }).errorType, "unknown");
+});
+
 test("captures recoverable Media3 codec and dropped-frame anomalies with fixed diagnostic references", async () => {
   const cases = [
     ["WARN", "falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
