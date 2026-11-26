@@ -816,8 +816,8 @@ test("accepts native Android updater stage diagnostics", async () => {
     });
     assert.equal(response.status, 201);
     const issue = JSON.parse(fixtureState.requests.find(x => x.url.endsWith("/issues")).options.body).body;
-    assert.match(issue, /Etapa:\\*\\* updater_digest_verify/);
-    assert.match(issue, /Duração:\\*\\* 1234 ms/);
+    assert.match(issue, /Etapa:\*\* updater_digest_verify/);
+    assert.match(issue, /Duração:\*\* 1234 ms/);
   } finally { fixtureState.restore(); }
 });
 
