@@ -211,7 +211,12 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
 }
 
 @Composable
-private fun PreviewTile(\n    label: String,\n    focusRequester: FocusRequester?,\n    onFocusUp: FocusRequester?,\n) {
+private fun PreviewTile(
+    label: String,
+    focusRequester: FocusRequester?,
+    onFocusUp: FocusRequester?,
+) {
+    var isFocused by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .width(220.dp)
