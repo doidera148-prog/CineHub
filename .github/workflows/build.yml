@@ -155,7 +155,7 @@ jobs:
       - name: Selecionar espelhos Ubuntu V3 para dependências do Playwright
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99cinehub-network > /dev/null
       - name: Instalar Chromium do Playwright
         working-directory: tests/web
         run: npx playwright install --with-deps chromium
