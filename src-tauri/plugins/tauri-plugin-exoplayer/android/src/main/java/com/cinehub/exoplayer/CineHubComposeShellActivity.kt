@@ -85,9 +85,9 @@ private data class PreviewCatalog(
 
 @Composable
 private fun CineHubComposeShell(onClose: () -> Unit) {
-    val featuredFocus = FocusRequester()
-    val catalogFocus = FocusRequester()
-    val closeFocus = FocusRequester()
+    val featuredFocus = remember { FocusRequester() }
+    val catalogFocus = remember { FocusRequester() }
+    val closeFocus = remember { FocusRequester() }
     var lastFocusedNode by rememberSaveable {
         mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
     }
