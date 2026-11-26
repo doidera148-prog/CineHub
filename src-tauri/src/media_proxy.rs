@@ -845,30 +845,16 @@ mod tests {
             HeaderValue::from_static("Bearer second-account"),
         )];
 
-        let first = register_child(
-            &state,
-            &base,
-            "segment-001.ts",
-            &first_headers,
-        )
-        .await
-        .unwrap();
-        let repeated = register_child(
-            &state,
-            &base,
-            "segment-001.ts",
-            &first_headers,
-        )
-        .await
-        .unwrap();
-        let different_credentials = register_child(
-            &state,
-            &base,
-            "segment-001.ts",
-            &second_headers,
-        )
-        .await
-        .unwrap();
+        let first = register_child(&state, &base, "segment-001.ts", &first_headers)
+            .await
+            .unwrap();
+        let repeated = register_child(&state, &base, "segment-001.ts", &first_headers)
+            .await
+            .unwrap();
+        let different_credentials =
+            register_child(&state, &base, "segment-001.ts", &second_headers)
+                .await
+                .unwrap();
 
         assert_eq!(first, repeated, "playlist refresh should reuse the same token");
         assert_ne!(
@@ -878,7 +864,13 @@ mod tests {
         assert_eq!(state.sessions.read().await.len(), 2);
         assert_eq!(state.child_tokens.read().await.len(), 1);
         assert_eq!(
-            state.child_tokens.read().await.get("http://127.0.0.1:43127/live/segment-001.ts").unwrap().len(),
+            state
+                .child_tokens
+                .read()
+                .await
+                .get("http://127.0.0.1:43127/live/segment-001.ts")
+                .unwrap()
+                .len(),
             2,
             "one URL can retain separate tokens for distinct authorization contexts"
         );
