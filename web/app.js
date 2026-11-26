@@ -429,7 +429,31 @@ async function playOpenedTorrent(input, fallbackName) {
 // ---------- Páginas ----------
 
 async function homePage(alive) {
-  setView(`<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  const nativePreviewButton = /Android/i.test(navigator.userAgent)
+    ? '<div class="actions"><button id="open-compose-home" class="chip" type="button">Abrir prévia nativa (Compose)</button></div>'
+    : '';
+  setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  $('#open-compose-home')?.addEventListener('click', async () => {
+    const payload = JSON.stringify({
+      rows: rows.slice(0, 18).map((row) => ({
+        title: String(row.title || 'Catálogo').slice(0, 100),
+        metas: (row.metas || []).slice(0, 12).map((meta) => ({
+          name: String(meta.name || '').slice(0, 120),
+          releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+          type: String(meta.catalogKind || meta.type || '').slice(0, 20),
+        })).filter((meta) => meta.name),
+      })),
+    });
+    if (payload.length > 180_000) {
+      toast('A prévia nativa recebeu dados demais. Reduza a quantidade de catálogos e tente novamente.');
+      return;
+    }
+    try {
+      await call('plugin:exoplayer|open_compose_preview', { payload });
+    } catch (err) {
+      toast(`Não consegui abrir a prévia Compose: ${err.message}`);
+    }
+  });
   // Um tipo que falha não derruba o outro: usa o que respondeu.
   const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
   if (!alive()) return;
