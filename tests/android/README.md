@@ -1,65 +1,68 @@
-# Android torrent resource profiling
+# Android: profiling de memória sem TV Box física
 
-Este harness coleta snapshots de `dumpsys meminfo` do processo `com.cinehub.app`, além de diagnóstico térmico, CPU e erros recentes do logcat. Ele **não gera carga BitTorrent automaticamente** e não substitui testes em um dispositivo físico.
+O fluxo padrão de regressão de memória usa o Google TV Emulator no GitHub Actions. Não é necessário conectar celular, TV Box ou dispositivo físico.
 
-## Requisitos
+## Perfil automatizado no CI
 
-- Android/Google TV com CineHub instalado.
-- Android Platform Tools (`adb`) no PATH.
-- Depuração USB/rede autorizada.
-- Um único dispositivo conectado ao ADB.
+O job Android cria um emulador Google TV x86 com:
+- 1.536 MiB de RAM virtual (hw.ramSize=1536);
+- 2 vCPUs;
+- resolução virtual de 1280×720;
+- ro.config.low_ram=true, para exercitar o caminho Android de dispositivo com pouca memória e a política low-RAM do ExoPlayer.
 
-## Captura
+Depois de instalar e iniciar o CineHub, o workflow executa:
 
-Na raiz do repositório, escolha um diretório explícito para conseguir marcá-lo em outro terminal:
+    bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
 
-```bash
-OUT="artifacts/android-torrent-profile-$(date -u +%Y%m%dT%H%M%SZ)"
-printf '%s\n' "$OUT" > /tmp/cinehub-android-profile-dir.txt
-bash tests/android/profile-torrent-memory.sh 1800 5 "$OUT"
-```
+O script recusa dispositivos físicos e exige que o Android confirme ro.kernel.qemu=1 e ro.config.low_ram=true. Durante 180 segundos, coleta dumpsys meminfo a cada 5 segundos e registra PSS, RSS, memória disponível, PID e horário. A carga automatizada inclui navegação D-pad, notificações de pressão de memória (RUNNING_MODERATE, BACKGROUND e COMPLETE), ida ao background e ciclos de force-stop/reabertura.
 
-Argumentos: duração em segundos (padrão 600), intervalo entre amostras em segundos (padrão 5) e diretório de saída opcional. O pacote é obtido do identificador atual do Tauri (`com.cinehub.app`). O `metadata.txt` grava também `started_epoch`, usado para calcular o tempo decorrido das fases.
+Os arquivos são anexados ao artefato do job Android:
+- metadata.txt: configuração e memória reportada pelo emulador;
+- samples.tsv: série temporal com PSS/RSS e memória disponível;
+- events.tsv: ações aplicadas em cada fase;
+- meminfo-*.txt: dumps completos por amostra;
+- final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha.
 
-## Cenário manual reproduzível
+## O que esse teste valida — e o que não valida
 
-Faça uma captura separada por cenário, sem alterar qualidade/resolução entre execuções:
+Valida automaticamente: inicialização do APK no Android, footprint do processo, regressões de heap Java/nativo observáveis por dumpsys meminfo, sobrevivência a notificações de trim, navegação e ciclos de encerramento/reabertura em um perfil virtual low-RAM.
 
-1. **Idle/base:** CineHub aberto, sem reprodução, por 60 s.
-2. **Torrent inicial:** iniciar um torrent de teste legal e controlado; aguardar metadata e início da reprodução.
-3. **Playback contínuo:** manter reprodução por 5–10 min sem interagir.
-4. **Seek:** executar 30 seeks alternados entre pontos já baixados e pontos ainda não baixados, aguardando a estabilização entre eles.
-5. **Troca/cancelamento:** trocar ou cancelar a reprodução 10 vezes, aguardando o encerramento de cada operação.
-6. **Pós-playback:** parar o player e capturar mais 60 s para observar se memória/threads retornam ao patamar ocioso.
+Não simula uma TV Box específica: firmware/vendor, drivers, codec e surface de hardware, largura de banda real de memória, pressão do kernel/page cache, I/O físico, temperatura e throttling. thermalservice do emulador não deve ser usado como medição térmica de hardware.
 
-Marque as fases em um segundo terminal no mesmo computador. Como variáveis de shell não são compartilhadas entre terminais, recupere o caminho gravado pelo primeiro terminal antes de marcar as fases:
+O script não gera um swarm BitTorrent nem inicia uma reprodução torrent pela interface. O motor torrent continua coberto pelos testes Rust existentes, que usam fixtures e sessões locais sem depender de peers públicos; o perfil do emulador complementa essa cobertura medindo o processo Android real. Portanto, a regressão automatizada não depende de TV Box física, mas um resultado de emulador não deve ser descrito como benchmark de desempenho de um modelo de TV Box.
 
-```bash
-OUT="$(cat /tmp/cinehub-android-profile-dir.txt)"
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-start
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" torrent-start
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-steady
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" seek-burst "30 seeks"
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" switch-cancel "10 trocas/cancelamentos"
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-stop
-bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-end
-```
+## Execução local no emulador
 
-O arquivo `phase-markers.tsv` registra UTC e segundos desde o início, permitindo correlacionar as fases com os snapshots `meminfo-*.txt` sem precisar estimar horários depois. Use apenas notas técnicas; não registre títulos, URLs privadas, magnets ou dados pessoais.
+Com um único Android Emulator iniciado, o CineHub instalado e adb no PATH:
 
-Registre no relatório:
-- modelo da TV Box/celular, RAM física, versão Android e versão/commit do CineHub;
-- torrent de teste, tamanho, número aproximado de peers e condições da rede;
-- pico, mediana e tendência de PSS por fase, não apenas uma amostra isolada;
-- temperatura/thermal status e mensagens de erro relevantes.
+    bash tests/android/profile-emulator-memory.sh 180 5 artifacts/android-emulator-profile
 
-## Interpretação e limites
+O próprio script verifica que o alvo é um emulador em modo low-RAM. Para reproduzir o perfil do CI, configure o AVD com 1536 MiB de RAM e inicie o emulador com -prop ro.config.low_ram=true.
 
-- `dumpsys meminfo` fornece PSS/heap e categorias do processo; compare snapshots do mesmo dispositivo.
-- PSS não equivale ao consumo total de RAM do sistema nem mede diretamente cache de arquivos/kernel.
-- `thermalservice` e `cpuinfo` são amostras finais, não séries temporais.
-- A ausência do PID em uma amostra pode indicar encerramento/crash ou mudança de processo; investigue o logcat e não descarte a amostra.
-- Emulador/CI é útil para regressões funcionais, mas não substitui uma TV Box de entrada para validar pressão de memória, I/O e throttling.
-- Não há limite universal de PSS definido neste script. Estabeleça baseline por dispositivo antes de criar gates automáticos.
+## Captura manual opcional em dispositivo físico
 
-O diretório de saída pode conter identificadores do dispositivo e logs locais; revise antes de compartilhar publicamente.
+A captura antiga continua disponível como diagnóstico complementar, não como requisito de CI:
+
+    OUT="artifacts/android-torrent-profile-$(date -u +%Y%m%dT%H%M%SZ)"
+    printf '%s\n' "$OUT" > /tmp/cinehub-android-profile-dir.txt
+    bash tests/android/profile-torrent-memory.sh 1800 5 "$OUT"
+
+Para marcar fases manualmente em outro terminal:
+
+    OUT="$(cat /tmp/cinehub-android-profile-dir.txt)"
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-start
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" torrent-start
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-steady
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" seek-burst "30 seeks"
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" switch-cancel "10 trocas/cancelamentos"
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-stop
+    bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-end
+
+Essa captura manual é útil para investigação de uma TV Box específica, mas não bloqueia a validação automatizada.
+
+## Interpretação
+
+- Compare PSS/RSS e memória disponível somente entre execuções com a mesma configuração virtual.
+- PSS não equivale à RAM total do sistema nem inclui diretamente cache de arquivos/kernel.
+- Não defina um limite universal com base em uma única execução. Primeiro estabeleça baseline e observe tendência, regressões e encerramentos.
+- Os artefatos podem conter logs e metadados de execução; revise-os antes de publicar fora do repositório.

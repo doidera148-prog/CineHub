@@ -656,13 +656,24 @@ jobs:
           printf 'no\\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
           test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
           test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
+          # AVD limitado para regressões de memória; não depende de hardware físico.
+          AVD_CONFIG="$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
+          sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_CONFIG"
+          cat >> "$AVD_CONFIG" <<'EOF'
+          hw.ramSize=1536
+          vm.heapSize=256
+          hw.cpu.ncore=2
+          hw.lcd.width=1280
+          hw.lcd.height=720
+          hw.lcd.density=213
+          EOF
           command -v adb
           # O runner é efêmero: reinicia o servidor ADB e desativa a autorização
           # por chave RSA do emulador para evitar o estado "device unauthorized".
           adb kill-server || true
           adb start-server
           EMULATOR_LOG="$RUNNER_TEMP/google-tv-emulator.log"
-          "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -memory 1536 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect -prop ro.config.low_ram=true >"$EMULATOR_LOG" 2>&1 &
           for attempt in $(seq 1 60); do
             if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
               break
@@ -753,12 +764,17 @@ jobs:
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
+          # Captura de memória sem dispositivo físico; falhas preservam os diagnósticos.
+          mkdir -p memory-profile
+          bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: cinehub-android-phone-tv
           path: |
             signed/*.apk
             audit/*.txt
+            memory-profile/
 
   release:
     # Só publica quando todos os builds passaram e a versão foi resolvida.
