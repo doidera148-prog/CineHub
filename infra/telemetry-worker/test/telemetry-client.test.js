@@ -653,15 +653,23 @@ test("classifies slow search IPC as a performance timeout with native-search con
   assert.equal(payload.duration_ms, 15305);
 });
 
-test("preserves updater command-specific code references instead of replacing them with the generic bridge reference", () => {
+test("builds IPC failure metadata without overwriting the updater-specific code reference", () => {
   const api = client().api;
   assert.deepEqual(
-    JSON.parse(JSON.stringify(api.nativeCommandDiagnostic("plugin:android-updater|downloadAndInstall"))),
+    JSON.parse(JSON.stringify(api.nativeCommandFailureDetails(
+      "plugin:android-updater|downloadAndInstall",
+      { phase: "updater_download_install", durationMs: 15305 },
+    ))),
     {
       operation: "updater",
       component: "native_updater",
       phase: "updater_download_install",
+      durationMs: 15305,
       codeRef: "web.app.updater.download_install",
     },
+  );
+  assert.equal(
+    api.nativeCommandFailureDetails("unrecognized_command", null).codeRef,
+    "web.app.native_call",
   );
 });
