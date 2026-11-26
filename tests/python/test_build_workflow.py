@@ -283,9 +283,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
         self.assertIn("const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
-        self.assertIn("function checkAndroidUpdate({ manual = false } = {})", app_js)
-        self.assertIn("store.get(ANDROID_UPDATE_LAST_CHECK_KEY, 0)", app_js)
+        self.assertIn("function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})", app_js)
+        self.assertIn("store.get(androidUpdateLastCheckKey(channel), 0)", app_js)
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
+        self.assertIn('id="android-update-channel"', app_js)
+        self.assertIn("androidUpdatePendingKey(selectedAndroidUpdateChannel)", app_js)
+        self.assertIn("plugin:android-updater|checkUpdate', { channel }", app_js)
+        self.assertIn("channel: selectedAndroidUpdateChannel", app_js)
+        self.assertIn("fun selectLatestBetaRelease(releases: JSONArray)", updater)
+        self.assertIn("AndroidUpdatePolicy.isTagForChannel(tagName, channel)", updater)
         self.assertIn("void checkAndroidUpdate().catch", app_js)
         self.assertRegex(app_js, r"pendingAndroidUpdate\s*\?\s*'Atualizar'\s*:\s*'Atualizações'")
         self.assertIn("await askConfirm(", app_js)
@@ -336,7 +342,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
-        self.assertIn("github.event_name != 'pull_request'", release)
+        self.assertIn("github.event_name == 'schedule'", release)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", release)
         self.assertIn("always()", release)
         self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
@@ -357,13 +364,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("body_path: release-notes.md", release)
         self.assertIn("softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4", release)
         self.assertIn("releases/generate-notes", release)
-        self.assertIn(
-            "name: CineHub ${{ needs.prepare-release.outputs.version }}",
-            release,
-        )
-        self.assertNotIn("(build ${{ github.run_number }})", release)
-        self.assertIn("tag_name: build-${{ github.run_number }}", release)
+        self.assertIn("format('CineHub {0} Beta (build {1})'", release)
+        self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
+        self.assertIn("format('beta-build-{0}', github.run_number)", release)
+        self.assertIn("format('build-{0}', github.run_number)", release)
         self.assertIn("tail -n +11", release)
+        self.assertIn("isPrerelease == false", self.workflow)
+        self.assertIn("isPrerelease == true", release)
         self.assertIn("fail_on_unmatched_files: false", release)
 
     def test_release_notes_extractor_selects_one_version_and_fails_when_missing(self):
