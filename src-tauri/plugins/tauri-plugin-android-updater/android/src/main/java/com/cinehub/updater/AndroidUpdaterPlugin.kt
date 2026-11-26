@@ -159,11 +159,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun runInBackground(invoke: Invoke, action: () -> JSObject) {
         Thread {
+            clearFailureDiagnostics()
             val startedAt = android.os.SystemClock.elapsedRealtime()
             updaterFailurePhase.set("updater_unknown")
             try {
                 invoke.resolve(action())
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
                 val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
                 saveFailureDiagnostics(
                     updaterFailurePhase.get() ?: "updater_unknown",
@@ -176,6 +177,14 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 updaterFailurePhase.remove()
             }
         }.start()
+    }
+
+    private fun clearFailureDiagnostics() {
+        activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE).edit()
+            .remove(FAILURE_PHASE_KEY)
+            .remove(FAILURE_TYPE_KEY)
+            .remove(FAILURE_DURATION_KEY)
+            .apply()
     }
 
     private fun setUpdaterFailurePhase(phase: String) {
