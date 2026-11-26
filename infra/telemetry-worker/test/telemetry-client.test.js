@@ -596,6 +596,25 @@ test("maps torrent IPC commands to specific allowlisted operation diagnostics", 
 });
 
  
+test("classifies slow updater IPC as performance rather than updater failure", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", { source: "slow_operation", operation: "updater", durationMs: 9685, component: "native_updater", phase: "native_bridge_call", codeRef: "web.app.native_call" });
+  const p = JSON.parse(c.requests[0][1].body);
+  assert.equal(p.event, "performance.slow_operation");
+  assert.equal(p.subsystem, "updater");
+  assert.equal(p.failure, "update_slow_operation");
+  assert.equal(p.duration_ms, 9685);
+});
+
+test("maps Android updater IPC commands to fixed diagnostic stages", () => {
+  const api = client().api;
+  for (const [cmd, phase, ref] of [
+    ["plugin:android-updater|checkUpdate", "updater_check_release", "web.app.updater.check_update"],
+    ["plugin:android-updater|downloadAndInstall", "updater_download_install", "web.app.updater.download_install"],
+    ["plugin:android-updater|requestInstallPermission", "updater_permission", "web.app.updater.check_update"],
+  ]) assert.deepEqual(JSON.parse(JSON.stringify(api.nativeCommandDiagnostic(cmd))), { operation: "updater", component: "native_updater", phase, codeRef: ref });
+});
+
 test("captures recoverable Media3 codec and dropped-frame anomalies with fixed diagnostic references", async () => {
   const cases = [
     ["WARN", "falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
