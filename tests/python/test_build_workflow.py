@@ -336,7 +336,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
-        self.assertIn("github.event_name != 'pull_request'", release)
+        self.assertIn("github.event_name == 'schedule'", release)
+        self.assertIn("github.event_name == 'workflow_dispatch'", release)
+        self.assertNotIn("github.event_name == 'push'", release)
+        self.assertNotIn("github.event_name == 'pull_request'", release)
         self.assertIn("always()", release)
         self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
