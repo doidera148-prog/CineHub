@@ -839,3 +839,66 @@ test("rejects unrecognized native updater stages", async () => {
     assert.equal(fixtureState.requests.length, 0);
   } finally { fixtureState.restore(); }
 });
+
+
+test("accepts every native Android updater phase with typed failure metadata", async () => {
+  const fixtureState = fixture();
+  try {
+    const cases = [
+      ["updater_release_fetch", "IOException", 101],
+      ["updater_apk_download", "SecurityException", 202],
+      ["updater_digest_verify", "IllegalArgumentException", 303],
+      ["updater_signature_verify", "IllegalStateException", 404],
+      ["updater_package_install", "IOException", 505],
+      ["updater_unknown", "unknown", 0],
+    ];
+    for (const [phase, errorType, durationMs] of cases) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        message: "Falha técnica no atualizador.",
+        version: `0.3.0-${phase}`,
+        platform: "android",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        diagnostic_source: "ipc",
+        error_type: errorType,
+        operation: "updater",
+        component: "native_updater",
+        phase,
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 201, phase);
+      const issue = JSON.parse(
+        fixtureState.requests.filter(request => request.url.endsWith("/issues")).at(-1).options.body
+      ).body;
+      assert.ok(issue.includes(`Etapa:** ${phase}`), phase);
+      assert.ok(issue.includes(`Tipo de erro:** ${errorType}`), phase);
+      assert.ok(issue.includes(`Duração:** ${durationMs} ms`), phase);
+    }
+    assert.equal(fixtureState.createdIssues.length, cases.length);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects native updater durations outside the bounded integer range", async () => {
+  const fixtureState = fixture();
+  try {
+    for (const durationMs of [-1, 1.5, 600001, "1234"]) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        operation: "updater",
+        component: "native_updater",
+        phase: "updater_apk_download",
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 400, String(durationMs));
+      assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    }
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
