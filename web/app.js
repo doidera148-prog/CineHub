@@ -438,10 +438,12 @@ async function homePage(alive) {
       rows: rows.slice(0, 18).map((row) => ({
         title: String(row.title || 'Catálogo').slice(0, 100),
         metas: (row.metas || []).slice(0, 12).map((meta) => ({
+          id: String(meta.id || '').slice(0, 256),
+          type: String(meta.type || '').slice(0, 20),
+          catalogKind: meta.catalogKind === 'anime' ? 'anime' : '',
           name: String(meta.name || '').slice(0, 120),
           releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
-          type: String(meta.catalogKind || meta.type || '').slice(0, 20),
-        })).filter((meta) => meta.name),
+        })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
       })),
     });
     if (payload.length > 180_000) {
@@ -449,7 +451,11 @@ async function homePage(alive) {
       return;
     }
     try {
-      await call('plugin:exoplayer|open_compose_preview', { payload });
+      const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
+      if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
+        const animeContext = selection.contentKind === 'anime' ? '/anime' : '';
+        location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
+      }
     } catch (err) {
       toast(`Não consegui abrir a prévia Compose: ${err.message}`);
     }
