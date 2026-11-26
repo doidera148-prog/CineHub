@@ -19,7 +19,16 @@ const OLD_LOG_FILE: &str = "cinehub.log.1";
 const MAX_MESSAGE_CHARS: usize = 500;
 /// Partes do nome de um parâmetro que indicam segredo (ex.: `?apikey=…`).
 const SECRET_KEYS: &[&str] = &[
-    "key", "token", "secret", "pass", "auth", "sig", "session", "credential", "csrf", "jwt",
+    "key",
+    "token",
+    "secret",
+    "pass",
+    "auth",
+    "sig",
+    "session",
+    "credential",
+    "csrf",
+    "jwt",
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -36,11 +45,7 @@ const SENSITIVE_HEADERS: &[&str] = &[
 
 /// Remove o que identifica o usuário ou dá acesso a algo: URLs, magnets, IPs, hashes e segredos.
 pub fn redact(input: &str) -> String {
-    let joined = input
-        .lines()
-        .map(redact_line)
-        .collect::<Vec<_>>()
-        .join(" ");
+    let joined = input.lines().map(redact_line).collect::<Vec<_>>().join(" ");
     joined.chars().take(MAX_MESSAGE_CHARS).collect()
 }
 
