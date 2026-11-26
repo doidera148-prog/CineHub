@@ -39,6 +39,21 @@ class DownloadAndInstallArgs {
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
+    fun getLastFailureDiagnostics(invoke: Invoke) {
+        val prefs = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
+        val phase = prefs.getString(FAILURE_PHASE_KEY, "") .orEmpty()
+        val errorType = prefs.getString(FAILURE_TYPE_KEY, "unknown").orEmpty()
+        val duration = prefs.getLong(FAILURE_DURATION_KEY, -1L)
+        invoke.resolve(JSObject().apply {
+            put("available", phase.isNotBlank())
+            put("phase", phase)
+            put("errorType", errorType)
+            if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
+        })
+        prefs.edit().remove(FAILURE_PHASE_KEY).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
+    }
+
+    @Command
     fun getSignatureDiagnostics(invoke: Invoke) {
         val diagnostic = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
             .getString(DIAGNOSTICS_KEY, "")
@@ -52,6 +67,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun checkUpdate(invoke: Invoke) {
         runInBackground(invoke) {
+            setUpdaterFailurePhase("updater_release_fetch")
             val release = fetchLatestRelease()
             val current = currentPackageInfo()
             JSObject().apply {
@@ -115,6 +131,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 return@runInBackground JSObject().apply { put("permissionRequired", true) }
             }
 
+            setUpdaterFailurePhase("updater_release_fetch")
             val release = fetchLatestRelease()
             if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
                 throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
@@ -124,8 +141,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 throw IOException("O CineHub já está na versão mais recente.")
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
+            setUpdaterFailurePhase("updater_apk_download")
             val apk = downloadAndVerify(asset, release)
             withStagedApk(apk, { stagedApk ->
+                setUpdaterFailurePhase("updater_package_install")
                 startPackageInstaller(stagedApk, asset.downloadUrl)
             }) {
                 Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
@@ -140,13 +159,43 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun runInBackground(invoke: Invoke, action: () -> JSObject) {
         Thread {
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            updaterFailurePhase.set("updater_unknown")
             try {
                 invoke.resolve(action())
             } catch (error: Throwable) {
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                saveFailureDiagnostics(
+                    updaterFailurePhase.get() ?: "updater_unknown",
+                    safeUpdaterErrorType(error),
+                    elapsed,
+                )
                 Log.e(TAG, "Falha no atualizador Android.", error)
                 invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
+            } finally {
+                updaterFailurePhase.remove()
             }
         }.start()
+    }
+
+    private fun setUpdaterFailurePhase(phase: String) {
+        updaterFailurePhase.set(phase)
+    }
+
+    private fun saveFailureDiagnostics(phase: String, errorType: String, durationMs: Long) {
+        activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE).edit()
+            .putString(FAILURE_PHASE_KEY, phase)
+            .putString(FAILURE_TYPE_KEY, errorType)
+            .putLong(FAILURE_DURATION_KEY, durationMs.coerceAtMost(600_000L))
+            .apply()
+    }
+
+    private fun safeUpdaterErrorType(error: Throwable): String = when (error) {
+        is IOException -> "IOException"
+        is SecurityException -> "SecurityException"
+        is IllegalArgumentException -> "IllegalArgumentException"
+        is IllegalStateException -> "IllegalStateException"
+        else -> "unknown"
     }
 
     private data class CurrentPackage(val versionCode: Long, val versionName: String)
@@ -242,6 +291,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             "Verificação iniciada. Versão instalada: ${currentPackageInfo().versionName}; " +
                 "versão solicitada: ${release.name}; Android: ${Build.VERSION.SDK_INT}."
         )
+        setUpdaterFailurePhase("updater_apk_download")
         val connection = openHttpsConnection(asset.downloadUrl, "application/octet-stream")
         val directory = File(activity.cacheDir, "app-updates")
         if (!directory.exists() && !directory.mkdirs()) {
@@ -290,6 +340,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             temporary.delete()
             throw IOException("O APK baixado está incompleto.")
         }
+        setUpdaterFailurePhase("updater_digest_verify")
         val actualDigest = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         if (!MessageDigest.isEqual(
                 actualDigest.toByteArray(Charsets.US_ASCII),
@@ -318,6 +369,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             throw IOException("O APK não corresponde ao pacote ou à versão publicados para o CineHub.")
         }
 
+        setUpdaterFailurePhase("updater_signature_verify")
         val signerCertificatesMatch = try {
             val installedPackage = activity.packageManager.getPackageInfo(
                 activity.packageName,
@@ -508,6 +560,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         const val TAG = "CineHubUpdater"
         const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"
         const val DIAGNOSTICS_KEY = "last_signature_diagnostic"
+        const val FAILURE_PHASE_KEY = "last_failure_phase"
+        const val FAILURE_TYPE_KEY = "last_failure_type"
+        const val FAILURE_DURATION_KEY = "last_failure_duration"
+        val updaterFailurePhase = ThreadLocal<String>()
         const val MAX_DIAGNOSTICS_CHARS = 8_000
         const val RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
         const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases/latest"
