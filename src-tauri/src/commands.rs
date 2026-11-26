@@ -205,16 +205,15 @@ async fn run_catalogs(
         let cache = state.cache.clone();
         let extra = extra.clone();
         async move {
-            let (metas, error) =
-                match bounded_with_timeout(
-                    addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra),
-                    timeout,
-                )
-                .await
-                {
-                    Ok(m) => (m, None),
-                    Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
-                };
+            let (metas, error) = match bounded_with_timeout(
+                addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra),
+                timeout,
+            )
+            .await
+            {
+                Ok(m) => (m, None),
+                Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
+            };
             json!({
                 "title": c.name.clone().unwrap_or_else(|| c.id.clone()),
                 "addon": a.manifest.name,
