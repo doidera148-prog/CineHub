@@ -29,6 +29,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.atomic.AtomicBoolean
 
 @InvokeArg
 class DownloadAndInstallArgs {
@@ -38,6 +39,8 @@ class DownloadAndInstallArgs {
 
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
+    private val updaterOperationInProgress = AtomicBoolean(false)
+
     @Command
     fun getLastFailureDiagnostics(invoke: Invoke) {
         val prefs = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
@@ -158,6 +161,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun runInBackground(invoke: Invoke, action: () -> JSObject) {
+        if (!updaterOperationInProgress.compareAndSet(false, true)) {
+            invoke.reject(UPDATER_BUSY_MESSAGE)
+            return
+        }
         Thread {
             clearFailureDiagnostics()
             val startedAt = android.os.SystemClock.elapsedRealtime()
@@ -175,6 +182,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
             } finally {
                 updaterFailurePhase.remove()
+                updaterOperationInProgress.set(false)
             }
         }.start()
     }
@@ -567,6 +575,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private companion object {
         const val TAG = "CineHubUpdater"
+        const val UPDATER_BUSY_MESSAGE = "O atualizador já está em execução."
         const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"
         const val DIAGNOSTICS_KEY = "last_signature_diagnostic"
         const val FAILURE_PHASE_KEY = "last_failure_phase"
