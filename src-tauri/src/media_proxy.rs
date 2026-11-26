@@ -34,10 +34,24 @@ struct Target {
     expires: Instant,
 }
 
+#[derive(Clone, Hash, PartialEq, Eq)]
+struct ChildCacheKey {
+    url: String,
+    headers: Vec<(String, Vec<u8>)>,
+}
+
+#[derive(Clone)]
+struct ChildCacheEntry {
+    token: String,
+    expires: Instant,
+}
+
 #[derive(Clone)]
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
+    // Repeated live-HLS playlist refreshes must reuse existing segment/key tokens.
+    child_tokens: Arc<RwLock<HashMap<ChildCacheKey, ChildCacheEntry>>>,
     #[cfg(test)]
     allow_loopback_targets: bool,
 }
@@ -65,6 +79,7 @@ impl MediaProxy {
         let state = ProxyState {
             client,
             sessions: Arc::new(RwLock::new(HashMap::new())),
+            child_tokens: Arc::new(RwLock::new(HashMap::new())),
             #[cfg(test)]
             allow_loopback_targets: false,
         };
@@ -499,16 +514,7 @@ async fn register_child(
             "playlist referencia destino não permitido".into(),
         ));
     }
-    let token = Uuid::new_v4().simple().to_string();
-    let mut sessions = state.sessions.write().await;
-    sessions.retain(|_, v| v.expires > Instant::now());
-    if sessions.len() >= 4096 {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            "limite de recursos HLS atingido".into(),
-        ));
-    }
-    let force_hls = url.path().to_ascii_lowercase().ends_with(".m3u8");
+
     let child_headers = if url.origin() == base.origin() {
         headers.to_vec()
     } else {
@@ -523,13 +529,57 @@ async fn register_child(
             .cloned()
             .collect()
     };
+    let key = ChildCacheKey {
+        url: url.as_str().to_owned(),
+        headers: child_headers
+            .iter()
+            .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes().to_vec()))
+            .collect(),
+    };
+
+    // Keep lock ordering stable (sessions, then child_tokens) so live playlist refreshes
+    // cannot race and mint duplicate credentials for the same URL/header context.
+    let now = Instant::now();
+    let mut sessions = state.sessions.write().await;
+    sessions.retain(|_, target| target.expires > now);
+    let mut child_tokens = state.child_tokens.write().await;
+    child_tokens.retain(|_, entry| {
+        entry.expires > now && sessions.contains_key(&entry.token)
+    });
+
+    if let Some(entry) = child_tokens.get_mut(&key) {
+        if let Some(target) = sessions.get_mut(&entry.token) {
+            let expires = now + SESSION_TTL;
+            target.expires = expires;
+            entry.expires = expires;
+            return Ok(format!("/media/{}", entry.token));
+        }
+    }
+
+    if sessions.len() >= 4096 {
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            "limite de recursos HLS atingido".into(),
+        ));
+    }
+
+    let token = Uuid::new_v4().simple().to_string();
+    let force_hls = url.path().to_ascii_lowercase().ends_with(".m3u8");
+    let expires = now + SESSION_TTL;
     sessions.insert(
         token.clone(),
         Target {
             url,
             headers: child_headers,
             force_hls,
-            expires: Instant::now() + SESSION_TTL,
+            expires,
+        },
+    );
+    child_tokens.insert(
+        key,
+        ChildCacheEntry {
+            token: token.clone(),
+            expires,
         },
     );
     Ok(format!("/media/{token}"))
@@ -546,6 +596,7 @@ mod tests {
                 .build()
                 .unwrap(),
             sessions: Arc::new(RwLock::new(HashMap::new())),
+            child_tokens: Arc::new(RwLock::new(HashMap::new())),
             allow_loopback_targets: true,
         }
     }
@@ -799,6 +850,53 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(&segment_body[..], b"bcd");
+    }
+
+    #[tokio::test]
+    async fn repeated_live_playlist_resources_reuse_tokens_without_sharing_credentials() {
+        let state = local_test_state();
+        let base = Url::parse("http://127.0.0.1:43127/live/index.m3u8").unwrap();
+        let first_headers = vec![(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer first-account"),
+        )];
+        let second_headers = vec![(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer second-account"),
+        )];
+
+        let first = register_child(
+            &state,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let repeated = register_child(
+            &state,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let different_credentials = register_child(
+            &state,
+            &base,
+            "segment-001.ts",
+            &second_headers,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(first, repeated, "playlist refresh should reuse the same token");
+        assert_ne!(
+            first, different_credentials,
+            "different authorization contexts must never share a child token"
+        );
+        assert_eq!(state.sessions.read().await.len(), 2);
+        assert_eq!(state.child_tokens.read().await.len(), 2);
     }
 
     #[test]
