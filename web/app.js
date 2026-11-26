@@ -44,7 +44,7 @@ async function call(cmd, args) {
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
       durationMs: nativeUpdaterDiagnostic?.durationMs,
-      codeRef: 'web.app.native_call',
+      codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
     });
     throw new Error(describeError(e));
   } finally {
