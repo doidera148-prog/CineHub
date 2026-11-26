@@ -19,8 +19,10 @@
   ]);
   const COMMAND_PREFIX = 'plugin:android-updater|';
 
-  async function readAfterFailure(invoke, command, operation) {
-    if (operation !== 'updater' || typeof command !== 'string' || !command.startsWith(COMMAND_PREFIX)) {
+  async function readAfterFailure(invoke, command, operation, error) {
+    const errorMessage = String(error?.message || error || '');
+    if (errorMessage.includes('O atualizador já está em execução.')
+      || operation !== 'updater' || typeof command !== 'string' || !command.startsWith(COMMAND_PREFIX)) {
       return null;
     }
     try {
