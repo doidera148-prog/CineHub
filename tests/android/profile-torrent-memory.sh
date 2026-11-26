@@ -27,10 +27,12 @@ fi
 
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
+start_epoch=$(date +%s)
 {
   echo "package=$PACKAGE"
   echo "duration_seconds=$DURATION_SECONDS"
   echo "interval_seconds=$INTERVAL_SECONDS"
+  echo "started_epoch=$start_epoch"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "device=$(adb shell getprop ro.product.manufacturer | tr -d '\r') $(adb shell getprop ro.product.model | tr -d '\r')"
   echo "android_release=$(adb shell getprop ro.build.version.release | tr -d '\r')"
@@ -38,7 +40,6 @@ OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 } > "$OUTPUT_DIR/metadata.txt"
 
 echo "Capturando $PACKAGE por ${DURATION_SECONDS}s; saída: $OUTPUT_DIR"
-start_epoch=$(date +%s)
 end_epoch=$((start_epoch + DURATION_SECONDS))
 sample=0
 
@@ -70,4 +71,4 @@ done
 } > "$OUTPUT_DIR/final-diagnostics.txt"
 
 echo "Captura concluída: $OUTPUT_DIR"
-echo "Não encerre o CineHub antes do fim da captura; anote no README os horários das etapas do cenário."
+echo "Use mark-torrent-profile-phase.sh em outro terminal para marcar cada etapa da captura."
