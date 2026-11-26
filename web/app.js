@@ -1961,7 +1961,6 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
       store.set(androidUpdatePendingKey(channel), pendingAndroidUpdate);
     }
     return result;
-    return result;
   })();
   androidUpdateCheckPromise = operation;
 
