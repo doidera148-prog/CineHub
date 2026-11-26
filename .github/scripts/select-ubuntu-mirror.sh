@@ -1,84 +1,73 @@
 #!/usr/bin/env bash
-# Discover official Ubuntu mirrors, rank them by latency from this runner,
-# and let APT automatically fail over when a mirror cannot serve a file.
+# Ubuntu Mirrors V3: detect runner release, probe concurrently, rank latency,
+# and keep complete alternatives for APT failover.
 set -euo pipefail
-
 sources_dir="${APT_SOURCES_DIR:-/etc/apt}"
-codename="${UBUNTU_CODENAME:-jammy}"
 mirror_list="${sources_dir}/ubuntu-mirrors.txt"
+codename="${UBUNTU_CODENAME:-}"
+if [[ -z "$codename" ]]; then
+  [[ ! -r /etc/os-release ]] || source /etc/os-release
+  codename="${VERSION_CODENAME:-jammy}"
+fi
+[[ "$codename" =~ ^[a-z][a-z0-9.-]*$ ]] || { echo "::warning::Codename Ubuntu inválido; mantendo espelhos atuais."; exit 0; }
 
-# Launchpad's published index is selected for the runner's public IP. Probe
-# every returned endpoint rather than trusting geographic proximity alone.
 declare -a candidates=()
-mirror_index=$(curl --silent --show-error --fail --location \
-  --connect-timeout 5 --max-time 12 \
-  https://mirrors.ubuntu.com/mirrors.txt 2>/dev/null || true)
+mirror_index=$(curl --silent --show-error --fail --location --connect-timeout 4 --max-time 8 https://mirrors.ubuntu.com/mirrors.txt 2>/dev/null || true)
 while IFS= read -r mirror; do
   mirror="${mirror%/}"
-  [[ "$mirror" =~ ^https?:// ]] || continue
+  [[ "$mirror" =~ ^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9._/-]*)?$ ]] || continue
   candidates+=("$mirror")
 done <<< "$mirror_index"
-
-# Global official country endpoints and known community mirrors provide
-# resilience if the dynamic index is unavailable or temporarily incomplete.
 fallback_candidates=(
-  "https://archive.ubuntu.com/ubuntu"
-  "https://us.archive.ubuntu.com/ubuntu"
-  "https://ca.archive.ubuntu.com/ubuntu"
-  "https://uk.archive.ubuntu.com/ubuntu"
-  "https://de.archive.ubuntu.com/ubuntu"
-  "https://fr.archive.ubuntu.com/ubuntu"
-  "https://nl.archive.ubuntu.com/ubuntu"
-  "https://jp.archive.ubuntu.com/ubuntu"
-  "https://kr.archive.ubuntu.com/ubuntu"
-  "https://au.archive.ubuntu.com/ubuntu"
-  "https://mirror.umd.edu/ubuntu"
-  "https://mirrors.ocf.berkeley.edu/ubuntu"
-  "https://mirror.math.princeton.edu/pub/ubuntu"
+  "https://ubuntu.c3sl.ufpr.br/ubuntu" "https://mirror.ufscar.br/ubuntu"
+  "https://br.archive.ubuntu.com/ubuntu" "https://archive.ubuntu.com/ubuntu"
+  "https://us.archive.ubuntu.com/ubuntu" "https://ca.archive.ubuntu.com/ubuntu"
+  "https://uk.archive.ubuntu.com/ubuntu" "https://de.archive.ubuntu.com/ubuntu"
+  "https://fr.archive.ubuntu.com/ubuntu" "https://nl.archive.ubuntu.com/ubuntu"
+  "https://jp.archive.ubuntu.com/ubuntu" "https://kr.archive.ubuntu.com/ubuntu"
+  "https://au.archive.ubuntu.com/ubuntu" "https://mirror.umd.edu/ubuntu"
+  "https://mirrors.ocf.berkeley.edu/ubuntu" "https://mirror.math.princeton.edu/pub/ubuntu"
   "https://ftp.osuosl.org/pub/ubuntu"
-  "https://mirror.ufscar.br/ubuntu"
-  "https://ubuntu.c3sl.ufpr.br/ubuntu"
-  "https://br.archive.ubuntu.com/ubuntu"
 )
 candidates+=("${fallback_candidates[@]}")
-
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+candidate_file="$tmp_dir/candidates"
+result_file="$tmp_dir/reachable"
+: > "$candidate_file"
 declare -A seen=()
-declare -a reachable=()
-best_mirror=""
-best_time=""
-
 for mirror in "${candidates[@]}"; do
-  [[ -z "${seen[$mirror]+x}" ]] || continue
+  [[ -n "$mirror" && -z "${seen[$mirror]+x}" ]] || continue
   seen["$mirror"]=1
-
-  # A mirror só é elegível se servir tanto o arquivo principal quanto
-  # o pocket de segurança; assim não selecionamos um endpoint incompleto.
-  elapsed=$(curl --silent --show-error --fail --location \
-    --connect-timeout 5 --max-time 12 \
-    --output /dev/null --write-out '%{time_total}' \
-    "${mirror}/dists/${codename}/InRelease" 2>/dev/null) || continue
-  security_elapsed=$(curl --silent --show-error --fail --location \
-    --connect-timeout 5 --max-time 12 \
-    --output /dev/null --write-out '%{time_total}' \
-    "${mirror}/dists/${codename}-security/InRelease" 2>/dev/null) || continue
-
-  [[ "$elapsed" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
-  [[ "$security_elapsed" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
-  reachable+=("$elapsed"$'\t'"$mirror")
-  if [[ -z "$best_time" ]] || awk -v candidate="$elapsed" -v best="$best_time" 'BEGIN { exit !(candidate < best) }'; then
-    best_mirror="$mirror"
-    best_time="$elapsed"
-  fi
+  printf '%s\n' "$mirror" >> "$candidate_file"
 done
 
-if [[ -z "$best_mirror" ]]; then
-  echo "::warning::Nenhum espelho Ubuntu respondeu; mantendo os endereços configurados."
+probe_mirror() {
+  local mirror="$1" start elapsed suite
+  start=$(date +%s%N)
+  for suite in "$codename" "${codename}-updates" "${codename}-security"; do
+    curl --silent --show-error --fail --location --connect-timeout 3 --max-time 7 \
+      --output /dev/null "${mirror}/dists/${suite}/InRelease" 2>/dev/null || return 1
+  done
+  elapsed=$(awk -v start="$start" -v end="$(date +%s%N)" 'BEGIN { printf "%.6f", (end-start)/1000000000 }')
+  printf '%s\t%s\n' "$elapsed" "$mirror" >> "$result_file"
+}
+export -f probe_mirror
+export codename result_file
+while IFS= read -r mirror; do
+  probe_mirror "$mirror" &
+  while (( $(jobs -rp | wc -l) >= 12 )); do wait -n || true; done
+done < "$candidate_file"
+wait || true
+
+if [[ ! -s "$result_file" ]]; then
+  echo "::warning::Nenhum espelho Ubuntu completo respondeu para $codename; mantendo os endereços configurados."
   exit 0
 fi
-
-# Priority 1 is the fastest measured endpoint; priority 2 is automatic
-# failover. APT mirror transport retries another mirror if acquisition fails.
-sorted=$(printf '%s\n' "${reachable[@]}" | sort -n -k1,1)
+sorted="$tmp_dir/sorted"
+sort -n -k1,1 "$result_file" > "$sorted"
+best_time=$(head -n1 "$sorted" | cut -f1)
+best_mirror=$(head -n1 "$sorted" | cut -f2-)
 : > "$mirror_list"
 while IFS=$'\t' read -r elapsed mirror; do
   [[ -n "$mirror" ]] || continue
@@ -87,12 +76,11 @@ while IFS=$'\t' read -r elapsed mirror; do
   else
     printf '%s\tpriority:2\n' "$mirror" >> "$mirror_list"
   fi
-done <<< "$sorted"
-
-absolute_mirror_list=$(cd "$(dirname "$mirror_list")" && pwd)/$(basename "$mirror_list")
+done < "$sorted"
+absolute_mirror_list="$(cd "$(dirname "$mirror_list")" && pwd)/$(basename "$mirror_list")"
 mirror_uri="mirror+file:$absolute_mirror_list"
-echo "Espelho Ubuntu mais rápido neste runner: $best_mirror (${best_time}s); ${#reachable[@]} endpoint(s) disponível(is) para failover."
-
+count=$(wc -l < "$sorted | tr -d ' ')
+echo "Ubuntu Mirrors V3: $best_mirror (${best_time}s); ${count} espelho(s) completo(s) para $codename, com failover APT."
 shopt -s nullglob
 files=("$sources_dir"/*.list "$sources_dir"/*.sources)
 for file in "${files[@]}"; do
