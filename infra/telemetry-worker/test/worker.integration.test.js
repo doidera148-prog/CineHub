@@ -969,4 +969,5 @@ test("native Android updater IPC helper safely falls back for invalid or unavail
   assert.equal(await read(async () => { throw new Error("ipc failed"); }, "plugin:android-updater|downloadAndInstall", "updater"), null);
   assert.equal(await read(async () => ({ available: true }), "plugin:other|command", "updater"), null);
   assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "playback"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "updater", new Error("O atualizador já está em execução.")), null);
 });
