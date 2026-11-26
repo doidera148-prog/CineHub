@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import android.content.Intent
 import android.media.MediaCodecList
 import android.content.Context
 import android.app.AlertDialog
@@ -244,6 +245,17 @@ internal object PlayerFullscreenWindowPolicy {
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    /** Abre somente a shell Compose experimental; a Activity Tauri continua sendo a principal. */
+    @Command
+    fun openComposePreview(invoke: Invoke) {
+        try {
+            act.startActivity(Intent(act, CineHubComposeShellActivity::class.java))
+            invoke.resolve()
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir a prévia nativa Compose")
+        }
+    }
+
     @Volatile private var diagnosticWebView: WebView? = null
 
     private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown", level: String = "ERROR") {
