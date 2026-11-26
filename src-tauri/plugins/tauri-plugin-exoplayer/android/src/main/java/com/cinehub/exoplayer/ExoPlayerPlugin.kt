@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.media.MediaCodecList
 import android.content.Context
 import android.app.AlertDialog
@@ -20,6 +21,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -100,6 +102,38 @@ internal object DecoderTypePolicy {
             isSoftwareOnly == true && isHardwareAccelerated != true -> SOFTWARE
             else -> UNKNOWN
         }
+    }
+}
+
+/** Orçamento de buffer explícito para reduzir pressão de RAM em TV Boxes de entrada. */
+internal data class PlayerBufferConfig(
+    val minBufferMs: Int,
+    val maxBufferMs: Int,
+    val bufferForPlaybackMs: Int,
+    val bufferForPlaybackAfterRebufferMs: Int,
+    val targetBufferBytes: Int,
+)
+
+internal object PlayerBufferPolicy {
+    const val LOW_RAM_TARGET_BYTES = 32 * 1024 * 1024
+    const val NORMAL_TARGET_BYTES = 64 * 1024 * 1024
+
+    fun forDevice(isLowRamDevice: Boolean): PlayerBufferConfig = if (isLowRamDevice) {
+        PlayerBufferConfig(
+            minBufferMs = 10_000,
+            maxBufferMs = 20_000,
+            bufferForPlaybackMs = 1_000,
+            bufferForPlaybackAfterRebufferMs = 2_500,
+            targetBufferBytes = LOW_RAM_TARGET_BYTES,
+        )
+    } else {
+        PlayerBufferConfig(
+            minBufferMs = 15_000,
+            maxBufferMs = 30_000,
+            bufferForPlaybackMs = 1_000,
+            bufferForPlaybackAfterRebufferMs = 2_500,
+            targetBufferBytes = NORMAL_TARGET_BYTES,
+        )
     }
 }
 
@@ -328,8 +362,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setAllowCrossProtocolRedirects(true)
         val dataSource = DefaultDataSource.Factory(act, httpDataSource)
         val mediaSource = DefaultMediaSourceFactory(act).setDataSourceFactory(dataSource)
+        val activityManager = act.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val bufferConfig = PlayerBufferPolicy.forDevice(activityManager?.isLowRamDevice == true)
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                bufferConfig.minBufferMs,
+                bufferConfig.maxBufferMs,
+                bufferConfig.bufferForPlaybackMs,
+                bufferConfig.bufferForPlaybackAfterRebufferMs,
+            )
+            .setTargetBufferBytes(bufferConfig.targetBufferBytes)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
+            .build()
         val player = try {
             ExoPlayer.Builder(act, renderers)
+                .setLoadControl(loadControl)
                 .setMediaSourceFactory(mediaSource)
                 .build()
         } catch (e: Exception) {
