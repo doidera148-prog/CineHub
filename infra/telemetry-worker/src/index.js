@@ -67,7 +67,7 @@ export function cleanText(value, max = MAX_MESSAGE_CHARS) {
     .replace(/\b[\da-f]{32,64}\b/gi, "[hash]")
     .replace(
       /(^|[^a-z0-9])(token|secret|password|apikey|api_key|authorization|cookie|session|credential|csrf|jwt|x-api-key|x-auth-token)\s*[:=]\s*[^\s,;]+/gim,
-      "$1=[redacted]",
+      "$1$2=[redacted]",
     )
     .replace(/[\r\n\t]+/g, " ")
     .slice(0, max);
