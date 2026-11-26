@@ -46,6 +46,20 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(0, activity.loadedCatalogCount)
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
     fun oversizedSnapshotIsRejectedWithoutCrashingTheActivity() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
