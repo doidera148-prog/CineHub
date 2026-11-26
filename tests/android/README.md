@@ -11,13 +11,14 @@ Este harness coleta snapshots de `dumpsys meminfo` do processo `com.cinehub.app`
 
 ## Captura
 
-Na raiz do repositório:
+Na raiz do repositório, escolha um diretório explícito para conseguir marcá-lo em outro terminal:
 
 ```bash
-bash tests/android/profile-torrent-memory.sh 900 5
+OUT="artifacts/android-torrent-profile-$(date -u +%Y%m%dT%H%M%SZ)"
+bash tests/android/profile-torrent-memory.sh 900 5 "$OUT"
 ```
 
-Argumentos: duração em segundos (padrão 600), intervalo entre amostras em segundos (padrão 5) e diretório de saída opcional. O pacote é obtido do identificador atual do Tauri (`com.cinehub.app`).
+Argumentos: duração em segundos (padrão 600), intervalo entre amostras em segundos (padrão 5) e diretório de saída opcional. O pacote é obtido do identificador atual do Tauri (`com.cinehub.app`). O `metadata.txt` grava também `started_epoch`, usado para calcular o tempo decorrido das fases.
 
 ## Cenário manual reproduzível
 
@@ -30,11 +31,24 @@ Faça uma captura separada por cenário, sem alterar qualidade/resolução entre
 5. **Troca/cancelamento:** trocar ou cancelar a reprodução 10 vezes, aguardando o encerramento de cada operação.
 6. **Pós-playback:** parar o player e capturar mais 60 s para observar se memória/threads retornam ao patamar ocioso.
 
+Marque as fases em um segundo terminal, usando o mesmo diretório `OUT`. Faça uma marca no início e no fim de cada etapa:
+
+```bash
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-start
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" torrent-start
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-steady
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" seek-burst "30 seeks"
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" switch-cancel "10 trocas/cancelamentos"
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-stop
+bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-end
+```
+
+O arquivo `phase-markers.tsv` registra UTC e segundos desde o início, permitindo correlacionar as fases com os snapshots `meminfo-*.txt` sem precisar estimar horários depois. Use apenas notas técnicas; não registre títulos, URLs privadas, magnets ou dados pessoais.
+
 Registre no relatório:
 - modelo da TV Box/celular, RAM física, versão Android e versão/commit do CineHub;
 - torrent de teste, tamanho, número aproximado de peers e condições da rede;
-- horário UTC de cada etapa (o arquivo `index.txt` fornece os horários das amostras);
-- pico e tendência de PSS, não apenas uma amostra isolada;
+- pico, mediana e tendência de PSS por fase, não apenas uma amostra isolada;
 - temperatura/thermal status e mensagens de erro relevantes.
 
 ## Interpretação e limites
