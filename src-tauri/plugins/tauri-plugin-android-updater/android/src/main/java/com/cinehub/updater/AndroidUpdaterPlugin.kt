@@ -52,8 +52,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun checkUpdate(invoke: Invoke) {
         runInBackground(invoke) {
-            val release = fetchLatestRelease()
-            val current = currentPackageInfo()
+            val release = withUpdaterStage("updater_fetch_release") { fetchLatestRelease() }
+            val current = withUpdaterStage("updater_validate_version") { currentPackageInfo() }
             JSObject().apply {
                 put("updateAvailable", AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode))
                 put("currentVersionCode", current.versionCode)
@@ -111,22 +111,26 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         runInBackground(invoke) {
-            if (!canRequestPackageInstalls()) {
+            if (!withUpdaterStage("updater_check_permission") { canRequestPackageInstalls() }) {
                 return@runInBackground JSObject().apply { put("permissionRequired", true) }
             }
 
-            val release = fetchLatestRelease()
-            if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
-                throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
-            }
-            val current = currentPackageInfo()
-            if (!AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)) {
-                throw IOException("O CineHub já está na versão mais recente.")
+            val release = withUpdaterStage("updater_fetch_release") { fetchLatestRelease() }
+            withUpdaterStage("updater_validate_version") {
+                if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
+                    throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
+                }
+                val current = currentPackageInfo()
+                if (!AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)) {
+                    throw IOException("O CineHub já está na versão mais recente.")
+                }
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
-            val apk = downloadAndVerify(asset, release)
+            val apk = withUpdaterStage("updater_download_verify_apk") { downloadAndVerify(asset, release) }
             withStagedApk(apk, { stagedApk ->
-                startPackageInstaller(stagedApk, asset.downloadUrl)
+                withUpdaterStage("updater_package_installer") {
+                    startPackageInstaller(stagedApk, asset.downloadUrl)
+                }
             }) {
                 Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
             }
@@ -143,10 +147,37 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             try {
                 invoke.resolve(action())
             } catch (error: Throwable) {
-                Log.e(TAG, "Falha no atualizador Android.", error)
-                invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
+                val staged = error as? UpdaterStageException
+                val cause = staged?.cause ?: error
+                Log.e(TAG, "Falha no atualizador Android [" + (staged?.phase ?: "unknown") + "].", cause)
+                val prefix = staged?.let { updaterDiagnosticPrefix(it.phase, cause) }.orEmpty()
+                invoke.reject(prefix + (cause.message ?: "Não foi possível preparar a atualização."))
             }
         }.start()
+    }
+
+    private class UpdaterStageException(val phase: String, cause: Exception) :
+        IOException(cause.message ?: "Falha no atualizador Android.", cause)
+
+    private inline fun <T> withUpdaterStage(phase: String, action: () -> T): T {
+        try {
+            return action()
+        } catch (error: UpdaterStageException) {
+            throw error
+        } catch (error: Exception) {
+            throw UpdaterStageException(phase, error)
+        }
+    }
+
+    private fun updaterDiagnosticPrefix(phase: String, error: Throwable): String {
+        val safeType = when (error) {
+            is SecurityException -> "SecurityException"
+            is IllegalStateException -> "IllegalStateException"
+            is IllegalArgumentException -> "IllegalArgumentException"
+            is IOException -> "IOException"
+            else -> "unknown"
+        }
+        return "CINEHUB_UPDATER_DIAG|" + phase + "|" + safeType + "|"
     }
 
     private data class CurrentPackage(val versionCode: Long, val versionName: String)
