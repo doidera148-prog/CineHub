@@ -1,6 +1,6 @@
 package com.cinehub.exoplayer
 
-/** Focus graph for the primary TV controls in the experimental Compose shell. */
+/** Single source of truth for the explicit focus edges in the experimental TV shell. */
 internal object ComposeShellFocusPolicy {
     enum class Node { FEATURED, FIRST_CATALOG_TILE, CLOSE }
     enum class Direction { UP, DOWN, LEFT, RIGHT }
