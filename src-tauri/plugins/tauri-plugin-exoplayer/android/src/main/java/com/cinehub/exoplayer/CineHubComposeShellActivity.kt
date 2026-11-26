@@ -275,13 +275,14 @@ private fun PreviewTile(
                 if (it.isFocused) onFocused()
             }
             .then(
-                if (onFocusUp != null) {
-                    Modifier.focusProperties {
-                        ComposeShellFocusPolicy.next(
-                            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
-                            ComposeShellFocusPolicy.Direction.UP,
-                        )?.let { up = it.requester(onFocusUp, focusRequester ?: FocusRequester(), FocusRequester()) }
-                    }
+                if (
+                    onFocusUp != null &&
+                    ComposeShellFocusPolicy.next(
+                        ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
+                        ComposeShellFocusPolicy.Direction.UP,
+                    ) == ComposeShellFocusPolicy.Node.FEATURED
+                ) {
+                    Modifier.focusProperties { up = onFocusUp }
                 } else {
                     Modifier
                 },
