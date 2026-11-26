@@ -33,15 +33,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,9 +58,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             CineHubComposeTheme {
-                CineHubComposeShell(
-                    onClose = ::finish,
-                )
+                CineHubComposeShell(onClose = ::finish)
             }
         }
     }
@@ -88,6 +87,9 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
     val featuredFocus = FocusRequester()
     val catalogFocus = FocusRequester()
     val closeFocus = FocusRequester()
+    var lastFocusedNode by rememberSaveable {
+        mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
+    }
     val catalogs = listOf(
         PreviewCatalog("Em alta", listOf("Destaques", "Novidades", "Populares", "Continuar assistindo")),
         PreviewCatalog("Filmes", listOf("Aventura", "Ficção científica", "Drama", "Comédia")),
@@ -95,7 +97,11 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
     )
 
     LaunchedEffect(Unit) {
-        featuredFocus.requestFocus()
+        when (lastFocusedNode) {
+            ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus.requestFocus()
+            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus.requestFocus()
+            else -> featuredFocus.requestFocus()
+        }
     }
 
     Surface(
@@ -129,8 +135,19 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                     Button(
                         onClick = onClose,
                         modifier = Modifier
+                            .testTag("compose-close")
                             .focusRequester(closeFocus)
-                            .focusProperties { down = featuredFocus },
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    lastFocusedNode = ComposeShellFocusPolicy.Node.CLOSE.name
+                                }
+                            }
+                            .focusProperties {
+                                ComposeShellFocusPolicy.next(
+                                    ComposeShellFocusPolicy.Node.CLOSE,
+                                    ComposeShellFocusPolicy.Direction.DOWN,
+                                )?.let { down = it.requester(featuredFocus, catalogFocus, closeFocus) }
+                            },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
                     ) {
                         Text("Fechar prévia")
@@ -162,10 +179,22 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                         Button(
                             onClick = { },
                             modifier = Modifier
+                                .testTag("compose-featured")
                                 .focusRequester(featuredFocus)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        lastFocusedNode = ComposeShellFocusPolicy.Node.FEATURED.name
+                                    }
+                                }
                                 .focusProperties {
-                                    up = closeFocus
-                                    down = catalogFocus
+                                    ComposeShellFocusPolicy.next(
+                                        ComposeShellFocusPolicy.Node.FEATURED,
+                                        ComposeShellFocusPolicy.Direction.UP,
+                                    )?.let { up = it.requester(featuredFocus, catalogFocus, closeFocus) }
+                                    ComposeShellFocusPolicy.next(
+                                        ComposeShellFocusPolicy.Node.FEATURED,
+                                        ComposeShellFocusPolicy.Direction.DOWN,
+                                    )?.let { down = it.requester(featuredFocus, catalogFocus, closeFocus) }
                                 }
                                 .height(52.dp),
                         ) {
@@ -191,8 +220,14 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                             val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
                             PreviewTile(
                                 label = label,
+                                testTag = if (firstCatalogTile) "compose-first-catalog-tile" else null,
                                 focusRequester = if (firstCatalogTile) catalogFocus else null,
                                 onFocusUp = if (firstCatalogTile) featuredFocus else null,
+                                onFocused = {
+                                    if (firstCatalogTile) {
+                                        lastFocusedNode = ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name
+                                    }
+                                },
                             )
                         }
                     }
@@ -210,22 +245,47 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
     }
 }
 
+private fun ComposeShellFocusPolicy.Node.requester(
+    featuredFocus: FocusRequester,
+    catalogFocus: FocusRequester,
+    closeFocus: FocusRequester,
+): FocusRequester = when (this) {
+    ComposeShellFocusPolicy.Node.FEATURED -> featuredFocus
+    ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE -> catalogFocus
+    ComposeShellFocusPolicy.Node.CLOSE -> closeFocus
+}
+
 @Composable
 private fun PreviewTile(
     label: String,
+    testTag: String?,
     focusRequester: FocusRequester?,
     onFocusUp: FocusRequester?,
+    onFocused: () -> Unit,
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    var isFocused by rememberSaveable(label) { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .width(220.dp)
             .height(116.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .then(
-                if (onFocusUp != null) Modifier.focusProperties { up = onFocusUp } else Modifier,
+                if (onFocusUp != null) {
+                    Modifier.focusProperties {
+                        ComposeShellFocusPolicy.next(
+                            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
+                            ComposeShellFocusPolicy.Direction.UP,
+                        )?.let { up = it.requester(onFocusUp, focusRequester ?: FocusRequester(), FocusRequester()) }
+                    }
+                } else {
+                    Modifier
+                },
             )
-            .onFocusChanged { isFocused = it.isFocused }
             .border(
                 width = if (isFocused) 3.dp else 1.dp,
                 color = if (isFocused) Color(0xFF8B5CF6) else Color(0xFF394150),
