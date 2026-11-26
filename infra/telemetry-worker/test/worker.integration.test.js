@@ -793,3 +793,49 @@ test("stores recoverable Media3 codec and dropped-frame anomaly references", asy
     }
   } finally { f.restore(); }
 });
+
+
+test("accepts native Android updater stage diagnostics", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.2.21",
+      platform: "android",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      diagnostic_source: "ipc",
+      error_type: "IOException",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_digest_verify",
+      code_ref: "web.app.native_call",
+      duration_ms: 1234,
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(fixtureState.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\\*\\* updater_digest_verify/);
+    assert.match(issue, /Duração:\\*\\* 1234 ms/);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects unrecognized native updater stages", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_private_data",
+      code_ref: "web.app.native_call",
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
