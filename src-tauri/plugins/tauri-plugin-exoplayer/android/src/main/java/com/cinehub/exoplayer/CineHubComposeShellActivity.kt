@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.sp
  * from the native plugin to validate TV focus/navigation without replacing Tauri.
  */
 class CineHubComposeShellActivity : ComponentActivity() {
+    internal var loadedCatalogCount: Int = 0
+        private set
+
     companion object {
         const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
         const val MAX_PAYLOAD_CHARS = 180_000
@@ -63,6 +66,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val catalogs = parsePreviewCatalogs(intent.getStringExtra(EXTRA_HOME_PAYLOAD))
+        loadedCatalogCount = catalogs.size
         setContent {
             CineHubComposeTheme {
                 CineHubComposeShell(
