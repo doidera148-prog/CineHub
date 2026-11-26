@@ -20,7 +20,7 @@ if [[ "$(adb get-state 2>/dev/null || true)" != "device" ]]; then
   echo "ERRO: conecte exatamente um dispositivo Android autorizado via adb." >&2
   exit 1
 fi
-if ! adb shell pm path "$PACKAGE" >/dev/null 2>&1; then
+if ! adb shell pm path "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '^package:'; then
   echo "ERRO: pacote $PACKAGE não está instalado no dispositivo." >&2
   exit 1
 fi
