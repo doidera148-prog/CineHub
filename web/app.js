@@ -36,13 +36,9 @@ async function call(cmd, args) {
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
     const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
     const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
-    let nativeUpdaterDiagnostic = null;
-    if (operation === 'updater' && String(cmd).startsWith('plugin:android-updater|')) {
-      try {
-        const nativeResult = await invoke('plugin:android-updater|getLastFailureDiagnostics');
-        if (nativeResult?.available === true) nativeUpdaterDiagnostic = nativeResult;
-      } catch { /* diagnóstico é best-effort; não mascara a falha original */ }
-    }
+    const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
+      invoke, cmd, operation,
+    ) ?? null;
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
       ...commandDiagnostic,
