@@ -945,7 +945,8 @@ test("native Android updater IPC diagnostic reaches Worker with allowlisted meta
       operation: "updater",
       component: "native_updater",
       code_ref: "web.app.native_call",
-      ...nativeDiagnostic,
+      phase: nativeDiagnostic.phase,
+      error_type: nativeDiagnostic.errorType,
       duration_ms: nativeDiagnostic.durationMs,
     });
     assert.equal(response.status, 201);
