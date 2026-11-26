@@ -15,7 +15,8 @@ Na raiz do repositório, escolha um diretório explícito para conseguir marcá-
 
 ```bash
 OUT="artifacts/android-torrent-profile-$(date -u +%Y%m%dT%H%M%SZ)"
-bash tests/android/profile-torrent-memory.sh 900 5 "$OUT"
+printf '%s\\n' "$OUT" > /tmp/cinehub-android-profile-dir.txt
+bash tests/android/profile-torrent-memory.sh 1800 5 "$OUT"
 ```
 
 Argumentos: duração em segundos (padrão 600), intervalo entre amostras em segundos (padrão 5) e diretório de saída opcional. O pacote é obtido do identificador atual do Tauri (`com.cinehub.app`). O `metadata.txt` grava também `started_epoch`, usado para calcular o tempo decorrido das fases.
