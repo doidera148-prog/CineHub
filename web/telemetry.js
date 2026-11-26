@@ -152,6 +152,17 @@
     if (!torrent) return null;
     return { operation: "torrent", component: "native_torrent", phase: torrent[0], codeRef: torrent[1] };
   }
+  // Centraliza o merge dos metadados IPC para que o codeRef específico nunca seja
+  // sobrescrito por um fallback genérico no chamador.
+  function nativeCommandFailureDetails(command, updaterDiagnostic) {
+    const commandDiagnostic = nativeCommandDiagnostic(command) || {};
+    return {
+      ...commandDiagnostic,
+      phase: updaterDiagnostic?.phase || commandDiagnostic.phase || "native_bridge_call",
+      durationMs: updaterDiagnostic?.durationMs,
+      codeRef: commandDiagnostic.codeRef || "web.app.native_call",
+    };
+  }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
     return ERROR_TYPES.has(name) ? name : "unknown";
@@ -267,5 +278,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic, nativeCommandFailureDetails });
 })();
