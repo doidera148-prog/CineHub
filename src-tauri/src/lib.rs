@@ -90,16 +90,16 @@ async fn install_default_addon(
         match addon::fetch_manifest(&state.http, addon_url).await {
             Ok(manifest) => {
                 let _save = state.save_lock.lock().await;
-                let (changed, snapshot) = {
-                    let mut list = state.addons.write().await;
-                    let changed = upsert_default_addon(&mut list, addon_url, manifest, legacy_urls);
-                    (changed, list.clone())
-                };
+                let mut snapshot = state.addons.read().await.clone();
+                let changed = upsert_default_addon(&mut snapshot, addon_url, manifest, legacy_urls);
                 if !changed {
                     return;
                 }
-                if let Err(e) = store::save(&state.store_path, &snapshot) {
-                    eprintln!("aviso: não consegui salvar os addons: {e}");
+                match store::save(&state.store_path, &snapshot) {
+                    Ok(()) => *state.addons.write().await = snapshot,
+                    Err(error) => {
+                        eprintln!("aviso: não consegui salvar os addons; estado em memória preservado: {error}");
+                    }
                 }
                 return;
             }
