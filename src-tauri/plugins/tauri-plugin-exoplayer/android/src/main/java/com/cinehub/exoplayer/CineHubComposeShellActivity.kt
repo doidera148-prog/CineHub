@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -98,6 +99,9 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
     )
 
     LaunchedEffect(Unit) {
+        // Wait until the first layout pass attaches the FocusRequester nodes.
+        // Requesting focus during initial composition can race attachment on Android TV.
+        withFrameNanos { }
         when (lastFocusedNode) {
             ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus.requestFocus()
             ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus.requestFocus()
