@@ -16,7 +16,7 @@ test("bounds message length", () => {
 });
 
 test("redacts complete authorization and cookie header values", () => {
-  const value = cleanText("Authorization:\tBearer tab-secret\r\nheaders {\"Set-Cookie\" : \"sid=json-secret; HttpOnly\"} failed");
+  const value = cleanText('Authorization:' + String.fromCharCode(9) + 'Bearer tab-secret' + String.fromCharCode(13, 10) + 'headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed');
   assert.equal(value, "Authorization=[redacted] Cookie=[redacted] Set-Cookie=[redacted]");
 });
 
