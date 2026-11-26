@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -142,6 +143,7 @@ private fun CineHubComposeShell(
     val closeFocus = FocusRequester()
 
     LaunchedEffect(Unit) {
+        withFrameNanos { }
         featuredFocus.requestFocus()
     }
 
