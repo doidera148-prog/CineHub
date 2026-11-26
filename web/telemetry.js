@@ -154,7 +154,7 @@
   }
   function nativeUpdaterErrorDiagnostic(error) {
     const message = typeof error === "string" ? error : error?.message;
-    const match = /^CINEHUB_UPDATER_DIAG\\|([a-z_]+)\\|([A-Za-z]+)\\|/.exec(String(message || ""));
+    const match = /^CINEHUB_UPDATER_DIAG\|([a-z_]+)\|([A-Za-z]+)\|/.exec(String(message || ""));
     if (!match) return null;
     const references = {
       "updater_fetch_release": "android.updater.fetch_release",
@@ -171,7 +171,7 @@
   function stripNativeUpdaterDiagnostic(error) {
     const message = typeof error === "string" ? error : error?.message;
     if (!nativeUpdaterErrorDiagnostic(error)) return String(message || "");
-    return String(message).replace(/^CINEHUB_UPDATER_DIAG\\|[a-z_]+\\|[A-Za-z]+\\|/, "");
+    return String(message).replace(/^CINEHUB_UPDATER_DIAG\|[a-z_]+\|[A-Za-z]+\|/, "");
   }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
