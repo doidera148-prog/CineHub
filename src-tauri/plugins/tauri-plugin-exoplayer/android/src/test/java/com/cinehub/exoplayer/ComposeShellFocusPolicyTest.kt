@@ -35,18 +35,33 @@ class ComposeShellFocusPolicyTest {
     }
 
     @Test
-    fun unsupportedDirectionsDoNotInventFocusTargets() {
-        assertNull(
+    fun closeReturnsFocusToFeatured() {
+        assertEquals(
+            ComposeShellFocusPolicy.Node.FEATURED,
             ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.FEATURED,
-                ComposeShellFocusPolicy.Direction.LEFT,
-            ),
-        )
-        assertNull(
-            ComposeShellFocusPolicy.next(
-                ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
+                ComposeShellFocusPolicy.Node.CLOSE,
                 ComposeShellFocusPolicy.Direction.DOWN,
             ),
         )
+    }
+
+    @Test
+    fun everyUnsupportedEdgeRemainsUnspecified() {
+        ComposeShellFocusPolicy.Node.entries.forEach { node ->
+            ComposeShellFocusPolicy.Direction.entries.forEach { direction ->
+                val isExplicitEdge = when (node) {
+                    ComposeShellFocusPolicy.Node.FEATURED ->
+                        direction == ComposeShellFocusPolicy.Direction.UP ||
+                            direction == ComposeShellFocusPolicy.Direction.DOWN
+                    ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE ->
+                        direction == ComposeShellFocusPolicy.Direction.UP
+                    ComposeShellFocusPolicy.Node.CLOSE ->
+                        direction == ComposeShellFocusPolicy.Direction.DOWN
+                }
+                if (!isExplicitEdge) {
+                    assertNull(ComposeShellFocusPolicy.next(node, direction))
+                }
+            }
+        }
     }
 }
