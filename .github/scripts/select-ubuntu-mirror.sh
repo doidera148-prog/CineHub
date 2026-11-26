@@ -79,7 +79,7 @@ while IFS=$'\t' read -r elapsed mirror; do
 done < "$sorted"
 absolute_mirror_list="$(cd "$(dirname "$mirror_list")" && pwd)/$(basename "$mirror_list")"
 mirror_uri="mirror+file:$absolute_mirror_list"
-count=$(wc -l < "$sorted | tr -d ' ')
+count=$(wc -l < "$sorted" | tr -d ' ')
 echo "Ubuntu Mirrors V3: $best_mirror (${best_time}s); ${count} espelho(s) completo(s) para $codename, com failover APT."
 shopt -s nullglob
 files=("$sources_dir"/*.list "$sources_dir"/*.sources)
