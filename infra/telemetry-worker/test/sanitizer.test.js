@@ -14,3 +14,13 @@ test("redacts credential-like values", () => {
 test("bounds message length", () => {
   assert.equal(cleanText("x".repeat(1000)).length, 240);
 });
+
+test("redacts complete authorization and cookie header values", () => {
+  const value = cleanText("Authorization: Bearer private-access-token\nCookie: session=private; theme=dark\nSet-Cookie: sid=secret; HttpOnly");
+  assert.equal(value, "Authorization=[redacted] Cookie=[redacted] Set-Cookie=[redacted]");
+});
+
+test("redacts SHA-256 v2 hashes and session-like parameters", () => {
+  const hash = "0123456789abcdef".repeat(4);
+  assert.equal(cleanText(`v2 hash ${hash} session=private csrf=secret`), "v2 hash [hash] session=[redacted] csrf=[redacted]");
+});
