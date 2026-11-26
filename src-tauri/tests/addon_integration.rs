@@ -224,17 +224,17 @@ fn ipv6_global_unicast_and_iana_special_ranges_are_classified_safely() {
     use std::net::IpAddr;
 
     for ip in [
-        "2001:0::1",       // Teredo / IETF protocol assignments
-        "2001:1::4",       // unallocated IETF protocol assignment
-        "2001:2::1",       // benchmarking
-        "2001:db8::1",     // documentation
-        "2002::1",         // 6to4
-        "3fff::1",         // documentation (RFC 9637)
-        "5f00::1",         // SRv6 SID space
+        "2001:0::1",        // Teredo / IETF protocol assignments
+        "2001:1::4",        // unallocated IETF protocol assignment
+        "2001:2::1",        // benchmarking
+        "2001:db8::1",      // documentation
+        "2002::1",          // 6to4
+        "3fff::1",          // documentation (RFC 9637)
+        "5f00::1",          // SRv6 SID space
         "64:ff9b:1::a00:1", // local-use NAT64 translation
-        "100::1",          // discard-only
-        "fc00::1",         // unique-local
-        "fe80::1",         // link-local
+        "100::1",           // discard-only
+        "fc00::1",          // unique-local
+        "fe80::1",          // link-local
     ] {
         let parsed: IpAddr = ip.parse().unwrap();
         assert!(!addon::ip_is_public(parsed), "{ip} should be rejected");
