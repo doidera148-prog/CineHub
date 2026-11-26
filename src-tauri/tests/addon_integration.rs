@@ -218,6 +218,39 @@ fn reserved_ranges_are_not_public() {
     assert!(addon::ip_is_public("93.184.216.34".parse().unwrap()));
 }
 
+#[test]
+fn ipv6_global_unicast_and_iana_special_ranges_are_classified_safely() {
+    use std::net::IpAddr;
+
+    for ip in [
+        "2001:0::1",       // Teredo / IETF protocol assignments
+        "2001:2::1",       // benchmarking
+        "2001:db8::1",     // documentation
+        "2002::1",         // 6to4
+        "3fff::1",         // documentation (RFC 9637)
+        "5f00::1",         // SRv6 SID space
+        "64:ff9b:1::a00:1", // local-use NAT64 translation
+        "100::1",          // discard-only
+    ] {
+        let parsed: IpAddr = ip.parse().unwrap();
+        assert!(!addon::ip_is_public(parsed), "{ip} should be rejected");
+    }
+
+    for ip in [
+        "2001:4860:4860::8888", // public global-unicast DNS address
+        "2001:3::1",            // IANA globally reachable AMT assignment
+        "2001:20::1",           // IANA globally reachable ORCHIDv2 assignment
+    ] {
+        let parsed: IpAddr = ip.parse().unwrap();
+        assert!(addon::ip_is_public(parsed), "{ip} should remain public");
+    }
+
+    // The well-known NAT64 prefix is public only when its embedded IPv4 is public.
+    assert!(addon::ip_is_public("64:ff9b::5db8:d822".parse().unwrap()));
+    assert!(!addon::ip_is_public("64:ff9b::a00:1".parse().unwrap()));
+    assert!(!addon::ip_is_public("64:ff9b::7f00:1".parse().unwrap()));
+}
+
 #[tokio::test]
 async fn names_resolving_to_local_addresses_are_refused() {
     // "localhost" é um nome, não um literal: a recusa vem do resolvedor de DNS.
