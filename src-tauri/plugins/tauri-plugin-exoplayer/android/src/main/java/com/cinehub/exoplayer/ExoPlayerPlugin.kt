@@ -250,7 +250,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     fun openComposePreview(invoke: Invoke) {
         try {
             act.startActivity(Intent(act, CineHubComposeShellActivity::class.java))
-            invoke.resolve()
+            invoke.resolve(JSObject())
         } catch (_: Exception) {
             invoke.reject("não foi possível abrir a prévia nativa Compose")
         }
