@@ -633,3 +633,35 @@ test("captures recoverable Media3 codec and dropped-frame anomalies with fixed d
     assert.equal(payload.message.includes(message), false);
   }
 });
+
+
+test("classifies slow search IPC as a performance timeout with native-search context", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", {
+    source: "slow_operation",
+    operation: "search",
+    component: "native_search",
+    phase: "native_bridge_call",
+    codeRef: "web.app.native_call",
+    durationMs: 15305,
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "performance.slow_operation");
+  assert.equal(payload.subsystem, "search");
+  assert.equal(payload.failure, "operation_timeout");
+  assert.equal(payload.component, "native_search");
+  assert.equal(payload.duration_ms, 15305);
+});
+
+test("preserves updater command-specific code references instead of replacing them with the generic bridge reference", () => {
+  const api = client().api;
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(api.nativeCommandDiagnostic("plugin:android-updater|downloadAndInstall"))),
+    {
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_download_install",
+      codeRef: "web.app.updater.download_install",
+    },
+  );
+});
