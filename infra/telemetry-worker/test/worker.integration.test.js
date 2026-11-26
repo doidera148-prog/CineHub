@@ -910,7 +910,7 @@ test("native Android updater IPC diagnostic reaches Worker with allowlisted meta
   const fixtureState = fixture();
   try {
     const window = {};
-    const source = readFileSync(new URL("../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
     runInNewContext(source, { window });
     let requestedCommand = null;
     const nativeDiagnostic = await window.CineHubUpdaterDiagnostics.readAfterFailure(
@@ -960,7 +960,7 @@ test("native Android updater IPC diagnostic reaches Worker with allowlisted meta
 
 test("native Android updater IPC helper safely falls back for invalid or unavailable diagnostics", async () => {
   const window = {};
-  const source = readFileSync(new URL("../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
   runInNewContext(source, { window });
   const read = window.CineHubUpdaterDiagnostics.readAfterFailure;
   assert.equal(await read(async () => ({ available: false }), "plugin:android-updater|downloadAndInstall", "updater"), null);
