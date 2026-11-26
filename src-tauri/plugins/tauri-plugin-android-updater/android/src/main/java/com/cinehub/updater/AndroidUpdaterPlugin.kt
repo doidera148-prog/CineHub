@@ -100,13 +100,17 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val args = try {
             invoke.parseArgs(DownloadAndInstallArgs::class.java)
         } catch (error: Exception) {
-            invoke.reject("Argumentos inválidos para preparar a atualização.")
+            invoke.reject(updaterDiagnosticPrefix("updater_validate_version", error) +
+                "Argumentos inválidos para preparar a atualização.")
             return
         }
         val expectedTagName = args.expectedTagName?.takeIf { it.isNotBlank() }
         val expectedVersionCode = args.expectedVersionCode
         if (expectedTagName == null || expectedVersionCode <= 0L) {
-            invoke.reject("A versão solicitada para atualização é inválida.")
+            invoke.reject(updaterDiagnosticPrefix(
+                "updater_validate_version",
+                IllegalArgumentException("Versão solicitada inválida.")
+            ) + "A versão solicitada para atualização é inválida.")
             return
         }
 
@@ -125,7 +129,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     throw IOException("O CineHub já está na versão mais recente.")
                 }
             }
-            val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
+            val asset = withUpdaterStage("updater_validate_version") {
+                release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
+            }
             val apk = withUpdaterStage("updater_download_verify_apk") { downloadAndVerify(asset, release) }
             withStagedApk(apk, { stagedApk ->
                 withUpdaterStage("updater_package_installer") {
