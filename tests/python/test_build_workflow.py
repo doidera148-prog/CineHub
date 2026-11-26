@@ -70,7 +70,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('Acquire::Retries "5";', web)
         self.assertIn('Acquire::http::Timeout "30";', web)
         self.assertIn('Acquire::https::Timeout "30";', web)
-        self.assertNotRegex(web, r"(?m)^\\s*sudo apt-get\\b")
+        self.assertNotRegex(web, r"(?m)^\s*sudo apt-get\b")
 
     def test_lint_checks_workflow_and_runs_python_suite_exactly_once(self):
         lint = job_block(self.workflow, "lint")
