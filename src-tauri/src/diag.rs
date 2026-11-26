@@ -24,10 +24,10 @@ static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Headers whose values must never be retained in diagnostic logs.
 const SENSITIVE_HEADERS: &[&str] = &[
-    "authorization",
     "proxy-authorization",
-    "cookie",
     "set-cookie",
+    "authorization",
+    "cookie",
     "x-api-key",
     "x-auth-token",
 ];
@@ -52,7 +52,7 @@ fn redact_line(line: &str) -> String {
         };
         let mut cursor = position + header.len();
         let bytes = lower.as_bytes();
-        while cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\\'' | b' ' | b'\\t') {
+        while cursor < bytes.len() && matches!(bytes[cursor], b'"' | b' ' | b'\\t') {
             cursor += 1;
         }
         if cursor < bytes.len() && bytes[cursor] == b':' {
