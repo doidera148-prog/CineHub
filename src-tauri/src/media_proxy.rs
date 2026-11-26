@@ -856,7 +856,10 @@ mod tests {
                 .await
                 .unwrap();
 
-        assert_eq!(first, repeated, "playlist refresh should reuse the same token");
+        assert_eq!(
+            first, repeated,
+            "playlist refresh should reuse the same token"
+        );
         assert_ne!(
             first, different_credentials,
             "different authorization contexts must never share a child token"
