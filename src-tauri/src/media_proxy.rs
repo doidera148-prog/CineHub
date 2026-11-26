@@ -34,24 +34,13 @@ struct Target {
     expires: Instant,
 }
 
-#[derive(Clone, Hash, PartialEq, Eq)]
-struct ChildCacheKey {
-    url: String,
-    headers: Vec<(String, Vec<u8>)>,
-}
-
-#[derive(Clone)]
-struct ChildCacheEntry {
-    token: String,
-    expires: Instant,
-}
-
 #[derive(Clone)]
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
-    // Repeated live-HLS playlist refreshes must reuse existing segment/key tokens.
-    child_tokens: Arc<RwLock<HashMap<ChildCacheKey, ChildCacheEntry>>>,
+    // URL -> possible session tokens. The session remains the source of header identity,
+    // avoiding another copy of Authorization/Cookie values in this index.
+    child_tokens: Arc<RwLock<HashMap<String, Vec<String>>>>,
     #[cfg(test)]
     allow_loopback_targets: bool,
 }
@@ -529,13 +518,7 @@ async fn register_child(
             .cloned()
             .collect()
     };
-    let key = ChildCacheKey {
-        url: url.as_str().to_owned(),
-        headers: child_headers
-            .iter()
-            .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes().to_vec()))
-            .collect(),
-    };
+    let key = url.as_str().to_owned();
 
     // Keep lock ordering stable (sessions, then child_tokens) so live playlist refreshes
     // cannot race and mint duplicate credentials for the same URL/header context.
@@ -543,16 +526,19 @@ async fn register_child(
     let mut sessions = state.sessions.write().await;
     sessions.retain(|_, target| target.expires > now);
     let mut child_tokens = state.child_tokens.write().await;
-    child_tokens.retain(|_, entry| {
-        entry.expires > now && sessions.contains_key(&entry.token)
+    child_tokens.retain(|_, tokens| {
+        tokens.retain(|token| sessions.contains_key(token));
+        !tokens.is_empty()
     });
 
-    if let Some(entry) = child_tokens.get_mut(&key) {
-        if let Some(target) = sessions.get_mut(&entry.token) {
-            let expires = now + SESSION_TTL;
-            target.expires = expires;
-            entry.expires = expires;
-            return Ok(format!("/media/{}", entry.token));
+    if let Some(tokens) = child_tokens.get(&key) {
+        for token in tokens {
+            if let Some(target) = sessions.get_mut(token) {
+                if target.headers == child_headers {
+                    target.expires = now + SESSION_TTL;
+                    return Ok(format!("/media/{token}"));
+                }
+            }
         }
     }
 
@@ -575,13 +561,7 @@ async fn register_child(
             expires,
         },
     );
-    child_tokens.insert(
-        key,
-        ChildCacheEntry {
-            token: token.clone(),
-            expires,
-        },
-    );
+    child_tokens.entry(key).or_default().push(token.clone());
     Ok(format!("/media/{token}"))
 }
 
@@ -896,7 +876,12 @@ mod tests {
             "different authorization contexts must never share a child token"
         );
         assert_eq!(state.sessions.read().await.len(), 2);
-        assert_eq!(state.child_tokens.read().await.len(), 2);
+        assert_eq!(state.child_tokens.read().await.len(), 1);
+        assert_eq!(
+            state.child_tokens.read().await.get("http://127.0.0.1:43127/live/segment-001.ts").unwrap().len(),
+            2,
+            "one URL can retain separate tokens for distinct authorization contexts"
+        );
     }
 
     #[test]
