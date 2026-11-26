@@ -9,8 +9,8 @@
   const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','CodecException','DecoderException','DecoderInitializationException','AudioSinkWriteException','unknown']);
   const OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
   const COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
-  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","updater_check_release","updater_download_install","updater_permission","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
-  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','android.exoplayer.analytics.audio_codec_error','android.exoplayer.analytics.video_codec_error','android.exoplayer.analytics.dropped_frames','web.app.native_call','web.app.torrent.open','web.app.torrent.select_file','web.app.torrent.close','web.app.torrent.stats','web.app.updater.check_update','web.app.updater.download_install','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
+  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","updater_check_release","updater_download_install","updater_permission","updater_fetch_release","updater_check_permission","updater_validate_version","updater_download_verify_apk","updater_package_installer","updater_install_permission_ui", "script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','android.exoplayer.analytics.audio_codec_error','android.exoplayer.analytics.video_codec_error','android.exoplayer.analytics.dropped_frames','web.app.native_call','web.app.torrent.open','web.app.torrent.select_file','web.app.torrent.close','web.app.torrent.stats','web.app.updater.check_update','web.app.updater.download_install','android.updater.fetch_release','android.updater.check_permission','android.updater.validate_version','android.updater.download_verify_apk','android.updater.package_installer','android.updater.install_permission_ui','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
@@ -152,6 +152,27 @@
     if (!torrent) return null;
     return { operation: "torrent", component: "native_torrent", phase: torrent[0], codeRef: torrent[1] };
   }
+  function nativeUpdaterErrorDiagnostic(error) {
+    const message = typeof error === "string" ? error : error?.message;
+    const match = /^CINEHUB_UPDATER_DIAG\\|([a-z_]+)\\|([A-Za-z]+)\\|/.exec(String(message || ""));
+    if (!match) return null;
+    const references = {
+      "updater_fetch_release": "android.updater.fetch_release",
+      "updater_check_permission": "android.updater.check_permission",
+      "updater_validate_version": "android.updater.validate_version",
+      "updater_download_verify_apk": "android.updater.download_verify_apk",
+      "updater_package_installer": "android.updater.package_installer",
+      "updater_install_permission_ui": "android.updater.install_permission_ui",
+    };
+    const codeRef = references[match[1]];
+    if (!codeRef) return null;
+    return { phase: match[1], codeRef, errorType: safeErrorType(match[2]) };
+  }
+  function stripNativeUpdaterDiagnostic(error) {
+    const message = typeof error === "string" ? error : error?.message;
+    if (!nativeUpdaterErrorDiagnostic(error)) return String(message || "");
+    return String(message).replace(/^CINEHUB_UPDATER_DIAG\\|[a-z_]+\\|[A-Za-z]+\\|/, "");
+  }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
     return ERROR_TYPES.has(name) ? name : "unknown";
@@ -260,5 +281,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic, nativeUpdaterErrorDiagnostic, stripNativeUpdaterDiagnostic });
 })();
