@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CineHubComposeShellActivityTest {
     @Test
-    fun composeShellRendersCatalogSnapshotAndRemainsAliveDuringDpadNavigation() {
+    fun composeShellParsesCatalogSnapshotAndRemainsAliveDuringDpadNavigation() {
         val payload = """{"rows":[{"title":"Catálogo real de teste","metas":[{"name":"Título real de teste","releaseInfo":"2026","type":"movie"}]}]}"""
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
