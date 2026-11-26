@@ -508,6 +508,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                 || (a == 100 && (b & 0xc0) == 64)        // 100.64.0.0/10 (CGNAT, ex.: Tailscale)
                 || (a == 192 && b == 0 && c == 0)        // 192.0.0.0/24 (protocolos IETF)
                 || (a == 198 && (b & 0xfe) == 18)        // 198.18.0.0/15 (testes de rede)
+                || (a == 192 && b == 88 && c == 99)      // 192.88.99.0/24 (relay 6to4 obsoleto)
                 || a >= 240; // 240.0.0.0/4 (reservado)
             !(v4.is_private()
                 || v4.is_loopback()
