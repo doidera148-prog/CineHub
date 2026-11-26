@@ -26,7 +26,7 @@ test("redacts SHA-256 v2 hashes and session-like parameters", () => {
 });
 
 test("redacts tab-separated headers and quoted JSON header keys without false positives", () => {
-  const value = cleanText("Authorization:\\tBearer tab-secret\\r\\nheaders {\\\"Set-Cookie\\\" : \\"sid=json-secret; HttpOnly\\"} failed");
+  const value = cleanText("Authorization:" + String.fromCharCode(9) + "Bearer tab-secret" + String.fromCharCode(13, 10) + 'headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed');
   assert.equal(value, "Authorization=[redacted] headers {Set-Cookie=[redacted]");
   assert.equal(cleanText("notauthorization: keep-this-value"), "notauthorization: keep-this-value");
 });
