@@ -45,10 +45,10 @@ async function call(cmd, args) {
     }
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
-      phase: nativeUpdaterDiagnostic?.phase || 'native_bridge_call',
+      ...commandDiagnostic,
+      phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
       durationMs: nativeUpdaterDiagnostic?.durationMs,
       codeRef: 'web.app.native_call',
-      ...commandDiagnostic,
     });
     throw new Error(describeError(e));
   } finally {
