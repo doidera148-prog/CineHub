@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -220,7 +221,11 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                             val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
                             PreviewTile(
                                 label = label,
-                                testTag = if (firstCatalogTile) "compose-first-catalog-tile" else null,
+                                testTag = when {
+                                    firstCatalogTile -> "compose-first-catalog-tile"
+                                    catalogIndex == 0 && itemIndex == 1 -> "compose-second-catalog-tile"
+                                    else -> null
+                                },
                                 focusRequester = if (firstCatalogTile) catalogFocus else null,
                                 onFocusUp = if (firstCatalogTile) featuredFocus else null,
                                 onFocused = {
@@ -263,7 +268,7 @@ private fun PreviewTile(
     onFocusUp: FocusRequester?,
     onFocused: () -> Unit,
 ) {
-    var isFocused by rememberSaveable(label) { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .width(220.dp)
