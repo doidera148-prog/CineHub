@@ -27,6 +27,18 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
 
         composeRule.onNodeWithTag("compose-first-catalog-tile").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionRight)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-second-catalog-tile").assertIsFocused()
+
+        composeRule.onNodeWithTag("compose-second-catalog-tile").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionLeft)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-first-catalog-tile").assertIsFocused()
+
+        composeRule.onNodeWithTag("compose-first-catalog-tile").performKeyInput {
             pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
         }
         composeRule.waitForIdle()
