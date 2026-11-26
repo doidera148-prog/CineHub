@@ -278,8 +278,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", manifest)
         self.assertNotIn("Intent.ACTION_INSTALL_PACKAGE", updater)
-        self.assertIn("A instalação é concluída pelo instalador do sistema", app_js)
-        self.assertIn("somente após sua confirmação", app_js)
+        self.assertIn("A instalação sempre exige sua confirmação no Android", app_js)
+        self.assertIn("Beta recebe versões antecipadas", app_js)
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
         self.assertIn("const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
