@@ -173,7 +173,14 @@
 
   function classifyDiagnostic(level, operation, source) {
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
-    if (source === 'slow_operation' && operation === 'updater') return { event: 'performance.slow_operation', subsystem: 'updater', failure: 'update_slow_operation', severity: 'warning' };
+    if (source === 'slow_operation') {
+      if (operation === 'updater') {
+        return { event: 'performance.slow_operation', subsystem: 'updater', failure: 'update_slow_operation', severity: 'warning' };
+      }
+      if (OPERATIONS.has(operation) && operation !== 'unknown' && operation !== 'other') {
+        return { event: 'performance.slow_operation', subsystem: operation, failure: 'operation_timeout', severity: 'warning' };
+      }
+    }
     const map = {
       catalog: ['catalog.error', 'catalog', 'catalog_source'],
       addons: ['catalog.error', 'addons', 'addon_failure'],
