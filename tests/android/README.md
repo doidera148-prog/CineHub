@@ -31,9 +31,10 @@ Faça uma captura separada por cenário, sem alterar qualidade/resolução entre
 5. **Troca/cancelamento:** trocar ou cancelar a reprodução 10 vezes, aguardando o encerramento de cada operação.
 6. **Pós-playback:** parar o player e capturar mais 60 s para observar se memória/threads retornam ao patamar ocioso.
 
-Marque as fases em um segundo terminal, usando o mesmo diretório `OUT`. Faça uma marca no início e no fim de cada etapa:
+Marque as fases em um segundo terminal no mesmo computador. Como variáveis de shell não são compartilhadas entre terminais, recupere o caminho gravado pelo primeiro terminal antes de marcar as fases:
 
 ```bash
+OUT="$(cat /tmp/cinehub-android-profile-dir.txt)"
 bash tests/android/mark-torrent-profile-phase.sh "$OUT" idle-start
 bash tests/android/mark-torrent-profile-phase.sh "$OUT" torrent-start
 bash tests/android/mark-torrent-profile-phase.sh "$OUT" playback-steady
