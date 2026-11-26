@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 class CineHubComposeShellActivityTest {
     @Test
     fun composeShellParsesCatalogSnapshotAndRemainsAliveDuringDpadNavigation() {
-        val payload = """{"rows":[{"title":"Catálogo real de teste","metas":[{"name":"Título real de teste","releaseInfo":"2026","type":"movie"}]}]}"""
+        val payload = """{"rows":[{"title":"Catálogo real de teste","metas":[{"id":"tt123","name":"Título real de teste","releaseInfo":"2026","type":"movie"}]}]}"""
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
