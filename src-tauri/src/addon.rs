@@ -530,12 +530,8 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
             const NAT64_WELL_KNOWN_PREFIX: [u8; 12] =
                 [0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0];
             if octets[..12] == NAT64_WELL_KNOWN_PREFIX {
-                let embedded = std::net::Ipv4Addr::new(
-                    octets[12],
-                    octets[13],
-                    octets[14],
-                    octets[15],
-                );
+                let embedded =
+                    std::net::Ipv4Addr::new(octets[12], octets[13], octets[14], octets[15]);
                 return ip_is_public(IpAddr::V4(embedded));
             }
 
@@ -544,8 +540,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
             // inside that allocation are filtered below using the IANA registry.
             let global_unicast = segments[0] & 0xe000 == 0x2000;
             let ietf_protocol_assignment = segments[0] == 0x2001 && segments[1] < 0x0200;
-            let globally_reachable_ietf_exception =
-                (segments[1] == 0x0001
+            let globally_reachable_ietf_exception = (segments[1] == 0x0001
                     && segments[2..7].iter().all(|segment| *segment == 0)
                     && matches!(segments[7], 1..=3))
                     || segments[1] == 0x0003 // 2001:3::/32 (AMT)
