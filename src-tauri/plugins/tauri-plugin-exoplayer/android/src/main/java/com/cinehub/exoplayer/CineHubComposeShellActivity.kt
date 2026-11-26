@@ -121,7 +121,7 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                         if (name.isBlank()) continue
                         val release = meta.optString("releaseInfo").trim().take(40)
                         val kind = meta.optString("type").trim().take(20)
-                        add(PreviewItem(name, listOf(release, kind).filter(String::isNotBlank).joinToString(" · ")))
+                        add(PreviewItem(name, listOf(release, kind).filter { it.isNotBlank() }.joinToString(" · ")))
                     }
                 }
                 if (items.isNotEmpty()) add(PreviewCatalog(title, items))
@@ -203,10 +203,10 @@ private fun CineHubComposeShell(
                         )
                         Text(
                             text = if (catalogs.isEmpty()) {
-                            "Nenhum catálogo real foi recebido. Volte à Home do CineHub e abra a prévia novamente."
-                        } else {
-                            "Catálogos reais carregados pelo backend Rust. Prévia nativa somente para leitura."
-                        },
+                                "Nenhum catálogo real foi recebido. Volte à Home do CineHub e abra a prévia novamente."
+                            } else {
+                                "Catálogos reais carregados pelo backend Rust. Prévia nativa somente para leitura."
+                            },
                             color = Color(0xFFD1D5DB),
                             fontSize = 16.sp,
                         )
