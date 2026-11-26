@@ -36,15 +36,29 @@ async function call(cmd, args) {
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
     const component = window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend';
     const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
+    const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
+      invoke, cmd, operation, e,
+    ) ?? null;
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: e?.name, component,
-      phase: 'native_bridge_call', codeRef: 'web.app.native_call',
+      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
       ...commandDiagnostic,
+      phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
+      durationMs: nativeUpdaterDiagnostic?.durationMs,
+      codeRef: 'web.app.native_call',
     });
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
-    if (elapsed >= 8000) logEvent('WARN', 'operação do backend lenta', { source: 'slow_operation', operation: window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other', durationMs: elapsed });
+    if (elapsed >= 8000) {
+      const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
+      const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
+      logEvent('WARN', 'operação do backend lenta', {
+        source: 'slow_operation', operation, durationMs: elapsed,
+        component: window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend',
+        phase: 'native_bridge_call', codeRef: 'web.app.native_call',
+        ...commandDiagnostic,
+      });
+    }
   }
 }
 
