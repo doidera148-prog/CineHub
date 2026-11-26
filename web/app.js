@@ -430,7 +430,7 @@ async function playOpenedTorrent(input, fallbackName) {
 
 async function homePage(alive) {
   const nativePreviewButton = /Android/i.test(navigator.userAgent)
-    ? '<div class="actions"><button id="open-compose-home" class="chip" type="button">Abrir prévia nativa (Compose)</button></div>'
+    ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
     : '';
   setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
   $('#open-compose-home')?.addEventListener('click', async () => {
@@ -467,6 +467,8 @@ async function homePage(alive) {
   }));
   const cont = continueWatchingRow();
   const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
+  const composeButton = $('#open-compose-home');
+  if (composeButton) composeButton.disabled = false;
   renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
   renderBillboard(rows);
 }
