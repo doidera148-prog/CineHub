@@ -67,6 +67,5 @@ class PlayerBufferPolicyTest {
         assertEquals(1_000, policy.bufferForPlaybackMs)
         assertEquals(2_500, policy.bufferForPlaybackAfterRebufferMs)
         assertEquals(64 * 1024 * 1024, policy.targetBufferBytes)
-        assertEquals(false, policy.targetBufferBytes <= 0)
     }
 }
