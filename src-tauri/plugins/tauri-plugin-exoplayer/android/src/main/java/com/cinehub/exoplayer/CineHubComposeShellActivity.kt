@@ -1,10 +1,13 @@
 package com.cinehub.exoplayer
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +64,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val MAX_PAYLOAD_CHARS = 180_000
         const val MAX_ROWS = 18
         const val MAX_ITEMS_PER_ROW = 12
+        const val EXTRA_DETAIL_ID = "com.cinehub.exoplayer.DETAIL_ID"
+        const val EXTRA_DETAIL_KIND = "com.cinehub.exoplayer.DETAIL_KIND"
+        const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,9 +78,22 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 CineHubComposeShell(
                     catalogs = catalogs,
                     onClose = ::finish,
+                    onSelect = ::selectItem,
                 )
             }
         }
+    }
+
+    private fun selectItem(item: PreviewItem) {
+        val selection = ComposeDetailSelectionPolicy.normalize(item.id, item.kind, item.contentKind) ?: return
+        setResult(
+            Activity.RESULT_OK,
+            Intent()
+                .putExtra(EXTRA_DETAIL_ID, selection.id)
+                .putExtra(EXTRA_DETAIL_KIND, selection.kind)
+                .putExtra(EXTRA_CONTENT_KIND, selection.contentKind),
+        )
+        finish()
     }
 }
 
@@ -92,6 +111,9 @@ private fun CineHubComposeTheme(content: @Composable () -> Unit) {
 }
 
 private data class PreviewItem(
+    val id: String,
+    val kind: String,
+    val contentKind: String,
     val title: String,
     val subtitle: String,
 )
@@ -118,10 +140,22 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                     for (itemIndex in 0 until minOf(metas.length(), CineHubComposeShellActivity.MAX_ITEMS_PER_ROW)) {
                         val meta = metas.optJSONObject(itemIndex) ?: continue
                         val name = meta.optString("name").trim().take(120)
+                        val selection = ComposeDetailSelectionPolicy.normalize(
+                            meta.optString("id"),
+                            meta.optString("type"),
+                            meta.optString("catalogKind"),
+                        ) ?: continue
                         if (name.isBlank()) continue
                         val release = meta.optString("releaseInfo").trim().take(40)
-                        val kind = meta.optString("type").trim().take(20)
-                        add(PreviewItem(name, listOf(release, kind).filter { it.isNotBlank() }.joinToString(" · ")))
+                        add(
+                            PreviewItem(
+                                id = selection.id,
+                                kind = selection.kind,
+                                contentKind = selection.contentKind,
+                                title = name,
+                                subtitle = listOf(release, selection.kind).filter { it.isNotBlank() }.joinToString(" · "),
+                            ),
+                        )
                     }
                 }
                 if (items.isNotEmpty()) add(PreviewCatalog(title, items))
@@ -136,6 +170,7 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
 private fun CineHubComposeShell(
     catalogs: List<PreviewCatalog>,
     onClose: () -> Unit,
+    onSelect: (PreviewItem) -> Unit,
 ) {
     val featuredFocus = FocusRequester()
     val catalogFocus = FocusRequester()
@@ -244,6 +279,7 @@ private fun CineHubComposeShell(
                                 item = item,
                                 focusRequester = if (firstCatalogTile) catalogFocus else null,
                                 onFocusUp = if (firstCatalogTile) featuredFocus else null,
+                                onSelect = onSelect,
                             )
                         }
                     }
@@ -266,6 +302,7 @@ private fun PreviewTile(
     item: PreviewItem,
     focusRequester: FocusRequester?,
     onFocusUp: FocusRequester?,
+    onSelect: (PreviewItem) -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     Card(
@@ -276,13 +313,13 @@ private fun PreviewTile(
             .then(
                 if (onFocusUp != null) Modifier.focusProperties { up = onFocusUp } else Modifier,
             )
+            .clickable { onSelect(item) }
             .onFocusChanged { isFocused = it.isFocused }
             .border(
                 width = if (isFocused) 3.dp else 1.dp,
                 color = if (isFocused) Color(0xFF8B5CF6) else Color(0xFF394150),
                 shape = RoundedCornerShape(16.dp),
-            )
-            .focusable(),
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2231)),
     ) {
