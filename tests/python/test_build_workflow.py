@@ -123,7 +123,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             desktop,
         )
         self.assertIn(
-            "cargo test --features mpv --lib mpv_osc_script_options_are_valid",
+            "cargo test --features mpv --all-targets --locked",
             desktop,
         )
         self.assertIn("actions/upload-artifact@", desktop)
@@ -151,7 +151,6 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" verify',
             "system-images;android-34;google-tv;x86",
             "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
-            "cargo test --features mpv --all-targets --locked",
             "test-evidence/google-tv-home.png",
             "adb exec-out screencap -p",
             "topResumedActivity",
