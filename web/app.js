@@ -761,7 +761,10 @@ async function catalogPage(kind, title, alive) {
     await loadCatalogRows([kind], alive, (row) => {
       remoteRows.push(row);
       if (!alive()) return;
-      renderRows(remoteRows, emptyMessage, { contentKind: isAnime ? 'anime' : '' });
+      renderRows(remoteRows, emptyMessage, {
+        contentKind: isAnime ? 'anime' : '',
+        dedupeState: isAnime ? new Set(animeSeen) : null,
+      });
     });
     if (!alive()) return;
     if (!remoteRows.length) renderRows([], emptyMessage, { contentKind: isAnime ? 'anime' : '' });
