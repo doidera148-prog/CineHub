@@ -1714,7 +1714,13 @@ async function loadStreams(kind, id, label, meta) {
   const primary = document.createElement('button');
   primary.className = 'primary-play';
   primary.textContent = '▶ Assistir';
-  primary.onclick = () => list.querySelector('.stream:not(.disabled)')?.click();
+  primary.setAttribute('aria-label', 'Ir para as opções de reprodução');
+  primary.onclick = () => {
+    const firstPlayable = list.querySelector('.stream:not(.disabled)');
+    if (!firstPlayable) return;
+    firstPlayable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    firstPlayable.focus({ preventScroll: true });
+  };
   box.prepend(primary);
 
   const groups = {
