@@ -15,12 +15,23 @@ use crate::{
 /// Tamanho máximo de uma legenda baixada (2 MiB).
 const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 
-/// Tempo máximo para um addon responder. Um addon lento não segura a tela indefinidamente.
+/// Tempo máximo geral para operações de addon que não têm política específica.
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
+/// Catálogos da tela inicial/animes devem degradar rápido quando um addon está lento.
+const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(8);
+/// Busca não deve esperar o timeout completo de addons lentos; os resultados dos demais são preservados.
+const SEARCH_ADDON_TIMEOUT: Duration = Duration::from_secs(6);
 
 /// Aplica o tempo máximo a uma chamada a addon.
 async fn bounded<T>(fut: impl Future<Output = Result<T, String>>) -> Result<T, String> {
-    tokio::time::timeout(ADDON_TIMEOUT, fut)
+    bounded_with_timeout(fut, ADDON_TIMEOUT).await
+}
+
+async fn bounded_with_timeout<T>(
+    fut: impl Future<Output = Result<T, String>>,
+    timeout: Duration,
+) -> Result<T, String> {
+    tokio::time::timeout(timeout, fut)
         .await
         .unwrap_or_else(|_| Err("o addon demorou demais para responder".into()))
 }
@@ -149,7 +160,29 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
             }
         }
     }
-    let rows = run_catalogs(&state, jobs, String::new()).await;
+    let rows = run_catalogs(&state, jobs, String::new(), HOME_CATALOG_TIMEOUT).await;
+    Ok(json!({ "rows": rows }))
+}
+
+/// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
+/// individualmente e pode exibi-lo assim que o addon responder.
+#[tauri::command]
+pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+    let addons: Vec<Installed> = state.addons.read().await.clone();
+    let mut rows: Vec<Value> = Vec::new();
+    for addon in &addons {
+        for catalog in &addon.manifest.catalogs {
+            if catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra() {
+                rows.push(json!({
+                    "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
+                    "addon": addon.manifest.name.clone(),
+                    "transportUrl": addon.transport_url.clone(),
+                    "type": catalog.kind.clone(),
+                    "catalogId": catalog.id.clone(),
+                }));
+            }
+        }
+    }
     Ok(json!({ "rows": rows }))
 }
 
@@ -201,7 +234,7 @@ pub async fn search(
         }
     }
     let extra = format!("search={}", addon::enc(&needle));
-    let rows = run_catalogs(&state, jobs, extra).await;
+    let rows = run_catalogs(&state, jobs, extra, SEARCH_ADDON_TIMEOUT).await;
     Ok(json!({ "rows": rows }))
 }
 /// Máximo de catálogos consultados ao mesmo tempo.
@@ -211,17 +244,22 @@ async fn run_catalogs(
     state: &AppState,
     jobs: Vec<(Installed, CatalogDef)>,
     extra: String,
+    timeout: Duration,
 ) -> Vec<Value> {
-    stream::iter(jobs.into_iter().map(|(a, c)| {
+    let requests = jobs.into_iter().map(|(a, c)| {
         let http = state.http.clone();
         let cache = state.cache.clone();
         let extra = extra.clone();
         async move {
-            let (metas, error) =
-                match bounded(addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra)).await {
-                    Ok(m) => (m, None),
-                    Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
-                };
+            let (metas, error) = match bounded_with_timeout(
+                addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra),
+                timeout,
+            )
+            .await
+            {
+                Ok(m) => (m, None),
+                Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
+            };
             json!({
                 "title": c.name.clone().unwrap_or_else(|| c.id.clone()),
                 "addon": a.manifest.name,
@@ -232,10 +270,17 @@ async fn run_catalogs(
                 "error": error,
             })
         }
-    }))
-    .buffered(MAX_PARALLEL)
-    .collect()
-    .await
+    });
+    collect_unordered(requests, MAX_PARALLEL).await
+}
+
+/// Consome respostas conforme terminam, sem bloquear resultados rápidos atrás de um addon lento.
+async fn collect_unordered<I, Fut, T>(jobs: I, limit: usize) -> Vec<T>
+where
+    I: IntoIterator<Item = Fut>,
+    Fut: Future<Output = T>,
+{
+    stream::iter(jobs).buffer_unordered(limit).collect().await
 }
 
 /// Próxima página de um catálogo (paginação com `skip`), usada no botão "Carregar mais".
@@ -259,15 +304,12 @@ pub async fn catalog_page(
     } else {
         String::new()
     };
-    let metas = bounded(addon::catalog(
-        &state.http,
-        &state.cache,
-        &a,
-        &kind,
-        &catalog_id,
-        &extra,
-    ))
-    .await?;
+    let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
+    let metas = if skip == 0 {
+        bounded_with_timeout(request, HOME_CATALOG_TIMEOUT).await?
+    } else {
+        bounded(request).await?
+    };
     Ok(json!({ "metas": metas }))
 }
 
@@ -718,6 +760,39 @@ mod tests {
                 catalogs: vec![],
             },
         }
+    }
+
+    #[tokio::test]
+    async fn catalog_results_are_emitted_in_completion_order() {
+        let jobs = [40_u64, 1].into_iter().map(|delay| async move {
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            if delay == 40 {
+                1
+            } else {
+                2
+            }
+        });
+        let results = collect_unordered(jobs, MAX_PARALLEL).await;
+        assert_eq!(results, vec![2, 1]);
+    }
+
+    #[test]
+    fn home_catalog_timeout_is_shorter_than_general_addon_timeout() {
+        assert!(HOME_CATALOG_TIMEOUT < ADDON_TIMEOUT);
+        assert_eq!(HOME_CATALOG_TIMEOUT, Duration::from_secs(8));
+    }
+
+    #[tokio::test]
+    async fn bounded_with_timeout_stops_slow_addon_without_waiting_for_default_timeout() {
+        let result = bounded_with_timeout(
+            async {
+                tokio::time::sleep(Duration::from_millis(30)).await;
+                Ok::<_, String>(())
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert_eq!(result, Err("o addon demorou demais para responder".into()));
     }
 
     #[test]
