@@ -480,8 +480,16 @@ async fn fetch_value(client: &Client, cache: &Cache, url: &str) -> Result<Value,
         return stale_fallback
             .ok_or_else(|| "o addon não tem este recurso (tentativa recente)".into());
     }
-    match fetch_retrying(client, url, MAX_BODY).await {
-        Ok(fetched) => store_fetched(cache, url, fetched),
+    let fetched = if let Some(stale) = stale_fallback.as_ref() {
+        match tokio::time::timeout(Duration::from_secs(7), fetch_retrying(client, url, MAX_BODY)).await {
+            Ok(result) => result,
+            Err(_) => return Ok(stale.clone()),
+        }
+    } else {
+        fetch_retrying(client, url, MAX_BODY).await
+    };
+    match fetched {
+        Ok(response) => store_fetched(cache, url, response),
         Err(Failure::NotFound(message)) => {
             cache.note_miss(url.to_string());
             stale_fallback.ok_or(message)
