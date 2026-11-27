@@ -351,6 +351,8 @@ pub async fn fetch_manifest(client: &Client, url: &str) -> Result<Manifest, Stri
 enum Failure {
     /// Conexão ou 5xx: pode melhorar numa nova tentativa.
     Transient(String),
+    /// Limitação temporária do provedor (HTTP 429); nunca deve virar cache de ausência.
+    RateLimited(String, Duration),
     /// 4xx: o recurso não existe para este addon.
     NotFound(String),
     /// Outros erros (corpo grande demais, status inesperado).
@@ -361,6 +363,7 @@ impl Failure {
     fn message(self) -> String {
         match self {
             Failure::Transient(m) | Failure::NotFound(m) | Failure::Other(m) => m,
+            Failure::RateLimited(m, _) => m,
         }
     }
 }
@@ -380,7 +383,11 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
         .and_then(|v| v.to_str().ok())
         .map(str::to_ascii_lowercase)
     else {
-        return (CACHE_TTL, Duration::ZERO, Duration::ZERO);
+        return (
+            CACHE_TTL,
+            MAX_STALE_WHILE_REVALIDATE,
+            MAX_STALE_IF_ERROR,
+        );
     };
     if cc
         .split(',')
@@ -405,8 +412,16 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
     .min(CACHE_TTL);
     (
         ttl,
-        directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE),
-        directive("stale-if-error=").min(MAX_STALE_IF_ERROR),
+        if cc.contains("stale-while-revalidate=") {
+            directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE)
+        } else {
+            MAX_STALE_WHILE_REVALIDATE
+        },
+        if cc.contains("stale-if-error=") {
+            directive("stale-if-error=").min(MAX_STALE_IF_ERROR)
+        } else {
+            MAX_STALE_IF_ERROR
+        },
     )
 }
 
@@ -417,6 +432,19 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
         .await
         .map_err(|e| Failure::Transient(format!("falha ao conectar: {e}")))?;
     let status = resp.status();
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        let retry_after = resp
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .map(|seconds| Duration::from_secs(seconds.clamp(1, 30)))
+            .unwrap_or(Duration::from_secs(2));
+        return Err(Failure::RateLimited(
+            format!("HTTP {status} (limite de requisições)"),
+            retry_after,
+        ));
+    }
     if status.is_server_error() {
         return Err(Failure::Transient(format!("HTTP {status}")));
     }
@@ -436,13 +464,21 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
 /// Busca com novas tentativas só para erros passageiros.
 async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetched, Failure> {
     let mut last = None;
+    let mut next_delay = RETRY_DELAY;
     for attempt in 0..ATTEMPTS {
         if attempt > 0 {
-            tokio::time::sleep(RETRY_DELAY).await;
+            tokio::time::sleep(next_delay).await;
         }
         match fetch_once(client, url, max).await {
             Ok(f) => return Ok(f),
-            Err(Failure::Transient(m)) => last = Some(Failure::Transient(m)),
+            Err(Failure::Transient(m)) => {
+                last = Some(Failure::Transient(m));
+                next_delay = RETRY_DELAY;
+            }
+            Err(Failure::RateLimited(m, retry_after)) => {
+                last = Some(Failure::RateLimited(m, retry_after));
+                next_delay = retry_after;
+            }
             Err(other) => return Err(other),
         }
     }
@@ -882,6 +918,8 @@ mod tests {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
         let mut h = HeaderMap::new();
         assert_eq!(cache_policy(&h).0, CACHE_TTL);
+        assert_eq!(cache_policy(&h).1, MAX_STALE_WHILE_REVALIDATE);
+        assert_eq!(cache_policy(&h).2, MAX_STALE_IF_ERROR);
         h.insert(
             CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=120"),
