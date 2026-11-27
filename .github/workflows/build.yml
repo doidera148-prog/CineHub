@@ -502,7 +502,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
       - name: Definir versionCode crescente para atualização interna
@@ -526,6 +526,8 @@ jobs:
       # ganho no build Android e pode aumentar o custo da compilação cruzada.
       - name: Gerar APK
         working-directory: src-tauri
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: cargo tauri android build --apk --split-per-abi
       - name: Verificar scripts Gradle gerados pelo Tauri
         run: |
@@ -535,6 +537,8 @@ jobs:
           }
       - name: Testes unitários do plugin ExoPlayer
         working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
       - name: Salvar cache do Gradle Android
         if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
@@ -543,7 +547,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
       - name: Verificar geração dos APKs
         run: |
           set -euo pipefail
