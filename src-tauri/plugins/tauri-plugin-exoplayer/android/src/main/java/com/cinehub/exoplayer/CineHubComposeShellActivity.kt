@@ -46,6 +46,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -269,6 +272,14 @@ private fun CineHubComposeShell(
                             .onFocusChanged {
                                 if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.CLOSE.name
                             }
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                    featuredFocus.requestFocus()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                             .focusProperties {
                                 ComposeShellFocusPolicy.next(
                                     ComposeShellFocusPolicy.Node.CLOSE,
@@ -314,6 +325,14 @@ private fun CineHubComposeShell(
                                 .focusRequester(featuredFocus)
                                 .onFocusChanged {
                                     if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.FEATURED.name
+                                }
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                        closeFocus.requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
                                 }
                                 .focusProperties {
                                     ComposeShellFocusPolicy.next(
