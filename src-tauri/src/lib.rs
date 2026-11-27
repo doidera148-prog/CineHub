@@ -224,6 +224,7 @@ pub fn run() {
             commands::install_addon,
             commands::remove_addon,
             commands::home,
+            commands::home_catalogs,
             commands::search,
             commands::catalog_page,
             commands::meta,
