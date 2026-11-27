@@ -240,7 +240,9 @@ impl Cache {
         let tick = inner.tick;
         let entry = inner.map.get_mut(key)?;
         let age = entry.stored.elapsed();
-        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_while_revalidate) { return None; }
+        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_while_revalidate) {
+            return None;
+        }
         entry.used = tick;
         Some(entry.value.clone())
     }
@@ -250,15 +252,22 @@ impl Cache {
         let tick = inner.tick;
         let entry = inner.map.get_mut(key)?;
         let age = entry.stored.elapsed();
-        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_if_error) { return None; }
+        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_if_error) {
+            return None;
+        }
         entry.used = tick;
         Some(entry.value.clone())
     }
     fn begin_refresh(&self, key: &str) -> bool {
-        self.inner.lock().map(|mut inner| inner.refreshing.insert(key.to_string())).unwrap_or(false)
+        self.inner
+            .lock()
+            .map(|mut inner| inner.refreshing.insert(key.to_string()))
+            .unwrap_or(false)
     }
     fn finish_refresh(&self, key: &str) {
-        if let Ok(mut inner) = self.inner.lock() { inner.refreshing.remove(key); }
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.refreshing.remove(key);
+        }
     }
     /// Lembra que o recurso não existe, para não pedir de novo logo em seguida.
     fn note_miss(&self, key: String) {
@@ -279,7 +288,15 @@ impl Cache {
             .unwrap_or(false)
     }
 
-    fn put(&self, key: String, value: Value, size: usize, ttl: Duration, stale_while_revalidate: Duration, stale_if_error: Duration) {
+    fn put(
+        &self,
+        key: String,
+        value: Value,
+        size: usize,
+        ttl: Duration,
+        stale_while_revalidate: Duration,
+        stale_if_error: Duration,
+    ) {
         let Ok(mut inner) = self.inner.lock() else {
             return;
         };
@@ -358,8 +375,11 @@ struct Fetched {
 
 /// Lê max-age e janelas stale com limites locais.
 fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Duration) {
-    let Some(cc) = headers.get(reqwest::header::CACHE_CONTROL)
-        .and_then(|v| v.to_str().ok()).map(str::to_ascii_lowercase) else {
+    let Some(cc) = headers
+        .get(reqwest::header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_ascii_lowercase)
+    else {
         return (CACHE_TTL, Duration::ZERO, Duration::ZERO);
     };
     if cc.split(',').map(str::trim).any(|d| matches!(d, "no-store" | "no-cache")) {
@@ -370,11 +390,18 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
             .and_then(|v| v.trim().trim_matches('"').parse::<u64>().ok())
             .map(Duration::from_secs).unwrap_or(Duration::ZERO)
     };
-    let ttl = if cc.contains("max-age=") { directive("max-age=") } else { CACHE_TTL }.min(CACHE_TTL);
-    (ttl, directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE),
-        directive("stale-if-error=").min(MAX_STALE_IF_ERROR))
+    let ttl = if cc.contains("max-age=") {
+        directive("max-age=")
+    } else {
+        CACHE_TTL
+    }
+    .min(CACHE_TTL);
+    (
+        ttl,
+        directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE),
+        directive("stale-if-error=").min(MAX_STALE_IF_ERROR),
+    )
 }
-fn ttl_for(headers: &reqwest::header::HeaderMap) -> Duration { cache_policy(headers).0 }
 
 async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, Failure> {
     let mut resp = client
@@ -411,15 +438,24 @@ async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetche
 }
 
 fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, String> {
-    let value: Value = serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
+    let value: Value = serde_json::from_slice(&fetched.body)
+        .map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
-        cache.put(url.to_string(), value.clone(), fetched.body.len(), fetched.ttl,
-            fetched.stale_while_revalidate, fetched.stale_if_error);
+        cache.put(
+            url.to_string(),
+            value.clone(),
+            fetched.body.len(),
+            fetched.ttl,
+            fetched.stale_while_revalidate,
+            fetched.stale_if_error,
+        );
     }
     Ok(value)
 }
 fn spawn_cache_refresh(client: &Client, cache: &Cache, url: &str) {
-    if !cache.begin_refresh(url) { return; }
+    if !cache.begin_refresh(url) {
+        return;
+    }
     let client = client.clone();
     let cache = cache.clone();
     let url = url.to_string();
@@ -432,14 +468,17 @@ fn spawn_cache_refresh(client: &Client, cache: &Cache, url: &str) {
 }
 /// Serve cache antigo enquanto atualiza em segundo plano ou em falhas transitórias.
 async fn fetch_value(client: &Client, cache: &Cache, url: &str) -> Result<Value, String> {
-    if let Some(value) = cache.get(url) { return Ok(value); }
+    if let Some(value) = cache.get(url) {
+        return Ok(value);
+    }
     if let Some(stale) = cache.stale_while_revalidate(url) {
         spawn_cache_refresh(client, cache, url);
         return Ok(stale);
     }
     let stale_fallback = cache.stale_if_error(url);
     if cache.recently_missing(url) {
-        return stale_fallback.ok_or_else(|| "o addon não tem este recurso (tentativa recente)".into());
+        return stale_fallback
+            .ok_or_else(|| "o addon não tem este recurso (tentativa recente)".into());
     }
     match fetch_retrying(client, url, MAX_BODY).await {
         Ok(fetched) => store_fetched(cache, url, fetched),
@@ -788,7 +827,9 @@ mod tests {
     fn cache_evicts_least_recently_used_first() {
         let cache = Cache::default();
         for i in 0..CACHE_MAX_ENTRIES {
-            cache.put(format!("k{i}"), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO);
+            cache.put(
+            format!("k{i}"), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO,
+        );
         }
         // Usa k0: ele passa a ser o mais recente, então quem sai é k1.
         assert!(cache.get("k0").is_some());
@@ -803,7 +844,7 @@ mod tests {
     fn cache_control_sets_how_long_a_response_is_kept() {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
         let mut h = HeaderMap::new();
-        assert_eq!(ttl_for(&h), CACHE_TTL);
+        assert_eq!(cache_policy(&h).0, CACHE_TTL);
         h.insert(
             CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=120"),
