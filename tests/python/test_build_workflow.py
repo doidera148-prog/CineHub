@@ -150,7 +150,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images;android-34;google-tv;x86",
-            "printf 'no\\\\n' | \"$SDKTOOLS/avdmanager\" create avd",
+            "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
             "cargo test --features mpv --all-targets --locked",
             "test-evidence/google-tv-home.png",
             "adb exec-out screencap -p",
