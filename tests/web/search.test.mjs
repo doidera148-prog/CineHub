@@ -585,8 +585,8 @@ try {
   assert.deepEqual(updaterCalls, ['check', 'check', 'install', 'permission', 'check', 'install']);
   const updaterInstallArgs = await updaterPage.evaluate(() => window.__androidInstallArgs);
   assert.deepEqual(updaterInstallArgs, [
-    { expectedTagName: 'build-780', expectedVersionCode: 2000780 },
-    { expectedTagName: 'build-780', expectedVersionCode: 2000780 },
+    { channel: 'stable', expectedTagName: 'build-780', expectedVersionCode: 2000780 },
+    { channel: 'stable', expectedTagName: 'build-780', expectedVersionCode: 2000780 },
   ], 'o instalador nativo deve receber exatamente a versão confirmada');
   assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
   await updaterPage.close();

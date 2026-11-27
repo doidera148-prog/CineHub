@@ -1,6 +1,8 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import androidx.activity.result.ActivityResult
+import android.content.Intent
 import android.media.MediaCodecList
 import android.content.Context
 import android.app.AlertDialog
@@ -26,6 +28,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -241,9 +244,64 @@ internal object PlayerFullscreenWindowPolicy {
     }
 }
 
+@InvokeArg
+class ComposeHomeArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    /** Abre a Home Compose experimental com snapshot limitado da Home já carregada pelo Rust. */
+    @Command
+    fun openComposePreview(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeHomeArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para a prévia nativa Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("dados da prévia nativa excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeHomeResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir a prévia nativa Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeHomeResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("selected", false) })
+            return
+        }
+
+        val data = result.data
+        val selection = ComposeDetailSelectionPolicy.normalize(
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+        )
+        if (selection == null) {
+            invoke.reject("seleção de catálogo inválida")
+            return
+        }
+
+        invoke.resolve(
+            JSObject().apply {
+                put("selected", true)
+                put("id", selection.id)
+                put("kind", selection.kind)
+                put("contentKind", selection.contentKind)
+            },
+        )
+    }
+
     @Volatile private var diagnosticWebView: WebView? = null
 
     private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown", level: String = "ERROR") {

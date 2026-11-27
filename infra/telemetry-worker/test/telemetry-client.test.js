@@ -633,3 +633,62 @@ test("captures recoverable Media3 codec and dropped-frame anomalies with fixed d
     assert.equal(payload.message.includes(message), false);
   }
 });
+
+
+test("reports automatic updater-check failures with structured diagnostic context", async () => {
+  const c = client({ consent: "true" });
+  await c.api.report("WARN", {
+    source: "application_log", operation: "updater", component: "web_updater",
+    phase: "updater_check_release", codeRef: "web.app.updater.check_update",
+    errorType: "IOException",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "updater.error");
+  assert.equal(payload.subsystem, "updater");
+  assert.equal(payload.failure, "update_flow");
+  assert.equal(payload.diagnostic_source, "application_log");
+  assert.equal(payload.operation, "updater");
+  assert.equal(payload.component, "web_updater");
+  assert.equal(payload.phase, "updater_check_release");
+  assert.equal(payload.code_ref, "web.app.updater.check_update");
+  assert.equal(payload.error_type, "IOException");
+});
+
+test("classifies slow search IPC as a performance timeout with native-search context", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", {
+    source: "slow_operation",
+    operation: "search",
+    component: "native_search",
+    phase: "native_bridge_call",
+    codeRef: "web.app.native_call",
+    durationMs: 15305,
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "performance.slow_operation");
+  assert.equal(payload.subsystem, "search");
+  assert.equal(payload.failure, "operation_timeout");
+  assert.equal(payload.component, "native_search");
+  assert.equal(payload.duration_ms, 15305);
+});
+
+test("builds IPC failure metadata without overwriting the updater-specific code reference", () => {
+  const api = client().api;
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(api.nativeCommandFailureDetails(
+      "plugin:android-updater|downloadAndInstall",
+      { phase: "updater_download_install", durationMs: 15305 },
+    ))),
+    {
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_download_install",
+      durationMs: 15305,
+      codeRef: "web.app.updater.download_install",
+    },
+  );
+  assert.equal(
+    api.nativeCommandFailureDetails("unrecognized_command", null).codeRef,
+    "web.app.native_call",
+  );
+});
