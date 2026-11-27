@@ -116,7 +116,7 @@ try {
   assert.match(sw, /request\.method !== 'GET'/);
   assert.match(sw, /url\.origin !== self\.location\.origin/);
   assert.match(sw, /SHELL_ASSET_URLS\.has\(url\.href\)/, 'only explicitly listed static assets may enter the cache');
-  assert.match(sw, /CACHE_PREFIX}v3/, 'new cache version includes local PWA features');
+  assert.match(sw, /CACHE_PREFIX}v4/, 'new cache version includes local PWA features');
   assert.match(sw, /pwa-local\.js/, 'local PWA module is explicitly cached');
   assert.doesNotMatch(sw, /Cache-Control|Authorization|localStorage/);
   console.log('PWA: GitHub Pages subpath, local assets, fallback, manifest and static-only service worker passed.');
