@@ -857,11 +857,11 @@ mod tests {
             CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=120"),
         );
-        assert_eq!(ttl_for(&h), Duration::from_secs(120));
+        assert_eq!(cache_policy(&h).0, Duration::from_secs(120));
         h.insert(CACHE_CONTROL, HeaderValue::from_static("max-age=99999"));
-        assert_eq!(ttl_for(&h), CACHE_TTL);
+        assert_eq!(cache_policy(&h).0, CACHE_TTL);
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-        assert_eq!(ttl_for(&h), Duration::ZERO);
+        assert_eq!(cache_policy(&h).0, Duration::ZERO);
     }
 
     #[test]
