@@ -231,15 +231,15 @@ mod tests {
         );
         assert_eq!(
             redact("falha Authorization: Bearer access-token-secret 401"),
-            "falha Authorization:<redigido>"
+            "falha authorization:<redigido>"
         );
         assert_eq!(
             redact("request Cookie: session=private; refresh=secret rejected"),
-            "request Cookie:<redigido>"
+            "request cookie:<redigido>"
         );
         assert_eq!(
             redact("Authorization:\tBearer tab-secret\r\nnext line"),
-            "Authorization:<redigido> next line"
+            "authorization:<redigido> next line"
         );
         assert_eq!(
             redact(r#"headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed"#),
