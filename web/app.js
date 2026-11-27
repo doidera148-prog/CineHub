@@ -475,7 +475,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
         }, {
           operation: 'catalog',
           component: 'web_catalog',
-          phase: 'request_start',
+          phase: 'native_bridge_call',
           codeRef: catalogCodeRef,
         });
         if (!alive()) return;
