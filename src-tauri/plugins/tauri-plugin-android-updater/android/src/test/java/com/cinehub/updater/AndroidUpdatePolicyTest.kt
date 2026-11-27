@@ -11,6 +11,7 @@ class AndroidUpdatePolicyTest {
     @Test
     fun parsesOnlyPublishedBuildTags() {
         assertEquals(780L, AndroidUpdatePolicy.buildNumberFromTag("build-780"))
+        assertEquals(781L, AndroidUpdatePolicy.buildNumberFromTag("beta-build-781"))
         assertNull(AndroidUpdatePolicy.buildNumberFromTag("build-latest"))
         assertNull(AndroidUpdatePolicy.buildNumberFromTag("v0.3.0"))
         assertNull(AndroidUpdatePolicy.buildNumberFromTag("build-0"))
@@ -22,6 +23,15 @@ class AndroidUpdatePolicyTest {
         assertTrue(AndroidUpdatePolicy.versionCodeFromTag("build-781")!! >
             AndroidUpdatePolicy.versionCodeFromTag("build-780")!!)
         assertNull(AndroidUpdatePolicy.versionCodeForBuildNumber(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun separatesStableAndBetaReleaseTags() {
+        assertTrue(AndroidUpdatePolicy.isTagForChannel("build-780", "stable"))
+        assertFalse(AndroidUpdatePolicy.isTagForChannel("beta-build-781", "stable"))
+        assertTrue(AndroidUpdatePolicy.isTagForChannel("beta-build-781", "beta"))
+        assertFalse(AndroidUpdatePolicy.isTagForChannel("build-780", "beta"))
+        assertFalse(AndroidUpdatePolicy.isTagForChannel("build-780", "unknown"))
     }
 
     @Test

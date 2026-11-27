@@ -74,7 +74,7 @@ class UbuntuMirrorSelectionTests(unittest.TestCase):
             self.assertIn(
                 "https://archive.ubuntu.com/ubuntu\tpriority:2", mirror_list
             )
-            self.assertIn("0.03s", result.stdout)
+            self.assertIn("Ubuntu Mirrors V3:", result.stdout)
             self.assertIn("failover", result.stdout)
 
     def test_keeps_existing_sources_when_no_mirror_responds(self):

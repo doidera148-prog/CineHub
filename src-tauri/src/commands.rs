@@ -65,6 +65,33 @@ pub async fn check_addon_manifest(
     }))
 }
 
+/// Só publica a nova lista em memória depois que o arquivo foi gravado com sucesso.
+fn persist_snapshot(
+    path: &std::path::Path,
+    current: &mut Vec<Installed>,
+    next: Vec<Installed>,
+) -> std::io::Result<()> {
+    store::save(path, &next)?;
+    *current = next;
+    Ok(())
+}
+
+/// Prepara uma nova lista sem modificar o estado atual; a persistência é feita pelo chamador.
+fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<Installed>, String> {
+    if let Some(other) = current.iter().find(|addon| {
+        addon.manifest.id == installed.manifest.id && addon.transport_url != installed.transport_url
+    }) {
+        return Err(format!(
+            "já existe um addon com este id ({}). Remova-o antes de instalar outro endereço.",
+            other.manifest.name
+        ));
+    }
+    let mut snapshot = current.to_vec();
+    snapshot.retain(|addon| addon.transport_url != installed.transport_url);
+    snapshot.push(installed);
+    Ok(snapshot)
+}
+
 #[tauri::command]
 pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let url = normalize_url(&url)?;
@@ -81,37 +108,32 @@ pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Va
         manifest,
     };
 
-    // Uma gravação por vez, para que a última a salvar sempre tenha a lista mais recente.
+    // Serializa alterações e persiste o snapshot antes de publicar o novo estado em memória.
+    // Se o disco falhar, a lista ativa permanece intacta e a UI recebe o erro.
     let _save = state.save_lock.lock().await;
-    let snapshot = {
-        let mut list = state.addons.write().await;
-        // Reinstalar o mesmo endereço atualiza o addon. Outro endereço com o mesmo id não
-        // substitui o existente sem aviso: ele é recusado.
-        if let Some(other) = list.iter().find(|a| {
-            a.manifest.id == installed.manifest.id && a.transport_url != installed.transport_url
-        }) {
-            return Err(format!(
-                "já existe um addon com este id ({}). Remova-o antes de instalar outro endereço.",
-                other.manifest.name
-            ));
-        }
-        list.retain(|a| a.transport_url != installed.transport_url);
-        list.push(installed.clone());
-        list.clone()
-    };
-    store::save(&state.store_path, &snapshot).map_err(|e| e.to_string())?;
+    let current = state.addons.read().await.clone();
+    let snapshot = install_snapshot(&current, installed.clone())?;
+    {
+        let mut active = state.addons.write().await;
+        persist_snapshot(&state.store_path, &mut active, snapshot)
+            .map_err(|error| error.to_string())?;
+    }
     Ok(json!({ "ok": true, "name": installed.manifest.name }))
 }
 
 #[tauri::command]
 pub async fn remove_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let _save = state.save_lock.lock().await;
-    let snapshot = {
-        let mut list = state.addons.write().await;
-        list.retain(|a| a.transport_url != url);
-        list.clone()
-    };
-    store::save(&state.store_path, &snapshot).map_err(|e| e.to_string())?;
+    let current = state.addons.read().await.clone();
+    let snapshot: Vec<Installed> = current
+        .into_iter()
+        .filter(|addon| addon.transport_url != url)
+        .collect();
+    {
+        let mut active = state.addons.write().await;
+        persist_snapshot(&state.store_path, &mut active, snapshot)
+            .map_err(|error| error.to_string())?;
+    }
     Ok(json!({ "ok": true }))
 }
 
@@ -680,6 +702,61 @@ fn normalize_url(raw: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn addon_fixture(url: &str, id: &str, name: &str) -> Installed {
+        Installed {
+            transport_url: url.into(),
+            manifest: addon::Manifest {
+                id: id.into(),
+                version: "1".into(),
+                name: name.into(),
+                description: None,
+                logo: None,
+                types: vec![],
+                id_prefixes: None,
+                resources: vec![],
+                catalogs: vec![],
+            },
+        }
+    }
+
+    #[test]
+    fn failed_addon_persistence_keeps_the_active_list_unchanged() {
+        let blocker = std::env::temp_dir().join(format!(
+            "cinehub-store-blocker-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(&blocker, b"not a directory").unwrap();
+        let path = blocker.join("addons.json");
+        let original = addon_fixture("https://old.example/manifest.json", "old", "Old");
+        let replacement = addon_fixture("https://new.example/manifest.json", "new", "New");
+        let mut active = vec![original.clone()];
+        let error = persist_snapshot(&path, &mut active, vec![replacement]);
+        assert!(error.is_err());
+        assert_eq!(active[0].transport_url, original.transport_url);
+        assert_eq!(active[0].manifest.id, original.manifest.id);
+        std::fs::remove_file(blocker).unwrap();
+    }
+
+    #[test]
+    fn install_snapshot_replaces_same_url_and_rejects_duplicate_ids_without_mutation() {
+        let existing = addon_fixture("https://old.example/manifest.json", "same", "Old");
+        let current = vec![existing.clone()];
+        let updated = addon_fixture("https://old.example/manifest.json", "same", "Updated");
+        let next = install_snapshot(&current, updated).unwrap();
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].manifest.name, "Updated");
+        assert_eq!(current[0].manifest.name, "Old");
+
+        let conflict = addon_fixture("https://other.example/manifest.json", "same", "Other");
+        assert!(install_snapshot(&current, conflict).is_err());
+        assert_eq!(current.len(), 1);
+        assert_eq!(current[0].transport_url, existing.transport_url);
+    }
 
     #[test]
     fn anime_page_includes_series_catalogs_from_anime_addons() {

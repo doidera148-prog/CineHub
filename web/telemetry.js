@@ -9,8 +9,8 @@
   const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','CodecException','DecoderException','DecoderInitializationException','AudioSinkWriteException','unknown']);
   const OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
   const COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
-  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
-  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','android.exoplayer.analytics.audio_codec_error','android.exoplayer.analytics.video_codec_error','android.exoplayer.analytics.dropped_frames','web.app.native_call','web.app.torrent.open','web.app.torrent.select_file','web.app.torrent.close','web.app.torrent.stats','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
+  const PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","updater_check_release","updater_download_install","updater_permission","updater_release_fetch","updater_apk_download","updater_digest_verify","updater_signature_verify","updater_package_install","updater_unknown","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
+  const CODE_REFS = new Set(['android.exoplayer.play.validate_args','android.exoplayer.play.validate_media','android.exoplayer.player.build','android.exoplayer.subtitles.configure','android.exoplayer.media_item.set','android.exoplayer.player.seek','android.exoplayer.player.prepare','android.exoplayer.decoder.initialize','android.exoplayer.decoder.decode','android.exoplayer.playback.listener_error','android.exoplayer.analytics.audio_codec_error','android.exoplayer.analytics.video_codec_error','android.exoplayer.analytics.dropped_frames','web.app.native_call','web.app.torrent.open','web.app.torrent.select_file','web.app.torrent.close','web.app.torrent.stats','web.app.updater.check_update','web.app.updater.download_install','web.app.unhandled_rejection','web.app.window_error','web.app.resource_load','unknown']);
   let sentAt = [];
   let versionPromise = null;
 
@@ -137,6 +137,12 @@
   // Contexto por operação: valores fixos e allowlisted, nunca derivados de argumentos.
   function nativeCommandDiagnostic(command) {
     const name = String(command ?? "");
+    const updater = {
+      "plugin:android-updater|checkUpdate": ["updater_check_release", "web.app.updater.check_update"],
+      "plugin:android-updater|downloadAndInstall": ["updater_download_install", "web.app.updater.download_install"],
+      "plugin:android-updater|requestInstallPermission": ["updater_permission", "web.app.updater.check_update"],
+    }[name];
+    if (updater) return { operation: "updater", component: "native_updater", phase: updater[0], codeRef: updater[1] };
     const torrent = {
       torrent_open: ["torrent_open", "web.app.torrent.open"],
       torrent_select_file: ["torrent_select_file", "web.app.torrent.select_file"],
@@ -145,6 +151,17 @@
     }[name];
     if (!torrent) return null;
     return { operation: "torrent", component: "native_torrent", phase: torrent[0], codeRef: torrent[1] };
+  }
+  // Centraliza o merge dos metadados IPC para que o codeRef específico nunca seja
+  // sobrescrito por um fallback genérico no chamador.
+  function nativeCommandFailureDetails(command, updaterDiagnostic) {
+    const commandDiagnostic = nativeCommandDiagnostic(command) || {};
+    return {
+      ...commandDiagnostic,
+      phase: updaterDiagnostic?.phase || commandDiagnostic.phase || "native_bridge_call",
+      durationMs: updaterDiagnostic?.durationMs,
+      codeRef: commandDiagnostic.codeRef || "web.app.native_call",
+    };
   }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
@@ -165,8 +182,16 @@
     };
   }
 
-  function classifyDiagnostic(level, operation) {
+  function classifyDiagnostic(level, operation, source) {
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
+    if (source === 'slow_operation') {
+      if (operation === 'updater') {
+        return { event: 'performance.slow_operation', subsystem: 'updater', failure: 'update_slow_operation', severity: 'warning' };
+      }
+      if (OPERATIONS.has(operation) && operation !== 'unknown' && operation !== 'other') {
+        return { event: 'performance.slow_operation', subsystem: operation, failure: 'operation_timeout', severity: 'warning' };
+      }
+    }
     const map = {
       catalog: ['catalog.error', 'catalog', 'catalog_source'],
       addons: ['catalog.error', 'addons', 'addon_failure'],
@@ -209,7 +234,7 @@
     // Não transmite a mensagem original: ela pode conter nomes, URLs ou dados do usuário.
     const payload = {
       ...classify(level, message),
-      ...(classifyDiagnostic(level, details.operation) || {}),
+      ...(classifyDiagnostic(level, details.operation, details.source) || {}),
       ...safeDiagnosticDetails(details),
       message: String(level).toUpperCase() === 'ERROR'
         ? 'Erro técnico capturado pelo aplicativo.'
@@ -253,5 +278,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic, nativeCommandFailureDetails });
 })();

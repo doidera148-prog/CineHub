@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, webcrypto } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import worker, { TelemetryDedupe } from "../src/index.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
@@ -792,4 +794,180 @@ test("stores recoverable Media3 codec and dropped-frame anomaly references", asy
       assert.ok(bodies.some(body => body.includes("**Etapa:** decoder_runtime")));
     }
   } finally { f.restore(); }
+});
+
+
+test("accepts native Android updater stage diagnostics", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.2.21",
+      platform: "android",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      diagnostic_source: "ipc",
+      error_type: "IOException",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_digest_verify",
+      code_ref: "web.app.native_call",
+      duration_ms: 1234,
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(fixtureState.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\*\* updater_digest_verify/);
+    assert.match(issue, /Duração:\*\* 1234 ms/);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects unrecognized native updater stages", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_private_data",
+      code_ref: "web.app.native_call",
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
+
+
+test("accepts every native Android updater phase with typed failure metadata", async () => {
+  const fixtureState = fixture();
+  try {
+    const cases = [
+      ["updater_release_fetch", "IOException", 101],
+      ["updater_apk_download", "SecurityException", 202],
+      ["updater_digest_verify", "IllegalArgumentException", 303],
+      ["updater_signature_verify", "IllegalStateException", 404],
+      ["updater_package_install", "IOException", 505],
+      ["updater_unknown", "unknown", 0],
+    ];
+    for (const [phase, errorType, durationMs] of cases) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        message: "Falha técnica no atualizador.",
+        version: `0.3.0-${phase}`,
+        platform: "android",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        diagnostic_source: "ipc",
+        error_type: errorType,
+        operation: "updater",
+        component: "native_updater",
+        phase,
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 201, phase);
+      const issue = JSON.parse(
+        fixtureState.requests.filter(request => request.url.endsWith("/issues")).at(-1).options.body
+      ).body;
+      assert.ok(issue.includes(`Etapa:** ${phase}`), phase);
+      assert.ok(issue.includes(`Tipo de erro:** ${errorType}`), phase);
+      assert.ok(issue.includes(`Duração:** ${durationMs} ms`), phase);
+    }
+    assert.equal(fixtureState.createdIssues.length, cases.length);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects native updater durations outside the bounded integer range", async () => {
+  const fixtureState = fixture();
+  try {
+    for (const durationMs of [-1, 1.5, 600001, "1234"]) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        operation: "updater",
+        component: "native_updater",
+        phase: "updater_apk_download",
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 400, String(durationMs));
+      assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    }
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
+
+
+test("native Android updater IPC diagnostic reaches Worker with allowlisted metadata", async () => {
+  const fixtureState = fixture();
+  try {
+    const window = {};
+    const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+    runInNewContext(source, { window });
+    let requestedCommand = null;
+    const nativeDiagnostic = await window.CineHubUpdaterDiagnostics.readAfterFailure(
+      async command => {
+        requestedCommand = command;
+        return {
+          available: true,
+          phase: "updater_signature_verify",
+          errorType: "SecurityException",
+          durationMs: 2468,
+          message: "MUST_NOT_LEAVE_DEVICE",
+          apkUrl: "https://private.invalid/update.apk",
+        };
+      },
+      "plugin:android-updater|downloadAndInstall",
+      "updater",
+    );
+    assert.equal(requestedCommand, "plugin:android-updater|getLastFailureDiagnostics");
+    assert.deepEqual({ ...nativeDiagnostic }, {
+      phase: "updater_signature_verify",
+      errorType: "SecurityException",
+      durationMs: 2468,
+    });
+
+    const response = await fixtureState.send({
+      event: "updater.error",
+      message: "Falha IPC no atualizador.",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      diagnostic_source: "ipc",
+      operation: "updater",
+      component: "native_updater",
+      code_ref: "web.app.native_call",
+      phase: nativeDiagnostic.phase,
+      error_type: nativeDiagnostic.errorType,
+      duration_ms: nativeDiagnostic.durationMs,
+    });
+    assert.equal(response.status, 201);
+    const body = fixtureState.createdIssues[0].body;
+    assert.match(body, /Etapa:\*\* updater_signature_verify/);
+    assert.match(body, /Tipo de erro:\*\* SecurityException/);
+    assert.match(body, /Duração:\*\* 2468 ms/);
+    assert.doesNotMatch(body, /MUST_NOT_LEAVE_DEVICE|private\.invalid|update\.apk/);
+  } finally { fixtureState.restore(); }
+});
+
+test("native Android updater IPC helper safely falls back for invalid or unavailable diagnostics", async () => {
+  const window = {};
+  const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+  runInNewContext(source, { window });
+  const read = window.CineHubUpdaterDiagnostics.readAfterFailure;
+  assert.equal(await read(async () => ({ available: false }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true, phase: "private", errorType: "Error", durationMs: 1 }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true, phase: "updater_apk_download", errorType: "IOException", durationMs: 600001 }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => { throw new Error("ipc failed"); }, "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:other|command", "updater"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "playback"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "updater", new Error("O atualizador já está em execução.")), null);
 });
