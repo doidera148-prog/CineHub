@@ -745,16 +745,10 @@ mod tests {
 
     #[tokio::test]
     async fn catalog_results_are_emitted_in_completion_order() {
-        let jobs = vec![
-            async {
-                tokio::time::sleep(Duration::from_millis(40)).await;
-                1
-            },
-            async {
-                tokio::time::sleep(Duration::from_millis(1)).await;
-                2
-            },
-        ];
+        let jobs = [40_u64, 1].into_iter().map(|delay| async move {
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            if delay == 40 { 1 } else { 2 }
+        });
         let results = collect_unordered(jobs, MAX_PARALLEL).await;
         assert_eq!(results, vec![2, 1]);
     }
