@@ -913,7 +913,26 @@ jobs:
           # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
           (
             cd src-tauri/gen/android
-            ./gradlew connectedDebugAndroidTest
+            # O plugin Android ainda possui tarefas incompatíveis com a serialização
+            # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
+            for attempt in 1 2 3; do
+              log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
+              if ./gradlew --no-configuration-cache connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+                break
+              else
+                gradle_status=${PIPESTATUS[0]}
+              fi
+
+              # Maven Central pode aplicar rate limit (HTTP 429) em runners
+              # compartilhados. Repetir apenas falhas transitórias de resolução.
+              if [ "$attempt" -ge 3 ] || ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+                exit "$gradle_status"
+              fi
+
+              delay=$((attempt * 20))
+              echo "::warning::Maven Central respondeu HTTP 429; repetindo testes instrumentados em ${delay}s (tentativa $((attempt + 1))/3)."
+              sleep "$delay"
+            done
           )
           check_app_alive "após os testes instrumentados da shell Jetpack Compose"
           # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
