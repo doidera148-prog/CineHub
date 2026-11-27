@@ -728,18 +728,38 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
           ls -l /dev/kvm
+      - name: Restaurar cache do emulador Google TV
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
+            ~/.android/avd/cinehub-google-tv-x86.avd
+            ~/.android/avd/cinehub-google-tv-x86.ini
+          key: ${{ runner.os }}-google-tv-api34-x86-avd-v1
       - name: Instalar e iniciar CineHub em emulador Google TV
-        timeout-minutes: 20
+        timeout-minutes: 18
         run: |
           set -euo pipefail
+          started_at=$SECONDS
           "$ANDROID_HOME/emulator/emulator" -accel-check
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
           SDKTOOLS=$(dirname "$SDKMANAGER")
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "system-images;android-34;google-tv;x86"
+          if [ ! -d "$ANDROID_HOME/system-images/android-34/google-tv/x86" ]; then
+            echo "Imagem Google TV ausente do cache; instalando..."
+            "$SDKMANAGER" "system-images;android-34;google-tv;x86"
+          else
+            echo "Imagem Google TV restaurada do cache."
+          fi
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          printf 'no\\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
+          if [ -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini" ] && [ -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini" ]; then
+            echo "AVD Google TV restaurado do cache; reutilizando configuração."
+          else
+            echo "AVD ausente/inválido; criando configuração..."
+            rm -rf "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
+            printf 'no\\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
+          fi
           test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
           test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
           command -v adb
@@ -779,6 +799,7 @@ jobs:
           done)
           test -n "$apk" || { echo "APK com bibliotecas nativas x86 para o teste no emulador não foi gerado"; exit 1; }
           adb install -r "$apk"
+          echo "Emulador pronto e APK instalado em ${SECONDS}s."
           adb logcat -c
           # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
           adb shell monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1
