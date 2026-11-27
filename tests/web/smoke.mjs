@@ -52,6 +52,16 @@ async function checkTelemetryConsent() {
   await allowed.close();
 }
 
+async function dismissTelemetryConsent(page) {
+  const title = page.locator('#telemetry-consent-title');
+  if (await title.count() && await title.isVisible()) {
+    const deny = page.locator('#telemetry-consent-no');
+    await deny.waitFor({ state: 'visible' });
+    await deny.click();
+    await title.waitFor({ state: 'detached' });
+  }
+}
+
 async function check(viewport, label) {
   const page = await browser.newPage({ viewport });
   const errors = [];
@@ -61,6 +71,7 @@ async function check(viewport, label) {
   await page.addInitScript(`localStorage.setItem('cinehubTelemetryConsent', 'false');\n${fixturesWithConsent}`);
   for (const hash of routes) {
     await page.goto(`${base}/${hash}`);
+    await dismissTelemetryConsent(page);
     await page.waitForTimeout(300);
     const text = await page.locator('#view').innerText();
     if (/Erro:/.test(text)) failures.push(`[${label}] ${hash}: erro visível`);
