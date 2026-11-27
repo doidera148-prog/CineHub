@@ -61,6 +61,14 @@ import androidx.compose.ui.unit.sp
 class CineHubComposeShellActivity : ComponentActivity() {
     internal var loadedCatalogCount: Int = 0
         private set
+    internal var loadedDetailEpisodeCount: Int = 0
+        private set
+    private var windowHasFocus by mutableStateOf(false)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        windowHasFocus = hasFocus
+    }
 
     companion object {
         const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
@@ -70,6 +78,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_DETAIL_ID = "com.cinehub.exoplayer.DETAIL_ID"
         const val EXTRA_DETAIL_KIND = "com.cinehub.exoplayer.DETAIL_KIND"
         const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
+        const val EXTRA_DETAIL_ACTION = "com.cinehub.exoplayer.DETAIL_ACTION"
+        const val EXTRA_DETAIL_PAYLOAD = "com.cinehub.exoplayer.DETAIL_PAYLOAD"
+        const val MAX_DETAIL_EPISODES = 120
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,27 +90,44 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
-        val catalogs = parsePreviewCatalogs(intent.getStringExtra(EXTRA_HOME_PAYLOAD))
-        loadedCatalogCount = catalogs.size
-        setContent {
-            CineHubComposeTheme {
-                CineHubComposeShell(
-                    catalogs = catalogs,
-                    onClose = ::finish,
-                    onSelect = ::selectItem,
-                )
+        val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
+        if (detail != null) {
+            loadedDetailEpisodeCount = detail.episodes.size
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
+                }
+            }
+        } else {
+            val catalogs = parsePreviewCatalogs(intent.getStringExtra(EXTRA_HOME_PAYLOAD))
+            loadedCatalogCount = catalogs.size
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeShell(
+                        catalogs = catalogs,
+                        windowHasFocus = windowHasFocus,
+                        onClose = ::finish,
+                        onSelect = ::selectItem,
+                    )
+                }
             }
         }
     }
 
     private fun selectItem(item: PreviewItem) {
-        val selection = ComposeDetailSelectionPolicy.normalize(item.id, item.kind, item.contentKind) ?: return
+        selectDetailAction("open", item.id, item.kind, item.contentKind)
+    }
+
+    private fun selectDetailAction(action: String, id: String, kind: String, contentKind: String) {
+        if (action !in setOf("sources", "episode", "open")) return
+        val selection = ComposeDetailSelectionPolicy.normalize(id, kind, contentKind) ?: return
         setResult(
             Activity.RESULT_OK,
             Intent()
                 .putExtra(EXTRA_DETAIL_ID, selection.id)
                 .putExtra(EXTRA_DETAIL_KIND, selection.kind)
-                .putExtra(EXTRA_CONTENT_KIND, selection.contentKind),
+                .putExtra(EXTRA_CONTENT_KIND, selection.contentKind)
+                .putExtra(EXTRA_DETAIL_ACTION, action),
         )
         finish()
     }
@@ -177,6 +205,7 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
 @Composable
 private fun CineHubComposeShell(
     catalogs: List<PreviewCatalog>,
+    windowHasFocus: Boolean,
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
 ) {
@@ -187,13 +216,20 @@ private fun CineHubComposeShell(
         mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
     }
 
-    LaunchedEffect(Unit) {
-        // Aguarda a primeira composição para anexar os FocusRequester antes de solicitar foco.
+    LaunchedEffect(windowHasFocus) {
+        // A composição pode terminar antes de a janela ganhar foco (especialmente em TV/emulador).
+        // Só solicitamos foco quando a janela estiver ativa e repetimos em frames limitados
+        // caso o FocusRequester ainda não esteja anexado ou o sistema não aceite a primeira chamada.
+        if (!windowHasFocus) return@LaunchedEffect
         withFrameNanos { }
-        when (lastFocusedNode) {
-            ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus.requestFocus()
-            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus.requestFocus()
-            else -> featuredFocus.requestFocus()
+        val requester = when (lastFocusedNode) {
+            ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus
+            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus
+            else -> featuredFocus
+        }
+        repeat(3) {
+            requester.requestFocus()
+            withFrameNanos { }
         }
     }
 
@@ -417,6 +453,166 @@ private fun PreviewTile(
                         fontSize = 11.sp,
                         maxLines = 1,
                     )
+                }
+            }
+        }
+    }
+}
+
+private data class ComposeDetailEpisode(
+    val id: String,
+    val title: String,
+    val season: Int,
+    val episode: Int,
+)
+
+private data class ComposeDetailData(
+    val id: String,
+    val kind: String,
+    val contentKind: String,
+    val name: String,
+    val description: String,
+    val subtitle: String,
+    val genres: List<String>,
+    val episodes: List<ComposeDetailEpisode>,
+)
+
+private fun parseComposeDetail(payload: String?): ComposeDetailData? {
+    if (payload.isNullOrBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) return null
+    return try {
+        val json = org.json.JSONObject(payload)
+        val selection = ComposeDetailSelectionPolicy.normalize(
+            json.optString("id"), json.optString("kind"), json.optString("contentKind"),
+        ) ?: return null
+        val name = json.optString("name").trim().take(160)
+        if (name.isBlank()) return null
+        val genresJson = json.optJSONArray("genres")
+        val genres = buildList {
+            for (index in 0 until minOf(genresJson?.length() ?: 0, 12)) {
+                val genre = genresJson?.optString(index)?.trim()?.take(48).orEmpty()
+                if (genre.isNotBlank()) add(genre)
+            }
+        }
+        val videos = json.optJSONArray("videos")
+        val episodes = buildList {
+            for (index in 0 until minOf(videos?.length() ?: 0, CineHubComposeShellActivity.MAX_DETAIL_EPISODES)) {
+                val video = videos?.optJSONObject(index) ?: continue
+                val episodeId = video.optString("id").trim().take(256)
+                if (episodeId.isBlank()) continue
+                val episodeTitle = video.optString("title").trim().take(160)
+                add(
+                    ComposeDetailEpisode(
+                        id = episodeId,
+                        title = episodeTitle.ifBlank { "Episódio ${index + 1}" },
+                        season = video.optInt("season", 0).coerceAtLeast(0),
+                        episode = video.optInt("episode", 0).coerceAtLeast(0),
+                    ),
+                )
+            }
+        }
+        val release = json.optString("releaseInfo").trim().take(80)
+        val rating = json.optString("imdbRating").trim().take(24)
+        ComposeDetailData(
+            id = selection.id,
+            kind = selection.kind,
+            contentKind = selection.contentKind,
+            name = name,
+            description = json.optString("description").trim().take(1600),
+            subtitle = listOf(release, rating.takeIf { it.isNotBlank() }?.let { "IMDb $it" })
+                .filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+            genres = genres,
+            episodes = episodes,
+        )
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun CineHubComposeDetailScreen(
+    detail: ComposeDetailData,
+    onClose: () -> Unit,
+    onSelect: (String, String, String, String) -> Unit,
+) {
+    val seasons = detail.episodes.map { it.season }.distinct().sorted()
+    var selectedSeason by remember {
+        mutableStateOf(seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 0)
+    }
+    val visibleEpisodes = detail.episodes.filter { it.season == selectedSeason }.sortedBy { it.episode }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("CineHub", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onClose) { Text("Voltar") }
+                }
+            }
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color(0xFF20283A), RoundedCornerShape(20.dp))
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(detail.name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    if (detail.subtitle.isNotBlank()) Text(detail.subtitle, color = Color(0xFFCBD5E1), fontSize = 14.sp)
+                    if (detail.genres.isNotEmpty()) Text(detail.genres.joinToString(" · "), color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                    if (detail.description.isNotBlank()) Text(detail.description, color = Color(0xFFE5E7EB), fontSize = 16.sp)
+                    if (detail.episodes.isEmpty()) {
+                        Button(onClick = { onSelect("sources", detail.id, detail.kind, detail.contentKind) }) {
+                            Text("Ver fontes disponíveis")
+                        }
+                    } else {
+                        Text("${detail.episodes.size} episódios", color = Color(0xFFCBD5E1), fontSize = 14.sp)
+                    }
+                }
+            }
+            if (seasons.size > 1) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Temporadas", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            seasons.forEach { season ->
+                                Button(
+                                    onClick = { selectedSeason = season },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (season == selectedSeason) Color(0xFF6D28D9) else Color(0xFF252B3A),
+                                    ),
+                                ) {
+                                    Text(if (season == 0) "Especiais" else "Temporada $season")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (detail.episodes.isNotEmpty()) {
+                item {
+                    Text(
+                        if (selectedSeason == 0) "Especiais" else "Temporada $selectedSeason",
+                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                itemsIndexed(visibleEpisodes) { _, episode ->
+                    Button(
+                        onClick = {
+                            val episodeKind = ComposeDetailSelectionPolicy.episodeKind(detail.kind, detail.contentKind)
+                            onSelect("episode", episode.id, episodeKind, detail.contentKind)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B2231)),
+                    ) {
+                        Text(
+                            text = "${if (episode.episode > 0) "${episode.episode}. " else ""}${episode.title}",
+                            color = Color.White,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

@@ -25,6 +25,14 @@ class ComposeDetailSelectionPolicyTest {
     }
 
     @Test
+    fun resolvesAnimeEpisodeKindFromCatalogContextEvenWhenMetadataKindIsSeries() {
+        assertEquals("anime", ComposeDetailSelectionPolicy.episodeKind("series", "anime"))
+        assertEquals("anime", ComposeDetailSelectionPolicy.episodeKind("anime", ""))
+        assertEquals("series", ComposeDetailSelectionPolicy.episodeKind("series", ""))
+        assertEquals("series", ComposeDetailSelectionPolicy.episodeKind("movie", null))
+    }
+
+    @Test
     fun rejectsUnsupportedKindsAndContentContexts() {
         assertNull(ComposeDetailSelectionPolicy.normalize("tt123", "stream", null))
         assertNull(ComposeDetailSelectionPolicy.normalize("tt123", "movie", "series"))

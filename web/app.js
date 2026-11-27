@@ -1241,6 +1241,36 @@ async function detailPage(kind, id, alive, contentKind = '') {
   }
 
   const meta = contentKind === 'anime' ? { ...fetchedMeta, catalogKind: 'anime' } : fetchedMeta;
+  let nativeDetailResult = null;
+  if (/Android/i.test(navigator.userAgent)) {
+    const payload = JSON.stringify({
+      id: String(meta.id || id).slice(0, 256),
+      kind: String(meta.type || kind).slice(0, 20),
+      contentKind: contentKind === 'anime' ? 'anime' : '',
+      name: String(meta.name || '').slice(0, 160),
+      description: String(meta.description || '').slice(0, 1600),
+      releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
+      imdbRating: String(meta.imdbRating || '').slice(0, 24),
+      genres: (Array.isArray(meta.genres) ? meta.genres : []).slice(0, 12).map((value) => String(value).slice(0, 48)),
+      videos: (Array.isArray(meta.videos) ? meta.videos : []).slice(0, 120).filter((video) => video && video.id).map((video) => ({
+        id: String(video.id).slice(0, 256),
+        title: String(video.title || video.name || '').slice(0, 160),
+        season: Number.isInteger(Number(video.season)) ? Number(video.season) : 0,
+        episode: Number.isInteger(Number(video.episode)) ? Number(video.episode) : 0,
+      })),
+    });
+    if (payload.length <= 180_000) {
+      try {
+        nativeDetailResult = await call('plugin:exoplayer|open_compose_detail', { payload });
+      } catch {
+        logEvent('WARN', 'prévia nativa de detalhes indisponível', {
+          source: 'native_ui', component: 'compose_detail', phase: 'native_bridge_call',
+          codeRef: 'web.app.compose_detail',
+        });
+      }
+    }
+    if (!alive()) return;
+  }
   document.title = `${meta.name || 'Título'} · CineHub`;
   const bg = isWebUrl(meta.background) ? meta.background : '';
   const info = [meta.releaseInfo, (meta.genres || []).join(', ')].filter(Boolean).join(' · ');
@@ -1265,8 +1295,26 @@ async function detailPage(kind, id, alive, contentKind = '') {
   };
 
   // Filmes: as fontes ficam num painel ao lado da imagem, em telas largas (como no dxbi).
-  if (isSeriesLike(meta.type || kind)) renderSeries(meta);
-  else {
+  if (isSeriesLike(meta.type || kind)) {
+    renderSeries(meta);
+    if (nativeDetailResult?.selected && nativeDetailResult.action === 'sources') {
+      const sourceKind = (contentKind === 'anime' || meta.catalogKind === 'anime' || meta.type === 'anime')
+        ? 'anime'
+        : (meta.type || kind);
+      loadStreams(sourceKind, meta.id, meta.name, meta);
+    } else if (nativeDetailResult?.selected && nativeDetailResult.action === 'episode' && nativeDetailResult.id) {
+      const episode = (meta.videos || []).find((video) => video?.id === nativeDetailResult.id);
+      if (episode) {
+        const number = episodeNo(episode);
+        const label = `${meta.name} · T${seasonNo(episode)}E${number ?? ''}`;
+        const episodeKind = (contentKind === 'anime' || meta.catalogKind === 'anime' ||
+          meta.type === 'anime' || nativeDetailResult.contentKind === 'anime') ? 'anime' : 'series';
+        loadStreams(episodeKind, episode.id, label, {
+          ...meta, type: episodeKind, seriesId: meta.id, poster: meta.poster, name: label,
+        });
+      }
+    }
+  } else {
     view.classList.add('detail-with-panel');
     loadStreams(meta.type || kind, meta.id, meta.name, meta);
   }
@@ -1529,7 +1577,7 @@ function renderSeries(meta) {
         const ep = eps.find((e) => e.id === b.dataset.id);
         const no = ep ? episodeNo(ep) : null;
         const label = `${meta.name} · T${season}E${no ?? ''}`;
-        const epKind = meta.type === 'anime' ? 'anime' : 'series';
+        const epKind = (meta.catalogKind === 'anime' || meta.type === 'anime') ? 'anime' : 'series';
         loadStreams(epKind, b.dataset.id, label, { ...meta, type: epKind, seriesId: meta.id, poster: meta.poster, name: label });
       };
     });
@@ -2821,7 +2869,7 @@ async function playNextEpisodeFor(meta, currentId) {
 }
 
 async function loadEpisode(meta, ep) {
-  const epKind = meta.type === 'anime' ? 'anime' : 'series';
+  const epKind = (meta.catalogKind === 'anime' || meta.type === 'anime') ? 'anime' : 'series';
   const label = `${meta.name} · T${ep.season ?? 0}E${ep.episode ?? ''}`;
   try {
     const { streams = [], subtitles = [] } = await withBusy(
