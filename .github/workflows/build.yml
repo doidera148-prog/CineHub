@@ -895,9 +895,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Remove releases antigas, mas não usa --cleanup-tag: algumas releases
+          # legadas já não possuem a referência Git correspondente. Nesse caso,
+          # gh release delete --cleanup-tag retorna HTTP 422 depois de remover a
+          # release, marcando todo o job como falha. Tags órfãs são inofensivas e
+          # são ignoradas; a retenção é aplicada às releases publicadas.
           gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' \
             | grep '^build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes; done
           gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' \
             | grep '^beta-build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes; done
