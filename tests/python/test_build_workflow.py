@@ -93,6 +93,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "A suíte Python deve ser executada uma única vez",
         )
         self.assertIn("find .github src-tauri tests", lint)
+        self.assertLess(lint.find("actions/setup-node@"), lint.find("npx --yes prettier"))
+        self.assertLess(lint.find("actions/setup-node@"), lint.find("node --check"))
+        self.assertIn("cargo install cargo-machete --version 0.8.0 --locked", lint)
+        self.assertIn("cargo-machete-0.8.0-", lint)
+        self.assertIn("if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint)
 
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
@@ -145,6 +150,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images;android-34;google-tv;x86",
+            "printf 'no\\\\n' | \"$SDKTOOLS/avdmanager\" create avd",
+            "cargo test --features mpv --all-targets --locked",
+            "test-evidence/google-tv-home.png",
+            "adb exec-out screencap -p",
+            "topResumedActivity",
+            "if: always()",
+            'if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then',
             "-skip-adb-auth",
             "adb install -r",
             "adb shell monkey",
