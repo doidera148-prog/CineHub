@@ -21,7 +21,7 @@ const SHELL_ASSETS = [
   './tv-mode.js',
   './remote-navigation.js',
   './accessibility.js',
-  './icons/pwa-icon.svg',
+  './icons/Cinehub.svg',
 ];
 const SHELL_ASSET_URLS = new Set(
   SHELL_ASSETS.map((asset) => new URL(asset, self.location.href).href),
