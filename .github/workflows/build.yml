@@ -913,6 +913,8 @@ jobs:
           # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
           (
             cd src-tauri/gen/android
+            # Preserva o código de saída do Gradle através do tee.
+            set -o pipefail
             # O plugin Android ainda possui tarefas incompatíveis com a serialização
             # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
             for attempt in 1 2 3; do
