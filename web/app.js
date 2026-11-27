@@ -523,7 +523,9 @@ function renderBillboard(rows) {
     .filter((x) => (isWebUrl(x.background) || isWebUrl(x.poster)) && !seen.has(`${x.type}:${x.id}`) && seen.add(`${x.type}:${x.id}`))
     .slice(0, 6);
   if (!items.length) {
-    box.remove();
+    // Não remova o contêiner: a Home pode receber catálogos progressivamente.
+    box.className = '';
+    box.innerHTML = '';
     return;
   }
   const slideHtml = (m, i) => {
