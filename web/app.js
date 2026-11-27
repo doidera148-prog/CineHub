@@ -469,11 +469,12 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
   const pendingQueues = [...queues.values()];
   const fairJobs = [];
   while (pendingQueues.length) {
-    for (let index = pendingQueues.length - 1; index >= 0; index--) {
-      const queue = pendingQueues[index];
+    for (const queue of pendingQueues) {
       const next = queue.shift();
       if (next) fairJobs.push(next);
-      if (!queue.length) pendingQueues.splice(index, 1);
+    }
+    for (let index = pendingQueues.length - 1; index >= 0; index--) {
+      if (!pendingQueues[index].length) pendingQueues.splice(index, 1);
     }
   }
   jobs.splice(0, jobs.length, ...fairJobs);
