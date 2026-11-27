@@ -382,13 +382,19 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
     else {
         return (CACHE_TTL, Duration::ZERO, Duration::ZERO);
     };
-    if cc.split(',').map(str::trim).any(|d| matches!(d, "no-store" | "no-cache")) {
+    if cc
+        .split(',')
+        .map(str::trim)
+        .any(|d| matches!(d, "no-store" | "no-cache")) {
         return (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     }
     let directive = |name: &str| {
-        cc.split(',').map(str::trim).find_map(|d| d.strip_prefix(name))
+        cc.split(',')
+            .map(str::trim)
+            .find_map(|d| d.strip_prefix(name))
             .and_then(|v| v.trim().trim_matches('"').parse::<u64>().ok())
-            .map(Duration::from_secs).unwrap_or(Duration::ZERO)
+            .map(Duration::from_secs)
+            .unwrap_or(Duration::ZERO)
     };
     let ttl = if cc.contains("max-age=") {
         directive("max-age=")
@@ -418,7 +424,12 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
     }
     let (ttl, stale_while_revalidate, stale_if_error) = cache_policy(resp.headers());
     let body = read_body(&mut resp, max).await.map_err(Failure::Other)?;
-    Ok(Fetched { body, ttl, stale_while_revalidate, stale_if_error })
+    Ok(Fetched {
+        body,
+        ttl,
+        stale_while_revalidate,
+        stale_if_error,
+    })
 }
 
 /// Busca com novas tentativas só para erros passageiros.
@@ -438,8 +449,8 @@ async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetche
 }
 
 fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, String> {
-    let value: Value = serde_json::from_slice(&fetched.body)
-        .map_err(|e| format!("resposta inválida: {e}"))?;
+    let value: Value =
+        serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
         cache.put(
             url.to_string(),
@@ -481,7 +492,12 @@ async fn fetch_value(client: &Client, cache: &Cache, url: &str) -> Result<Value,
             .ok_or_else(|| "o addon não tem este recurso (tentativa recente)".into());
     }
     let fetched = if let Some(stale) = stale_fallback.as_ref() {
-        match tokio::time::timeout(Duration::from_secs(7), fetch_retrying(client, url, MAX_BODY)).await {
+        match tokio::time::timeout(
+            Duration::from_secs(7),
+            fetch_retrying(client, url, MAX_BODY),
+        )
+        .await
+        {
             Ok(result) => result,
             Err(_) => return Ok(stale.clone()),
         }
@@ -836,12 +852,24 @@ mod tests {
         let cache = Cache::default();
         for i in 0..CACHE_MAX_ENTRIES {
             cache.put(
-            format!("k{i}"), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO,
-        );
+                format!("k{i}"),
+                Value::Null,
+                1,
+                CACHE_TTL,
+                Duration::ZERO,
+                Duration::ZERO,
+            );
         }
         // Usa k0: ele passa a ser o mais recente, então quem sai é k1.
         assert!(cache.get("k0").is_some());
-        cache.put("novo".into(), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO);
+        cache.put(
+            "novo".into(),
+            Value::Null,
+            1,
+            CACHE_TTL,
+            Duration::ZERO,
+            Duration::ZERO,
+        );
         assert_eq!(cache.len(), CACHE_MAX_ENTRIES);
         assert!(cache.get("k0").is_some());
         assert!(cache.get("k1").is_none());
@@ -868,18 +896,32 @@ mod tests {
     fn cache_control_parses_stale_windows_with_safe_caps() {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
         let mut headers = HeaderMap::new();
-        headers.insert(CACHE_CONTROL, HeaderValue::from_static(
-            "public, max-age=21600, stale-while-revalidate=43200, stale-if-error=86400",
-        ));
-        assert_eq!(cache_policy(&headers), (
-            CACHE_TTL, Duration::from_secs(12 * 60 * 60), Duration::from_secs(24 * 60 * 60),
-        ));
+        headers.insert(
+            CACHE_CONTROL,
+            HeaderValue::from_static(
+                "public, max-age=21600, stale-while-revalidate=43200, stale-if-error=86400",
+            ),
+        );
+        assert_eq!(
+            cache_policy(&headers),
+            (
+                CACHE_TTL,
+                Duration::from_secs(12 * 60 * 60),
+                Duration::from_secs(24 * 60 * 60),
+            )
+        );
     }
     #[test]
     fn stale_cache_entries_are_available_inside_declared_windows() {
         let cache = Cache::default();
-        cache.put("anime".into(), serde_json::json!({"metas":[1]}), 16,
-            Duration::ZERO, Duration::from_secs(60), Duration::from_secs(120));
+        cache.put(
+            "anime".into(),
+            serde_json::json!({"metas":[1]}),
+            16,
+            Duration::ZERO,
+            Duration::from_secs(60),
+            Duration::from_secs(120),
+        );
         assert!(cache.get("anime").is_none());
         assert!(cache.stale_while_revalidate("anime").is_some());
         assert!(cache.stale_if_error("anime").is_some());
