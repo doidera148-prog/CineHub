@@ -32,6 +32,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("group: build-" + "$" + "{{ github.ref }}", self.workflow)
         self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && 0 || 1 }}", job_block(self.workflow, "prepare-release"))
 
+    def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
+        self.assertEqual(
+            self.workflow.count("toolchain: 1.100.1"),
+            4,
+            "Todos os jobs Rust devem usar a mesma versão já validada no CI",
+        )
+
     def test_workflow_declares_required_jobs_without_duplicates(self):
         expected = ("test", "lint", "web-smoke", "desktop", "android", "release")
         declared = re.findall(r"(?m)^  ([a-zA-Z0-9_-]+):\s*$", self.workflow)
