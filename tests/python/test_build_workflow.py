@@ -707,7 +707,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("rendered_frame", player)
         self.assertEqual(
             job_block(self.workflow, "desktop").count(
-                "cargo test --features mpv --lib mpv_osc_script_options_are_valid"
+                "cargo test --features mpv --all-targets --locked"
             ),
             1,
             "O teste de integração D3D11 deve executar uma única vez no build Windows",
