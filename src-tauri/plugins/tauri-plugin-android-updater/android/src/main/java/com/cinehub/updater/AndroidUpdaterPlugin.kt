@@ -29,15 +29,43 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.atomic.AtomicBoolean
+
+@InvokeArg
+class UpdateChannelArgs {
+    var channel: String? = null
+}
 
 @InvokeArg
 class DownloadAndInstallArgs {
+    var channel: String? = null
     var expectedTagName: String? = null
     var expectedVersionCode: Long = 0L
 }
 
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
+    private val updaterOperationInProgress = AtomicBoolean(false)
+    private val updaterDiagnosticPending = AtomicBoolean(false)
+
+    @Command
+    fun getLastFailureDiagnostics(invoke: Invoke) {
+        val prefs = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
+        val phase = prefs.getString(FAILURE_PHASE_KEY, "") .orEmpty()
+        val errorType = prefs.getString(FAILURE_TYPE_KEY, "unknown").orEmpty()
+        val duration = prefs.getLong(FAILURE_DURATION_KEY, -1L)
+        invoke.resolve(JSObject().apply {
+            put("available", phase.isNotBlank())
+            put("phase", phase)
+            put("errorType", errorType)
+            if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
+        })
+        prefs.edit().remove(FAILURE_PHASE_KEY).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
+        if (updaterDiagnosticPending.getAndSet(false)) {
+            updaterOperationInProgress.set(false)
+        }
+    }
+
     @Command
     fun getSignatureDiagnostics(invoke: Invoke) {
         val diagnostic = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
@@ -51,8 +79,15 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun checkUpdate(invoke: Invoke) {
+        val channel = try {
+            normalizeChannel(invoke.parseArgs(UpdateChannelArgs::class.java).channel)
+        } catch (error: Exception) {
+            invoke.reject("Canal de atualização inválido.")
+            return
+        }
         runInBackground(invoke) {
-            val release = fetchLatestRelease()
+            setUpdaterFailurePhase("updater_release_fetch")
+            val release = fetchLatestRelease(channel)
             val current = currentPackageInfo()
             JSObject().apply {
                 put("updateAvailable", AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode))
@@ -105,6 +140,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         val expectedTagName = args.expectedTagName?.takeIf { it.isNotBlank() }
         val expectedVersionCode = args.expectedVersionCode
+        val channel = try {
+            normalizeChannel(args.channel)
+        } catch (error: Exception) {
+            invoke.reject("Canal de atualização inválido.")
+            return
+        }
         if (expectedTagName == null || expectedVersionCode <= 0L) {
             invoke.reject("A versão solicitada para atualização é inválida.")
             return
@@ -115,7 +156,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 return@runInBackground JSObject().apply { put("permissionRequired", true) }
             }
 
-            val release = fetchLatestRelease()
+            setUpdaterFailurePhase("updater_release_fetch")
+            val release = fetchLatestRelease(channel)
             if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
                 throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
             }
@@ -124,8 +166,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 throw IOException("O CineHub já está na versão mais recente.")
             }
             val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
+            setUpdaterFailurePhase("updater_apk_download")
             val apk = downloadAndVerify(asset, release)
             withStagedApk(apk, { stagedApk ->
+                setUpdaterFailurePhase("updater_package_install")
                 startPackageInstaller(stagedApk, asset.downloadUrl)
             }) {
                 Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
@@ -139,14 +183,61 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun runInBackground(invoke: Invoke, action: () -> JSObject) {
+        if (!updaterOperationInProgress.compareAndSet(false, true)) {
+            invoke.reject(UPDATER_BUSY_MESSAGE)
+            return
+        }
         Thread {
+            clearFailureDiagnostics()
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            updaterFailurePhase.set("updater_unknown")
             try {
                 invoke.resolve(action())
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                saveFailureDiagnostics(
+                    updaterFailurePhase.get() ?: "updater_unknown",
+                    safeUpdaterErrorType(error),
+                    elapsed,
+                )
+                updaterDiagnosticPending.set(true)
                 Log.e(TAG, "Falha no atualizador Android.", error)
                 invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
+            } finally {
+                updaterFailurePhase.remove()
+                if (!updaterDiagnosticPending.get()) {
+                    updaterOperationInProgress.set(false)
+                }
             }
         }.start()
+    }
+
+    private fun clearFailureDiagnostics() {
+        activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE).edit()
+            .remove(FAILURE_PHASE_KEY)
+            .remove(FAILURE_TYPE_KEY)
+            .remove(FAILURE_DURATION_KEY)
+            .apply()
+    }
+
+    private fun setUpdaterFailurePhase(phase: String) {
+        updaterFailurePhase.set(phase)
+    }
+
+    private fun saveFailureDiagnostics(phase: String, errorType: String, durationMs: Long) {
+        activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE).edit()
+            .putString(FAILURE_PHASE_KEY, phase)
+            .putString(FAILURE_TYPE_KEY, errorType)
+            .putLong(FAILURE_DURATION_KEY, durationMs.coerceAtMost(600_000L))
+            .apply()
+    }
+
+    private fun safeUpdaterErrorType(error: Throwable): String = when (error) {
+        is IOException -> "IOException"
+        is SecurityException -> "SecurityException"
+        is IllegalArgumentException -> "IllegalArgumentException"
+        is IllegalStateException -> "IllegalStateException"
+        else -> "unknown"
     }
 
     private data class CurrentPackage(val versionCode: Long, val versionName: String)
@@ -179,15 +270,34 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             activity.packageManager.canRequestPackageInstalls()
 
-    private fun fetchLatestRelease(): UpdateRelease {
-        val connection = openHttpsConnection(RELEASES_API, "application/vnd.github+json")
-        val json = try {
-            JSONObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
-        } finally {
-            connection.disconnect()
+    private fun normalizeChannel(raw: String?): String = when (raw?.trim()?.lowercase(Locale.ROOT)) {
+        null, "", "stable" -> CHANNEL_STABLE
+        "beta" -> CHANNEL_BETA
+        else -> throw IOException("Canal de atualização desconhecido.")
+    }
+
+    private fun fetchLatestRelease(channel: String): UpdateRelease {
+        val json = if (channel == CHANNEL_STABLE) {
+            val connection = openHttpsConnection(STABLE_RELEASE_API, "application/vnd.github+json")
+            try {
+                JSONObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+            } finally {
+                connection.disconnect()
+            }
+        } else {
+            val connection = openHttpsConnection(BETA_RELEASES_API, "application/vnd.github+json")
+            val releases = try {
+                JSONArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+            } finally {
+                connection.disconnect()
+            }
+            selectLatestBetaRelease(releases)
         }
 
         val tagName = json.optString("tag_name", "")
+        if (!AndroidUpdatePolicy.isTagForChannel(tagName, channel)) {
+            throw IOException("O GitHub retornou uma release que não pertence ao canal selecionado.")
+        }
         val releaseName = json.optString("name", "").trim().takeUnless { it.isEmpty() || it == "null" }
             ?: "Nova versão"
         val latestVersionCode = AndroidUpdatePolicy.versionCodeFromTag(tagName)
@@ -224,6 +334,23 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         return UpdateRelease(tagName, releaseName, latestVersionCode, notes, asset)
     }
 
+    private fun selectLatestBetaRelease(releases: JSONArray): JSONObject {
+        var selected: JSONObject? = null
+        var selectedVersionCode = -1L
+        for (index in 0 until releases.length()) {
+            val candidate = releases.optJSONObject(index) ?: continue
+            if (!candidate.optBoolean("prerelease", false)) continue
+            val tag = candidate.optString("tag_name", "")
+            if (!AndroidUpdatePolicy.isTagForChannel(tag, CHANNEL_BETA)) continue
+            val versionCode = AndroidUpdatePolicy.versionCodeFromTag(tag) ?: continue
+            if (versionCode > selectedVersionCode) {
+                selected = candidate
+                selectedVersionCode = versionCode
+            }
+        }
+        return selected ?: throw IOException("Ainda não há uma versão Beta publicada para este canal.")
+    }
+
     private fun validateReleaseAssetUrl(raw: String) {
         val uri = try { URI(raw) } catch (_: Exception) {
             throw IOException("O endereço do APK publicado é inválido.")
@@ -242,6 +369,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             "Verificação iniciada. Versão instalada: ${currentPackageInfo().versionName}; " +
                 "versão solicitada: ${release.name}; Android: ${Build.VERSION.SDK_INT}."
         )
+        setUpdaterFailurePhase("updater_apk_download")
         val connection = openHttpsConnection(asset.downloadUrl, "application/octet-stream")
         val directory = File(activity.cacheDir, "app-updates")
         if (!directory.exists() && !directory.mkdirs()) {
@@ -290,6 +418,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             temporary.delete()
             throw IOException("O APK baixado está incompleto.")
         }
+        setUpdaterFailurePhase("updater_digest_verify")
         val actualDigest = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         if (!MessageDigest.isEqual(
                 actualDigest.toByteArray(Charsets.US_ASCII),
@@ -318,6 +447,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             throw IOException("O APK não corresponde ao pacote ou à versão publicados para o CineHub.")
         }
 
+        setUpdaterFailurePhase("updater_signature_verify")
         val signerCertificatesMatch = try {
             val installedPackage = activity.packageManager.getPackageInfo(
                 activity.packageName,
@@ -506,11 +636,19 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private companion object {
         const val TAG = "CineHubUpdater"
+        const val UPDATER_BUSY_MESSAGE = "O atualizador já está em execução."
         const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"
         const val DIAGNOSTICS_KEY = "last_signature_diagnostic"
+        const val FAILURE_PHASE_KEY = "last_failure_phase"
+        const val FAILURE_TYPE_KEY = "last_failure_type"
+        const val FAILURE_DURATION_KEY = "last_failure_duration"
+        val updaterFailurePhase = ThreadLocal<String>()
         const val MAX_DIAGNOSTICS_CHARS = 8_000
-        const val RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
-        const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases/latest"
+        const val CHANNEL_STABLE = "stable"
+        const val CHANNEL_BETA = "beta"
+        const val STABLE_RELEASE_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
+        const val BETA_RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases?per_page=100"
+        const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases"
         const val APP_LABEL = "CineHub"
         const val RELEASE_ASSET_PATH = "/doidera148-prog/CineHub/releases/download/"
         const val GITHUB_API_VERSION = "2022-11-28"

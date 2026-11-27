@@ -596,6 +596,25 @@ test("maps torrent IPC commands to specific allowlisted operation diagnostics", 
 });
 
  
+test("classifies slow updater IPC as performance rather than updater failure", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", { source: "slow_operation", operation: "updater", durationMs: 9685, component: "native_updater", phase: "native_bridge_call", codeRef: "web.app.native_call" });
+  const p = JSON.parse(c.requests[0][1].body);
+  assert.equal(p.event, "performance.slow_operation");
+  assert.equal(p.subsystem, "updater");
+  assert.equal(p.failure, "update_slow_operation");
+  assert.equal(p.duration_ms, 9685);
+});
+
+test("maps Android updater IPC commands to fixed diagnostic stages", () => {
+  const api = client().api;
+  for (const [cmd, phase, ref] of [
+    ["plugin:android-updater|checkUpdate", "updater_check_release", "web.app.updater.check_update"],
+    ["plugin:android-updater|downloadAndInstall", "updater_download_install", "web.app.updater.download_install"],
+    ["plugin:android-updater|requestInstallPermission", "updater_permission", "web.app.updater.check_update"],
+  ]) assert.deepEqual(JSON.parse(JSON.stringify(api.nativeCommandDiagnostic(cmd))), { operation: "updater", component: "native_updater", phase, codeRef: ref });
+});
+
 test("captures recoverable Media3 codec and dropped-frame anomalies with fixed diagnostic references", async () => {
   const cases = [
     ["WARN", "falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
@@ -613,4 +632,63 @@ test("captures recoverable Media3 codec and dropped-frame anomalies with fixed d
     assert.equal(payload.error_type, errorType);
     assert.equal(payload.message.includes(message), false);
   }
+});
+
+
+test("reports automatic updater-check failures with structured diagnostic context", async () => {
+  const c = client({ consent: "true" });
+  await c.api.report("WARN", {
+    source: "application_log", operation: "updater", component: "web_updater",
+    phase: "updater_check_release", codeRef: "web.app.updater.check_update",
+    errorType: "IOException",
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "updater.error");
+  assert.equal(payload.subsystem, "updater");
+  assert.equal(payload.failure, "update_flow");
+  assert.equal(payload.diagnostic_source, "application_log");
+  assert.equal(payload.operation, "updater");
+  assert.equal(payload.component, "web_updater");
+  assert.equal(payload.phase, "updater_check_release");
+  assert.equal(payload.code_ref, "web.app.updater.check_update");
+  assert.equal(payload.error_type, "IOException");
+});
+
+test("classifies slow search IPC as a performance timeout with native-search context", async () => {
+  const c = client({ consent: "true" });
+  await c.api.send("WARN", "operação do backend lenta", {
+    source: "slow_operation",
+    operation: "search",
+    component: "native_search",
+    phase: "native_bridge_call",
+    codeRef: "web.app.native_call",
+    durationMs: 15305,
+  });
+  const payload = JSON.parse(c.requests[0][1].body);
+  assert.equal(payload.event, "performance.slow_operation");
+  assert.equal(payload.subsystem, "search");
+  assert.equal(payload.failure, "operation_timeout");
+  assert.equal(payload.component, "native_search");
+  assert.equal(payload.duration_ms, 15305);
+});
+
+test("builds IPC failure metadata without overwriting the updater-specific code reference", () => {
+  const api = client().api;
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(api.nativeCommandFailureDetails(
+      "plugin:android-updater|downloadAndInstall",
+      { phase: "updater_download_install", durationMs: 15305 },
+    ))),
+    {
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_download_install",
+      durationMs: 15305,
+      codeRef: "web.app.updater.download_install",
+    },
+  );
+  assert.equal(
+    api.nativeCommandFailureDetails("unrecognized_command", null).codeRef,
+    "web.app.native_call",
+  );
 });
