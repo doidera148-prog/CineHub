@@ -346,7 +346,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: matrix.platform != 'windows-latest'",
             "if: matrix.platform == 'windows-latest'\n        working-directory: src-tauri",
             "--features mpv",
-            "mpv_osc_script_options_are_valid",
+            "cargo test --features mpv --all-targets --locked",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, desktop)
@@ -735,7 +735,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("sha256sum --check --status", ffmpeg)
         self.assertIn('rm -f "$AAR"', ffmpeg)
         self.assertIn("::error::SHA-256 do AAR FFmpeg", ffmpeg)
-        self.assertIn("::warning::Extensão FFmpeg não publicada/disponível", ffmpeg)
+        self.assertIn("::warning::Extensão FFmpeg aprovada ausente no PR", ffmpeg)
         self.assertNotIn("continue-on-error: true", ffmpeg)
 
         extension_workflow = (ROOT / ".github/workflows/ffmpeg-extension.yml").read_text(encoding="utf-8")
