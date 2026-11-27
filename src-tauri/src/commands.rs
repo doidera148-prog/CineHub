@@ -311,11 +311,8 @@ where
     let mut pending = stream::iter(jobs).buffer_unordered(limit);
     let deadline = tokio::time::Instant::now() + timeout;
     let mut results = Vec::new();
-    loop {
-        match tokio::time::timeout_at(deadline, pending.next()).await {
-            Ok(Some(result)) => results.push(result),
-            Ok(None) | Err(_) => break,
-        }
+    while let Ok(Some(result)) = tokio::time::timeout_at(deadline, pending.next()).await {
+        results.push(result);
     }
     results
 }
