@@ -164,6 +164,33 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
     Ok(json!({ "rows": rows }))
 }
 
+/// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
+/// individualmente e pode exibi-lo assim que o addon responder.
+#[tauri::command]
+pub async fn home_catalogs(
+    state: State<'_, AppState>,
+    kind: String,
+) -> Result<Value, String> {
+    let addons: Vec<Installed> = state.addons.read().await.clone();
+    let rows: Vec<Value> = addons
+        .iter()
+        .flat_map(|addon| {
+            addon.manifest.catalogs.iter().filter_map(move |catalog| {
+                (catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra())
+                    .then(|| json!({
+                        "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
+                        "addon": addon.manifest.name,
+                        "transportUrl": addon.transport_url,
+                        "type": catalog.kind,
+                        "catalogId": catalog.id,
+                    }))
+            })
+        })
+        .collect();
+    Ok(json!({ "rows": rows }))
+}
+
+
 /// Addons de anime frequentemente publicam seus catálogos usando o tipo Stremio
 /// "series". Na aba Anime, inclui esses catálogos quando o próprio addon ou catálogo
 /// se identifica explicitamente como anime, mantendo a rota original "series".
@@ -282,15 +309,12 @@ pub async fn catalog_page(
     } else {
         String::new()
     };
-    let metas = bounded(addon::catalog(
-        &state.http,
-        &state.cache,
-        &a,
-        &kind,
-        &catalog_id,
-        &extra,
-    ))
-    .await?;
+    let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
+    let metas = if skip == 0 {
+        bounded_with_timeout(request, HOME_CATALOG_TIMEOUT).await?
+    } else {
+        bounded(request).await?
+    };
     Ok(json!({ "metas": metas }))
 }
 
