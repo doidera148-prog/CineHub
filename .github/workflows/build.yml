@@ -802,6 +802,13 @@ jobs:
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
+          # A Activity Compose é exported=false: o teste instrumentado inicia-a
+          # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
+          (
+            cd src-tauri/gen/android
+            ./gradlew connectedDebugAndroidTest
+          )
+          check_app_alive "após os testes instrumentados da shell Jetpack Compose"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cinehub-android-phone-tv
