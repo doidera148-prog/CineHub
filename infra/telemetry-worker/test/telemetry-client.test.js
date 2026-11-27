@@ -611,7 +611,7 @@ test("maps Android updater IPC commands to fixed diagnostic stages", () => {
   for (const [cmd, phase, ref] of [
     ["plugin:android-updater|checkUpdate", "updater_check_release", "web.app.updater.check_update"],
     ["plugin:android-updater|downloadAndInstall", "updater_download_install", "web.app.updater.download_install"],
-    ["plugin:android-updater|requestInstallPermission", "updater_permission", "web.app.updater.check_update"],
+    ["plugin:android-updater|requestInstallPermission", "updater_permission", "web.app.updater.request_install_permission"],
   ]) assert.deepEqual(JSON.parse(JSON.stringify(api.nativeCommandDiagnostic(cmd))), { operation: "updater", component: "native_updater", phase, codeRef: ref });
 });
 
