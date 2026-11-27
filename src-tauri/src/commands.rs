@@ -237,7 +237,14 @@ pub async fn search(
         }
     }
     let extra = format!("search={}", addon::enc(&needle));
-    let rows = run_catalogs(&state, jobs, extra, SEARCH_ADDON_TIMEOUT, Some(SEARCH_TOTAL_TIMEOUT)).await;
+    let rows = run_catalogs(
+        &state,
+        jobs,
+        extra,
+        SEARCH_ADDON_TIMEOUT,
+        Some(SEARCH_TOTAL_TIMEOUT),
+    )
+    .await;
     Ok(json!({ "rows": rows }))
 }
 /// Máximo de catálogos consultados ao mesmo tempo.
@@ -289,7 +296,6 @@ where
 {
     stream::iter(jobs).buffer_unordered(limit).collect().await
 }
-
 
 /// Retorna resultados já concluídos quando o prazo total expira, cancelando apenas
 /// as requisições restantes. Mantém o limite de concorrência para TVs com pouca RAM.
@@ -793,19 +799,13 @@ mod tests {
         }
     }
 
-
     #[tokio::test]
     async fn search_deadline_returns_completed_results_without_waiting_for_slow_addons() {
         let jobs = [5_u64, 200, 10].into_iter().map(|delay| async move {
             tokio::time::sleep(Duration::from_millis(delay)).await;
             delay
         });
-        let results = collect_unordered_with_timeout(
-            jobs,
-            2,
-            Duration::from_millis(100),
-        )
-        .await;
+        let results = collect_unordered_with_timeout(jobs, 2, Duration::from_millis(100)).await;
         assert_eq!(results.len(), 2);
         assert!(results.contains(&5));
         assert!(results.contains(&10));
