@@ -89,12 +89,24 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       }]
     }] };
   }
-  if (cmd === 'home') {
+  if (cmd === 'home_catalogs') {
     if (args.kind === 'anime') {
       window.__animeHomeStarted = true;
       await new Promise(resolve => setTimeout(resolve, 300));
+    }
+    return { rows: args.kind === 'anime' ? [{
+      title: 'Catálogo anime de teste', addon: 'Addon de teste',
+      transportUrl: 'https://test.invalid/manifest.json', type: 'series', catalogId: 'anime-test'
+    }] : [] };
+  }
+  if (cmd === 'catalog_page') {
+    if (args.kind === 'series' && args.catalogId === 'anime-test') {
+      await new Promise(resolve => setTimeout(resolve, 300));
       window.__animeHomeFinished = true;
     }
+    return { metas: [] };
+  }
+  if (cmd === 'home') {
     return {
       rows: window.__animeHomeRowsEnabled && args.kind === 'anime' && window.location.hash === '#/'
         ? [{
