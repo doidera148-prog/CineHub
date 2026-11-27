@@ -740,7 +740,33 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
 
   await page.close();
 }
-try { await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+async function checkWatchButtonNavigatesToStreamOptions() {
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await page.addInitScript(`window.__streamForTest = {
+    name: 'Torrentio',
+    title: '1080p · Português',
+    infoHash: '0123456789abcdef0123456789abcdef01234567',
+  };
+  ${fixturesWithConsent}`);
+  await page.goto(`${base}/#/detail/movie/tt1`);
+  await page.locator('.stream').waitFor({ state: 'visible' });
+  await page.locator('.primary-play').click();
+  const result = await page.evaluate(() => ({
+    focusedStream: document.activeElement?.classList.contains('stream'),
+    streamName: document.activeElement?.querySelector('strong')?.textContent,
+    playbackStarted: window.__calls.some((call) =>
+      ['player_play', 'plugin:exoplayer|play', 'media_proxy_url'].includes(call.cmd),
+    ),
+    label: document.querySelector('.primary-play')?.getAttribute('aria-label'),
+  }));
+  if (!result.focusedStream) failures.push('[assistir] botão não moveu o foco para a primeira opção de fonte');
+  if (result.streamName !== 'Torrentio') failures.push('[assistir] foco não chegou à opção Torrentio esperada');
+  if (result.playbackStarted) failures.push('[assistir] botão iniciou reprodução automaticamente em vez de mostrar as opções');
+  if (result.label !== 'Ir para as opções de reprodução') failures.push('[assistir] botão não expõe rótulo acessível de navegação');
+  await page.close();
+}
+
+try { await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
