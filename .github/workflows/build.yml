@@ -729,7 +729,7 @@ jobs:
           test -e /dev/kvm
           ls -l /dev/kvm
       - name: Restaurar cache do emulador Google TV
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
@@ -812,7 +812,8 @@ jobs:
           done)
           test -n "$apk" || { echo "APK com bibliotecas nativas x86 para o teste no emulador não foi gerado"; exit 1; }
           adb install -r "$apk"
-          echo "Emulador pronto e APK instalado em ${SECONDS}s."
+          elapsed=$((SECONDS - started_at))
+          echo "Emulador pronto e APK instalado em ${elapsed}s."
           adb logcat -c
           # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
           adb shell monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1
