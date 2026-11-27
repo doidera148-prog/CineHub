@@ -91,7 +91,7 @@ try {
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
-  assert.ok(manifest.icons.some((icon) => icon.src === './icons/pwa-icon.svg'));
+  assert.ok(manifest.icons.some((icon) => icon.src === './icons/Cinehub.svg'));
 
   const localAssets = await page.evaluate(() => [
     ...Array.from(document.querySelectorAll('script[src]'), (node) => node.getAttribute('src')),
