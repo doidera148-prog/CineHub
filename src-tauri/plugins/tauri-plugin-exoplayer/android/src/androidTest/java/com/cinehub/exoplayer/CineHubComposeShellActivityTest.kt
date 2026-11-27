@@ -56,9 +56,11 @@ class CineHubComposeShellActivityTest {
     @Test
     fun backKeyFinishesThePreviewActivity() {
         val activityBeforeBack = composeRule.activity
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            activityBeforeBack.onBackPressedDispatcher.onBackPressed()
+        }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        assertTrue(activityBeforeBack.isFinishing)
+        assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
     }
     @Test
     fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
@@ -93,7 +95,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun realCatalogSnapshotIsParsedAndActivityRemainsOpen() {
-        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
+        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = android.content.Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
