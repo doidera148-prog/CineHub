@@ -93,7 +93,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun realCatalogSnapshotIsParsedAndActivityRemainsOpen() {
-        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
+        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = android.content.Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
