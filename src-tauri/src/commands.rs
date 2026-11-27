@@ -169,24 +169,22 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
 #[tauri::command]
 pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
-    let rows: Vec<Value> = addons
-        .iter()
-        .flat_map(|addon| {
-            addon.manifest.catalogs.iter().filter_map(move |catalog| {
-                (catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra())
-                    .then(|| json!({
-                        "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
-                        "addon": addon.manifest.name.clone(),
-                        "transportUrl": addon.transport_url.clone(),
-                        "type": catalog.kind.clone(),
-                        "catalogId": catalog.id.clone(),
-                    }))
-            })
-        })
-        .collect();
+    let mut rows: Vec<Value> = Vec::new();
+    for addon in &addons {
+        for catalog in &addon.manifest.catalogs {
+            if catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra() {
+                rows.push(json!({
+                    "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
+                    "addon": addon.manifest.name.clone(),
+                    "transportUrl": addon.transport_url.clone(),
+                    "type": catalog.kind.clone(),
+                    "catalogId": catalog.id.clone(),
+                }));
+            }
+        }
+    }
     Ok(json!({ "rows": rows }))
 }
-
 
 /// Addons de anime frequentemente publicam seus catálogos usando o tipo Stremio
 /// "series". Na aba Anime, inclui esses catálogos quando o próprio addon ou catálogo
