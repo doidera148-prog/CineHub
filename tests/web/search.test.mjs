@@ -94,15 +94,24 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       window.__animeHomeStarted = true;
       await new Promise(resolve => setTimeout(resolve, 300));
     }
+    const isAnimeHomeFixture = window.__animeHomeRowsEnabled
+      && args.kind === 'anime' && window.location.hash === '#/';
     return { rows: args.kind === 'anime' ? [{
       title: 'Catálogo anime de teste', addon: 'Addon de teste',
-      transportUrl: 'https://test.invalid/manifest.json', type: 'series', catalogId: 'anime-test'
+      transportUrl: 'https://test.invalid/manifest.json', type: 'series',
+      catalogId: isAnimeHomeFixture ? 'home-anime-test' : 'anime-test'
     }] : [] };
   }
   if (cmd === 'catalog_page') {
     if (args.kind === 'series' && args.catalogId === 'anime-test') {
       await new Promise(resolve => setTimeout(resolve, 300));
       window.__animeHomeFinished = true;
+    }
+    if (args.kind === 'series' && args.catalogId === 'home-anime-test') {
+      return { metas: [{
+        id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
+        poster: '', background: 'https://img.example/anime-background.jpg'
+      }] };
     }
     return { metas: [] };
   }
