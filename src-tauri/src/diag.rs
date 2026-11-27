@@ -243,7 +243,7 @@ mod tests {
         );
         assert_eq!(
             redact(r#"headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed"#),
-            "headers { Set-Cookie:<redigido>"
+            "headers { set-cookie:<redigido>"
         );
         assert_eq!(
             redact("notauthorization: keep-this-value"),
