@@ -454,6 +454,29 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
   }));
   if (!alive()) return;
   const jobs = descriptors.flat();
+
+  // Intercala provedores em vez de deixar os primeiros catálogos de um mesmo
+  // provedor ocuparem todas as vagas iniciais (ex.: quatro listas do MAL).
+  const queues = new Map();
+  for (const job of jobs) {
+    const catalogId = String(job.catalogId || '').toLocaleLowerCase();
+    const provider = job._kind === 'anime'
+      ? (catalogId.split(/[_-]/, 1)[0] || String(job.addon || 'anime').toLocaleLowerCase())
+      : String(job.addon || job.transportUrl || 'catalog').toLocaleLowerCase();
+    if (!queues.has(provider)) queues.set(provider, []);
+    queues.get(provider).push(job);
+  }
+  const pendingQueues = [...queues.values()];
+  const fairJobs = [];
+  while (pendingQueues.length) {
+    for (let index = pendingQueues.length - 1; index >= 0; index--) {
+      const queue = pendingQueues[index];
+      const next = queue.shift();
+      if (next) fairJobs.push(next);
+      if (!queue.length) pendingQueues.splice(index, 1);
+    }
+  }
+  jobs.splice(0, jobs.length, ...fairJobs);
   onStart(jobs);
   let cursor = 0;
   const worker = async () => {
