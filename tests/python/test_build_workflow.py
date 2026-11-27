@@ -30,7 +30,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(trigger, self.workflow)
         self.assertIn("cancel-in-progress: true", self.workflow)
         self.assertIn("group: build-" + "$" + "{{ github.ref }}", self.workflow)
-        self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && 0 || 1 }}", job_block(self.workflow, "prepare-release"))
+        self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
 
     def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
         self.assertEqual(
