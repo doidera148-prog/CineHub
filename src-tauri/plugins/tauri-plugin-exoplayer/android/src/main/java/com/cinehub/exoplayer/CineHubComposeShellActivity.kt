@@ -302,7 +302,6 @@ private fun CineHubComposeShell(
     }
 }
 
-@Composable
 private fun ComposeShellFocusPolicy.Node.requester(
     featuredFocus: FocusRequester,
     catalogFocus: FocusRequester,
