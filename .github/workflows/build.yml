@@ -105,6 +105,10 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configurar Node.js para verificações JavaScript
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
       - name: Dependências do Linux
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
@@ -130,10 +134,6 @@ jobs:
             \( -name '*.js' -o -name '*.mjs' \) \
             -not -path 'web/vendor/*' -print0 \
             | xargs -0 -r -n1 node --check
-      - name: Detectar variáveis e imports JavaScript não utilizados
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: "24"
       - name: Executar ESLint 10 para detectar variáveis e imports não utilizados
         run: |
           find web tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'web/vendor/*' -print0 | xargs -0 -r npx --yes eslint@10.15.0 --no-config-lookup --rule 'no-unused-vars:error'
@@ -155,12 +155,12 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-machete
-          key: cargo-machete-v0-${{ runner.os }}-${{ runner.arch }}
+          key: cargo-machete-0.8.0-${{ runner.os }}-${{ runner.arch }}
       - name: Instalar cargo-machete
         if: steps.machete-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-machete --locked
+        run: cargo install cargo-machete --version 0.8.0 --locked
       - name: Salvar cache do cargo-machete
-        if: steps.machete-cache.outputs.cache-hit != 'true'
+        if: success() && steps.machete-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-machete
@@ -339,7 +339,7 @@ jobs:
       - name: Testar inicialização das opções OSC do libmpv
         if: matrix.platform == 'windows-latest'
         working-directory: src-tauri
-        run: cargo test --features mpv --lib mpv_osc_script_options_are_valid
+        run: cargo test --features mpv --all-targets --locked
       - name: Verificar se o instalador desktop foi gerado
         shell: bash
         run: |
@@ -434,7 +434,11 @@ jobs:
             }
           else
             rm -f "$AAR"
-            echo "::warning::Extensão FFmpeg não publicada/disponível; o APK será gerado sem ela."
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+              echo "::error::A extensão FFmpeg aprovada está ausente; builds destinados a publicação não podem degradar silenciosamente."
+              exit 1
+            fi
+            echo "::warning::Extensão FFmpeg aprovada ausente no PR; validação seguirá sem o AAR opcional."
           fi
           # Desempacota somente o AAR já validado: classes.jar e bibliotecas nativas.
           if [ -f "$AAR" ]; then
@@ -881,13 +885,30 @@ jobs:
             ./gradlew connectedDebugAndroidTest
           )
           check_app_alive "após os testes instrumentados da shell Jetpack Compose"
+          # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
+          adb shell dumpsys activity activities > "$RUNNER_TEMP/cinehub-activity.txt"
+          if ! grep -E 'mResumedActivity|topResumedActivity|Resumed:' "$RUNNER_TEMP/cinehub-activity.txt" | grep -Fq 'com.cinehub.app'; then
+            echo "::error::CineHub permanece em execução, mas não está em primeiro plano no Google TV."
+            cat "$RUNNER_TEMP/cinehub-activity.txt"
+            exit 1
+          fi
+          mkdir -p test-evidence
+          adb exec-out screencap -p > test-evidence/google-tv-home.png
+          test -s test-evidence/google-tv-home.png
+          file test-evidence/google-tv-home.png | grep -Fq 'PNG image data'
+          test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
+          cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
+          adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: cinehub-android-phone-tv
+          if-no-files-found: warn
           path: |
             signed/*.apk
             signed/*.apk.idsig
             audit/*.txt
+            test-evidence/*
 
   release:
     # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
