@@ -56,11 +56,20 @@ function json(data, status = 200, origin = "", extraHeaders = {}) {
 
 export function cleanText(value, max = MAX_MESSAGE_CHARS) {
   return String(value ?? "")
+    // Header boundaries are ambiguous in free text; discard the rest of that line to prevent
+    // values such as "Authorization: Bearer <token>" from leaking the second whitespace token.
+    .replace(
+      /(^|[\s{"',])["']?(proxy-authorization|set-cookie|authorization|cookie|x-api-key|x-auth-token)["']?[ \t]*:[^\r\n]*/gim,
+      "$1$2=[redacted]",
+    )
     .replace(/https?:\/\/\S+/gi, "[url]")
     .replace(/magnet:\S+/gi, "[magnet]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[ip]")
-    .replace(/\b[\da-f]{32,40}\b/gi, "[hash]")
-    .replace(/(token|secret|password|apikey|api_key|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\b[\da-f]{32,64}\b/gi, "[hash]")
+    .replace(
+      /(^|[^a-z0-9])(token|secret|password|apikey|api_key|authorization|cookie|session|credential|csrf|jwt|x-api-key|x-auth-token)\s*[:=]\s*[^\s,;]+/gim,
+      "$1$2=[redacted]",
+    )
     .replace(/[\r\n\t]+/g, " ")
     .slice(0, max);
 }
