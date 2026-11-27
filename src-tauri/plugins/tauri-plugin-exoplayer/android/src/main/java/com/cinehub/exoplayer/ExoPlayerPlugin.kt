@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import androidx.activity.result.ActivityResult
 import android.content.Intent
 import android.media.MediaCodecList
 import android.content.Context
@@ -27,6 +28,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -266,11 +268,38 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         try {
             val intent = Intent(act, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
-            act.startActivity(intent)
-            invoke.resolve(JSObject())
+            startActivityForResult(invoke, intent, "onComposeHomeResult")
         } catch (_: Exception) {
             invoke.reject("não foi possível abrir a prévia nativa Compose")
         }
+    }
+
+    @ActivityCallback
+    fun onComposeHomeResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("selected", false) })
+            return
+        }
+
+        val data = result.data
+        val selection = ComposeDetailSelectionPolicy.normalize(
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+        )
+        if (selection == null) {
+            invoke.reject("seleção de catálogo inválida")
+            return
+        }
+
+        invoke.resolve(
+            JSObject().apply {
+                put("selected", true)
+                put("id", selection.id)
+                put("kind", selection.kind)
+                put("contentKind", selection.contentKind)
+            },
+        )
     }
 
     @Volatile private var diagnosticWebView: WebView? = null
