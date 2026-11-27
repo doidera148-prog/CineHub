@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import android.app.ActivityManager
 import androidx.activity.result.ActivityResult
 import android.content.Intent
 import android.media.MediaCodecList
@@ -22,6 +23,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -103,6 +105,29 @@ internal object DecoderTypePolicy {
             isSoftwareOnly == true && isHardwareAccelerated != true -> SOFTWARE
             else -> UNKNOWN
         }
+    }
+}
+
+/**
+ * Media3 allocator target, not a hard cap for total process RAM (codec, surface and OS memory
+ * are separate). Keep one active player within a smaller, explicit buffering budget.
+ */
+internal data class PlayerBufferConfig(
+    val minBufferMs: Int,
+    val maxBufferMs: Int,
+    val bufferForPlaybackMs: Int,
+    val bufferForPlaybackAfterRebufferMs: Int,
+    val targetBufferBytes: Int,
+)
+
+internal object PlayerBufferPolicy {
+    const val LOW_RAM_TARGET_BYTES = 32 * 1024 * 1024
+    const val NORMAL_TARGET_BYTES = 64 * 1024 * 1024
+
+    fun forDevice(isLowRamDevice: Boolean): PlayerBufferConfig = if (isLowRamDevice) {
+        PlayerBufferConfig(10_000, 20_000, 1_000, 2_500, LOW_RAM_TARGET_BYTES)
+    } else {
+        PlayerBufferConfig(15_000, 30_000, 1_000, 2_500, NORMAL_TARGET_BYTES)
     }
 }
 
@@ -386,8 +411,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setAllowCrossProtocolRedirects(true)
         val dataSource = DefaultDataSource.Factory(act, httpDataSource)
         val mediaSource = DefaultMediaSourceFactory(act).setDataSourceFactory(dataSource)
+        val activityManager = act.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val bufferConfig = PlayerBufferPolicy.forDevice(activityManager?.isLowRamDevice == true)
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                bufferConfig.minBufferMs,
+                bufferConfig.maxBufferMs,
+                bufferConfig.bufferForPlaybackMs,
+                bufferConfig.bufferForPlaybackAfterRebufferMs,
+            )
+            .setTargetBufferBytes(bufferConfig.targetBufferBytes)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
+            .build()
         val player = try {
             ExoPlayer.Builder(act, renderers)
+                .setLoadControl(loadControl)
                 .setMediaSourceFactory(mediaSource)
                 .build()
         } catch (e: Exception) {

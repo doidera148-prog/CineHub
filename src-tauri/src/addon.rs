@@ -508,6 +508,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                 || (a == 100 && (b & 0xc0) == 64)        // 100.64.0.0/10 (CGNAT, ex.: Tailscale)
                 || (a == 192 && b == 0 && c == 0)        // 192.0.0.0/24 (protocolos IETF)
                 || (a == 198 && (b & 0xfe) == 18)        // 198.18.0.0/15 (testes de rede)
+                || (a == 192 && b == 88 && c == 99)      // 192.88.99.0/24 (relay 6to4 obsoleto)
                 || a >= 240; // 240.0.0.0/4 (reservado)
             !(v4.is_private()
                 || v4.is_loopback()
@@ -522,18 +523,41 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return ip_is_public(IpAddr::V4(v4));
             }
-            let segs = v6.segments();
-            let unique_local = (segs[0] & 0xfe00) == 0xfc00;
-            let link_local = (segs[0] & 0xffc0) == 0xfe80;
-            let site_local = (segs[0] & 0xffc0) == 0xfec0;
-            let documentation = segs[0] == 0x2001 && segs[1] == 0x0db8;
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || unique_local
-                || link_local
-                || site_local
-                || documentation)
+
+            let octets = v6.octets();
+            // Preserve DNS64/NAT64 on IPv6-only networks, but validate the embedded IPv4
+            // address too. Otherwise a public translation prefix could tunnel to RFC1918.
+            const NAT64_WELL_KNOWN_PREFIX: [u8; 12] =
+                [0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0];
+            if octets[..12] == NAT64_WELL_KNOWN_PREFIX {
+                let embedded =
+                    std::net::Ipv4Addr::new(octets[12], octets[13], octets[14], octets[15]);
+                return ip_is_public(IpAddr::V4(embedded));
+            }
+
+            let segments = v6.segments();
+            // Accept only IPv6 Global Unicast (2000::/3). Special-purpose ranges
+            // inside that allocation are filtered below using the IANA registry.
+            let global_unicast = segments[0] & 0xe000 == 0x2000;
+            let ietf_protocol_assignment = segments[0] == 0x2001 && segments[1] < 0x0200;
+            let globally_reachable_ietf_exception = (segments[1] == 0x0001
+                    && segments[2..7].iter().all(|segment| *segment == 0)
+                    && matches!(segments[7], 1..=3))
+                    || segments[1] == 0x0003 // 2001:3::/32 (AMT)
+                    || (segments[1] == 0x0004 && segments[2] == 0x0112) // AS112-v6
+                    || (0x0020..=0x002f).contains(&segments[1]) // ORCHIDv2
+                    || (0x0030..=0x003f).contains(&segments[1]); // Drone Remote ID
+
+            let documentation = segments[0] == 0x2001 && segments[1] == 0x0db8
+                || (segments[0] == 0x3fff && segments[1] & 0xf000 == 0);
+            let six_to_four = segments[0] == 0x2002;
+            let srv6_sid = segments[0] == 0x5f00;
+
+            global_unicast
+                && !(ietf_protocol_assignment && !globally_reachable_ietf_exception)
+                && !documentation
+                && !six_to_four
+                && !srv6_sid
         }
     }
 }
