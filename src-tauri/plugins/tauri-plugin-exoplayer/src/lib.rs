@@ -1,9 +1,9 @@
 //! Player nativo (ExoPlayer/Media3) do CineHub. Só existe no Android: nas outras
 //! plataformas o plugin não faz nada e a interface usa o player do navegador.
 //!
-//! O comando `play` é implementado em Kotlin (`android/.../ExoPlayerPlugin.kt`).
+//! Os comandos `play` e `open_compose_preview` são implementados em Kotlin (`android/.../ExoPlayerPlugin.kt`).
 //! A interface chama `plugin:exoplayer|play` e recebe `{ positionMs, durationMs }`
-//! quando o usuário fecha o vídeo.
+//! quando o usuário fecha o vídeo. O preview Compose é isolado e não substitui a UI Tauri.
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::Runtime;

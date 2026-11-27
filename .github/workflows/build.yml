@@ -7,6 +7,9 @@ on:
       - "**.md"
   pull_request:
   workflow_dispatch:
+  # Inicia a validação diária às 18h de Brasília (21:00 UTC).
+  schedule:
+    - cron: "0 21 * * *"
 
 # Permissão mínima por padrão; só o job de release pode escrever (ver `release`).
 permissions:
@@ -14,7 +17,7 @@ permissions:
 
 # Um build por branch: um push novo cancela o build anterior ainda em andamento.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -22,16 +25,50 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      should_release: ${{ steps.version.outputs.should_release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Resolver versão desta compilação
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           current_version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json", encoding="utf-8"))["version"])')
+          should_release=true
+
+          # A execução agendada só publica quando main recebeu commits desde
+          # a última release. Evita versões diárias sem mudanças reais.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
+            if [ -n "$latest_tag" ]; then
+              git fetch --force --tags origin
+              if ! git cat-file -e "${latest_tag}^{commit}" 2>/dev/null; then
+                echo "::error::A tag da última release não está disponível localmente: $latest_tag"
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$latest_tag" "$GITHUB_SHA"; then
+                echo "::error::A última release não é ancestral do commit atual de main; publicação bloqueada por segurança."
+                exit 1
+              fi
+              commits_since_release=$(git rev-list --count "${latest_tag}..$GITHUB_SHA")
+              if [ "$commits_since_release" -eq 0 ]; then
+                should_release=false
+                echo "Nenhum commit novo desde $latest_tag; release diária ignorada."
+              fi
+            fi
+          fi
+
+          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
+          if [ "$should_release" != "true" ]; then
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ "$EVENT_NAME" = "pull_request" ]; then
             version="$current_version"
           else
@@ -42,6 +79,8 @@ jobs:
           echo "Versão desta compilação: $version"
 
   test:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +97,8 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets --locked
 
   lint:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -137,6 +178,8 @@ jobs:
           command: check advisories bans licenses sources
 
   web-smoke:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,6 +195,10 @@ jobs:
       - name: Auditoria de vulnerabilidades das dependências web
         working-directory: tests/web
         run: npm audit --audit-level=high
+      - name: Selecionar espelhos Ubuntu V3 para dependências do Playwright
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99cinehub-network > /dev/null
       - name: Instalar Chromium do Playwright
         working-directory: tests/web
         run: npx playwright install --with-deps chromium
@@ -167,6 +214,7 @@ jobs:
 
   desktop:
     needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
     strategy:
       fail-fast: false
       matrix:
@@ -312,6 +360,7 @@ jobs:
 
   android:
     needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
     # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
     # O APK arm64-v8a continua sendo gerado e verificado separadamente.
     runs-on: ubuntu-24.04
@@ -542,8 +591,45 @@ jobs:
             out="signed/$(basename "${apk/-unsigned/}")"
             "$BT/zipalign" -f -p 4 "$apk" aligned.apk
             "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --ks-key-alias "$ALIAS" \
-              --key-pass "pass:$KPASS" --out "$out" aligned.apk
-            "$BT/apksigner" verify --verbose "$out"
+              --key-pass "pass:$KPASS" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --v4-signing-enabled true \
+              --out "$out" aligned.apk
+            # O esquema v4 gera um arquivo .idsig complementar ao APK.
+            idsig="$out.idsig"
+            if [ ! -s "$idsig" ]; then
+              echo "::error::O arquivo de assinatura v4 não foi gerado para $out."
+              exit 1
+            fi
+            if ! v4_verification=$("$BT/apksigner" verify --verbose --v4-signature-file "$idsig" "$out" 2>&1); then
+              printf '%s\n' "$v4_verification"
+              echo "::error::A assinatura v4 do APK $out não foi validada."
+              exit 1
+            fi
+            printf '%s\n' "$v4_verification"
+            # O apksigner usa minSdkVersion do manifesto por padrão e pode imprimir
+            # v1=false quando o app declara API 24 ou superior, mesmo que a assinatura
+            # JAR esteja presente. Verifique v1 no intervalo em que ele é relevante
+            # (API 21–23), sem alterar o minSdkVersion real do aplicativo.
+            v1_verification=$("$BT/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 23 "$out" 2>&1)
+            printf '%s\n' "$v1_verification"
+            if ! grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$v1_verification"; then
+              echo "::error::O APK $out não possui uma assinatura v1 válida para Android API 21–23."
+              exit 1
+            fi
+
+            # A verificação padrão respeita o minSdkVersion real e valida os
+            # esquemas modernos usados pelas versões Android suportadas (v2 e v3).
+            modern_verification=$("$BT/apksigner" verify --verbose "$out" 2>&1)
+            printf '%s\n' "$modern_verification"
+            if ! grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$modern_verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v2."
+              exit 1
+            fi
+            if ! grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$modern_verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v3."
+              exit 1
+            fi
           done
           ls -la signed
       - name: Verificar APK Google TV ARM64
@@ -753,16 +839,25 @@ jobs:
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
+          # A Activity Compose é exported=false: o teste instrumentado inicia-a
+          # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
+          (
+            cd src-tauri/gen/android
+            ./gradlew connectedDebugAndroidTest
+          )
+          check_app_alive "após os testes instrumentados da shell Jetpack Compose"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cinehub-android-phone-tv
           path: |
             signed/*.apk
+            signed/*.apk.idsig
             audit/*.txt
 
   release:
-    # Só publica quando todos os builds passaram e a versão foi resolvida.
-    if: ${{ always() && github.event_name != 'pull_request' && needs.prepare-release.result == 'success' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
+    # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
+    # Pull requests apenas validam, sem publicar artefatos como release.
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android]
     runs-on: ubuntu-22.04
     permissions:
@@ -783,8 +878,9 @@ jobs:
       - name: Publicar binários no GitHub Releases
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: build-${{ github.run_number }}
-          name: CineHub ${{ needs.prepare-release.outputs.version }}
+          tag_name: ${{ github.event_name == 'push' && format('beta-build-{0}', github.run_number) || format('build-{0}', github.run_number) }}
+          name: ${{ github.event_name == 'push' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
+          prerelease: ${{ github.event_name == 'push' }}
           body_path: release-notes.md
           files: |
             artifacts/**/*.msi
@@ -793,11 +889,15 @@ jobs:
             artifacts/**/*.deb
             artifacts/**/*.AppImage
             artifacts/**/*.apk
+            artifacts/**/*.idsig
           fail_on_unmatched_files: false
       - name: Limpar releases antigas (manter as 10 mais recentes)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName -q '.[].tagName' \
+          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' \
             | grep '^build-' | tail -n +11 \
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' \
+            | grep '^beta-build-' | tail -n +11 \
             | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
