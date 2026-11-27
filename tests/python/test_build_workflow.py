@@ -319,6 +319,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("reportedError.telemetryReported = true", app_js)
         self.assertIn("if (error?.telemetryReported) return;", app_js)
 
+
+    def test_native_ipc_failures_are_not_reported_twice_by_application_catches(self):
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("if (diagnosticDetails.telemetryReported !== true)", app_js)
+        for marker in (
+            "lastError?.telemetryReported === true",
+            "err?.telemetryReported === true",
+            "error?.telemetryReported === true",
+            "e?.telemetryReported === true",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, app_js)
+
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
