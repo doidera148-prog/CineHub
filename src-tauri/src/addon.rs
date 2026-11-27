@@ -385,7 +385,8 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
     if cc
         .split(',')
         .map(str::trim)
-        .any(|d| matches!(d, "no-store" | "no-cache")) {
+        .any(|d| matches!(d, "no-store" | "no-cache"))
+    {
         return (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     }
     let directive = |name: &str| {
