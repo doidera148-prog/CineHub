@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, webcrypto } from "node:crypto";
-import worker from "../src/index.js";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import worker, { TelemetryDedupe } from "../src/index.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -18,15 +20,29 @@ function fixture() {
     async get(key) { return values.get(key) ?? null; },
     async put(key, value) { values.set(key, value); },
   };
-  const env = {
+  const env = {};
+  const dedupeObjects = new Map();
+  const envRef = {};
+  const dedupeNamespace = {
+    idFromName(name) { return name; },
+    get(id) {
+      if (!dedupeObjects.has(id)) dedupeObjects.set(id, new TelemetryDedupe({ id }, envRef));
+      const object = dedupeObjects.get(id);
+      return { fetch: (url, init) => object.fetch(new Request(url, init)) };
+    },
+  };
+  Object.assign(envRef, {
     TELEMETRY_KV: kv,
+    TELEMETRY_DEDUPE: dedupeNamespace,
     GITHUB_APP_ID: "12345",
     GITHUB_APP_PRIVATE_KEY: privateKey,
     GITHUB_INSTALLATION_ID: "67890",
     GITHUB_REPOSITORY: "doidera148-prog/CineHub",
     ALLOWED_ORIGINS: "tauri://localhost,https://tauri.localhost",
-  };
+  });
   const requests = [];
+  Object.assign(env, envRef);
+
   const createdIssues = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
@@ -115,6 +131,19 @@ test("deduplicates an event while tracking first, last and occurrence count", as
   } finally { f.restore(); }
 });
 
+test("serializes concurrent identical deliveries through one Durable Object and creates only one Issue", async () => {
+  const f = fixture();
+  try {
+    const responses = await Promise.all([f.send(), f.send(), f.send(), f.send()]);
+    assert.equal(f.createdIssues.length, 1, "concurrent requests must not create duplicate Issues");
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 200, 200, 201]);
+    const stored = JSON.parse([...f.values.entries()].find(([key]) => key.startsWith("dedupe:"))[1]);
+    assert.equal(stored.issue, 321);
+    assert.equal(stored.count, 4);
+    assert.ok(f.requests.some(request => request.options.method === "PATCH"), "repeated events update the single Issue");
+  } finally { f.restore(); }
+});
+
 test("recovers an Issue by its fingerprint when creation succeeded but KV persistence failed", async () => {
   const f = fixture();
   try {
@@ -156,6 +185,33 @@ test("recovers an Issue by its fingerprint when creation succeeded but KV persis
   } finally { f.restore(); }
 });
 
+test("stores allowlisted Android ExoPlayer component, phase and code reference in the Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "playback", failure: "playback_pipeline",
+      diagnostic_source: "application_log", error_type: "PlaybackException", operation: "playback",
+      component: "android_exoplayer", phase: "prepare", code_ref: "android.exoplayer.player.prepare",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Componente:\*\* android_exoplayer/);
+    assert.match(issue, /Etapa:\*\* prepare/);
+    assert.match(issue, /Referência de código:\*\* android\.exoplayer\.player\.prepare/);
+    assert.match(issue, /Tipo de erro:\*\* PlaybackException/);
+    assert.match(issue, /ExoPlayerPlugin\.kt#openPlayer/);
+  } finally { f.restore(); }
+});
+
+test("rejects arbitrary file paths and code references from clients", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ component: "android_exoplayer", phase: "prepare", code_ref: "/home/user/private.kt:42" });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(f.requests.length, 0);
+  } finally { f.restore(); }
+});
 test("fails closed when fingerprint search returns a malformed successful response", async () => {
   const f = fixture();
   try {
@@ -616,4 +672,302 @@ test("accepts and stores allowlisted native command and decoder failure categori
       assert.ok(issueBodies.some(body => body.includes(`**Tipo de falha:** ${failure}`)), failure);
     }
   } finally { f.restore(); }
+});
+
+test("stores validated diagnostic context and duration in the GitHub Issue", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({ event: "playback.error", subsystem: "playback", failure: "decoder_hardware_failure", severity: "error", diagnostic_source: "ipc", error_type: "TypeError", operation: "playback", duration_ms: 8123 });
+    assert.equal(response.status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* ipc/);
+    assert.match(body, /\*\*Tipo de erro:\*\* TypeError/);
+    assert.match(body, /\*\*Operação:\*\* playback/);
+    assert.match(body, /\*\*Duração:\*\* 8123 ms/);
+  } finally { f.restore(); }
+});
+test("rejects invalid diagnostic context and duration", async () => {
+  const f = fixture();
+  try {
+    for (const payload of [{ diagnostic_source: "https://private.example" }, { error_type: "PrivateError" }, { operation: "private-command" }, { duration_ms: -1 }, { duration_ms: 600001 }, { duration_ms: 1.5 }]) {
+      assert.equal((await f.send(payload)).status, 400);
+    }
+    assert.equal(f.createdIssues.length, 0);
+  } finally { f.restore(); }
+});
+test("defaults diagnostic context for older clients", async () => {
+  const f = fixture();
+  try {
+    assert.equal((await f.send()).status, 201);
+    const body = f.createdIssues[0].body;
+    assert.match(body, /\*\*Origem diagnóstica:\*\* application_log/);
+    assert.match(body, /\*\*Tipo de erro:\*\* unknown/);
+    assert.match(body, /\*\*Operação:\*\* unknown/);
+    assert.doesNotMatch(body, /\*\*Duração:/);
+  } finally { f.restore(); }
+});
+
+test("does not split deduplication fingerprints when slow-operation duration changes", async () => {
+  const f = fixture();
+  try {
+    const first = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 8100 });
+    const second = await f.send({ diagnostic_source: "slow_operation", operation: "playback", duration_ms: 12400 });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 200);
+    assert.equal(f.createdIssues.length, 1);
+    assert.equal((await second.json()).occurrences, 2);
+  } finally { f.restore(); }
+});
+
+
+test("accepts global non-player component and operation metadata in Issues", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      ["native_catalog", "catalog", "catalog", "catalog_source"],
+      ["addon_manager", "addons", "addons", "addon_failure"],
+      ["native_torrent", "torrent", "torrent", "torrent_session"],
+      ["native_updater", "updater", "updater", "update_flow"],
+      ["native_storage", "storage", "storage", "storage_operation"],
+      ["native_search", "search", "search", "search_failure"],
+      ["web_network", "network", "network", "network_failure"],
+      ["native_backend", "backend", "backend", "backend_failure"],
+    ];
+    for (const [component, operation, subsystem, failure] of cases) {
+      const response = await f.send({
+        event: operation === "catalog" || operation === "addons" ? "catalog.error"
+          : operation === "updater" ? "updater.error"
+          : operation === "torrent" ? "playback.error" : "frontend.error",
+        component, operation, subsystem, failure,
+        phase: "response_validation", code_ref: "web.app.native_call",
+        message: "Erro técnico capturado pelo aplicativo.",
+      });
+      assert.equal(response.status, 201, component);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const [component, operation, subsystem, failure] of cases) {
+      assert.ok(bodies.some(body => body.includes("**Componente:** " + component)), component);
+      assert.ok(bodies.some(body => body.includes("**Operação:** " + operation)), operation);
+      assert.ok(bodies.some(body => body.includes("**Subsistema:** " + subsystem)), subsystem);
+      assert.ok(bodies.some(body => body.includes("**Tipo de falha:** " + failure)), failure);
+    }
+  } finally { f.restore(); }
+});
+
+
+test("stores operation-specific torrent diagnostics and maps code references to call sites", async () => {
+  const f = fixture();
+  try {
+    const response = await f.send({
+      event: "playback.error", subsystem: "torrent", failure: "torrent_session",
+      diagnostic_source: "ipc", error_type: "TypeError", operation: "torrent",
+      component: "native_torrent", phase: "torrent_select_file",
+      code_ref: "web.app.torrent.select_file",
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(f.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\*\* torrent_select_file/);
+    assert.match(issue, /Referência de código:\*\* web\.app\.torrent\.select_file/);
+    assert.match(issue, /web\/app\.js#pickTorrentVideo/);
+  } finally { f.restore(); }
+});
+
+ 
+test("stores recoverable Media3 codec and dropped-frame anomaly references", async () => {
+  const f = fixture();
+  try {
+    for (const [phase, codeRef, errorType] of [
+      ["decoder_runtime", "android.exoplayer.analytics.video_codec_error", "CodecException"],
+      ["decoder_runtime", "android.exoplayer.analytics.audio_codec_error", "DecoderException"],
+      ["decoder_runtime", "android.exoplayer.analytics.dropped_frames", "unknown"],
+    ]) {
+      const response = await f.send({
+        event: "playback.error", subsystem: "playback", failure: "playback_pipeline", severity: "warning",
+        diagnostic_source: "application_log", error_type: errorType, operation: "playback",
+        component: "android_exoplayer", phase, code_ref: codeRef,
+      });
+      assert.equal(response.status, 201);
+    }
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const codeRef of ["android.exoplayer.analytics.video_codec_error", "android.exoplayer.analytics.audio_codec_error", "android.exoplayer.analytics.dropped_frames"]) {
+      assert.ok(bodies.some(body => body.includes("**Referência de código:** " + codeRef)), codeRef);
+      assert.ok(bodies.some(body => body.includes("**Etapa:** decoder_runtime")));
+    }
+  } finally { f.restore(); }
+});
+
+
+test("accepts native Android updater stage diagnostics", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      message: "Erro técnico capturado pelo aplicativo.",
+      version: "0.2.21",
+      platform: "android",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      diagnostic_source: "ipc",
+      error_type: "IOException",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_digest_verify",
+      code_ref: "web.app.native_call",
+      duration_ms: 1234,
+    });
+    assert.equal(response.status, 201);
+    const issue = JSON.parse(fixtureState.requests.find(x => x.url.endsWith("/issues")).options.body).body;
+    assert.match(issue, /Etapa:\*\* updater_digest_verify/);
+    assert.match(issue, /Duração:\*\* 1234 ms/);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects unrecognized native updater stages", async () => {
+  const fixtureState = fixture();
+  try {
+    const response = await fixtureState.send({
+      event: "updater.error",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      operation: "updater",
+      component: "native_updater",
+      phase: "updater_private_data",
+      code_ref: "web.app.native_call",
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
+
+
+test("accepts every native Android updater phase with typed failure metadata", async () => {
+  const fixtureState = fixture();
+  try {
+    const cases = [
+      ["updater_release_fetch", "IOException", 101],
+      ["updater_apk_download", "SecurityException", 202],
+      ["updater_digest_verify", "IllegalArgumentException", 303],
+      ["updater_signature_verify", "IllegalStateException", 404],
+      ["updater_package_install", "IOException", 505],
+      ["updater_unknown", "unknown", 0],
+    ];
+    for (const [phase, errorType, durationMs] of cases) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        message: "Falha técnica no atualizador.",
+        version: `0.3.0-${phase}`,
+        platform: "android",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        diagnostic_source: "ipc",
+        error_type: errorType,
+        operation: "updater",
+        component: "native_updater",
+        phase,
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 201, phase);
+      const issue = JSON.parse(
+        fixtureState.requests.filter(request => request.url.endsWith("/issues")).at(-1).options.body
+      ).body;
+      assert.ok(issue.includes(`Etapa:** ${phase}`), phase);
+      assert.ok(issue.includes(`Tipo de erro:** ${errorType}`), phase);
+      assert.ok(issue.includes(`Duração:** ${durationMs} ms`), phase);
+    }
+    assert.equal(fixtureState.createdIssues.length, cases.length);
+  } finally { fixtureState.restore(); }
+});
+
+test("rejects native updater durations outside the bounded integer range", async () => {
+  const fixtureState = fixture();
+  try {
+    for (const durationMs of [-1, 1.5, 600001, "1234"]) {
+      const response = await fixtureState.send({
+        event: "updater.error",
+        subsystem: "updater",
+        failure: "update_flow",
+        severity: "error",
+        operation: "updater",
+        component: "native_updater",
+        phase: "updater_apk_download",
+        code_ref: "web.app.native_call",
+        duration_ms: durationMs,
+      });
+      assert.equal(response.status, 400, String(durationMs));
+      assert.deepEqual(await response.json(), { error: "invalid_diagnostic_metadata" });
+    }
+    assert.equal(fixtureState.requests.length, 0);
+  } finally { fixtureState.restore(); }
+});
+
+
+test("native Android updater IPC diagnostic reaches Worker with allowlisted metadata", async () => {
+  const fixtureState = fixture();
+  try {
+    const window = {};
+    const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+    runInNewContext(source, { window });
+    let requestedCommand = null;
+    const nativeDiagnostic = await window.CineHubUpdaterDiagnostics.readAfterFailure(
+      async command => {
+        requestedCommand = command;
+        return {
+          available: true,
+          phase: "updater_signature_verify",
+          errorType: "SecurityException",
+          durationMs: 2468,
+          message: "MUST_NOT_LEAVE_DEVICE",
+          apkUrl: "https://private.invalid/update.apk",
+        };
+      },
+      "plugin:android-updater|downloadAndInstall",
+      "updater",
+    );
+    assert.equal(requestedCommand, "plugin:android-updater|getLastFailureDiagnostics");
+    assert.deepEqual({ ...nativeDiagnostic }, {
+      phase: "updater_signature_verify",
+      errorType: "SecurityException",
+      durationMs: 2468,
+    });
+
+    const response = await fixtureState.send({
+      event: "updater.error",
+      message: "Falha IPC no atualizador.",
+      subsystem: "updater",
+      failure: "update_flow",
+      severity: "error",
+      diagnostic_source: "ipc",
+      operation: "updater",
+      component: "native_updater",
+      code_ref: "web.app.native_call",
+      phase: nativeDiagnostic.phase,
+      error_type: nativeDiagnostic.errorType,
+      duration_ms: nativeDiagnostic.durationMs,
+    });
+    assert.equal(response.status, 201);
+    const body = fixtureState.createdIssues[0].body;
+    assert.match(body, /Etapa:\*\* updater_signature_verify/);
+    assert.match(body, /Tipo de erro:\*\* SecurityException/);
+    assert.match(body, /Duração:\*\* 2468 ms/);
+    assert.doesNotMatch(body, /MUST_NOT_LEAVE_DEVICE|private\.invalid|update\.apk/);
+  } finally { fixtureState.restore(); }
+});
+
+test("native Android updater IPC helper safely falls back for invalid or unavailable diagnostics", async () => {
+  const window = {};
+  const source = readFileSync(new URL("../../../web/native-updater-diagnostics.js", import.meta.url), "utf8");
+  runInNewContext(source, { window });
+  const read = window.CineHubUpdaterDiagnostics.readAfterFailure;
+  assert.equal(await read(async () => ({ available: false }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true, phase: "private", errorType: "Error", durationMs: 1 }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true, phase: "updater_apk_download", errorType: "IOException", durationMs: 600001 }), "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => { throw new Error("ipc failed"); }, "plugin:android-updater|downloadAndInstall", "updater"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:other|command", "updater"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "playback"), null);
+  assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "updater", new Error("O atualizador já está em execução.")), null);
 });
