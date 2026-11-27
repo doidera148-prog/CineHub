@@ -168,7 +168,7 @@ pub fn client() -> Client {
         }
     });
     Client::builder()
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(30))
         .user_agent(USER_AGENT)
         .redirect(policy)
         .dns_resolver(Arc::new(PublicResolver))
