@@ -929,6 +929,41 @@ mod tests {
         assert_eq!(cache_policy(&h).0, Duration::ZERO);
     }
 
+    #[tokio::test]
+    async fn http_429_is_rate_limited_and_never_a_cached_miss() {
+        use axum::{http::StatusCode, routing::get, Router};
+
+        let app = Router::new().route(
+            "/",
+            get(|| async {
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(reqwest::header::RETRY_AFTER, "3")],
+                    "rate limited",
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let result = fetch_once(&reqwest::Client::new(), &format!("http://{address}/"), MAX_BODY).await;
+        match result {
+            Err(Failure::RateLimited(message, delay)) => {
+                assert!(message.contains("429"));
+                assert_eq!(delay, Duration::from_secs(3));
+            }
+            other => panic!("HTTP 429 deveria ser RateLimited, recebido: {}", match other {
+                Ok(_) => "Ok".to_string(),
+                Err(error) => error.message(),
+            }),
+        }
+
+        server.abort();
+    }
+
     #[test]
     fn cache_control_parses_stale_windows_with_safe_caps() {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
