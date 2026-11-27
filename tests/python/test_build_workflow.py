@@ -124,7 +124,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             desktop,
         )
         self.assertIn(
-            "cargo test --features mpv --all-targets --locked",
+            "cargo test --release --features mpv --all-targets --locked",
             desktop,
         )
         self.assertIn("cargo test --release --features mpv --all-targets --locked", desktop)
@@ -364,7 +364,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: matrix.platform != 'windows-latest'",
             "if: matrix.platform == 'windows-latest'\n        working-directory: src-tauri",
             "--features mpv",
-            "cargo test --features mpv --all-targets --locked",
+            "cargo test --release --features mpv --all-targets --locked",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, desktop)
@@ -725,7 +725,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("rendered_frame", player)
         self.assertEqual(
             job_block(self.workflow, "desktop").count(
-                "cargo test --features mpv --all-targets --locked"
+                "cargo test --release --features mpv --all-targets --locked"
             ),
             1,
             "O teste de integração D3D11 deve executar uma única vez no build Windows",
