@@ -1596,28 +1596,28 @@ function renderSeries(meta) {
       <div class="episodes">${eps
         .map((e) => {
           const no = episodeNo(e);
-          const title = e.title || e.name || \`Episódio \${no ?? ''}\`.trim();
+          const title = e.title || e.name || `Episódio ${no ?? ''}`.trim();
           const progress = progressFor(e.id);
           const seen = progress?.watched === true;
           const pct = Math.max(0, Math.min(100, Number(progressPercent(progress)) || 0));
           const duration = e.runtime || e.duration || '';
           const description = e.overview || e.description || '';
-          const thumbnail = isWebUrl(e.thumbnail) ? \`<img class="ep-thumb-img" src="\${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async">\` : '';
+          const thumbnail = isWebUrl(e.thumbnail) ? `<img class="ep-thumb-img" src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async">` : '';
           const toggle = seen ? 'Desmarcar' : 'Marcar';
-          return \`<article class="ep-row\${seen ? ' seen' : ''}">
-            <button class="ep" type="button" data-id="\${esc(e.id)}" aria-label="Reproduzir episódio \${no ?? ''}: \${esc(title)}">
-              <span class="ep-thumb">\${thumbnail || '<span class="ep-thumb-fallback" aria-hidden="true">EP</span>'}
-                \${pct > 0 ? \`<span class="ep-progress" aria-label="\${pct.toFixed(0)}% assistido"><span style="width:\${pct.toFixed(1)}%"></span></span>\` : ''}
-                \${seen ? '<span class="ep-seen-badge" aria-label="Assistido">✓</span>' : ''}
+          return `<article class="ep-row${seen ? ' seen' : ''}">
+            <button class="ep" type="button" data-id="${esc(e.id)}" aria-label="Reproduzir episódio ${no ?? ''}: ${esc(title)}">
+              <span class="ep-thumb">${thumbnail || '<span class="ep-thumb-fallback" aria-hidden="true">EP</span>'}
+                ${pct > 0 ? `<span class="ep-progress" aria-label="${pct.toFixed(0)}% assistido"><span style="width:${pct.toFixed(1)}%"></span></span>` : ''}
+                ${seen ? '<span class="ep-seen-badge" aria-label="Assistido">✓</span>' : ''}
               </span>
               <span class="ep-copy">
-                <span class="ep-heading"><span class="ep-number">\${no == null ? 'EP' : \`E\${no}\`}</span><span class="ep-title">\${esc(title)}</span></span>
-                \${duration ? \`<span class="ep-duration">\${esc(duration)}</span>\` : ''}
-                \${description ? \`<span class="ep-description">\${esc(description)}</span>\` : ''}
+                <span class="ep-heading"><span class="ep-number">${no == null ? 'EP' : `E${no}`}</span><span class="ep-title">${esc(title)}</span></span>
+                ${duration ? `<span class="ep-duration">${esc(duration)}</span>` : ''}
+                ${description ? `<span class="ep-description">${esc(description)}</span>` : ''}
               </span>
             </button>
-            <button class="chip watch" type="button" data-watch="\${esc(e.id)}" aria-pressed="\${seen}" aria-label="\${toggle} como assistido: \${esc(title)}" title="\${toggle} como assistido">\${seen ? '✓' : '○'}</button>
-          </article>\`;
+            <button class="chip watch" type="button" data-watch="${esc(e.id)}" aria-pressed="${seen}" aria-label="${toggle} como assistido: ${esc(title)}" title="${toggle} como assistido">${seen ? '✓' : '○'}</button>
+          </article>`;
         })
         .join('')}</div>
       <div id="streams"></div>`;
