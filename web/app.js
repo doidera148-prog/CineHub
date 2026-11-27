@@ -436,6 +436,31 @@ async function homePage(alive) {
     ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
     : '';
   setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+
+  let rows = [];
+  let pending = 3;
+  const resolved = { movie: false, series: false, anime: false };
+  const rowsByKind = { movie: [], series: [], anime: [] };
+  const composeButton = $('#open-compose-home');
+
+  const renderAvailableRows = () => {
+    if (!alive()) return;
+    const animeRows = rowsByKind.anime.map((row) => ({
+      ...row,
+      contentKind: 'anime',
+      metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+    }));
+    const cont = continueWatchingRow();
+    rows = [...(cont ? [cont] : []), ...rowsByKind.movie, ...rowsByKind.series, ...animeRows];
+    if (resolved.movie || resolved.series || resolved.anime) {
+      renderRows(rows, pending === 0
+        ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
+        : 'Carregando os outros catálogos…');
+      renderBillboard(rows);
+    }
+    if (composeButton) composeButton.disabled = pending !== 0;
+  };
+
   $('#open-compose-home')?.addEventListener('click', async () => {
     const payload = JSON.stringify({
       rows: rows.slice(0, 18).map((row) => ({
@@ -463,25 +488,26 @@ async function homePage(alive) {
       toast(`Não consegui abrir a prévia Compose: ${err.message}`);
     }
   });
-  // Um tipo que falha não derruba o outro: usa o que respondeu.
-  const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
-  if (!alive()) return;
-  const rowsOf = (r) => (r.status === 'fulfilled' ? r.value.rows : []);
-  // A origem "anime" pode retornar metas tecnicamente tipadas como series/movie.
-  // Preserve a categoria de catálogo nas fileiras, cartões, paginação e destaque.
-  const animeRows = rowsOf(a).map((row) => ({
-    ...row,
-    contentKind: 'anime',
-    metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
-  }));
-  const cont = continueWatchingRow();
-  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
-  const composeButton = $('#open-compose-home');
-  if (composeButton) composeButton.disabled = false;
-  renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
-  renderBillboard(rows);
-}
 
+  // Cada tipo é renderizado assim que responde: uma consulta lenta não bloqueia as demais.
+  const loadKind = async (kind) => {
+    try {
+      const result = await call('home', { kind });
+      if (!alive()) return;
+      rowsByKind[kind] = Array.isArray(result?.rows) ? result.rows : [];
+    } catch (error) {
+      if (!alive()) return;
+      logEvent('WARN', `catálogo de ${kind} indisponível: ${String(error?.message || error)}`);
+      rowsByKind[kind] = [];
+    } finally {
+      pending -= 1;
+      resolved[kind] = true;
+      renderAvailableRows();
+    }
+  };
+
+  await Promise.all(['movie', 'series', 'anime'].map(loadKind));
+}
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.
 const BILLBOARD_INTERVAL_MS = 9000;
