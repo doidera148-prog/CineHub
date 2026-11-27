@@ -55,7 +55,11 @@ async function call(cmd, args, diagnosticContext = {}) {
       ...failureDiagnostic,
       ...diagnosticContext,
     });
-    throw new Error(describeError(e));
+    const reportedError = new Error(describeError(e));
+    // O erro IPC já foi enviado com contexto nativo; evita duplicar o mesmo evento
+    // no catch de inicialização como application_log.
+    reportedError.telemetryReported = true;
+    throw reportedError;
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
     const slowThreshold = cmd === 'catalog_page' ? 2500 : 8000;
@@ -3634,6 +3638,7 @@ window.addEventListener('hashchange', route);
 route();
 if (IS_ANDROID) {
   void checkAndroidUpdate().catch((error) => {
+    if (error?.telemetryReported) return;
     logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`, {
       source: 'application_log', operation: 'updater', component: 'web_updater',
       phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
