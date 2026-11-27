@@ -179,10 +179,10 @@ pub async fn home_catalogs(
                 (catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra())
                     .then(|| json!({
                         "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
-                        "addon": addon.manifest.name,
-                        "transportUrl": addon.transport_url,
-                        "type": catalog.kind,
-                        "catalogId": catalog.id,
+                        "addon": addon.manifest.name.clone(),
+                        "transportUrl": addon.transport_url.clone(),
+                        "type": catalog.kind.clone(),
+                        "catalogId": catalog.id.clone(),
                     }))
             })
         })
