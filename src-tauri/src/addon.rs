@@ -949,7 +949,12 @@ mod tests {
             axum::serve(listener, app).await.unwrap();
         });
 
-        let result = fetch_once(&reqwest::Client::new(), &format!("http://{address}/"), MAX_BODY).await;
+        let result = fetch_once(
+            &reqwest::Client::new(),
+            &format!("http://{address}/"),
+            MAX_BODY,
+        )
+        .await;
         match result {
             Err(Failure::RateLimited(message, delay)) => {
                 assert!(message.contains("429"));
