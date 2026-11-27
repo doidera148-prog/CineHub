@@ -22,6 +22,8 @@ const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
 const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(25);
 /// Busca não deve esperar o timeout completo de addons lentos; os resultados dos demais são preservados.
 const SEARCH_ADDON_TIMEOUT: Duration = Duration::from_secs(6);
+/// Limite total da busca para que muitos catálogos lentos não prendam a interface por dezenas de segundos.
+const SEARCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Aplica o tempo máximo a uma chamada a addon.
 async fn bounded<T>(fut: impl Future<Output = Result<T, String>>) -> Result<T, String> {
@@ -161,7 +163,7 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
             }
         }
     }
-    let rows = run_catalogs(&state, jobs, String::new(), HOME_CATALOG_TIMEOUT).await;
+    let rows = run_catalogs(&state, jobs, String::new(), HOME_CATALOG_TIMEOUT, None).await;
     Ok(json!({ "rows": rows }))
 }
 
@@ -235,7 +237,7 @@ pub async fn search(
         }
     }
     let extra = format!("search={}", addon::enc(&needle));
-    let rows = run_catalogs(&state, jobs, extra, SEARCH_ADDON_TIMEOUT).await;
+    let rows = run_catalogs(&state, jobs, extra, SEARCH_ADDON_TIMEOUT, Some(SEARCH_TOTAL_TIMEOUT)).await;
     Ok(json!({ "rows": rows }))
 }
 /// Máximo de catálogos consultados ao mesmo tempo.
@@ -246,6 +248,7 @@ async fn run_catalogs(
     jobs: Vec<(Installed, CatalogDef)>,
     extra: String,
     timeout: Duration,
+    total_timeout: Option<Duration>,
 ) -> Vec<Value> {
     let requests = jobs.into_iter().map(|(a, c)| {
         let http = state.http.clone();
@@ -272,7 +275,10 @@ async fn run_catalogs(
             })
         }
     });
-    collect_unordered(requests, MAX_PARALLEL).await
+    match total_timeout {
+        Some(deadline) => collect_unordered_with_timeout(requests, MAX_PARALLEL, deadline).await,
+        None => collect_unordered(requests, MAX_PARALLEL).await,
+    }
 }
 
 /// Consome respostas conforme terminam, sem bloquear resultados rápidos atrás de um addon lento.
@@ -282,6 +288,30 @@ where
     Fut: Future<Output = T>,
 {
     stream::iter(jobs).buffer_unordered(limit).collect().await
+}
+
+
+/// Retorna resultados já concluídos quando o prazo total expira, cancelando apenas
+/// as requisições restantes. Mantém o limite de concorrência para TVs com pouca RAM.
+async fn collect_unordered_with_timeout<I, Fut, T>(
+    jobs: I,
+    limit: usize,
+    timeout: Duration,
+) -> Vec<T>
+where
+    I: IntoIterator<Item = Fut>,
+    Fut: Future<Output = T>,
+{
+    let mut pending = stream::iter(jobs).buffer_unordered(limit);
+    let deadline = tokio::time::Instant::now() + timeout;
+    let mut results = Vec::new();
+    loop {
+        match tokio::time::timeout_at(deadline, pending.next()).await {
+            Ok(Some(result)) => results.push(result),
+            Ok(None) | Err(_) => break,
+        }
+    }
+    results
 }
 
 /// Próxima página de um catálogo (paginação com `skip`), usada no botão "Carregar mais".
@@ -761,6 +791,25 @@ mod tests {
                 catalogs: vec![],
             },
         }
+    }
+
+
+    #[tokio::test]
+    async fn search_deadline_returns_completed_results_without_waiting_for_slow_addons() {
+        let jobs = [5_u64, 200, 10].into_iter().map(|delay| async move {
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            delay
+        });
+        let results = collect_unordered_with_timeout(
+            jobs,
+            2,
+            Duration::from_millis(100),
+        )
+        .await;
+        assert_eq!(results.len(), 2);
+        assert!(results.contains(&5));
+        assert!(results.contains(&10));
+        assert!(!results.contains(&200));
     }
 
     #[tokio::test]
