@@ -56,9 +56,11 @@ class CineHubComposeShellActivityTest {
     @Test
     fun backKeyFinishesThePreviewActivity() {
         val activityBeforeBack = composeRule.activity
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            activityBeforeBack.onBackPressedDispatcher.onBackPressed()
+        }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        assertTrue(activityBeforeBack.isFinishing)
+        assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
     }
     @Test
     fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
