@@ -768,6 +768,19 @@ jobs:
           adb kill-server || true
           adb start-server
           EMULATOR_LOG="$RUNNER_TEMP/google-tv-emulator.log"
+          dump_emulator_diagnostics() {
+            echo "===== Diagnóstico automático do emulador Google TV ====="
+            adb devices -l || true
+            adb shell getprop sys.boot_completed 2>/dev/null || true
+            adb logcat -d -b all -t 500 2>/dev/null | tail -n 500 || true
+            tail -n 200 "$EMULATOR_LOG" 2>/dev/null || true
+          }
+          on_emulator_timeout() {
+            echo "::error::Etapa do emulador interrompida por timeout/sinal; coletando diagnóstico."
+            dump_emulator_diagnostics
+            exit 124
+          }
+          trap on_emulator_timeout INT TERM
           "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
           for attempt in $(seq 1 60); do
             if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
