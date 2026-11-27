@@ -762,7 +762,7 @@ jobs:
           else
             echo "AVD ausente/inválido; criando configuração..."
             rm -rf "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
-            printf 'no\\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
+            printf 'no\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
           fi
           test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
           test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
