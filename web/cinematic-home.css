@@ -1,0 +1,537 @@
+/*
+ * CineHub Cinematic — camada visual da Home.
+ * CSS-only: preserva o runtime, o estado local, os contratos dos addons e o D-pad.
+ * As regras são isoladas na Home e respeitam reduced-motion e o modo TV existente.
+ */
+
+:root {
+  --cinema-accent: #8b5cf6;
+  --cinema-accent-soft: rgba(139, 92, 246, .18);
+  --cinema-glass: rgba(19, 19, 28, .78);
+  --cinema-card-radius: 14px;
+  --cinema-row-gap: clamp(2rem, 4.2vh, 3.5rem);
+}
+
+:root[data-theme="light"] {
+  --cinema-glass: rgba(255, 255, 255, .82);
+}
+
+#view:has(> #billboard.billboard) {
+  isolation: isolate;
+}
+
+#view > #billboard.billboard {
+  height: clamp(390px, 70vh, 760px);
+  min-height: 390px;
+  margin-top: calc(-1 * var(--nav-h) - .75rem);
+  margin-bottom: clamp(1.8rem, 4vh, 3.25rem);
+  border-radius: 0 0 24px 24px;
+  background: #11111a;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .22);
+}
+
+#view > #billboard.billboard::after {
+  background:
+    linear-gradient(90deg, rgba(8, 9, 17, .96) 0%, rgba(8, 9, 17, .78) 26%, rgba(8, 9, 17, .24) 58%, rgba(8, 9, 17, .04) 100%),
+    linear-gradient(0deg, var(--bg) 0%, rgba(11, 11, 13, .68) 13%, transparent 48%),
+    linear-gradient(180deg, rgba(0, 0, 0, .42), transparent 24%);
+}
+
+:root[data-theme="light"] #view > #billboard.billboard::after {
+  background:
+    linear-gradient(90deg, rgba(244, 244, 246, .96) 0%, rgba(244, 244, 246, .78) 26%, rgba(244, 244, 246, .22) 58%, rgba(244, 244, 246, .02) 100%),
+    linear-gradient(0deg, var(--bg) 0%, rgba(244, 244, 246, .68) 13%, transparent 48%),
+    linear-gradient(180deg, rgba(0, 0, 0, .16), transparent 24%);
+}
+
+#view > #billboard .billboard-slide {
+  padding-top: calc(var(--nav-h) + 2rem);
+  padding-bottom: clamp(3rem, 8vh, 6.5rem);
+  background-position: center 24%;
+}
+
+#view > #billboard .billboard-info {
+  position: relative;
+  z-index: 2;
+  width: min(660px, 58%);
+  gap: .85rem;
+}
+
+#view > #billboard .billboard-info h2 {
+  max-width: 12ch;
+  margin: 0;
+  font-size: clamp(2.4rem, 5.4vw, 5.4rem);
+  line-height: .98;
+  letter-spacing: -.045em;
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+#view > #billboard .billboard-info p {
+  max-width: 56ch;
+  font-size: clamp(.95rem, 1.2vw, 1.08rem);
+  line-height: 1.55;
+}
+
+#view > #billboard .billboard-info .meta-line {
+  color: rgba(255, 255, 255, .78);
+  font-size: .9rem;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+#view > #billboard .billboard-info .actions {
+  gap: .75rem;
+  margin-top: .5rem;
+}
+
+#view > #billboard .billboard-info .btn-link {
+  min-height: 48px;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-weight: 750;
+  transition: transform .18s ease, background-color .18s ease;
+}
+
+#view > #billboard .billboard-info .btn-light {
+  background: #fff;
+  color: #17131f;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .22);
+}
+
+#view > #billboard .billboard-info .btn-grey {
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .18);
+  backdrop-filter: blur(10px);
+}
+
+#view > #billboard .billboard-info .btn-link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+#view > #billboard .billboard-dots {
+  right: var(--gutter);
+  bottom: 2rem;
+}
+
+#view > #billboard .billboard-dot {
+  width: 26px;
+  height: 18px;
+}
+
+#view > #billboard .billboard-dot.is-active {
+  width: 48px;
+}
+
+#view > #rows {
+  display: grid;
+  gap: var(--cinema-row-gap);
+}
+
+#view > #rows > .row {
+  min-width: 0;
+  margin: 0;
+}
+
+#view > #rows > .row h2 {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  margin: 0 0 .85rem;
+  font-size: clamp(1.15rem, 1.65vw, 1.55rem);
+  font-weight: 780;
+  letter-spacing: -.025em;
+}
+
+#view > #rows > .row h2 .muted {
+  color: var(--muted);
+  font-size: .72em;
+  opacity: .76;
+}
+
+#view > #rows > .row .strip {
+  gap: clamp(.65rem, 1.2vw, 1rem);
+  padding: .55rem .35rem 1.1rem;
+  margin: -.55rem -.35rem -1.1rem;
+  scroll-padding-inline: .35rem;
+  overscroll-behavior-x: contain;
+}
+
+#view > #rows > .row .card {
+  flex-basis: clamp(132px, 12vw, 196px);
+  padding: .25rem;
+  border-radius: var(--cinema-card-radius);
+}
+
+#view > #rows > .row .card .poster {
+  border-radius: var(--cinema-card-radius);
+  background-color: var(--bg-raised);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+}
+
+#view > #rows > .row .card .poster::after {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09);
+}
+
+#view > #rows > .row .card .title {
+  margin-top: .65rem;
+  padding-inline: .2rem;
+  color: var(--text);
+  font-size: .88rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+#view > #rows > .row .card .small {
+  color: var(--muted);
+}
+
+#view > #rows > .row .card:focus-visible {
+  outline: 3px solid var(--cinema-accent);
+  outline-offset: 3px;
+  border-radius: var(--cinema-card-radius);
+  z-index: 3;
+}
+
+#view > #rows > .row .card:focus-visible .poster::after {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+#view > #rows > .row .row-arrow {
+  width: 42px;
+  height: 64px;
+  border-radius: 12px;
+  background: var(--cinema-glass);
+  border: 1px solid var(--line-strong);
+  backdrop-filter: blur(12px);
+}
+
+/* Mobile: hero compacto para não empurrar o primeiro trilho para fora da dobra. */
+@media (max-width: 700px) {
+  #view > #billboard.billboard {
+    height: clamp(330px, 57svh, 510px);
+    min-height: 330px;
+    margin-bottom: 1.65rem;
+    border-radius: 0 0 18px 18px;
+  }
+
+  #view > #billboard .billboard-slide {
+    align-items: flex-end;
+    padding: 0 1.1rem 3.8rem;
+    background-position: center 20%;
+  }
+
+  #view > #billboard .billboard-info {
+    width: min(100%, 520px);
+    gap: .55rem;
+  }
+
+  #view > #billboard .billboard-info h2 {
+    max-width: 13ch;
+    font-size: clamp(2rem, 9vw, 3.3rem);
+  }
+
+  #view > #billboard .billboard-info p:not(.meta-line) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: .86rem;
+    line-height: 1.4;
+  }
+
+  #view > #billboard .billboard-info .meta-line {
+    font-size: .72rem;
+  }
+
+  #view > #billboard .billboard-info .btn-link {
+    min-height: 42px;
+    padding-inline: 1rem;
+    font-size: .86rem;
+  }
+
+  #view > #billboard .billboard-dots {
+    right: 1.1rem;
+    bottom: 1.15rem;
+  }
+
+  #view > #rows {
+    gap: 1.8rem;
+  }
+
+  #view > #rows > .row h2 {
+    margin-bottom: .65rem;
+    font-size: 1.08rem;
+  }
+
+  #view > #rows > .row h2 .muted {
+    display: none;
+  }
+
+  #view > #rows > .row .strip {
+    gap: .65rem;
+  }
+
+  #view > #rows > .row .card {
+    flex-basis: clamp(116px, 34vw, 154px);
+  }
+}
+
+/* Android/Google TV: mantém dimensões 10-foot e evita blur/transforms caros. */
+.tv-mode #view > #billboard.billboard {
+  height: clamp(330px, 48vh, 460px);
+  min-height: 300px;
+  margin: 0 calc(-1 * var(--tv-safe-x, var(--gutter))) clamp(30px, 3.4vh, 44px);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tv-mode #view > #billboard .billboard-slide {
+  padding: 0 var(--tv-safe-x, var(--gutter)) clamp(28px, 3.2vh, 40px);
+}
+
+.tv-mode #view > #billboard .billboard-info {
+  width: min(660px, 72%);
+  gap: 10px;
+}
+
+.tv-mode #view > #billboard .billboard-info h2 {
+  max-width: 100%;
+  font-size: clamp(36px, 4vw, 58px);
+  line-height: 1.08;
+  letter-spacing: 0;
+}
+
+.tv-mode #view > #billboard .billboard-info p:not(.meta-line) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: clamp(16px, 1vw, 19px);
+}
+
+.tv-mode #view > #billboard .billboard-info .btn-link {
+  min-height: 52px;
+  border-radius: 8px;
+  padding-inline: 22px;
+  backdrop-filter: none;
+}
+
+.tv-mode #view > #billboard .billboard-dots { bottom: 28px; }
+
+.tv-mode #view > #rows {
+  gap: clamp(30px, 3.4vh, 44px);
+}
+
+.tv-mode #view > #rows > .row { margin: 0; }
+
+.tv-mode #view > #rows > .row h2 {
+  margin: 0 0 14px;
+  font-size: clamp(21px, 1.8vw, 28px);
+  letter-spacing: 0;
+}
+
+.tv-mode #view > #rows > .row .strip {
+  gap: var(--tv-card-gap);
+  padding: 10px 6px 22px;
+  margin: 0 -6px;
+}
+
+.tv-mode #view > #rows > .row .card {
+  flex: 0 0 var(--tv-card-width);
+  width: var(--tv-card-width);
+  padding: 0;
+  border-radius: 8px;
+  transition: none;
+}
+
+.tv-mode #view > #rows > .row .card .poster {
+  border-radius: 8px;
+  box-shadow: none;
+  transition: none;
+}
+
+.tv-mode #view > #rows > .row .card .title {
+  margin-top: 10px;
+  font-size: clamp(15px, .95vw, 18px);
+  line-height: 1.25;
+}
+
+.tv-mode #view > #rows > .row .card:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view > #billboard .billboard-slide,
+  #view > #rows .card,
+  #view > #rows .poster,
+  #view > #billboard .btn-link {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Design system compartilhado: Descobrir, Pesquisa e Biblioteca. */
+#view > h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.8rem, 3vw, 2.65rem);
+  font-weight: 820;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+#view > .catalog-search,
+#view > #sf,
+#view > form[role="search"] {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  max-width: min(760px, 100%);
+  margin: 0 0 .8rem;
+}
+
+#view > .catalog-search input,
+#view > #sf input,
+#view > form[role="search"] input {
+  min-width: 0;
+  min-height: 48px;
+  flex: 1 1 auto;
+  padding-inline: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg-raised);
+}
+
+#view > .catalog-search button,
+#view > #sf button,
+#view > form[role="search"] button {
+  min-height: 48px;
+  padding-inline: 1.15rem;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+#view > #catalog-search-status,
+#view > #search-status {
+  min-height: 1.25em;
+  margin: .35rem 0 1rem;
+}
+
+#view > #rows[aria-busy="true"] {
+  opacity: .78;
+}
+
+#view > .dataactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin: 0 0 1.25rem;
+}
+
+#view > .prefrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 760px;
+  min-height: 58px;
+  padding: .7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#view > .prefrow select {
+  min-width: min(180px, 45%);
+  min-height: 42px;
+  padding: 0 .75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+#view > .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(116px, 15vw, 178px), 1fr));
+  gap: clamp(.8rem, 1.6vw, 1.25rem);
+  margin-top: 1.5rem;
+}
+
+#view > .grid .favcell {
+  min-width: 0;
+  padding: .45rem;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--cinema-glass);
+}
+
+#view > .grid .favcell:focus-within {
+  border-color: var(--cinema-accent);
+}
+
+#view > .grid .favcell > button {
+  margin: .55rem .15rem .1rem;
+}
+
+.tv-mode #view > h1 {
+  margin-bottom: 22px;
+  font-size: clamp(30px, 2.6vw, 42px);
+  letter-spacing: 0;
+}
+
+.tv-mode #view > .catalog-search,
+.tv-mode #view > #sf,
+.tv-mode #view > form[role="search"] {
+  max-width: 900px;
+  gap: 14px;
+}
+
+.tv-mode #view > .catalog-search input,
+.tv-mode #view > #sf input,
+.tv-mode #view > form[role="search"] input,
+.tv-mode #view > .catalog-search button,
+.tv-mode #view > #sf button,
+.tv-mode #view > form[role="search"] button {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+.tv-mode #view > .prefrow select {
+  min-height: 56px;
+  padding: 8px 14px;
+  font-size: 18px;
+}
+
+.tv-mode #view > .grid {
+  grid-template-columns: repeat(auto-fill, minmax(var(--tv-card-width), 1fr));
+  gap: 22px;
+}
+
+.tv-mode #view > .grid .favcell {
+  padding: 8px;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.tv-mode #view > .dataactions { gap: 12px; }
+
+@media (max-width: 700px) {
+  #view > h1 { font-size: 1.75rem; }
+  #view > .catalog-search,
+  #view > #sf,
+  #view > form[role="search"] { gap: .45rem; }
+  #view > .catalog-search button,
+  #view > #sf button,
+  #view > form[role="search"] button { padding-inline: .8rem; }
+  #view > .prefrow { align-items: flex-start; flex-direction: column; gap: .45rem; }
+  #view > .prefrow select { width: 100%; max-width: none; }
+  #view > .grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: .7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view *, #view *::before, #view *::after { scroll-behavior: auto !important; }
+}
