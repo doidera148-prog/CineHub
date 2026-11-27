@@ -30,6 +30,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(trigger, self.workflow)
         self.assertIn("cancel-in-progress: true", self.workflow)
         self.assertIn("group: build-" + "$" + "{{ github.ref }}", self.workflow)
+        self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && 0 || 1 }}", job_block(self.workflow, "prepare-release"))
 
     def test_workflow_declares_required_jobs_without_duplicates(self):
         expected = ("test", "lint", "web-smoke", "desktop", "android", "release")
@@ -126,8 +127,25 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "cargo test --features mpv --all-targets --locked",
             desktop,
         )
+        self.assertIn("cargo test --release --features mpv --all-targets --locked", desktop)
+        self.assertLess(
+            desktop.find("cargo test --release --features mpv"),
+            desktop.find("cargo tauri build --config tauri.windows.conf.json"),
+        )
         self.assertIn("actions/upload-artifact@", desktop)
         self.assertIn("cinehub-" + "$" + "{{ matrix.platform }}", desktop)
+
+    def test_build_caches_avoid_invalidations_from_generated_version_and_cache_browser_downloads(self):
+        android = job_block(self.workflow, "android")
+        web = job_block(self.workflow, "web-smoke")
+        gradle_keys = [line for line in android.splitlines() if "key: gradle-android-" in line]
+        self.assertEqual(len(gradle_keys), 2)
+        self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
+        self.assertIn("if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android)
+        self.assertIn("cache: npm", web)
+        self.assertIn("cache-dependency-path: tests/web/package-lock.json", web)
+        self.assertIn("path: ~/.cache/ms-playwright", web)
+        self.assertIn("key: playwright-chromium-", web)
 
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
