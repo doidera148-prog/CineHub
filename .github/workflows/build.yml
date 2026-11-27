@@ -29,7 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # Histórico completo só é necessário na release agendada.
+          fetch-depth: ${{ github.event_name == 'schedule' && 0 || 1 }}
       - name: Resolver versão desta compilação
         id: version
         env:
@@ -126,6 +127,11 @@ jobs:
           workspaces: src-tauri
       - name: Formatação Rust (rustfmt)
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - name: Cache das ferramentas npm do lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm/_cacache
+          key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
       - name: Formatação YAML e JSON (Prettier)
         run: |
           mapfile -d '' files < <(find .github src-tauri tests -type f \
@@ -190,6 +196,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: tests/web/package-lock.json
+      - name: Cache dos navegadores Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
       - name: Instalar dependências do teste
         working-directory: tests/web
         run: npm ci
@@ -325,6 +338,15 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $importLib)) { throw 'Falha ao gerar mpv.lib.' }
           "LIB=$env:MPV_LIB_DIR;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append
           "PATH=$env:MPV_LIB_DIR;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
+      # Testa libmpv no mesmo perfil release dos pacotes para reaproveitar
+      # as dependências compiladas pelo Cargo durante a geração do instalador.
+      - name: Testes Rust com libmpv (perfil release compartilhado)
+        if: matrix.platform == 'windows-latest'
+        working-directory: src-tauri
+        env:
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo test --release --features mpv --all-targets --locked
       # ThinLTO mantém otimizações com menor custo de linkedição nos builds desktop.
       - name: Gerar pacotes (macOS/Linux)
         if: matrix.platform != 'windows-latest'
@@ -340,10 +362,6 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo tauri build --config tauri.windows.conf.json --features mpv
-      - name: Testar inicialização das opções OSC do libmpv
-        if: matrix.platform == 'windows-latest'
-        working-directory: src-tauri
-        run: cargo test --features mpv --all-targets --locked
       - name: Verificar se o instalador desktop foi gerado
         shell: bash
         run: |
@@ -484,7 +502,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
       - name: Definir versionCode crescente para atualização interna
@@ -519,13 +537,13 @@ jobs:
         working-directory: src-tauri/gen/android
         run: ./gradlew testDebugUnitTest
       - name: Salvar cache do Gradle Android
-        if: always() && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Verificar geração dos APKs
         run: |
           set -euo pipefail
