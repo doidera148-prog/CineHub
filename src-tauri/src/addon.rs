@@ -383,11 +383,7 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
         .and_then(|v| v.to_str().ok())
         .map(str::to_ascii_lowercase)
     else {
-        return (
-            CACHE_TTL,
-            MAX_STALE_WHILE_REVALIDATE,
-            MAX_STALE_IF_ERROR,
-        );
+        return (CACHE_TTL, Duration::ZERO, Duration::ZERO);
     };
     if cc
         .split(',')
@@ -412,16 +408,8 @@ fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Du
     .min(CACHE_TTL);
     (
         ttl,
-        if cc.contains("stale-while-revalidate=") {
-            directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE)
-        } else {
-            MAX_STALE_WHILE_REVALIDATE
-        },
-        if cc.contains("stale-if-error=") {
-            directive("stale-if-error=").min(MAX_STALE_IF_ERROR)
-        } else {
-            MAX_STALE_IF_ERROR
-        },
+        directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE),
+        directive("stale-if-error=").min(MAX_STALE_IF_ERROR),
     )
 }
 
@@ -451,7 +439,17 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
     if status.is_client_error() {
         return Err(Failure::NotFound(format!("HTTP {status}")));
     }
-    let (ttl, stale_while_revalidate, stale_if_error) = cache_policy(resp.headers());
+    let (ttl, mut stale_while_revalidate, mut stale_if_error) = cache_policy(resp.headers());
+    // Fallback local apenas para catálogos: não servir streams, metadados ou legendas
+    // antigos além da política publicada pelo addon.
+    if !ttl.is_zero() && url.contains("/catalog/") {
+        if stale_while_revalidate.is_zero() {
+            stale_while_revalidate = MAX_STALE_WHILE_REVALIDATE;
+        }
+        if stale_if_error.is_zero() {
+            stale_if_error = MAX_STALE_IF_ERROR;
+        }
+    }
     let body = read_body(&mut resp, max).await.map_err(Failure::Other)?;
     Ok(Fetched {
         body,
