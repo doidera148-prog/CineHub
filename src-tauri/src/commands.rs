@@ -167,10 +167,7 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
 /// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
 /// individualmente e pode exibi-lo assim que o addon responder.
 #[tauri::command]
-pub async fn home_catalogs(
-    state: State<'_, AppState>,
-    kind: String,
-) -> Result<Value, String> {
+pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
     let rows: Vec<Value> = addons
         .iter()
@@ -771,7 +768,11 @@ mod tests {
     async fn catalog_results_are_emitted_in_completion_order() {
         let jobs = [40_u64, 1].into_iter().map(|delay| async move {
             tokio::time::sleep(Duration::from_millis(delay)).await;
-            if delay == 40 { 1 } else { 2 }
+            if delay == 40 {
+                1
+            } else {
+                2
+            }
         });
         let results = collect_unordered(jobs, MAX_PARALLEL).await;
         assert_eq!(results, vec![2, 1]);
