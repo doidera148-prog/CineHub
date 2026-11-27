@@ -141,7 +141,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         gradle_keys = [line for line in android.splitlines() if "key: gradle-android-" in line]
         self.assertEqual(len(gradle_keys), 2)
         self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
+        self.assertTrue(all("Cargo.lock" not in line for line in gradle_keys))
         self.assertIn("if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android)
+        self.assertIn("GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true", android)
         self.assertIn("cache: npm", web)
         self.assertIn("cache-dependency-path: tests/web/package-lock.json", web)
         self.assertIn("path: ~/.cache/ms-playwright", web)
