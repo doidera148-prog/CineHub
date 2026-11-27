@@ -434,7 +434,7 @@ async function playOpenedTorrent(input, fallbackName) {
 // Busca os descritores localmente e limita a quatro downloads de catálogo simultâneos.
 const MAX_INITIAL_CATALOG_REQUESTS = 4;
 
-async function loadCatalogRows(kinds, alive, onRow) {
+async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
   const descriptors = await Promise.all(kinds.map(async (kind) => {
     const result = await call('home_catalogs', { kind });
     return (Array.isArray(result?.rows) ? result.rows : []).map((row, index) => ({
@@ -446,6 +446,7 @@ async function loadCatalogRows(kinds, alive, onRow) {
   }));
   if (!alive()) return;
   const jobs = descriptors.flat();
+  onStart(jobs);
   let cursor = 0;
   const worker = async () => {
     while (alive()) {
@@ -540,23 +541,18 @@ async function homePage(alive) {
   });
 
   try {
-    const descriptorResults = await Promise.all(['movie', 'series', 'anime'].map((kind) =>
-      call('home_catalogs', { kind }),
-    ));
-    if (!alive()) return;
-    const jobsByKind = {};
-    ['movie', 'series', 'anime'].forEach((kind, index) => {
-      const descriptors = Array.isArray(descriptorResults[index]?.rows) ? descriptorResults[index].rows : [];
-      jobsByKind[kind] = descriptors.map((row) => ({ ...row }));
-      pending += descriptors.length;
-    });
-    renderAvailableRows();
-
+    const jobsByKind = { movie: [], series: [], anime: [] };
     await loadCatalogRows(['movie', 'series', 'anime'], alive, (row) => {
       const target = jobsByKind[row._kind];
       if (target && row._index < target.length) target[row._index] = row;
       rowsByKind[row._kind] = target || [];
       pending = Math.max(0, pending - 1);
+      renderAvailableRows();
+    }, (jobs) => {
+      for (const kind of ['movie', 'series', 'anime']) {
+        jobsByKind[kind] = jobs.filter((row) => row._kind === kind);
+      }
+      pending = jobs.length;
       renderAvailableRows();
     });
   } catch (error) {
