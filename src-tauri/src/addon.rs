@@ -5,7 +5,7 @@
 //!   /meta/{tipo}/{id}.json
 //!   /stream/{tipo}/{id}.json
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -180,7 +180,9 @@ pub fn client() -> Client {
 /// consuma toda a memória do aparelho.
 pub const MAX_BODY: usize = 8 * 1024 * 1024;
 
-const CACHE_TTL: Duration = Duration::from_secs(600);
+const CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+const MAX_STALE_WHILE_REVALIDATE: Duration = Duration::from_secs(12 * 60 * 60);
+const MAX_STALE_IF_ERROR: Duration = Duration::from_secs(24 * 60 * 60);
 const CACHE_MAX_ENTRIES: usize = 500;
 /// Limite do cache pelo tamanho das respostas originais (o valor já decodificado ocupa mais).
 const CACHE_MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -194,8 +196,9 @@ const RETRY_DELAY: Duration = Duration::from_millis(400);
 struct CacheEntry {
     /// Quando foi gravada: junto com `ttl`, define a validade.
     stored: Instant,
-    /// Validade: o `max-age` do addon, limitado por CACHE_TTL.
     ttl: Duration,
+    stale_while_revalidate: Duration,
+    stale_if_error: Duration,
     /// Último uso (contador): define quem sai primeiro quando o cache enche (LRU).
     used: u64,
     value: Value,
@@ -206,15 +209,16 @@ struct CacheEntry {
 struct CacheInner {
     map: HashMap<String, CacheEntry>,
     misses: HashMap<String, Instant>,
+    refreshing: HashSet<String>,
     bytes: usize,
     tick: u64,
 }
 
 /// Cache em memória das respostas dos addons, para não refazer as mesmas chamadas.
 /// Quando enche, sai primeiro o item menos usado recentemente (e não tudo de uma vez).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Cache {
-    inner: Mutex<CacheInner>,
+    inner: Arc<Mutex<CacheInner>>,
 }
 
 impl Cache {
@@ -230,6 +234,32 @@ impl Cache {
         Some(entry.value.clone())
     }
 
+    fn stale_while_revalidate(&self, key: &str) -> Option<Value> {
+        let mut inner = self.inner.lock().ok()?;
+        inner.tick += 1;
+        let tick = inner.tick;
+        let entry = inner.map.get_mut(key)?;
+        let age = entry.stored.elapsed();
+        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_while_revalidate) { return None; }
+        entry.used = tick;
+        Some(entry.value.clone())
+    }
+    fn stale_if_error(&self, key: &str) -> Option<Value> {
+        let mut inner = self.inner.lock().ok()?;
+        inner.tick += 1;
+        let tick = inner.tick;
+        let entry = inner.map.get_mut(key)?;
+        let age = entry.stored.elapsed();
+        if age < entry.ttl || age >= entry.ttl.saturating_add(entry.stale_if_error) { return None; }
+        entry.used = tick;
+        Some(entry.value.clone())
+    }
+    fn begin_refresh(&self, key: &str) -> bool {
+        self.inner.lock().map(|mut inner| inner.refreshing.insert(key.to_string())).unwrap_or(false)
+    }
+    fn finish_refresh(&self, key: &str) {
+        if let Ok(mut inner) = self.inner.lock() { inner.refreshing.remove(key); }
+    }
     /// Lembra que o recurso não existe, para não pedir de novo logo em seguida.
     fn note_miss(&self, key: String) {
         let Ok(mut inner) = self.inner.lock() else {
@@ -249,7 +279,7 @@ impl Cache {
             .unwrap_or(false)
     }
 
-    fn put(&self, key: String, value: Value, size: usize, ttl: Duration) {
+    fn put(&self, key: String, value: Value, size: usize, ttl: Duration, stale_while_revalidate: Duration, stale_if_error: Duration) {
         let Ok(mut inner) = self.inner.lock() else {
             return;
         };
@@ -280,6 +310,8 @@ impl Cache {
             CacheEntry {
                 stored: Instant::now(),
                 ttl,
+                stale_while_revalidate,
+                stale_if_error,
                 used,
                 value,
                 size,
@@ -320,28 +352,29 @@ impl Failure {
 struct Fetched {
     body: Vec<u8>,
     ttl: Duration,
+    stale_while_revalidate: Duration,
+    stale_if_error: Duration,
 }
 
-/// Validade pelo `Cache-Control` do addon: `max-age` (limitado por CACHE_TTL);
-/// `no-store` e `no-cache` impedem o cache; sem cabeçalho vale CACHE_TTL.
-fn ttl_for(headers: &reqwest::header::HeaderMap) -> Duration {
-    let Some(cc) = headers
-        .get(reqwest::header::CACHE_CONTROL)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_ascii_lowercase)
-    else {
-        return CACHE_TTL;
+/// Lê max-age e janelas stale com limites locais.
+fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Duration) {
+    let Some(cc) = headers.get(reqwest::header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok()).map(str::to_ascii_lowercase) else {
+        return (CACHE_TTL, Duration::ZERO, Duration::ZERO);
     };
-    if cc.contains("no-store") || cc.contains("no-cache") {
-        return Duration::ZERO;
+    if cc.split(',').map(str::trim).any(|d| matches!(d, "no-store" | "no-cache")) {
+        return (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     }
-    cc.split(',')
-        .map(str::trim)
-        .find_map(|d| d.strip_prefix("max-age="))
-        .and_then(|v| v.parse::<u64>().ok())
-        .map(|secs| Duration::from_secs(secs).min(CACHE_TTL))
-        .unwrap_or(CACHE_TTL)
+    let directive = |name: &str| {
+        cc.split(',').map(str::trim).find_map(|d| d.strip_prefix(name))
+            .and_then(|v| v.trim().trim_matches('"').parse::<u64>().ok())
+            .map(Duration::from_secs).unwrap_or(Duration::ZERO)
+    };
+    let ttl = if cc.contains("max-age=") { directive("max-age=") } else { CACHE_TTL }.min(CACHE_TTL);
+    (ttl, directive("stale-while-revalidate=").min(MAX_STALE_WHILE_REVALIDATE),
+        directive("stale-if-error=").min(MAX_STALE_IF_ERROR))
 }
+fn ttl_for(headers: &reqwest::header::HeaderMap) -> Duration { cache_policy(headers).0 }
 
 async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, Failure> {
     let mut resp = client
@@ -356,9 +389,9 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
     if status.is_client_error() {
         return Err(Failure::NotFound(format!("HTTP {status}")));
     }
-    let ttl = ttl_for(resp.headers());
+    let (ttl, stale_while_revalidate, stale_if_error) = cache_policy(resp.headers());
     let body = read_body(&mut resp, max).await.map_err(Failure::Other)?;
-    Ok(Fetched { body, ttl })
+    Ok(Fetched { body, ttl, stale_while_revalidate, stale_if_error })
 }
 
 /// Busca com novas tentativas só para erros passageiros.
@@ -377,33 +410,45 @@ async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetche
     Err(last.unwrap_or_else(|| Failure::Transient("sem resposta".into())))
 }
 
-/// Lê um recurso JSON de addon usando o cache (respeitando Cache-Control e os 404 recentes).
-async fn fetch_value(client: &Client, cache: &Cache, url: &str) -> Result<Value, String> {
-    if let Some(v) = cache.get(url) {
-        return Ok(v);
-    }
-    if cache.recently_missing(url) {
-        return Err("o addon não tem este recurso (tentativa recente)".into());
-    }
-    let fetched = match fetch_retrying(client, url, MAX_BODY).await {
-        Ok(f) => f,
-        Err(Failure::NotFound(m)) => {
-            cache.note_miss(url.to_string());
-            return Err(m);
-        }
-        Err(f) => return Err(f.message()),
-    };
-    let value: Value =
-        serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
+fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, String> {
+    let value: Value = serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
-        cache.put(
-            url.to_string(),
-            value.clone(),
-            fetched.body.len(),
-            fetched.ttl,
-        );
+        cache.put(url.to_string(), value.clone(), fetched.body.len(), fetched.ttl,
+            fetched.stale_while_revalidate, fetched.stale_if_error);
     }
     Ok(value)
+}
+fn spawn_cache_refresh(client: &Client, cache: &Cache, url: &str) {
+    if !cache.begin_refresh(url) { return; }
+    let client = client.clone();
+    let cache = cache.clone();
+    let url = url.to_string();
+    tokio::spawn(async move {
+        if let Ok(fetched) = fetch_retrying(&client, &url, MAX_BODY).await {
+            let _ = store_fetched(&cache, &url, fetched);
+        }
+        cache.finish_refresh(&url);
+    });
+}
+/// Serve cache antigo enquanto atualiza em segundo plano ou em falhas transitórias.
+async fn fetch_value(client: &Client, cache: &Cache, url: &str) -> Result<Value, String> {
+    if let Some(value) = cache.get(url) { return Ok(value); }
+    if let Some(stale) = cache.stale_while_revalidate(url) {
+        spawn_cache_refresh(client, cache, url);
+        return Ok(stale);
+    }
+    let stale_fallback = cache.stale_if_error(url);
+    if cache.recently_missing(url) {
+        return stale_fallback.ok_or_else(|| "o addon não tem este recurso (tentativa recente)".into());
+    }
+    match fetch_retrying(client, url, MAX_BODY).await {
+        Ok(fetched) => store_fetched(cache, url, fetched),
+        Err(Failure::NotFound(message)) => {
+            cache.note_miss(url.to_string());
+            stale_fallback.ok_or(message)
+        }
+        Err(failure) => stale_fallback.ok_or_else(|| failure.message()),
+    }
 }
 
 /// Lê um catálogo. `extra` vem já codificado, ex.: "search=dark" ou vazio.
@@ -743,11 +788,11 @@ mod tests {
     fn cache_evicts_least_recently_used_first() {
         let cache = Cache::default();
         for i in 0..CACHE_MAX_ENTRIES {
-            cache.put(format!("k{i}"), Value::Null, 1, CACHE_TTL);
+            cache.put(format!("k{i}"), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO);
         }
         // Usa k0: ele passa a ser o mais recente, então quem sai é k1.
         assert!(cache.get("k0").is_some());
-        cache.put("novo".into(), Value::Null, 1, CACHE_TTL);
+        cache.put("novo".into(), Value::Null, 1, CACHE_TTL, Duration::ZERO, Duration::ZERO);
         assert_eq!(cache.len(), CACHE_MAX_ENTRIES);
         assert!(cache.get("k0").is_some());
         assert!(cache.get("k1").is_none());
@@ -768,6 +813,35 @@ mod tests {
         assert_eq!(ttl_for(&h), CACHE_TTL);
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
         assert_eq!(ttl_for(&h), Duration::ZERO);
+    }
+
+    #[test]
+    fn cache_control_parses_stale_windows_with_safe_caps() {
+        use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
+        let mut headers = HeaderMap::new();
+        headers.insert(CACHE_CONTROL, HeaderValue::from_static(
+            "public, max-age=21600, stale-while-revalidate=43200, stale-if-error=86400",
+        ));
+        assert_eq!(cache_policy(&headers), (
+            CACHE_TTL, Duration::from_secs(12 * 60 * 60), Duration::from_secs(24 * 60 * 60),
+        ));
+    }
+    #[test]
+    fn stale_cache_entries_are_available_inside_declared_windows() {
+        let cache = Cache::default();
+        cache.put("anime".into(), serde_json::json!({"metas":[1]}), 16,
+            Duration::ZERO, Duration::from_secs(60), Duration::from_secs(120));
+        assert!(cache.get("anime").is_none());
+        assert!(cache.stale_while_revalidate("anime").is_some());
+        assert!(cache.stale_if_error("anime").is_some());
+    }
+    #[test]
+    fn cache_refresh_is_coalesced_per_url() {
+        let cache = Cache::default();
+        assert!(cache.begin_refresh("anime"));
+        assert!(!cache.begin_refresh("anime"));
+        cache.finish_refresh("anime");
+        assert!(cache.begin_refresh("anime"));
     }
 
     #[test]
