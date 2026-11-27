@@ -431,6 +431,57 @@ async function playOpenedTorrent(input, fallbackName) {
 
 // ---------- Páginas ----------
 
+// Busca os descritores localmente e limita a quatro downloads de catálogo simultâneos.
+const MAX_INITIAL_CATALOG_REQUESTS = 4;
+
+async function loadCatalogRows(kinds, alive, onRow) {
+  const descriptors = await Promise.all(kinds.map(async (kind) => {
+    const result = await call('home_catalogs', { kind });
+    return (Array.isArray(result?.rows) ? result.rows : []).map((row, index) => ({
+      ...row,
+      contentKind: kind === 'anime' ? 'anime' : '',
+      _kind: kind,
+      _index: index,
+    }));
+  }));
+  if (!alive()) return;
+  const jobs = descriptors.flat();
+  let cursor = 0;
+  const worker = async () => {
+    while (alive()) {
+      const index = cursor++;
+      if (index >= jobs.length) return;
+      const descriptor = jobs[index];
+      try {
+        const result = await call('catalog_page', {
+          transportUrl: descriptor.transportUrl,
+          kind: descriptor.type,
+          catalogId: descriptor.catalogId,
+          skip: 0,
+        });
+        if (!alive()) return;
+        const metas = Array.isArray(result?.metas) ? result.metas : [];
+        onRow({
+          ...descriptor,
+          metas: descriptor._kind === 'anime'
+            ? metas.map((meta) => ({ ...meta, catalogKind: 'anime' }))
+            : metas,
+        });
+      } catch (error) {
+        if (!alive()) return;
+        onRow({
+          ...descriptor,
+          metas: [],
+          error: String(error?.message || error),
+        });
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_INITIAL_CATALOG_REQUESTS, jobs.length) }, worker),
+  );
+}
+
 async function homePage(alive) {
   const nativePreviewButton = /Android/i.test(navigator.userAgent)
     ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
@@ -438,21 +489,20 @@ async function homePage(alive) {
   setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
 
   let rows = [];
-  let pending = 3;
-  const resolved = { movie: false, series: false, anime: false };
+  let pending = 0;
   const rowsByKind = { movie: [], series: [], anime: [] };
   const composeButton = $('#open-compose-home');
 
   const renderAvailableRows = () => {
     if (!alive()) return;
-    const animeRows = rowsByKind.anime.map((row) => ({
+    const animeRows = rowsByKind.anime.filter(Boolean).map((row) => ({
       ...row,
       contentKind: 'anime',
       metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
     }));
     const cont = continueWatchingRow();
-    rows = [...(cont ? [cont] : []), ...rowsByKind.movie, ...rowsByKind.series, ...animeRows];
-    if (resolved.movie || resolved.series || resolved.anime) {
+    rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
+    if (pending === 0 || rows.length > 0) {
       renderRows(rows, pending === 0
         ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
         : 'Carregando os outros catálogos…');
@@ -489,24 +539,32 @@ async function homePage(alive) {
     }
   });
 
-  // Cada tipo é renderizado assim que responde: uma consulta lenta não bloqueia as demais.
-  const loadKind = async (kind) => {
-    try {
-      const result = await call('home', { kind });
-      if (!alive()) return;
-      rowsByKind[kind] = Array.isArray(result?.rows) ? result.rows : [];
-    } catch (error) {
-      if (!alive()) return;
-      logEvent('WARN', `catálogo de ${kind} indisponível: ${String(error?.message || error)}`);
-      rowsByKind[kind] = [];
-    } finally {
-      pending -= 1;
-      resolved[kind] = true;
-      renderAvailableRows();
-    }
-  };
+  try {
+    const descriptorResults = await Promise.all(['movie', 'series', 'anime'].map((kind) =>
+      call('home_catalogs', { kind }),
+    ));
+    if (!alive()) return;
+    const jobsByKind = {};
+    ['movie', 'series', 'anime'].forEach((kind, index) => {
+      const descriptors = Array.isArray(descriptorResults[index]?.rows) ? descriptorResults[index].rows : [];
+      jobsByKind[kind] = descriptors.map((row) => ({ ...row }));
+      pending += descriptors.length;
+    });
+    renderAvailableRows();
 
-  await Promise.all(['movie', 'series', 'anime'].map(loadKind));
+    await loadCatalogRows(['movie', 'series', 'anime'], alive, (row) => {
+      const target = jobsByKind[row._kind];
+      if (target && row._index < target.length) target[row._index] = row;
+      rowsByKind[row._kind] = target || [];
+      pending = Math.max(0, pending - 1);
+      renderAvailableRows();
+    });
+  } catch (error) {
+    if (!alive()) return;
+    logEvent('WARN', `não foi possível listar catálogos: ${String(error?.message || error)}`);
+    pending = 0;
+    renderAvailableRows();
+  }
 }
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.
@@ -698,19 +756,28 @@ async function catalogPage(kind, title, alive) {
     }
   }
 
+  let remoteRows = [];
+  const emptyMessage = isAnime
+    ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
+    : 'Nenhum catálogo disponível para este tipo.';
+  $('#rows').setAttribute('aria-busy', 'true');
   try {
-    const result = await call('home', { kind });
+    await loadCatalogRows([kind], alive, (row) => {
+      remoteRows.push(row);
+      if (!alive()) return;
+      renderRows(remoteRows, emptyMessage, { contentKind: isAnime ? 'anime' : '' });
+    });
     if (!alive()) return;
-    const rows = Array.isArray(result?.rows) ? result.rows : [];
-    const emptyMessage = isAnime
-      ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
-      : 'Nenhum catálogo disponível para este tipo.';
-    renderRows(rows, emptyMessage, { contentKind: isAnime ? 'anime' : '', dedupeState: animeSeen });
+    if (!remoteRows.length) renderRows([], emptyMessage, { contentKind: isAnime ? 'anime' : '' });
   } catch (error) {
     if (!alive()) return;
     const message = String(error?.message || error);
     logEvent('WARN', `catálogo de ${isAnime ? 'animes' : kind} indisponível: ${message}`);
-    renderRows([], `Não foi possível carregar os catálogos. ${message}`);
+    renderRows(remoteRows, remoteRows.length ? '' : `Não foi possível carregar os catálogos. ${message}`, {
+      contentKind: isAnime ? 'anime' : '',
+    });
+  } finally {
+    if (alive()) $('#rows')?.removeAttribute('aria-busy');
   }
 }
 
