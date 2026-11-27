@@ -916,8 +916,10 @@ mod tests {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
         let mut h = HeaderMap::new();
         assert_eq!(cache_policy(&h).0, CACHE_TTL);
-        assert_eq!(cache_policy(&h).1, MAX_STALE_WHILE_REVALIDATE);
-        assert_eq!(cache_policy(&h).2, MAX_STALE_IF_ERROR);
+        // A política genérica não concede stale por padrão; o fallback é aplicado
+        // em fetch_once somente para respostas de catálogo.
+        assert_eq!(cache_policy(&h).1, Duration::ZERO);
+        assert_eq!(cache_policy(&h).2, Duration::ZERO);
         h.insert(
             CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=120"),
@@ -960,10 +962,13 @@ mod tests {
                 assert!(message.contains("429"));
                 assert_eq!(delay, Duration::from_secs(3));
             }
-            other => panic!("HTTP 429 deveria ser RateLimited, recebido: {}", match other {
-                Ok(_) => "Ok".to_string(),
-                Err(error) => error.message(),
-            }),
+            other => panic!(
+                "HTTP 429 deveria ser RateLimited, recebido: {}",
+                match other {
+                    Ok(_) => "Ok".to_string(),
+                    Err(error) => error.message(),
+                }
+            ),
         }
 
         server.abort();
