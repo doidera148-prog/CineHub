@@ -24,8 +24,13 @@ function flushSearch(input, callback) {
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+// O modo web ainda não tem equivalência para os comandos nativos Rust/Tauri.
+// Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
+const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
+const invoke = (cmd, args) => {
+  if (!IS_TAURI) return Promise.reject(new Error('Este recurso ainda não está disponível na versão web do CineHub.'));
+  return window.__TAURI__.core.invoke(cmd, args);
+};
 async function call(cmd, args) {
   const started = globalThis.performance?.now?.() ?? Date.now();
   try {
@@ -3466,6 +3471,13 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
+  if (!IS_TAURI) {
+    document.body.classList.add('pwa-preview');
+    document.title = 'CineHub · versão web';
+    document.querySelectorAll('[data-nav]').forEach((link) => link.removeAttribute('aria-current'));
+    window.CineHubPwa?.render();
+    return;
+  }
   const seq = ++routeSeq;
   const alive = () => seq === routeSeq;
   if (sectionOf() !== 'settings' && torrentStatsTimer !== null) {
