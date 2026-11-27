@@ -311,7 +311,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
         self.assertEqual(len(emulator), 2, "Etapa do emulador Google TV ausente ou duplicada")
         emulator_step = emulator[1].split("      - uses: actions/upload-artifact@", 1)[0]
-        self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 20$")
+        self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 18$")
         for check in (
             "sys.boot_completed",
             "adb devices",

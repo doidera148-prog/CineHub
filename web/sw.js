@@ -1,7 +1,7 @@
 /* Cache apenas do shell estático explicitamente listado e do mesmo domínio.
  * Nunca cacheia imagens dinâmicas, APIs, addons, credenciais, streams ou mídia. */
 const CACHE_PREFIX = 'cinehub-pwa-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -21,7 +21,7 @@ const SHELL_ASSETS = [
   './tv-mode.js',
   './remote-navigation.js',
   './accessibility.js',
-  './icons/pwa-icon.svg',
+  './icons/Cinehub.svg',
 ];
 const SHELL_ASSET_URLS = new Set(
   SHELL_ASSETS.map((asset) => new URL(asset, self.location.href).href),
