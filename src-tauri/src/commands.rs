@@ -19,7 +19,7 @@ const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
 /// Primeira página de catálogo pode demorar mais em serviços compartilhados (ex.: Anime Catalogs).
 /// Mantém o limite abaixo do timeout HTTP do cliente, sem cancelar respostas válidas aos 8 segundos.
-const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(20);
+const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(25);
 /// Busca não deve esperar o timeout completo de addons lentos; os resultados dos demais são preservados.
 const SEARCH_ADDON_TIMEOUT: Duration = Duration::from_secs(6);
 
@@ -779,8 +779,9 @@ mod tests {
 
     #[test]
     fn home_catalog_timeout_allows_slow_shared_catalog_services() {
-        assert_eq!(HOME_CATALOG_TIMEOUT, Duration::from_secs(20));
-        assert!(HOME_CATALOG_TIMEOUT > Duration::from_secs(8));
+        assert_eq!(HOME_CATALOG_TIMEOUT, Duration::from_secs(25));
+        assert!(HOME_CATALOG_TIMEOUT > Duration::from_secs(20));
+        assert!(HOME_CATALOG_TIMEOUT < Duration::from_secs(30));
     }
 
     #[tokio::test]
