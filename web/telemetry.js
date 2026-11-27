@@ -152,17 +152,6 @@
     if (!torrent) return null;
     return { operation: "torrent", component: "native_torrent", phase: torrent[0], codeRef: torrent[1] };
   }
-  // Centraliza o merge dos metadados IPC para que o codeRef específico nunca seja
-  // sobrescrito por um fallback genérico no chamador.
-  function nativeCommandFailureDetails(command, updaterDiagnostic) {
-    const commandDiagnostic = nativeCommandDiagnostic(command) || {};
-    return {
-      ...commandDiagnostic,
-      phase: updaterDiagnostic?.phase || commandDiagnostic.phase || "native_bridge_call",
-      durationMs: updaterDiagnostic?.durationMs,
-      codeRef: commandDiagnostic.codeRef || "web.app.native_call",
-    };
-  }
   function safeErrorType(value) {
     const name = typeof value === "string" ? value : value?.name;
     return ERROR_TYPES.has(name) ? name : "unknown";
@@ -184,14 +173,7 @@
 
   function classifyDiagnostic(level, operation, source) {
     const severity = String(level).toUpperCase() === 'ERROR' ? 'error' : 'warning';
-    if (source === 'slow_operation') {
-      if (operation === 'updater') {
-        return { event: 'performance.slow_operation', subsystem: 'updater', failure: 'update_slow_operation', severity: 'warning' };
-      }
-      if (OPERATIONS.has(operation) && operation !== 'unknown' && operation !== 'other') {
-        return { event: 'performance.slow_operation', subsystem: operation, failure: 'operation_timeout', severity: 'warning' };
-      }
-    }
+    if (source === 'slow_operation' && operation === 'updater') return { event: 'performance.slow_operation', subsystem: 'updater', failure: 'update_slow_operation', severity: 'warning' };
     const map = {
       catalog: ['catalog.error', 'catalog', 'catalog_source'],
       addons: ['catalog.error', 'addons', 'addon_failure'],
@@ -278,5 +260,5 @@
     }
   }
 
-  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic, nativeCommandFailureDetails });
+  window.CineHubTelemetry = Object.freeze({ isEnabled, hasDecision, setEnabled, send, report, nativeCommandFailureMessage, nativeCommandComponent, nativeCommandCategory, nativeCommandDiagnostic });
 })();

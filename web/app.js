@@ -39,15 +39,12 @@ async function call(cmd, args) {
     const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
       invoke, cmd, operation, e,
     ) ?? null;
-    const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic) || {
+    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
+      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
       durationMs: nativeUpdaterDiagnostic?.durationMs,
-      codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
-    };
-    logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
-      ...failureDiagnostic,
+      codeRef: 'web.app.native_call',
     });
     throw new Error(describeError(e));
   } finally {
@@ -432,7 +429,31 @@ async function playOpenedTorrent(input, fallbackName) {
 // ---------- Páginas ----------
 
 async function homePage(alive) {
-  setView(`<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  const nativePreviewButton = /Android/i.test(navigator.userAgent)
+    ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
+    : '';
+  setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  $('#open-compose-home')?.addEventListener('click', async () => {
+    const payload = JSON.stringify({
+      rows: rows.slice(0, 18).map((row) => ({
+        title: String(row.title || 'Catálogo').slice(0, 100),
+        metas: (row.metas || []).slice(0, 12).map((meta) => ({
+          name: String(meta.name || '').slice(0, 120),
+          releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+          type: String(meta.catalogKind || meta.type || '').slice(0, 20),
+        })).filter((meta) => meta.name),
+      })),
+    });
+    if (payload.length > 180_000) {
+      toast('A prévia nativa recebeu dados demais. Reduza a quantidade de catálogos e tente novamente.');
+      return;
+    }
+    try {
+      await call('plugin:exoplayer|open_compose_preview', { payload });
+    } catch (err) {
+      toast(`Não consegui abrir a prévia Compose: ${err.message}`);
+    }
+  });
   // Um tipo que falha não derruba o outro: usa o que respondeu.
   const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
   if (!alive()) return;
@@ -446,6 +467,8 @@ async function homePage(alive) {
   }));
   const cont = continueWatchingRow();
   const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
+  const composeButton = $('#open-compose-home');
+  if (composeButton) composeButton.disabled = false;
   renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
   renderBillboard(rows);
 }
@@ -1912,13 +1935,9 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const ANDROID_UPDATE_CHANNEL_KEY = 'androidUpdateChannel';
+const ANDROID_UPDATE_LAST_CHECK_KEY = 'androidUpdateLastCheckAt';
 const ANDROID_UPDATE_PENDING_KEY = 'androidUpdatePendingRelease';
-const getAndroidUpdateChannel = () => store.get(ANDROID_UPDATE_CHANNEL_KEY, 'stable') === 'beta' ? 'beta' : 'stable';
-const androidUpdateLastCheckKey = (channel) => `androidUpdateLastCheckAt:${channel}`;
-const androidUpdatePendingKey = (channel) => `${ANDROID_UPDATE_PENDING_KEY}:${channel}`;
-let selectedAndroidUpdateChannel = getAndroidUpdateChannel();
-let pendingAndroidUpdate = store.get(androidUpdatePendingKey(selectedAndroidUpdateChannel), null);
+let pendingAndroidUpdate = store.get(ANDROID_UPDATE_PENDING_KEY, null);
 if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) pendingAndroidUpdate = null;
 let androidUpdateInstallInProgress = false;
 let androidUpdateStatusOverride = '';
@@ -1932,15 +1951,14 @@ let refreshAndroidUpdateUi = null;
 // Segue o EditalRadar: verifica silenciosamente na inicialização e limita a
 // consulta automática a uma vez por janela de seis horas. A verificação manual
 // sempre ignora o intervalo. Nunca baixa ou instala sem ação do usuário.
-async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {}) {
+async function checkAndroidUpdate({ manual = false } = {}) {
   if (!IS_ANDROID) return null;
-  if (channel !== 'stable' && channel !== 'beta') throw new Error('Canal de atualização inválido.');
   if (navigator.onLine === false) {
     if (manual) throw new Error('Conecte-se à internet para verificar atualizações.');
     return null;
   }
 
-  const lastCheck = Number(store.get(androidUpdateLastCheckKey(channel), 0));
+  const lastCheck = Number(store.get(ANDROID_UPDATE_LAST_CHECK_KEY, 0));
   const now = Date.now();
   if (
     !manual &&
@@ -1956,13 +1974,11 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
   androidUpdateCheckError = '';
   refreshAndroidUpdateUi?.();
   const operation = (async () => {
-    const result = await call('plugin:android-updater|checkUpdate', { channel });
-    store.set(androidUpdateLastCheckKey(channel), Date.now());
-    if (channel === selectedAndroidUpdateChannel) {
-      lastAndroidUpdateResult = result;
-      pendingAndroidUpdate = result.updateAvailable ? result : null;
-      store.set(androidUpdatePendingKey(channel), pendingAndroidUpdate);
-    }
+    const result = await call('plugin:android-updater|checkUpdate');
+    store.set(ANDROID_UPDATE_LAST_CHECK_KEY, Date.now());
+    lastAndroidUpdateResult = result;
+    pendingAndroidUpdate = result.updateAvailable ? result : null;
+    store.set(ANDROID_UPDATE_PENDING_KEY, pendingAndroidUpdate);
     return result;
   })();
   androidUpdateCheckPromise = operation;
@@ -2961,14 +2977,7 @@ async function settingsPage() {
       ${IS_ANDROID ? `
       <section class="settings-section" id="android-update-section">
         <h2>Atualizações</h2>
-        <p class="muted small">Escolha o canal de atualização. Estável recebe versões aprovadas; Beta recebe versões antecipadas, que podem conter falhas. A verificação ocorre ao iniciar o aplicativo e pode ser solicitada manualmente. A instalação sempre exige sua confirmação no Android.</p>
-        <label class="setting-toggle" for="android-update-channel">
-          <span><strong>Canal de atualização</strong><small>Beta é destinado a testes. Para uso diário, mantenha Estável.</small></span>
-          <select id="android-update-channel" aria-label="Canal de atualização">
-            <option value="stable"${getAndroidUpdateChannel() === 'stable' ? ' selected' : ''}>Estável</option>
-            <option value="beta"${getAndroidUpdateChannel() === 'beta' ? ' selected' : ''}>Beta</option>
-          </select>
-        </label>
+        <p class="muted small">O CineHub consulta o GitHub Releases oficial e verifica novas versões ao iniciar o aplicativo, respeitando um intervalo de 6 horas. Você também pode verificar manualmente. A instalação é concluída pelo instalador do sistema, somente após sua confirmação.</p>
         <p id="android-update-status" class="muted small" role="status" aria-live="polite">Toque em Atualizações para consultar a versão mais recente.</p>
         <div class="dataactions">
           <button id="android-update-check" class="chip" type="button">Atualizações</button>
@@ -3016,7 +3025,6 @@ async function settingsPage() {
   };
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
-    const channelSelect = $('#android-update-channel');
     const checkButton = $('#android-update-check');
     const permissionButton = $('#android-update-permission');
     const permissionHelp = $('#android-update-permission-help');
@@ -3068,7 +3076,6 @@ async function settingsPage() {
     const renderUpdateState = () => {
       if (!updateStatus.isConnected) return;
       checkButton.disabled = androidUpdateChecking || androidUpdateInstallInProgress;
-      channelSelect.disabled = androidUpdateChecking || androidUpdateInstallInProgress;
       checkButton.textContent = androidUpdateChecking
         ? 'Verificando…'
         : pendingAndroidUpdate
@@ -3141,7 +3148,6 @@ async function settingsPage() {
         const result = await withBusy(
           'Baixando e verificando atualização…',
           call('plugin:android-updater|downloadAndInstall', {
-            channel: selectedAndroidUpdateChannel,
             expectedTagName: release.tagName,
             expectedVersionCode: release.latestVersionCode,
           }),
@@ -3155,7 +3161,7 @@ async function settingsPage() {
           return;
         }
         pendingAndroidUpdate = null;
-        store.set(androidUpdatePendingKey(selectedAndroidUpdateChannel), null);
+        store.set(ANDROID_UPDATE_PENDING_KEY, null);
         androidUpdatePermissionRequired = false;
         androidUpdateStatusOverride = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android para concluir.';
         updateStatus.textContent = androidUpdateStatusOverride;
@@ -3173,26 +3179,6 @@ async function settingsPage() {
       }
     };
 
-    channelSelect.onchange = () => {
-      const nextChannel = channelSelect.value === 'beta' ? 'beta' : 'stable';
-      if (nextChannel === selectedAndroidUpdateChannel) return;
-      selectedAndroidUpdateChannel = nextChannel;
-      store.set(ANDROID_UPDATE_CHANNEL_KEY, nextChannel);
-      pendingAndroidUpdate = store.get(androidUpdatePendingKey(nextChannel), null);
-      if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) {
-        pendingAndroidUpdate = null;
-      }
-      lastAndroidUpdateResult = null;
-      androidUpdateCheckError = '';
-      androidUpdateStatusOverride = '';
-      androidUpdatePermissionRequired = false;
-      renderUpdateState();
-      void checkAndroidUpdate({ manual: true, channel: nextChannel }).catch((error) => {
-        androidUpdateCheckError = error.message || String(error);
-        renderUpdateState();
-      });
-    };
-
     checkButton.onclick = async () => {
       if (pendingAndroidUpdate) {
         await prepareAndroidUpdate();
@@ -3201,7 +3187,7 @@ async function settingsPage() {
 
       checkButton.disabled = true;
       androidUpdateStatusOverride = '';
-      updateStatus.textContent = `Consultando o canal ${selectedAndroidUpdateChannel === 'beta' ? 'Beta' : 'Estável'}…`;
+      updateStatus.textContent = 'Consultando a última versão publicada…';
       permissionButton.hidden = true;
       permissionHelp.hidden = true;
       androidUpdatePermissionRequired = false;
@@ -3465,10 +3451,7 @@ window.addEventListener('hashchange', route);
 route();
 if (IS_ANDROID) {
   void checkAndroidUpdate().catch((error) => {
-    logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`, {
-      source: 'application_log', operation: 'updater', component: 'web_updater',
-      phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
-    });
+    logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`);
   });
 }
 

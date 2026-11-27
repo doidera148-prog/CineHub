@@ -5,7 +5,7 @@ import java.security.MessageDigest
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
     const val MAX_VERSION_CODE = 2_100_000_000L
-    private val BUILD_TAG = Regex("^(?:build-|beta-build-)([0-9]+)$")
+    private val BUILD_TAG = Regex("^build-([0-9]+)$")
     private val SHA256 = Regex("^[a-fA-F0-9]{64}$")
 
     fun buildNumberFromTag(tag: String): Long? {
@@ -21,12 +21,6 @@ internal object AndroidUpdatePolicy {
 
     fun versionCodeFromTag(tag: String): Long? =
         buildNumberFromTag(tag)?.let(::versionCodeForBuildNumber)
-
-    fun isTagForChannel(tag: String, channel: String): Boolean = when (channel) {
-        "stable" -> tag.startsWith("build-") && !tag.startsWith("beta-")
-        "beta" -> tag.startsWith("beta-build-")
-        else -> false
-    }
 
     fun apkNameForAbi(abi: String): String? = when (abi) {
         "arm64-v8a" -> "app-arm64-release.apk"

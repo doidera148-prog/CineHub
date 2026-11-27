@@ -40,8 +40,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -56,11 +56,26 @@ import androidx.compose.ui.unit.sp
  * from the native plugin to validate TV focus/navigation without replacing Tauri.
  */
 class CineHubComposeShellActivity : ComponentActivity() {
+    internal var loadedCatalogCount: Int = 0
+        private set
+
+    companion object {
+        const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
+        const val MAX_PAYLOAD_CHARS = 180_000
+        const val MAX_ROWS = 18
+        const val MAX_ITEMS_PER_ROW = 12
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val catalogs = parsePreviewCatalogs(intent.getStringExtra(EXTRA_HOME_PAYLOAD))
+        loadedCatalogCount = catalogs.size
         setContent {
             CineHubComposeTheme {
-                CineHubComposeShell(onClose = ::finish)
+                CineHubComposeShell(
+                    catalogs = catalogs,
+                    onClose = ::finish,
+                )
             }
         }
     }
@@ -79,28 +94,61 @@ private fun CineHubComposeTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class PreviewCatalog(
+private data class PreviewItem(
     val title: String,
-    val items: List<String>,
+    val subtitle: String,
 )
 
+private data class PreviewCatalog(
+    val title: String,
+    val items: List<PreviewItem>,
+)
+
+private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
+    if (payload.isNullOrBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+        return emptyList()
+    }
+
+    return try {
+        val rows = org.json.JSONObject(payload).optJSONArray("rows") ?: return emptyList()
+        buildList {
+            for (rowIndex in 0 until minOf(rows.length(), CineHubComposeShellActivity.MAX_ROWS)) {
+                val row = rows.optJSONObject(rowIndex) ?: continue
+                val title = row.optString("title").trim().take(100)
+                val metas = row.optJSONArray("metas") ?: continue
+                if (title.isBlank()) continue
+                val items = buildList {
+                    for (itemIndex in 0 until minOf(metas.length(), CineHubComposeShellActivity.MAX_ITEMS_PER_ROW)) {
+                        val meta = metas.optJSONObject(itemIndex) ?: continue
+                        val name = meta.optString("name").trim().take(120)
+                        if (name.isBlank()) continue
+                        val release = meta.optString("releaseInfo").trim().take(40)
+                        val kind = meta.optString("type").trim().take(20)
+                        add(PreviewItem(name, listOf(release, kind).filter { it.isNotBlank() }.joinToString(" · ")))
+                    }
+                }
+                if (items.isNotEmpty()) add(PreviewCatalog(title, items))
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
 @Composable
-private fun CineHubComposeShell(onClose: () -> Unit) {
+private fun CineHubComposeShell(
+    catalogs: List<PreviewCatalog>,
+    onClose: () -> Unit,
+) {
     val featuredFocus = remember { FocusRequester() }
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
     var lastFocusedNode by rememberSaveable {
         mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
     }
-    val catalogs = listOf(
-        PreviewCatalog("Em alta", listOf("Destaques", "Novidades", "Populares", "Continuar assistindo")),
-        PreviewCatalog("Filmes", listOf("Aventura", "Ficção científica", "Drama", "Comédia")),
-        PreviewCatalog("Séries", listOf("Lançamentos", "Mais assistidas", "Em andamento", "Finalizadas")),
-    )
 
     LaunchedEffect(Unit) {
-        // Wait until the first layout pass attaches the FocusRequester nodes.
-        // Requesting focus during initial composition can race attachment on Android TV.
+        // Aguarda a primeira composição para anexar os FocusRequester antes de solicitar foco.
         withFrameNanos { }
         when (lastFocusedNode) {
             ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus.requestFocus()
@@ -143,9 +191,7 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                             .testTag("compose-close")
                             .focusRequester(closeFocus)
                             .onFocusChanged {
-                                if (it.isFocused) {
-                                    lastFocusedNode = ComposeShellFocusPolicy.Node.CLOSE.name
-                                }
+                                if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.CLOSE.name
                             }
                             .focusProperties {
                                 ComposeShellFocusPolicy.next(
@@ -177,7 +223,11 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Interface experimental para validar navegação por controle remoto, foco e escala de TV.",
+                            text = if (catalogs.isEmpty()) {
+                                "Nenhum catálogo real foi recebido. Volte à Home do CineHub e abra a prévia novamente."
+                            } else {
+                                "Catálogos reais carregados pelo backend Rust. Prévia nativa somente para leitura."
+                            },
                             color = Color(0xFFD1D5DB),
                             fontSize = 16.sp,
                         )
@@ -187,9 +237,7 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                                 .testTag("compose-featured")
                                 .focusRequester(featuredFocus)
                                 .onFocusChanged {
-                                    if (it.isFocused) {
-                                        lastFocusedNode = ComposeShellFocusPolicy.Node.FEATURED.name
-                                    }
+                                    if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.FEATURED.name
                                 }
                                 .focusProperties {
                                     ComposeShellFocusPolicy.next(
@@ -221,10 +269,10 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
-                        itemsIndexed(catalog.items) { itemIndex, label ->
+                        itemsIndexed(catalog.items) { itemIndex, item ->
                             val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
                             PreviewTile(
-                                label = label,
+                                item = item,
                                 testTag = when {
                                     firstCatalogTile -> "compose-first-catalog-tile"
                                     catalogIndex == 0 && itemIndex == 1 -> "compose-second-catalog-tile"
@@ -245,7 +293,7 @@ private fun CineHubComposeShell(onClose: () -> Unit) {
 
             item {
                 Text(
-                    text = "Esta tela usa dados estáticos de demonstração. Nenhum catálogo, addon, player ou armazenamento de produção é alterado.",
+                    text = "Prévia somente para leitura. A rede, os addons, o armazenamento e o estado de produção continuam sob controle do CineHub/Rust.",
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp,
                 )
@@ -266,7 +314,7 @@ private fun ComposeShellFocusPolicy.Node.requester(
 
 @Composable
 private fun PreviewTile(
-    label: String,
+    item: PreviewItem,
     testTag: String?,
     focusRequester: FocusRequester?,
     onFocusUp: FocusRequester?,
@@ -312,12 +360,23 @@ private fun PreviewTile(
                 .padding(18.dp),
             contentAlignment = Alignment.BottomStart,
         ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = item.title,
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Text(
+                        text = item.subtitle,
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
