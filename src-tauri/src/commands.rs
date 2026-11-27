@@ -15,8 +15,10 @@ use crate::{
 /// Tamanho máximo de uma legenda baixada (2 MiB).
 const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 
-/// Tempo máximo para um addon responder. Um addon lento não segura a tela indefinidamente.
+/// Tempo máximo geral para operações de addon que não têm política específica.
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
+/// Catálogos da tela inicial/animes devem degradar rápido quando um addon está lento.
+const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(8);
 /// Busca não deve esperar o timeout completo de addons lentos; os resultados dos demais são preservados.
 const SEARCH_ADDON_TIMEOUT: Duration = Duration::from_secs(6);
 
@@ -158,7 +160,7 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
             }
         }
     }
-    let rows = run_catalogs(&state, jobs, String::new(), ADDON_TIMEOUT).await;
+    let rows = run_catalogs(&state, jobs, String::new(), HOME_CATALOG_TIMEOUT).await;
     Ok(json!({ "rows": rows }))
 }
 
@@ -222,7 +224,7 @@ async fn run_catalogs(
     extra: String,
     timeout: Duration,
 ) -> Vec<Value> {
-    stream::iter(jobs.into_iter().map(|(a, c)| {
+    let requests = jobs.into_iter().map(|(a, c)| {
         let http = state.http.clone();
         let cache = state.cache.clone();
         let extra = extra.clone();
@@ -246,10 +248,17 @@ async fn run_catalogs(
                 "error": error,
             })
         }
-    }))
-    .buffered(MAX_PARALLEL)
-    .collect()
-    .await
+    });
+    collect_unordered(requests, MAX_PARALLEL).await
+}
+
+/// Consome respostas conforme terminam, sem bloquear resultados rápidos atrás de um addon lento.
+async fn collect_unordered<I, Fut, T>(jobs: I, limit: usize) -> Vec<T>
+where
+    I: IntoIterator<Item = Fut>,
+    Fut: Future<Output = T>,
+{
+    stream::iter(jobs).buffer_unordered(limit).collect().await
 }
 
 /// Próxima página de um catálogo (paginação com `skip`), usada no botão "Carregar mais".
@@ -732,6 +741,28 @@ mod tests {
                 catalogs: vec![],
             },
         }
+    }
+
+    #[tokio::test]
+    async fn catalog_results_are_emitted_in_completion_order() {
+        let jobs = vec![
+            async {
+                tokio::time::sleep(Duration::from_millis(40)).await;
+                1
+            },
+            async {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                2
+            },
+        ];
+        let results = collect_unordered(jobs, MAX_PARALLEL).await;
+        assert_eq!(results, vec![2, 1]);
+    }
+
+    #[test]
+    fn home_catalog_timeout_is_shorter_than_general_addon_timeout() {
+        assert!(HOME_CATALOG_TIMEOUT < ADDON_TIMEOUT);
+        assert_eq!(HOME_CATALOG_TIMEOUT, Duration::from_secs(8));
     }
 
     #[tokio::test]
