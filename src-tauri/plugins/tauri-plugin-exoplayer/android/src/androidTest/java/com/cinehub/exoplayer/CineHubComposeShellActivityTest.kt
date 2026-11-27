@@ -75,8 +75,9 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun backKeyFinishesThePreviewActivity() {
+        val activityBeforeBack = composeRule.activity
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        composeRule.waitForIdle()
-        assertTrue(composeRule.activity.isFinishing)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertTrue(activityBeforeBack.isFinishing)
     }
 }
