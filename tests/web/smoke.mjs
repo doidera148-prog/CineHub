@@ -47,6 +47,26 @@ async function checkTelemetryConsent() {
   await allowed.waitForFunction(() => window.__telemetryRequests.length === 1);
   const request = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[0][1].body));
   if (request.message !== 'Erro técnico capturado pelo aplicativo.' || request.event !== 'frontend.error') failures.push('[telemetria] payload autorizado não respeitou a sanitização');
+  await allowed.evaluate(() => window.CineHubTelemetry.report('WARN', {
+    source: 'slow_operation',
+    operation: 'catalog',
+    component: 'web_catalog',
+    phase: 'request_start',
+    codeRef: 'web.app.catalog.anime',
+    durationMs: 3200,
+  }));
+  await allowed.waitForFunction(() => window.__telemetryRequests.length === 2);
+  const catalogRequest = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[1][1].body));
+  if (catalogRequest.event !== 'performance.slow_operation'
+    || catalogRequest.operation !== 'catalog'
+    || catalogRequest.component !== 'web_catalog'
+    || catalogRequest.code_ref !== 'web.app.catalog.anime'
+    || catalogRequest.duration_ms !== 3200) {
+    failures.push('[telemetria] diagnóstico individual de catálogo não preservou os campos allowlisted');
+  }
+  if (JSON.stringify(catalogRequest).includes('transportUrl') || JSON.stringify(catalogRequest).includes('catalogId')) {
+    failures.push('[telemetria] payload de catálogo vazou identificadores ou URLs');
+  }
   await allowed.reload();
   if (await allowed.locator('#telemetry-consent-title').count()) failures.push('[telemetria] voltou a perguntar após a autorização salva');
   await allowed.close();

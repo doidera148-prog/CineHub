@@ -31,7 +31,7 @@ const invoke = (cmd, args) => {
   if (!IS_TAURI) return Promise.reject(new Error('Este recurso ainda não está disponível na versão web do CineHub.'));
   return window.__TAURI__.core.invoke(cmd, args);
 };
-async function call(cmd, args) {
+async function call(cmd, args, diagnosticContext = {}) {
   const started = globalThis.performance?.now?.() ?? Date.now();
   try {
     return await invoke(cmd, args);
@@ -53,11 +53,13 @@ async function call(cmd, args) {
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
       ...failureDiagnostic,
+      ...diagnosticContext,
     });
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
-    if (elapsed >= 8000) {
+    const slowThreshold = cmd === 'catalog_page' ? 2500 : 8000;
+    if (elapsed >= slowThreshold) {
       const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
       const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
       logEvent('WARN', 'operação do backend lenta', {
@@ -65,6 +67,7 @@ async function call(cmd, args) {
         component: window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend',
         phase: 'native_bridge_call', codeRef: 'web.app.native_call',
         ...commandDiagnostic,
+        ...diagnosticContext,
       });
     }
   }
@@ -459,11 +462,21 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
       if (index >= jobs.length) return;
       const descriptor = jobs[index];
       try {
+        const catalogCodeRef = ({
+          anime: 'web.app.catalog.anime',
+          movie: 'web.app.catalog.movie',
+          series: 'web.app.catalog.series',
+        })[descriptor._kind] || 'unknown';
         const result = await call('catalog_page', {
           transportUrl: descriptor.transportUrl,
           kind: descriptor.type,
           catalogId: descriptor.catalogId,
           skip: 0,
+        }, {
+          operation: 'catalog',
+          component: 'web_catalog',
+          phase: 'native_bridge_call',
+          codeRef: catalogCodeRef,
         });
         if (!alive()) return;
         const metas = Array.isArray(result?.metas) ? result.metas : [];
