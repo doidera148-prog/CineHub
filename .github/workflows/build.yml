@@ -251,6 +251,7 @@ jobs:
       # A assinatura continua obrigatória em push na main e no build agendado.
       - name: Desativar artefatos assinados somente em pull requests
         if: github.event_name == 'pull_request'
+        shell: bash
         run: |
           python3 - <<'PY'
           import json
