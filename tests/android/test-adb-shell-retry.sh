@@ -28,17 +28,17 @@ case "$MOCK_ADB_MODE" in
       echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
       exit 1
     fi
-    printf '24680\\n__CINEHUB_ADB_SHELL_STATUS__:0\\n'
+    printf '24680\n__CINEHUB_ADB_SHELL_STATUS__:0\n'
     ;;
   process_absent)
-    printf '__CINEHUB_ADB_SHELL_STATUS__:1\\n'
+    printf '__CINEHUB_ADB_SHELL_STATUS__:1\n'
     ;;
   persistent_transport_failure)
     echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
     exit 1
     ;;
   remote_command_failure)
-    printf 'comando falhou\\n__CINEHUB_ADB_SHELL_STATUS__:7\\n'
+    printf 'comando falhou\n__CINEHUB_ADB_SHELL_STATUS__:7\n'
     ;;
   *)
     echo "modo de teste desconhecido" >&2
