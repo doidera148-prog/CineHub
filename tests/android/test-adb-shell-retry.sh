@@ -65,7 +65,7 @@ output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 [[ -z "$output" ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "1" ]]
 
-# O esgotamento de retries tem status próprio (2) e não vira PID ausente.
+# O esgotamento de retries usa o status reservado 125 e não vira PID ausente.
 export MOCK_ADB_MODE=persistent_transport_failure
 : > "$MOCK_ADB_STATE"
 status=0
