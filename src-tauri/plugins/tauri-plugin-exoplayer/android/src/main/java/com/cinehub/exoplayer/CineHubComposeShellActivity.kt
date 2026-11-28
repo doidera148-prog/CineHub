@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -70,7 +71,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var loadedDetailEpisodeCount: Int = 0
         private set
-    internal var lastFocusedNodeName: String = ComposeShellFocusPolicy.Node.FEATURED.name
+    internal var lastFocusedNodeName by mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
         private set
     private var windowHasFocus by mutableStateOf(false)
 
@@ -241,7 +242,8 @@ private fun CineHubComposeShell(
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    LaunchedEffect(windowHasFocus, lastFocusedNode) {
+    val currentLastFocusedNode by rememberUpdatedState(lastFocusedNode)
+    LaunchedEffect(windowHasFocus) {
         // Só solicitamos foco depois que a janela realmente ganhou foco.
         if (!windowHasFocus) return@LaunchedEffect
 
@@ -251,7 +253,7 @@ private fun CineHubComposeShell(
         inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
 
-        val requester = when (lastFocusedNode) {
+        val requester = when (currentLastFocusedNode) {
             ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus
             ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus
             else -> featuredFocus
