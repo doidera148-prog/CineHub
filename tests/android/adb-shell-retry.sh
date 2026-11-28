@@ -34,7 +34,7 @@ adb_shell_checked() {
 
   for ((attempt = 1; attempt <= max_attempts; attempt++)); do
     output="$(adb -s "$serial" shell "$remote_command" 2>&1)" || true
-    output="$(printf '%s\n' "$output" | tr -d '\\r')"
+    output="$(printf '%s\n' "$output" | tr -d '\r')"
     remote_status="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) == 1 { status = substr($0, length(prefix) + 1) } END { if (status != "") print status }')"
 
     if [[ "$remote_status" =~ ^[0-9]+$ ]] \
