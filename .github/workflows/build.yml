@@ -491,7 +491,7 @@ jobs:
           key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
       - name: Instalar Tauri CLI
         if: steps.tauri-cache.outputs.cache-hit != 'true'
-        run: cargo install tauri-cli --version "2.12.5" --locked
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
       - name: Salvar cache do Tauri CLI
         if: steps.tauri-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
