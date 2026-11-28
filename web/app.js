@@ -745,6 +745,7 @@ async function catalogPage(kind, title, alive) {
     const seq = ++catalogSearchSeq;
     if (!q) {
       catalogSearchResults.hidden = true;
+      catalogSearchResults.removeAttribute('aria-busy');
       catalogSearchResults.innerHTML = '';
       catalogSearchStatus.textContent = '';
       $('#rows').hidden = false;
@@ -752,6 +753,7 @@ async function catalogPage(kind, title, alive) {
       return;
     }
     catalogSearchResults.hidden = false;
+    catalogSearchResults.setAttribute('aria-busy', 'true');
     catalogSearchResults.innerHTML = skeleton(4);
     $('#rows').hidden = true;
     $('#anime-personal-rows')?.setAttribute('hidden', '');
@@ -768,10 +770,12 @@ async function catalogPage(kind, title, alive) {
         targetId: 'catalog-search-results',
         contentKind: isAnime ? 'anime' : '',
       });
+      catalogSearchResults.removeAttribute('aria-busy');
       const total = rows.reduce((count, row) => count + (Array.isArray(row.metas) ? row.metas.length : 0), 0);
       catalogSearchStatus.textContent = total ? `${total} resultado${total === 1 ? '' : 's'} neste catálogo` : 'Nenhum resultado neste catálogo';
     } catch (error) {
       if (!alive() || seq !== catalogSearchSeq) return;
+      catalogSearchResults.removeAttribute('aria-busy');
       catalogSearchResults.innerHTML = `<p class="muted">Erro: ${esc(error.message || error)}</p>`;
       catalogSearchStatus.textContent = 'Erro na pesquisa deste catálogo';
     }
