@@ -62,5 +62,5 @@ adb_shell_checked() {
   if [[ -n "$output" ]]; then
     printf '%s\n' "$output" >&2
   fi
-  return 2
+  return 125
 }
