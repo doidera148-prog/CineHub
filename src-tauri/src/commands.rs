@@ -977,7 +977,8 @@ mod tests {
     #[test]
     fn animes_season_catalogs_are_classified_as_anime_and_required_year_filter_is_excluded() {
         let addon = Installed {
-            transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json".into(),
+            transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json"
+                .into(),
             manifest: addon::Manifest {
                 id: "animes-season-addon".into(),
                 version: "1.20.1".into(),
@@ -994,7 +995,10 @@ mod tests {
             kind: "series".into(),
             id: "latest_anime_seasons".into(),
             name: Some("Anime Seasons".into()),
-            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: false }],
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: false,
+            }],
         };
         let seasons_movie = CatalogDef {
             kind: "movie".into(),
@@ -1006,23 +1010,41 @@ mod tests {
             kind: "series".into(),
             id: "archive_anime_seasons".into(),
             name: Some("Anime Years".into()),
-            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: true }],
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: true,
+            }],
         };
 
         assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
         assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
         assert!(!catalog_matches_kind(&addon, &seasons_series, "movie"));
         assert!(catalog_matches_kind(&addon, &seasons_series, "series"));
-        assert!(!seasons_series.requires_extra(), "estação opcional não deve bloquear a Home");
-        assert!(!seasons_series.supports_skip(), "manifesto não declara paginação para Anime Seasons");
+        assert!(
+            !seasons_series.requires_extra(),
+            "estação opcional não deve bloquear a Home"
+        );
+        assert!(
+            !seasons_series.supports_skip(),
+            "manifesto não declara paginação para Anime Seasons"
+        );
         let paged_catalog = CatalogDef {
             kind: "series".into(),
             id: "paged".into(),
             name: Some("Catálogo paginado".into()),
-            extra: vec![addon::ExtraDef { name: "skip".into(), is_required: false }],
+            extra: vec![addon::ExtraDef {
+                name: "skip".into(),
+                is_required: false,
+            }],
         };
-        assert!(paged_catalog.supports_skip(), "skip declarado deve habilitar paginação");
-        assert!(archive.requires_extra(), "ano obrigatório não deve ser consultado sem filtro");
+        assert!(
+            paged_catalog.supports_skip(),
+            "skip declarado deve habilitar paginação"
+        );
+        assert!(
+            archive.requires_extra(),
+            "ano obrigatório não deve ser consultado sem filtro"
+        );
         assert!(catalog_matches_kind(&addon, &archive, "anime"));
     }
 
