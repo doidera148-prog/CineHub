@@ -259,7 +259,7 @@ jobs:
           path = Path("src-tauri/tauri.conf.json")
           config = json.loads(path.read_text(encoding="utf-8"))
           config.setdefault("bundle", {})["createUpdaterArtifacts"] = False
-          path.write_text(json.dumps(config, indent=2) + "\\n", encoding="utf-8")
+          path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
           PY
       - name: Validar chaves de assinatura do atualizador
         if: github.event_name != 'pull_request'
