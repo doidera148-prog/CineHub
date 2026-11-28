@@ -245,20 +245,33 @@ private fun CineHubComposeShell(
     var closeTargetReady by remember { mutableStateOf(false) }
     var featuredTargetReady by remember { mutableStateOf(false) }
     var catalogTargetReady by remember { mutableStateOf(false) }
+    val focusRestoreTarget = remember { lastFocusedNode }
+    var focusRestorePending by remember { mutableStateOf(true) }
+    val reportFocusedNode: (ComposeShellFocusPolicy.Node) -> Unit = { node ->
+        // A composição pode focar automaticamente o primeiro controle antes de
+        // restaurar o alvo salvo. Não deixe esse foco transitório sobrescrever
+        // o destino que veio do estado da Activity.
+        if (!focusRestorePending || node.name == focusRestoreTarget) {
+            onFocusNodeChanged(node)
+            if (node.name == focusRestoreTarget) {
+                focusRestorePending = false
+            }
+        }
+    }
 
     // FocusRequester só é válido depois que seu nó entrou na árvore de layout.
     // Isso é especialmente importante após ActivityScenario.recreate(), quando
     // a janela pode recuperar foco antes de a nova composição anexar os botões.
     LaunchedEffect(
         windowHasFocus,
-        lastFocusedNode,
+        focusRestoreTarget,
         closeTargetReady,
         featuredTargetReady,
         catalogTargetReady,
     ) {
         if (!windowHasFocus) return@LaunchedEffect
 
-        val (requester, targetReady) = when (lastFocusedNode) {
+        val (requester, targetReady) = when (focusRestoreTarget) {
             ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus to closeTargetReady
             ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus to catalogTargetReady
             else -> featuredFocus to featuredTargetReady
@@ -308,7 +321,7 @@ private fun CineHubComposeShell(
                             .focusRequester(closeFocus)
                             .onGloballyPositioned { closeTargetReady = true }
                             .onFocusChanged {
-                                if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.CLOSE)
+                                if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.CLOSE)
                             }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
@@ -363,7 +376,7 @@ private fun CineHubComposeShell(
                                 .focusRequester(featuredFocus)
                                 .onGloballyPositioned { featuredTargetReady = true }
                                 .onFocusChanged {
-                                    if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.FEATURED)
+                                    if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.FEATURED)
                                 }
                                 .onPreviewKeyEvent { event ->
                                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
@@ -417,7 +430,7 @@ private fun CineHubComposeShell(
                                 onSelect = onSelect,
                                 onFocused = {
                                     if (firstCatalogTile) {
-                                        onFocusNodeChanged(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
+                                        reportFocusedNode(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
                                     }
                                 },
                                 onTargetPositioned = if (firstCatalogTile) {
