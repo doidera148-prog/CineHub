@@ -342,8 +342,10 @@ pub async fn catalog_page(
     request_id: Option<String>,
 ) -> Result<Value, String> {
     let request_id = request_id.filter(|id| {
-        !id.is_empty() && id.len() <= 64
-            && id.bytes()
+        !id.is_empty()
+            && id.len() <= 64
+            && id
+                .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     });
     let addons = state.addons.read().await;
@@ -355,7 +357,11 @@ pub async fn catalog_page(
     drop(addons);
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
     if let Some(id) = request_id.as_ref() {
-        state.catalog_requests.lock().await.insert(id.clone(), cancel_tx);
+        state
+            .catalog_requests
+            .lock()
+            .await
+            .insert(id.clone(), cancel_tx);
     }
     let extra = if skip > 0 {
         format!("skip={skip}")
@@ -363,7 +369,11 @@ pub async fn catalog_page(
         String::new()
     };
     let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
-    let timeout = if skip == 0 { HOME_CATALOG_TIMEOUT } else { ADDON_TIMEOUT };
+    let timeout = if skip == 0 {
+        HOME_CATALOG_TIMEOUT
+    } else {
+        ADDON_TIMEOUT
+    };
     let result = if request_id.is_some() {
         cancellable_with_timeout(request, &mut cancel_rx, timeout).await
     } else {
@@ -857,7 +867,6 @@ mod tests {
             "o futuro HTTP precisa ser descartado"
         );
     }
-
 
     use super::*;
 
