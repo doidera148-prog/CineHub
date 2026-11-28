@@ -3,13 +3,14 @@
 # com encerramento do processo testado. Requer adb disponível no PATH.
 # Uso: adb_shell_checked <serial> <comando-remoto>
 adb_shell_checked() {
-  if [[ $# -ne 2 ]]; then
-    echo "Uso: adb_shell_checked <serial> <comando-remoto>" >&2
+  if [[ $# -lt 2 || $# -gt 3 ]]; then
+    echo "Uso: adb_shell_checked <serial> <comando-remoto> [retry|once]" >&2
     return 64
   fi
 
   local serial="$1"
   local command="$2"
+  local retry_policy="${3:-retry}"
   local max_attempts="${CINEHUB_ADB_MAX_ATTEMPTS:-3}"
   local retry_delay="${CINEHUB_ADB_RETRY_DELAY_SECONDS:-2}"
   local marker="__CINEHUB_ADB_SHELL_STATUS__"
@@ -19,7 +20,12 @@ adb_shell_checked() {
   local cleaned_output=""
   local attempt
 
-  if ! [[ "$max_attempts" =~ ^[1-9][0-9]*$ ]]; then
+  if [[ "$retry_policy" == "once" ]]; then
+    max_attempts=1
+  elif [[ "$retry_policy" != "retry" ]]; then
+    echo "Política de retry inválida: $retry_policy (use retry ou once)." >&2
+    return 64
+  elif ! [[ "$max_attempts" =~ ^[1-9][0-9]*$ ]]; then
     max_attempts=3
   fi
   if ! [[ "$retry_delay" =~ ^[0-9]+$ ]]; then
