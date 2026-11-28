@@ -486,12 +486,17 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
       const index = cursor++;
       if (index >= jobs.length) return;
       const descriptor = jobs[index];
+      const catalogCodeRef = ({
+        anime: 'web.app.catalog.anime',
+        movie: 'web.app.catalog.movie',
+        series: 'web.app.catalog.series',
+      })[descriptor._kind] || 'unknown';
+      const catalogId = String(descriptor.catalogId || '').toLocaleLowerCase();
+      const providerPrefix = catalogId.split(/[_-]/, 1)[0];
+      const catalogProvider = ['myanimelist', 'anilist', 'kitsu', 'anisearch', 'livechart', 'cinemeta'].includes(providerPrefix)
+        ? providerPrefix
+        : 'other';
       try {
-        const catalogCodeRef = ({
-          anime: 'web.app.catalog.anime',
-          movie: 'web.app.catalog.movie',
-          series: 'web.app.catalog.series',
-        })[descriptor._kind] || 'unknown';
         const requestId = newCatalogRequestId();
         activeCatalogRequests.add(requestId);
         let result;
@@ -507,6 +512,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
             component: 'web_catalog',
             phase: 'native_bridge_call',
             codeRef: catalogCodeRef,
+            provider: catalogProvider,
           });
         } finally {
           activeCatalogRequests.delete(requestId);
@@ -521,6 +527,14 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
         });
       } catch (error) {
         if (!alive()) return;
+        logEvent('WARN', 'falha ao carregar catálogo do provedor', {
+          source: 'application_log',
+          operation: 'catalog',
+          component: 'web_catalog',
+          phase: 'response_validation',
+          codeRef: catalogCodeRef,
+          provider: catalogProvider,
+        });
         onRow({
           ...descriptor,
           metas: [],
