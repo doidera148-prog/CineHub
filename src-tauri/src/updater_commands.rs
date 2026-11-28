@@ -63,7 +63,7 @@ pub async fn check_desktop_update(
 
 #[tauri::command]
 pub async fn install_desktop_update(
-    app: AppHandle,
+    _app: AppHandle,
     pending: State<'_, PendingUpdate>,
     expected_version: String,
 ) -> Result<(), String> {
@@ -97,7 +97,7 @@ pub async fn install_desktop_update(
         // Linux/macOS precisam reiniciar para carregar a versão recém-instalada.
         #[cfg(not(target_os = "windows"))]
         {
-            app.restart()
+            _app.restart()
         }
         #[cfg(target_os = "windows")]
         {
@@ -107,7 +107,7 @@ pub async fn install_desktop_update(
 
     #[cfg(target_os = "android")]
     {
-        let _ = (app, pending, expected_version);
+        let _ = (_app, pending, expected_version);
         Err("O atualizador desktop não está disponível no Android.".to_string())
     }
 }
