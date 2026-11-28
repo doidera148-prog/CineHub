@@ -37,6 +37,17 @@ case "$MOCK_ADB_MODE" in
     echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
     exit 1
     ;;
+  persistent_device_offline)
+    echo "error: device offline" >&2
+    exit 1
+    ;;
+  fork_failure_then_success)
+    if [[ "$count" -lt 3 ]]; then
+      echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
+      exit 1
+    fi
+    printf '24680\\n__CINEHUB_ADB_SHELL_STATUS__:0\\n'
+    ;;
   remote_command_failure)
     printf 'comando falhou\n__CINEHUB_ADB_SHELL_STATUS__:7\n'
     ;;
@@ -73,10 +84,18 @@ output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 [[ "$status" -eq 125 ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "3" ]]
 
-# Ações não idempotentes podem optar por execução única, evitando D-pad duplicado.
+# Ações não idempotentes só repetem quando o adbd confirma que não criou o shell.
+export MOCK_ADB_MODE=fork_failure_then_success
+: > "$MOCK_ADB_STATE"
+output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)"
+[[ "$output" == "24680" ]]
+[[ "$(cat "$MOCK_ADB_STATE")" == "3" ]]
+
+# Em falha genérica de transporte, uma ação não idempotente nunca é repetida.
+export MOCK_ADB_MODE=persistent_device_offline
 : > "$MOCK_ADB_STATE"
 status=0
-output="$(adb_shell_checked emulator-5554 "input keyevent 21" once)" || status=$?
+output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)" || status=$?
 [[ "$status" -eq 125 ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "1" ]]
 
