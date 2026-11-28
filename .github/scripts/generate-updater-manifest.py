@@ -66,6 +66,7 @@ def build_manifest(
         "windows-x86_64-msi",
         "darwin-aarch64-app",
         "linux-x86_64-appimage",
+        "linux-x86_64-deb",
     }
     missing = sorted(required.difference(platforms))
     if missing:
