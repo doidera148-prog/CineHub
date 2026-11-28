@@ -4,6 +4,8 @@ As notas abaixo são exibidas em Configurações → Atualizações e na confirm
 
 ## 0.2.5
 
+O addon padrão de anime foi substituído pelo Animes' season (`animes-season-addon`), validando o manifesto upstream 1.20.1. A migração remove apenas as duas URLs antigas conhecidas do Anime Catalogs após validar o novo manifesto e preserva addons personalizados. O addon novo fornece apenas catálogos: Anime Seasons é exibido na Home; Anime Years exige um ano e aguarda uma futura interface de filtros. Busca, metadados e streams continuam a cargo de outros addons.
+
 A barra superior de pesquisa agora também fica visível na aba Animes, como em Filmes e Séries. Ela usa o mesmo formulário e a mesma pesquisa global, incluindo resultados dos catálogos de anime e preservando a categoria dos títulos.
 
 A configuração automática do Anime Catalogs no backend Rust foi alinhada à configuração da Comunidade. Ao iniciar após a atualização, o CineHub remove as duas URLs padrão antigas conhecidas — a versão limitada à pesquisa e o manifesto 0.2.4 que ainda incluía Notify.Moe — somente depois de validar o novo manifesto. Addons personalizados são preservados.
