@@ -46,7 +46,7 @@ case "$MOCK_ADB_MODE" in
       echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
       exit 1
     fi
-    printf '24680\\n__CINEHUB_ADB_SHELL_STATUS__:0\\n'
+    printf '24680\n__CINEHUB_ADB_SHELL_STATUS__:0\n'
     ;;
   remote_command_failure)
     printf 'comando falhou\n__CINEHUB_ADB_SHELL_STATUS__:7\n'
