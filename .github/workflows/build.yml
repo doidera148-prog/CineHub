@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   # Inicia a validação diária às 18h de Brasília (21:00 UTC).
   schedule:
-    - cron: "0 21 * * *"
+    - cron: "17 21 * * *"
 
 # Permissão mínima por padrão; só o job de release pode escrever (ver `release`).
 permissions:
@@ -171,7 +171,7 @@ jobs:
           key: cargo-machete-0.8.0-${{ runner.os }}-${{ runner.arch }}
       - name: Instalar cargo-machete
         if: steps.machete-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-machete --version 0.8.0 --locked
+        run: cargo install cargo-machete --version 0.8.0 --locked --force
       - name: Salvar cache do cargo-machete
         if: success() && steps.machete-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
