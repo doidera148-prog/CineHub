@@ -42,7 +42,7 @@ pub struct AppState {
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
-const DEFAULT_ANIME_ADDON: &str = "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json";
+const DEFAULT_ANIME_ADDON: &str = "https://victorgveloso.github.io/animes-season-addon/manifest.json";
 const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%2C%22notifymoe_airing-now%22%3A%22on%22%7D/manifest.json",
@@ -206,7 +206,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(install_default_addon(
                     handle,
                     DEFAULT_ANIME_ADDON,
-                    "Anime Catalogs",
+                    "Animes' season",
                     LEGACY_DEFAULT_ANIME_ADDONS,
                 ));
             }
@@ -328,23 +328,20 @@ mod anime_default_tests {
 
     fn fixture_manifest() -> addon::Manifest {
         addon::Manifest {
-            id: "org.stremio.animecatalogs".into(),
-            version: "1.0.3".into(),
-            name: "Anime Catalogs".into(),
+            id: "animes-season-addon".into(),
+            version: "1.20.1".into(),
+            name: "Animes' season".into(),
             description: None,
             logo: None,
-            types: vec!["anime".into(), "movie".into(), "series".into()],
-            id_prefixes: None,
-            resources: vec![
-                addon::Resource::Name("catalog".into()),
-                addon::Resource::Name("meta".into()),
-            ],
+            types: vec!["movie".into(), "series".into()],
+            id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
+            resources: vec![addon::Resource::Name("catalog".into())],
             catalogs: Vec::new(),
         }
     }
 
     #[test]
-    fn anime_default_migration_removes_both_obsolete_urls_and_preserves_custom_addons() {
+    fn anime_season_migration_replaces_legacy_urls_and_preserves_custom_addons() {
         assert!(
             !DEFAULT_ANIME_ADDON.contains("notifymoe_airing-now"),
             "o manifesto padrão Rust não deve reativar o catálogo Notify.Moe desatualizado"
@@ -377,7 +374,7 @@ mod anime_default_tests {
     }
 
     #[test]
-    fn anime_default_migration_is_idempotent() {
+    fn anime_season_default_migration_is_idempotent() {
         let mut installed = vec![fixture_addon(DEFAULT_ANIME_ADDON)];
         assert!(!upsert_default_addon(
             &mut installed,
