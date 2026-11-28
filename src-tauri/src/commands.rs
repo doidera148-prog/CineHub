@@ -39,6 +39,20 @@ async fn bounded_with_timeout<T>(
         .unwrap_or_else(|_| Err("o addon demorou demais para responder".into()))
 }
 
+async fn cancellable_with_timeout<T>(
+    fut: impl Future<Output = Result<T, String>>,
+    cancel: &mut tokio::sync::watch::Receiver<bool>,
+    timeout: Duration,
+) -> Result<T, String> {
+    tokio::select! {
+        result = bounded_with_timeout(fut, timeout) => result,
+        changed = cancel.changed() => {
+            let _ = changed;
+            Err("requisição de catálogo cancelada".into())
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn list_addons(state: State<'_, AppState>) -> Result<Value, String> {
     let list = state.addons.read().await;
@@ -331,10 +345,6 @@ pub async fn catalog_page(
         !id.is_empty() && id.len() <= 64
             && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     });
-    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
-    if let Some(id) = request_id.as_ref() {
-        state.catalog_requests.lock().await.insert(id.clone(), cancel_tx);
-    }
     let addons = state.addons.read().await;
     let a = addons
         .iter()
@@ -342,6 +352,10 @@ pub async fn catalog_page(
         .ok_or("addon não está instalado")?
         .clone();
     drop(addons);
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+    if let Some(id) = request_id.as_ref() {
+        state.catalog_requests.lock().await.insert(id.clone(), cancel_tx);
+    }
     let extra = if skip > 0 {
         format!("skip={skip}")
     } else {
@@ -349,12 +363,10 @@ pub async fn catalog_page(
     };
     let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
     let timeout = if skip == 0 { HOME_CATALOG_TIMEOUT } else { ADDON_TIMEOUT };
-    let result = tokio::select! {
-        result = bounded_with_timeout(request, timeout) => result,
-        changed = cancel_rx.changed(), if request_id.is_some() => {
-            let _ = changed;
-            Err("requisição de catálogo cancelada".to_string())
-        }
+    let result = if request_id.is_some() {
+        cancellable_with_timeout(request, &mut cancel_rx, timeout).await
+    } else {
+        bounded_with_timeout(request, timeout).await
     };
     if let Some(id) = request_id {
         state.catalog_requests.lock().await.remove(&id);
@@ -811,6 +823,33 @@ fn normalize_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn catalog_request_cancellation_drops_pending_operation() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let dropped_guard = dropped.clone();
+        let request = async move {
+            struct DropFlag(Arc<AtomicBool>);
+            impl Drop for DropFlag {
+                fn drop(&mut self) { self.0.store(true, Ordering::SeqCst); }
+            }
+            let _guard = DropFlag(dropped_guard);
+            std::future::pending::<Result<(), String>>().await
+        };
+        let (sender, mut receiver) = tokio::sync::watch::channel(false);
+        let task = tokio::spawn(async move {
+            cancellable_with_timeout(request, &mut receiver, Duration::from_secs(30)).await
+        });
+        tokio::task::yield_now().await;
+        sender.send(true).unwrap();
+        let result = task.await.unwrap();
+        assert_eq!(result.unwrap_err(), "requisição de catálogo cancelada");
+        assert!(dropped.load(Ordering::SeqCst), "o futuro HTTP precisa ser descartado");
+    }
+
+
     use super::*;
 
     fn addon_fixture(url: &str, id: &str, name: &str) -> Installed {
