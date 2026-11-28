@@ -1015,6 +1015,13 @@ mod tests {
         assert!(catalog_matches_kind(&addon, &seasons_series, "series"));
         assert!(!seasons_series.requires_extra(), "estação opcional não deve bloquear a Home");
         assert!(!seasons_series.supports_skip(), "manifesto não declara paginação para Anime Seasons");
+        let paged_catalog = CatalogDef {
+            kind: "series".into(),
+            id: "paged".into(),
+            name: Some("Catálogo paginado".into()),
+            extra: vec![addon::ExtraDef { name: "skip".into(), is_required: false }],
+        };
+        assert!(paged_catalog.supports_skip(), "skip declarado deve habilitar paginação");
         assert!(archive.requires_extra(), "ano obrigatório não deve ser consultado sem filtro");
         assert!(catalog_matches_kind(&addon, &archive, "anime"));
     }
