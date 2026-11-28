@@ -26,6 +26,7 @@ Os arquivos são anexados ao artefato do job Android:
 - meminfo-*.txt: dumps completos por amostra;
 - final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha do app.
 - adb-failure-diagnostics.txt: falha de transporte ADB após esgotar as tentativas, separada de crash do app.
+- android-shell-command-failure.txt: falha do comando Android após uma tentativa, separada da falha de transporte.
 - android-shell-command-failure.txt: falha retornada pelo comando Android, separada de falha de transporte.
 
 ## O que esse teste valida — e o que não valida
