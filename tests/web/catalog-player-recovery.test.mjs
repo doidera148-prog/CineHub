@@ -31,7 +31,7 @@ await page.addScriptTag({ content: `
   const activeCatalogRequests = new Set();
   let requestNumber = 0;
   const newCatalogRequestId = () => 'request-' + (++requestNumber);
-  window.CineHubLib = { interleaveByProvider: (jobs) => jobs };
+  window.CineHubLib = { interleaveByProvider: (jobs) => jobs.slice() };
   window.__catalogCalls = [];
   const call = async (command, args) => {
     window.__catalogCalls.push({ command, kind: args.kind });
