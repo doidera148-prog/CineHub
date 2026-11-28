@@ -42,7 +42,14 @@ if [ "$IS_EMULATOR" != "1" ]; then
   echo "ERRO: o alvo ADB não é um Android Emulator." >&2
   exit 1
 fi
-if ! adb_shell "pm path $PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '^package:'; then
+if package_path="$(adb_shell "pm path $PACKAGE" 2>/dev/null)"; then
+  :
+else
+  adb_status=$?
+  echo "ERRO: não foi possível consultar o pacote pelo ADB (status=$adb_status)." >&2
+  exit 1
+fi
+if ! grep -q '^package:' <<< "$(printf '%s\\n' "$package_path" | tr -d '\\r')"; then
   echo "ERRO: pacote $PACKAGE não está instalado no emulador." >&2
   exit 1
 fi
@@ -149,6 +156,8 @@ capture_sample() {
     if [ "$adb_status" -eq 2 ]; then
       diagnose_adb_failure "dumpsys meminfo na amostra $sample"
     fi
+    echo "::error::dumpsys meminfo falhou na amostra $sample (status=$adb_status); a amostra não será considerada válida." >&2
+    exit 1
   fi
   pss="$(sed -nE 's/.*TOTAL PSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
   rss="$(sed -nE 's/.*TOTAL RSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
