@@ -438,6 +438,39 @@ try {
 }
 await animeSearchFocusPage.close();
 
+// A busca dentro de Filmes/Séries/Animes também transfere o foco após carregar,
+// aguardando aria-busy=false para não prender o usuário no botão de pesquisa.
+const catalogSearchFocusPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+catalogSearchFocusPage.on('pageerror', (error) => failures.push('[catalog search focus] erro JS: ' + error.message));
+await catalogSearchFocusPage.setContent('<!doctype html><html><body class="tv-mode"><main id="main-content"><section id="view"><form id="catalog-search-form"><input id="catalog-search-input" type="search" aria-label="Pesquisar neste catálogo"><button type="submit">Pesquisar</button></form><p id="catalog-search-status" role="status" aria-live="polite"></p><div id="catalog-search-results" hidden></div><div id="rows"></div></section></main></body></html>');
+await catalogSearchFocusPage.addScriptTag({ url: base + '/remote-navigation.js' });
+await catalogSearchFocusPage.evaluate(() => {
+  document.querySelector('#catalog-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const results = document.querySelector('#catalog-search-results');
+    const status = document.querySelector('#catalog-search-status');
+    results.hidden = false;
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Pesquisando neste catálogo…';
+    setTimeout(() => {
+      const row = document.createElement('section');
+      row.className = 'row';
+      row.innerHTML = '<a class="card" id="catalog-search-result" href="#/detail/movie/catalog-result">Resultado do catálogo</a>';
+      results.replaceChildren(row);
+      results.removeAttribute('aria-busy');
+      status.textContent = '1 resultado neste catálogo';
+    }, 80);
+  });
+});
+await catalogSearchFocusPage.locator('#catalog-search-input').focus();
+await catalogSearchFocusPage.keyboard.press('Enter');
+try {
+  await catalogSearchFocusPage.waitForFunction(() => document.activeElement?.id === 'catalog-search-result', null, { timeout: 1500 });
+} catch {
+  failures.push('[catalog search focus] Enter não transferiu o foco para o primeiro resultado após aria-busy=false');
+}
+await catalogSearchFocusPage.close();
+
 
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
