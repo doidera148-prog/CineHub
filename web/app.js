@@ -816,7 +816,7 @@ async function catalogPage(kind, title, alive) {
 
   let remoteRows = [];
   const emptyMessage = isAnime
-    ? 'Nenhum catálogo de anime foi encontrado. Instale Animes' season ou outro addon de catálogos na aba Addons.'
+    ? 'Nenhum catálogo de anime foi encontrado. Instale Animes\' season ou outro addon de catálogos na aba Addons.'
     : 'Nenhum catálogo disponível para este tipo.';
   $('#rows').setAttribute('aria-busy', 'true');
   try {
