@@ -1420,7 +1420,7 @@ function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', conten
   const effectiveKind = contentKind || rows.find((row) => row?.contentKind)?.contentKind || '';
   const animeSeen = effectiveKind === 'anime' ? (dedupeState || new Set()) : null;
   for (const row of rows) {
-    const element = rowEl(row, pageable && Boolean(row.transportUrl), effectiveKind, animeSeen);
+    const element = rowEl(row, pageable && Boolean(row.transportUrl) && row.pageable !== false, effectiveKind, animeSeen);
     if (element) box.append(element);
   }
 }
