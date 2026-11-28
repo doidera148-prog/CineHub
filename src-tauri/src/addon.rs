@@ -83,6 +83,10 @@ impl CatalogDef {
     pub fn supports_search(&self) -> bool {
         self.extra.iter().any(|e| e.name == "search")
     }
+
+    pub fn supports_skip(&self) -> bool {
+        self.extra.iter().any(|e| e.name == "skip")
+    }
 }
 
 /// Addon instalado: URL do manifest e o manifest já lido.
