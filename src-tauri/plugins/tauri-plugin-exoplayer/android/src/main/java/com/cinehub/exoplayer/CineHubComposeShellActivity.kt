@@ -420,6 +420,11 @@ private fun CineHubComposeShell(
                                         onFocusNodeChanged(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
                                     }
                                 },
+                                onTargetPositioned = if (firstCatalogTile) {
+                                    { catalogTargetReady = true }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -455,6 +460,7 @@ private fun PreviewTile(
     onFocusUp: FocusRequester?,
     onSelect: (PreviewItem) -> Unit,
     onFocused: () -> Unit,
+    onTargetPositioned: (() -> Unit)?,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     Card(
@@ -464,11 +470,9 @@ private fun PreviewTile(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(
-                if (focusRequester != null && onFocusUp != null) {
-                    Modifier.onGloballyPositioned { catalogTargetReady = true }
-                } else {
-                    Modifier
-                },
+                onTargetPositioned?.let { callback ->
+                    Modifier.onGloballyPositioned { callback() }
+                } ?: Modifier,
             )
             .onFocusChanged {
                 isFocused = it.isFocused
