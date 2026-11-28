@@ -466,15 +466,17 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
     if (!queues.has(provider)) queues.set(provider, []);
     queues.get(provider).push(job);
   }
-  const pendingQueues = [...queues.values()];
+  // Round-robin O(n): índices evitam Array.shift() repetido (O(n²)) em
+  // instalações com muitos catálogos. Não cria uma segunda cópia de cada fila.
+  const pendingQueues = [...queues.values()].map((items) => ({ items, cursor: 0 }));
   const fairJobs = [];
-  while (pendingQueues.length) {
+  let remaining = jobs.length;
+  while (remaining > 0) {
     for (const queue of pendingQueues) {
-      const next = queue.shift();
-      if (next) fairJobs.push(next);
-    }
-    for (let index = pendingQueues.length - 1; index >= 0; index--) {
-      if (!pendingQueues[index].length) pendingQueues.splice(index, 1);
+      if (queue.cursor >= queue.items.length) continue;
+      fairJobs.push(queue.items[queue.cursor]);
+      queue.cursor += 1;
+      remaining -= 1;
     }
   }
   jobs.splice(0, jobs.length, ...fairJobs);
