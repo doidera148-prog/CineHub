@@ -15,12 +15,17 @@ Depois de instalar e iniciar o CineHub, o workflow executa:
 
 O script recusa dispositivos físicos e confirma que o alvo é um emulador com MemTotal dentro do perfil configurado. Durante 180 segundos, coleta dumpsys meminfo a cada 5 segundos e registra PSS, RSS, memória disponível, PID e horário. A carga automatizada inclui navegação D-pad, notificações artificiais de pressão de memória (RUNNING_MODERATE, BACKGROUND e COMPLETE), ida ao background e ciclos de force-stop/reabertura.
 
+Os comandos executados no emulador usam `tests/android/adb-shell-retry.sh`: o helper exige um marcador emitido pelo shell remoto, preserva o status real do comando e repete até três vezes falhas transitórias de transporte/fork com espera incremental. Assim, `pidof` sem processo continua sendo falha do app; já a impossibilidade de executar o shell é registrada como falha de infraestrutura ADB, sem ser rotulada como crash. A lógica é coberta sem emulador por:
+
+    bash tests/android/test-adb-shell-retry.sh
+
 Os arquivos são anexados ao artefato do job Android:
 - metadata.txt: configuração e memória reportada pelo emulador;
 - samples.tsv: série temporal com PSS/RSS e memória disponível;
 - events.tsv: ações aplicadas em cada fase;
 - meminfo-*.txt: dumps completos por amostra;
-- final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha.
+- final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha do app.
+- adb-failure-diagnostics.txt: falha de transporte ADB após esgotar as tentativas, separada de crash do app.
 
 ## O que esse teste valida — e o que não valida
 
