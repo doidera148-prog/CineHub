@@ -18,7 +18,7 @@ const page = await browser.newPage();
 const failures = [];
 page.on('pageerror', (error) => failures.push(error.message));
 
-await page.setContent(`<!doctype html><html><body>
+await page.setContent(`<!doctype html><html><head><style>.hidden { display: none !important; }</style></head><body>
   <div id="player-error" class="hidden" role="alert">
     <p id="player-error-message"></p>
     <button id="player-error-retry" type="button">Tentar novamente</button>
@@ -80,6 +80,7 @@ if (catalogResult.jobs.length !== 1 || catalogResult.kinds.length !== 2) {
 }
 
 await page.addScriptTag({ content: `
+  let nativeFailure = null;
   let current = {
     id: 'title-1',
     label: 'Título de teste',
