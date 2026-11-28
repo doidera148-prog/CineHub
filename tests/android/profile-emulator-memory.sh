@@ -49,7 +49,7 @@ else
   echo "ERRO: não foi possível consultar o pacote pelo ADB (status=$adb_status)." >&2
   exit 1
 fi
-if ! grep -q '^package:' <<< "$(printf '%s\\n' "$package_path" | tr -d '\\r')"; then
+if ! grep -q '^package:' <<< "$(printf '%s\\n' "$package_path" | tr -d '\r')"; then
   echo "ERRO: pacote $PACKAGE não está instalado no emulador." >&2
   exit 1
 fi
@@ -145,7 +145,7 @@ adb_action() {
   local output="" status=0
   if output="$(adb_shell_checked "$SERIAL" "$command" once)"; then
     if [ -n "$output" ]; then
-      printf '%s\\n' "$output"
+      printf '%s\n' "$output"
     fi
     return 0
   else
