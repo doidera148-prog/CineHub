@@ -231,6 +231,9 @@ jobs:
       - name: Testes de regressão da pesquisa da interface
         working-directory: tests/web
         run: node search.test.mjs
+      - name: Testes de recuperação de catálogos e player
+        working-directory: tests/web
+        run: node catalog-player-recovery.test.mjs
 
   desktop:
     needs: [prepare-release]
