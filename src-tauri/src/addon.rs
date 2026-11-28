@@ -300,12 +300,17 @@ impl Cache {
         let Ok(mut inner) = self.inner.lock() else {
             return;
         };
+        // Não admite uma única entrada maior que o orçamento total.
+        if size > CACHE_MAX_BYTES {
+            return;
+        }
         // Regravar a mesma chave substitui a antiga antes de medir o espaço.
         if let Some(old) = inner.map.remove(&key) {
-            inner.bytes -= old.size;
+            inner.bytes = inner.bytes.saturating_sub(old.size);
         }
         while !inner.map.is_empty()
-            && (inner.map.len() >= CACHE_MAX_ENTRIES || inner.bytes + size > CACHE_MAX_BYTES)
+            && (inner.map.len() >= CACHE_MAX_ENTRIES
+                || inner.bytes.saturating_add(size) > CACHE_MAX_BYTES)
         {
             let Some(oldest) = inner
                 .map
@@ -316,7 +321,7 @@ impl Cache {
                 break;
             };
             if let Some(removed) = inner.map.remove(&oldest) {
-                inner.bytes -= removed.size;
+                inner.bytes = inner.bytes.saturating_sub(removed.size);
             }
         }
         inner.tick += 1;
@@ -483,14 +488,40 @@ async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetche
     Err(last.unwrap_or_else(|| Failure::Transient("sem resposta".into())))
 }
 
+/// Estimativa conservadora do heap ocupado por um JSON já desserializado.
+/// Inclui nós, buffers de strings/chaves e capacidade estrutural aproximada; o
+/// tamanho do corpo HTTP sozinho subestima bastante arrays e objetos pequenos.
+fn estimated_json_heap(value: &Value) -> usize {
+    let node = std::mem::size_of::<Value>();
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => node,
+        Value::String(text) => node.saturating_add(text.len()),
+        Value::Array(items) => items.iter().fold(
+            node.saturating_add(items.len().saturating_mul(std::mem::size_of::<Value>())),
+            |total, item| total.saturating_add(estimated_json_heap(item)),
+        ),
+        Value::Object(fields) => fields.iter().fold(
+            node.saturating_add(fields.len().saturating_mul(
+                std::mem::size_of::<(String, Value)>() + 3 * std::mem::size_of::<usize>(),
+            )),
+            |total, (key, item)| total
+                .saturating_add(key.len())
+                .saturating_add(estimated_json_heap(item)),
+        ),
+    }
+}
+
 fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, String> {
     let value: Value =
         serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
+        let estimated_size = fetched.body.len()
+            .saturating_add(url.len())
+            .saturating_add(estimated_json_heap(&value));
         cache.put(
             url.to_string(),
             value.clone(),
-            fetched.body.len(),
+            estimated_size,
             fetched.ttl,
             fetched.stale_while_revalidate,
             fetched.stale_if_error,
