@@ -1116,7 +1116,7 @@ const COMMUNITY_ADDONS = [
   { id: 'animes-season-addon', name: "Animes' season", version: '1.20.1',
     description: 'Catálogo de temporadas atuais de anime e arquivo por ano. Usa dados públicos do AniList; não fornece busca, metadados independentes nem streams.',
     url: ANIMES_SEASON_MANIFEST_URL,
-    logo: 'https://styles.redditmedia.com/t5_yo4xr/styles/communityIcon_rv2fpnvbmfra1.png',
+    logo: '',
     categories: ['anime', 'catalog'], tags: ['Anime', 'AniList', 'Temporadas', 'Catálogo'] },
   { id: 'community.anime.kitsu', name: 'Anime Kitsu', version: '0.0.10',
     description: 'Catálogos de animes populares, em exibição e mais bem avaliados, com metadados do Kitsu.',
