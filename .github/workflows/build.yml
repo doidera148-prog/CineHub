@@ -766,11 +766,11 @@ jobs:
       - name: Restaurar cache do emulador Google TV
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
-            ~/.android/avd/cinehub-google-tv-x86.avd
-            ~/.android/avd/cinehub-google-tv-x86.ini
-          key: ${{ runner.os }}-google-tv-api34-x86-avd-v1
+          # Cache somente a imagem imutável do sistema. O diretório AVD
+          # contém userdata-qemu.img.qcow2, alterado enquanto o emulador roda;
+          # incluí-lo causa "file changed as we read it" no tar do post-job.
+          path: /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
+          key: ${{ runner.os }}-google-tv-api34-x86-system-image-v2
       - name: Instalar e iniciar CineHub em emulador Google TV
         timeout-minutes: 18
         run: |
