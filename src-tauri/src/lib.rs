@@ -12,6 +12,7 @@ pub mod player;
 pub mod skip;
 pub mod store;
 pub mod torrent;
+pub mod updater_commands;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -192,6 +193,8 @@ pub fn run() {
                 }
             };
 
+            app.manage(updater_commands::PendingUpdate::default());
+
             app.manage(AppState {
                 http: addon::client(),
                 sub_http: addon::client_no_redirect(),
@@ -267,6 +270,8 @@ pub fn run() {
             player::player_set_fullscreen,
             player::player_control,
             skip::skip_segments,
+            updater_commands::check_desktop_update,
+            updater_commands::install_desktop_update,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o CineHub");
