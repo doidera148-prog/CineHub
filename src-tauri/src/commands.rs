@@ -973,41 +973,47 @@ mod tests {
     }
 
     #[test]
-    fn anime_page_includes_series_catalogs_from_anime_addons() {
+    fn animes_season_catalogs_are_classified_as_anime_and_required_year_filter_is_excluded() {
         let addon = Installed {
-            transport_url: "https://anime.example/manifest.json".into(),
+            transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json".into(),
             manifest: addon::Manifest {
-                id: "anime.catalogs".into(),
-                version: "1".into(),
-                name: "Anime Catalogs".into(),
+                id: "animes-season-addon".into(),
+                version: "1.20.1".into(),
+                name: "Animes' season".into(),
                 description: None,
                 logo: None,
-                types: vec!["anime".into(), "series".into()],
-                id_prefixes: None,
-                resources: vec![],
+                types: vec!["movie".into(), "series".into()],
+                id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
+                resources: vec![addon::Resource::Name("catalog".into())],
                 catalogs: vec![],
             },
         };
-        let catalog = CatalogDef {
+        let seasons_series = CatalogDef {
             kind: "series".into(),
-            id: "popular".into(),
-            name: Some("Mais populares".into()),
-            extra: vec![],
+            id: "latest_anime_seasons".into(),
+            name: Some("Anime Seasons".into()),
+            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: false }],
         };
-        assert!(catalog_matches_kind(&addon, &catalog, "anime"));
-        assert!(!catalog_matches_kind(&addon, &catalog, "movie"));
-        assert!(catalog_matches_kind(&addon, &catalog, "series"));
+        let seasons_movie = CatalogDef {
+            kind: "movie".into(),
+            id: "latest_anime_seasons".into(),
+            name: Some("Anime Seasons".into()),
+            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: false }],
+        };
+        let archive = CatalogDef {
+            kind: "series".into(),
+            id: "archive_anime_seasons".into(),
+            name: Some("Anime Years".into()),
+            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: true }],
+        };
 
-        // O addon de referência publica catálogos Stremio nativos do tipo "anime".
-        let native_anime = CatalogDef {
-            kind: "anime".into(),
-            id: "anilist_trending-now".into(),
-            name: Some("AniList - Trending Now".into()),
-            extra: vec![],
-        };
-        assert!(catalog_matches_kind(&addon, &native_anime, "anime"));
-        assert!(!catalog_matches_kind(&addon, &native_anime, "movie"));
-        assert!(!catalog_matches_kind(&addon, &native_anime, "series"));
+        assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
+        assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
+        assert!(!catalog_matches_kind(&addon, &seasons_series, "movie"));
+        assert!(catalog_matches_kind(&addon, &seasons_series, "series"));
+        assert!(!seasons_series.requires_extra(), "estação opcional não deve bloquear a Home");
+        assert!(archive.requires_extra(), "ano obrigatório não deve ser consultado sem filtro");
+        assert!(catalog_matches_kind(&addon, &archive, "anime"));
     }
 
     #[test]
