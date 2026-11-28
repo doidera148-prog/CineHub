@@ -37,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -71,7 +70,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var loadedDetailEpisodeCount: Int = 0
         private set
+    internal var lastFocusedNodeName: String = ComposeShellFocusPolicy.Node.FEATURED.name
+        private set
     private var windowHasFocus by mutableStateOf(false)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_LAST_FOCUSED_NODE, lastFocusedNodeName)
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -89,10 +95,15 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_DETAIL_ACTION = "com.cinehub.exoplayer.DETAIL_ACTION"
         const val EXTRA_DETAIL_PAYLOAD = "com.cinehub.exoplayer.DETAIL_PAYLOAD"
         const val MAX_DETAIL_EPISODES = 120
+        private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastFocusedNodeName = savedInstanceState
+            ?.getString(STATE_LAST_FOCUSED_NODE)
+            ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
+            ?: ComposeShellFocusPolicy.Node.FEATURED.name
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 finish()
@@ -114,12 +125,18 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeShell(
                         catalogs = catalogs,
                         windowHasFocus = windowHasFocus,
+                        lastFocusedNode = lastFocusedNodeName,
+                        onFocusNodeChanged = ::updateLastFocusedNode,
                         onClose = ::finish,
                         onSelect = ::selectItem,
                     )
                 }
             }
         }
+    }
+
+    private fun updateLastFocusedNode(node: ComposeShellFocusPolicy.Node) {
+        lastFocusedNodeName = node.name
     }
 
     private fun selectItem(item: PreviewItem) {
@@ -215,6 +232,8 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
 private fun CineHubComposeShell(
     catalogs: List<PreviewCatalog>,
     windowHasFocus: Boolean,
+    lastFocusedNode: String,
+    onFocusNodeChanged: (ComposeShellFocusPolicy.Node) -> Unit,
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
 ) {
@@ -222,11 +241,7 @@ private fun CineHubComposeShell(
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    var lastFocusedNode by rememberSaveable {
-        mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
-    }
-
-    LaunchedEffect(windowHasFocus) {
+    LaunchedEffect(windowHasFocus, lastFocusedNode) {
         // Só solicitamos foco depois que a janela realmente ganhou foco.
         if (!windowHasFocus) return@LaunchedEffect
 
@@ -281,7 +296,7 @@ private fun CineHubComposeShell(
                             .testTag("compose-close")
                             .focusRequester(closeFocus)
                             .onFocusChanged {
-                                if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.CLOSE.name
+                                if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.CLOSE)
                             }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
@@ -335,7 +350,7 @@ private fun CineHubComposeShell(
                                 .testTag("compose-featured")
                                 .focusRequester(featuredFocus)
                                 .onFocusChanged {
-                                    if (it.isFocused) lastFocusedNode = ComposeShellFocusPolicy.Node.FEATURED.name
+                                    if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.FEATURED)
                                 }
                                 .onPreviewKeyEvent { event ->
                                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
@@ -389,7 +404,7 @@ private fun CineHubComposeShell(
                                 onSelect = onSelect,
                                 onFocused = {
                                     if (firstCatalogTile) {
-                                        lastFocusedNode = ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name
+                                        onFocusNodeChanged(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
                                     }
                                 },
                             )
