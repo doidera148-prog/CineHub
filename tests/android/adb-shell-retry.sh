@@ -22,8 +22,12 @@ adb_shell_checked() {
 
   if [[ "$retry_policy" == "once" ]]; then
     max_attempts=1
+  elif [[ "$retry_policy" == "safe-fork-retry" ]]; then
+    if ! [[ "$max_attempts" =~ ^[1-9][0-9]*$ ]]; then
+      max_attempts=3
+    fi
   elif [[ "$retry_policy" != "retry" ]]; then
-    echo "Política de retry inválida: $retry_policy (use retry ou once)." >&2
+    echo "Política de retry inválida: $retry_policy (use retry, once ou safe-fork-retry)." >&2
     return 64
   elif ! [[ "$max_attempts" =~ ^[1-9][0-9]*$ ]]; then
     max_attempts=3
@@ -53,6 +57,10 @@ adb_shell_checked() {
     fi
 
     if [[ "$attempt" -lt "$max_attempts" ]]; then
+      if [[ "$retry_policy" == "safe-fork-retry" ]] \
+        && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed' <<< "$output"; then
+        break
+      fi
       echo "::warning::ADB shell sem confirmação de execução (tentativa $attempt/$max_attempts); aguardando estabilização antes de repetir." >&2
       sleep "$((attempt * retry_delay))"
     fi
