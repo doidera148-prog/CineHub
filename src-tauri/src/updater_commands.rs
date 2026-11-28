@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 #[cfg(not(target_os = "android"))]
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -96,9 +96,13 @@ pub async fn install_desktop_update(
         // Windows inicia o instalador e encerra o processo automaticamente.
         // Linux/macOS precisam reiniciar para carregar a versão recém-instalada.
         #[cfg(not(target_os = "windows"))]
-        app.restart();
-
-        Ok(())
+        {
+            app.restart()
+        }
+        #[cfg(target_os = "windows")]
+        {
+            Ok(())
+        }
     }
 
     #[cfg(target_os = "android")]
