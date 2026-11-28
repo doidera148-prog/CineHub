@@ -936,7 +936,7 @@ jobs:
             else
               status=$?
             fi
-            if [ "$status" -eq 2 ]; then
+            if [ "$status" -eq 125 ]; then
               diagnose_adb_unavailable "$stage (transporte ADB após execução one-shot)"
             fi
             diagnose_android_shell_failure "$stage" "$status"
