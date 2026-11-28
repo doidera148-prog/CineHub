@@ -70,14 +70,14 @@ export MOCK_ADB_MODE=persistent_transport_failure
 : > "$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
-[[ "$status" -eq 2 ]]
+[[ "$status" -eq 125 ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "3" ]]
 
 # Ações não idempotentes podem optar por execução única, evitando D-pad duplicado.
 : > "$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "input keyevent 21" once)" || status=$?
-[[ "$status" -eq 2 ]]
+[[ "$status" -eq 125 ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "1" ]]
 
 # Erros reais do comando remoto são preservados e não entram em retry.
