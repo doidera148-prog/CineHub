@@ -930,7 +930,7 @@ jobs:
             local output="" status=0
             if output="$(adb_shell_checked "$ADB_SERIAL" "$command" once)"; then
               if [ -n "$output" ]; then
-                printf '%s\\n' "$output"
+                printf '%s\n' "$output"
               fi
               return 0
             else
@@ -959,7 +959,7 @@ jobs:
                 :
               else
                 exit_info_status=$?
-                if [ "$exit_info_status" -eq 2 ]; then
+                if [ "$exit_info_status" -eq 125 ]; then
                   diagnose_adb_unavailable "$stage (consulta de exit-info)"
                 fi
               fi
