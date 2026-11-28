@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -242,22 +243,31 @@ private fun CineHubComposeShell(
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    val currentLastFocusedNode by rememberUpdatedState(lastFocusedNode)
-    LaunchedEffect(windowHasFocus) {
-        // Só solicitamos foco depois que a janela realmente ganhou foco.
+    var closeTargetReady by remember { mutableStateOf(false) }
+    var featuredTargetReady by remember { mutableStateOf(false) }
+    var catalogTargetReady by remember { mutableStateOf(false) }
+
+    // FocusRequester só é válido depois que seu nó entrou na árvore de layout.
+    // Isso é especialmente importante após ActivityScenario.recreate(), quando
+    // a janela pode recuperar foco antes de a nova composição anexar os botões.
+    LaunchedEffect(
+        windowHasFocus,
+        lastFocusedNode,
+        closeTargetReady,
+        featuredTargetReady,
+        catalogTargetReady,
+    ) {
         if (!windowHasFocus) return@LaunchedEffect
 
-        // Botões Compose não são alvos de foco por teclado enquanto o Android está
-        // em touch mode. A tela é uma superfície de navegação por controle remoto;
-        // solicite keyboard mode antes de restaurar o último alvo de foco.
+        val (requester, targetReady) = when (lastFocusedNode) {
+            ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus to closeTargetReady
+            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus to catalogTargetReady
+            else -> featuredFocus to featuredTargetReady
+        }
+        if (!targetReady) return@LaunchedEffect
+
         inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
-
-        val requester = when (currentLastFocusedNode) {
-            ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus
-            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus
-            else -> featuredFocus
-        }
         repeat(3) {
             requester.requestFocus()
             withFrameNanos { }
@@ -297,6 +307,7 @@ private fun CineHubComposeShell(
                         modifier = Modifier
                             .testTag("compose-close")
                             .focusRequester(closeFocus)
+                            .onGloballyPositioned { closeTargetReady = true }
                             .onFocusChanged {
                                 if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.CLOSE)
                             }
@@ -351,6 +362,7 @@ private fun CineHubComposeShell(
                             modifier = Modifier
                                 .testTag("compose-featured")
                                 .focusRequester(featuredFocus)
+                                .onGloballyPositioned { featuredTargetReady = true }
                                 .onFocusChanged {
                                     if (it.isFocused) onFocusNodeChanged(ComposeShellFocusPolicy.Node.FEATURED)
                                 }
@@ -452,6 +464,13 @@ private fun PreviewTile(
             .height(116.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(
+                if (focusRequester != null && onFocusUp != null) {
+                    Modifier.onGloballyPositioned { catalogTargetReady = true }
+                } else {
+                    Modifier
+                },
+            )
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused()
