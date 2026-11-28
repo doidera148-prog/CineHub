@@ -914,6 +914,31 @@ mod tests {
     }
 
     #[test]
+    fn decoded_json_cache_estimate_includes_heap_and_keys() {
+        let value = serde_json::json!({
+            "items": ["one", "two", "three"],
+            "metadata": { "provider": "anime-provider" }
+        });
+        let estimate = estimated_json_heap(&value);
+        let encoded = serde_json::to_vec(&value).unwrap().len();
+        assert!(estimate > encoded);
+    }
+
+    #[test]
+    fn cache_rejects_single_entry_over_memory_budget() {
+        let cache = Cache::default();
+        cache.put(
+            "oversized".into(),
+            Value::Null,
+            CACHE_MAX_BYTES + 1,
+            CACHE_TTL,
+            Duration::ZERO,
+            Duration::ZERO,
+        );
+        assert_eq!(cache.len(), 0);
+    }
+
+    #[test]
     fn cache_evicts_least_recently_used_first() {
         let cache = Cache::default();
         for i in 0..CACHE_MAX_ENTRIES {
