@@ -19,7 +19,7 @@ const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","Range
 const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
 const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
 const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","updater_check_release","updater_download_install","updater_permission","updater_release_fetch","updater_apk_download","updater_digest_verify","updater_signature_verify","updater_package_install","updater_unknown","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
-const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","android.exoplayer.analytics.audio_codec_error","android.exoplayer.analytics.video_codec_error","android.exoplayer.analytics.dropped_frames","web.app.native_call","web.app.torrent.open","web.app.torrent.select_file","web.app.torrent.close","web.app.torrent.stats","web.app.updater.check_update","web.app.updater.download_install","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
+const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","android.exoplayer.analytics.audio_codec_error","android.exoplayer.analytics.video_codec_error","android.exoplayer.analytics.dropped_frames","web.app.native_call","web.app.torrent.open","web.app.torrent.select_file","web.app.torrent.close","web.app.torrent.stats","web.app.updater.check_update","web.app.updater.download_install","web.app.updater.request_install_permission","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
 const CODE_REF_LOCATIONS = {
   "android.exoplayer.play.validate_args": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
   "android.exoplayer.play.validate_media": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
@@ -41,6 +41,7 @@ const CODE_REF_LOCATIONS = {
   "web.app.torrent.stats": "web/app.js#call (torrent_stats)",
   "web.app.updater.check_update": "web/app.js#call (checkUpdate)",
   "web.app.updater.download_install": "web/app.js#call (downloadAndInstall)",
+  "web.app.updater.request_install_permission": "web/app.js#call (requestInstallPermission)",
   "web.app.unhandled_rejection": "web/app.js#unhandledrejection",
   "web.app.window_error": "web/app.js#window.error",
   "web.app.resource_load": "web/app.js#resource.load",
@@ -55,11 +56,20 @@ function json(data, status = 200, origin = "", extraHeaders = {}) {
 
 export function cleanText(value, max = MAX_MESSAGE_CHARS) {
   return String(value ?? "")
+    // Header boundaries are ambiguous in free text; discard the rest of that line to prevent
+    // values such as "Authorization: Bearer <token>" from leaking the second whitespace token.
+    .replace(
+      /(^|[\s{"',])["']?(proxy-authorization|set-cookie|authorization|cookie|x-api-key|x-auth-token)["']?[ \t]*:[^\r\n]*/gim,
+      "$1$2=[redacted]",
+    )
     .replace(/https?:\/\/\S+/gi, "[url]")
     .replace(/magnet:\S+/gi, "[magnet]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[ip]")
-    .replace(/\b[\da-f]{32,40}\b/gi, "[hash]")
-    .replace(/(token|secret|password|apikey|api_key|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\b[\da-f]{32,64}\b/gi, "[hash]")
+    .replace(
+      /(^|[^a-z0-9])(token|secret|password|apikey|api_key|authorization|cookie|session|credential|csrf|jwt|x-api-key|x-auth-token)\s*[:=]\s*[^\s,;]+/gim,
+      "$1$2=[redacted]",
+    )
     .replace(/[\r\n\t]+/g, " ")
     .slice(0, max);
 }

@@ -44,3 +44,28 @@ class DecoderTypePolicyTest {
         )
     }
 }
+
+
+class PlayerBufferPolicyTest {
+    @Test
+    fun lowRamDevicesUseSmallerBoundedBuffers() {
+        val policy = PlayerBufferPolicy.forDevice(isLowRamDevice = true)
+
+        assertEquals(10_000, policy.minBufferMs)
+        assertEquals(20_000, policy.maxBufferMs)
+        assertEquals(1_000, policy.bufferForPlaybackMs)
+        assertEquals(2_500, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(32 * 1024 * 1024, policy.targetBufferBytes)
+    }
+
+    @Test
+    fun regularDevicesKeepMoreBufferHeadroomWithoutMedia3DefaultUnboundedTarget() {
+        val policy = PlayerBufferPolicy.forDevice(isLowRamDevice = false)
+
+        assertEquals(15_000, policy.minBufferMs)
+        assertEquals(30_000, policy.maxBufferMs)
+        assertEquals(1_000, policy.bufferForPlaybackMs)
+        assertEquals(2_500, policy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(64 * 1024 * 1024, policy.targetBufferBytes)
+    }
+}

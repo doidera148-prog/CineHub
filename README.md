@@ -82,7 +82,7 @@ src-tauri/
                              player Android/Google TV baseado em Media3
   google-tv/
     patch_manifest.py        ajustes do manifesto Android para Google TV
-    banner.png               banner do launcher de TV
+    Cinehub.png              banner do launcher de TV
   capabilities/              permissões Tauri
 
 tests/

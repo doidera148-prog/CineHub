@@ -15,14 +15,42 @@ use crate::{
 /// Tamanho máximo de uma legenda baixada (2 MiB).
 const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 
-/// Tempo máximo para um addon responder. Um addon lento não segura a tela indefinidamente.
+/// Tempo máximo geral para operações de addon que não têm política específica.
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
+/// Primeira página de catálogo pode demorar mais em serviços compartilhados (ex.: Anime Catalogs).
+/// Mantém o limite abaixo do timeout HTTP do cliente, sem cancelar respostas válidas aos 8 segundos.
+const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(25);
+/// Busca não deve esperar o timeout completo de addons lentos; os resultados dos demais são preservados.
+const SEARCH_ADDON_TIMEOUT: Duration = Duration::from_secs(6);
+/// Limite total da busca para que muitos catálogos lentos não prendam a interface por dezenas de segundos.
+const SEARCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Aplica o tempo máximo a uma chamada a addon.
 async fn bounded<T>(fut: impl Future<Output = Result<T, String>>) -> Result<T, String> {
-    tokio::time::timeout(ADDON_TIMEOUT, fut)
+    bounded_with_timeout(fut, ADDON_TIMEOUT).await
+}
+
+async fn bounded_with_timeout<T>(
+    fut: impl Future<Output = Result<T, String>>,
+    timeout: Duration,
+) -> Result<T, String> {
+    tokio::time::timeout(timeout, fut)
         .await
         .unwrap_or_else(|_| Err("o addon demorou demais para responder".into()))
+}
+
+async fn cancellable_with_timeout<T>(
+    fut: impl Future<Output = Result<T, String>>,
+    cancel: &mut tokio::sync::watch::Receiver<bool>,
+    timeout: Duration,
+) -> Result<T, String> {
+    tokio::select! {
+        result = bounded_with_timeout(fut, timeout) => result,
+        changed = cancel.changed() => {
+            let _ = changed;
+            Err("requisição de catálogo cancelada".into())
+        }
+    }
 }
 
 #[tauri::command]
@@ -149,7 +177,29 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
             }
         }
     }
-    let rows = run_catalogs(&state, jobs, String::new()).await;
+    let rows = run_catalogs(&state, jobs, String::new(), HOME_CATALOG_TIMEOUT, None).await;
+    Ok(json!({ "rows": rows }))
+}
+
+/// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
+/// individualmente e pode exibi-lo assim que o addon responder.
+#[tauri::command]
+pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+    let addons: Vec<Installed> = state.addons.read().await.clone();
+    let mut rows: Vec<Value> = Vec::new();
+    for addon in &addons {
+        for catalog in &addon.manifest.catalogs {
+            if catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra() {
+                rows.push(json!({
+                    "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
+                    "addon": addon.manifest.name.clone(),
+                    "transportUrl": addon.transport_url.clone(),
+                    "type": catalog.kind.clone(),
+                    "catalogId": catalog.id.clone(),
+                }));
+            }
+        }
+    }
     Ok(json!({ "rows": rows }))
 }
 
@@ -201,7 +251,14 @@ pub async fn search(
         }
     }
     let extra = format!("search={}", addon::enc(&needle));
-    let rows = run_catalogs(&state, jobs, extra).await;
+    let rows = run_catalogs(
+        &state,
+        jobs,
+        extra,
+        SEARCH_ADDON_TIMEOUT,
+        Some(SEARCH_TOTAL_TIMEOUT),
+    )
+    .await;
     Ok(json!({ "rows": rows }))
 }
 /// Máximo de catálogos consultados ao mesmo tempo.
@@ -211,17 +268,23 @@ async fn run_catalogs(
     state: &AppState,
     jobs: Vec<(Installed, CatalogDef)>,
     extra: String,
+    timeout: Duration,
+    total_timeout: Option<Duration>,
 ) -> Vec<Value> {
-    stream::iter(jobs.into_iter().map(|(a, c)| {
+    let requests = jobs.into_iter().map(|(a, c)| {
         let http = state.http.clone();
         let cache = state.cache.clone();
         let extra = extra.clone();
         async move {
-            let (metas, error) =
-                match bounded(addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra)).await {
-                    Ok(m) => (m, None),
-                    Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
-                };
+            let (metas, error) = match bounded_with_timeout(
+                addon::catalog(&http, &cache, &a, &c.kind, &c.id, &extra),
+                timeout,
+            )
+            .await
+            {
+                Ok(m) => (m, None),
+                Err(e) => (Vec::new(), Some(format!("{}: {e}", a.manifest.name))),
+            };
             json!({
                 "title": c.name.clone().unwrap_or_else(|| c.id.clone()),
                 "addon": a.manifest.name,
@@ -232,10 +295,40 @@ async fn run_catalogs(
                 "error": error,
             })
         }
-    }))
-    .buffered(MAX_PARALLEL)
-    .collect()
-    .await
+    });
+    match total_timeout {
+        Some(deadline) => collect_unordered_with_timeout(requests, MAX_PARALLEL, deadline).await,
+        None => collect_unordered(requests, MAX_PARALLEL).await,
+    }
+}
+
+/// Consome respostas conforme terminam, sem bloquear resultados rápidos atrás de um addon lento.
+async fn collect_unordered<I, Fut, T>(jobs: I, limit: usize) -> Vec<T>
+where
+    I: IntoIterator<Item = Fut>,
+    Fut: Future<Output = T>,
+{
+    stream::iter(jobs).buffer_unordered(limit).collect().await
+}
+
+/// Retorna resultados já concluídos quando o prazo total expira, cancelando apenas
+/// as requisições restantes. Mantém o limite de concorrência para TVs com pouca RAM.
+async fn collect_unordered_with_timeout<I, Fut, T>(
+    jobs: I,
+    limit: usize,
+    timeout: Duration,
+) -> Vec<T>
+where
+    I: IntoIterator<Item = Fut>,
+    Fut: Future<Output = T>,
+{
+    let mut pending = stream::iter(jobs).buffer_unordered(limit);
+    let deadline = tokio::time::Instant::now() + timeout;
+    let mut results = Vec::new();
+    while let Ok(Some(result)) = tokio::time::timeout_at(deadline, pending.next()).await {
+        results.push(result);
+    }
+    results
 }
 
 /// Próxima página de um catálogo (paginação com `skip`), usada no botão "Carregar mais".
@@ -246,7 +339,15 @@ pub async fn catalog_page(
     kind: String,
     catalog_id: String,
     skip: u32,
+    request_id: Option<String>,
 ) -> Result<Value, String> {
+    let request_id = request_id.filter(|id| {
+        !id.is_empty()
+            && id.len() <= 64
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    });
     let addons = state.addons.read().await;
     let a = addons
         .iter()
@@ -254,21 +355,56 @@ pub async fn catalog_page(
         .ok_or("addon não está instalado")?
         .clone();
     drop(addons);
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+    if let Some(id) = request_id.as_ref() {
+        state
+            .catalog_requests
+            .lock()
+            .await
+            .insert(id.clone(), cancel_tx);
+    }
     let extra = if skip > 0 {
         format!("skip={skip}")
     } else {
         String::new()
     };
-    let metas = bounded(addon::catalog(
-        &state.http,
-        &state.cache,
-        &a,
-        &kind,
-        &catalog_id,
-        &extra,
-    ))
-    .await?;
+    let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
+    let timeout = if skip == 0 {
+        HOME_CATALOG_TIMEOUT
+    } else {
+        ADDON_TIMEOUT
+    };
+    let result = if request_id.is_some() {
+        cancellable_with_timeout(request, &mut cancel_rx, timeout).await
+    } else {
+        bounded_with_timeout(request, timeout).await
+    };
+    if let Some(id) = request_id {
+        state.catalog_requests.lock().await.remove(&id);
+    }
+    let metas = result?;
     Ok(json!({ "metas": metas }))
+}
+
+/// Cancela uma chamada catalog_page em andamento. O futuro HTTP é descartado
+/// imediatamente; a atualização SWR do cache, se já iniciada, continua independente.
+#[tauri::command]
+pub async fn cancel_catalog_request(
+    state: State<'_, AppState>,
+    request_id: String,
+) -> Result<Value, String> {
+    if request_id.is_empty()
+        || request_id.len() > 64
+        || !request_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    {
+        return Err("identificador de requisição inválido".into());
+    }
+    if let Some(sender) = state.catalog_requests.lock().await.remove(&request_id) {
+        let _ = sender.send(true);
+    }
+    Ok(json!({ "cancelled": true }))
 }
 
 /// Metadados: consulta em paralelo os addons com o recurso "meta" e mescla as respostas.
@@ -701,6 +837,37 @@ fn normalize_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn catalog_request_cancellation_drops_pending_operation() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let dropped_guard = dropped.clone();
+        let request = async move {
+            struct DropFlag(Arc<AtomicBool>);
+            impl Drop for DropFlag {
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::SeqCst);
+                }
+            }
+            let _guard = DropFlag(dropped_guard);
+            std::future::pending::<Result<(), String>>().await
+        };
+        let (sender, mut receiver) = tokio::sync::watch::channel(false);
+        let task = tokio::spawn(async move {
+            cancellable_with_timeout(request, &mut receiver, Duration::from_secs(30)).await
+        });
+        tokio::task::yield_now().await;
+        sender.send(true).unwrap();
+        let result = task.await.unwrap();
+        assert_eq!(result.unwrap_err(), "requisição de catálogo cancelada");
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "o futuro HTTP precisa ser descartado"
+        );
+    }
+
     use super::*;
 
     fn addon_fixture(url: &str, id: &str, name: &str) -> Installed {
@@ -718,6 +885,53 @@ mod tests {
                 catalogs: vec![],
             },
         }
+    }
+
+    #[tokio::test]
+    async fn search_deadline_returns_completed_results_without_waiting_for_slow_addons() {
+        let jobs = [5_u64, 200, 10].into_iter().map(|delay| async move {
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            delay
+        });
+        let results = collect_unordered_with_timeout(jobs, 2, Duration::from_millis(100)).await;
+        assert_eq!(results.len(), 2);
+        assert!(results.contains(&5));
+        assert!(results.contains(&10));
+        assert!(!results.contains(&200));
+    }
+
+    #[tokio::test]
+    async fn catalog_results_are_emitted_in_completion_order() {
+        let jobs = [40_u64, 1].into_iter().map(|delay| async move {
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            if delay == 40 {
+                1
+            } else {
+                2
+            }
+        });
+        let results = collect_unordered(jobs, MAX_PARALLEL).await;
+        assert_eq!(results, vec![2, 1]);
+    }
+
+    #[test]
+    fn home_catalog_timeout_allows_slow_shared_catalog_services() {
+        assert_eq!(HOME_CATALOG_TIMEOUT, Duration::from_secs(25));
+        assert!(HOME_CATALOG_TIMEOUT > Duration::from_secs(20));
+        assert!(HOME_CATALOG_TIMEOUT < Duration::from_secs(30));
+    }
+
+    #[tokio::test]
+    async fn bounded_with_timeout_stops_slow_addon_without_waiting_for_default_timeout() {
+        let result = bounded_with_timeout(
+            async {
+                tokio::time::sleep(Duration::from_millis(30)).await;
+                Ok::<_, String>(())
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert_eq!(result, Err("o addon demorou demais para responder".into()));
     }
 
     #[test]

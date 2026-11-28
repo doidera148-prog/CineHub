@@ -32,6 +32,27 @@
     }
   }
 
+  // Intercala filas por provedor em O(n), sem shift() nem cópia dos jobs.
+  function interleaveByProvider(items, providerOf) {
+    const queues = new Map();
+    for (const item of Array.isArray(items) ? items : []) {
+      const key = String(providerOf(item) || 'other');
+      if (!queues.has(key)) queues.set(key, []);
+      queues.get(key).push(item);
+    }
+    const queuesWithCursor = [...queues.values()].map((queue) => ({ queue, cursor: 0 }));
+    const result = [];
+    let remaining = queuesWithCursor.reduce((sum, entry) => sum + entry.queue.length, 0);
+    while (remaining > 0) {
+      for (const entry of queuesWithCursor) {
+        if (entry.cursor >= entry.queue.length) continue;
+        result.push(entry.queue[entry.cursor++]);
+        remaining -= 1;
+      }
+    }
+    return result;
+  }
+
   // Chaves estáveis para deduplicar animes entre addons, mesmo quando usam IDs diferentes.
   // O título normalizado + ano funciona como fallback entre catálogos de provedores distintos.
   function animeMetaKeys(meta) {
@@ -385,6 +406,7 @@
 
   root.CineHubLib = {
     str,
+    interleaveByProvider,
     animeMetaKeys,
     dedupeAnimeMetas,
     isLocalTorrentStream,

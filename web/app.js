@@ -24,9 +24,14 @@ function flushSearch(input, callback) {
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Chamadas ao backend Tauri (funciona em desktop, Android e Google TV).
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
-async function call(cmd, args) {
+// O modo web ainda não tem equivalência para os comandos nativos Rust/Tauri.
+// Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
+const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
+const invoke = (cmd, args) => {
+  if (!IS_TAURI) return Promise.reject(new Error('Este recurso ainda não está disponível na versão web do CineHub.'));
+  return window.__TAURI__.core.invoke(cmd, args);
+};
+async function call(cmd, args, diagnosticContext = {}) {
   const started = globalThis.performance?.now?.() ?? Date.now();
   try {
     return await invoke(cmd, args);
@@ -48,11 +53,13 @@ async function call(cmd, args) {
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
       source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
       ...failureDiagnostic,
+      ...diagnosticContext,
     });
     throw new Error(describeError(e));
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
-    if (elapsed >= 8000) {
+    const slowThreshold = cmd === 'catalog_page' ? 2500 : 8000;
+    if (elapsed >= slowThreshold) {
       const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
       const commandDiagnostic = window.CineHubTelemetry?.nativeCommandDiagnostic(cmd) || {};
       logEvent('WARN', 'operação do backend lenta', {
@@ -60,6 +67,7 @@ async function call(cmd, args) {
         component: window.CineHubTelemetry?.nativeCommandComponent(cmd) || 'native_backend',
         phase: 'native_bridge_call', codeRef: 'web.app.native_call',
         ...commandDiagnostic,
+        ...diagnosticContext,
       });
     }
   }
@@ -431,11 +439,137 @@ async function playOpenedTorrent(input, fallbackName) {
 
 // ---------- Páginas ----------
 
+// IDs ativos permitem ao backend descartar requisições HTTP quando a rota muda.
+const activeCatalogRequests = new Set();
+let catalogRequestSequence = 0;
+function newCatalogRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  catalogRequestSequence = (catalogRequestSequence + 1) % 0x7fffffff;
+  return `catalog-${Date.now().toString(36)}-${catalogRequestSequence.toString(36)}`;
+}
+function cancelActiveCatalogRequests() {
+  for (const requestId of activeCatalogRequests) {
+    invoke('cancel_catalog_request', { requestId }).catch(() => {});
+  }
+  activeCatalogRequests.clear();
+}
+
+// Busca os descritores localmente e limita a quatro downloads de catálogo simultâneos.
+const MAX_INITIAL_CATALOG_REQUESTS = 4;
+
+async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
+  const descriptors = await Promise.all(kinds.map(async (kind) => {
+    const result = await call('home_catalogs', { kind });
+    return (Array.isArray(result?.rows) ? result.rows : []).map((row, index) => ({
+      ...row,
+      contentKind: kind === 'anime' ? 'anime' : '',
+      _kind: kind,
+      _index: index,
+    }));
+  }));
+  if (!alive()) return;
+  const jobs = descriptors.flat();
+
+  // Intercala provedores em vez de deixar os primeiros catálogos de um mesmo
+  // provedor ocuparem todas as vagas iniciais (ex.: quatro listas do MAL).
+  const interleavedJobs = window.CineHubLib.interleaveByProvider(jobs, (job) => {
+    const catalogId = String(job.catalogId || '').toLocaleLowerCase();
+    return job._kind === 'anime'
+      ? (catalogId.split(/[_-]/, 1)[0] || String(job.addon || 'anime').toLocaleLowerCase())
+      : String(job.addon || job.transportUrl || 'catalog').toLocaleLowerCase();
+  });
+  jobs.length = 0;
+  for (const job of interleavedJobs) jobs.push(job);
+  onStart(jobs);
+  let cursor = 0;
+  const worker = async () => {
+    while (alive()) {
+      const index = cursor++;
+      if (index >= jobs.length) return;
+      const descriptor = jobs[index];
+      const catalogCodeRef = ({
+        anime: 'web.app.catalog.anime',
+        movie: 'web.app.catalog.movie',
+        series: 'web.app.catalog.series',
+      })[descriptor._kind] || 'unknown';
+      const catalogId = String(descriptor.catalogId || '').toLocaleLowerCase();
+      const providerPrefix = catalogId.split(/[_-]/, 1)[0];
+      const catalogProvider = ['myanimelist', 'anilist', 'kitsu', 'anisearch', 'livechart', 'cinemeta'].includes(providerPrefix)
+        ? providerPrefix
+        : 'other';
+      try {
+        const requestId = newCatalogRequestId();
+        activeCatalogRequests.add(requestId);
+        let result;
+        try {
+          result = await call('catalog_page', {
+            transportUrl: descriptor.transportUrl,
+            kind: descriptor.type,
+            catalogId: descriptor.catalogId,
+            skip: 0,
+            requestId,
+          }, {
+            operation: 'catalog',
+            component: 'web_catalog',
+            phase: 'native_bridge_call',
+            codeRef: catalogCodeRef,
+            provider: catalogProvider,
+          });
+        } finally {
+          activeCatalogRequests.delete(requestId);
+        }
+        if (!alive()) return;
+        const metas = Array.isArray(result?.metas) ? result.metas : [];
+        onRow({
+          ...descriptor,
+          metas: descriptor._kind === 'anime'
+            ? metas.map((meta) => ({ ...meta, catalogKind: 'anime' }))
+            : metas,
+        });
+      } catch (error) {
+        if (!alive()) return;
+        onRow({
+          ...descriptor,
+          metas: [],
+          error: String(error?.message || error),
+        });
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_INITIAL_CATALOG_REQUESTS, jobs.length) }, worker),
+  );
+}
+
 async function homePage(alive) {
   const nativePreviewButton = /Android/i.test(navigator.userAgent)
     ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
     : '';
   setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+
+  let rows = [];
+  let pending = 0;
+  const rowsByKind = { movie: [], series: [], anime: [] };
+  const composeButton = $('#open-compose-home');
+
+  const renderAvailableRows = () => {
+    if (!alive()) return;
+    const animeRows = rowsByKind.anime.filter(Boolean).map((row) => ({
+      ...row,
+      contentKind: 'anime',
+      metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+    }));
+    const cont = continueWatchingRow();
+    rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
+    if (pending === 0 || rows.length > 0) {
+      renderRows(rows, pending === 0
+        ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
+        : 'Carregando os outros catálogos…');
+      renderBillboard(rows);
+    }
+    if (composeButton) composeButton.disabled = pending !== 0;
+  };
+
   $('#open-compose-home')?.addEventListener('click', async () => {
     const payload = JSON.stringify({
       rows: rows.slice(0, 18).map((row) => ({
@@ -463,25 +597,29 @@ async function homePage(alive) {
       toast(`Não consegui abrir a prévia Compose: ${err.message}`);
     }
   });
-  // Um tipo que falha não derruba o outro: usa o que respondeu.
-  const [m, s, a] = await Promise.allSettled([call('home', { kind: 'movie' }), call('home', { kind: 'series' }), call('home', { kind: 'anime' })]);
-  if (!alive()) return;
-  const rowsOf = (r) => (r.status === 'fulfilled' ? r.value.rows : []);
-  // A origem "anime" pode retornar metas tecnicamente tipadas como series/movie.
-  // Preserve a categoria de catálogo nas fileiras, cartões, paginação e destaque.
-  const animeRows = rowsOf(a).map((row) => ({
-    ...row,
-    contentKind: 'anime',
-    metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
-  }));
-  const cont = continueWatchingRow();
-  const rows = [...(cont ? [cont] : []), ...rowsOf(m), ...rowsOf(s), ...animeRows];
-  const composeButton = $('#open-compose-home');
-  if (composeButton) composeButton.disabled = false;
-  renderRows(rows, 'Nenhum catálogo disponível. Instale addons na aba Addons.');
-  renderBillboard(rows);
-}
 
+  try {
+    const jobsByKind = { movie: [], series: [], anime: [] };
+    await loadCatalogRows(['movie', 'series', 'anime'], alive, (row) => {
+      const target = jobsByKind[row._kind];
+      if (target && row._index < target.length) target[row._index] = row;
+      rowsByKind[row._kind] = target || [];
+      pending = Math.max(0, pending - 1);
+      renderAvailableRows();
+    }, (jobs) => {
+      for (const kind of ['movie', 'series', 'anime']) {
+        jobsByKind[kind] = jobs.filter((row) => row._kind === kind);
+      }
+      pending = jobs.length;
+      renderAvailableRows();
+    });
+  } catch (error) {
+    if (!alive()) return;
+    logEvent('WARN', `não foi possível listar catálogos: ${String(error?.message || error)}`);
+    pending = 0;
+    renderAvailableRows();
+  }
+}
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.
 const BILLBOARD_INTERVAL_MS = 9000;
@@ -497,7 +635,9 @@ function renderBillboard(rows) {
     .filter((x) => (isWebUrl(x.background) || isWebUrl(x.poster)) && !seen.has(`${x.type}:${x.id}`) && seen.add(`${x.type}:${x.id}`))
     .slice(0, 6);
   if (!items.length) {
-    box.remove();
+    // Não remova o contêiner: a Home pode receber catálogos progressivamente.
+    box.className = '';
+    box.innerHTML = '';
     return;
   }
   const slideHtml = (m, i) => {
@@ -670,19 +810,31 @@ async function catalogPage(kind, title, alive) {
     }
   }
 
+  let remoteRows = [];
+  const emptyMessage = isAnime
+    ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
+    : 'Nenhum catálogo disponível para este tipo.';
+  $('#rows').setAttribute('aria-busy', 'true');
   try {
-    const result = await call('home', { kind });
+    await loadCatalogRows([kind], alive, (row) => {
+      remoteRows.push(row);
+      if (!alive()) return;
+      renderRows(remoteRows, emptyMessage, {
+        contentKind: isAnime ? 'anime' : '',
+        dedupeState: isAnime ? new Set(animeSeen) : null,
+      });
+    });
     if (!alive()) return;
-    const rows = Array.isArray(result?.rows) ? result.rows : [];
-    const emptyMessage = isAnime
-      ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
-      : 'Nenhum catálogo disponível para este tipo.';
-    renderRows(rows, emptyMessage, { contentKind: isAnime ? 'anime' : '', dedupeState: animeSeen });
+    if (!remoteRows.length) renderRows([], emptyMessage, { contentKind: isAnime ? 'anime' : '' });
   } catch (error) {
     if (!alive()) return;
     const message = String(error?.message || error);
     logEvent('WARN', `catálogo de ${isAnime ? 'animes' : kind} indisponível: ${message}`);
-    renderRows([], `Não foi possível carregar os catálogos. ${message}`);
+    renderRows(remoteRows, remoteRows.length ? '' : `Não foi possível carregar os catálogos. ${message}`, {
+      contentKind: isAnime ? 'anime' : '',
+    });
+  } finally {
+    if (alive()) $('#rows')?.removeAttribute('aria-busy');
   }
 }
 
@@ -1545,16 +1697,28 @@ function renderSeries(meta) {
       <div class="episodes">${eps
         .map((e) => {
           const no = episodeNo(e);
-          const prefix = no == null ? '' : `${no}. `;
           const title = e.title || e.name || `Episódio ${no ?? ''}`.trim();
-          // Episódio já assistido ganha um ✓ (texto, não só cor, para ser lido também por leitor de tela).
-          const seen = progressFor(e.id)?.watched === true;
-          const mark = seen ? '✓ ' : '';
+          const progress = progressFor(e.id);
+          const seen = progress?.watched === true;
+          const pct = Math.max(0, Math.min(100, Number(progressPercent(progress)) || 0));
+          const duration = e.runtime || e.duration || '';
+          const description = e.overview || e.description || '';
+          const thumbnail = isWebUrl(e.thumbnail) ? `<img class="ep-thumb-img" src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async">` : '';
           const toggle = seen ? 'Desmarcar' : 'Marcar';
-          return `<div class="ep-row">
-            <button class="ep${seen ? ' seen' : ''}" type="button" data-id="${esc(e.id)}">${mark}${esc(prefix + title)}</button>
+          return `<article class="ep-row${seen ? ' seen' : ''}">
+            <button class="ep" type="button" data-id="${esc(e.id)}" aria-label="Reproduzir episódio ${no ?? ''}: ${esc(title)}">
+              <span class="ep-thumb">${thumbnail || '<span class="ep-thumb-fallback" aria-hidden="true">EP</span>'}
+                ${pct > 0 ? `<span class="ep-progress" aria-label="${pct.toFixed(0)}% assistido"><span style="width:${pct.toFixed(1)}%"></span></span>` : ''}
+                ${seen ? '<span class="ep-seen-badge" aria-label="Assistido">✓</span>' : ''}
+              </span>
+              <span class="ep-copy">
+                <span class="ep-heading"><span class="ep-number">${no == null ? 'EP' : `E${no}`}</span><span class="ep-title">${esc(title)}</span></span>
+                ${duration ? `<span class="ep-duration">${esc(duration)}</span>` : ''}
+                ${description ? `<span class="ep-description">${esc(description)}</span>` : ''}
+              </span>
+            </button>
             <button class="chip watch" type="button" data-watch="${esc(e.id)}" aria-pressed="${seen}" aria-label="${toggle} como assistido: ${esc(title)}" title="${toggle} como assistido">${seen ? '✓' : '○'}</button>
-          </div>`;
+          </article>`;
         })
         .join('')}</div>
       <div id="streams"></div>`;
@@ -1668,7 +1832,13 @@ async function loadStreams(kind, id, label, meta) {
   const primary = document.createElement('button');
   primary.className = 'primary-play';
   primary.textContent = '▶ Assistir';
-  primary.onclick = () => list.querySelector('.stream:not(.disabled)')?.click();
+  primary.setAttribute('aria-label', 'Ir para as opções de reprodução');
+  primary.onclick = () => {
+    const firstPlayable = list.querySelector('.stream:not(.disabled)');
+    if (!firstPlayable) return;
+    firstPlayable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    firstPlayable.focus({ preventScroll: true });
+  };
   box.prepend(primary);
 
   const groups = {
@@ -3420,6 +3590,15 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
+  if (!IS_TAURI) {
+    document.body.classList.add('pwa-preview');
+    document.title = 'CineHub · versão web';
+    document.querySelectorAll('[data-nav]').forEach((link) => link.removeAttribute('aria-current'));
+    window.CineHubPwa?.render();
+    return;
+  }
+  // Interrompe as chamadas da tela anterior antes de iniciar a próxima rota.
+  cancelActiveCatalogRequests();
   const seq = ++routeSeq;
   const alive = () => seq === routeSeq;
   if (sectionOf() !== 'settings' && torrentStatsTimer !== null) {

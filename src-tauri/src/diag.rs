@@ -18,23 +18,82 @@ const OLD_LOG_FILE: &str = "cinehub.log.1";
 /// Tamanho máximo de uma mensagem gravada.
 const MAX_MESSAGE_CHARS: usize = 500;
 /// Partes do nome de um parâmetro que indicam segredo (ex.: `?apikey=…`).
-const SECRET_KEYS: &[&str] = &["key", "token", "secret", "pass", "auth", "sig"];
+const SECRET_KEYS: &[&str] = &[
+    "key",
+    "token",
+    "secret",
+    "pass",
+    "auth",
+    "sig",
+    "session",
+    "credential",
+    "csrf",
+    "jwt",
+];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
+/// Headers whose values must never be retained in diagnostic logs.
+const SENSITIVE_HEADERS: &[&str] = &[
+    "proxy-authorization",
+    "set-cookie",
+    "authorization",
+    "cookie",
+    "x-api-key",
+    "x-auth-token",
+];
+
 /// Remove o que identifica o usuário ou dá acesso a algo: URLs, magnets, IPs, hashes e segredos.
 pub fn redact(input: &str) -> String {
-    let joined = input
-        .split_whitespace()
+    let joined = input.lines().map(redact_line).collect::<Vec<_>>().join(" ");
+    joined.chars().take(MAX_MESSAGE_CHARS).collect()
+}
+
+/// Redact an entire sensitive header value. The end of an arbitrary header value is ambiguous in
+/// free-form log text, so discard the rest of that line instead of risking a partial secret leak.
+fn redact_line(line: &str) -> String {
+    let lower = line.to_ascii_lowercase();
+    for header in SENSITIVE_HEADERS {
+        for (position, _) in lower.match_indices(header) {
+            let preceded_by_header_char = line[..position]
+                .chars()
+                .next_back()
+                .is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '-');
+            if preceded_by_header_char {
+                continue;
+            }
+
+            let mut cursor = position + header.len();
+            let bytes = lower.as_bytes();
+            while cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'' | b' ' | b'\t') {
+                cursor += 1;
+            }
+            if cursor < bytes.len() && bytes[cursor] == b':' {
+                // JSON header maps may quote the key; discard that quote with trailing whitespace.
+                let prefix = line[..position]
+                    .trim_end_matches(['"', '\'', ' ', '\t'])
+                    .split_whitespace()
+                    .map(redact_token)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                return if prefix.is_empty() {
+                    format!("{header}:<redigido>")
+                } else {
+                    format!("{prefix} {header}:<redigido>")
+                };
+            }
+        }
+    }
+
+    line.split_whitespace()
         .map(redact_token)
         .collect::<Vec<_>>()
-        .join(" ");
-    joined.chars().take(MAX_MESSAGE_CHARS).collect()
+        .join(" ")
 }
 
 fn redact_token(tok: &str) -> String {
     let lower = tok.to_ascii_lowercase();
-    if lower.starts_with("magnet:") {
+    if lower.contains("magnet:") {
         return "<magnet>".into();
     }
     if tok.contains("://") || lower.starts_with("www.") {
@@ -56,9 +115,9 @@ fn redact_token(tok: &str) -> String {
     tok.to_string()
 }
 
-/// Hash de torrent (SHA-1 em hex, 40 caracteres; aceita também 32 de hashes mais antigos).
+/// Hashes de torrent: SHA-1 (40), SHA-256 v2 (64) e legado de 128 bits (32).
 fn is_hex_hash(s: &str) -> bool {
-    (s.len() == 40 || s.len() == 32) && s.bytes().all(|b| b.is_ascii_hexdigit())
+    matches!(s.len(), 32 | 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn is_ip(s: &str) -> bool {
@@ -165,6 +224,31 @@ mod tests {
             "falha em <url>"
         );
         assert_eq!(redact("abre magnet:?xt=urn:btih:abc"), "abre <magnet>");
+        assert_eq!(redact("abre (magnet:?xt=urn:btih:abc)"), "abre <magnet>");
+        assert_eq!(
+            redact("hash 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef ok"),
+            "hash <hash> ok"
+        );
+        assert_eq!(
+            redact("falha Authorization: Bearer access-token-secret 401"),
+            "falha authorization:<redigido>"
+        );
+        assert_eq!(
+            redact("request Cookie: session=private; refresh=secret rejected"),
+            "request cookie:<redigido>"
+        );
+        assert_eq!(
+            redact("Authorization:\tBearer tab-secret\r\nnext line"),
+            "authorization:<redigido> next line"
+        );
+        assert_eq!(
+            redact(r#"headers {"Set-Cookie" : "sid=json-secret; HttpOnly"} failed"#),
+            "headers { set-cookie:<redigido>"
+        );
+        assert_eq!(
+            redact("notauthorization: keep-this-value"),
+            "notauthorization: keep-this-value"
+        );
         assert_eq!(
             redact("hash 0123456789abcdef0123456789abcdef01234567 ok"),
             "hash <hash> ok"
@@ -182,6 +266,10 @@ mod tests {
             "conexão com <ip> caiu"
         );
         assert_eq!(redact("erro apikey=abc123 x"), "erro apikey=<redigido> x");
+        assert_eq!(
+            redact("cookie session=private session_id=secret"),
+            "cookie session=<redigido> session_id=<redigido>"
+        );
     }
 
     #[test]

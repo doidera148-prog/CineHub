@@ -89,12 +89,33 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
       }]
     }] };
   }
-  if (cmd === 'home') {
+  if (cmd === 'home_catalogs') {
     if (args.kind === 'anime') {
       window.__animeHomeStarted = true;
       await new Promise(resolve => setTimeout(resolve, 300));
+    }
+    const isAnimeHomeFixture = window.__animeHomeRowsEnabled
+      && args.kind === 'anime' && window.location.hash === '#/';
+    return { rows: args.kind === 'anime' ? [{
+      title: 'Catálogo anime de teste', addon: 'Addon de teste',
+      transportUrl: 'https://test.invalid/manifest.json', type: 'series',
+      catalogId: isAnimeHomeFixture ? 'home-anime-test' : 'anime-test'
+    }] : [] };
+  }
+  if (cmd === 'catalog_page') {
+    if (args.kind === 'series' && args.catalogId === 'anime-test') {
+      await new Promise(resolve => setTimeout(resolve, 300));
       window.__animeHomeFinished = true;
     }
+    if (args.kind === 'series' && args.catalogId === 'home-anime-test') {
+      return { metas: [{
+        id: 'home-anime-1', type: 'series', name: 'Anime da inicial',
+        poster: '', background: 'https://img.example/anime-background.jpg'
+      }] };
+    }
+    return { metas: [] };
+  }
+  if (cmd === 'home') {
     return {
       rows: window.__animeHomeRowsEnabled && args.kind === 'anime' && window.location.hash === '#/'
         ? [{
@@ -370,8 +391,9 @@ try {
     'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
   assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
-  await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Nenhum catálogo de anime'));
-  assert.match(await page.locator('#rows').innerText(), /Nenhum catálogo de anime/);
+  await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Sem itens'));
+  assert.match(await page.locator('#rows').innerText(), /Catálogo anime de teste/);
+  assert.match(await page.locator('#rows').innerText(), /Sem itens/);
 
   // A pesquisa global continua disponível na rota Pesquisar, fora das abas de catálogo.
   await page.goto(`${base}/#/search`);
