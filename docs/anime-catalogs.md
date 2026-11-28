@@ -17,6 +17,8 @@ O manifesto publica dois catálogos, cada um para os tipos `movie` e `series`:
 - **Anime Seasons** (`latest_anime_seasons`): temporadas recentes. O parâmetro `genre` é opcional e representa a estação (`FALL`, `WINTER`, `SPRING` ou `SUMMER`).
 - **Anime Years** (`archive_anime_seasons`): arquivo histórico. O parâmetro `genre` é obrigatório e representa o ano.
 
+O manifesto não declara o parâmetro `skip`; por isso, o CineHub não mostra o botão `Carregar mais` para Anime Seasons. A estação é opcional, mas a interface ainda não expõe esse filtro.
+
 A interface atual do CineHub ainda não oferece um seletor genérico de parâmetros extras de catálogo. Por isso, o backend inclui na Home apenas catálogos sem parâmetros obrigatórios: Anime Seasons aparece na aba Animes; Anime Years permanece instalado, mas não é consultado até existir uma UI de filtro por ano.
 
 ## Limites e integração com o CineHub
