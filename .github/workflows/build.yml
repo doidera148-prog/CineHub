@@ -873,7 +873,6 @@ jobs:
           echo "Emulador pronto e APK instalado em ${elapsed}s."
           adb logcat -c
           # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
-          adb_shell_checked "$ADB_SERIAL" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
           # Verifica a sobrevivência do processo após a abertura e cada tecla.
           # Se houver encerramento, coleta motivo de saída, atividade em primeiro plano,
           # processos e logcat completo antes de falhar o job.
@@ -910,6 +909,38 @@ jobs:
             cat test-evidence/adb-failure-diagnostics.txt >&2
             exit 1
           }
+          diagnose_android_shell_failure() {
+            local stage="$1"
+            local status="$2"
+            {
+              echo "failure=android_shell_command_failed:$stage"
+              echo "status=$status"
+              echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "===== Estado do ADB ====="
+              adb devices -l 2>&1 || true
+              echo "===== Logcat disponível ====="
+              adb logcat -d -b all -v threadtime -t 500 2>&1 || true
+            } > test-evidence/android-shell-command-failure.txt
+            cat test-evidence/android-shell-command-failure.txt >&2
+            exit 1
+          }
+          adb_action() {
+            local stage="$1"
+            local command="$2"
+            local output="" status=0
+            if output="$(adb_shell_checked "$ADB_SERIAL" "$command" once)"; then
+              if [ -n "$output" ]; then
+                printf '%s\\n' "$output"
+              fi
+              return 0
+            else
+              status=$?
+            fi
+            if [ "$status" -eq 2 ]; then
+              diagnose_adb_unavailable "$stage (transporte ADB após execução one-shot)"
+            fi
+            diagnose_android_shell_failure "$stage" "$status"
+          }
           check_app_alive() {
             local stage="$1"
             local app_pid="" pid_status=0
@@ -944,7 +975,7 @@ jobs:
                 transient_recovery_attempted=1
                 echo "::warning::Android encerrou o CineHub porque o processo do provedor FontsProvider do Google Play Services morreu. Aguardando estabilização e repetindo a inicialização uma única vez."
                 sleep 15
-                adb_shell_checked "$ADB_SERIAL" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
+                adb_action "GMS recovery launch" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
                 sleep 20
                 if app_pid="$(adb_shell_checked "$ADB_SERIAL" "pidof com.cinehub.app")"; then
                   :
@@ -962,11 +993,13 @@ jobs:
             fi
             echo "CineHub ativo ($stage), PID: $app_pid"
           }
+          # O launcher é uma ação não idempotente: nunca repetir em caso de resposta ADB perdida.
+          adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
           sleep 20
           check_app_alive "após a inicialização"
           for key in 19 20 21 22 23; do
             echo "Enviando tecla D-pad Android keycode=$key"
-            adb_shell_checked "$ADB_SERIAL" "input keyevent $key"
+            adb_action "D-pad keycode=$key" "input keyevent $key"
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
