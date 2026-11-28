@@ -137,13 +137,12 @@ diagnose_shell_command_failure() {
   exit 1
 }
 
-# Ações com efeito colateral usam uma única tentativa: se a resposta ADB
-# se perder depois de o Android executar o comando, não repetimos o efeito.
+# Ações com efeito colateral só repetem quando o adbd confirma que não criou o shell.
 adb_action() {
   local stage="$1"
   local command="$2"
   local output="" status=0
-  if output="$(adb_shell_checked "$SERIAL" "$command" once)"; then
+  if output="$(adb_shell_checked "$SERIAL" "$command" safe-fork-retry)"; then
     if [ -n "$output" ]; then
       printf '%s\n' "$output"
     fi
