@@ -439,6 +439,21 @@ async function playOpenedTorrent(input, fallbackName) {
 
 // ---------- Páginas ----------
 
+// IDs ativos permitem ao backend descartar requisições HTTP quando a rota muda.
+const activeCatalogRequests = new Set();
+let catalogRequestSequence = 0;
+function newCatalogRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  catalogRequestSequence = (catalogRequestSequence + 1) % 0x7fffffff;
+  return `catalog-${Date.now().toString(36)}-${catalogRequestSequence.toString(36)}`;
+}
+function cancelActiveCatalogRequests() {
+  for (const requestId of activeCatalogRequests) {
+    invoke('cancel_catalog_request', { requestId }).catch(() => {});
+  }
+  activeCatalogRequests.clear();
+}
+
 // Busca os descritores localmente e limita a quatro downloads de catálogo simultâneos.
 const MAX_INITIAL_CATALOG_REQUESTS = 4;
 
@@ -492,17 +507,25 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
           movie: 'web.app.catalog.movie',
           series: 'web.app.catalog.series',
         })[descriptor._kind] || 'unknown';
-        const result = await call('catalog_page', {
-          transportUrl: descriptor.transportUrl,
-          kind: descriptor.type,
-          catalogId: descriptor.catalogId,
-          skip: 0,
-        }, {
-          operation: 'catalog',
-          component: 'web_catalog',
-          phase: 'native_bridge_call',
-          codeRef: catalogCodeRef,
-        });
+        const requestId = newCatalogRequestId();
+        activeCatalogRequests.add(requestId);
+        let result;
+        try {
+          result = await call('catalog_page', {
+            transportUrl: descriptor.transportUrl,
+            kind: descriptor.type,
+            catalogId: descriptor.catalogId,
+            skip: 0,
+            requestId,
+          }, {
+            operation: 'catalog',
+            component: 'web_catalog',
+            phase: 'native_bridge_call',
+            codeRef: catalogCodeRef,
+          });
+        } finally {
+          activeCatalogRequests.delete(requestId);
+        }
         if (!alive()) return;
         const metas = Array.isArray(result?.metas) ? result.metas : [];
         onRow({
@@ -3534,6 +3557,8 @@ async function route() {
     window.CineHubPwa?.render();
     return;
   }
+  // Interrompe as chamadas da tela anterior antes de iniciar a próxima rota.
+  cancelActiveCatalogRequests();
   const seq = ++routeSeq;
   const alive = () => seq === routeSeq;
   if (sectionOf() !== 'settings' && torrentStatsTimer !== null) {
