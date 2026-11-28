@@ -2113,7 +2113,7 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 // dentro do WebView2; evita abrir uma janela externa do mpv e mantém os controles do CineHub.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
-const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ANDROID_UPDATE_CHANNEL_KEY = 'androidUpdateChannel';
 const ANDROID_UPDATE_PENDING_KEY = 'androidUpdatePendingRelease';
 const getAndroidUpdateChannel = () => store.get(ANDROID_UPDATE_CHANNEL_KEY, 'stable') === 'beta' ? 'beta' : 'stable';
@@ -2148,7 +2148,7 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     !manual &&
     lastCheck > 0 &&
     now >= lastCheck &&
-    now - lastCheck < ANDROID_UPDATE_CHECK_INTERVAL_MS
+    now - lastCheck < UPDATE_CHECK_INTERVAL_MS
   ) {
     return null;
   }
@@ -2185,7 +2185,7 @@ async function checkDesktopUpdateOnStartup() {
   const storageKey = 'desktopUpdateLastCheckAt';
   const lastCheck = Number(store.get(storageKey, 0));
   const now = Date.now();
-  if (lastCheck > 0 && now >= lastCheck && now - lastCheck < ANDROID_UPDATE_CHECK_INTERVAL_MS) return;
+  if (lastCheck > 0 && now >= lastCheck && now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return;
 
   try {
     const update = await call('check_desktop_update');
