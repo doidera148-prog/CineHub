@@ -43,6 +43,10 @@ def build_manifest(
         if target is None:
             continue
 
+        payload_path = signature_path.with_name(payload_name)
+        if not payload_path.is_file():
+            raise ValueError(f"Pacote correspondente à assinatura não existe: {payload_path}")
+
         signature = signature_path.read_text(encoding="utf-8").strip()
         if not signature:
             raise ValueError(f"Assinatura vazia: {signature_path}")
