@@ -24,7 +24,7 @@ class CineHubComposeShellActivityTest {
     @Test
     fun dpadMovesFocusAcrossAvailablePrimaryControlsWithoutCatalogData() {
         composeRule.waitForIdle()
-        dispatchWindowFocus()
+        awaitRealWindowFocus()
         assertEventuallyFocused("compose-featured")
 
         composeRule.onNodeWithTag("compose-featured").performKeyInput {
@@ -43,7 +43,7 @@ class CineHubComposeShellActivityTest {
     @Test
     fun focusIsRestoredAfterActivityRecreation() {
         composeRule.waitForIdle()
-        dispatchWindowFocus()
+        awaitRealWindowFocus()
         composeRule.onNodeWithTag("compose-featured").performKeyInput {
             pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
         }
@@ -52,7 +52,7 @@ class CineHubComposeShellActivityTest {
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        dispatchWindowFocus()
+        awaitRealWindowFocus()
         assertEventuallyFocused("compose-close")
     }
 
@@ -65,9 +65,9 @@ class CineHubComposeShellActivityTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
     }
-    private fun dispatchWindowFocus() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            composeRule.activity.onWindowFocusChanged(true)
+    private fun awaitRealWindowFocus() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.activity.window.decorView.hasWindowFocus()
         }
         composeRule.waitForIdle()
     }
