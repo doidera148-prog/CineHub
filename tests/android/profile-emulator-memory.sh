@@ -189,7 +189,7 @@ capture_sample() {
     :
   else
     adb_status=$?
-    if [ "$adb_status" -eq 2 ]; then
+    if [ "$adb_status" -eq 125 ]; then
       diagnose_adb_failure "dumpsys meminfo na amostra $sample"
     fi
     echo "::error::dumpsys meminfo falhou na amostra $sample (status=$adb_status); a amostra não será considerada válida." >&2
