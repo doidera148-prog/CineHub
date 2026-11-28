@@ -151,7 +151,7 @@ adb_action() {
   else
     status=$?
   fi
-  if [ "$status" -eq 2 ]; then
+  if [ "$status" -eq 125 ]; then
     diagnose_adb_failure "$stage (transporte ADB após execução one-shot)"
   fi
   diagnose_shell_command_failure "$stage" "$status"
