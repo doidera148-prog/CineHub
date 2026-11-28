@@ -34,7 +34,7 @@ if [ "$SERIAL_COUNT" -ne 1 ]; then
 fi
 SERIAL="$(printf '%s\n' "$SERIALS" | head -n 1)"
 adb_cmd() { adb -s "$SERIAL" "$@"; }
-adb_shell() { adb_shell_checked "$SERIAL" "$1"; }
+adb_shell() { adb_shell_checked "$SERIAL" "$1" "${2:-retry}"; }
 
 IS_EMULATOR="$(adb_shell "getprop ro.kernel.qemu" | tr -d '\r')"
 LOW_RAM="$(adb_shell "getprop ro.config.low_ram" | tr -d '\r')"
@@ -121,6 +121,42 @@ diagnose_adb_failure() {
   exit 1
 }
 
+diagnose_shell_command_failure() {
+  local stage="$1"
+  local status="$2"
+  {
+    echo "failure=android_shell_command_failed:$stage"
+    echo "status=$status"
+    echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "===== ADB devices ====="
+    adb devices -l 2>&1 || true
+    echo "===== host-side logcat ====="
+    adb_cmd logcat -d -b all -v threadtime -t 500 2>&1 || true
+  } > "$OUTPUT_DIR/android-shell-command-failure.txt"
+  cat "$OUTPUT_DIR/android-shell-command-failure.txt" >&2
+  exit 1
+}
+
+# Ações com efeito colateral usam uma única tentativa: se a resposta ADB
+# se perder depois de o Android executar o comando, não repetimos o efeito.
+adb_action() {
+  local stage="$1"
+  local command="$2"
+  local output="" status=0
+  if output="$(adb_shell_checked "$SERIAL" "$command" once)"; then
+    if [ -n "$output" ]; then
+      printf '%s\\n' "$output"
+    fi
+    return 0
+  else
+    status=$?
+  fi
+  if [ "$status" -eq 2 ]; then
+    diagnose_adb_failure "$stage (transporte ADB após execução one-shot)"
+  fi
+  diagnose_shell_command_failure "$stage" "$status"
+}
+
 ensure_app_running() {
   local stage="$1"
   local app_pid="" adb_status=0
@@ -139,7 +175,7 @@ ensure_app_running() {
 }
 
 launch_app() {
-  adb_shell "monkey -p $PACKAGE -c android.intent.category.LEANBACK_LAUNCHER -v 1" >/dev/null
+  adb_action "launch CineHub" "monkey -p $PACKAGE -c android.intent.category.LEANBACK_LAUNCHER -v 1"
   sleep 8
   ensure_app_running "após abrir o launcher"
 }
@@ -205,51 +241,51 @@ for sample in $(seq 1 "$SAMPLE_COUNT"); do
   case "$sample" in
     3)
       key=19
-      adb_shell "input keyevent $key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     6)
       key=20
-      adb_shell "input keyevent $key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     9)
       key=21
-      adb_shell "input keyevent $key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     12)
       key=22
-      adb_shell "input keyevent $key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     8)
-      adb_shell "am send-trim-memory $PACKAGE RUNNING_MODERATE"
+      adb_action "trim RUNNING_MODERATE" "am send-trim-memory $PACKAGE RUNNING_MODERATE"
       record_event "$sample" "trim_memory:RUNNING_MODERATE"
       ensure_app_running "após trim RUNNING_MODERATE"
       ;;
     15)
       key=23
-      adb_shell "input keyevent $key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     18)
-      adb_shell "input keyevent 3"
+      adb_action "Home keyevent" "input keyevent 3"
       sleep 2
       ensure_app_running "em background"
-      adb_shell "am send-trim-memory $PACKAGE BACKGROUND"
+      adb_action "trim BACKGROUND" "am send-trim-memory $PACKAGE BACKGROUND"
       record_event "$sample" "trim_memory:BACKGROUND"
-      adb_shell "am send-trim-memory $PACKAGE COMPLETE"
+      adb_action "trim COMPLETE" "am send-trim-memory $PACKAGE COMPLETE"
       record_event "$sample" "trim_memory:COMPLETE"
       launch_app
       ;;
     24|30)
-      adb_shell "am force-stop $PACKAGE"
+      adb_action "force-stop CineHub" "am force-stop $PACKAGE"
       record_event "$sample" "force_stop"
       sleep 2
       launch_app
