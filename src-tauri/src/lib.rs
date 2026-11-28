@@ -42,7 +42,8 @@ pub struct AppState {
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
-const DEFAULT_ANIME_ADDON: &str = "https://victorgveloso.github.io/animes-season-addon/manifest.json";
+const DEFAULT_ANIME_ADDON: &str =
+    "https://victorgveloso.github.io/animes-season-addon/manifest.json";
 const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json",
