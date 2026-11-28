@@ -1,3 +1,20 @@
+test('round-robin intercala provedores preservando ordem e todos os catálogos', () => {
+  const jobs = [
+    { id: 'mal-1', provider: 'myanimelist' },
+    { id: 'mal-2', provider: 'myanimelist' },
+    { id: 'mal-3', provider: 'myanimelist' },
+    { id: 'ani-1', provider: 'anilist' },
+    { id: 'kitsu-1', provider: 'kitsu' },
+    { id: 'ani-2', provider: 'anilist' },
+  ];
+  const ordered = L.interleaveByProvider(jobs, (job) => job.provider);
+  assert.deepEqual(Array.from(ordered, (job) => job.id), [
+    'mal-1', 'ani-1', 'kitsu-1', 'mal-2', 'ani-2', 'mal-3',
+  ]);
+  assert.equal(new Set(ordered).size, jobs.length);
+  assert.equal(ordered.filter((job) => job.provider === 'myanimelist').length, 3);
+});
+
 // Testes das funções puras da interface (web/lib.js), sem navegador.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

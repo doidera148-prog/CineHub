@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "CineHub",
+  "short_name": "CineHub",
+  "description": "Sua central de entretenimento.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "icons": [
+    {
+      "src": "./icons/Cinehub.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

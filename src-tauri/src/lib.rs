@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::Manager;
-use tokio::sync::RwLock;
+use tokio::sync::{watch, Mutex, RwLock};
 
 use addon::Installed;
 
@@ -27,6 +27,8 @@ pub struct AppState {
     pub sub_http: reqwest::Client,
     pub cache: Arc<addon::Cache>,
     pub addons: RwLock<Vec<Installed>>,
+    /// Cancelamento explícito das chamadas de catálogo iniciadas pela interface.
+    pub catalog_requests: Mutex<std::collections::HashMap<String, watch::Sender<bool>>>,
     pub store_path: PathBuf,
     /// Motor de torrent. `None` se ele não puder ser iniciado: o resto do app segue funcionando.
     pub torrent: Option<Arc<torrent::TorrentEngine>>,
@@ -182,6 +184,7 @@ pub fn run() {
                 sub_http: addon::client_no_redirect(),
                 cache: Arc::new(addon::Cache::default()),
                 addons: RwLock::new(installed),
+                catalog_requests: Mutex::new(std::collections::HashMap::new()),
                 store_path,
                 torrent,
                 torrent_server,
@@ -224,8 +227,10 @@ pub fn run() {
             commands::install_addon,
             commands::remove_addon,
             commands::home,
+            commands::home_catalogs,
             commands::search,
             commands::catalog_page,
+            commands::cancel_catalog_request,
             commands::meta,
             commands::streams,
             commands::subtitle,
