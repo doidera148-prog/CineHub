@@ -8,7 +8,7 @@ test('round-robin intercala provedores preservando ordem e todos os catálogos',
     { id: 'ani-2', provider: 'anilist' },
   ];
   const ordered = L.interleaveByProvider(jobs, (job) => job.provider);
-  assert.deepEqual(ordered.map((job) => job.id), [
+  assert.deepEqual(Array.from(ordered, (job) => job.id), [
     'mal-1', 'ani-1', 'kitsu-1', 'mal-2', 'ani-2', 'mal-3',
   ]);
   assert.equal(new Set(ordered).size, jobs.length);
