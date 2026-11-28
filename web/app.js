@@ -478,7 +478,8 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
       ? (catalogId.split(/[_-]/, 1)[0] || String(job.addon || 'anime').toLocaleLowerCase())
       : String(job.addon || job.transportUrl || 'catalog').toLocaleLowerCase();
   });
-  jobs.splice(0, jobs.length, ...interleavedJobs);
+  jobs.length = 0;
+  for (const job of interleavedJobs) jobs.push(job);
   onStart(jobs);
   let cursor = 0;
   const worker = async () => {
@@ -527,14 +528,6 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
         });
       } catch (error) {
         if (!alive()) return;
-        logEvent('WARN', 'falha ao carregar catálogo do provedor', {
-          source: 'application_log',
-          operation: 'catalog',
-          component: 'web_catalog',
-          phase: 'response_validation',
-          codeRef: catalogCodeRef,
-          provider: catalogProvider,
-        });
         onRow({
           ...descriptor,
           metas: [],
