@@ -3,6 +3,10 @@
 # Uso: bash tests/android/profile-emulator-memory.sh [duracao_segundos] [intervalo_segundos] [diretorio_saida]
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tests/android/adb-shell-retry.sh
+source "$SCRIPT_DIR/adb-shell-retry.sh"
+
 PACKAGE="com.cinehub.app"
 DURATION_SECONDS=180
 INTERVAL_SECONDS=5
@@ -30,14 +34,22 @@ if [ "$SERIAL_COUNT" -ne 1 ]; then
 fi
 SERIAL="$(printf '%s\n' "$SERIALS" | head -n 1)"
 adb_cmd() { adb -s "$SERIAL" "$@"; }
+adb_shell() { adb_shell_checked "$SERIAL" "$1" "${2:-retry}"; }
 
-IS_EMULATOR="$(adb_cmd shell getprop ro.kernel.qemu | tr -d '\r')"
-LOW_RAM="$(adb_cmd shell getprop ro.config.low_ram | tr -d '\r')"
+IS_EMULATOR="$(adb_shell "getprop ro.kernel.qemu" | tr -d '\r')"
+LOW_RAM="$(adb_shell "getprop ro.config.low_ram" | tr -d '\r')"
 if [ "$IS_EMULATOR" != "1" ]; then
   echo "ERRO: o alvo ADB não é um Android Emulator." >&2
   exit 1
 fi
-if ! adb_cmd shell pm path "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '^package:'; then
+if package_path="$(adb_shell "pm path $PACKAGE" 2>/dev/null)"; then
+  :
+else
+  adb_status=$?
+  echo "ERRO: não foi possível consultar o pacote pelo ADB (status=$adb_status)." >&2
+  exit 1
+fi
+if ! grep -q '^package:' <<< "$(printf '%s\\n' "$package_path" | tr -d '\r')"; then
   echo "ERRO: pacote $PACKAGE não está instalado no emulador." >&2
   exit 1
 fi
@@ -45,7 +57,8 @@ fi
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 START_EPOCH="$(date +%s)"
-MEM_TOTAL_KB="$(adb_cmd shell cat /proc/meminfo | awk '/MemTotal:/ { print $2; exit }' | tr -d '\r')"
+SYSTEM_MEMINFO="$(adb_shell "cat /proc/meminfo")"
+MEM_TOTAL_KB="$(printf '%s\n' "$SYSTEM_MEMINFO" | awk '/MemTotal:/ { print $2; exit }')"
 if ! [[ "$MEM_TOTAL_KB" =~ ^[0-9]+$ ]] || [ "$MEM_TOTAL_KB" -lt 900000 ] || [ "$MEM_TOTAL_KB" -gt 1800000 ]; then
   echo "ERRO: MemTotal fora do perfil esperado de 1,5 GiB: ${MEM_TOTAL_KB:-ausente} KiB." >&2
   exit 1
@@ -53,10 +66,10 @@ fi
 {
   echo "package=$PACKAGE"
   echo "device_type=android_emulator"
-  echo "manufacturer=$(adb_cmd shell getprop ro.product.manufacturer | tr -d '\r')"
-  echo "model=$(adb_cmd shell getprop ro.product.model | tr -d '\r')"
-  echo "android_release=$(adb_cmd shell getprop ro.build.version.release | tr -d '\r')"
-  echo "sdk=$(adb_cmd shell getprop ro.build.version.sdk | tr -d '\r')"
+  echo "manufacturer=$(adb_shell "getprop ro.product.manufacturer" | tr -d '\r')"
+  echo "model=$(adb_shell "getprop ro.product.model" | tr -d '\r')"
+  echo "android_release=$(adb_shell "getprop ro.build.version.release" | tr -d '\r')"
+  echo "sdk=$(adb_shell "getprop ro.build.version.sdk" | tr -d '\r')"
   echo "ro.config.low_ram=$LOW_RAM"
   echo "low_ram_api_flag_verified=false"
   echo "mem_total_kb=$MEM_TOTAL_KB"
@@ -94,10 +107,66 @@ diagnose_failure() {
   exit 1
 }
 
+diagnose_adb_failure() {
+  local stage="$1"
+  {
+    echo "failure=adb_transport_unavailable:$stage"
+    echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "===== ADB devices ====="
+    adb devices -l 2>&1 || true
+    echo "===== host-side logcat ====="
+    adb_cmd logcat -d -b all -v threadtime -t 500 2>&1 || true
+  } > "$OUTPUT_DIR/adb-failure-diagnostics.txt"
+  cat "$OUTPUT_DIR/adb-failure-diagnostics.txt" >&2
+  exit 1
+}
+
+diagnose_shell_command_failure() {
+  local stage="$1"
+  local status="$2"
+  {
+    echo "failure=android_shell_command_failed:$stage"
+    echo "status=$status"
+    echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "===== ADB devices ====="
+    adb devices -l 2>&1 || true
+    echo "===== host-side logcat ====="
+    adb_cmd logcat -d -b all -v threadtime -t 500 2>&1 || true
+  } > "$OUTPUT_DIR/android-shell-command-failure.txt"
+  cat "$OUTPUT_DIR/android-shell-command-failure.txt" >&2
+  exit 1
+}
+
+# Ações com efeito colateral só repetem quando o adbd confirma que não criou o shell.
+adb_action() {
+  local stage="$1"
+  local command="$2"
+  local output="" status=0
+  if output="$(adb_shell_checked "$SERIAL" "$command" safe-fork-retry)"; then
+    if [ -n "$output" ]; then
+      printf '%s\n' "$output"
+    fi
+    return 0
+  else
+    status=$?
+  fi
+  if [ "$status" -eq 125 ]; then
+    diagnose_adb_failure "$stage (transporte ADB após execução one-shot)"
+  fi
+  diagnose_shell_command_failure "$stage" "$status"
+}
+
 ensure_app_running() {
   local stage="$1"
-  local app_pid
-  app_pid="$(adb_cmd shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+  local app_pid="" adb_status=0
+  if app_pid="$(adb_shell "pidof $PACKAGE" 2>/dev/null)"; then
+    :
+  else
+    adb_status=$?
+    if [ "$adb_status" -ne 1 ]; then
+      diagnose_adb_failure "$stage (status=$adb_status)"
+    fi
+  fi
   if [ -z "$app_pid" ]; then
     diagnose_failure "CineHub não permaneceu ativo: $stage"
   fi
@@ -105,21 +174,44 @@ ensure_app_running() {
 }
 
 launch_app() {
-  adb_cmd shell monkey -p "$PACKAGE" -c android.intent.category.LEANBACK_LAUNCHER -v 1 >/dev/null
+  adb_action "launch CineHub" "monkey -p $PACKAGE -c android.intent.category.LEANBACK_LAUNCHER -v 1"
   sleep 8
   ensure_app_running "após abrir o launcher"
 }
 
 capture_sample() {
   local sample="$1"
-  local timestamp snapshot pss rss available pid elapsed
+  local timestamp snapshot pss rss available pid elapsed system_meminfo adb_status=0
   timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
   snapshot="$OUTPUT_DIR/meminfo-$sample-$timestamp.txt"
-  adb_cmd shell dumpsys meminfo "$PACKAGE" > "$snapshot" 2>&1 || true
+  if adb_shell "dumpsys meminfo $PACKAGE" > "$snapshot" 2>&1; then
+    :
+  else
+    adb_status=$?
+    if [ "$adb_status" -eq 125 ]; then
+      diagnose_adb_failure "dumpsys meminfo na amostra $sample"
+    fi
+    echo "::error::dumpsys meminfo falhou na amostra $sample (status=$adb_status); a amostra não será considerada válida." >&2
+    exit 1
+  fi
   pss="$(sed -nE 's/.*TOTAL PSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
   rss="$(sed -nE 's/.*TOTAL RSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
-  available="$(adb_cmd shell cat /proc/meminfo | awk '/MemAvailable:/ { print $2; exit }' | tr -d '\r')"
-  pid="$(adb_cmd shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+  if system_meminfo="$(adb_shell "cat /proc/meminfo")"; then
+    :
+  else
+    adb_status=$?
+    diagnose_adb_failure "captura da memória do sistema (status=$adb_status)"
+  fi
+  available="$(printf '%s\n' "$system_meminfo" | awk '/MemAvailable:/ { print $2; exit }')"
+  if pid="$(adb_shell "pidof $PACKAGE")"; then
+    :
+  else
+    adb_status=$?
+    if [ "$adb_status" -eq 1 ]; then
+      diagnose_failure "CineHub encerrou durante a amostra $sample"
+    fi
+    diagnose_adb_failure "consulta de PID na amostra $sample (status=$adb_status)"
+  fi
   elapsed="$(($(date +%s) - START_EPOCH))"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$sample" "$timestamp" "$elapsed" "$pid" "$pss" "$rss" "$available" "$(basename "$snapshot")" \
@@ -127,8 +219,17 @@ capture_sample() {
   record_event "$sample" "memory_snapshot"
 }
 
-if [ -z "$(adb_cmd shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)" ]; then
-  SAMPLE=0
+SAMPLE=0
+app_pid=""
+if app_pid="$(adb_shell "pidof $PACKAGE" 2>/dev/null)"; then
+  :
+else
+  adb_status=$?
+  if [ "$adb_status" -ne 1 ]; then
+    diagnose_adb_failure "verificação inicial do processo (status=$adb_status)"
+  fi
+fi
+if [ -z "$app_pid" ]; then
   launch_app
 fi
 record_event 0 "profile_start"
@@ -139,51 +240,51 @@ for sample in $(seq 1 "$SAMPLE_COUNT"); do
   case "$sample" in
     3)
       key=19
-      adb_cmd shell input keyevent "$key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     6)
       key=20
-      adb_cmd shell input keyevent "$key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     9)
       key=21
-      adb_cmd shell input keyevent "$key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     12)
       key=22
-      adb_cmd shell input keyevent "$key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     8)
-      adb_cmd shell am send-trim-memory "$PACKAGE" RUNNING_MODERATE
+      adb_action "trim RUNNING_MODERATE" "am send-trim-memory $PACKAGE RUNNING_MODERATE"
       record_event "$sample" "trim_memory:RUNNING_MODERATE"
       ensure_app_running "após trim RUNNING_MODERATE"
       ;;
     15)
       key=23
-      adb_cmd shell input keyevent "$key"
+      adb_action "D-pad keycode=$key" "input keyevent $key"
       record_event "$sample" "dpad_keyevent:$key"
       ensure_app_running "após D-pad keycode=$key"
       ;;
     18)
-      adb_cmd shell input keyevent 3
+      adb_action "Home keyevent" "input keyevent 3"
       sleep 2
       ensure_app_running "em background"
-      adb_cmd shell am send-trim-memory "$PACKAGE" BACKGROUND
+      adb_action "trim BACKGROUND" "am send-trim-memory $PACKAGE BACKGROUND"
       record_event "$sample" "trim_memory:BACKGROUND"
-      adb_cmd shell am send-trim-memory "$PACKAGE" COMPLETE
+      adb_action "trim COMPLETE" "am send-trim-memory $PACKAGE COMPLETE"
       record_event "$sample" "trim_memory:COMPLETE"
       launch_app
       ;;
     24|30)
-      adb_cmd shell am force-stop "$PACKAGE"
+      adb_action "force-stop CineHub" "am force-stop $PACKAGE"
       record_event "$sample" "force_stop"
       sleep 2
       launch_app
