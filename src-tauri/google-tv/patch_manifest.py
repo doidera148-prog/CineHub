@@ -84,7 +84,7 @@ def main(path: str) -> None:
 
     drawable = manifest.parent / "res" / "drawable"
     drawable.mkdir(parents=True, exist_ok=True)
-    banner_src = pathlib.Path(__file__).parent / "banner.png"
+    banner_src = pathlib.Path(__file__).parent / "Cinehub.png"
     (drawable / "banner.png").write_bytes(banner_src.read_bytes())
     print(f"AndroidManifest ajustado para TV: {manifest}")
 

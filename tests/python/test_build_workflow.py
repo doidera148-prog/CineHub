@@ -30,6 +30,14 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(trigger, self.workflow)
         self.assertIn("cancel-in-progress: true", self.workflow)
         self.assertIn("group: build-" + "$" + "{{ github.ref }}", self.workflow)
+        self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
+
+    def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
+        self.assertEqual(
+            self.workflow.count("toolchain: 1.100.1"),
+            4,
+            "Todos os jobs Rust devem usar a mesma versão já validada no CI",
+        )
 
     def test_workflow_declares_required_jobs_without_duplicates(self):
         expected = ("test", "lint", "web-smoke", "desktop", "android", "release")
@@ -93,6 +101,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "A suíte Python deve ser executada uma única vez",
         )
         self.assertIn("find .github src-tauri tests", lint)
+        self.assertLess(lint.find("actions/setup-node@"), lint.find("npx --yes prettier"))
+        self.assertLess(lint.find("actions/setup-node@"), lint.find("node --check"))
+        self.assertIn("cargo install cargo-machete --version 0.8.0 --locked", lint)
+        self.assertIn("cargo-machete-0.8.0-", lint)
+        self.assertIn("if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint)
 
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
@@ -118,11 +131,30 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             desktop,
         )
         self.assertIn(
-            "cargo test --features mpv --lib mpv_osc_script_options_are_valid",
+            "cargo test --release --features mpv --all-targets --locked",
             desktop,
+        )
+        self.assertIn("cargo test --release --features mpv --all-targets --locked", desktop)
+        self.assertLess(
+            desktop.find("cargo test --release --features mpv"),
+            desktop.find("cargo tauri build --config tauri.windows.conf.json"),
         )
         self.assertIn("actions/upload-artifact@", desktop)
         self.assertIn("cinehub-" + "$" + "{{ matrix.platform }}", desktop)
+
+    def test_build_caches_avoid_invalidations_from_generated_version_and_cache_browser_downloads(self):
+        android = job_block(self.workflow, "android")
+        web = job_block(self.workflow, "web-smoke")
+        gradle_keys = [line for line in android.splitlines() if "key: gradle-android-" in line]
+        self.assertEqual(len(gradle_keys), 2)
+        self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
+        self.assertTrue(all("Cargo.lock" not in line for line in gradle_keys))
+        self.assertIn("if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android)
+        self.assertIn("GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true", android)
+        self.assertIn("cache: npm", web)
+        self.assertIn("cache-dependency-path: tests/web/package-lock.json", web)
+        self.assertIn("path: ~/.cache/ms-playwright", web)
+        self.assertIn("key: playwright-chromium-", web)
 
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
@@ -145,6 +177,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images;android-34;google-tv;x86",
+            "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
+            "test-evidence/google-tv-home.png",
+            "adb exec-out screencap -p",
+            "topResumedActivity",
+            "if: always()",
+            'if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then',
             "-skip-adb-auth",
             "adb install -r",
             "adb shell monkey",
@@ -311,7 +349,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
         self.assertEqual(len(emulator), 2, "Etapa do emulador Google TV ausente ou duplicada")
         emulator_step = emulator[1].split("      - uses: actions/upload-artifact@", 1)[0]
-        self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 20$")
+        self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 18$")
         for check in (
             "sys.boot_completed",
             "adb devices",
@@ -327,6 +365,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(check=check):
                 self.assertIn(check, emulator_step)
 
+    def test_google_tv_cache_excludes_mutable_avd_userdata(self):
+        android = job_block(self.workflow, "android")
+        cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)
+        self.assertEqual(len(cache), 2, "Cache do emulador Google TV ausente ou duplicado")
+        cache_step = cache[1].split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)[0]
+        self.assertIn("/usr/local/lib/android/sdk/system-images/android-34/google-tv/x86", cache_step)
+        self.assertIn("google-tv-api34-x86-system-image-v2", cache_step)
+        self.assertNotIn("~/.android/avd/", cache_step)
+        self.assertIn("userdata-qemu.img.qcow2", cache_step)
+
     def test_windows_player_build_is_conditional_and_runs_targeted_test(self):
         desktop = job_block(self.workflow, "desktop")
         for required in (
@@ -335,7 +383,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: matrix.platform != 'windows-latest'",
             "if: matrix.platform == 'windows-latest'\n        working-directory: src-tauri",
             "--features mpv",
-            "mpv_osc_script_options_are_valid",
+            "cargo test --release --features mpv --all-targets --locked",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, desktop)
@@ -696,7 +744,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("rendered_frame", player)
         self.assertEqual(
             job_block(self.workflow, "desktop").count(
-                "cargo test --features mpv --lib mpv_osc_script_options_are_valid"
+                "cargo test --release --features mpv --all-targets --locked"
             ),
             1,
             "O teste de integração D3D11 deve executar uma única vez no build Windows",
@@ -724,7 +772,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("sha256sum --check --status", ffmpeg)
         self.assertIn('rm -f "$AAR"', ffmpeg)
         self.assertIn("::error::SHA-256 do AAR FFmpeg", ffmpeg)
-        self.assertIn("::warning::Extensão FFmpeg não publicada/disponível", ffmpeg)
+        self.assertIn("::warning::Extensão FFmpeg aprovada ausente no PR", ffmpeg)
         self.assertNotIn("continue-on-error: true", ffmpeg)
 
         extension_workflow = (ROOT / ".github/workflows/ffmpeg-extension.yml").read_text(encoding="utf-8")
