@@ -62,6 +62,10 @@ class CineHubComposeShellActivityTest {
         )
         awaitRealWindowFocus()
         assertEventuallyFocused("compose-close")
+        assertEquals(
+            ComposeShellFocusPolicy.Node.CLOSE.name,
+            composeRule.activity.lastFocusedNodeName,
+        )
     }
 
     @Test
