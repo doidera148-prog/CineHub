@@ -681,3 +681,20 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
   font-size: 16px;
   font-weight: 600;
 }
+
+
+/* Episódios em TV: miniatura legível à distância e alvo D-pad amplo. */
+.tv-mode #view .episodes { max-width: 76rem; gap: 14px; }
+.tv-mode #view .ep-row { padding: 10px; gap: 12px; border-radius: 12px; }
+.tv-mode #view .ep {
+  grid-template-columns: minmax(190px, 25%) minmax(0, 1fr);
+  gap: 22px;
+  min-height: 0;
+  padding: 0;
+}
+.tv-mode #view .ep-thumb { border-radius: 8px; }
+.tv-mode #view .ep-title { font-size: 19px; }
+.tv-mode #view .ep-number,
+.tv-mode #view .ep-duration { font-size: 15px; }
+.tv-mode #view .ep-description { font-size: 14px; -webkit-line-clamp: 2; }
+.tv-mode #view .ep-row .watch { min-width: 54px; min-height: 54px; }
