@@ -151,7 +151,7 @@ jobs:
         run: |
           find web tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'web/vendor/*' -print0 | xargs -0 -r npx --yes eslint@10.15.0 --no-config-lookup --rule 'no-unused-vars:error'
       - name: Validar sintaxe Python
-        run: python3 -m compileall -q src-tauri/google-tv tests/python
+        run: python3 -m compileall -q src-tauri/google-tv tests/python .github/scripts
       - name: Verificar build.yml e executar testes de regressão Python
         run: python3 -m unittest discover -s tests/python -v
       - name: Validar metadados e dependências Rust
@@ -1113,6 +1113,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
+      # Somente a release Stable recebe latest.json. Os pushes na main são Beta.
+      - name: Gerar manifesto assinado do atualizador Stable
+        if: github.event_name == 'schedule'
+        env:
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+          RELEASE_TAG: ${{ format('build-{0}', github.run_number) }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 .github/scripts/generate-updater-manifest.py
       - name: Listar arquivos
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
@@ -1123,11 +1131,14 @@ jobs:
           prerelease: ${{ github.event_name == 'push' }}
           body_path: release-notes.md
           files: |
+            latest.json
             artifacts/**/*.msi
             artifacts/**/*.exe
             artifacts/**/*.dmg
+            artifacts/**/*.app.tar.gz
             artifacts/**/*.deb
             artifacts/**/*.AppImage
+            artifacts/**/*.sig
             artifacts/**/*.apk
             artifacts/**/*.idsig
           fail_on_unmatched_files: false
