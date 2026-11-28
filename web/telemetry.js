@@ -6,6 +6,7 @@
   const CONSENT_KEY = 'cinehubTelemetryConsent';
   const MAX_PER_MINUTE = 5;
   const DIAGNOSTIC_SOURCES = new Set(['application_log','window_error','unhandled_rejection','ipc','slow_operation','resource_load']);
+  const CATALOG_PROVIDERS = new Set(['myanimelist','anilist','kitsu','anisearch','livechart','cinemeta','other']);
   const ERROR_TYPES = new Set(['Error','TypeError','ReferenceError','RangeError','SyntaxError','URIError','EvalError','PlaybackException','IOException','IllegalStateException','IllegalArgumentException','SecurityException','CodecException','DecoderException','DecoderInitializationException','AudioSinkWriteException','unknown']);
   const OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
   const COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
@@ -178,6 +179,7 @@
       component: COMPONENTS.has(details.component) ? details.component : 'unknown',
       phase: PHASES.has(details.phase) ? details.phase : 'unknown',
       code_ref: CODE_REFS.has(details.codeRef) ? details.codeRef : 'unknown',
+      ...(CATALOG_PROVIDERS.has(details.provider) ? { provider: details.provider } : {}),
       ...(Number.isFinite(duration) && duration >= 0 ? { duration_ms: Math.min(600000, Math.round(duration)) } : {}),
     };
   }

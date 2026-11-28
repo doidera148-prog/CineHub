@@ -67,6 +67,31 @@ async function checkTelemetryConsent() {
   if (JSON.stringify(catalogRequest).includes('transportUrl') || JSON.stringify(catalogRequest).includes('catalogId')) {
     failures.push('[telemetria] payload de catálogo vazou identificadores ou URLs');
   }
+  await allowed.evaluate(() => window.CineHubTelemetry.send('WARN', 'falha ao carregar catálogo do provedor', {
+    source: 'application_log',
+    operation: 'catalog',
+    component: 'web_catalog',
+    phase: 'response_validation',
+    codeRef: 'web.app.catalog.anime',
+    provider: 'myanimelist',
+  }));
+  await allowed.waitForFunction(() => window.__telemetryRequests.length === 3);
+  const providerRequest = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[2][1].body));
+  if (providerRequest.provider !== 'myanimelist'
+    || providerRequest.operation !== 'catalog'
+    || providerRequest.code_ref !== 'web.app.catalog.anime') {
+    failures.push('[telemetria] falha de catálogo não foi segmentada pelo provedor allowlisted');
+  }
+  await allowed.evaluate(() => window.CineHubTelemetry.send('WARN', 'teste', {
+    source: 'application_log', operation: 'catalog', component: 'web_catalog',
+    phase: 'response_validation', codeRef: 'web.app.catalog.anime',
+    provider: 'https://addon.example/private-token',
+  }));
+  await allowed.waitForFunction(() => window.__telemetryRequests.length === 4);
+  const unsafeProviderRequest = await allowed.evaluate(() => JSON.parse(window.__telemetryRequests[3][1].body));
+  if (Object.hasOwn(unsafeProviderRequest, 'provider')) {
+    failures.push('[telemetria] identificador de provedor não allowlisted foi enviado');
+  }
   await allowed.reload();
   if (await allowed.locator('#telemetry-consent-title').count()) failures.push('[telemetria] voltou a perguntar após a autorização salva');
   await allowed.close();

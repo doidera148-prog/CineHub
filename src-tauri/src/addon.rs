@@ -300,12 +300,17 @@ impl Cache {
         let Ok(mut inner) = self.inner.lock() else {
             return;
         };
+        // Não admite uma única entrada maior que o orçamento total.
+        if size > CACHE_MAX_BYTES {
+            return;
+        }
         // Regravar a mesma chave substitui a antiga antes de medir o espaço.
         if let Some(old) = inner.map.remove(&key) {
-            inner.bytes -= old.size;
+            inner.bytes = inner.bytes.saturating_sub(old.size);
         }
         while !inner.map.is_empty()
-            && (inner.map.len() >= CACHE_MAX_ENTRIES || inner.bytes + size > CACHE_MAX_BYTES)
+            && (inner.map.len() >= CACHE_MAX_ENTRIES
+                || inner.bytes.saturating_add(size) > CACHE_MAX_BYTES)
         {
             let Some(oldest) = inner
                 .map
@@ -316,7 +321,7 @@ impl Cache {
                 break;
             };
             if let Some(removed) = inner.map.remove(&oldest) {
-                inner.bytes -= removed.size;
+                inner.bytes = inner.bytes.saturating_sub(removed.size);
             }
         }
         inner.tick += 1;
@@ -351,6 +356,8 @@ pub async fn fetch_manifest(client: &Client, url: &str) -> Result<Manifest, Stri
 enum Failure {
     /// Conexão ou 5xx: pode melhorar numa nova tentativa.
     Transient(String),
+    /// Limitação temporária do provedor (HTTP 429); nunca deve virar cache de ausência.
+    RateLimited(String, Duration),
     /// 4xx: o recurso não existe para este addon.
     NotFound(String),
     /// Outros erros (corpo grande demais, status inesperado).
@@ -361,6 +368,7 @@ impl Failure {
     fn message(self) -> String {
         match self {
             Failure::Transient(m) | Failure::NotFound(m) | Failure::Other(m) => m,
+            Failure::RateLimited(m, _) => m,
         }
     }
 }
@@ -417,13 +425,36 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
         .await
         .map_err(|e| Failure::Transient(format!("falha ao conectar: {e}")))?;
     let status = resp.status();
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        let retry_after = resp
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .map(|seconds| Duration::from_secs(seconds.clamp(1, 30)))
+            .unwrap_or(Duration::from_secs(2));
+        return Err(Failure::RateLimited(
+            format!("HTTP {status} (limite de requisições)"),
+            retry_after,
+        ));
+    }
     if status.is_server_error() {
         return Err(Failure::Transient(format!("HTTP {status}")));
     }
     if status.is_client_error() {
         return Err(Failure::NotFound(format!("HTTP {status}")));
     }
-    let (ttl, stale_while_revalidate, stale_if_error) = cache_policy(resp.headers());
+    let (ttl, mut stale_while_revalidate, mut stale_if_error) = cache_policy(resp.headers());
+    // Fallback local apenas para catálogos: não servir streams, metadados ou legendas
+    // antigos além da política publicada pelo addon.
+    if !ttl.is_zero() && url.contains("/catalog/") {
+        if stale_while_revalidate.is_zero() {
+            stale_while_revalidate = MAX_STALE_WHILE_REVALIDATE;
+        }
+        if stale_if_error.is_zero() {
+            stale_if_error = MAX_STALE_IF_ERROR;
+        }
+    }
     let body = read_body(&mut resp, max).await.map_err(Failure::Other)?;
     Ok(Fetched {
         body,
@@ -436,27 +467,65 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
 /// Busca com novas tentativas só para erros passageiros.
 async fn fetch_retrying(client: &Client, url: &str, max: usize) -> Result<Fetched, Failure> {
     let mut last = None;
+    let mut next_delay = RETRY_DELAY;
     for attempt in 0..ATTEMPTS {
         if attempt > 0 {
-            tokio::time::sleep(RETRY_DELAY).await;
+            tokio::time::sleep(next_delay).await;
         }
         match fetch_once(client, url, max).await {
             Ok(f) => return Ok(f),
-            Err(Failure::Transient(m)) => last = Some(Failure::Transient(m)),
+            Err(Failure::Transient(m)) => {
+                last = Some(Failure::Transient(m));
+                next_delay = RETRY_DELAY;
+            }
+            Err(Failure::RateLimited(m, retry_after)) => {
+                last = Some(Failure::RateLimited(m, retry_after));
+                next_delay = retry_after;
+            }
             Err(other) => return Err(other),
         }
     }
     Err(last.unwrap_or_else(|| Failure::Transient("sem resposta".into())))
 }
 
+/// Estimativa conservadora do heap ocupado por um JSON já desserializado.
+/// Inclui nós, buffers de strings/chaves e capacidade estrutural aproximada; o
+/// tamanho do corpo HTTP sozinho subestima bastante arrays e objetos pequenos.
+fn estimated_json_heap(value: &Value) -> usize {
+    let node = std::mem::size_of::<Value>();
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => node,
+        Value::String(text) => node.saturating_add(text.len()),
+        Value::Array(items) => items.iter().fold(
+            node.saturating_add(items.len().saturating_mul(std::mem::size_of::<Value>())),
+            |total, item| total.saturating_add(estimated_json_heap(item)),
+        ),
+        Value::Object(fields) => fields.iter().fold(
+            node.saturating_add(fields.len().saturating_mul(
+                std::mem::size_of::<(String, Value)>() + 3 * std::mem::size_of::<usize>(),
+            )),
+            |total, (key, item)| {
+                total
+                    .saturating_add(key.len())
+                    .saturating_add(estimated_json_heap(item))
+            },
+        ),
+    }
+}
+
 fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, String> {
     let value: Value =
         serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
+        let estimated_size = fetched
+            .body
+            .len()
+            .saturating_add(url.len())
+            .saturating_add(estimated_json_heap(&value));
         cache.put(
             url.to_string(),
             value.clone(),
-            fetched.body.len(),
+            estimated_size,
             fetched.ttl,
             fetched.stale_while_revalidate,
             fetched.stale_if_error,
@@ -849,6 +918,31 @@ mod tests {
     }
 
     #[test]
+    fn decoded_json_cache_estimate_includes_heap_and_keys() {
+        let value = serde_json::json!({
+            "items": ["one", "two", "three"],
+            "metadata": { "provider": "anime-provider" }
+        });
+        let estimate = estimated_json_heap(&value);
+        let encoded = serde_json::to_vec(&value).unwrap().len();
+        assert!(estimate > encoded);
+    }
+
+    #[test]
+    fn cache_rejects_single_entry_over_memory_budget() {
+        let cache = Cache::default();
+        cache.put(
+            "oversized".into(),
+            Value::Null,
+            CACHE_MAX_BYTES + 1,
+            CACHE_TTL,
+            Duration::ZERO,
+            Duration::ZERO,
+        );
+        assert_eq!(cache.len(), 0);
+    }
+
+    #[test]
     fn cache_evicts_least_recently_used_first() {
         let cache = Cache::default();
         for i in 0..CACHE_MAX_ENTRIES {
@@ -882,6 +976,10 @@ mod tests {
         use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
         let mut h = HeaderMap::new();
         assert_eq!(cache_policy(&h).0, CACHE_TTL);
+        // A política genérica não concede stale por padrão; o fallback é aplicado
+        // em fetch_once somente para respostas de catálogo.
+        assert_eq!(cache_policy(&h).1, Duration::ZERO);
+        assert_eq!(cache_policy(&h).2, Duration::ZERO);
         h.insert(
             CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=120"),
@@ -891,6 +989,49 @@ mod tests {
         assert_eq!(cache_policy(&h).0, CACHE_TTL);
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
         assert_eq!(cache_policy(&h).0, Duration::ZERO);
+    }
+
+    #[tokio::test]
+    async fn http_429_is_rate_limited_and_never_a_cached_miss() {
+        use axum::{http::StatusCode, routing::get, Router};
+
+        let app = Router::new().route(
+            "/",
+            get(|| async {
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(reqwest::header::RETRY_AFTER, "3")],
+                    "rate limited",
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let result = fetch_once(
+            &reqwest::Client::new(),
+            &format!("http://{address}/"),
+            MAX_BODY,
+        )
+        .await;
+        match result {
+            Err(Failure::RateLimited(message, delay)) => {
+                assert!(message.contains("429"));
+                assert_eq!(delay, Duration::from_secs(3));
+            }
+            other => panic!(
+                "HTTP 429 deveria ser RateLimited, recebido: {}",
+                match other {
+                    Ok(_) => "Ok".to_string(),
+                    Err(error) => error.message(),
+                }
+            ),
+        }
+
+        server.abort();
     }
 
     #[test]
