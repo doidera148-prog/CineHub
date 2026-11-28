@@ -2180,6 +2180,31 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     refreshAndroidUpdateUi?.();
   }
 }
+async function checkDesktopUpdateOnStartup() {
+  if (IS_ANDROID || !IS_TAURI || navigator.onLine === false) return;
+  const storageKey = 'desktopUpdateLastCheckAt';
+  const lastCheck = Number(store.get(storageKey, 0));
+  const now = Date.now();
+  if (lastCheck > 0 && now >= lastCheck && now - lastCheck < ANDROID_UPDATE_CHECK_INTERVAL_MS) return;
+
+  try {
+    const update = await call('check_desktop_update');
+    store.set(storageKey, Date.now());
+    if (update) {
+      toast(`CineHub ${update.version} está disponível. Abra Configurações → Atualizações para revisar e instalar.`, 7000);
+    }
+  } catch (error) {
+    logEvent('WARN', 'verificação automática de atualização desktop falhou', {
+      source: 'application_log',
+      operation: 'updater',
+      component: 'desktop_updater',
+      phase: 'updater_check_release',
+      codeRef: 'web.app.desktop_updater.check_update',
+      errorType: error?.name,
+    });
+  }
+}
+
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
 // Baixa todas as legendas externas para que o usuário escolha no ExoPlayer.
@@ -3163,7 +3188,7 @@ async function settingsPage() {
       ${!IS_ANDROID ? `
       <section class="settings-section" id="desktop-update-section">
         <h2>Atualizações</h2>
-        <p class="muted small">Consulte a versão Estável do CineHub. O download e a instalação só começam depois da sua confirmação; o pacote é validado pela assinatura criptográfica antes de ser instalado.</p>
+        <p class="muted small">A verificação ocorre ao iniciar o app e também pode ser solicitada manualmente. O download e a instalação só começam depois da sua confirmação; a assinatura criptográfica é validada antes da instalação.</p>
         <p id="desktop-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualizações para consultar a versão Estável.</p>
         <div class="dataactions">
           <button id="desktop-update-check" class="chip" type="button">Verificar atualizações</button>
@@ -3765,6 +3790,8 @@ if (IS_ANDROID) {
       phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
     });
   });
+} else {
+  void checkDesktopUpdateOnStartup();
 }
 
 // A navegação D-pad é centralizada em web/remote-navigation.js.
