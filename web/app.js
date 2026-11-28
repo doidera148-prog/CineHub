@@ -816,7 +816,7 @@ async function catalogPage(kind, title, alive) {
 
   let remoteRows = [];
   const emptyMessage = isAnime
-    ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
+    ? 'Nenhum catálogo de anime foi encontrado. Instale Animes' season ou outro addon de catálogos na aba Addons.'
     : 'Nenhum catálogo disponível para este tipo.';
   $('#rows').setAttribute('aria-busy', 'true');
   try {
@@ -1108,38 +1108,16 @@ async function importData(file) {
   }
 }
 
-// Anime Catalogs: configuração pronta com catálogos populados, pesquisa e conversão Cinemeta.
-const ANIME_CATALOGS_CONFIG = Object.freeze({
-  cinemeta: 'on',
-  search: 'on',
-  'myanimelist_top-all-time': 'on',
-  'myanimelist_top-airing': 'on',
-  myanimelist_popular: 'on',
-  'myanimelist_most-favorited': 'on',
-  'anilist_trending-now': 'on',
-  'anilist_popular-this-season': 'on',
-  'anilist_upcoming-next-season': 'on',
-  'anilist_all-time-popular': 'on',
-  'anilist_top-anime': 'on',
-  'kitsu_top-airing': 'on',
-  'kitsu_most-popular': 'on',
-  'kitsu_highest-rated': 'on',
-  kitsu_newest: 'on',
-  'anisearch_top-all-time': 'on',
-  anisearch_trending: 'on',
-  anisearch_popular: 'on',
-  livechart_popular: 'on',
-});
-const ANIME_CATALOGS_MANIFEST_URL =
-  'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/' +
-  encodeURIComponent(JSON.stringify(ANIME_CATALOGS_CONFIG)) + '/manifest.json';
+// Animes' season: catálogo estático de temporadas, sem busca, metadados ou streams próprios.
+const ANIMES_SEASON_MANIFEST_URL =
+  'https://victorgveloso.github.io/animes-season-addon/manifest.json';
 
 const COMMUNITY_ADDONS = [
-  { id: 'org.stremio.animecatalogs', name: 'Anime Catalogs', version: '1.0.3',
-    description: 'Catálogos de MyAnimeList, AniList, Kitsu, aniSearch e LiveChart, com pesquisa e integração de IDs Cinemeta. Fornece descoberta e metadados; fontes de vídeo dependem de addons de reprodução compatíveis.',
-    url: ANIME_CATALOGS_MANIFEST_URL,
-    logo: 'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/addon-logo.png',
-    categories: ['anime', 'catalog'], tags: ['Anime', 'MyAnimeList', 'AniList', 'Kitsu', 'aniSearch', 'LiveChart', 'Busca', 'Metadados'] },
+  { id: 'animes-season-addon', name: "Animes' season", version: '1.20.1',
+    description: 'Catálogo de temporadas atuais de anime e arquivo por ano. Usa dados públicos do AniList; não fornece busca, metadados independentes nem streams.',
+    url: ANIMES_SEASON_MANIFEST_URL,
+    logo: 'https://styles.redditmedia.com/t5_yo4xr/styles/communityIcon_rv2fpnvbmfra1.png',
+    categories: ['anime', 'catalog'], tags: ['Anime', 'AniList', 'Temporadas', 'Catálogo'] },
   { id: 'community.anime.kitsu', name: 'Anime Kitsu', version: '0.0.10',
     description: 'Catálogos de animes populares, em exibição e mais bem avaliados, com metadados do Kitsu.',
     url: 'https://anime-kitsu.strem.fun/manifest.json', logo: '',
