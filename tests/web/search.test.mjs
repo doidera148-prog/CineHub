@@ -139,13 +139,13 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   }
   if (cmd === 'install_addon') {
     window.__addonInstallUrls.push(args.url);
-    return { ok: true, name: 'Anime Catalogs' };
+    return { ok: true, name: "Animes\u0027 season" };
   }
   if (cmd === 'list_addons') return window.__addonInstallUrls.map((url) => ({
     transportUrl: url,
     manifest: {
-      id: 'org.stremio.animecatalogs', version: '1.0.3', name: 'Anime Catalogs',
-      types: ['anime', 'movie', 'series'], resources: ['catalog', 'meta'], catalogs: []
+      id: 'animes-season-addon', version: '1.20.1', name: "Animes\u0027 season",
+      types: ['movie', 'series'], resources: ['catalog'], catalogs: []
     }
   }));
   return {};
@@ -434,28 +434,15 @@ try {
   await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
   assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
 
-  // O catálogo da comunidade instala a URL já configurada, incluindo busca e conversão Cinemeta.
+  // A comunidade instala o manifesto oficial, sem presumir busca ou recursos de streams.
   await page.goto(`${base}/#/addons`);
-  const animeCatalogInstall = page.locator('[data-community-install="org.stremio.animecatalogs"]');
+  const animeCatalogInstall = page.locator('[data-community-install="animes-season-addon"]');
   await animeCatalogInstall.waitFor({ state: 'visible' });
   await animeCatalogInstall.click();
   await page.waitForFunction(() => window.__addonInstallUrls.length === 1);
-  const animeCatalogConfig = await page.evaluate(() => {
-    const installedUrl = window.__addonInstallUrls[0];
-    const encodedConfig = new URL(installedUrl).pathname.split('/').filter(Boolean).at(-2);
-    return JSON.parse(decodeURIComponent(encodedConfig));
-  });
-  assert.equal(animeCatalogConfig.search, 'on', 'a configuração pronta deve ativar pesquisa');
-  assert.equal(animeCatalogConfig.cinemeta, 'on', 'a configuração pronta deve ativar conversão de IDs para Cinemeta');
-  assert.equal(animeCatalogConfig['anilist_trending-now'], 'on');
-  assert.equal(animeCatalogConfig['myanimelist_top-all-time'], 'on');
-  assert.equal(animeCatalogConfig['kitsu_most-popular'], 'on');
-  assert.equal(animeCatalogConfig['anisearch_trending'], 'on');
-  assert.equal(animeCatalogConfig.livechart_popular, 'on');
-  assert.equal(Object.hasOwn(animeCatalogConfig, 'notifymoe_airing-now'), false,
-    'a lista Notify.Moe deve permanecer desabilitada enquanto o upstream só fornece entradas antigas');
+  assert.equal(window.__addonInstallUrls[0], 'https://victorgveloso.github.io/animes-season-addon/manifest.json');
   await page.waitForFunction(() =>
-    document.querySelector('[data-community-install="org.stremio.animecatalogs"]')?.textContent.includes('Instalado'));
+    document.querySelector('[data-community-install="animes-season-addon"]')?.textContent.includes('Instalado'));
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
