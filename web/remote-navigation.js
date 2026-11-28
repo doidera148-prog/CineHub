@@ -220,11 +220,11 @@
 
   function restorePendingSearchFocus() {
     if (!pendingSearchFocus || !remoteMode || activeModal()) return;
-    const form = document.querySelector('#sf, #anime-search-form');
-    const results = document.querySelector('#anime-search-results, #rows');
+    const form = document.querySelector('#sf, #anime-search-form, #catalog-search-form');
+    const results = document.querySelector('#anime-search-results, #catalog-search-results, #rows');
     if (!form || !results) return;
 
-    const status = document.querySelector('#search-status, #anime-search-status');
+    const status = document.querySelector('#search-status, #anime-search-status, #catalog-search-status');
     const searching = results.getAttribute('aria-busy') === 'true' ||
       /pesquisando/i.test(status?.textContent || '');
     if (searching) return;
@@ -578,7 +578,7 @@
   // No padrão de apps de TV, confirmar a busca entrega o foco à lista de resultados
   // assim que o carregamento termina (e não deixa o usuário preso no campo de texto).
   document.addEventListener('submit', (event) => {
-    if (!event.target?.matches?.('#sf, #anime-search-form, #top-search-form')) return;
+    if (!event.target?.matches?.('#sf, #anime-search-form, #catalog-search-form, #top-search-form')) return;
     if (!document.body?.classList.contains('tv-mode')) return;
     remoteMode = true;
     pendingSearchFocus = true;
