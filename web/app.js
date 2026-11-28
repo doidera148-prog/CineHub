@@ -472,28 +472,13 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
 
   // Intercala provedores em vez de deixar os primeiros catálogos de um mesmo
   // provedor ocuparem todas as vagas iniciais (ex.: quatro listas do MAL).
-  const queues = new Map();
-  for (const job of jobs) {
+  const interleavedJobs = window.CineHubLib.interleaveByProvider(jobs, (job) => {
     const catalogId = String(job.catalogId || '').toLocaleLowerCase();
-    const provider = job._kind === 'anime'
+    return job._kind === 'anime'
       ? (catalogId.split(/[_-]/, 1)[0] || String(job.addon || 'anime').toLocaleLowerCase())
       : String(job.addon || job.transportUrl || 'catalog').toLocaleLowerCase();
-    if (!queues.has(provider)) queues.set(provider, []);
-    queues.get(provider).push(job);
-  }
-  // Round-robin O(n): índices evitam Array.shift() repetido (O(n²)) em
-  // instalações com muitos catálogos. Não cria uma segunda cópia de cada fila.
-  const pendingQueues = [...queues.values()].map((items) => ({ items, cursor: 0 }));
-  let remaining = jobs.length;
-  jobs.length = 0;
-  while (remaining > 0) {
-    for (const queue of pendingQueues) {
-      if (queue.cursor >= queue.items.length) continue;
-      jobs.push(queue.items[queue.cursor]);
-      queue.cursor += 1;
-      remaining -= 1;
-    }
-  }
+  });
+  jobs.splice(0, jobs.length, ...interleavedJobs);
   onStart(jobs);
   let cursor = 0;
   const worker = async () => {
