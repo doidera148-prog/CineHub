@@ -55,6 +55,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -242,6 +243,7 @@ private fun CineHubComposeShell(
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
+    val composeHostView = LocalView.current
     var closeTargetReady by remember { mutableStateOf(false) }
     var featuredTargetReady by remember { mutableStateOf(false) }
     var catalogTargetReady by remember { mutableStateOf(false) }
@@ -278,9 +280,20 @@ private fun CineHubComposeShell(
         }
         if (!targetReady) return@LaunchedEffect
 
+        // A janela pode recuperar foco antes da View que hospeda o Compose.
+        // Sem foco Android na ComposeView, FocusRequester pode falhar mesmo com
+        // o alvo já medido e a janela reportando hasWindowFocus().
+        if (!composeHostView.hasFocus()) {
+            composeHostView.requestFocus()
+        }
+        withFrameNanos { }
+
         inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
-        repeat(3) {
+
+        // A primeira chamada ocorre somente depois de a View host estar anexada,
+        // com foco Android e em modo de entrada por teclado/D-pad.
+        repeat(2) {
             requester.requestFocus()
             withFrameNanos { }
         }
