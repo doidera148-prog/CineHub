@@ -158,7 +158,7 @@ jobs:
           key: cargo-machete-v0-${{ runner.os }}-${{ runner.arch }}
       - name: Instalar cargo-machete
         if: steps.machete-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-machete --locked
+        run: cargo install cargo-machete --locked --force
       - name: Salvar cache do cargo-machete
         if: steps.machete-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
