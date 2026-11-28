@@ -196,6 +196,7 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
                     "transportUrl": addon.transport_url.clone(),
                     "type": catalog.kind.clone(),
                     "catalogId": catalog.id.clone(),
+                    "pageable": catalog.supports_skip(),
                 }));
             }
         }
@@ -291,6 +292,7 @@ async fn run_catalogs(
                 "transportUrl": a.transport_url,
                 "type": c.kind,
                 "catalogId": c.id,
+                "pageable": c.supports_skip(),
                 "metas": metas,
                 "error": error,
             })
@@ -1012,6 +1014,7 @@ mod tests {
         assert!(!catalog_matches_kind(&addon, &seasons_series, "movie"));
         assert!(catalog_matches_kind(&addon, &seasons_series, "series"));
         assert!(!seasons_series.requires_extra(), "estação opcional não deve bloquear a Home");
+        assert!(!seasons_series.supports_skip(), "manifesto não declara paginação para Anime Seasons");
         assert!(archive.requires_extra(), "ano obrigatório não deve ser consultado sem filtro");
         assert!(catalog_matches_kind(&addon, &archive, "anime"));
     }
