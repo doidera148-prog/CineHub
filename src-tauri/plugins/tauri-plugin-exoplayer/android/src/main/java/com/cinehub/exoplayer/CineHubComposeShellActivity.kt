@@ -41,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -207,6 +210,7 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubComposeShell(
     catalogs: List<PreviewCatalog>,
@@ -217,23 +221,28 @@ private fun CineHubComposeShell(
     val featuredFocus = remember { FocusRequester() }
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
+    val inputModeManager = LocalInputModeManager.current
     var lastFocusedNode by rememberSaveable {
         mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
     }
 
     LaunchedEffect(windowHasFocus) {
-        // A composição pode terminar antes de a janela ganhar foco (especialmente em TV/emulador).
-        // Só solicitamos foco quando a janela estiver ativa e repetimos em frames limitados
-        // caso o FocusRequester ainda não esteja anexado ou o sistema não aceite a primeira chamada.
+        // Só solicitamos foco depois que a janela realmente ganhou foco.
         if (!windowHasFocus) return@LaunchedEffect
+
+        // Botões Compose não são alvos de foco por teclado enquanto o Android está
+        // em touch mode. A tela é uma superfície de navegação por controle remoto;
+        // solicite keyboard mode antes de restaurar o último alvo de foco.
+        inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
+
         val requester = when (lastFocusedNode) {
             ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus
             ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus
             else -> featuredFocus
         }
         repeat(3) {
-            requester.requestFocus()
+            if (requester.requestFocus()) return@LaunchedEffect
             withFrameNanos { }
         }
     }
