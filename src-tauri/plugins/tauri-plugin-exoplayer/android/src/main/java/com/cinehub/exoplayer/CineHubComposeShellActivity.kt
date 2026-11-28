@@ -242,7 +242,7 @@ private fun CineHubComposeShell(
             else -> featuredFocus
         }
         repeat(3) {
-            if (requester.requestFocus()) return@LaunchedEffect
+            requester.requestFocus()
             withFrameNanos { }
         }
     }
