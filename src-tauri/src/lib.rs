@@ -134,7 +134,8 @@ fn desktop_shortcuts<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
 
 /// Atualizador assinado dos instaladores desktop. O atualizador Android permanece independente.
 #[cfg(not(target_os = "android"))]
-fn desktop_updater<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+fn desktop_updater<R: tauri::Runtime>(
+) -> tauri::plugin::TauriPlugin<R, tauri_plugin_updater::Config> {
     tauri_plugin_updater::Builder::new().build()
 }
 
