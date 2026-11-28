@@ -30,18 +30,18 @@ adb_shell_checked() {
   # Sua ausência indica que o adbd não conseguiu iniciar/executar o shell.
   # O status remoto preserva falhas reais do comando (ex.: pidof retorna 1
   # quando o processo não existe), em vez de convertê-las em sucesso.
-  remote_command="${command}; cinehub_adb_status=\$?; printf '\\n%s:%s\\n' '$marker' \"\$cinehub_adb_status\""
+  remote_command="${command}; cinehub_adb_status=\$?; printf '\n%s:%s\n' '$marker' \"\$cinehub_adb_status\""
 
   for ((attempt = 1; attempt <= max_attempts; attempt++)); do
     output="$(adb -s "$serial" shell "$remote_command" 2>&1)" || true
-    output="$(printf '%s\\n' "$output" | tr -d '\\r')"
-    remote_status="$(printf '%s\\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) == 1 { status = substr($0, length(prefix) + 1) } END { if (status != "") print status }')"
+    output="$(printf '%s\n' "$output" | tr -d '\\r')"
+    remote_status="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) == 1 { status = substr($0, length(prefix) + 1) } END { if (status != "") print status }')"
 
     if [[ "$remote_status" =~ ^[0-9]+$ ]] \
       && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed|device offline|device not found|no devices/emulators found|connection reset|error: closed|transport error' <<< "$output"; then
-      cleaned_output="$(printf '%s\\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) != 1 { print }')"
+      cleaned_output="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) != 1 { print }')"
       if [[ -n "$cleaned_output" ]]; then
-        printf '%s\\n' "$cleaned_output"
+        printf '%s\n' "$cleaned_output"
       fi
       return "$remote_status"
     fi
@@ -54,7 +54,7 @@ adb_shell_checked() {
 
   echo "::error::ADB não conseguiu executar o comando remoto após $max_attempts tentativas; isso não comprova encerramento do aplicativo." >&2
   if [[ -n "$output" ]]; then
-    printf '%s\\n' "$output" >&2
+    printf '%s\n' "$output" >&2
   fi
   return 2
 }
