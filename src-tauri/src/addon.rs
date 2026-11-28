@@ -504,9 +504,11 @@ fn estimated_json_heap(value: &Value) -> usize {
             node.saturating_add(fields.len().saturating_mul(
                 std::mem::size_of::<(String, Value)>() + 3 * std::mem::size_of::<usize>(),
             )),
-            |total, (key, item)| total
-                .saturating_add(key.len())
-                .saturating_add(estimated_json_heap(item)),
+            |total, (key, item)| {
+                total
+                    .saturating_add(key.len())
+                    .saturating_add(estimated_json_heap(item))
+            },
         ),
     }
 }
@@ -515,7 +517,9 @@ fn store_fetched(cache: &Cache, url: &str, fetched: Fetched) -> Result<Value, St
     let value: Value =
         serde_json::from_slice(&fetched.body).map_err(|e| format!("resposta inválida: {e}"))?;
     if !fetched.ttl.is_zero() {
-        let estimated_size = fetched.body.len()
+        let estimated_size = fetched
+            .body
+            .len()
             .saturating_add(url.len())
             .saturating_add(estimated_json_heap(&value));
         cache.put(
