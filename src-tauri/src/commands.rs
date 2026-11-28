@@ -343,7 +343,8 @@ pub async fn catalog_page(
 ) -> Result<Value, String> {
     let request_id = request_id.filter(|id| {
         !id.is_empty() && id.len() <= 64
-            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+            && id.bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     });
     let addons = state.addons.read().await;
     let a = addons
@@ -382,8 +383,11 @@ pub async fn cancel_catalog_request(
     state: State<'_, AppState>,
     request_id: String,
 ) -> Result<Value, String> {
-    if request_id.is_empty() || request_id.len() > 64
-        || !request_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    if request_id.is_empty()
+        || request_id.len() > 64
+        || !request_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     {
         return Err("identificador de requisição inválido".into());
     }
@@ -833,7 +837,9 @@ mod tests {
         let request = async move {
             struct DropFlag(Arc<AtomicBool>);
             impl Drop for DropFlag {
-                fn drop(&mut self) { self.0.store(true, Ordering::SeqCst); }
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::SeqCst);
+                }
             }
             let _guard = DropFlag(dropped_guard);
             std::future::pending::<Result<(), String>>().await
@@ -846,7 +852,10 @@ mod tests {
         sender.send(true).unwrap();
         let result = task.await.unwrap();
         assert_eq!(result.unwrap_err(), "requisição de catálogo cancelada");
-        assert!(dropped.load(Ordering::SeqCst), "o futuro HTTP precisa ser descartado");
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "o futuro HTTP precisa ser descartado"
+        );
     }
 
 
