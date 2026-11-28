@@ -325,7 +325,16 @@ pub async fn catalog_page(
     kind: String,
     catalog_id: String,
     skip: u32,
+    request_id: Option<String>,
 ) -> Result<Value, String> {
+    let request_id = request_id.filter(|id| {
+        !id.is_empty() && id.len() <= 64
+            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    });
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+    if let Some(id) = request_id.as_ref() {
+        state.catalog_requests.lock().await.insert(id.clone(), cancel_tx);
+    }
     let addons = state.addons.read().await;
     let a = addons
         .iter()
@@ -339,12 +348,37 @@ pub async fn catalog_page(
         String::new()
     };
     let request = addon::catalog(&state.http, &state.cache, &a, &kind, &catalog_id, &extra);
-    let metas = if skip == 0 {
-        bounded_with_timeout(request, HOME_CATALOG_TIMEOUT).await?
-    } else {
-        bounded(request).await?
+    let timeout = if skip == 0 { HOME_CATALOG_TIMEOUT } else { ADDON_TIMEOUT };
+    let result = tokio::select! {
+        result = bounded_with_timeout(request, timeout) => result,
+        changed = cancel_rx.changed(), if request_id.is_some() => {
+            let _ = changed;
+            Err("requisição de catálogo cancelada".to_string())
+        }
     };
+    if let Some(id) = request_id {
+        state.catalog_requests.lock().await.remove(&id);
+    }
+    let metas = result?;
     Ok(json!({ "metas": metas }))
+}
+
+/// Cancela uma chamada catalog_page em andamento. O futuro HTTP é descartado
+/// imediatamente; a atualização SWR do cache, se já iniciada, continua independente.
+#[tauri::command]
+pub async fn cancel_catalog_request(
+    state: State<'_, AppState>,
+    request_id: String,
+) -> Result<Value, String> {
+    if request_id.is_empty() || request_id.len() > 64
+        || !request_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    {
+        return Err("identificador de requisição inválido".into());
+    }
+    if let Some(sender) = state.catalog_requests.lock().await.remove(&request_id) {
+        let _ = sender.send(true);
+    }
+    Ok(json!({ "cancelled": true }))
 }
 
 /// Metadados: consulta em paralelo os addons com o recurso "meta" e mescla as respostas.
