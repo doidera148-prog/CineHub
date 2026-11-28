@@ -32,7 +32,7 @@ O CineHub mantém a categoria de navegação `anime` sem alterar o tipo técnico
 
 ## Migração
 
-Em instalações existentes, somente as duas URLs padrão antigas conhecidas do Anime Catalogs são removidas, e somente depois que o novo manifesto é baixado e validado. A URL padrão nova é então registrada. Addons personalizados e outras instalações do Anime Catalogs com URLs diferentes são preservados. Se o download ou a validação falhar, o estado salvo não é alterado e a inicialização seguinte tenta novamente.
+Em instalações existentes, as três URLs padrão antigas conhecidas do Anime Catalogs são removidas, e somente depois que o novo manifesto é baixado e validado. A URL padrão nova é então registrada. Addons personalizados e outras instalações do Anime Catalogs com URLs diferentes são preservados. Se o download ou a validação falhar, o estado salvo não é alterado e a inicialização seguinte tenta novamente.
 
 ## Dados e licença
 
