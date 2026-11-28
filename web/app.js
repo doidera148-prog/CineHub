@@ -558,6 +558,7 @@ async function homePage(alive) {
   const rowsByKind = { movie: [], series: [], anime: [] };
   const descriptorFailures = new Set();
   const failedCatalogs = new Map();
+  let catalogDiscoveryComplete = false;
   const retryingKinds = new Set();
   const composeButton = $('#open-compose-home');
   const catalogHealth = $('#catalog-health');
@@ -567,7 +568,7 @@ async function homePage(alive) {
     if (!catalogHealth) return;
     const failedKinds = new Set([...descriptorFailures, ...[...failedCatalogs.keys()].map((key) => key.split(':')[0])]);
     catalogHealth.replaceChildren();
-    catalogHealth.hidden = failedKinds.size === 0;
+    catalogHealth.hidden = !catalogDiscoveryComplete || failedKinds.size === 0;
     if (!failedKinds.size) return;
     const message = document.createElement('p');
     message.textContent = 'Alguns catálogos não carregaram. Os demais continuam disponíveis.';
@@ -595,6 +596,7 @@ async function homePage(alive) {
   };
 
   const onCatalogStart = (jobs, requestedKinds) => {
+    catalogDiscoveryComplete = true;
     for (const kind of requestedKinds) {
       rowsByKind[kind] = jobs.filter((row) => row._kind === kind);
       for (const key of [...failedCatalogs.keys()]) {
@@ -608,7 +610,7 @@ async function homePage(alive) {
   const onCatalogKindError = (kind, error) => {
     descriptorFailures.add(kind);
     logEvent('WARN', `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`);
-    renderAvailableRows();
+    refreshCatalogHealth();
   };
 
   catalogHealth?.addEventListener('click', async (event) => {
