@@ -365,6 +365,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(check=check):
                 self.assertIn(check, emulator_step)
 
+    def test_google_tv_cache_excludes_mutable_avd_userdata(self):
+        android = job_block(self.workflow, "android")
+        cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)
+        self.assertEqual(len(cache), 2, "Cache do emulador Google TV ausente ou duplicado")
+        cache_step = cache[1].split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)[0]
+        self.assertIn("/usr/local/lib/android/sdk/system-images/android-34/google-tv/x86", cache_step)
+        self.assertIn("google-tv-api34-x86-system-image-v2", cache_step)
+        self.assertNotIn("~/.android/avd/", cache_step)
+        self.assertIn("userdata-qemu.img.qcow2", cache_step)
+
     def test_windows_player_build_is_conditional_and_runs_targeted_test(self):
         desktop = job_block(self.workflow, "desktop")
         for required in (
