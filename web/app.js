@@ -2666,7 +2666,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     if (IS_WINDOWS && nativePlayerActive) {
       nativePlayerActive = false;
       document.body.classList.remove('native-composition-mode');
-      closePlayer(false, false, nativePlaybackQueuePending > 0);
+      closePlayer(false, false, !completed || nativePlaybackQueuePending > 0, !completed);
     }
     document.body.classList.remove('native-player-fullscreen', 'native-controls-idle');
     nativeControls.hidden = true;
@@ -3146,7 +3146,7 @@ vjsPlayer.on('error', () => {
   showPlayerError(nativeFailure ? `${reason} (player nativo: ${nativeFailure})` : reason);
 });
 
-function closePlayer(fromHistory = false, save = true, preserveHistory = false) {
+function closePlayer(fromHistory = false, save = true, preserveHistory = false, preserveTorrent = false) {
   if (player.classList.contains('hidden')) return;
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
@@ -3169,7 +3169,7 @@ function closePlayer(fromHistory = false, save = true, preserveHistory = false) 
   } catch (e) {
     console.warn('falha ao limpar o player:', e);
   }
-  void closeActiveTorrent();
+  if (!preserveTorrent) void closeActiveTorrent();
   current = null;
   hideNext();
   $('#player-title').textContent = '';
