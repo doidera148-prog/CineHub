@@ -51,7 +51,7 @@ mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 START_EPOCH="$(date +%s)"
 SYSTEM_MEMINFO="$(adb_shell "cat /proc/meminfo")"
-MEM_TOTAL_KB="$(printf '%s\\n' "$SYSTEM_MEMINFO" | awk '/MemTotal:/ { print $2; exit }')"
+MEM_TOTAL_KB="$(printf '%s\n' "$SYSTEM_MEMINFO" | awk '/MemTotal:/ { print $2; exit }')"
 if ! [[ "$MEM_TOTAL_KB" =~ ^[0-9]+$ ]] || [ "$MEM_TOTAL_KB" -lt 900000 ] || [ "$MEM_TOTAL_KB" -gt 1800000 ]; then
   echo "ERRO: MemTotal fora do perfil esperado de 1,5 GiB: ${MEM_TOTAL_KB:-ausente} KiB." >&2
   exit 1
@@ -142,7 +142,14 @@ capture_sample() {
   local timestamp snapshot pss rss available pid elapsed system_meminfo adb_status=0
   timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
   snapshot="$OUTPUT_DIR/meminfo-$sample-$timestamp.txt"
-  adb_shell "dumpsys meminfo $PACKAGE" > "$snapshot" 2>&1 || true
+  if adb_shell "dumpsys meminfo $PACKAGE" > "$snapshot" 2>&1; then
+    :
+  else
+    adb_status=$?
+    if [ "$adb_status" -eq 2 ]; then
+      diagnose_adb_failure "dumpsys meminfo na amostra $sample"
+    fi
+  fi
   pss="$(sed -nE 's/.*TOTAL PSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
   rss="$(sed -nE 's/.*TOTAL RSS:[[:space:]]*([0-9,]+).*/\1/p' "$snapshot" | head -n 1 | tr -d ',')"
   if system_meminfo="$(adb_shell "cat /proc/meminfo")"; then
@@ -151,7 +158,7 @@ capture_sample() {
     adb_status=$?
     diagnose_adb_failure "captura da memória do sistema (status=$adb_status)"
   fi
-  available="$(printf '%s\\n' "$system_meminfo" | awk '/MemAvailable:/ { print $2; exit }')"
+  available="$(printf '%s\n' "$system_meminfo" | awk '/MemAvailable:/ { print $2; exit }')"
   if pid="$(adb_shell "pidof $PACKAGE")"; then
     :
   else
@@ -162,11 +169,10 @@ capture_sample() {
     diagnose_adb_failure "consulta de PID na amostra $sample (status=$adb_status)"
   fi
   elapsed="$(($(date +%s) - START_EPOCH))"
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$sample" "$timestamp" "$elapsed" "$pid" "$pss" "$rss" "$available" "$(basename "$snapshot")" \
     >> "$OUTPUT_DIR/samples.tsv"
   record_event "$sample" "memory_snapshot"
-}
 }
 
 SAMPLE=0
