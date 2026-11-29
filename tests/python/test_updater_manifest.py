@@ -146,10 +146,19 @@ class UpdaterManifestTests(unittest.TestCase):
                 b"untrusted comment: minisign public key: test-key-id\nRWQ-test-public-key\n"
             ).decode("ascii")
 
+            verified_envelopes: list[str] = []
+
+            def verify_signature(command, **kwargs):
+                signature_index = command.index("-x") + 1
+                verified_envelopes.append(
+                    Path(command[signature_index]).read_text(encoding="utf-8")
+                )
+                return subprocess.CompletedProcess(["minisign"], 0, "", "")
+
             with patch.object(
                 MODULE.subprocess,
                 "run",
-                return_value=subprocess.CompletedProcess(["minisign"], 0, "", ""),
+                side_effect=verify_signature,
             ) as verify:
                 MODULE.build_manifest(
                     root,
@@ -161,6 +170,12 @@ class UpdaterManifestTests(unittest.TestCase):
                 )
 
         self.assertEqual(verify.call_count, 1)
+        self.assertEqual(len(verified_envelopes), 1)
+        self.assertTrue(
+            verified_envelopes[0].startswith(
+                "untrusted comment: signature from tauri secret key\\n"
+            )
+        )
         for call in verify.call_args_list:
             command = call.args[0]
             self.assertEqual(command[:2], ["minisign", "-Vm"])
