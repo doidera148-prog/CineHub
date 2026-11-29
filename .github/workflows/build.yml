@@ -7,9 +7,8 @@ on:
       - "**.md"
   pull_request:
   workflow_dispatch:
-  # Inicia a validação diária às 18h de Brasília (21:00 UTC).
   schedule:
-    - cron: "17 21 * * *"
+    - cron: "37 6 * * *"
 
 # Permissão mínima por padrão; só o job de release pode escrever (ver `release`).
 permissions:
