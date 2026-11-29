@@ -304,14 +304,11 @@ private fun CineHubComposeShell(
         inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
 
-        // FocusRequester pode recusar a primeira solicitação enquanto o nó
-        // ainda está sendo conectado após Activity recreation. Repetir somente
-        // enquanto não aceitar evita atrasos contínuos quando já está focado.
-        var focusRequestAccepted = false
+        // FocusRequester.requestFocus() não retorna um booleano. Reaplique
+        // a solicitação por alguns frames para cobrir a reconexão do nó Compose
+        // após Activity recreation, sem depender de um resultado inexistente.
         repeat(3) {
-            if (!focusRequestAccepted) {
-                focusRequestAccepted = requester.requestFocus()
-            }
+            requester.requestFocus()
             withFrameNanos { }
         }
     }
