@@ -18,10 +18,10 @@ class UpdaterManifestTests(unittest.TestCase):
     @staticmethod
     def encoded_signature() -> str:
         envelope = (
-            "untrusted comment: signature from tauri secret key\\n"
-            "RURMD+test-signature-payload\\n"
-            "trusted comment: timestamp:1\\n"
-            "test-signature\\n"
+            "untrusted comment: signature from tauri secret key\n"
+            "RURMD+test-signature-payload\n"
+            "trusted comment: timestamp:1\n"
+            "test-signature\n"
         )
         return base64.b64encode(envelope.encode("utf-8")).decode("ascii")
 
@@ -173,7 +173,7 @@ class UpdaterManifestTests(unittest.TestCase):
         self.assertEqual(len(verified_envelopes), 1)
         self.assertTrue(
             verified_envelopes[0].startswith(
-                "untrusted comment: signature from tauri secret key\\n"
+                "untrusted comment: signature from tauri secret key\n"
             )
         )
         for call in verify.call_args_list:
