@@ -2263,18 +2263,25 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     refreshAndroidUpdateUi?.();
   }
 }
+const DESKTOP_UPDATE_CHANNEL_KEY = 'desktopUpdateChannel';
+function getDesktopUpdateChannel() {
+  return store.get(DESKTOP_UPDATE_CHANNEL_KEY, 'stable') === 'beta' ? 'beta' : 'stable';
+}
+
 async function checkDesktopUpdateOnStartup() {
   if (IS_ANDROID || !IS_TAURI || navigator.onLine === false) return;
-  const storageKey = 'desktopUpdateLastCheckAt';
+  const channel = getDesktopUpdateChannel();
+  const storageKey = `desktopUpdateLastCheckAt:${channel}`;
   const lastCheck = Number(store.get(storageKey, 0));
   const now = Date.now();
   if (lastCheck > 0 && now >= lastCheck && now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return;
 
   try {
-    const update = await call('check_desktop_update');
+    const update = await call('check_desktop_update', { channel });
     store.set(storageKey, Date.now());
     if (update) {
-      toast(`CineHub ${update.version} está disponível. Abra Configurações → Atualizações para revisar e instalar.`, 7000);
+      const channelLabel = channel === 'beta' ? 'Beta' : 'Estável';
+      toast(`CineHub ${update.version} (${channelLabel}) está disponível. Abra Configurações → Atualizações para revisar e instalar.`, 7000);
     }
   } catch (error) {
     logEvent('WARN', 'verificação automática de atualização desktop falhou', {
@@ -3323,8 +3330,15 @@ async function settingsPage() {
       ${!IS_ANDROID ? `
       <section class="settings-section" id="desktop-update-section">
         <h2>Atualizações</h2>
-        <p class="muted small">A verificação ocorre ao iniciar o app e também pode ser solicitada manualmente. O download e a instalação só começam depois da sua confirmação; a assinatura criptográfica é validada antes da instalação.</p>
-        <p id="desktop-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualizações para consultar a versão Estável.</p>
+        <p class="muted small">Escolha o canal de atualização. Estável recebe versões aprovadas; Beta recebe versões antecipadas, que podem conter falhas. O download e a instalação só começam depois da sua confirmação; a assinatura criptográfica é validada antes da instalação.</p>
+        <label class="setting-toggle" for="desktop-update-channel">
+          <span><strong>Canal de atualização</strong><small>Para uso diário, mantenha Estável. Beta é destinado a testes.</small></span>
+          <select id="desktop-update-channel" aria-label="Canal de atualização">
+            <option value="stable"${getDesktopUpdateChannel() === 'stable' ? ' selected' : ''}>Estável</option>
+            <option value="beta"${getDesktopUpdateChannel() === 'beta' ? ' selected' : ''}>Beta</option>
+          </select>
+        </label>
+        <p id="desktop-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualizações para consultar o canal selecionado.</p>
         <div class="dataactions">
           <button id="desktop-update-check" class="chip" type="button">Verificar atualizações</button>
           <button id="desktop-update-install" type="button" hidden>Baixar e instalar</button>
@@ -3389,6 +3403,7 @@ async function settingsPage() {
   };
   if (!IS_ANDROID && IS_TAURI) {
     const updateStatus = $('#desktop-update-status');
+    const channelSelect = $('#desktop-update-channel');
     const checkButton = $('#desktop-update-check');
     const installButton = $('#desktop-update-install');
     const updateNotes = $('#desktop-update-notes');
@@ -3396,22 +3411,34 @@ async function settingsPage() {
     let checkingDesktopUpdate = false;
     let installingDesktopUpdate = false;
 
+    channelSelect.onchange = () => {
+      const channel = channelSelect.value === 'beta' ? 'beta' : 'stable';
+      store.set(DESKTOP_UPDATE_CHANNEL_KEY, channel);
+      pendingDesktopUpdate = null;
+      installButton.hidden = true;
+      updateNotes.hidden = true;
+      updateStatus.textContent = `Canal alterado para ${channel === 'beta' ? 'Beta' : 'Estável'}. Verifique novamente para consultar esse canal.`;
+    };
+
     checkButton.onclick = async () => {
       if (checkingDesktopUpdate || installingDesktopUpdate) return;
+      const channel = getDesktopUpdateChannel();
       checkingDesktopUpdate = true;
       pendingDesktopUpdate = null;
       installButton.hidden = true;
       updateNotes.hidden = true;
       checkButton.disabled = true;
-      updateStatus.textContent = 'Consultando a versão Estável…';
+      channelSelect.disabled = true;
+      updateStatus.textContent = `Consultando o canal ${channel === 'beta' ? 'Beta' : 'Estável'}…`;
       try {
-        const update = await call('check_desktop_update');
+        const update = await call('check_desktop_update', { channel });
+        store.set(`desktopUpdateLastCheckAt:${channel}`, Date.now());
         if (!update) {
-          updateStatus.textContent = 'O CineHub está atualizado.';
+          updateStatus.textContent = `O CineHub está atualizado no canal ${channel === 'beta' ? 'Beta' : 'Estável'}.`;
           return;
         }
         pendingDesktopUpdate = update;
-        updateStatus.textContent = `Nova versão disponível: ${update.version} (instalada: ${update.currentVersion}).`;
+        updateStatus.textContent = `Nova versão disponível no canal ${channel === 'beta' ? 'Beta' : 'Estável'}: ${update.version} (instalada: ${update.currentVersion}).`;
         if (update.body) {
           updateNotes.textContent = `Novidades: ${update.body}`;
           updateNotes.hidden = false;
@@ -3422,6 +3449,7 @@ async function settingsPage() {
       } finally {
         checkingDesktopUpdate = false;
         checkButton.disabled = false;
+        channelSelect.disabled = false;
       }
     };
 
@@ -3442,7 +3470,7 @@ async function settingsPage() {
       try {
         await withBusy(
           'Baixando e verificando atualização assinada…',
-          call('install_desktop_update', { expectedVersion: release.version }),
+          call('install_desktop_update', { expectedVersion: release.version, channel: release.channel || getDesktopUpdateChannel() }),
         );
         pendingDesktopUpdate = null;
         installButton.hidden = true;
