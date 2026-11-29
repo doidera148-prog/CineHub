@@ -1156,6 +1156,75 @@ mod tests {
         assert!(options.output_folder.is_none());
     }
 
+    #[tokio::test]
+    async fn interrupted_torrent_files_can_be_resumed_in_the_same_hash_namespace() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-torrent-resume-{}",
+            Uuid::new_v4().simple()
+        ));
+        let bytes = sample_torrent_bytes();
+        let add = AddTorrent::from_bytes(bytes.clone());
+        let options = torrent_add_options(&add).unwrap();
+        let output_folder = root.join(options.sub_folder.as_deref().unwrap());
+
+        let session_options = SessionOptions {
+            dht: None,
+            disable_trackers: true,
+            disable_local_service_discovery: true,
+            listen: None,
+            ..SessionOptions::default()
+        };
+        let first_session = Session::new_with_opts(root.clone(), session_options)
+            .await
+            .expect("primeira sessão deve iniciar");
+        let first = first_session
+            .add_torrent(add, Some(options))
+            .await
+            .expect("primeira abertura deve criar os arquivos")
+            .into_handle()
+            .expect("torrent deve produzir handle");
+        first
+            .wait_until_initialized()
+            .await
+            .expect("primeira inicialização deve concluir");
+        let file_path = output_folder.join("clip.mp4");
+        assert!(file_path.is_file(), "arquivo parcial deve existir após init");
+        first_session.stop().await;
+        drop(first);
+        drop(first_session);
+
+        let second_session = Session::new_with_opts(
+            root.clone(),
+            SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                listen: None,
+                ..SessionOptions::default()
+            },
+        )
+        .await
+        .expect("segunda sessão deve iniciar");
+        let add = AddTorrent::from_bytes(bytes);
+        let options = torrent_add_options(&add).unwrap();
+        let resumed = second_session
+            .add_torrent(add, Some(options))
+            .await
+            .expect("arquivo existente do mesmo infohash deve ser reaberto")
+            .into_handle()
+            .expect("torrent retomado deve produzir handle");
+        resumed
+            .wait_until_initialized()
+            .await
+            .expect("retomada deve inicializar sem AlreadyExists");
+        assert_eq!(std::fs::metadata(&file_path).unwrap().len(), 1);
+
+        second_session.stop().await;
+        drop(resumed);
+        drop(second_session);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     fn candidate(index: usize, size: u64, name: &str) -> Candidate {
         let extension = name.rsplit_once('.').map(|(_, ext)| ext).unwrap_or("");
         Candidate {
