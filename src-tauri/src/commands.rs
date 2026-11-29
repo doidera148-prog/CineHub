@@ -193,6 +193,7 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
                 rows.push(json!({
                     "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
                     "addon": addon.manifest.name.clone(),
+                    "addonId": addon.manifest.id.clone(),
                     "transportUrl": addon.transport_url.clone(),
                     "type": catalog.kind.clone(),
                     "catalogId": catalog.id.clone(),
@@ -292,6 +293,7 @@ async fn run_catalogs(
             json!({
                 "title": c.name.clone().unwrap_or_else(|| c.id.clone()),
                 "addon": a.manifest.name,
+                "addonId": a.manifest.id,
                 "transportUrl": a.transport_url,
                 "type": c.kind,
                 "catalogId": c.id,
