@@ -1004,7 +1004,10 @@ mod tests {
             kind: "movie".into(),
             id: "latest_anime_seasons".into(),
             name: Some("Anime Seasons".into()),
-            extra: vec![addon::ExtraDef { name: "genre".into(), is_required: false }],
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: false,
+            }],
         };
         let archive = CatalogDef {
             kind: "series".into(),
