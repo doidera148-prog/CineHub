@@ -1000,5 +1000,19 @@ inspect_node(root)
         self.assertIn("Assinatura minisign inválida", manifest)
 
 
+    def test_updater_homologation_steps_use_bash_on_windows(self):
+        desktop = job_block(self.workflow, "desktop")
+        step_names = (
+            "Direcionar builds de homologação para manifesto prerelease isolado",
+            "Validar chaves de assinatura do atualizador",
+        )
+        for step_name in step_names:
+            with self.subTest(step=step_name):
+                marker = f"      - name: {step_name}\\n"
+                self.assertEqual(desktop.count(marker), 1)
+                step = desktop.split(marker, 1)[1].split("\\n      - ", 1)[0]
+                self.assertIn("        shell: bash", step)
+
+
 if __name__ == "__main__":
     unittest.main()
