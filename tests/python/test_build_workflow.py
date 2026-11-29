@@ -1010,8 +1010,9 @@ inspect_node(root)
             if line.startswith("      - "):
                 break
             step.append(line)
-        step_text = "\\n".join(step)
-        self.assertIn("jedisct1/minisign/releases/download/\\u0024{version}", step_text)
+        step_text = "\n".join(step)
+        self.assertIn("jedisct1/minisign/releases/download/", step_text)
+        self.assertIn("${version}/minisign-${version}-linux.tar.gz", step_text)
         self.assertIn("sha256sum --check -", step_text)
         self.assertIn(
             "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73",

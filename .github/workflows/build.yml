@@ -1193,12 +1193,12 @@ jobs:
             --connect-timeout 10 --max-time 120 --retry 3 --retry-all-errors \
             --output "$archive" \
             "https://github.com/jedisct1/minisign/releases/download/${version}/minisign-${version}-linux.tar.gz"
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73" \
             "$archive" | sha256sum --check -
           mkdir -p "$install_dir"
           tar -xzf "$archive" -C "$install_dir" --strip-components=2
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db" \
             "$install_dir/minisign" | sha256sum --check -
           chmod 0755 "$install_dir/minisign"
