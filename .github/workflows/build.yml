@@ -1142,18 +1142,17 @@ jobs:
         if: steps.stable-gate.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
         run: |
           set -euo pipefail
           releases_json="$(mktemp)"
-          stable_tags="$(mktemp)"
-          beta_tags="$(mktemp)"
+          obsolete_tags="$(mktemp)"
           error_file="$(mktemp)"
-          trap 'rm -f "$releases_json" "$stable_tags" "$beta_tags" "$error_file"' EXIT
+          trap 'rm -f "$releases_json" "$obsolete_tags" "$error_file"' EXIT
 
-          # Materializa a consulta antes de apagar: erros de API não podem ser engolidos.
+          # Cada publicação limpa apenas seu próprio canal; Beta e Stable não disputam tags.
           gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isPrerelease > "$releases_json"
-          python3 .github/scripts/prune_release_tags.py "$releases_json" stable > "$stable_tags"
-          python3 .github/scripts/prune_release_tags.py "$releases_json" beta > "$beta_tags"
+          python3 .github/scripts/prune_release_tags.py "$releases_json" "$RELEASE_CHANNEL" > "$obsolete_tags"
 
           delete_release_and_tag() {
             local tag="$1"
@@ -1174,9 +1173,4 @@ jobs:
           while IFS= read -r tag; do
             [[ -n "$tag" ]] || continue
             delete_release_and_tag "$tag"
-          done < "$stable_tags"
-
-          while IFS= read -r tag; do
-            [[ -n "$tag" ]] || continue
-            delete_release_and_tag "$tag"
-          done < "$beta_tags"
+          done < "$obsolete_tags"
