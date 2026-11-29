@@ -12,6 +12,7 @@ pub mod player;
 pub mod skip;
 pub mod store;
 pub mod torrent;
+pub mod updater_commands;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -134,6 +135,18 @@ fn desktop_shortcuts<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("desktop-shortcuts").build()
 }
 
+/// Atualizador assinado dos instaladores desktop. O atualizador Android permanece independente.
+#[cfg(not(target_os = "android"))]
+fn desktop_updater<R: tauri::Runtime>(
+) -> tauri::plugin::TauriPlugin<R, tauri_plugin_updater::Config> {
+    tauri_plugin_updater::Builder::new().build()
+}
+
+#[cfg(target_os = "android")]
+fn desktop_updater<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("desktop-updater").build()
+}
+
 /// Diálogo nativo "Salvar como" (desktop). No Android não existe: o plugin fica de fora.
 #[cfg(not(target_os = "android"))]
 fn desktop_dialog<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -151,6 +164,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_exoplayer::init())
         .plugin(tauri_plugin_android_updater::init())
+        .plugin(desktop_updater())
         .plugin(desktop_shortcuts())
         .plugin(desktop_dialog())
         .setup(|app| {
@@ -180,6 +194,8 @@ pub fn run() {
                     (None, None)
                 }
             };
+
+            app.manage(updater_commands::PendingUpdate::default());
 
             app.manage(AppState {
                 http: addon::client(),
@@ -256,6 +272,8 @@ pub fn run() {
             player::player_set_fullscreen,
             player::player_control,
             skip::skip_segments,
+            updater_commands::check_desktop_update,
+            updater_commands::install_desktop_update,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o CineHub");

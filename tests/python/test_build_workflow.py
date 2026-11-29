@@ -323,7 +323,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("Beta recebe versões antecipadas", app_js)
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
-        self.assertIn("const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
+        self.assertIn("const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
         self.assertIn("function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})", app_js)
         self.assertIn("store.get(androidUpdateLastCheckKey(channel), 0)", app_js)
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
