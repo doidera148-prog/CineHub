@@ -1018,7 +1018,18 @@ inspect_node(root)
             "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73",
             step_text,
         )
-        self.assertNotIn('"$install_dir/minisign" | sha256sum --check', step_text)
+        self.assertIn(
+            "minisign-linux/x86_64/minisign",
+            step_text,
+            "A extração deve selecionar explicitamente o binário x86_64 do tarball multi-arquitetura",
+        )
+        self.assertIn(
+            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db",
+            step_text,
+            "O executável extraído precisa ter SHA-256 fixado além do hash do arquivo compactado",
+        )
+        self.assertIn('"$install_dir/minisign" | sha256sum --check', step_text)
+        self.assertNotIn("tar -xzf \"$archive\" -C \"$install_dir\" --strip-components=2\\n", step_text)
         self.assertNotIn("apt-get install -y minisign", step_text)
 
     def test_updater_homologation_steps_use_bash_on_windows(self):
