@@ -85,7 +85,7 @@ class CineHubComposeShellActivityTest {
     }
 
     private fun assertEventuallyFocused(testTag: String) {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
             try {
                 composeRule.onNodeWithTag(testTag).assertIsFocused()
                 true

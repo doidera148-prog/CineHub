@@ -311,6 +311,17 @@ private fun CineHubComposeShell(
             requester.requestFocus()
             withFrameNanos { }
         }
+
+        // ActivityScenario.recreate() pode concluir a restauração da janela
+        // depois dos frames da composição. Enfileire uma última solicitação
+        // no loop principal da View, após a passagem de foco do Android.
+        composeHostView.post {
+            if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                composeHostView.requestFocus()
+                inputModeManager.requestInputMode(InputMode.Keyboard)
+                requester.requestFocus()
+            }
+        }
     }
 
     Surface(
