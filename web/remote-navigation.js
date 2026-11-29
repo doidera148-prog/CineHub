@@ -74,7 +74,8 @@
 
   function isVisible(el) {
     if (!el?.isConnected || el.disabled || el.getAttribute('aria-disabled') === 'true' ||
-        el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0 ||
+        el.getAttribute('aria-hidden') === 'true' ||
+        (el.tabIndex < 0 && !el.matches('[role="tab"]')) ||
         el.closest('.hidden, [hidden], [inert], [aria-hidden="true"], dialog:not([open])')) return false;
     const rect = el.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return false;
