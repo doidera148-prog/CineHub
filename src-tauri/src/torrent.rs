@@ -18,8 +18,8 @@ use axum::{
     Router,
 };
 use librqbit::{
-    api::TorrentIdOrHash, AddTorrent, ConnectionOptions, DhtSessionConfig, ManagedTorrent,
-    PeerConnectionOptions, Session, SessionOptions,
+    api::TorrentIdOrHash, AddTorrent, AddTorrentOptions, ConnectionOptions, DhtSessionConfig,
+    ManagedTorrent, Magnet, PeerConnectionOptions, Session, SessionOptions,
 };
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
@@ -139,6 +139,41 @@ struct Plan {
 /// A janela limita solicitações de blocos pendentes por peer, reduzindo memória em trânsito
 /// e a latência de seek em TV Boxes. runtime_worker_threads limita o pool bloqueante interno
 /// do librqbit, não as threads do runtime Tokio/Tauri.
+/// Deriva um namespace de armazenamento exclusivamente do infohash validado.
+/// O nome do torrent não é identidade: releases diferentes podem compartilhar nome e arquivos.
+fn torrent_storage_subfolder(add: &AddTorrent<'_>) -> Result<String, String> {
+    let key = match add {
+        AddTorrent::Url(url) => {
+            let magnet = Magnet::parse(url.as_ref())
+                .map_err(|error| format!("magnet sem infohash válido: {error:#}"))?;
+            if let Some(info_hash) = magnet.as_id20() {
+                format!("btih-{}", info_hash.as_string())
+            } else if let Some(info_hash) = magnet.as_id32() {
+                format!("btmh-{}", info_hash.as_string())
+            } else {
+                return Err("magnet sem infohash suportado".into());
+            }
+        }
+        AddTorrent::TorrentFileBytes(bytes) => {
+            let metadata = librqbit::torrent_from_bytes(bytes.as_ref())
+                .map_err(|error| format!("arquivo torrent inválido: {error}"))?;
+            format!("btih-{}", metadata.info_hash.as_string())
+        }
+    };
+
+    // O valor é hexadecimal produzido pelo parser, nunca um caminho vindo do addon.
+    Ok(key)
+}
+
+/// A sobrescrita só é permitida dentro do diretório exclusivo do infohash.
+fn torrent_add_options(add: &AddTorrent<'_>) -> Result<AddTorrentOptions, String> {
+    Ok(AddTorrentOptions {
+        overwrite: true,
+        sub_folder: Some(torrent_storage_subfolder(add)?),
+        ..AddTorrentOptions::default()
+    })
+}
+
 fn torrent_session_options() -> SessionOptions {
     SessionOptions {
         disable_local_service_discovery: true,
@@ -343,7 +378,10 @@ impl TorrentEngine {
         }
         let session = self.session().await?;
 
-        let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, None))
+        // A identidade é calculada antes de consumir AddTorrent. Isso permite retomar
+        // arquivos deixados por encerramento forçado sem compartilhar caminhos entre torrents.
+        let add_options = torrent_add_options(&add)?;
+        let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, Some(add_options)))
             .await
             .map_err(|_| "o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
             .map_err(|e| format!("não foi possível abrir o torrent: {e:#}"))?;
@@ -1082,6 +1120,41 @@ fn mime_for_extension(extension: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample_torrent_bytes() -> Vec<u8> {
+        let mut bytes =
+            b"d4:infod6:lengthi1e4:name8:clip.mp412:piece lengthi16384e6:pieces20:".to_vec();
+        bytes.extend_from_slice(&[0u8; 20]);
+        bytes.extend_from_slice(b"ee");
+        bytes
+    }
+
+    #[test]
+    fn torrent_storage_namespace_uses_validated_infohash_not_display_name() {
+        let bytes = sample_torrent_bytes();
+        let add = AddTorrent::from_bytes(bytes.clone());
+        let folder = torrent_storage_subfolder(&add).expect("torrent válido deve ter infohash");
+        assert!(folder.starts_with("btih-"));
+        assert_eq!(folder, torrent_storage_subfolder(&AddTorrent::from_bytes(bytes)).unwrap());
+
+        let hash = folder.strip_prefix("btih-").unwrap();
+        let magnet = AddTorrent::from_url(format!("magnet:?xt=urn:btih:{hash}"));
+        assert_eq!(folder, torrent_storage_subfolder(&magnet).unwrap());
+
+        let other = AddTorrent::from_url(format!("magnet:?xt=urn:btih:{}", "1".repeat(40)));
+        assert_ne!(folder, torrent_storage_subfolder(&other).unwrap());
+    }
+
+    #[test]
+    fn torrent_overwrite_is_enabled_only_with_hash_scoped_subfolder() {
+        let add = AddTorrent::from_bytes(sample_torrent_bytes());
+        let options = torrent_add_options(&add).expect("opções devem ser construídas");
+        assert!(options.overwrite);
+        assert!(options.sub_folder.as_deref().is_some_and(|folder| {
+            folder.starts_with("btih-") && folder.len() == "btih-".len() + 40
+        }));
+        assert!(options.output_folder.is_none());
+    }
 
     fn candidate(index: usize, size: u64, name: &str) -> Candidate {
         let extension = name.rsplit_once('.').map(|(_, ext)| ext).unwrap_or("");
