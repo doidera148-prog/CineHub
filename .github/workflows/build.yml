@@ -413,6 +413,16 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo test --release --features mpv --all-targets --locked
       # ThinLTO mantém otimizações com menor custo de linkedição nos builds desktop.
+      - name: Validar arquitetura do pacote macOS ARM64
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          architecture="$(uname -m)"
+          if [ "$architecture" != "arm64" ]; then
+            echo "::error::O target de atualização macOS exige ARM64, mas o runner reportou: $architecture"
+            exit 1
+          fi
       - name: Gerar pacotes (macOS/Linux)
         if: matrix.platform != 'windows-latest'
         working-directory: src-tauri
@@ -1200,7 +1210,7 @@ jobs:
           # O tarball contém binários x86_64 e ARM64. Extrair a árvore inteira
           # com --strip-components=2 faria ambos sobrescreverem o mesmo destino.
           tar -xzf "$archive" -C "$install_dir" --strip-components=2 minisign-linux/x86_64/minisign
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db" \
             "$install_dir/minisign" | sha256sum --check -
           chmod 0755 "$install_dir/minisign"

@@ -15,17 +15,18 @@ from urllib.parse import quote
 
 
 def updater_target(filename: str) -> str | None:
+    """Return native Tauri targets for the supported automatic-update bundles.
+
+    NSIS (.exe), AppImage and the macOS app archive are automatic-update
+    channels. MSI and DEB remain manual-install packages.
+    """
     name = filename.lower()
     if name.endswith(".app.tar.gz"):
-        return "darwin-aarch64-app"
+        return "darwin-aarch64"
     if name.endswith(".exe"):
-        return "windows-x86_64-nsis"
-    if name.endswith(".msi"):
-        return "windows-x86_64-msi"
+        return "windows-x86_64"
     if name.endswith(".appimage"):
-        return "linux-x86_64-appimage"
-    if name.endswith(".deb"):
-        return "linux-x86_64-deb"
+        return "linux-x86_64"
     return None
 
 
@@ -113,12 +114,12 @@ def build_manifest(
             )
             platforms[target] = {"url": url, "signature": signature}
 
+    # Estes nomes correspondem aos targets nativos selecionados pelo
+    # tauri-plugin-updater. MSI e DEB continuam como pacotes manuais.
     required = {
-        "windows-x86_64-nsis",
-        "windows-x86_64-msi",
-        "darwin-aarch64-app",
-        "linux-x86_64-appimage",
-        "linux-x86_64-deb",
+        "windows-x86_64",
+        "darwin-aarch64",
+        "linux-x86_64",
     }
     missing = sorted(required.difference(platforms))
     if missing:

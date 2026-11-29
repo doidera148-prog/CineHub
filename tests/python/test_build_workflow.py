@@ -1,3 +1,4 @@
+import importlib.util
 import pathlib
 import re
 import subprocess
@@ -7,6 +8,14 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
+UPDATER_MANIFEST_PATH = ROOT / ".github" / "scripts" / "generate-updater-manifest.py"
+UPDATER_MANIFEST_SPEC = importlib.util.spec_from_file_location(
+    "cinehub_updater_manifest", UPDATER_MANIFEST_PATH
+)
+if UPDATER_MANIFEST_SPEC is None or UPDATER_MANIFEST_SPEC.loader is None:
+    raise RuntimeError("Não foi possível carregar o gerador do manifesto do atualizador")
+UPDATER_MANIFEST = importlib.util.module_from_spec(UPDATER_MANIFEST_SPEC)
+UPDATER_MANIFEST_SPEC.loader.exec_module(UPDATER_MANIFEST)
 
 
 def job_block(workflow, name):
@@ -1000,6 +1009,90 @@ inspect_node(root)
         self.assertIn("Assinatura minisign inválida", manifest)
 
 
+    def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(self):
+        updater_target = UPDATER_MANIFEST.updater_target
+        self.assertEqual(updater_target("CineHub-setup.exe"), "windows-x86_64")
+        self.assertEqual(updater_target("CineHub_aarch64.app.tar.gz"), "darwin-aarch64")
+        self.assertEqual(updater_target("CineHub_amd64.AppImage"), "linux-x86_64")
+        self.assertIsNone(updater_target("CineHub.msi"))
+        self.assertIsNone(updater_target("CineHub.deb"))
+        self.assertIsNone(updater_target("CineHub.dmg"))
+
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+            payloads = (
+                "CineHub-setup.exe",
+                "CineHub_aarch64.app.tar.gz",
+                "CineHub_amd64.AppImage",
+                "CineHub.msi",
+                "CineHub.deb",
+            )
+            for filename in payloads:
+                payload = artifact_root / filename
+                payload.write_bytes(b"test-payload")
+                payload.with_name(filename + ".sig").write_text(
+                    "test-signature",
+                    encoding="utf-8",
+                )
+
+            generated = UPDATER_MANIFEST.build_manifest(
+                artifact_root=artifact_root,
+                version="0.2.5",
+                repository="doidera148-prog/CineHub",
+                release_tag="updater-homologation",
+                notes="Homologação",
+            )
+
+        self.assertEqual(
+            set(generated["platforms"]),
+            {"windows-x86_64", "darwin-aarch64", "linux-x86_64"},
+        )
+        self.assertTrue(
+            all(
+                "/releases/download/updater-homologation/" in platform["url"]
+                for platform in generated["platforms"].values()
+            )
+        )
+
+    def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+            for filename in ("CineHub-setup.exe", "CineHub-setup-duplicate.exe"):
+                payload = artifact_root / filename
+                payload.write_bytes(b"test-payload")
+                payload.with_name(filename + ".sig").write_text(
+                    "test-signature",
+                    encoding="utf-8",
+                )
+
+            with self.assertRaisesRegex(ValueError, "Mais de um artefato encontrado"):
+                UPDATER_MANIFEST.build_manifest(
+                    artifact_root=artifact_root,
+                    version="0.2.5",
+                    repository="doidera148-prog/CineHub",
+                    release_tag="updater-homologation",
+                    notes="Homologação",
+                )
+
+    def test_updater_manifest_rejects_missing_auto_update_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+            payload = artifact_root / "CineHub-setup.exe"
+            payload.write_bytes(b"test-payload")
+            payload.with_name(payload.name + ".sig").write_text(
+                "test-signature",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "Artefatos assinados obrigatórios ausentes"):
+                UPDATER_MANIFEST.build_manifest(
+                    artifact_root=artifact_root,
+                    version="0.2.5",
+                    repository="doidera148-prog/CineHub",
+                    release_tag="updater-homologation",
+                    notes="Homologação",
+                )
+
     def test_release_bootstraps_pinned_minisign_without_ubuntu_apt_package(self):
         release = job_block(self.workflow, "release")
         marker = "      - name: Instalar minisign para validar criptograficamente os artefatos"
@@ -1029,6 +1122,8 @@ inspect_node(root)
             "O executável extraído precisa ter SHA-256 fixado além do hash do arquivo compactado",
         )
         self.assertIn('"$install_dir/minisign" | sha256sum --check', step_text)
+        self.assertIn("printf '%s  %s\\n' \\", step_text)
+        self.assertNotIn("printf '%s  %s\\\\n' \\", step_text)
         self.assertNotIn("tar -xzf \"$archive\" -C \"$install_dir\" --strip-components=2\\n", step_text)
         self.assertNotIn("apt-get install -y minisign", step_text)
 
