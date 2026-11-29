@@ -529,12 +529,34 @@ try {
   await page.goto(`${base}/#/`);
   const homeResumeRow = page.locator('#rows .row').filter({ hasText: 'Continuar assistindo' });
   const homeResumeAnimeCard = homeResumeRow.locator('a.card[href="#/detail/series/anime-resume-1/anime"]');
-  await page.waitForFunction(() => {
-    const row = [...document.querySelectorAll('#rows .row')]
-      .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
-    return [...(row?.querySelectorAll('a.card') || [])]
-      .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
-  });
+  try {
+    await page.waitForFunction(() => {
+      const row = [...document.querySelectorAll('#rows .row')]
+        .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
+      return [...(row?.querySelectorAll('a.card') || [])]
+        .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
+    });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const progress = JSON.parse(localStorage.getItem('progress') || '{}');
+      return {
+        hash: location.hash,
+        animeProgress: Object.entries(progress)
+          .filter(([, item]) => item?.seriesId === 'anime-resume-1')
+          .map(([id, item]) => ({
+            id, type: item.type, catalogKind: item.catalogKind,
+            catalogProvider: item.catalogProvider,
+            classifiedKind: window.CineHubLib?.catalogKindOf(item),
+            t: item.t, duration: item.duration, watched: item.watched,
+          })),
+        rows: [...document.querySelectorAll('#rows .row')].map((row) => ({
+          title: row.querySelector('h2')?.textContent,
+          cards: [...row.querySelectorAll('a.card')].map((card) => card.getAttribute('href')),
+        })),
+      };
+    });
+    assert.fail(`anime resume card missing: ${JSON.stringify(diagnostic)}; ${error.message}`);
+  }
   assert.equal(await homeResumeAnimeCard.getAttribute('href'), '#/detail/series/anime-resume-1/anime',
     'a fileira global de retomada deve preservar a categoria anime');
   assert.equal(
