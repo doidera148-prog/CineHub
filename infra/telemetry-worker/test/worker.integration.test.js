@@ -849,6 +849,9 @@ test("accepts every native Android updater phase with typed failure metadata", a
     const cases = [
       ["updater_release_fetch", "IOException", 101],
       ["updater_release_fetch", "SocketTimeoutException", 111],
+      ["updater_release_fetch", "ConnectTimeoutException", 116],
+      ["updater_release_fetch", "ResponseTimeoutException", 117],
+      ["updater_release_fetch", "ReadTimeoutException", 118],
       ["updater_release_fetch", "InterruptedIOException", 112],
       ["updater_release_fetch", "UnknownHostException", 113],
       ["updater_release_fetch", "ConnectException", 114],
