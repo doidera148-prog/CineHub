@@ -1017,6 +1017,19 @@ inspect_node(root)
         self.assertIn("signature from tauri secret key", manifest)
 
 
+    def test_desktop_updater_exposes_independent_stable_and_beta_manifests(self):
+        release = job_block(self.workflow, "release")
+        self.assertIn("format('beta-build-{0}', github.run_number)", release)
+        self.assertIn("Atualizar manifesto do canal Beta", release)
+        self.assertIn("gh release upload beta latest.json", release)
+        self.assertIn("releases/download/beta/latest.json", (
+            ROOT / "src-tauri/src/updater_commands.rs"
+        ).read_text(encoding="utf-8"))
+        updater = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("desktop-update-channel", updater)
+        self.assertIn("DESKTOP_UPDATE_CHANNEL_KEY", updater)
+        self.assertIn("check_desktop_update', { channel }", updater)
+
     def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(self):
         updater_target = UPDATER_MANIFEST.updater_target
         self.assertEqual(updater_target("CineHub-setup.exe"), "windows-x86_64")
