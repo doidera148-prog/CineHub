@@ -1008,11 +1008,15 @@ inspect_node(root)
         )
         for step_name in step_names:
             with self.subTest(step=step_name):
-                marker = f"      - name: {step_name}\\n"
+                marker = f"      - name: {step_name}"
                 self.assertEqual(desktop.count(marker), 1)
-                step = desktop.split(marker, 1)[1].split("\\n      - ", 1)[0]
+                step_lines = desktop.split(marker, 1)[1].splitlines()
+                step = []
+                for line in step_lines[1:]:
+                    if line.startswith("      - "):
+                        break
+                    step.append(line)
                 self.assertIn("        shell: bash", step)
-
 
 if __name__ == "__main__":
     unittest.main()
