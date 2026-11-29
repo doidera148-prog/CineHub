@@ -538,16 +538,24 @@ test('não aceita registros legados de filmes promovidos só pelo contexto da ab
 });
 
 test('backup preserva a origem confiável de filmes de anime', () => {
-  const fav = L.cleanFav({
-    id: 'anilist:movie-1', type: 'movie', catalogKind: 'anime',
-    catalogProvider: 'anilist', name: 'A Silent Voice',
-  });
-  const progress = L.cleanProgress({
-    t: 120, duration: 1000, type: 'movie', catalogKind: 'anime',
-    catalogProvider: 'anilist', name: 'A Silent Voice',
-  });
-  assert.equal(fav.catalogProvider, 'anilist');
-  assert.equal(progress.catalogProvider, 'anilist');
+  const payload = L.createBackupData(
+    [{
+      id: 'anilist:movie-1', type: 'movie', catalogKind: 'anime',
+      catalogProvider: 'anilist', name: 'A Silent Voice',
+    }],
+    {
+      'anilist:movie-1': {
+        t: 120, duration: 1000, type: 'movie', catalogKind: 'anime',
+        catalogProvider: 'anilist', name: 'A Silent Voice',
+      },
+    },
+    '2026-11-29T00:00:00.000Z',
+  );
+  assert.equal(payload.favs[0].catalogProvider, 'anilist');
+  assert.equal(payload.progress['anilist:movie-1'].catalogProvider, 'anilist');
+  const restored = L.mergeBackupData([], {}, JSON.parse(JSON.stringify(payload)));
+  assert.equal(restored.favs[0].catalogProvider, 'anilist');
+  assert.equal(restored.progress['anilist:movie-1'].catalogProvider, 'anilist');
 });
 
 test('não confia em marcador de provedor desconhecido em dados locais', () => {
