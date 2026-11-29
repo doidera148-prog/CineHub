@@ -820,6 +820,34 @@ async function checkBillboardAndSeriesFocus() {
   await page.close();
 }
 
+async function checkAddonAccessibilityAndOnboarding() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(fixturesWithConsent);
+  await page.goto(`${base}/#/addons`);
+  const community = page.locator('#community-tab');
+  const installed = page.locator('#installed-tab');
+  await community.waitFor({ state: 'visible', timeout: 8000 });
+  const initial = await page.evaluate(() => ({
+    communityControls: document.querySelector('#community-tab')?.getAttribute('aria-controls'),
+    installedControls: document.querySelector('#installed-tab')?.getAttribute('aria-controls'),
+    communityLabel: document.querySelector('#community-panel')?.getAttribute('aria-labelledby'),
+    installedLabel: document.querySelector('#installed-panel')?.getAttribute('aria-labelledby'),
+    selected: document.querySelector('[role="tab"][aria-selected="true"]')?.id,
+    manualGuide: document.querySelector('.addon-install-guide')?.textContent || '',
+  }));
+  if (initial.communityControls !== 'community-panel' || initial.communityLabel !== 'community-tab') failures.push('[addons] aba Comunidade sem associação ARIA bidirecional');
+  if (initial.installedControls !== 'installed-panel' || initial.installedLabel !== 'installed-tab') failures.push('[addons] aba Instalados sem associação ARIA bidirecional');
+  if (initial.selected !== 'community-tab') failures.push('[addons] aba inicial não está selecionada');
+  if (!initial.manualGuide.includes('manifest.json') || !initial.manualGuide.includes('Instalados')) failures.push('[addons] orientação de instalação manual incompleta');
+  await community.focus();
+  await page.keyboard.press('ArrowRight');
+  if (await page.evaluate(() => document.activeElement?.id) !== 'installed-tab') failures.push('[addons] ArrowRight não moveu foco para Instalados');
+  if (await installed.getAttribute('aria-selected') !== 'true') failures.push('[addons] ArrowRight não selecionou Instalados');
+  await page.keyboard.press('Home');
+  if (await page.evaluate(() => document.activeElement?.id) !== 'community-tab') failures.push('[addons] Home não retornou foco à primeira aba');
+  await page.close();
+}
+
 async function checkWatchButtonNavigatesToStreamOptions() {
   const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
   await page.addInitScript(`window.__streamForTest = {
@@ -846,7 +874,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await checkBillboardAndSeriesFocus(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');

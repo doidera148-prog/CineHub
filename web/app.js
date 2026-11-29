@@ -1232,10 +1232,10 @@ async function addonsPage() {
   setView(`
     <div class="addons-heading"><div><h1>Addons</h1><p class="muted small">Amplie os catálogos e recursos do CineHub.</p></div></div>
     <div class="addon-tabs" role="tablist" aria-label="Seções de addons">
-      <button type="button" class="chip on" data-addon-tab="community" role="tab" aria-selected="true">Comunidade</button>
-      <button type="button" class="chip" data-addon-tab="installed" role="tab" aria-selected="false">Instalados</button>
+      <button type="button" id="community-tab" class="chip on" data-addon-tab="community" role="tab" aria-controls="community-panel" aria-selected="true" tabindex="0">Comunidade</button>
+      <button type="button" id="installed-tab" class="chip" data-addon-tab="installed" role="tab" aria-controls="installed-panel" aria-selected="false" tabindex="-1">Instalados</button>
     </div>
-    <section id="community-panel" class="addon-panel" role="tabpanel">
+    <section id="community-panel" class="addon-panel" role="tabpanel" aria-labelledby="community-tab" tabindex="0">
       <div class="community-status-bar"><p class="muted small">Catálogo selecionado e mantido pelo CineHub. São addons independentes de terceiros; confira a descrição e instale apenas serviços em que confia.</p><button id="check-community" type="button" class="chip small">Verificar disponibilidade</button></div>
       <div class="community-tools">
         <input id="community-search" type="search" placeholder="Buscar addons…" aria-label="Buscar addons da comunidade" autocomplete="off">
@@ -1248,12 +1248,17 @@ async function addonsPage() {
       </div>
       <div id="community-list" class="community-grid"><p class="muted">Carregando catálogo…</p></div>
     </section>
-    <section id="installed-panel" class="addon-panel" role="tabpanel" hidden>
+    <section id="installed-panel" class="addon-panel" role="tabpanel" aria-labelledby="installed-tab" tabindex="0" hidden>
       <div id="al" class="loading">Carregando addons instalados…</div>
     </section>
     <details class="addon-manual"><summary>Instalar addon por endereço</summary>
+      <div class="muted small addon-install-guide">
+        <p>Use esta opção quando recebeu o endereço de um addon confiável:</p>
+        <ol><li>Copie o endereço completo do <code>manifest.json</code> ou o link <code>stremio://</code>.</li><li>Cole no campo abaixo e selecione <strong>Instalar</strong>.</li><li>O addon ficará disponível na seção <strong>Instalados</strong>. Você pode removê-lo a qualquer momento.</li></ol>
+        <p>O CineHub não controla serviços de terceiros. Confira a origem e as permissões do addon antes de instalar.</p>
+      </div>
       <form id="af" class="addform">
-        <input id="au" placeholder="Link do manifest.json ou stremio://…" aria-label="Link do addon">
+        <input id="au" type="url" placeholder="https://exemplo.com/manifest.json ou stremio://…" aria-label="Endereço do addon" autocomplete="url">
         <button type="submit">Instalar</button>
       </form>
     </details>
@@ -1313,17 +1318,34 @@ async function addonsPage() {
     renderInstalled();
     renderCommunity();
   };
-  const selectTab = (tab) => {
+  const addonTabs = [...document.querySelectorAll('[data-addon-tab]')];
+  const selectTab = (tab, moveFocus = false) => {
     communityPanel.hidden = tab !== 'community';
     installedPanel.hidden = tab !== 'installed';
-    document.querySelectorAll('[data-addon-tab]').forEach((button) => {
+    addonTabs.forEach((button) => {
       const selected = button.dataset.addonTab === tab;
       button.classList.toggle('on', selected);
       button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      if (selected && moveFocus) button.focus({ preventScroll: true });
     });
     if (tab === 'community') checkCommunityAddons(false);
   };
-  document.querySelectorAll('[data-addon-tab]').forEach((button) => { button.onclick = () => selectTab(button.dataset.addonTab); });
+  addonTabs.forEach((button) => {
+    button.onclick = () => selectTab(button.dataset.addonTab);
+    button.onfocus = () => selectTab(button.dataset.addonTab);
+    button.onkeydown = (event) => {
+      const index = addonTabs.indexOf(button);
+      let next = null;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % addonTabs.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + addonTabs.length) % addonTabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = addonTabs.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      selectTab(addonTabs[next].dataset.addonTab, true);
+    };
+  });
   document.querySelectorAll('[data-addon-filter]').forEach((button) => {
     button.onclick = () => {
       activeFilter = button.dataset.addonFilter;
@@ -1407,7 +1429,15 @@ async function addonsPage() {
       $('#au').value = '';
       await refreshInstalled();
       selectTab('installed');
-    } catch (err) { logEvent('WARN', `instalar addon falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true }); toast(err.message); }
+    } catch (err) {
+      const category = classifyAddonFailure(err);
+      logEvent('WARN', 'instalação manual de addon falhou', {
+        source: 'addon_install', component: 'addon_manager', phase: 'manifest_install',
+        codeRef: 'web.app.addon_install', errorCategory: category,
+        telemetryReported: err?.telemetryReported === true,
+      });
+      toast(addonFailureMessage(err));
+    }
   };
 
   $('#tf').onsubmit = async (event) => {
@@ -1809,6 +1839,48 @@ function renderSeries(meta) {
   draw();
 }
 
+// Converte falhas técnicas de rede/addon em instruções acionáveis sem expor URLs,
+ // respostas HTTP, caminhos locais ou detalhes internos do backend na interface.
+function classifyAddonFailure(error) {
+  const value = String(error?.message || error || '').toLocaleLowerCase();
+  if (/timeout|timed out|tempo limite|deadline/.test(value)) return 'timeout';
+  if (/dns|resolve|name or service not known|host not found|connection refused|network|conexão|offline|unreachable/.test(value)) return 'network';
+  if (/401|403|unauthorized|forbidden|authentication|autentica/.test(value)) return 'access';
+  if (/404|410|not found/.test(value)) return 'missing';
+  if (/manifest|json|parse|invalid|incompat|schema/.test(value)) return 'manifest';
+  if (/429|rate.?limit|too many requests/.test(value)) return 'rate';
+  return 'unknown';
+}
+function addonFailureMessage(error) {
+  return ({
+    timeout: 'O addon demorou para responder. Tente novamente em instantes.',
+    network: 'Não foi possível conectar ao addon. Verifique sua conexão ou tente novamente.',
+    access: 'O addon recusou o acesso. Verifique se o serviço exige autenticação.',
+    missing: 'O endereço do addon não foi encontrado ou foi desativado.',
+    manifest: 'O addon retornou dados inválidos ou incompatíveis com o CineHub.',
+    rate: 'O addon limitou as solicitações. Aguarde um pouco antes de tentar novamente.',
+    unknown: 'O addon não respondeu corretamente. Tente novamente ou verifique o serviço.',
+  })[classifyAddonFailure(error)];
+}
+function streamFailureMessage(error) {
+  const category = classifyAddonFailure(error);
+  const message = ({
+    timeout: 'A busca de fontes demorou demais. Tente novamente.',
+    network: 'Não foi possível conectar aos addons. Verifique sua conexão e tente novamente.',
+    access: 'Um serviço recusou a solicitação. Verifique a configuração do addon.',
+    missing: 'O serviço solicitado não está disponível no momento.',
+    manifest: 'Um addon retornou uma resposta incompatível.',
+    rate: 'Os addons limitaram as solicitações. Aguarde e tente novamente.',
+    unknown: 'Não foi possível buscar fontes agora. Tente novamente.',
+  })[category];
+  logEvent('WARN', 'falha ao buscar fontes', {
+    source: 'addon_streams', component: 'addon_client', phase: 'stream_discovery',
+    codeRef: 'web.app.load_streams', errorCategory: category,
+    telemetryReported: error?.telemetryReported === true,
+  });
+  return message;
+}
+
 // Fontes do título. Respostas de cliques antigos (outro episódio) são descartadas.
 let streamsSeq = 0;
 async function loadStreams(kind, id, label, meta) {
@@ -1828,7 +1900,7 @@ async function loadStreams(kind, id, label, meta) {
         box.innerHTML = '';
         const message = document.createElement('p');
         message.className = 'muted';
-        message.textContent = `Não consegui buscar as fontes: ${err.message}`;
+        message.textContent = streamFailureMessage(err);
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'chip';
@@ -1853,7 +1925,7 @@ async function loadStreams(kind, id, label, meta) {
     for (const e of errors) {
       const p = document.createElement('p');
       p.className = 'muted small';
-      p.textContent = `${e.addon}: ${e.error}`;
+      p.textContent = `${e.addon || 'Addon'}: ${addonFailureMessage(e.error)}`;
       box.append(p);
     }
   };
