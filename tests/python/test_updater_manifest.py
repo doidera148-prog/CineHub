@@ -15,13 +15,23 @@ SPEC.loader.exec_module(MODULE)
 
 
 class UpdaterManifestTests(unittest.TestCase):
+    @staticmethod
+    def encoded_signature() -> str:
+        envelope = (
+            "untrusted comment: signature from tauri secret key\\n"
+            "RURMD+test-signature-payload\\n"
+            "trusted comment: timestamp:1\\n"
+            "test-signature\\n"
+        )
+        return base64.b64encode(envelope.encode("utf-8")).decode("ascii")
+
     def create_artifacts(self, root: Path) -> None:
         artifacts = {
-            "windows/cinehub-setup.exe": "sig-nsis",
-            "windows/cinehub.msi": "sig-msi",
-            "macos/CineHub.app.tar.gz": "sig-macos",
-            "linux/CineHub.AppImage": "sig-appimage",
-            "linux/cinehub.deb": "sig-deb",
+            "windows/cinehub-setup.exe": self.encoded_signature(),
+            "windows/cinehub.msi": self.encoded_signature(),
+            "macos/CineHub.app.tar.gz": self.encoded_signature(),
+            "linux/CineHub.AppImage": self.encoded_signature(),
+            "linux/cinehub.deb": self.encoded_signature(),
         }
         for relative, signature in artifacts.items():
             payload = root / relative
@@ -53,7 +63,7 @@ class UpdaterManifestTests(unittest.TestCase):
         )
         self.assertEqual(
             manifest["platforms"]["windows-x86_64"]["signature"],
-            "sig-nsis",
+            self.encoded_signature(),
         )
         self.assertIn(
             "/build-1420/cinehub-setup.exe",
@@ -84,7 +94,7 @@ class UpdaterManifestTests(unittest.TestCase):
             root = Path(temp)
             payload = root / "CineHub.AppImage"
             payload.write_bytes(b"test")
-            Path(f"{payload}.sig").write_text("sig", encoding="utf-8")
+            Path(f"{payload}.sig").write_text(self.encoded_signature(), encoding="utf-8")
 
             with self.assertRaisesRegex(ValueError, "windows-x86_64"):
                 MODULE.build_manifest(
@@ -92,6 +102,25 @@ class UpdaterManifestTests(unittest.TestCase):
                     "0.2.6",
                     "doidera148-prog/CineHub",
                     "build-1420",
+                    "",
+                )
+
+    def test_manifest_rejects_malformed_tauri_base64_signature(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = root / "CineHub-setup.exe"
+            payload.write_bytes(b"test")
+            Path(f"{payload}.sig").write_text("not-base64!", encoding="utf-8")
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "envelope minisign Base64 válido",
+            ):
+                MODULE.build_manifest(
+                    root,
+                    "0.2.6",
+                    "doidera148-prog/CineHub",
+                    "updater-homologation",
                     "",
                 )
 
