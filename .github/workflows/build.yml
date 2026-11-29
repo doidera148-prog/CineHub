@@ -1102,7 +1102,7 @@ jobs:
         run: |
           gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' \
             | grep '^build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes; done
           gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' \
             | grep '^beta-build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes; done
