@@ -4,7 +4,7 @@
 
   const FOCUSABLE = [
     'a[href]', 'button:not(:disabled)', 'input:not(:disabled)', 'select:not(:disabled)',
-    'textarea:not(:disabled)', 'summary', '[role="button"]', '[tabindex]:not([tabindex="-1"])',
+    'textarea:not(:disabled)', 'summary', '[role="button"]', '[role="tab"]', '[tabindex]:not([tabindex="-1"])',
     '[contenteditable="true"]'
   ].join(',');
   const DIRECTIONS = {
@@ -12,7 +12,7 @@
     DpadUp: 'up', DpadDown: 'down', DpadLeft: 'left', DpadRight: 'right'
   };
   const KEYCODE_DIRECTIONS = { 19: 'up', 20: 'down', 21: 'left', 22: 'right' };
-  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list, #sf, #catalog-search-form, #anime-search-form, .billboard';
+  const GROUPS = '.row, .episodes, .seasons, #streams, #nav-main, .addon-tabs, .dataactions, .kodi-results, #kodi-listing, .dialog-actions, .tp-list, #sf, #catalog-search-form, #anime-search-form, .billboard';
   const TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'file', 'range', 'submit', 'reset', 'color']);
   let remoteMode = false;
   let initialFocusPending = true;
@@ -340,6 +340,17 @@
         return;
       }
 
+      if (group.matches('.addon-tabs')) {
+        const index = localItems.indexOf(current);
+        let nextIndex = null;
+        if (direction === 'left' || direction === 'up') nextIndex = Math.max(0, index - 1);
+        else if (direction === 'right' || direction === 'down') nextIndex = Math.min(localItems.length - 1, index + 1);
+        if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = localItems.length - 1;
+        if (nextIndex !== null && localItems[nextIndex]) focusElement(localItems[nextIndex]);
+        return;
+      }
+
       if (group.matches('#nav-main') && (direction === 'up' || direction === 'down')) {
         const index = localItems.indexOf(current);
         const nextIndex = index + (direction === 'down' ? 1 : -1);
@@ -463,6 +474,19 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Home' || event.key === 'End') {
+      const tabs = event.target?.closest?.('.addon-tabs');
+      if (tabs) {
+        const items = focusables(tabs);
+        const target = event.key === 'Home' ? items[0] : items[items.length - 1];
+        if (target) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          focusElement(target);
+        }
+        return;
+      }
+    }
     const direction = directionOf(event);
     if (direction) {
       if (document.querySelector('#confirm[open]') && !activeModal()) return;
