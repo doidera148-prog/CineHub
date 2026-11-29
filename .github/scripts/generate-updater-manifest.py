@@ -81,6 +81,9 @@ def build_manifest(
             if not payload_path.is_file():
                 raise ValueError(f"Pacote correspondente à assinatura não existe: {payload_path}")
 
+            if target in platforms:
+                raise ValueError(f"Mais de um artefato encontrado para {target}")
+
             signature = signature_path.read_text(encoding="utf-8").strip()
             if not signature:
                 raise ValueError(f"Assinatura vazia: {signature_path}")
@@ -94,7 +97,7 @@ def build_manifest(
                 ) from error
 
             if not decoded_signature_text.startswith(
-                "untrusted comment: signature from tauri secret key\\n"
+                "untrusted comment: signature from tauri secret key\n"
             ):
                 raise ValueError(
                     f"Envelope de assinatura Tauri inválido: {payload_name}"
@@ -130,9 +133,6 @@ def build_manifest(
                     raise ValueError(
                         f"Assinatura minisign inválida para o artefato: {payload_name}"
                     )
-
-            if target in platforms:
-                raise ValueError(f"Mais de um artefato encontrado para {target}")
 
             encoded_name = quote(payload_name, safe="")
             url = (
