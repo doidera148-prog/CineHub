@@ -1072,6 +1072,7 @@ inspect_node(root)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
         self.assertIn("needs.android.result == 'success'", release)
+        self.assertIn("runs-on: ubuntu-24.04", android)
 
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
