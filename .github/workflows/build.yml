@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Histórico completo só é necessário na release agendada.
+          # Histórico completo é necessário para Stable por schedule ou watchdog.
           fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}
       - name: Resolver versão desta compilação
         id: version
@@ -1064,7 +1064,7 @@ jobs:
             memory-profile/
 
   release:
-    # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
+    # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android]
@@ -1141,7 +1141,7 @@ jobs:
       - name: Limpar releases antigas (manter as 10 mais recentes)
         if: steps.stable-gate.outputs.should_publish == 'true'
         env:
-          GH_TOKEN: ${ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           releases_json="$(mktemp)"
