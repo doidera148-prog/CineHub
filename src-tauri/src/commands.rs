@@ -196,6 +196,7 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
                     "transportUrl": addon.transport_url.clone(),
                     "type": catalog.kind.clone(),
                     "catalogId": catalog.id.clone(),
+                    "pageable": catalog.supports_skip(),
                 }));
             }
         }
@@ -207,12 +208,6 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
 /// "series". Na aba Anime, inclui esses catálogos quando o próprio addon ou catálogo
 /// se identifica explicitamente como anime, mantendo a rota original "series".
 fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str) -> bool {
-    if catalog.kind == requested {
-        return true;
-    }
-    if requested != "anime" || !matches!(catalog.kind.as_str(), "series" | "movie") {
-        return false;
-    }
     let addon_name = addon.manifest.name.to_ascii_lowercase();
     let catalog_name = catalog
         .name
@@ -220,7 +215,16 @@ fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str
         .unwrap_or_default()
         .to_ascii_lowercase();
     let catalog_id = catalog.id.to_ascii_lowercase();
-    addon_name.contains("anime") || catalog_name.contains("anime") || catalog_id.contains("anime")
+    let is_anime = catalog.kind == "anime"
+        || addon_name.contains("anime")
+        || catalog_name.contains("anime")
+        || catalog_id.contains("anime");
+
+    if requested == "anime" {
+        return is_anime && matches!(catalog.kind.as_str(), "anime" | "series" | "movie");
+    }
+
+    catalog.kind == requested && !is_anime
 }
 
 /// Tamanho máximo do texto de busca, em caracteres.
@@ -291,6 +295,7 @@ async fn run_catalogs(
                 "transportUrl": a.transport_url,
                 "type": c.kind,
                 "catalogId": c.id,
+                "pageable": c.supports_skip(),
                 "metas": metas,
                 "error": error,
             })
@@ -973,41 +978,86 @@ mod tests {
     }
 
     #[test]
-    fn anime_page_includes_series_catalogs_from_anime_addons() {
+    fn animes_season_catalogs_are_classified_as_anime_and_required_year_filter_is_excluded() {
         let addon = Installed {
-            transport_url: "https://anime.example/manifest.json".into(),
+            transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json"
+                .into(),
             manifest: addon::Manifest {
-                id: "anime.catalogs".into(),
-                version: "1".into(),
-                name: "Anime Catalogs".into(),
+                id: "animes-season-addon".into(),
+                version: "1.20.1".into(),
+                name: "Animes' season".into(),
                 description: None,
                 logo: None,
-                types: vec!["anime".into(), "series".into()],
-                id_prefixes: None,
-                resources: vec![],
+                types: vec!["movie".into(), "series".into()],
+                id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
+                resources: vec![addon::Resource::Name("catalog".into())],
                 catalogs: vec![],
             },
         };
-        let catalog = CatalogDef {
+        let seasons_series = CatalogDef {
             kind: "series".into(),
-            id: "popular".into(),
-            name: Some("Mais populares".into()),
-            extra: vec![],
+            id: "latest_anime_seasons".into(),
+            name: Some("Anime Seasons".into()),
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: false,
+            }],
         };
-        assert!(catalog_matches_kind(&addon, &catalog, "anime"));
-        assert!(!catalog_matches_kind(&addon, &catalog, "movie"));
-        assert!(catalog_matches_kind(&addon, &catalog, "series"));
+        let seasons_movie = CatalogDef {
+            kind: "movie".into(),
+            id: "latest_anime_seasons".into(),
+            name: Some("Anime Seasons".into()),
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: false,
+            }],
+        };
+        let archive = CatalogDef {
+            kind: "series".into(),
+            id: "archive_anime_seasons".into(),
+            name: Some("Anime Years".into()),
+            extra: vec![addon::ExtraDef {
+                name: "genre".into(),
+                is_required: true,
+            }],
+        };
 
-        // O addon de referência publica catálogos Stremio nativos do tipo "anime".
-        let native_anime = CatalogDef {
-            kind: "anime".into(),
-            id: "anilist_trending-now".into(),
-            name: Some("AniList - Trending Now".into()),
-            extra: vec![],
+        assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
+        assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
+        assert!(
+            !catalog_matches_kind(&addon, &seasons_movie, "movie"),
+            "catálogo identificado como anime não deve aparecer em Filmes"
+        );
+        assert!(
+            !catalog_matches_kind(&addon, &seasons_series, "series"),
+            "catálogo identificado como anime não deve aparecer em Séries"
+        );
+        assert!(
+            !seasons_series.requires_extra(),
+            "estação opcional não deve bloquear a Home"
+        );
+        assert!(
+            !seasons_series.supports_skip(),
+            "manifesto não declara paginação para Anime Seasons"
+        );
+        let paged_catalog = CatalogDef {
+            kind: "series".into(),
+            id: "paged".into(),
+            name: Some("Catálogo paginado".into()),
+            extra: vec![addon::ExtraDef {
+                name: "skip".into(),
+                is_required: false,
+            }],
         };
-        assert!(catalog_matches_kind(&addon, &native_anime, "anime"));
-        assert!(!catalog_matches_kind(&addon, &native_anime, "movie"));
-        assert!(!catalog_matches_kind(&addon, &native_anime, "series"));
+        assert!(
+            paged_catalog.supports_skip(),
+            "skip declarado deve habilitar paginação"
+        );
+        assert!(
+            archive.requires_extra(),
+            "ano obrigatório não deve ser consultado sem filtro"
+        );
+        assert!(catalog_matches_kind(&addon, &archive, "anime"));
     }
 
     #[test]
@@ -1033,6 +1083,10 @@ mod tests {
             extra: vec![],
         };
         assert!(!catalog_matches_kind(&addon, &catalog, "anime"));
+        assert!(
+            catalog_matches_kind(&addon, &catalog, "series"),
+            "catálogo comum de séries deve continuar visível em Séries"
+        );
     }
 
     #[test]

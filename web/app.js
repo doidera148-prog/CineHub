@@ -696,31 +696,19 @@ function renderBillboard(rows) {
   }, BILLBOARD_INTERVAL_MS);
 }
 
-function animeContinueWatchingRow() {
-  const seen = new Set();
-  const candidates = Object.values(store.get('progress', {}))
-    .filter((item) => item && (item.catalogKind === 'anime' || item.type === 'anime') && item.seriesId && item.name &&
-      !item.watched && item.duration > 0 && item.t > 5 && item.t < item.duration - 60)
-    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  const items = candidates.filter((item) => {
-    if (seen.has(item.seriesId)) return false;
-    seen.add(item.seriesId);
-    return true;
-  }).slice(0, 20);
-  if (!items.length) return null;
-  return {
-    title: 'Continuar assistindo',
-    addon: 'CineHub',
-    metas: items.map((item) => ({
-      id: item.seriesId,
-      type: item.type || 'anime',
-      catalogKind: 'anime',
-      name: item.name,
-      poster: item.poster || '',
-      releaseInfo: item.label || '',
-      progressRecord: item,
-    })),
-  };
+function catalogKindOf(item) {
+  if (item?.catalogKind === 'anime' || item?.type === 'anime') return 'anime';
+  return item?.type || '';
+}
+
+function catalogPersonalRows(kind) {
+  const rows = [];
+  const resume = continueWatchingRow(kind);
+  if (resume) rows.push(resume);
+  const saved = getFavs().filter((item) =>
+    item && catalogKindOf(item) === kind && item.id && item.name);
+  if (saved.length) rows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
+  return rows;
 }
 
 async function catalogPage(kind, title, alive) {
@@ -733,7 +721,7 @@ async function catalogPage(kind, title, alive) {
     </form>
     <p id="catalog-search-status" class="muted small" role="status" aria-live="polite"></p>
     <div id="catalog-search-results" hidden></div>
-    ${isAnime ? '<div id="anime-personal-rows"></div>' : ''}<div id="rows">${skeleton()}${skeleton()}</div>`);
+    <div id="personal-rows"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
 
   const catalogSearchForm = $('#catalog-search-form');
   const catalogSearchInput = $('#catalog-search-input');
@@ -749,14 +737,14 @@ async function catalogPage(kind, title, alive) {
       catalogSearchResults.innerHTML = '';
       catalogSearchStatus.textContent = '';
       $('#rows').hidden = false;
-      $('#anime-personal-rows')?.removeAttribute('hidden');
+      $('#personal-rows')?.removeAttribute('hidden');
       return;
     }
     catalogSearchResults.hidden = false;
     catalogSearchResults.setAttribute('aria-busy', 'true');
     catalogSearchResults.innerHTML = skeleton(4);
     $('#rows').hidden = true;
-    $('#anime-personal-rows')?.setAttribute('hidden', '');
+    $('#personal-rows')?.setAttribute('hidden', '');
     catalogSearchStatus.textContent = 'Pesquisando neste catálogo…';
     try {
       // O backend restringe a consulta aos catálogos do tipo solicitado.
@@ -794,29 +782,22 @@ async function catalogPage(kind, title, alive) {
     flushSearch(catalogSearchInput, runCatalogSearch);
   };
 
-  // O progresso e os favoritos de anime continuam locais e aparecem antes dos catálogos remotos.
-  if (isAnime) {
-    const personalRows = [];
-    const resume = animeContinueWatchingRow();
-    if (resume) personalRows.push(resume);
-    const saved = getFavs().filter((item) =>
-      item && (item.catalogKind === 'anime' || item.type === 'anime') && item.id && item.name);
-    if (saved.length) personalRows.push({ title: 'Minha lista', addon: 'Sua biblioteca', metas: saved });
-    if (personalRows.length) {
-      renderRows(personalRows, '', {
-        pageable: false,
-        targetId: 'anime-personal-rows',
-        contentKind: 'anime',
-        dedupeState: animeSeen,
-      });
-    } else {
-      $('#anime-personal-rows')?.remove();
-    }
+  // Todas as abas usam as mesmas fileiras locais; apenas o tipo de conteúdo muda.
+  const personalRows = catalogPersonalRows(kind);
+  if (personalRows.length) {
+    renderRows(personalRows, '', {
+      pageable: false,
+      targetId: 'personal-rows',
+      contentKind: isAnime ? 'anime' : '',
+      dedupeState: animeSeen,
+    });
+  } else {
+    $('#personal-rows')?.remove();
   }
 
   let remoteRows = [];
   const emptyMessage = isAnime
-    ? 'Nenhum catálogo de anime foi encontrado. Instale o Anime Catalogs ou outro addon de catálogos na aba Addons.'
+    ? 'Nenhum catálogo de anime foi encontrado. Instale Animes\' season ou outro addon de catálogos na aba Addons.'
     : 'Nenhum catálogo disponível para este tipo.';
   $('#rows').setAttribute('aria-busy', 'true');
   try {
@@ -1108,38 +1089,16 @@ async function importData(file) {
   }
 }
 
-// Anime Catalogs: configuração pronta com catálogos populados, pesquisa e conversão Cinemeta.
-const ANIME_CATALOGS_CONFIG = Object.freeze({
-  cinemeta: 'on',
-  search: 'on',
-  'myanimelist_top-all-time': 'on',
-  'myanimelist_top-airing': 'on',
-  myanimelist_popular: 'on',
-  'myanimelist_most-favorited': 'on',
-  'anilist_trending-now': 'on',
-  'anilist_popular-this-season': 'on',
-  'anilist_upcoming-next-season': 'on',
-  'anilist_all-time-popular': 'on',
-  'anilist_top-anime': 'on',
-  'kitsu_top-airing': 'on',
-  'kitsu_most-popular': 'on',
-  'kitsu_highest-rated': 'on',
-  kitsu_newest: 'on',
-  'anisearch_top-all-time': 'on',
-  anisearch_trending: 'on',
-  anisearch_popular: 'on',
-  livechart_popular: 'on',
-});
-const ANIME_CATALOGS_MANIFEST_URL =
-  'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/' +
-  encodeURIComponent(JSON.stringify(ANIME_CATALOGS_CONFIG)) + '/manifest.json';
+// Animes' season: catálogo estático de temporadas, sem busca, metadados ou streams próprios.
+const ANIMES_SEASON_MANIFEST_URL =
+  'https://victorgveloso.github.io/animes-season-addon/manifest.json';
 
 const COMMUNITY_ADDONS = [
-  { id: 'org.stremio.animecatalogs', name: 'Anime Catalogs', version: '1.0.3',
-    description: 'Catálogos de MyAnimeList, AniList, Kitsu, aniSearch e LiveChart, com pesquisa e integração de IDs Cinemeta. Fornece descoberta e metadados; fontes de vídeo dependem de addons de reprodução compatíveis.',
-    url: ANIME_CATALOGS_MANIFEST_URL,
-    logo: 'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/addon-logo.png',
-    categories: ['anime', 'catalog'], tags: ['Anime', 'MyAnimeList', 'AniList', 'Kitsu', 'aniSearch', 'LiveChart', 'Busca', 'Metadados'] },
+  { id: 'animes-season-addon', name: "Animes' season", version: '1.20.1',
+    description: 'Catálogo de temporadas atuais de anime e arquivo por ano. Não fornece busca, metadados independentes nem streams.',
+    url: ANIMES_SEASON_MANIFEST_URL,
+    logo: '',
+    categories: ['anime', 'catalog'], tags: ['Anime', 'AniList', 'Temporadas', 'Catálogo'] },
   { id: 'community.anime.kitsu', name: 'Anime Kitsu', version: '0.0.10',
     description: 'Catálogos de animes populares, em exibição e mais bem avaliados, com metadados do Kitsu.',
     url: 'https://anime-kitsu.strem.fun/manifest.json', logo: '',
@@ -1442,7 +1401,7 @@ function renderRows(rows, emptyMsg, { pageable = true, targetId = 'rows', conten
   const effectiveKind = contentKind || rows.find((row) => row?.contentKind)?.contentKind || '';
   const animeSeen = effectiveKind === 'anime' ? (dedupeState || new Set()) : null;
   for (const row of rows) {
-    const element = rowEl(row, pageable && Boolean(row.transportUrl), effectiveKind, animeSeen);
+    const element = rowEl(row, pageable && Boolean(row.transportUrl) && row.pageable !== false, effectiveKind, animeSeen);
     if (element) box.append(element);
   }
 }
@@ -3077,22 +3036,32 @@ function closePlayer(fromHistory = false, save = true, preserveHistory = false) 
 }
 
 // Fila de títulos com progresso parcial, do mais recente ao mais antigo.
-function continueWatchingRow() {
-  const items = Object.values(store.get('progress', {}))
-    .filter((p) => p && !p.watched && p.duration > 0 && p.t > 5 && p.t < p.duration - 60)
-    .sort((a, b) => b.updated - a.updated)
-    .slice(0, 20);
+function continueWatchingRow(kind = '') {
+  const candidates = Object.values(store.get('progress', {}))
+    .filter((p) => p && !p.watched && p.duration > 0 && p.t > 5 && p.t < p.duration - 60 &&
+      (!kind || (p.seriesId && p.name && catalogKindOf(p) === kind)))
+    .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0));
+  let items = candidates;
+  if (kind) {
+    const seen = new Set();
+    items = candidates.filter((item) => {
+      if (seen.has(item.seriesId)) return false;
+      seen.add(item.seriesId);
+      return true;
+    });
+  }
+  items = items.slice(0, 20);
   if (!items.length) return null;
   return {
     title: 'Continuar assistindo',
     addon: 'CineHub',
     metas: items.map((p) => ({
       id: p.seriesId,
-      type: p.type,
-      ...(p.catalogKind === 'anime' || p.type === 'anime' ? { catalogKind: 'anime' } : {}),
+      type: p.type || kind,
+      ...(catalogKindOf(p) === 'anime' ? { catalogKind: 'anime' } : {}),
       name: p.name,
-      poster: p.poster,
-      releaseInfo: p.label,
+      poster: p.poster || '',
+      releaseInfo: p.label || '',
       progressRecord: p,
     })),
   };

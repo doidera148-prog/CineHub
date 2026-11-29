@@ -139,13 +139,13 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   }
   if (cmd === 'install_addon') {
     window.__addonInstallUrls.push(args.url);
-    return { ok: true, name: 'Anime Catalogs' };
+    return { ok: true, name: "Animes\u0027 season" };
   }
   if (cmd === 'list_addons') return window.__addonInstallUrls.map((url) => ({
     transportUrl: url,
     manifest: {
-      id: 'org.stremio.animecatalogs', version: '1.0.3', name: 'Anime Catalogs',
-      types: ['anime', 'movie', 'series'], resources: ['catalog', 'meta'], catalogs: []
+      id: 'animes-season-addon', version: '1.20.1', name: "Animes\u0027 season",
+      types: ['movie', 'series'], resources: ['catalog'], catalogs: []
     }
   }));
   return {};
@@ -157,7 +157,7 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 await page.addInitScript(fixture);
-const seedAnimePersonalLibrary = () => page.evaluate(() => {
+const seedPersonalLibrary = () => page.evaluate(() => {
   localStorage.setItem('favs', JSON.stringify([
     { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
     { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
@@ -352,29 +352,52 @@ try {
   assert.equal(await page.locator('#top-search-form').isVisible(), true,
     'a barra global deve continuar disponível na página inicial');
 
-  // A aba Animes usa o mesmo layout de catálogos de Filmes e Séries, mantendo dados pessoais locais.
+  // As três abas usam as mesmas fileiras locais, filtradas pelo tipo de conteúdo.
+  await seedPersonalLibrary();
+  await page.goto(`${base}/#/movies`);
+  await page.waitForSelector('#personal-rows .row');
+  const moviePersonalContent = await page.locator('#personal-rows').innerText();
+  assert.match(moviePersonalContent, /Continuar assistindo/);
+  assert.match(moviePersonalContent, /Filme em andamento/);
+  assert.match(moviePersonalContent, /Filme que não deve aparecer/);
+  assert.doesNotMatch(moviePersonalContent, /Anime|Série em andamento|Série que não deve aparecer/,
+    'a aba Filmes não deve misturar progresso ou favoritos de séries e animes');
+  assert.equal(await page.locator('#personal-rows a.card[href="#/detail/movie/movie-progress-1"]').count(), 1);
+
+  await page.goto(`${base}/#/series`);
+  await page.waitForSelector('#personal-rows .row');
+  const seriesPersonalContent = await page.locator('#personal-rows').innerText();
+  assert.match(seriesPersonalContent, /Continuar assistindo/);
+  assert.match(seriesPersonalContent, /Série em andamento/);
+  assert.match(seriesPersonalContent, /Série que não deve aparecer/);
+  assert.match(seriesPersonalContent, /Série com episódio retomável/);
+  assert.doesNotMatch(seriesPersonalContent, /Anime|Filme em andamento|Filme que não deve aparecer/,
+    'a aba Séries não deve misturar progresso ou favoritos de filmes e animes');
+  assert.equal(await page.locator('#personal-rows a.card[href="#/detail/series/series-fallback-1"]').count(), 1);
+
+  // A aba Animes usa as mesmas fileiras locais de Filmes e Séries, mantendo seus dados isolados.
   // A busca contextual de anime acima já visitou essa rota; reinicia os marcadores da fixture
   // para que este teste volte a validar o estado intermediário de carregamento.
   await page.evaluate(() => {
     window.__animeHomeStarted = false;
     window.__animeHomeFinished = false;
   });
-  await seedAnimePersonalLibrary();
+  await seedPersonalLibrary();
   await page.goto(`${base}/#/animes`);
-  await page.waitForSelector('#anime-personal-rows');
+  await page.waitForSelector('#personal-rows');
   await page.waitForFunction(() => window.__animeHomeStarted === true);
   assert.equal(await page.locator('h1').innerText(), 'Animes');
   assert.equal(await page.locator('#anime-search-form').count(), 0,
     'a aba Animes não deve criar um formulário de busca separado');
   assert.equal(await page.locator('#top-search-form').isVisible(), false,
     'a aba Animes deve ocultar a barra global e manter somente a busca contextual');
-  assert.equal(await page.locator('#anime-personal-rows').isVisible(), true,
+  assert.equal(await page.locator('#personal-rows').isVisible(), true,
     'fileiras pessoais locais devem aparecer enquanto os catálogos remotos carregam');
   assert.equal(await page.locator('#rows .strip[aria-hidden="true"]').count(), 2,
     'os catálogos devem continuar em carregamento enquanto as fileiras pessoais já estão visíveis');
   assert.equal(await page.evaluate(() => window.__animeHomeFinished === true), false);
   await page.waitForFunction(() => window.__animeHomeFinished === true);
-  const personalContent = await page.locator('#anime-personal-rows').innerText();
+  const personalContent = await page.locator('#personal-rows').innerText();
   assert.match(personalContent, /Continuar assistindo/);
   assert.match(personalContent, /Anime para continuar/);
   assert.doesNotMatch(personalContent, /Anime episódio antigo/,
@@ -383,7 +406,7 @@ try {
   assert.match(personalContent, /Anime salvo/);
   assert.match(personalContent, /Anime filme salvo/);
   assert.match(personalContent, /Anime filme em andamento/);
-  const animeResumeCard = page.locator('#anime-personal-rows a.card[href="#/detail/series/anime-resume-1/anime"]');
+  const animeResumeCard = page.locator('#personal-rows a.card[href="#/detail/series/anime-resume-1/anime"]');
   assert.equal(await animeResumeCard.count(), 1, 'a fileira pessoal deve manter um único cartão por série de anime');
   assert.equal(await animeResumeCard.locator('.progress span').getAttribute('style'), 'width:16.7%',
     'o cartão de anime deve usar o episódio parcialmente assistido, mesmo que outro episódio mais recente esteja concluído');
@@ -431,31 +454,18 @@ try {
   assert.equal(savedAnime.catalogKind, 'anime',
     'favoritos devem preservar a categoria anime sem alterar o tipo técnico do catálogo');
   await page.goto(`${base}/#/animes`);
-  await page.waitForFunction(() => document.querySelector('#anime-personal-rows')?.textContent.includes('Anime encontrado na rota'));
-  assert.match(await page.locator('#anime-personal-rows').innerText(), /Anime encontrado na rota/);
+  await page.waitForFunction(() => document.querySelector('#personal-rows')?.textContent.includes('Anime encontrado na rota'));
+  assert.match(await page.locator('#personal-rows').innerText(), /Anime encontrado na rota/);
 
-  // O catálogo da comunidade instala a URL já configurada, incluindo busca e conversão Cinemeta.
+  // A comunidade instala o manifesto oficial, sem presumir busca ou recursos de streams.
   await page.goto(`${base}/#/addons`);
-  const animeCatalogInstall = page.locator('[data-community-install="org.stremio.animecatalogs"]');
+  const animeCatalogInstall = page.locator('[data-community-install="animes-season-addon"]');
   await animeCatalogInstall.waitFor({ state: 'visible' });
   await animeCatalogInstall.click();
   await page.waitForFunction(() => window.__addonInstallUrls.length === 1);
-  const animeCatalogConfig = await page.evaluate(() => {
-    const installedUrl = window.__addonInstallUrls[0];
-    const encodedConfig = new URL(installedUrl).pathname.split('/').filter(Boolean).at(-2);
-    return JSON.parse(decodeURIComponent(encodedConfig));
-  });
-  assert.equal(animeCatalogConfig.search, 'on', 'a configuração pronta deve ativar pesquisa');
-  assert.equal(animeCatalogConfig.cinemeta, 'on', 'a configuração pronta deve ativar conversão de IDs para Cinemeta');
-  assert.equal(animeCatalogConfig['anilist_trending-now'], 'on');
-  assert.equal(animeCatalogConfig['myanimelist_top-all-time'], 'on');
-  assert.equal(animeCatalogConfig['kitsu_most-popular'], 'on');
-  assert.equal(animeCatalogConfig['anisearch_trending'], 'on');
-  assert.equal(animeCatalogConfig.livechart_popular, 'on');
-  assert.equal(Object.hasOwn(animeCatalogConfig, 'notifymoe_airing-now'), false,
-    'a lista Notify.Moe deve permanecer desabilitada enquanto o upstream só fornece entradas antigas');
+  assert.equal(await page.evaluate(() => window.__addonInstallUrls[0]), 'https://victorgveloso.github.io/animes-season-addon/manifest.json');
   await page.waitForFunction(() =>
-    document.querySelector('[data-community-install="org.stremio.animecatalogs"]')?.textContent.includes('Instalado'));
+    document.querySelector('[data-community-install="animes-season-addon"]')?.textContent.includes('Instalado'));
 
   // Acentos, símbolos, aspas e caracteres CJK devem atravessar a pesquisa sem corrupção.
   await page.goto(`${base}/#/search?q=inicial`);
