@@ -99,7 +99,7 @@ internal object AndroidUpdatePolicy {
                 is SecurityException -> return "SecurityException"
                 is IllegalArgumentException -> return "IllegalArgumentException"
                 is IllegalStateException -> return "IllegalStateException"
-                is IOException -> return "IOException"
+                is IOException -> if (cause.cause == null) return "IOException"
             }
             current = cause.cause?.takeIf { it !== cause }
         }
