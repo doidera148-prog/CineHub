@@ -426,10 +426,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
-        self.assertIn("tail -n +11", release)
+        self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
         self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
-        self.assertIn("isPrerelease == true", release)
+        cleanup_script = (ROOT / ".github" / "scripts" / "prune_release_tags.py").read_text(encoding="utf-8")
+        self.assertIn('prefix = "build-"', cleanup_script)
+        self.assertIn('prefix = "beta-build-"', cleanup_script)
+        self.assertIn("return tags[keep:]", cleanup_script)
         self.assertIn("fail_on_unmatched_files: false", release)
 
     def test_release_notes_extractor_selects_one_version_and_fails_when_missing(self):
