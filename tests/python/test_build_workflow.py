@@ -1090,14 +1090,11 @@ inspect_node(root)
     def test_updater_manifest_rejects_missing_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact_root = pathlib.Path(directory)
-            payload = artifact_root / "CineHub-setup.exe"
-            payload.write_bytes(b"test-payload")
-            payload.with_name(payload.name + ".sig").write_text(
-                "test-signature",
-                encoding="utf-8",
-            )
 
-            with self.assertRaisesRegex(ValueError, "Artefatos assinados obrigatórios ausentes"):
+            with self.assertRaisesRegex(
+                ValueError,
+                "Artefatos assinados obrigatórios ausentes: windows-x86_64",
+            ):
                 UPDATER_MANIFEST.build_manifest(
                     artifact_root=artifact_root,
                     version="0.2.5",
