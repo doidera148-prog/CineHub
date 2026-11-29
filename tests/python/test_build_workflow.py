@@ -88,7 +88,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "prettier@3.6.2 --check",
             "node --check",
             "eslint@10.15.0",
-            "python3 -m compileall -q src-tauri/google-tv tests/python",
+            "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
             "python3 -m unittest discover -s tests/python -v",
             "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
             "cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd",
