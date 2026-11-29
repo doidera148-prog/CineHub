@@ -1,0 +1,12 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-open-compose-preview"
+description = "Enables the open_compose_preview command."
+commands.allow = ["open_compose_preview"]
+
+[[permission]]
+identifier = "deny-open-compose-preview"
+description = "Denies the open_compose_preview command."

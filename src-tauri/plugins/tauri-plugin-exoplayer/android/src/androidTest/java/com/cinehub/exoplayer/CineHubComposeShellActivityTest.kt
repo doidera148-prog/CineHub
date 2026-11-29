@@ -24,33 +24,48 @@ class CineHubComposeShellActivityTest {
     @Test
     fun dpadMovesFocusAcrossAvailablePrimaryControlsWithoutCatalogData() {
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
+        awaitRealWindowFocus()
+        assertEventuallyFocused("compose-featured")
 
         composeRule.onNodeWithTag("compose-featured").performKeyInput {
             pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-close").assertIsFocused()
+        assertEventuallyFocused("compose-close")
 
         composeRule.onNodeWithTag("compose-close").performKeyInput {
             pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-featured").assertIsFocused()
+        assertEventuallyFocused("compose-featured")
     }
 
     @Test
     fun focusIsRestoredAfterActivityRecreation() {
         composeRule.waitForIdle()
+        awaitRealWindowFocus()
         composeRule.onNodeWithTag("compose-featured").performKeyInput {
             pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-close").assertIsFocused()
+        assertEventuallyFocused("compose-close")
+        assertEquals(
+            ComposeShellFocusPolicy.Node.CLOSE.name,
+            composeRule.activity.lastFocusedNodeName,
+        )
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-close").assertIsFocused()
+        assertEquals(
+            ComposeShellFocusPolicy.Node.CLOSE.name,
+            composeRule.activity.lastFocusedNodeName,
+        )
+        awaitRealWindowFocus()
+        assertEventuallyFocused("compose-close")
+        assertEquals(
+            ComposeShellFocusPolicy.Node.CLOSE.name,
+            composeRule.activity.lastFocusedNodeName,
+        )
     }
 
     @Test
@@ -62,6 +77,24 @@ class CineHubComposeShellActivityTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
     }
+    private fun awaitRealWindowFocus() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.activity.window.decorView.hasWindowFocus()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun assertEventuallyFocused(testTag: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            try {
+                composeRule.onNodeWithTag(testTag).assertIsFocused()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+    }
+
     @Test
     fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -72,6 +105,32 @@ class CineHubComposeShellActivityTest {
             scenario.onActivity { activity ->
                 assertEquals(0, activity.loadedCatalogCount)
                 assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+
+    @Test
+    fun composeDetailParsesMetadataAndEpisodeListForDpadNavigation() {
+        val payload = """{"id":"tt123","kind":"series","contentKind":"","name":"Série de teste","description":"Sinopse","releaseInfo":"2026","genres":["Drama"],"videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},{"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}"""
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                assertEquals(2, activity.loadedDetailEpisodeCount)
+                assertFalse("Compose detail must remain open", activity.isFinishing)
+            }
+            listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)
+                .forEach { keyCode ->
+                    instrumentation.sendKeyDownUpSync(keyCode)
+                    instrumentation.waitForIdleSync()
+                }
+            scenario.onActivity { activity ->
+                assertFalse("Compose detail must remain open during D-pad navigation", activity.isFinishing)
             }
         }
     }
