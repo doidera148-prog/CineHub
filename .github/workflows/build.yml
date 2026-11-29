@@ -7,8 +7,11 @@ on:
       - "**.md"
   pull_request:
   workflow_dispatch:
+  repository_dispatch:
+    types: [stable-watchdog]
   schedule:
-    - cron: "37 6 * * *"
+    - cron: "37 3 * * *"
+      timezone: "America/Maceio"
 
 # Permissão mínima por padrão; só o job de release pode escrever (ver `release`).
 permissions:
@@ -16,8 +19,8 @@ permissions:
 
 # Um build por branch: um push novo cancela o build anterior ainda em andamento.
 concurrency:
-  group: build-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: build-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'repository_dispatch' }}
 
 jobs:
   prepare-release:
@@ -28,22 +31,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Histórico completo só é necessário na release agendada.
-          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          # Histórico completo é necessário para Stable por schedule ou watchdog.
+          fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}
       - name: Resolver versão desta compilação
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          IS_STABLE_TRIGGER: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           current_version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json", encoding="utf-8"))["version"])')
           should_release=true
 
-          # A execução agendada só publica quando main recebeu commits desde
-          # a última release. Evita versões diárias sem mudanças reais.
-          if [ "$EVENT_NAME" = "schedule" ]; then
+          # Schedule e fallback externo só publicam se main recebeu commits
+          # desde a última Stable. Sem mudanças, os jobs pesados são ignorados.
+          if [ "$IS_STABLE_TRIGGER" = "true" ]; then
             latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
             if [ -n "$latest_tag" ]; then
               git fetch --force --tags origin
@@ -80,7 +84,7 @@ jobs:
 
   test:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || (github.event_name != 'schedule' && github.event_name != 'repository_dispatch') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,7 +108,7 @@ jobs:
 
   lint:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || (github.event_name != 'schedule' && github.event_name != 'repository_dispatch') }}
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -150,7 +154,7 @@ jobs:
         run: |
           find web tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'web/vendor/*' -print0 | xargs -0 -r npx --yes eslint@10.15.0 --no-config-lookup --rule 'no-unused-vars:error'
       - name: Validar sintaxe Python
-        run: python3 -m compileall -q src-tauri/google-tv tests/python
+        run: python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python
       - name: Verificar build.yml e executar testes de regressão Python
         run: python3 -m unittest discover -s tests/python -v
       - name: Validar metadados e dependências Rust
@@ -191,7 +195,7 @@ jobs:
 
   web-smoke:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || (github.event_name != 'schedule' && github.event_name != 'repository_dispatch') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,7 +237,7 @@ jobs:
 
   desktop:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || (github.event_name != 'schedule' && github.event_name != 'repository_dispatch') }}
     strategy:
       fail-fast: false
       matrix:
@@ -385,7 +389,7 @@ jobs:
 
   android:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' || github.event_name != 'schedule' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' || (github.event_name != 'schedule' && github.event_name != 'repository_dispatch') }}
     # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
     # O APK arm64-v8a continua sendo gerado e verificado separadamente.
     runs-on: ubuntu-24.04
@@ -1060,27 +1064,65 @@ jobs:
             memory-profile/
 
   release:
-    # Pushes na main publicam Beta (pre-release); o agendamento publica Stable.
+    # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.
-    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android]
+    concurrency:
+      group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
+      cancel-in-progress: false
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Revalidar se ainda existem commits para uma Stable
+        id: stable-gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          should_publish=true
+          if [ "$EVENT_NAME" != "push" ]; then
+            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
+            if [ -n "$latest_tag" ]; then
+              git fetch --force --tags origin
+              if ! git cat-file -e "$latest_tag^{commit}" 2>/dev/null; then
+                echo "::error::A tag Stable não está disponível localmente: $latest_tag"
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$latest_tag" "$GITHUB_SHA"; then
+                echo "::error::A última Stable não é ancestral do commit atual de main; publicação bloqueada."
+                exit 1
+              fi
+              commits_since_release=$(git rev-list --count "$latest_tag..$GITHUB_SHA")
+              if [ "$commits_since_release" -eq 0 ]; then
+                should_publish=false
+                echo "Nenhum commit novo desde $latest_tag; publicação duplicada ignorada."
+              fi
+            fi
+          fi
+          echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
       - name: Gerar notas automáticas da versão
+        if: steps.stable-gate.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
         # O script usa gh api .../releases/generate-notes com fallback testado.
         run: bash .github/scripts/generate-release-notes.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.stable-gate.outputs.should_publish == 'true'
         with:
           path: artifacts
       - name: Listar arquivos
+        if: steps.stable-gate.outputs.should_publish == 'true'
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
+        if: steps.stable-gate.outputs.should_publish == 'true'
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ github.event_name == 'push' && format('beta-build-{0}', github.run_number) || format('build-{0}', github.run_number) }}
@@ -1097,12 +1139,38 @@ jobs:
             artifacts/**/*.idsig
           fail_on_unmatched_files: false
       - name: Limpar releases antigas (manter as 10 mais recentes)
+        if: steps.stable-gate.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
         run: |
-          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' \
-            | grep '^build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
-          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' \
-            | grep '^beta-build-' | tail -n +11 \
-            | while read -r tag; do gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+          set -euo pipefail
+          releases_json="$(mktemp)"
+          obsolete_tags="$(mktemp)"
+          error_file="$(mktemp)"
+          trap 'rm -f "$releases_json" "$obsolete_tags" "$error_file"' EXIT
+
+          # Cada publicação limpa apenas seu próprio canal; Beta e Stable não disputam tags.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isPrerelease > "$releases_json"
+          python3 .github/scripts/prune_release_tags.py "$releases_json" "$RELEASE_CHANNEL" > "$obsolete_tags"
+
+          delete_release_and_tag() {
+            local tag="$1"
+            echo "Removendo release antiga: $tag"
+            # A Release é removida separadamente para tolerar referências de tag já ausentes.
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>"$error_file"; then
+              gh api --silent --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
+              echo "Tag removida: $tag"
+            elif grep -Eqi 'HTTP 404|Not Found' "$error_file"; then
+              echo "::notice::A tag $tag já não existe; limpeza concluída sem erro."
+            else
+              cat "$error_file" >&2
+              return 1
+            fi
+          }
+
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            delete_release_and_tag "$tag"
+          done < "$obsolete_tags"
