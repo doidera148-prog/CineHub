@@ -1,3 +1,4 @@
+import importlib.util
 import pathlib
 import re
 import subprocess
@@ -7,6 +8,14 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
+UPDATER_MANIFEST_PATH = ROOT / ".github" / "scripts" / "generate-updater-manifest.py"
+UPDATER_MANIFEST_SPEC = importlib.util.spec_from_file_location(
+    "cinehub_updater_manifest", UPDATER_MANIFEST_PATH
+)
+if UPDATER_MANIFEST_SPEC is None or UPDATER_MANIFEST_SPEC.loader is None:
+    raise RuntimeError("Não foi possível carregar o gerador do manifesto do atualizador")
+UPDATER_MANIFEST = importlib.util.module_from_spec(UPDATER_MANIFEST_SPEC)
+UPDATER_MANIFEST_SPEC.loader.exec_module(UPDATER_MANIFEST)
 
 
 def job_block(workflow, name):
@@ -32,6 +41,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("group: build-" + "$" + "{{ github.ref }}-" + "$" + "{{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}", self.workflow)
         self.assertIn("types: [stable-watchdog]", self.workflow)
         self.assertIn("fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
+
+    def test_desktop_matrix_runs_on_pull_requests_for_required_platform_checks(self):
+        desktop = job_block(self.workflow, "desktop")
+        self.assertIn("if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop)
+        self.assertIn("platform: ${{ fromJSON(", desktop)
+        self.assertIn('["ubuntu-22.04", "windows-latest", "macos-latest"]', desktop)
+        self.assertIn('["windows-latest"]', desktop)
+        self.assertNotIn("github.event_name == 'pull_request'", desktop.split("platform:", 1)[1].splitlines()[0])
+        android = job_block(self.workflow, "android")
+        self.assertIn(
+            "github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater'",
+            android,
+        )
 
     def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
         self.assertEqual(
@@ -323,7 +345,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("Beta recebe versões antecipadas", app_js)
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
-        self.assertIn("const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
+        self.assertIn("const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
         self.assertIn("function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})", app_js)
         self.assertIn("store.get(androidUpdateLastCheckKey(channel), 0)", app_js)
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
@@ -960,7 +982,205 @@ inspect_node(root)
         self.assertIn("windows_version::OsVersion::current()", webview2)
         self.assertIn('windows-version = "0.1"', manifest)
         self.assertTrue(webview2.rstrip().endswith("}"))
+    def test_desktop_updater_homologation_is_marker_gated_and_keeps_stable_separate(self):
+        self.assertIn("branches: [main, feat/windows-auto-updater]", self.workflow)
+        self.assertIn("IS_UPDATER_HOMOLOGATION", self.workflow)
+        self.assertIn(
+            "contains(github.event.head_commit.message, '[updater-homologation]')",
+            self.workflow,
+        )
+        self.assertIn(
+            "releases/download/updater-homologation/latest.json",
+            self.workflow,
+        )
+        desktop = job_block(self.workflow, "desktop")
+        self.assertIn("secrets.TAURI_SIGNING_PRIVATE_KEY || ''", desktop)
+        build_steps = desktop.split("      - name: Gerar pacotes (macOS/Linux)", 1)[1]
+        self.assertNotIn(
+            "TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
+            build_steps,
+        )
+        self.assertIn("secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || ''", build_steps)
+        for job in ("test", "lint", "web-smoke", "desktop", "android"):
+            with self.subTest(job=job):
+                self.assertIn(
+                    "needs.prepare-release.outputs.should_release == 'true'",
+                    job_block(self.workflow, job),
+                )
+        release = job_block(self.workflow, "release")
+        self.assertIn("'updater-homologation'", release)
+        self.assertIn("overwrite_files: true", release)
+        self.assertIn(
+            "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
+            release,
+        )
+        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        manifest = (
+            ROOT / ".github/scripts/generate-updater-manifest.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"minisign"', manifest)
+        self.assertIn("Assinatura minisign inválida", manifest)
+        self.assertIn("signature from tauri secret key", manifest)
 
+
+    def test_desktop_updater_exposes_independent_stable_and_beta_manifests(self):
+        release = job_block(self.workflow, "release")
+        self.assertIn("format('beta-build-{0}', github.run_number)", release)
+        self.assertIn("Atualizar manifesto do canal Beta", release)
+        self.assertIn("gh release upload beta latest.json", release)
+        self.assertIn("releases/download/beta/latest.json", (
+            ROOT / "src-tauri/src/updater_commands.rs"
+        ).read_text(encoding="utf-8"))
+        updater = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("desktop-update-channel", updater)
+        self.assertIn("DESKTOP_UPDATE_CHANNEL_KEY", updater)
+        self.assertIn("check_desktop_update', { channel }", updater)
+
+    def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(self):
+        updater_target = UPDATER_MANIFEST.updater_target
+        self.assertEqual(updater_target("CineHub-setup.exe"), "windows-x86_64")
+        self.assertEqual(updater_target("CineHub_aarch64.app.tar.gz"), "darwin-aarch64")
+        self.assertEqual(updater_target("CineHub_amd64.AppImage"), "linux-x86_64")
+        self.assertIsNone(updater_target("CineHub.msi"))
+        self.assertIsNone(updater_target("CineHub.deb"))
+        self.assertIsNone(updater_target("CineHub.dmg"))
+
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+            payloads = (
+                "CineHub-setup.exe",
+                "CineHub_aarch64.app.tar.gz",
+                "CineHub_amd64.AppImage",
+                "CineHub.msi",
+                "CineHub.deb",
+            )
+            for filename in payloads:
+                payload = artifact_root / filename
+                payload.write_bytes(b"test-payload")
+                payload.with_name(filename + ".sig").write_text(
+                    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUg==",
+                    encoding="utf-8",
+                )
+
+            generated = UPDATER_MANIFEST.build_manifest(
+                artifact_root=artifact_root,
+                version="0.2.5",
+                repository="doidera148-prog/CineHub",
+                release_tag="updater-homologation",
+                notes="Homologação",
+            )
+
+        self.assertEqual(
+            set(generated["platforms"]),
+            {"windows-x86_64"},
+        )
+        self.assertTrue(
+            all(
+                "/releases/download/updater-homologation/" in platform["url"]
+                for platform in generated["platforms"].values()
+            )
+        )
+
+    def test_updater_homologation_builds_and_publishes_windows_only(self):
+        desktop = job_block(self.workflow, "desktop")
+        android = job_block(self.workflow, "android")
+        release = job_block(self.workflow, "release")
+        self.assertIn("fromJSON(github.event_name == 'push'", desktop)
+        self.assertIn("'[\"windows-latest\"]'", desktop)
+        self.assertIn("'[\"ubuntu-22.04\", \"windows-latest\", \"macos-latest\"]'", desktop)
+        self.assertIn("'[updater-homologation]'", desktop)
+        self.assertIn("&& !(github.event_name == 'push'", android)
+        self.assertIn("needs.android.result == 'skipped'", release)
+        self.assertIn("needs.android.result == 'success'", release)
+        self.assertIn("runs-on: ubuntu-24.04", android)
+
+    def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+            for filename in ("CineHub-setup.exe", "CineHub-setup-duplicate.exe"):
+                payload = artifact_root / filename
+                payload.write_bytes(b"test-payload")
+                payload.with_name(filename + ".sig").write_text(
+                    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUg==",
+                    encoding="utf-8",
+                )
+
+            with self.assertRaisesRegex(ValueError, "Mais de um artefato encontrado"):
+                UPDATER_MANIFEST.build_manifest(
+                    artifact_root=artifact_root,
+                    version="0.2.5",
+                    repository="doidera148-prog/CineHub",
+                    release_tag="updater-homologation",
+                    notes="Homologação",
+                )
+
+    def test_updater_manifest_rejects_missing_windows_auto_update_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_root = pathlib.Path(directory)
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "Artefatos assinados obrigatórios ausentes: windows-x86_64",
+            ):
+                UPDATER_MANIFEST.build_manifest(
+                    artifact_root=artifact_root,
+                    version="0.2.5",
+                    repository="doidera148-prog/CineHub",
+                    release_tag="updater-homologation",
+                    notes="Homologação",
+                )
+
+    def test_release_bootstraps_pinned_minisign_without_ubuntu_apt_package(self):
+        release = job_block(self.workflow, "release")
+        marker = "      - name: Instalar minisign para validar criptograficamente os artefatos"
+        self.assertEqual(release.count(marker), 1)
+        step_lines = release.split(marker, 1)[1].splitlines()
+        step = []
+        for line in step_lines[1:]:
+            if line.startswith("      - "):
+                break
+            step.append(line)
+        step_text = "\n".join(step)
+        self.assertIn("jedisct1/minisign/releases/download/", step_text)
+        self.assertIn("${version}/minisign-${version}-linux.tar.gz", step_text)
+        self.assertIn("sha256sum --check -", step_text)
+        self.assertIn(
+            "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73",
+            step_text,
+        )
+        self.assertIn(
+            "minisign-linux/x86_64/minisign",
+            step_text,
+            "A extração deve selecionar explicitamente o binário x86_64 do tarball multi-arquitetura",
+        )
+        self.assertIn(
+            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db",
+            step_text,
+            "O executável extraído precisa ter SHA-256 fixado além do hash do arquivo compactado",
+        )
+        self.assertIn('"$install_dir/minisign" | sha256sum --check', step_text)
+        self.assertIn("printf '%s  %s\\n' \\", step_text)
+        self.assertNotIn("printf '%s  %s\\\\n' \\", step_text)
+        self.assertNotIn("tar -xzf \"$archive\" -C \"$install_dir\" --strip-components=2\\n", step_text)
+        self.assertNotIn("apt-get install -y minisign", step_text)
+
+    def test_updater_homologation_steps_use_bash_on_windows(self):
+        desktop = job_block(self.workflow, "desktop")
+        step_names = (
+            "Direcionar builds de homologação para manifesto prerelease isolado",
+            "Validar chaves de assinatura do atualizador",
+        )
+        for step_name in step_names:
+            with self.subTest(step=step_name):
+                marker = f"      - name: {step_name}"
+                self.assertEqual(desktop.count(marker), 1)
+                step_lines = desktop.split(marker, 1)[1].splitlines()
+                step = []
+                for line in step_lines[1:]:
+                    if line.startswith("      - "):
+                        break
+                    step.append(line)
+                self.assertIn("        shell: bash", step)
 
 if __name__ == "__main__":
     unittest.main()

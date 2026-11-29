@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões da janela principal do CineHub",
+  "description": "Permissões compartilhadas da janela principal do CineHub",
   "windows": ["main"],
   "permissions": [
     "core:default",

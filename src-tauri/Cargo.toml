@@ -24,6 +24,7 @@ tauri-plugin-exoplayer = { path = "plugins/tauri-plugin-exoplayer" }
 tauri-plugin-android-updater = { path = "plugins/tauri-plugin-android-updater" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+url = "2"
 tokio = { version = "1", features = ["sync", "time", "fs", "net", "io-util", "rt-multi-thread", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 futures = "0.3"
@@ -57,6 +58,8 @@ windows = { version = "0.62", optional = true, features = ["Win32_Graphics_Direc
 tauri-plugin-global-shortcut = "2"
 # Diálogo nativo "Salvar como" para exportar a biblioteca (só desktop).
 tauri-plugin-dialog = "2"
+# Atualizações assinadas de instaladores desktop; não entra no APK Android.
+tauri-plugin-updater = "2"
 
 [package.metadata.cargo-machete]
 # Dependências utilizadas exclusivamente por scripts de build.

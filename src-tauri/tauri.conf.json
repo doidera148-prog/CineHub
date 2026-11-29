@@ -26,6 +26,18 @@
     "active": true,
     "targets": "all",
     "icon": ["icons/Cinehub.png", "icons/Cinehub.ico"],
+    "createUpdaterArtifacts": true,
     "android": { "versionCode": 2000000 }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdCNTRCQTQ0OEFFNTBGNEMKUldSTUQrV0tSTHBVZXp5eG5GTHpkak9adzBSdTFhWEsrSWhYc2d6K29NWEhJK2V4WG5BNEcwbzgK",
+      "endpoints": [
+        "https://github.com/doidera148-prog/CineHub/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
