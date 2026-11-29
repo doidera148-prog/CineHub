@@ -57,7 +57,7 @@ class UpdaterManifestTests(unittest.TestCase):
         )
         self.assertIn(
             "/build-1420/cinehub-setup.exe",
-            manifest["platforms"]["windows-x86_64-nsis"]["url"],
+            manifest["platforms"]["windows-x86_64"]["url"],
         )
         self.assertTrue(manifest["pub_date"].endswith("Z"))
 
