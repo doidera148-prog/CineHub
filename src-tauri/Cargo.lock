@@ -748,6 +748,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-util",
+ "url",
  "uuid",
  "windows",
 ]
