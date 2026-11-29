@@ -283,18 +283,35 @@ private fun CineHubComposeShell(
         // A janela pode recuperar foco antes da View que hospeda o Compose.
         // Sem foco Android na ComposeView, FocusRequester pode falhar mesmo com
         // o alvo já medido e a janela reportando hasWindowFocus().
+        // ComposeView pode voltar da recriação sem ser focusable em touch mode.
+        // Habilite o foco explicitamente antes de solicitar foco ao nó Compose.
+        composeHostView.isFocusable = true
+        composeHostView.isFocusableInTouchMode = true
         if (!composeHostView.hasFocus()) {
             composeHostView.requestFocus()
         }
-        withFrameNanos { }
+
+        // Não basta a janela ter foco: a View que hospeda o Compose também
+        // precisa recebê-lo. Aguarde alguns frames para a hierarquia Android
+        // concluir a restauração antes de chamar FocusRequester.
+        repeat(3) {
+            if (!composeHostView.hasFocus()) {
+                composeHostView.requestFocus()
+            }
+            withFrameNanos { }
+        }
 
         inputModeManager.requestInputMode(InputMode.Keyboard)
         withFrameNanos { }
 
-        // A primeira chamada ocorre somente depois de a View host estar anexada,
-        // com foco Android e em modo de entrada por teclado/D-pad.
-        repeat(2) {
-            requester.requestFocus()
+        // FocusRequester pode recusar a primeira solicitação enquanto o nó
+        // ainda está sendo conectado após Activity recreation. Repetir somente
+        // enquanto não aceitar evita atrasos contínuos quando já está focado.
+        var focusRequestAccepted = false
+        repeat(3) {
+            if (!focusRequestAccepted) {
+                focusRequestAccepted = requester.requestFocus()
+            }
             withFrameNanos { }
         }
     }
