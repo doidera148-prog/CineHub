@@ -110,6 +110,9 @@ async function dismissTelemetryConsent(page) {
 async function check(viewport, label) {
   const page = await browser.newPage({ viewport });
   const errors = [];
+  // Fixtures use remote artwork URLs; fulfill external requests locally so CI does not
+  // depend on DNS or third-party image hosts. App-local requests still hit the test server.
+  await page.route('https://**/*', (route) => route.fulfill({ status: 204, body: '' }));
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (response) => { if (response.status() === 403) errors.push(`HTTP 403: ${response.url()}`); });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
