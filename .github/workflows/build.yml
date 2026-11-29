@@ -262,6 +262,7 @@ jobs:
           python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text(encoding="utf-8")); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2), encoding="utf-8")'
       - name: Direcionar builds de homologação para manifesto prerelease isolado
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') }}
+        shell: bash
         run: |
           python3 - <<'PY'
           import json
@@ -296,6 +297,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: bash
         run: |
           set -euo pipefail
           if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
