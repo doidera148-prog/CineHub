@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build and cryptographically verify a signed Tauri v2 static updater manifest."""
 
+# First-stage release validation is intentionally Windows-only.
+
 from __future__ import annotations
 
 import base64
