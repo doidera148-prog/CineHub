@@ -119,7 +119,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 CineHubComposeTheme {
                     CineHubComposeShell(
                         catalogs = catalogs,
-                        windowHasFocus = windowHasFocus,
                         lastFocusedNode = lastFocusedNodeName,
                         onFocusNodeChanged = ::updateLastFocusedNode,
                         onClose = ::finish,
@@ -226,7 +225,6 @@ private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
 @Composable
 private fun CineHubComposeShell(
     catalogs: List<PreviewCatalog>,
-    windowHasFocus: Boolean,
     lastFocusedNode: String,
     onFocusNodeChanged: (ComposeShellFocusPolicy.Node) -> Unit,
     onClose: () -> Unit,
