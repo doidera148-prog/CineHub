@@ -386,7 +386,11 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
                     while (true) {
-                        val count = input.read(buffer)
+                        val count = try {
+                input.read(buffer)
+            } catch (error: SocketTimeoutException) {
+                throw UpdaterNetworkTimeoutException("ReadTimeoutException", error)
+            }
                         if (count < 0) break
                         downloaded += count
                         if (downloaded > asset.size || downloaded > MAX_APK_BYTES) {
@@ -397,6 +401,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     }
                 }
             }
+        } catch (error: SocketTimeoutException) {
+            temporary.delete()
+            throw UpdaterNetworkTimeoutException("ReadTimeoutException", error)
         } catch (error: Exception) {
             temporary.delete()
             throw error
@@ -593,7 +600,18 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             connection.setRequestProperty("User-Agent", USER_AGENT)
             connection.setRequestProperty("Accept", accept)
             connection.setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)
-            val status = connection.responseCode
+            try {
+                connection.connect()
+            } catch (error: SocketTimeoutException) {
+                connection.disconnect()
+                throw UpdaterNetworkTimeoutException("ConnectTimeoutException", error)
+            }
+            val status = try {
+                connection.responseCode
+            } catch (error: SocketTimeoutException) {
+                connection.disconnect()
+                throw UpdaterNetworkTimeoutException("ResponseTimeoutException", error)
+            }
             if (status in 300..399) {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
