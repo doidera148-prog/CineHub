@@ -802,7 +802,7 @@ async function checkBillboardAndSeriesFocus() {
   await page.goto(`${base}/#/`);
   const toggle = page.locator('#billboard .billboard-toggle');
   await toggle.waitFor({ state: 'visible', timeout: 8000 });
-  if (!(await page.locator('#billboard .btn-light').textContent())?.includes('Ver opções')) failures.push('[UX] CTA do destaque não descreve a navegação para opções');
+  if (!(await page.locator('#billboard .billboard-slide.is-active .btn-light').textContent())?.includes('Ver opções')) failures.push('[UX] CTA do destaque não descreve a navegação para opções');
   await toggle.click();
   if (await toggle.getAttribute('aria-pressed') !== 'true' || (await toggle.textContent())?.trim() !== 'Retomar') failures.push('[UX] botão não pausou ou não anunciou o estado');
   await toggle.click();
