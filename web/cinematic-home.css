@@ -535,3 +535,11 @@
 @media (prefers-reduced-motion: reduce) {
   #view *, #view *::before, #view *::after { scroll-behavior: auto !important; }
 }
+
+
+/* Controles acessíveis do destaque e anúncio de navegação SPA. */
+#view > #billboard .billboard-dots { display: flex; align-items: center; gap: .55rem; }
+#view > #billboard .billboard-toggle { min-width: 88px; min-height: 44px; margin-left: .35rem; padding: .45rem .8rem; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(12,12,18,.72); color: #fff; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+#view > #billboard .billboard-toggle:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#view > #billboard .billboard-toggle:disabled { cursor: default; opacity: .78; }
+.route-announcer { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
