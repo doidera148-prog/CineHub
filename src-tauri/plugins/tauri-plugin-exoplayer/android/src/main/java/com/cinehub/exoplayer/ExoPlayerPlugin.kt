@@ -274,6 +274,11 @@ class ComposeHomeArgs {
     var payload: String = ""
 }
 
+@InvokeArg
+class ComposeDetailArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
@@ -320,6 +325,60 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         invoke.resolve(
             JSObject().apply {
                 put("selected", true)
+                put("id", selection.id)
+                put("kind", selection.kind)
+                put("contentKind", selection.contentKind)
+            },
+        )
+    }
+
+    /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
+    @Command
+    fun openComposeDetail(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeDetailArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para detalhes Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("dados de detalhes Compose excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeDetailResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir detalhes Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeDetailResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("selected", false) })
+            return
+        }
+        val data = result.data
+        val action = data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ACTION)
+        if (action !in setOf("sources", "episode")) {
+            invoke.reject("ação de detalhes Compose inválida")
+            return
+        }
+        val selection = ComposeDetailSelectionPolicy.normalize(
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+        )
+        if (selection == null) {
+            invoke.reject("seleção de detalhes Compose inválida")
+            return
+        }
+        invoke.resolve(
+            JSObject().apply {
+                put("selected", true)
+                put("action", action)
                 put("id", selection.id)
                 put("kind", selection.kind)
                 put("contentKind", selection.contentKind)

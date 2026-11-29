@@ -18,4 +18,12 @@ internal object ComposeDetailSelectionPolicy {
         if (safeContentKind.isNotEmpty() && safeContentKind != "anime") return null
         return ComposeDetailSelection(safeId, safeKind, safeContentKind)
     }
+
+    /** Resolve anime stream IDs even when Stremio metadata reports the parent kind as series. */
+    fun episodeKind(kind: String?, contentKind: String?): String =
+        if (kind?.trim()?.lowercase() == "anime" || contentKind?.trim()?.lowercase() == "anime") {
+            "anime"
+        } else {
+            "series"
+        }
 }

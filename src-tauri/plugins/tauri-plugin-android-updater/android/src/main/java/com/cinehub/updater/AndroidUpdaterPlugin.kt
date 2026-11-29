@@ -46,7 +46,6 @@ class DownloadAndInstallArgs {
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private val updaterOperationInProgress = AtomicBoolean(false)
-    private val updaterDiagnosticPending = AtomicBoolean(false)
 
     @Command
     fun getLastFailureDiagnostics(invoke: Invoke) {
@@ -61,9 +60,6 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
         })
         prefs.edit().remove(FAILURE_PHASE_KEY).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
-        if (updaterDiagnosticPending.getAndSet(false)) {
-            updaterOperationInProgress.set(false)
-        }
     }
 
     @Command
@@ -200,14 +196,13 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     safeUpdaterErrorType(error),
                     elapsed,
                 )
-                updaterDiagnosticPending.set(true)
                 Log.e(TAG, "Falha no atualizador Android.", error)
                 invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
             } finally {
                 updaterFailurePhase.remove()
-                if (!updaterDiagnosticPending.get()) {
-                    updaterOperationInProgress.set(false)
-                }
+                // Libera sempre, inclusive quando o frontend não consegue ler os
+                // diagnósticos. A coleta de telemetria nunca pode travar o updater.
+                updaterOperationInProgress.set(false)
             }
         }.start()
     }

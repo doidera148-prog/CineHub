@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-open-compose-detail"
+description = "Enables the open_compose_detail command."
+commands.allow = ["open_compose_detail"]
+
+[[permission]]
+identifier = "deny-open-compose-detail"
+description = "Denies the open_compose_detail command."
+commands.deny = ["open_compose_detail"]

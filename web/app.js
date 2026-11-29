@@ -55,7 +55,11 @@ async function call(cmd, args, diagnosticContext = {}) {
       ...failureDiagnostic,
       ...diagnosticContext,
     });
-    throw new Error(describeError(e));
+    const reportedError = new Error(describeError(e));
+    // O erro IPC já foi enviado com contexto nativo; evita duplicar o mesmo evento
+    // no catch de inicialização como application_log.
+    reportedError.telemetryReported = true;
+    throw reportedError;
   } finally {
     const elapsed = (globalThis.performance?.now?.() ?? Date.now()) - started;
     const slowThreshold = cmd === 'catalog_page' ? 2500 : 8000;
@@ -81,9 +85,11 @@ function logEvent(level, message, diagnosticDetails = {}) {
   } catch {
     /* sem backend (ex.: pré-visualização): nada a registrar */
   }
-  // O envio remoto só ocorre após consentimento explícito nas configurações.
-  // O módulo envia categorias técnicas fixas, nunca o texto bruto do diagnóstico.
-  window.CineHubTelemetry?.send(level, message, diagnosticDetails);
+  // Um catch pode acrescentar contexto local a uma falha IPC já enviada por call().
+  // Mantém o log local, mas não cria um segundo evento remoto para a mesma exceção.
+  if (diagnosticDetails.telemetryReported !== true) {
+    window.CineHubTelemetry?.send(level, message, diagnosticDetails);
+  }
 }
 window.addEventListener('error', (e) => {
   if (e.target && e.target !== window) {
@@ -283,7 +289,7 @@ async function closeTorrentToken(token) {
         if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
       }
     }
-    logEvent('WARN', `encerrar torrent falhou após 3 tentativas: ${lastError?.message || String(lastError)}`);
+    logEvent('WARN', `encerrar torrent falhou após 3 tentativas: ${lastError?.message || String(lastError)}`, { telemetryReported: lastError?.telemetryReported === true });
     return false;
   })();
 
@@ -335,7 +341,7 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     await play(fixed, label, id, meta, subs);
   } catch (err) {
     if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
-    logEvent('WARN', `abrir torrent falhou: ${err.message || String(err)}`);
+    logEvent('WARN', `abrir torrent falhou: ${err.message || String(err)}`, { telemetryReported: err?.telemetryReported === true });
     toast(err.message || String(err));
   }
 }
@@ -384,7 +390,7 @@ function pickTorrentVideo(result) {
             dlg.close();
           } catch (err) {
             btn.disabled = false;
-            logEvent('WARN', `escolher arquivo do torrent falhou: ${err.message || String(err)}`);
+            logEvent('WARN', `escolher arquivo do torrent falhou: ${err.message || String(err)}`, { telemetryReported: err?.telemetryReported === true });
             toast(err.message || String(err));
           }
         };
@@ -679,7 +685,7 @@ async function homePage(alive) {
     await loadCatalogRows(['movie', 'series', 'anime'], alive, onCatalogRow, onCatalogStart, onCatalogKindError);
   } catch (error) {
     if (!alive()) return;
-    logEvent('WARN', `não foi possível listar catálogos: ${String(error?.message || error)}`);
+    logEvent('WARN', `não foi possível listar catálogos: ${String(error?.message || error)}`, { telemetryReported: error?.telemetryReported === true });
     pending = 0;
     renderAvailableRows();
   }
@@ -878,7 +884,7 @@ async function catalogPage(kind, title, alive) {
   } catch (error) {
     if (!alive()) return;
     const message = String(error?.message || error);
-    logEvent('WARN', `catálogo de ${isAnime ? 'animes' : kind} indisponível: ${message}`);
+    logEvent('WARN', `catálogo de ${isAnime ? 'animes' : kind} indisponível: ${message}`, { telemetryReported: error?.telemetryReported === true });
     renderRows(remoteRows, remoteRows.length ? '' : `Não foi possível carregar os catálogos. ${message}`, {
       contentKind: isAnime ? 'anime' : '',
     });
@@ -1372,7 +1378,7 @@ async function addonsPage() {
       toast(`Addon instalado: ${result.name}`);
       await refreshInstalled();
     } catch (err) {
-      logEvent('WARN', `instalar addon da comunidade falhou: ${err.message}`);
+      logEvent('WARN', `instalar addon da comunidade falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
       toast(err.message || String(err));
       button.disabled = false; button.textContent = '＋ Instalar';
     }
@@ -1386,7 +1392,7 @@ async function addonsPage() {
       $('#au').value = '';
       await refreshInstalled();
       selectTab('installed');
-    } catch (err) { logEvent('WARN', `instalar addon falhou: ${err.message}`); toast(err.message); }
+    } catch (err) { logEvent('WARN', `instalar addon falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true }); toast(err.message); }
   };
 
   $('#tf').onsubmit = async (event) => {
@@ -1420,6 +1426,36 @@ async function detailPage(kind, id, alive, contentKind = '') {
   }
 
   const meta = contentKind === 'anime' ? { ...fetchedMeta, catalogKind: 'anime' } : fetchedMeta;
+  let nativeDetailResult = null;
+  if (/Android/i.test(navigator.userAgent)) {
+    const payload = JSON.stringify({
+      id: String(meta.id || id).slice(0, 256),
+      kind: String(meta.type || kind).slice(0, 20),
+      contentKind: contentKind === 'anime' ? 'anime' : '',
+      name: String(meta.name || '').slice(0, 160),
+      description: String(meta.description || '').slice(0, 1600),
+      releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
+      imdbRating: String(meta.imdbRating || '').slice(0, 24),
+      genres: (Array.isArray(meta.genres) ? meta.genres : []).slice(0, 12).map((value) => String(value).slice(0, 48)),
+      videos: (Array.isArray(meta.videos) ? meta.videos : []).slice(0, 120).filter((video) => video && video.id).map((video) => ({
+        id: String(video.id).slice(0, 256),
+        title: String(video.title || video.name || '').slice(0, 160),
+        season: Number.isInteger(Number(video.season)) ? Number(video.season) : 0,
+        episode: Number.isInteger(Number(video.episode)) ? Number(video.episode) : 0,
+      })),
+    });
+    if (payload.length <= 180_000) {
+      try {
+        nativeDetailResult = await call('plugin:exoplayer|open_compose_detail', { payload });
+      } catch {
+        logEvent('WARN', 'prévia nativa de detalhes indisponível', {
+          source: 'native_ui', component: 'compose_detail', phase: 'native_bridge_call',
+          codeRef: 'web.app.compose_detail',
+        });
+      }
+    }
+    if (!alive()) return;
+  }
   document.title = `${meta.name || 'Título'} · CineHub`;
   const bg = isWebUrl(meta.background) ? meta.background : '';
   const info = [meta.releaseInfo, (meta.genres || []).join(', ')].filter(Boolean).join(' · ');
@@ -1444,8 +1480,26 @@ async function detailPage(kind, id, alive, contentKind = '') {
   };
 
   // Filmes: as fontes ficam num painel ao lado da imagem, em telas largas (como no dxbi).
-  if (isSeriesLike(meta.type || kind)) renderSeries(meta);
-  else {
+  if (isSeriesLike(meta.type || kind)) {
+    renderSeries(meta);
+    if (nativeDetailResult?.selected && nativeDetailResult.action === 'sources') {
+      const sourceKind = (contentKind === 'anime' || meta.catalogKind === 'anime' || meta.type === 'anime')
+        ? 'anime'
+        : (meta.type || kind);
+      loadStreams(sourceKind, meta.id, meta.name, meta);
+    } else if (nativeDetailResult?.selected && nativeDetailResult.action === 'episode' && nativeDetailResult.id) {
+      const episode = (meta.videos || []).find((video) => video?.id === nativeDetailResult.id);
+      if (episode) {
+        const number = episodeNo(episode);
+        const label = `${meta.name} · T${seasonNo(episode)}E${number ?? ''}`;
+        const episodeKind = (contentKind === 'anime' || meta.catalogKind === 'anime' ||
+          meta.type === 'anime' || nativeDetailResult.contentKind === 'anime') ? 'anime' : 'series';
+        loadStreams(episodeKind, episode.id, label, {
+          ...meta, type: episodeKind, seriesId: meta.id, poster: meta.poster, name: label,
+        });
+      }
+    }
+  } else {
     view.classList.add('detail-with-panel');
     loadStreams(meta.type || kind, meta.id, meta.name, meta);
   }
@@ -1720,7 +1774,7 @@ function renderSeries(meta) {
         const ep = eps.find((e) => e.id === b.dataset.id);
         const no = ep ? episodeNo(ep) : null;
         const label = `${meta.name} · T${season}E${no ?? ''}`;
-        const epKind = meta.type === 'anime' ? 'anime' : 'series';
+        const epKind = (meta.catalogKind === 'anime' || meta.type === 'anime') ? 'anime' : 'series';
         loadStreams(epKind, b.dataset.id, label, { ...meta, type: epKind, seriesId: meta.id, poster: meta.poster, name: label });
       };
     });
@@ -1740,7 +1794,7 @@ async function loadStreams(kind, id, label, meta) {
   try {
     result = await call('streams', { kind, id });
   } catch (err) {
-    logEvent('WARN', `buscar fontes falhou: ${err.message}`);
+    logEvent('WARN', `buscar fontes falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
     if (seq === streamsSeq) {
       const box = $('#streams') || $('#body');
       if (box) {
@@ -2412,7 +2466,7 @@ async function listenNativePlayerState() {
       updateNativePlayerState(event?.payload || event);
     });
   } catch (error) {
-    logEvent('WARN', `não consegui receber estado do libmpv: ${describeError(error)}`);
+    logEvent('WARN', `não consegui receber estado do libmpv: ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true });
   }
 }
 
@@ -2443,7 +2497,7 @@ async function sendNativePlayerControl(action, value) {
     await call('player_control', args);
     return true;
   } catch (error) {
-    logEvent('WARN', `comando do player falhou (${action}): ${describeError(error)}`);
+    logEvent('WARN', `comando do player falhou (${action}): ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true });
     toast(`Não consegui controlar a reprodução: ${describeError(error)}`);
     return false;
   }
@@ -2498,7 +2552,7 @@ async function setNativeFullscreen(enabled, quiet = false) {
     await syncNativePlayerGeometry();
     return true;
   } catch (error) {
-    logEvent('WARN', `alterar tela cheia falhou: ${describeError(error)}`);
+    logEvent('WARN', `alterar tela cheia falhou: ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true });
     if (!quiet) toast(`Não consegui alterar a tela cheia: ${describeError(error)}`);
     return false;
   }
@@ -2614,7 +2668,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     console.warn('player nativo indisponível, usando o do navegador:', e);
     // Guarda o motivo: o aviso do player web (ex.: "não toca MKV") o mostra junto.
     nativeFailure = describeError(e).slice(0, 300);
-    logEvent('WARN', `player nativo indisponível: ${nativeFailure}`);
+    logEvent('WARN', `player nativo indisponível: ${nativeFailure}`, { telemetryReported: e?.telemetryReported === true });
     return false;
   } finally {
     if (nativePlayerCompositionActive && nativeFullscreen) {
@@ -2767,7 +2821,7 @@ async function syncNativePlayerGeometry() {
   try {
     return await call('player_set_geometry', geometry) === true;
   } catch (error) {
-    logEvent('WARN', `atualizar região do player nativo falhou: ${describeError(error)}`);
+    logEvent('WARN', `atualizar região do player nativo falhou: ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true });
     return false;
   }
 }
@@ -3022,7 +3076,7 @@ async function playNextEpisodeFor(meta, currentId) {
 }
 
 async function loadEpisode(meta, ep) {
-  const epKind = meta.type === 'anime' ? 'anime' : 'series';
+  const epKind = (meta.catalogKind === 'anime' || meta.type === 'anime') ? 'anime' : 'series';
   const label = `${meta.name} · T${ep.season ?? 0}E${ep.episode ?? ''}`;
   try {
     const { streams = [], subtitles = [] } = await withBusy(
@@ -3109,7 +3163,7 @@ function closePlayer(fromHistory = false, save = true, preserveHistory = false, 
   if (player.classList.contains('hidden')) return;
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
-    void call('player_close').catch((error) => logEvent('WARN', `fechar player nativo falhou: ${describeError(error)}`));
+    void call('player_close').catch((error) => logEvent('WARN', `fechar player nativo falhou: ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true }));
   }
   // Esconde primeiro: se salvar o progresso falhar, o usuário ainda consegue sair do vídeo.
   player.classList.add('hidden');
@@ -3751,6 +3805,7 @@ window.addEventListener('hashchange', route);
 route();
 if (IS_ANDROID) {
   void checkAndroidUpdate().catch((error) => {
+    if (error?.telemetryReported) return;
     logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`, {
       source: 'application_log', operation: 'updater', component: 'web_updater',
       phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
