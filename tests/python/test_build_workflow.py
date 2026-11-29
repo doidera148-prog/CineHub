@@ -1087,7 +1087,7 @@ inspect_node(root)
                     notes="Homologação",
                 )
 
-    def test_updater_manifest_rejects_missing_auto_update_targets(self):
+    def test_updater_manifest_rejects_missing_windows_auto_update_target(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact_root = pathlib.Path(directory)
 
