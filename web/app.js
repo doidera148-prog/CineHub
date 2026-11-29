@@ -463,15 +463,21 @@ function cancelActiveCatalogRequests() {
 // Busca os descritores localmente e limita a quatro downloads de catálogo simultâneos.
 const MAX_INITIAL_CATALOG_REQUESTS = 4;
 
-async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
+async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindError = () => {}) {
+  // Cada tipo é isolado: uma falha ao listar filmes não pode impedir séries/animes.
   const descriptors = await Promise.all(kinds.map(async (kind) => {
-    const result = await call('home_catalogs', { kind });
-    return (Array.isArray(result?.rows) ? result.rows : []).map((row, index) => ({
-      ...row,
-      contentKind: kind === 'anime' ? 'anime' : '',
-      _kind: kind,
-      _index: index,
-    }));
+    try {
+      const result = await call('home_catalogs', { kind });
+      return (Array.isArray(result?.rows) ? result.rows : []).map((row, index) => ({
+        ...row,
+        contentKind: kind === 'anime' ? 'anime' : '',
+        _kind: kind,
+        _index: index,
+      }));
+    } catch (error) {
+      if (alive()) onKindError(kind, error);
+      return [];
+    }
   }));
   if (!alive()) return;
   const jobs = descriptors.flat();
@@ -486,7 +492,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
   });
   jobs.length = 0;
   for (const job of interleavedJobs) jobs.push(job);
-  onStart(jobs);
+  onStart(jobs, kinds);
   let cursor = 0;
   const worker = async () => {
     while (alive()) {
@@ -551,12 +557,82 @@ async function homePage(alive) {
   const nativePreviewButton = /Android/i.test(navigator.userAgent)
     ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
     : '';
-  setView(`${nativePreviewButton}<div id="billboard"></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  setView(`${nativePreviewButton}<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
 
   let rows = [];
   let pending = 0;
   const rowsByKind = { movie: [], series: [], anime: [] };
+  const descriptorFailures = new Set();
+  const failedCatalogs = new Map();
+  let catalogDiscoveryComplete = false;
+  const retryingKinds = new Set();
   const composeButton = $('#open-compose-home');
+  const catalogHealth = $('#catalog-health');
+  const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
+
+  const refreshCatalogHealth = () => {
+    if (!catalogHealth) return;
+    const failedKinds = new Set([...descriptorFailures, ...[...failedCatalogs.keys()].map((key) => key.split(':')[0])]);
+    catalogHealth.replaceChildren();
+    catalogHealth.hidden = !catalogDiscoveryComplete || failedKinds.size === 0;
+    if (!failedKinds.size) return;
+    const message = document.createElement('p');
+    message.textContent = 'Alguns catálogos não carregaram. Os demais continuam disponíveis.';
+    catalogHealth.append(message);
+    for (const kind of failedKinds) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip small';
+      button.dataset.retryKind = kind;
+      button.textContent = retryingKinds.has(kind) ? `Tentando ${kindLabels[kind]}…` : `Tentar ${kindLabels[kind]} novamente`;
+      button.disabled = pending > 0 || retryingKinds.has(kind);
+      catalogHealth.append(button);
+    }
+  };
+
+  const onCatalogRow = (row) => {
+    const target = rowsByKind[row._kind];
+    if (target && row._index < target.length) target[row._index] = row;
+    rowsByKind[row._kind] = target || [];
+    const failureKey = `${row._kind}:${row._index}`;
+    if (row.error) failedCatalogs.set(failureKey, true);
+    else failedCatalogs.delete(failureKey);
+    pending = Math.max(0, pending - 1);
+    renderAvailableRows();
+  };
+
+  const onCatalogStart = (jobs, requestedKinds) => {
+    catalogDiscoveryComplete = true;
+    for (const kind of requestedKinds) {
+      rowsByKind[kind] = jobs.filter((row) => row._kind === kind);
+      for (const key of [...failedCatalogs.keys()]) {
+        if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+      }
+    }
+    pending += jobs.length;
+    renderAvailableRows();
+  };
+
+  const onCatalogKindError = (kind, error) => {
+    descriptorFailures.add(kind);
+    logEvent('WARN', `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`);
+    refreshCatalogHealth();
+  };
+
+  catalogHealth?.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-retry-kind]');
+    const kind = button?.dataset.retryKind;
+    if (!kind || retryingKinds.has(kind) || pending > 0) return;
+    retryingKinds.add(kind);
+    descriptorFailures.delete(kind);
+    refreshCatalogHealth();
+    try {
+      await loadCatalogRows([kind], alive, onCatalogRow, onCatalogStart, onCatalogKindError);
+    } finally {
+      retryingKinds.delete(kind);
+      refreshCatalogHealth();
+    }
+  });
 
   const renderAvailableRows = () => {
     if (!alive()) return;
@@ -573,6 +649,7 @@ async function homePage(alive) {
         : 'Carregando os outros catálogos…');
       renderBillboard(rows);
     }
+    refreshCatalogHealth();
     if (composeButton) composeButton.disabled = pending !== 0;
   };
 
@@ -605,20 +682,7 @@ async function homePage(alive) {
   });
 
   try {
-    const jobsByKind = { movie: [], series: [], anime: [] };
-    await loadCatalogRows(['movie', 'series', 'anime'], alive, (row) => {
-      const target = jobsByKind[row._kind];
-      if (target && row._index < target.length) target[row._index] = row;
-      rowsByKind[row._kind] = target || [];
-      pending = Math.max(0, pending - 1);
-      renderAvailableRows();
-    }, (jobs) => {
-      for (const kind of ['movie', 'series', 'anime']) {
-        jobsByKind[kind] = jobs.filter((row) => row._kind === kind);
-      }
-      pending = jobs.length;
-      renderAvailableRows();
-    });
+    await loadCatalogRows(['movie', 'series', 'anime'], alive, onCatalogRow, onCatalogStart, onCatalogKindError);
   } catch (error) {
     if (!alive()) return;
     logEvent('WARN', `não foi possível listar catálogos: ${String(error?.message || error)}`, { telemetryReported: error?.telemetryReported === true });
@@ -2119,7 +2183,7 @@ function describePlaybackError(err, src, mime) {
 }
 
 const vjsPlayer = videojs(video, { controls: true, fluid: true, preload: 'auto', playsinline: true, playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] });
-let current = null; // { id, label, meta } do que está tocando agora
+let current = null; // { id, label, meta, stream, subs } da fonte em reprodução
 let activeTorrentToken = null; // sessão torrent vinculada à reprodução atual
 let playSeq = 0; // muda a cada fonte; legendas de fontes antigas são descartadas
 let blobUrls = [];
@@ -2615,7 +2679,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     if (IS_WINDOWS && nativePlayerActive) {
       nativePlayerActive = false;
       document.body.classList.remove('native-composition-mode');
-      closePlayer(false, false, nativePlaybackQueuePending > 0);
+      closePlayer(false, false, !completed || nativePlaybackQueuePending > 0, !completed);
     }
     document.body.classList.remove('native-player-fullscreen', 'native-controls-idle');
     nativeControls.hidden = true;
@@ -2631,10 +2695,12 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
 
 async function play(stream, label, id, meta, subs) {
   hideNext();
+  hidePlayerError();
   if (isTorrentStream(stream)) {
     await openTorrentSource(stream, label, id, meta, subs);
     return;
   }
+  const retryStream = { ...stream };
   // Ao mudar para uma fonte não-torrent, libera a sessão anterior antes de iniciar outra.
   if (!stream?.torrentToken) await closeActiveTorrent();
   // Torrents já abertos são servidos pelo endpoint local do backend e nunca passam
@@ -2669,7 +2735,9 @@ async function play(stream, label, id, meta, subs) {
     }
     // Não cair no HTML5 após falha do mpv: isso gerava uma mensagem falsa de formato
     // incompatível mesmo quando a causa era inicialização/configuração do player nativo.
-    toast(`O player nativo não conseguiu abrir esta fonte: ${nativeFailure || 'erro desconhecido'}`);
+    current = { id, label, meta, src: retryStream.url, mime: retryStream.mimeType || '', stream: retryStream, subs: Array.isArray(subs) ? subs : [] };
+    showPlayer();
+    showPlayerError(`O player nativo não conseguiu abrir esta fonte: ${nativeFailure || 'erro desconhecido'}`);
     return;
   }
   const nativePlayback = await playNative(stream, label, id, meta, subs, segments);
@@ -2683,7 +2751,7 @@ async function play(stream, label, id, meta, subs) {
   const seq = ++playSeq;
   skipSegs = segments;
   hideSkip();
-  current = { id, label, meta, src: stream.url, mime: stream.mimeType || '' };
+  current = { id, label, meta, src: stream.url, mime: stream.mimeType || '', stream: retryStream, subs: Array.isArray(subs) ? subs : [] };
 
   const src = { src: stream.url };
   if (stream.mimeType === 'application/x-mpegURL' || /\.m3u8(\?|$)/i.test(stream.url)) src.type = 'application/x-mpegURL';
@@ -3049,16 +3117,49 @@ function setWatched(id, on) {
     .slice(0, MAX_PROGRESS);
   store.set('progress', Object.fromEntries(kept));
 }
+const playerErrorPanel = $('#player-error');
+const playerErrorMessage = $('#player-error-message');
+
+function hidePlayerError() {
+  playerErrorPanel?.classList.add('hidden');
+  if (playerErrorMessage) playerErrorMessage.textContent = '';
+}
+
+function showPlayerError(message) {
+  if (!playerErrorPanel || !playerErrorMessage) {
+    toast(message);
+    return;
+  }
+  playerErrorMessage.textContent = message;
+  playerErrorPanel.classList.remove('hidden');
+  $('#player-error-retry').disabled = !current?.stream;
+  $('#player-error-retry')?.focus({ preventScroll: true });
+}
+
+$('#player-error-retry')?.addEventListener('click', async () => {
+  const failed = current;
+  if (!failed?.stream) return;
+  hidePlayerError();
+  try {
+    await play(failed.stream, failed.label, failed.id, failed.meta, failed.subs || []);
+  } catch (error) {
+    showPlayerError(`Não foi possível tentar novamente: ${describeError(error)}`);
+  }
+});
+
+$('#player-error-sources')?.addEventListener('click', () => requestPlayerClose());
+
+vjsPlayer.on('playing', hidePlayerError);
 vjsPlayer.on('error', () => {
   if (!current) return;
   const err = vjsPlayer.error();
   console.warn('[player] erro', err?.code, err?.message, current.src);
   const reason = describePlaybackError(err, current.src, current.mime);
   logEvent('ERROR', `reprodução falhou (código ${err?.code ?? '?'}): ${reason}`);
-  toast(nativeFailure ? `${reason} (player nativo: ${nativeFailure})` : reason);
+  showPlayerError(nativeFailure ? `${reason} (player nativo: ${nativeFailure})` : reason);
 });
 
-function closePlayer(fromHistory = false, save = true, preserveHistory = false) {
+function closePlayer(fromHistory = false, save = true, preserveHistory = false, preserveTorrent = false) {
   if (player.classList.contains('hidden')) return;
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
@@ -3066,6 +3167,7 @@ function closePlayer(fromHistory = false, save = true, preserveHistory = false) 
   }
   // Esconde primeiro: se salvar o progresso falhar, o usuário ainda consegue sair do vídeo.
   player.classList.add('hidden');
+  hidePlayerError();
   hideSkip();
   if (save) {
     try {
@@ -3080,7 +3182,7 @@ function closePlayer(fromHistory = false, save = true, preserveHistory = false) 
   } catch (e) {
     console.warn('falha ao limpar o player:', e);
   }
-  void closeActiveTorrent();
+  if (!preserveTorrent) void closeActiveTorrent();
   current = null;
   hideNext();
   $('#player-title').textContent = '';
