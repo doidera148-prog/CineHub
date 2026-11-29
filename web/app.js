@@ -595,7 +595,7 @@ async function homePage(alive) {
     try {
       const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
       if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
-        const animeContext = selection.contentKind === 'anime' ? '/anime' : '';
+        const animeContext = selection.kind === 'anime' || selection.catalogKind === 'anime' ? '/anime' : '';
         location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
       }
     } catch (err) {
