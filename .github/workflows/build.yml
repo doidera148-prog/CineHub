@@ -1193,9 +1193,9 @@ jobs:
         if: steps.stable-gate.outputs.should_publish == 'true'
         with:
           path: artifacts
-      # Stable e homologação geram manifesto; Beta nunca substitui o endpoint Stable.
+      # Stable, Beta e homologação geram manifestos assinados independentes.
       - name: Instalar minisign para validar criptograficamente os artefatos
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1220,10 +1220,10 @@ jobs:
           echo "$install_dir" >> "$GITHUB_PATH"
           "$install_dir/minisign" -v
       - name: Gerar manifesto assinado do atualizador Stable ou homologação
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || format('build-{0}', github.run_number) }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python3 .github/scripts/generate-updater-manifest.py
       - name: Listar arquivos
@@ -1252,6 +1252,17 @@ jobs:
             artifacts/**/*.apk
             artifacts/**/*.idsig
           fail_on_unmatched_files: false
+      - name: Atualizar manifesto do canal Beta
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.stable-gate.outputs.should_publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create beta --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "CineHub Beta" --notes "Manifesto móvel do canal Beta. Os pacotes versionados permanecem nas releases beta-build-*."
+          fi
+          gh release upload beta latest.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: Limpar releases antigas (manter as 10 mais recentes)
         if: steps.stable-gate.outputs.should_publish == 'true'
         env:
