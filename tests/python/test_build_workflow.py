@@ -1014,6 +1014,7 @@ inspect_node(root)
         ).read_text(encoding="utf-8")
         self.assertIn('"minisign"', manifest)
         self.assertIn("Assinatura minisign inválida", manifest)
+        self.assertIn("signature from tauri secret key", manifest)
 
 
     def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(self):
