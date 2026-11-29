@@ -208,12 +208,6 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
 /// "series". Na aba Anime, inclui esses catálogos quando o próprio addon ou catálogo
 /// se identifica explicitamente como anime, mantendo a rota original "series".
 fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str) -> bool {
-    if catalog.kind == requested {
-        return true;
-    }
-    if requested != "anime" || !matches!(catalog.kind.as_str(), "series" | "movie") {
-        return false;
-    }
     let addon_name = addon.manifest.name.to_ascii_lowercase();
     let catalog_name = catalog
         .name
@@ -221,7 +215,16 @@ fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str
         .unwrap_or_default()
         .to_ascii_lowercase();
     let catalog_id = catalog.id.to_ascii_lowercase();
-    addon_name.contains("anime") || catalog_name.contains("anime") || catalog_id.contains("anime")
+    let is_anime = catalog.kind == "anime"
+        || addon_name.contains("anime")
+        || catalog_name.contains("anime")
+        || catalog_id.contains("anime");
+
+    if requested == "anime" {
+        return is_anime && matches!(catalog.kind.as_str(), "anime" | "series" | "movie");
+    }
+
+    catalog.kind == requested && !is_anime
 }
 
 /// Tamanho máximo do texto de busca, em caracteres.
@@ -1021,8 +1024,14 @@ mod tests {
 
         assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
         assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
-        assert!(!catalog_matches_kind(&addon, &seasons_series, "movie"));
-        assert!(catalog_matches_kind(&addon, &seasons_series, "series"));
+        assert!(
+            !catalog_matches_kind(&addon, &seasons_movie, "movie"),
+            "catálogo identificado como anime não deve aparecer em Filmes"
+        );
+        assert!(
+            !catalog_matches_kind(&addon, &seasons_series, "series"),
+            "catálogo identificado como anime não deve aparecer em Séries"
+        );
         assert!(
             !seasons_series.requires_extra(),
             "estação opcional não deve bloquear a Home"
@@ -1074,6 +1083,10 @@ mod tests {
             extra: vec![],
         };
         assert!(!catalog_matches_kind(&addon, &catalog, "anime"));
+        assert!(
+            catalog_matches_kind(&addon, &catalog, "series"),
+            "catálogo comum de séries deve continuar visível em Séries"
+        );
     }
 
     #[test]
