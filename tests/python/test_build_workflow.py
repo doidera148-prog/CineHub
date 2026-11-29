@@ -1038,7 +1038,7 @@ inspect_node(root)
                 payload = artifact_root / filename
                 payload.write_bytes(b"test-payload")
                 payload.with_name(filename + ".sig").write_text(
-                    "test-signature",
+                    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUg==",
                     encoding="utf-8",
                 )
 
@@ -1081,7 +1081,7 @@ inspect_node(root)
                 payload = artifact_root / filename
                 payload.write_bytes(b"test-payload")
                 payload.with_name(filename + ".sig").write_text(
-                    "test-signature",
+                    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUg==",
                     encoding="utf-8",
                 )
 
