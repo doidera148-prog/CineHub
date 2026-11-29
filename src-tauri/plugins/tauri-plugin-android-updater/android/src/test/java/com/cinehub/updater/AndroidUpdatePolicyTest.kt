@@ -115,6 +115,15 @@ class AndroidUpdatePolicyTest {
     @Test
     fun classifiesUpdaterNetworkFailuresWithoutLeakingMessages() {
         assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(SocketTimeoutException("private host")))
+        assertEquals("ConnectTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ConnectTimeoutException", SocketTimeoutException("private host"))
+        ))
+        assertEquals("ResponseTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ResponseTimeoutException", SocketTimeoutException("private host"))
+        ))
+        assertEquals("ReadTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ReadTimeoutException", SocketTimeoutException("private host"))
+        ))
         assertEquals("UnknownHostException", AndroidUpdatePolicy.updaterErrorType(UnknownHostException("private host")))
         assertEquals("ConnectException", AndroidUpdatePolicy.updaterErrorType(ConnectException("private host")))
         assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
