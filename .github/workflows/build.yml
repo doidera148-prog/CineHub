@@ -1,0 +1,1290 @@
+name: Build CineHub
+
+on:
+  push:
+    branches: [main, feat/windows-auto-updater]
+    paths-ignore:
+      - "**.md"
+  pull_request:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [stable-watchdog]
+  schedule:
+    - cron: "37 3 * * *"
+      timezone: "America/Maceio"
+
+# Permissão mínima por padrão; só o job de release pode escrever (ver `release`).
+permissions:
+  contents: read
+
+# Um build por branch: um push novo cancela o build anterior ainda em andamento.
+concurrency:
+  group: build-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'repository_dispatch' }}
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      should_release: ${{ steps.version.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Histórico completo é necessário para Stable por schedule ou watchdog.
+          fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}
+      - name: Resolver versão desta compilação
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          IS_STABLE_TRIGGER: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
+          IS_UPDATER_HOMOLOGATION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          current_version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json", encoding="utf-8"))["version"])')
+          should_release=true
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/feat/windows-auto-updater" ] && [ "$IS_UPDATER_HOMOLOGATION" != "true" ]; then
+            should_release=false
+            echo "Push na branch do updater sem marcador; homologação assinada ignorada."
+          fi
+
+          # Schedule e fallback externo só publicam se main recebeu commits
+          # Schedule e fallback externo só publicam se main recebeu commits
+          # desde a última Stable. Sem mudanças, os jobs pesados são ignorados.
+          if [ "$IS_STABLE_TRIGGER" = "true" ]; then
+            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
+            if [ -n "$latest_tag" ]; then
+              git fetch --force --tags origin
+              if ! git cat-file -e "${latest_tag}^{commit}" 2>/dev/null; then
+                echo "::error::A tag da última release não está disponível localmente: $latest_tag"
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$latest_tag" "$GITHUB_SHA"; then
+                echo "::error::A última release não é ancestral do commit atual de main; publicação bloqueada por segurança."
+                exit 1
+              fi
+              commits_since_release=$(git rev-list --count "${latest_tag}..$GITHUB_SHA")
+              if [ "$commits_since_release" -eq 0 ]; then
+                should_release=false
+                echo "Nenhum commit novo desde $latest_tag; release diária ignorada."
+              fi
+            fi
+          fi
+
+          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
+          if [ "$should_release" != "true" ]; then
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            version="$current_version"
+          else
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json name > releases.json
+            version=$(python3 .github/scripts/resolve-release-version.py --current-version "$current_version" --releases-json releases.json)
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Versão desta compilação: $version"
+
+  test:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Selecionar o espelho Ubuntu mais rápido
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+      - name: Registrar versões efetivas do toolchain Rust
+        run: |
+          rustc --version --verbose
+          cargo --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - name: Testes Rust (inclui geometria da sobreposição do player Windows)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets --locked
+
+  lint:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configurar Node.js para verificações JavaScript
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+      - name: Dependências do Linux
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - name: Formatação Rust (rustfmt)
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - name: Cache das ferramentas npm do lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm/_cacache
+          key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
+      - name: Formatação YAML e JSON (Prettier)
+        run: |
+          mapfile -d '' files < <(find .github src-tauri tests -type f \
+            \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
+            -not -path '*/target/*' -not -path '*/gen/*' -print0)
+          npx --yes prettier@3.6.2 --check "${files[@]}"
+      - name: Verificar sintaxe de todos os arquivos JavaScript
+        run: |
+          find web tests -type f \
+            \( -name '*.js' -o -name '*.mjs' \) \
+            -not -path 'web/vendor/*' -print0 \
+            | xargs -0 -r -n1 node --check
+      - name: Executar ESLint 10 para detectar variáveis e imports não utilizados
+        run: |
+          find web tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'web/vendor/*' -print0 | xargs -0 -r npx --yes eslint@10.15.0 --no-config-lookup --rule 'no-unused-vars:error'
+      - name: Validar sintaxe Python
+        run: python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python
+      - name: Verificar build.yml e executar testes de regressão Python
+        run: python3 -m unittest discover -s tests/python -v
+      - name: Validar metadados e dependências Rust
+        run: cargo metadata --manifest-path src-tauri/Cargo.toml --locked --format-version 1 --no-deps > /dev/null
+      - name: Verificar correção da dependência ringbuf vulnerável
+        run: |
+          if cargo tree --manifest-path src-tauri/Cargo.toml --locked --format '{p}' | grep -Fxq 'ringbuf v0.4.8'; then
+            echo "::error::ringbuf 0.4.8 vulnerável ainda está presente na árvore de dependências."
+            exit 1
+          fi
+          cargo tree --manifest-path src-tauri/Cargo.toml --locked -i ringbuf@0.5.3 | grep -q 'librqbit-utp'
+      - name: Restaurar cache do cargo-machete
+        id: machete-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-machete
+          key: cargo-machete-0.8.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Instalar cargo-machete
+        if: steps.machete-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-machete --version 0.8.0 --locked --force
+      - name: Salvar cache do cargo-machete
+        if: success() && steps.machete-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-machete
+          key: cargo-machete-0.8.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Detectar dependências Rust não utilizadas
+        run: cargo machete --with-metadata
+      # Clippy já compila todos os targets; um cargo check imediatamente antes
+      # repetia a mesma compilação sem acrescentar cobertura de lint.
+      - name: Clippy (avisos viram erro)
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check advisories bans licenses sources
+
+  web-smoke:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tests/web/package-lock.json
+      - name: Cache dos navegadores Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
+      - name: Instalar dependências do teste
+        working-directory: tests/web
+        run: npm ci
+      - name: Verificar árvore de dependências web
+        working-directory: tests/web
+        run: npm ls --all
+      - name: Auditoria de vulnerabilidades das dependências web
+        working-directory: tests/web
+        run: npm audit --audit-level=high
+      - name: Selecionar espelhos Ubuntu V3 para dependências do Playwright
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99cinehub-network > /dev/null
+      - name: Instalar Chromium do Playwright
+        working-directory: tests/web
+        run: npx playwright install --with-deps chromium
+      - name: Teste de fumaça da interface
+        working-directory: tests/web
+        run: npm test
+      - name: Testes de navegação por controle remoto (D-pad)
+        working-directory: tests/web
+        run: node remote-navigation.test.mjs
+      - name: Testes de regressão da pesquisa da interface
+        working-directory: tests/web
+        run: node search.test.mjs
+      - name: Testes de recuperação de catálogos e player
+        working-directory: tests/web
+        run: node catalog-player-recovery.test.mjs
+
+  # A matriz de pacotes roda no push da branch do updater; o PR mantém testes, lint e smoke.
+  desktop:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.platform }}
+    # Na homologação inicial, falhas Linux/macOS não bloqueiam o canal Windows.
+    continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Aplicar versão resolvida antes de compilar os pacotes desktop
+        env:
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text(encoding="utf-8")); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2), encoding="utf-8")'
+      - name: Direcionar builds de homologação para manifesto prerelease isolado
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("src-tauri/tauri.conf.json")
+          config = json.loads(path.read_text(encoding="utf-8"))
+          updater = config.setdefault("plugins", {}).setdefault("updater", {})
+          updater["endpoints"] = [
+              "https://github.com/doidera148-prog/CineHub/releases/download/updater-homologation/latest.json"
+          ]
+          config.setdefault("bundle", {})["createUpdaterArtifacts"] = True
+          path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+          PY
+      # Somente Stable, Beta da main e homologação explicitamente marcada podem assinar.
+      # PRs e dispatches sem publicação nunca recebem as chaves nem geram artefatos .sig.
+      - name: Desativar artefatos assinados em builds sem publicação autorizada
+        if: ${{ ! (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("src-tauri/tauri.conf.json")
+          config = json.loads(path.read_text(encoding="utf-8"))
+          config.setdefault("bundle", {})["createUpdaterArtifacts"] = False
+          path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Validar chaves de assinatura do atualizador
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY ausente ou vazio."
+            exit 1
+          fi
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD ausente ou vazio."
+            exit 1
+          fi
+      - name: Dependências do Linux
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo bash .github/scripts/select-ubuntu-mirror.sh
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - name: Cache do Tauri CLI
+        id: tauri-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri
+            ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
+      - name: Instalar Tauri CLI
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
+      - name: Restaurar cache do pacote de desenvolvimento libmpv
+        if: matrix.platform == 'windows-latest'
+        id: mpv-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mpv-dev
+          key: libmpv-dev-x86_64-20261108-git-55d3feb45c-sha256-7c147cb7ceab
+      - name: Instalar 7-Zip
+        if: matrix.platform == 'windows-latest' && steps.mpv-cache.outputs.cache-hit != 'true'
+        run: choco install 7zip.install --no-progress -y
+      - name: Baixar e extrair libmpv (somente quando não houver cache)
+        if: matrix.platform == 'windows-latest' && steps.mpv-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'mpv-dev.7z'
+          $url = 'https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20261108-git-55d3feb45c.7z/download'
+          curl.exe --location --fail --retry 3 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw 'Download do pacote libmpv falhou.' }
+          if ((Get-Item $archive).Length -lt 1000000) { throw 'O servidor retornou uma página de erro em vez do pacote libmpv.' }
+          $expectedSha256 = '7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994'
+          $actualSha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "SHA-256 inválido para libmpv: esperado $expectedSha256; obtido $actualSha256."
+          }
+          $dest = Join-Path $env:RUNNER_TEMP 'mpv-dev'
+          & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao extrair o pacote libmpv.' }
+          if (-not (Get-ChildItem $dest -Filter 'libmpv-2.dll' -Recurse)) { throw 'libmpv-2.dll não foi encontrado após a extração.' }
+      - name: Salvar cache do pacote de desenvolvimento libmpv
+        if: matrix.platform == 'windows-latest' && steps.mpv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mpv-dev
+          key: libmpv-dev-x86_64-20261108-git-55d3feb45c-sha256-7c147cb7ceab
+      - name: Preparar DLLs e variáveis do libmpv
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'mpv-dev'
+          $dll = Get-ChildItem $dest -Filter 'libmpv-2.dll' -Recurse | Select-Object -First 1
+          if (-not $dll) { throw 'libmpv-2.dll não foi encontrado no pacote restaurado.' }
+          $resources = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/resources/mpv'
+          New-Item -ItemType Directory -Force -Path $resources | Out-Null
+          Get-ChildItem $dll.Directory.FullName -Filter '*.dll' | Copy-Item -Destination $resources -Force
+          "MPV_LIB_DIR=$($dll.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MPV_DLL=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Criar import library MSVC do libmpv
+        if: matrix.platform == 'windows-latest'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+        with:
+          arch: x64
+      - name: Gerar mpv.lib
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lines = & dumpbin /nologo /exports $env:MPV_DLL
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin não conseguiu ler os exports do libmpv.' }
+          $symbols = foreach ($line in $lines) {
+            if ($line -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)\s*$') { $Matches[1] }
+          }
+          if (-not $symbols) { throw 'Nenhum símbolo exportado foi encontrado em libmpv-2.dll.' }
+          $def = Join-Path $env:MPV_LIB_DIR 'mpv.def'
+          @('LIBRARY libmpv-2.dll', 'EXPORTS') + $symbols | Set-Content -Encoding ascii $def
+          $importLib = Join-Path $env:MPV_LIB_DIR 'mpv.lib'
+          & lib /nologo "/def:$def" /machine:x64 "/out:$importLib"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $importLib)) { throw 'Falha ao gerar mpv.lib.' }
+          "LIB=$env:MPV_LIB_DIR;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PATH=$env:MPV_LIB_DIR;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
+      # Testa libmpv no mesmo perfil release dos pacotes para reaproveitar
+      # as dependências compiladas pelo Cargo durante a geração do instalador.
+      - name: Testes Rust com libmpv (perfil release compartilhado)
+        if: matrix.platform == 'windows-latest'
+        working-directory: src-tauri
+        env:
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo test --release --features mpv --all-targets --locked
+      # ThinLTO mantém otimizações com menor custo de linkedição nos builds desktop.
+      - name: Validar arquitetura do pacote macOS ARM64
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          architecture="$(uname -m)"
+          if [ "$architecture" != "arm64" ]; then
+            echo "::error::O target de atualização macOS exige ARM64, mas o runner reportou: $architecture"
+            exit 1
+          fi
+      - name: Gerar pacotes (macOS/Linux)
+        if: matrix.platform != 'windows-latest'
+        working-directory: src-tauri
+        env:
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: cargo tauri build
+      - name: Gerar pacote Windows com player libmpv
+        if: matrix.platform == 'windows-latest'
+        working-directory: src-tauri
+        env:
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: cargo tauri build --config tauri.windows.conf.json --features mpv
+      - name: Verificar se o instalador desktop foi gerado
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) package=$(find src-tauri/target/release/bundle -type f \( -iname '*.msi' -o -iname '*.exe' \) -print -quit) ;;
+            macOS) package=$(find src-tauri/target/release/bundle -type f \( -iname '*.dmg' -o -name '*.app' \) -print -quit) ;;
+            Linux) package=$(find src-tauri/target/release/bundle -type f \( -iname '*.deb' -o -iname '*.AppImage' \) -print -quit) ;;
+            *) echo "Plataforma não reconhecida: $RUNNER_OS"; exit 1 ;;
+          esac
+          test -n "$package" || { echo "Nenhum instalador foi gerado para $RUNNER_OS"; exit 1; }
+          echo "Pacote gerado: $package"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-${{ matrix.platform }}
+          path: |
+            src-tauri/target/release/bundle/**
+            !src-tauri/target/release/bundle/**/*.d
+
+  android:
+    needs: [prepare-release]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') }}
+    # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
+    # O APK arm64-v8a continua sendo gerado e verificado separadamente.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Aplicar versão resolvida para o APK
+        env:
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text()); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2))'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK e NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+          packages=(
+            "platform-tools"
+            "platforms;android-34"
+            "build-tools;34.0.0"
+            "ndk;27.0.12077973"
+            "emulator"
+          )
+
+          # O sdkmanager pode receber um ZIP truncado/corrompido do espelho.
+          # Limpa apenas caches temporários e tenta novamente; mantém os SDKs já instalados.
+          for attempt in 1 2 3; do
+            echo "Instalando componentes Android (tentativa $attempt/3)..."
+            if "$SDKMANAGER" --verbose "${packages[@]}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
+              exit 1
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - name: Extensão FFmpeg do Media3 (opcional, artefato SHA-256 fixado)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXT=src-tauri/plugins/tauri-plugin-exoplayer/android
+          AAR_NAME=media3-decoder-ffmpeg-1.4.1.aar
+          AAR="$EXT/libs/$AAR_NAME"
+          # Use somente o release já publicado e aprovado por SHA-256.
+          # O candidato r2 só deve substituir esta versão após publicação e validação do novo digest.
+          FFMPEG_RELEASE_TAG='ffmpeg-ext-1.4.1'
+          EXPECTED_SHA256='8d7cc27e1fbae9673437909032d955cb16fd8993bc9b9e52b54a2ec34900b4cf'
+          mkdir -p "$EXT/libs"
+          rm -f "$AAR"
+          if gh release download "$FFMPEG_RELEASE_TAG" --pattern "$AAR_NAME" --dir "$EXT/libs"; then
+            printf '%s  %s\n' "$EXPECTED_SHA256" "$AAR" | sha256sum --check --status || {
+              echo "::error::SHA-256 do AAR FFmpeg não corresponde ao artefato aprovado."
+              exit 1
+            }
+          else
+            rm -f "$AAR"
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+              echo "::error::A extensão FFmpeg aprovada está ausente; builds destinados a publicação não podem degradar silenciosamente."
+              exit 1
+            fi
+            echo "::warning::Extensão FFmpeg aprovada ausente no PR; validação seguirá sem o AAR opcional."
+          fi
+          # Desempacota somente o AAR já validado: classes.jar e bibliotecas nativas.
+          if [ -f "$AAR" ]; then
+            unzip -o -q "$AAR" classes.jar 'jni/*' -d "$RUNNER_TEMP/ffmpeg-aar"
+            mv "$RUNNER_TEMP/ffmpeg-aar/classes.jar" "$EXT/libs/media3-decoder-ffmpeg-1.4.1-classes.jar"
+            mkdir -p "$EXT/src/main/jniLibs"
+            cp -r "$RUNNER_TEMP/ffmpeg-aar/jni/." "$EXT/src/main/jniLibs/"
+            ls -R "$EXT/libs" "$EXT/src/main/jniLibs"
+          fi
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - name: Restaurar cache do Tauri CLI
+        id: tauri-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri
+            ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
+      - name: Instalar Tauri CLI
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
+      - name: Salvar cache do Tauri CLI
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri
+            ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
+      - name: Restaurar cache do Gradle Android
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
+          restore-keys: |
+            gradle-android-${{ runner.os }}-
+      - name: Definir versionCode crescente para atualização interna
+        working-directory: src-tauri
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          version_code=$((2000000 + BUILD_NUMBER))
+          jq --argjson version_code "$version_code" '.bundle.android.versionCode = $version_code' tauri.conf.json > tauri.conf.tmp
+          mv tauri.conf.tmp tauri.conf.json
+          echo "CINEHUB_ANDROID_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "Android versionCode: $version_code"
+      - name: Inicializar projeto Android
+        working-directory: src-tauri
+        run: cargo tauri android init
+      - name: Ajustar manifesto para Google TV
+        working-directory: src-tauri
+        run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
+      # Manter as opções padrão do perfil release: ThinLTO não demonstrou
+      # ganho no build Android e pode aumentar o custo da compilação cruzada.
+      - name: Gerar APK
+        working-directory: src-tauri
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: cargo tauri android build --apk --split-per-abi
+      - name: Verificar scripts Gradle gerados pelo Tauri
+        run: |
+          test -f src-tauri/gen/android/tauri.settings.gradle || {
+            echo "::error::O build do Tauri não gerou gen/android/tauri.settings.gradle."
+            exit 1
+          }
+      - name: Testes unitários do plugin ExoPlayer
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: ./gradlew testDebugUnitTest
+      - name: Salvar cache do Gradle Android
+        if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
+      - name: Verificar geração dos APKs
+        run: |
+          set -euo pipefail
+          apk_root=src-tauri/gen/android/app/build/outputs/apk
+          for abi in arm arm64 x86 x86_64; do
+            apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
+            if [ ! -s "$apk" ]; then
+              echo "::error::APK ausente ou vazio para a arquitetura $abi: $apk"
+              find "$apk_root" -type f -name '*.apk' -print || true
+              exit 1
+            fi
+            echo "APK gerado para $abi: $apk"
+          done
+      - name: Verificar versionCode crescente nos APKs
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          test -x "$BT/aapt" || {
+            echo "::error::aapt não está disponível em Android build-tools 34.0.0."
+            exit 1
+          }
+          apk_root=src-tauri/gen/android/app/build/outputs/apk
+          for abi in arm arm64 x86 x86_64; do
+            apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
+            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
+            if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
+              echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
+              exit 1
+            fi
+            echo "APK $abi validado com versionCode $actual_version_code"
+          done
+      - name: Assinar APK
+        env:
+          # Pull requests nunca recebem a chave de release; usam apenas uma chave efêmera para o smoke test.
+          KEYSTORE_B64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # PRs usam uma chave descartável para validar a instalação no emulador.
+            keytool -genkeypair -keystore release.jks -storepass android -keypass android \
+              -alias cinehub -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CineHub PR"
+            KS=release.jks; PASS=android; ALIAS=cinehub; KPASS=android
+          else
+            # Builds publicáveis nunca podem recorrer silenciosamente a uma assinatura temporária.
+            for secret in KEYSTORE_B64 KEYSTORE_PASS KEY_ALIAS KEY_PASS; do
+              if [ -z "${!secret}" ]; then
+                echo "::error::Secret obrigatório ausente ou vazio: $secret"
+                exit 1
+              fi
+            done
+            if ! printf '%s' "$KEYSTORE_B64" | base64 -d > release.p12; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 não contém um keystore Base64 válido."
+              exit 1
+            fi
+            if [ ! -s release.p12 ]; then
+              echo "::error::O keystore decodificado está vazio."
+              exit 1
+            fi
+            if ! keytool -list -keystore release.p12 -storetype PKCS12 -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" > /dev/null; then
+              echo "::error::Não foi possível validar o keystore, a senha ou o alias configurado."
+              exit 1
+            fi
+            KS=release.p12; PASS="$KEYSTORE_PASS"; ALIAS="$KEY_ALIAS"; KPASS="$KEY_PASS"
+          fi
+          mkdir -p signed
+          find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | while read -r apk; do
+            out="signed/$(basename "${apk/-unsigned/}")"
+            "$BT/zipalign" -f -p 4 "$apk" aligned.apk
+            "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --ks-key-alias "$ALIAS" \
+              --key-pass "pass:$KPASS" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --v4-signing-enabled true \
+              --out "$out" aligned.apk
+            # O esquema v4 gera um arquivo .idsig complementar ao APK.
+            idsig="$out.idsig"
+            if [ ! -s "$idsig" ]; then
+              echo "::error::O arquivo de assinatura v4 não foi gerado para $out."
+              exit 1
+            fi
+            if ! v4_verification=$("$BT/apksigner" verify --verbose --v4-signature-file "$idsig" "$out" 2>&1); then
+              printf '%s\n' "$v4_verification"
+              echo "::error::A assinatura v4 do APK $out não foi validada."
+              exit 1
+            fi
+            printf '%s\n' "$v4_verification"
+            # O apksigner usa minSdkVersion do manifesto por padrão e pode imprimir
+            # v1=false quando o app declara API 24 ou superior, mesmo que a assinatura
+            # JAR esteja presente. Verifique v1 no intervalo em que ele é relevante
+            # (API 21–23), sem alterar o minSdkVersion real do aplicativo.
+            v1_verification=$("$BT/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 23 "$out" 2>&1)
+            printf '%s\n' "$v1_verification"
+            if ! grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$v1_verification"; then
+              echo "::error::O APK $out não possui uma assinatura v1 válida para Android API 21–23."
+              exit 1
+            fi
+
+            # A verificação padrão respeita o minSdkVersion real e valida os
+            # esquemas modernos usados pelas versões Android suportadas (v2 e v3).
+            modern_verification=$("$BT/apksigner" verify --verbose "$out" 2>&1)
+            printf '%s\n' "$modern_verification"
+            if ! grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$modern_verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v2."
+              exit 1
+            fi
+            if ! grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$modern_verification"; then
+              echo "::error::O APK $out não foi validado com assinatura v3."
+              exit 1
+            fi
+          done
+          ls -la signed
+      - name: Verificar APK Google TV ARM64
+        run: |
+          set -euo pipefail
+          arm64_apk=$(for candidate in signed/*.apk; do
+            [ -f "$candidate" ] || continue
+            if unzip -Z1 "$candidate" | grep -q '^lib/arm64-v8a/'; then echo "$candidate"; break; fi
+          done)
+          test -n "$arm64_apk" || { echo "APK com bibliotecas nativas arm64-v8a não foi gerado"; exit 1; }
+          echo "APK ARM64 gerado e validado: $arm64_apk"
+      - name: Auditar permissões e certificados dos APKs assinados
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          mkdir -p audit
+          reference_signers=""
+          # SHA-256 do certificado permanente das releases de produção build-756/build-808.
+          expected_release_signer='64049468f768f564664245ccbcd570ea9da3aca14b27da34d45c631f5a1e2fb6'
+
+          for abi in arm arm64 x86 x86_64; do
+            apk="signed/app-$abi-release.apk"
+            test -s "$apk" || { echo "::error::APK assinado ausente para $abi."; exit 1; }
+
+            package_line=$("$BT/aapt" dump badging "$apk" | sed -n '1p')
+            case "$package_line" in
+              "package: name='com.cinehub.app' versionCode='$CINEHUB_ANDROID_VERSION_CODE'"*) ;;
+              *)
+                echo "::error::Identidade/versionCode inesperado no APK $abi: $package_line"
+                exit 1
+                ;;
+            esac
+
+            permissions_file="$RUNNER_TEMP/cinehub-$abi-permissions.txt"
+            manifest_file="$RUNNER_TEMP/cinehub-$abi-manifest.txt"
+            "$BT/aapt" dump permissions "$apk" > "$permissions_file"
+            "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest_file"
+
+            if ! grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' "$permissions_file"; then
+              echo "::error::O APK $abi não declara REQUEST_INSTALL_PACKAGES; o atualizador interno pode deixar de funcionar."
+              exit 1
+            fi
+
+            for permission in \
+              android.permission.READ_SMS \
+              android.permission.RECEIVE_SMS \
+              android.permission.BIND_NOTIFICATION_LISTENER_SERVICE \
+              android.permission.BIND_ACCESSIBILITY_SERVICE; do
+              if grep -Fq "$permission" "$manifest_file"; then
+                echo "::error::Permissão sensível inesperada no manifesto final de $abi: $permission"
+                exit 1
+              fi
+            done
+
+            certificate_report=$("$BT/apksigner" verify --verbose --print-certs "$apk")
+            signer_digests=$(printf '%s\n' "$certificate_report" \
+              | awk -F': ' '/Signer #[0-9]+ certificate SHA-256 digest:/ { print tolower($2) }' \
+              | sort)
+            if [ -z "$signer_digests" ]; then
+              echo "::error::Não foi possível extrair o SHA-256 do certificado de assinatura de $abi."
+              exit 1
+            fi
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$signer_digests" != "$expected_release_signer" ]; then
+              echo "::error::O APK $abi não foi assinado com o certificado permanente de produção do CineHub."
+              exit 1
+            fi
+            if [ -z "$reference_signers" ]; then
+              reference_signers="$signer_digests"
+            elif [ "$signer_digests" != "$reference_signers" ]; then
+              echo "::error::Os APKs de arquiteturas diferentes não usam o mesmo conjunto de certificados."
+              exit 1
+            fi
+
+            {
+              echo "CineHub Android final APK audit"
+              echo "ABI: $abi"
+              echo "File: $apk"
+              echo "Package metadata:"
+              printf '%s\n' "$package_line"
+              echo
+              echo "Signer verification:"
+              printf '%s\n' "$certificate_report"
+              echo
+              echo "Merged manifest permissions:"
+              cat "$permissions_file"
+            } > "audit/cinehub-$abi.txt"
+          done
+
+          echo "Todos os APKs têm identidade, versionCode, assinatura consistente e permissões verificadas."
+          printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
+      - name: Testar recuperação de falhas transitórias do ADB
+        run: bash tests/android/test-adb-shell-retry.sh
+      - name: Habilitar aceleração KVM no Ubuntu
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          ls -l /dev/kvm
+      - name: Restaurar cache do emulador Google TV
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Cache somente a imagem imutável do sistema. O diretório AVD
+          # contém userdata-qemu.img.qcow2, alterado enquanto o emulador roda;
+          # incluí-lo causa "file changed as we read it" no tar do post-job.
+          path: /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
+          key: ${{ runner.os }}-google-tv-api34-x86-system-image-v2
+      - name: Instalar e iniciar CineHub em emulador Google TV
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          source tests/android/adb-shell-retry.sh
+          started_at=$SECONDS
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          SDKTOOLS=$(dirname "$SDKMANAGER")
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          if [ ! -d "$ANDROID_HOME/system-images/android-34/google-tv/x86" ]; then
+            echo "Imagem Google TV ausente do cache; instalando..."
+            "$SDKMANAGER" "system-images;android-34;google-tv;x86"
+          else
+            echo "Imagem Google TV restaurada do cache."
+          fi
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          if [ -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini" ] && [ -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini" ]; then
+            echo "AVD Google TV restaurado do cache; reutilizando configuração."
+          else
+            echo "AVD ausente/inválido; criando configuração..."
+            rm -rf "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
+            printf 'no\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86 --package "system-images;android-34;google-tv;x86" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd" --force
+          fi
+          test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
+          test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
+          # Perfil virtual de memória para regressões reproduzíveis sem hardware físico.
+          AVD_CONFIG="$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
+          sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_CONFIG"
+          cat >> "$AVD_CONFIG" <<'EOF'
+          hw.ramSize=1536
+          vm.heapSize=256
+          hw.cpu.ncore=2
+          hw.lcd.width=1280
+          hw.lcd.height=720
+          hw.lcd.density=213
+          EOF
+          command -v adb
+          # O runner é efêmero: reinicia o servidor ADB e desativa a autorização
+          # por chave RSA do emulador para evitar o estado "device unauthorized".
+          adb kill-server || true
+          adb start-server
+          EMULATOR_LOG="$RUNNER_TEMP/google-tv-emulator.log"
+          mkdir -p test-evidence
+          dump_emulator_diagnostics() {
+            echo "===== Diagnóstico automático do emulador Google TV ====="
+            adb devices -l || true
+            adb shell getprop sys.boot_completed 2>/dev/null || true
+            adb logcat -d -b all -t 500 2>/dev/null | tail -n 500 || true
+            tail -n 200 "$EMULATOR_LOG" 2>/dev/null || true
+          }
+          on_emulator_timeout() {
+            echo "::error::Etapa do emulador interrompida por timeout/sinal; coletando diagnóstico."
+            dump_emulator_diagnostics
+            exit 124
+          }
+          trap on_emulator_timeout INT TERM
+          "$ANDROID_HOME/emulator/emulator" -avd cinehub-google-tv-x86 -memory 1536 -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
+              break
+            fi
+            sleep 5
+          done
+          if ! adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
+            echo "::error::O emulador Google TV não ficou disponível no ADB em 5 minutos."
+            adb devices || true
+            tail -n 200 "$EMULATOR_LOG" || true
+            exit 1
+          fi
+          for attempt in $(seq 1 96); do
+            booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            [ "$booted" = "1" ] && break
+            sleep 5
+          done
+          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" != "1" ]; then
+            echo "::error::Emulador Google TV x86 conectou ao ADB, mas não concluiu a inicialização em 8 minutos."
+            adb devices || true
+            adb logcat -d -t 300 || true
+            tail -n 200 "$EMULATOR_LOG" || true
+            exit 1
+          fi
+          ADB_SERIAL="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" { print $1 }')"
+          ADB_SERIAL_COUNT="$(printf '%s\n' "$ADB_SERIAL" | awk 'NF { count++ } END { print count+0 }')"
+          if [ "$ADB_SERIAL_COUNT" -ne 1 ]; then
+            echo "::error::Esperado exatamente um emulador disponível para o smoke test; encontrados: $ADB_SERIAL_COUNT."
+            adb devices -l || true
+            exit 1
+          fi
+          apk=$(for candidate in signed/*.apk; do
+            [ -f "$candidate" ] || continue
+            if unzip -Z1 "$candidate" | grep -q '^lib/x86/'; then echo "$candidate"; break; fi
+          done)
+          test -n "$apk" || { echo "APK com bibliotecas nativas x86 para o teste no emulador não foi gerado"; exit 1; }
+          adb install -r "$apk"
+          elapsed=$((SECONDS - started_at))
+          echo "Emulador pronto e APK instalado em ${elapsed}s."
+          adb logcat -c
+          # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
+          # Verifica a sobrevivência do processo após a abertura e cada tecla.
+          # Se houver encerramento, coleta motivo de saída, atividade em primeiro plano,
+          # processos e logcat completo antes de falhar o job.
+          diagnose_app_exit() {
+            local stage="$1"
+            echo "::error::CineHub não permaneceu ativo: $stage."
+            echo "===== Estado do ADB ====="
+            adb devices -l || true
+            echo "===== Processos CineHub ====="
+            adb shell ps -A | grep -i 'cinehub\|com.cinehub.app' || true
+            echo "===== Atividade em primeiro plano ====="
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|Resumed:' || true
+            echo "===== Motivos de encerramento registrados pelo Android ====="
+            adb shell dumpsys activity exit-info com.cinehub.app || true
+            echo "===== Exceções Android ====="
+            adb logcat -d -b all -v threadtime -t 1200 | grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|am_kill|Force finishing|Killing .*com.cinehub.app|Process .*com.cinehub.app|libc.*(fatal|signal)|tombstone' | tail -n 250 || true
+            echo "===== Últimas linhas do logcat ====="
+            adb logcat -d -b all -v threadtime -t 500 | tail -n 500 || true
+            exit 1
+          }
+          transient_recovery_attempted=0
+          diagnose_adb_unavailable() {
+            local stage="$1"
+            {
+              echo "failure=adb_transport_unavailable:$stage"
+              echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "===== Estado do ADB ====="
+              adb devices -l 2>&1 || true
+              echo "===== Últimas linhas do emulador ====="
+              tail -n 200 "$EMULATOR_LOG" 2>/dev/null || true
+              echo "===== Logcat disponível ====="
+              adb logcat -d -b all -v threadtime -t 500 2>&1 || true
+            } > test-evidence/adb-failure-diagnostics.txt
+            cat test-evidence/adb-failure-diagnostics.txt >&2
+            exit 1
+          }
+          diagnose_android_shell_failure() {
+            local stage="$1"
+            local status="$2"
+            {
+              echo "failure=android_shell_command_failed:$stage"
+              echo "status=$status"
+              echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "===== Estado do ADB ====="
+              adb devices -l 2>&1 || true
+              echo "===== Logcat disponível ====="
+              adb logcat -d -b all -v threadtime -t 500 2>&1 || true
+            } > test-evidence/android-shell-command-failure.txt
+            cat test-evidence/android-shell-command-failure.txt >&2
+            exit 1
+          }
+          adb_action() {
+            local stage="$1"
+            local command="$2"
+            local output="" status=0
+            if output="$(adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry)"; then
+              if [ -n "$output" ]; then
+                printf '%s\n' "$output"
+              fi
+              return 0
+            else
+              status=$?
+            fi
+            if [ "$status" -eq 125 ]; then
+              diagnose_adb_unavailable "$stage (transporte ADB após execução one-shot)"
+            fi
+            diagnose_android_shell_failure "$stage" "$status"
+          }
+          check_app_alive() {
+            local stage="$1"
+            local app_pid="" pid_status=0
+            if app_pid="$(adb_shell_checked "$ADB_SERIAL" "pidof com.cinehub.app")"; then
+              :
+            else
+              pid_status=$?
+              if [ "$pid_status" -ne 1 ]; then
+                diagnose_adb_unavailable "$stage (pidof status=$pid_status)"
+              fi
+            fi
+
+            if [ -z "$app_pid" ]; then
+              local exit_info="" exit_info_status=0
+              if exit_info="$(adb_shell_checked "$ADB_SERIAL" "dumpsys activity exit-info com.cinehub.app")"; then
+                :
+              else
+                exit_info_status=$?
+                if [ "$exit_info_status" -eq 125 ]; then
+                  diagnose_adb_unavailable "$stage (consulta de exit-info)"
+                fi
+              fi
+
+              # Google TV images can transiently kill dependent apps when the GMS
+              # persistent process/provider restarts during first-boot provisioning.
+              # Recover only this explicit platform exit reason, once; all app crashes
+              # and other exit reasons remain hard failures.
+              if [ "$transient_recovery_attempted" -eq 0 ] \
+                && grep -Fq 'reason=12 (DEPENDENCY DIED)' <<< "$exit_info" \
+                && grep -Fq 'com.google.android.gms/.fonts.provider.FontsProvider' <<< "$exit_info" \
+                && grep -Fq 'com.google.android.gms.persistent' <<< "$exit_info"; then
+                transient_recovery_attempted=1
+                echo "::warning::Android encerrou o CineHub porque o processo do provedor FontsProvider do Google Play Services morreu. Aguardando estabilização e repetindo a inicialização uma única vez."
+                sleep 15
+                adb_action "GMS recovery launch" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
+                sleep 20
+                if app_pid="$(adb_shell_checked "$ADB_SERIAL" "pidof com.cinehub.app")"; then
+                  :
+                else
+                  pid_status=$?
+                  if [ "$pid_status" -ne 1 ]; then
+                    diagnose_adb_unavailable "$stage após recuperação GMS (pidof status=$pid_status)"
+                  fi
+                fi
+              fi
+
+              if [ -z "$app_pid" ]; then
+                diagnose_app_exit "$stage"
+              fi
+            fi
+            echo "CineHub ativo ($stage), PID: $app_pid"
+          }
+          # O launcher só é repetido quando o adbd confirma que não criou o shell.
+          adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
+          sleep 20
+          check_app_alive "após a inicialização"
+          for key in 19 20 21 22 23; do
+            echo "Enviando tecla D-pad Android keycode=$key"
+            adb_action "D-pad keycode=$key" "input keyevent $key"
+            sleep 2
+            check_app_alive "após D-pad keycode=$key"
+          done
+          # A Activity Compose é exported=false: o teste instrumentado inicia-a
+          # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
+          (
+            cd src-tauri/gen/android
+            # Preserva o código de saída do Gradle através do tee.
+            set -o pipefail
+            # O plugin Android ainda possui tarefas incompatíveis com a serialização
+            # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
+            for attempt in 1 2 3; do
+              log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
+              if ./gradlew --no-configuration-cache connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+                break
+              else
+                gradle_status=${PIPESTATUS[0]}
+              fi
+
+              # Maven Central pode aplicar rate limit (HTTP 429) em runners
+              # compartilhados. Repetir apenas falhas transitórias de resolução.
+              if [ "$attempt" -ge 3 ] || ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+                exit "$gradle_status"
+              fi
+
+              delay=$((attempt * 20))
+              echo "::warning::Maven Central respondeu HTTP 429; repetindo testes instrumentados em ${delay}s (tentativa $((attempt + 1))/3)."
+              sleep "$delay"
+            done
+          )
+          # Perfil automatizado de memória do processo Android; somente emulador.
+          mkdir -p memory-profile
+          bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
+          check_app_alive "após os testes instrumentados da shell Jetpack Compose"
+          # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
+          adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"
+          if ! grep -E 'mResumedActivity|topResumedActivity|Resumed:' "$RUNNER_TEMP/cinehub-activity.txt" | grep -Fq 'com.cinehub.app'; then
+            echo "::error::CineHub permanece em execução, mas não está em primeiro plano no Google TV."
+            cat "$RUNNER_TEMP/cinehub-activity.txt"
+            exit 1
+          fi
+          mkdir -p test-evidence
+          adb exec-out screencap -p > test-evidence/google-tv-home.png
+          test -s test-evidence/google-tv-home.png
+          file test-evidence/google-tv-home.png | grep -Fq 'PNG image data'
+          test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
+          cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
+          adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-phone-tv
+          if-no-files-found: warn
+          path: |
+            signed/*.apk
+            signed/*.apk.idsig
+            audit/*.txt
+            test-evidence/*
+            memory-profile/
+
+  release:
+    # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
+    # Pull requests apenas validam, sem publicar artefatos como release.
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success' }}
+    needs: [prepare-release, test, lint, web-smoke, desktop, android]
+    concurrency:
+      group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Revalidar se ainda existem commits para uma Stable
+        id: stable-gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          should_publish=true
+          if [ "$EVENT_NAME" != "push" ]; then
+            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
+            if [ -n "$latest_tag" ]; then
+              git fetch --force --tags origin
+              if ! git cat-file -e "$latest_tag^{commit}" 2>/dev/null; then
+                echo "::error::A tag Stable não está disponível localmente: $latest_tag"
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor "$latest_tag" "$GITHUB_SHA"; then
+                echo "::error::A última Stable não é ancestral do commit atual de main; publicação bloqueada."
+                exit 1
+              fi
+              commits_since_release=$(git rev-list --count "$latest_tag..$GITHUB_SHA")
+              if [ "$commits_since_release" -eq 0 ]; then
+                should_publish=false
+                echo "Nenhum commit novo desde $latest_tag; publicação duplicada ignorada."
+              fi
+            fi
+          fi
+          echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
+      - name: Gerar notas automáticas da versão
+        if: steps.stable-gate.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+        # O script usa gh api .../releases/generate-notes com fallback testado.
+        run: bash .github/scripts/generate-release-notes.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.stable-gate.outputs.should_publish == 'true'
+        with:
+          path: artifacts
+      # Stable e homologação geram manifesto; Beta nunca substitui o endpoint Stable.
+      - name: Instalar minisign para validar criptograficamente os artefatos
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="0.12"
+          archive="${RUNNER_TEMP}/minisign-${version}-linux.tar.gz"
+          install_dir="${RUNNER_TEMP}/minisign"
+          curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 10 --max-time 120 --retry 3 --retry-all-errors \
+            --output "$archive" \
+            "https://github.com/jedisct1/minisign/releases/download/${version}/minisign-${version}-linux.tar.gz"
+          printf '%s  %s\n' \
+            "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73" \
+            "$archive" | sha256sum --check -
+          mkdir -p "$install_dir"
+          # O tarball contém binários x86_64 e ARM64. Extrair a árvore inteira
+          # com --strip-components=2 faria ambos sobrescreverem o mesmo destino.
+          tar -xzf "$archive" -C "$install_dir" --strip-components=2 minisign-linux/x86_64/minisign
+          printf '%s  %s\n' \
+            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db" \
+            "$install_dir/minisign" | sha256sum --check -
+          chmod 0755 "$install_dir/minisign"
+          echo "$install_dir" >> "$GITHUB_PATH"
+          "$install_dir/minisign" -v
+      - name: Gerar manifesto assinado do atualizador Stable ou homologação
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
+        env:
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || format('build-{0}', github.run_number) }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 .github/scripts/generate-updater-manifest.py
+      - name: Listar arquivos
+        if: steps.stable-gate.outputs.should_publish == 'true'
+        run: find artifacts -type f | sort
+      - name: Publicar binários no GitHub Releases
+        if: steps.stable-gate.outputs.should_publish == 'true'
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
+          name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
+          prerelease: ${{ github.event_name == 'push' }}
+          make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
+          target_commitish: ${{ github.sha }}
+          overwrite_files: true
+          body_path: release-notes.md
+          files: |
+            latest.json
+            artifacts/**/*.msi
+            artifacts/**/*.exe
+            artifacts/**/*.dmg
+            artifacts/**/*.app.tar.gz
+            artifacts/**/*.deb
+            artifacts/**/*.AppImage
+            artifacts/**/*.sig
+            artifacts/**/*.apk
+            artifacts/**/*.idsig
+          fail_on_unmatched_files: false
+      - name: Limpar releases antigas (manter as 10 mais recentes)
+        if: steps.stable-gate.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
+        run: |
+          set -euo pipefail
+          releases_json="$(mktemp)"
+          obsolete_tags="$(mktemp)"
+          error_file="$(mktemp)"
+          trap 'rm -f "$releases_json" "$obsolete_tags" "$error_file"' EXIT
+
+          # Cada publicação limpa apenas seu próprio canal; Beta e Stable não disputam tags.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isPrerelease > "$releases_json"
+          python3 .github/scripts/prune_release_tags.py "$releases_json" "$RELEASE_CHANNEL" > "$obsolete_tags"
+
+          delete_release_and_tag() {
+            local tag="$1"
+            echo "Removendo release antiga: $tag"
+            # A Release é removida separadamente para tolerar referências de tag já ausentes.
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>"$error_file"; then
+              gh api --silent --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
+              echo "Tag removida: $tag"
+            elif grep -Eqi 'HTTP 404|Not Found' "$error_file"; then
+              echo "::notice::A tag $tag já não existe; limpeza concluída sem erro."
+            else
+              cat "$error_file" >&2
+              return 1
+            fi
+          }
+
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            delete_release_and_tag "$tag"
+          done < "$obsolete_tags"

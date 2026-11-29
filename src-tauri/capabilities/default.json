@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissões compartilhadas da janela principal do CineHub",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "exoplayer:default",
+    "android-updater:default"
+  ]
+}

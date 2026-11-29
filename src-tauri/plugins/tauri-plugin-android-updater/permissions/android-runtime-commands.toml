@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-android-runtime-commands"
+description = "Permite chamar os comandos Android do atualizador usando os nomes registrados pelo plugin Kotlin."
+commands.allow = [
+  "checkUpdate",
+  "requestInstallPermission",
+  "downloadAndInstall",
+  "getSignatureDiagnostics",
+]
