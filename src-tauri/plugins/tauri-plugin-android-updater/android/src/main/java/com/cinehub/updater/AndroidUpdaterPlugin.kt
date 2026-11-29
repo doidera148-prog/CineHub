@@ -386,11 +386,11 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
                     while (true) {
-                        val count = try {
-                input.read(buffer)
-            } catch (error: SocketTimeoutException) {
-                throw UpdaterNetworkTimeoutException("ReadTimeoutException", error)
-            }
+                                    val count = try {
+                            input.read(buffer)
+                        } catch (error: SocketTimeoutException) {
+                            throw UpdaterNetworkTimeoutException("ReadTimeoutException", error)
+                        }
                         if (count < 0) break
                         downloaded += count
                         if (downloaded > asset.size || downloaded > MAX_APK_BYTES) {
