@@ -171,7 +171,7 @@ const seedPersonalLibrary = () => page.evaluate(() => {
       poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
     },
     'anime-episode-1': {
-      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime para continuar',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime para continuar',
       poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
     },
     'anime-episode-watched-1': {
