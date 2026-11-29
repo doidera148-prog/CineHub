@@ -1114,7 +1114,7 @@ const ANIMES_SEASON_MANIFEST_URL =
 
 const COMMUNITY_ADDONS = [
   { id: 'animes-season-addon', name: "Animes' season", version: '1.20.1',
-    description: 'Catálogo de temporadas atuais de anime e arquivo por ano. Usa dados públicos do AniList; não fornece busca, metadados independentes nem streams.',
+    description: 'Catálogo de temporadas atuais de anime e arquivo por ano. Não fornece busca, metadados independentes nem streams.',
     url: ANIMES_SEASON_MANIFEST_URL,
     logo: '',
     categories: ['anime', 'catalog'], tags: ['Anime', 'AniList', 'Temporadas', 'Catálogo'] },
