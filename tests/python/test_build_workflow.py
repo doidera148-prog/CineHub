@@ -960,6 +960,44 @@ inspect_node(root)
         self.assertIn("windows_version::OsVersion::current()", webview2)
         self.assertIn('windows-version = "0.1"', manifest)
         self.assertTrue(webview2.rstrip().endswith("}"))
+    def test_desktop_updater_homologation_is_marker_gated_and_keeps_stable_separate(self):
+        self.assertIn("branches: [main, feat/windows-auto-updater]", self.workflow)
+        self.assertIn("IS_UPDATER_HOMOLOGATION", self.workflow)
+        self.assertIn(
+            "contains(github.event.head_commit.message, '[updater-homologation]')",
+            self.workflow,
+        )
+        self.assertIn(
+            "releases/download/updater-homologation/latest.json",
+            self.workflow,
+        )
+        desktop = job_block(self.workflow, "desktop")
+        self.assertIn("secrets.TAURI_SIGNING_PRIVATE_KEY || ''", desktop)
+        build_steps = desktop.split("      - name: Gerar pacotes (macOS/Linux)", 1)[1]
+        self.assertNotIn(
+            "TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
+            build_steps,
+        )
+        self.assertIn("secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || ''", build_steps)
+        for job in ("test", "lint", "web-smoke", "desktop", "android"):
+            with self.subTest(job=job):
+                self.assertIn(
+                    "if: ${{ needs.prepare-release.outputs.should_release == 'true' }}",
+                    job_block(self.workflow, job),
+                )
+        release = job_block(self.workflow, "release")
+        self.assertIn("'updater-homologation'", release)
+        self.assertIn("overwrite_files: true", release)
+        self.assertIn(
+            "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
+            release,
+        )
+        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        manifest = (
+            ROOT / ".github/scripts/generate-updater-manifest.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"minisign"', manifest)
+        self.assertIn("Assinatura minisign inválida", manifest)
 
 
 if __name__ == "__main__":

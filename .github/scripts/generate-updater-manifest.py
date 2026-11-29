@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Build a signed Tauri v2 static updater manifest from downloaded CI artifacts."""
+"""Build and cryptographically verify a signed Tauri v2 static updater manifest."""
 
 from __future__ import annotations
 
+import base64
 import json
 import os
+import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -32,34 +35,83 @@ def build_manifest(
     repository: str,
     release_tag: str,
     notes: str,
+    public_key: str | None = None,
 ) -> dict:
     if not version or not repository or not release_tag:
         raise ValueError("version, repository e release_tag são obrigatórios")
 
     platforms: dict[str, dict[str, str]] = {}
-    for signature_path in sorted(artifact_root.rglob("*.sig")):
-        payload_name = signature_path.name[:-4]
-        target = updater_target(payload_name)
-        if target is None:
-            continue
+    with tempfile.TemporaryDirectory(prefix="cinehub-updater-key-") as temp_dir:
+        public_key_path: Path | None = None
+        if public_key:
+            try:
+                decoded_key = base64.b64decode(public_key.strip(), validate=True)
+                key_lines = [
+                    line.strip()
+                    for line in decoded_key.decode("utf-8").splitlines()
+                    if line.strip()
+                ]
+            except (ValueError, UnicodeDecodeError) as error:
+                raise ValueError("Chave pública minisign inválida em tauri.conf.json") from error
 
-        payload_path = signature_path.with_name(payload_name)
-        if not payload_path.is_file():
-            raise ValueError(f"Pacote correspondente à assinatura não existe: {payload_path}")
+            if (
+                len(key_lines) < 2
+                or not key_lines[0].startswith("untrusted comment: minisign public key:")
+            ):
+                raise ValueError("Formato da chave pública minisign inválido")
 
-        signature = signature_path.read_text(encoding="utf-8").strip()
-        if not signature:
-            raise ValueError(f"Assinatura vazia: {signature_path}")
+            public_key_path = Path(temp_dir) / "updater.pub"
+            public_key_path.write_bytes(decoded_key)
 
-        if target in platforms:
-            raise ValueError(f"Mais de um artefato encontrado para {target}")
+        for signature_path in sorted(artifact_root.rglob("*.sig")):
+            payload_name = signature_path.name[:-4]
+            target = updater_target(payload_name)
+            if target is None:
+                continue
 
-        encoded_name = quote(payload_name, safe="")
-        url = (
-            f"https://github.com/{repository}/releases/download/"
-            f"{quote(release_tag, safe='')}/{encoded_name}"
-        )
-        platforms[target] = {"url": url, "signature": signature}
+            payload_path = signature_path.with_name(payload_name)
+            if not payload_path.is_file():
+                raise ValueError(f"Pacote correspondente à assinatura não existe: {payload_path}")
+
+            signature = signature_path.read_text(encoding="utf-8").strip()
+            if not signature:
+                raise ValueError(f"Assinatura vazia: {signature_path}")
+
+            if public_key_path is not None:
+                try:
+                    verification = subprocess.run(
+                        [
+                            "minisign",
+                            "-Vm",
+                            str(payload_path),
+                            "-x",
+                            str(signature_path),
+                            "-p",
+                            str(public_key_path),
+                        ],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                except OSError as error:
+                    raise ValueError(
+                        "Não foi possível executar minisign para validar os artefatos"
+                    ) from error
+
+                if verification.returncode != 0:
+                    raise ValueError(
+                        f"Assinatura minisign inválida para o artefato: {payload_name}"
+                    )
+
+            if target in platforms:
+                raise ValueError(f"Mais de um artefato encontrado para {target}")
+
+            encoded_name = quote(payload_name, safe="")
+            url = (
+                f"https://github.com/{repository}/releases/download/"
+                f"{quote(release_tag, safe='')}/{encoded_name}"
+            )
+            platforms[target] = {"url": url, "signature": signature}
 
     required = {
         "windows-x86_64-nsis",
@@ -87,12 +139,20 @@ def build_manifest(
 
 def main() -> int:
     try:
+        config = json.loads(
+            Path("src-tauri/tauri.conf.json").read_text(encoding="utf-8")
+        )
+        public_key = config.get("plugins", {}).get("updater", {}).get("pubkey")
+        if not public_key:
+            raise ValueError("Chave pública do updater ausente em tauri.conf.json")
+
         manifest = build_manifest(
             artifact_root=Path("artifacts"),
             version=os.environ["APP_VERSION"],
             repository=os.environ["GITHUB_REPOSITORY"],
             release_tag=os.environ["RELEASE_TAG"],
             notes=Path("release-notes.md").read_text(encoding="utf-8"),
+            public_key=public_key,
         )
         Path("latest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

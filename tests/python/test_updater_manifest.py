@@ -1,7 +1,10 @@
+import base64
 import importlib.util
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "generate-updater-manifest.py"
@@ -89,6 +92,71 @@ class UpdaterManifestTests(unittest.TestCase):
                     "doidera148-prog/CineHub",
                     "build-1420",
                     "",
+                )
+    def test_manifest_verifies_each_signed_payload_with_minisign(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_artifacts(root)
+            public_key = base64.b64encode(
+                b"untrusted comment: minisign public key: test-key-id\nRWQ-test-public-key\n"
+            ).decode("ascii")
+
+            with patch.object(
+                MODULE.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["minisign"], 0, "", ""),
+            ) as verify:
+                MODULE.build_manifest(
+                    root,
+                    "0.2.6",
+                    "doidera148-prog/CineHub",
+                    "updater-homologation",
+                    "Notas de homologação",
+                    public_key=public_key,
+                )
+
+        self.assertEqual(verify.call_count, 5)
+        for call in verify.call_args_list:
+            command = call.args[0]
+            self.assertEqual(command[:2], ["minisign", "-Vm"])
+            self.assertIn("-x", command)
+            self.assertIn("-p", command)
+
+    def test_manifest_rejects_a_cryptographically_invalid_signature(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_artifacts(root)
+            public_key = base64.b64encode(
+                b"untrusted comment: minisign public key: test-key-id\nRWQ-test-public-key\n"
+            ).decode("ascii")
+
+            with patch.object(
+                MODULE.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(
+                    ["minisign"], 1, "", "signature verification failed"
+                ),
+            ):
+                with self.assertRaisesRegex(ValueError, "Assinatura minisign inválida"):
+                    MODULE.build_manifest(
+                        root,
+                        "0.2.6",
+                        "doidera148-prog/CineHub",
+                        "updater-homologation",
+                        "",
+                        public_key=public_key,
+                    )
+
+    def test_manifest_rejects_a_malformed_public_key(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "Formato da chave pública minisign"):
+                MODULE.build_manifest(
+                    Path(temp),
+                    "0.2.6",
+                    "doidera148-prog/CineHub",
+                    "updater-homologation",
+                    "",
+                    public_key=base64.b64encode(b"not-a-minisign-key").decode("ascii"),
                 )
 
 
