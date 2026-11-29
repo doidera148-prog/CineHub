@@ -97,7 +97,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     const isAnimeHomeFixture = window.__animeHomeRowsEnabled
       && args.kind === 'anime' && window.location.hash === '#/';
     return { rows: args.kind === 'anime' ? [{
-      title: 'Catálogo anime de teste', addon: 'Addon de teste',
+      title: 'Catálogo anime de teste', addon: 'Addon de teste', addonId: 'anilist',
       transportUrl: 'https://test.invalid/manifest.json', type: 'series',
       catalogId: isAnimeHomeFixture ? 'home-anime-test' : 'anime-test'
     }] : [] };
