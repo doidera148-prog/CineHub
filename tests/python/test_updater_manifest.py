@@ -61,6 +61,24 @@ class UpdaterManifestTests(unittest.TestCase):
         )
         self.assertTrue(manifest["pub_date"].endswith("Z"))
 
+    def test_windows_homologation_manifest_contains_only_windows_target(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_artifacts(root)
+            manifest = MODULE.build_manifest(
+                root,
+                "0.2.6",
+                "doidera148-prog/CineHub",
+                "updater-homologation",
+                "Homologação Windows",
+            )
+
+        self.assertEqual(set(manifest["platforms"]), {"windows-x86_64"})
+        self.assertIn(
+            "/updater-homologation/cinehub-setup.exe",
+            manifest["platforms"]["windows-x86_64"]["url"],
+        )
+
     def test_manifest_rejects_missing_required_signed_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -113,7 +131,7 @@ class UpdaterManifestTests(unittest.TestCase):
                     public_key=public_key,
                 )
 
-        self.assertEqual(verify.call_count, 3)
+        self.assertEqual(verify.call_count, 1)
         for call in verify.call_args_list:
             command = call.args[0]
             self.assertEqual(command[:2], ["minisign", "-Vm"])

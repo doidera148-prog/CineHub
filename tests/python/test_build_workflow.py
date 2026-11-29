@@ -1052,7 +1052,7 @@ inspect_node(root)
 
         self.assertEqual(
             set(generated["platforms"]),
-            {"windows-x86_64", "darwin-aarch64", "linux-x86_64"},
+            {"windows-x86_64"},
         )
         self.assertTrue(
             all(
@@ -1060,6 +1060,12 @@ inspect_node(root)
                 for platform in generated["platforms"].values()
             )
         )
+
+    def test_updater_homologation_allows_non_windows_matrix_failures(self):
+        desktop = job_block(self.workflow, "desktop")
+        self.assertIn("continue-on-error:", desktop)
+        self.assertIn("matrix.platform != 'windows-latest'", desktop)
+        self.assertIn("'[updater-homologation]'", desktop)
 
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:

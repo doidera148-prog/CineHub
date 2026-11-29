@@ -114,12 +114,17 @@ def build_manifest(
             )
             platforms[target] = {"url": url, "signature": signature}
 
-    # Estes nomes correspondem aos targets nativos selecionados pelo
-    # tauri-plugin-updater. MSI e DEB continuam como pacotes manuais.
-    required = {
-        "windows-x86_64",
-        "darwin-aarch64",
-        "linux-x86_64",
+    # A homologação inicial valida somente Windows. Os canais Linux/macOS
+    # entram no manifesto Stable apenas quando suas homologações forem concluídas.
+    required = (
+        {"windows-x86_64"}
+        if release_tag == "updater-homologation"
+        else {"windows-x86_64", "darwin-aarch64", "linux-x86_64"}
+    )
+    platforms = {
+        target: artifact
+        for target, artifact in platforms.items()
+        if target in required
     }
     missing = sorted(required.difference(platforms))
     if missing:
