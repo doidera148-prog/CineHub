@@ -722,7 +722,7 @@ function renderBillboard(rows) {
           <p class="meta-line">${esc(info)}</p>
           ${m.description ? `<p>${esc(m.description)}</p>` : ''}
           <div class="actions">
-            <a class="btn-link btn-light" href="${href}">▶ Assistir</a>
+            <a class="btn-link btn-light" href="${href}">▶ Ver opções</a>
             <a class="btn-link btn-grey" href="${href}">ⓘ Mais informações</a>
           </div>
         </div>
@@ -733,8 +733,9 @@ function renderBillboard(rows) {
   box.setAttribute('aria-label', 'Destaques');
   box.innerHTML = `
     ${items.map(slideHtml).join('')}
-    <div class="billboard-dots" role="group" aria-label="Escolher destaque">
-      ${items.map((m, i) => `<button class="billboard-dot${i === 0 ? ' is-active' : ''}" type="button" data-i="${i}" aria-label="${esc(m.name)}"></button>`).join('')}
+    <div class="billboard-dots" role="group" aria-label="Controles dos destaques">
+      ${items.map((m, i) => `<button class="billboard-dot${i === 0 ? ' is-active' : ''}" type="button" data-i="${i}" aria-label="Mostrar destaque: ${esc(m.name)}" aria-current="${i === 0 ? 'true' : 'false'}"></button>`).join('')}
+      <button class="billboard-toggle" type="button" aria-pressed="false" aria-label="Pausar rotação automática">Pausar</button>
     </div>`;
 
   const slides = [...box.querySelectorAll('.billboard-slide')];
@@ -748,18 +749,32 @@ function renderBillboard(rows) {
       el.setAttribute('aria-current', k === index ? 'true' : 'false');
     });
   };
-  box.addEventListener('click', (e) => {
-    const dot = e.target.closest('.billboard-dot');
-    if (dot) show(Number(dot.dataset.i));
-  });
-  // Respeita a preferência do sistema: com movimento reduzido, mantém o primeiro destaque estático.
-  if (slides.length < 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  billboardTimer = setInterval(() => {
-    if (!box.isConnected) {
-      clearInterval(billboardTimer);
-      return;
+  const toggle = box.querySelector('.billboard-toggle');
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  const rotationEnabled = slides.length > 1 && !reducedMotion;
+  let manuallyPaused = false;
+  if (toggle) {
+    toggle.disabled = !rotationEnabled;
+    if (!rotationEnabled) {
+      toggle.textContent = reducedMotion ? 'Movimento reduzido' : 'Destaque único';
+      toggle.setAttribute('aria-label', reducedMotion ? 'Rotação desativada pela preferência de movimento reduzido' : 'Não há outros destaques');
     }
-    const paused = document.hidden || box.matches(':hover') || box.contains(document.activeElement);
+  }
+  box.onclick = (e) => {
+    const dot = e.target.closest('.billboard-dot');
+    if (dot) { show(Number(dot.dataset.i)); return; }
+    if (e.target.closest('.billboard-toggle') && rotationEnabled) {
+      manuallyPaused = !manuallyPaused;
+      toggle.setAttribute('aria-pressed', String(manuallyPaused));
+      toggle.textContent = manuallyPaused ? 'Retomar' : 'Pausar';
+      toggle.setAttribute('aria-label', manuallyPaused ? 'Retomar rotação automática' : 'Pausar rotação automática');
+    }
+  };
+  // Respeita movimento reduzido e oferece controle explícito da rotação automática.
+  if (!rotationEnabled) return;
+  billboardTimer = setInterval(() => {
+    if (!box.isConnected) { clearInterval(billboardTimer); return; }
+    const paused = manuallyPaused || document.hidden || box.matches(':hover') || box.contains(document.activeElement);
     const onHome = location.hash === '' || location.hash === '#' || location.hash === '#/';
     if (!paused && onHome) show(index + 1);
   }, BILLBOARD_INTERVAL_MS);
@@ -1716,6 +1731,10 @@ function renderSeries(meta) {
   const body = $('#body');
 
   const draw = () => {
+    const focused = body.contains(document.activeElement) ? {
+      watchId: document.activeElement.matches('.watch') ? document.activeElement.dataset.watch : null,
+      season: document.activeElement.matches('.seasons .chip') ? document.activeElement.dataset.s : null,
+    } : null;
     const eps = videos
       .filter((v) => seasonNo(v) === season)
       .sort((a, b) => (episodeNo(a) ?? 0) - (episodeNo(b) ?? 0));
@@ -1780,6 +1799,12 @@ function renderSeries(meta) {
         loadStreams(epKind, b.dataset.id, label, { ...meta, type: epKind, seriesId: meta.id, poster: meta.poster, name: label });
       };
     });
+    // innerHTML recria a lista; devolve o foco ao controle que disparou a atualização.
+    if (focused?.watchId) {
+      [...body.querySelectorAll('.watch')].find((button) => button.dataset.watch === focused.watchId)?.focus({ preventScroll: true });
+    } else if (focused?.season !== null && focused?.season !== undefined) {
+      [...body.querySelectorAll('.seasons .chip')].find((button) => button.dataset.s === focused.season)?.focus({ preventScroll: true });
+    }
   };
   draw();
 }
@@ -3853,7 +3878,14 @@ async function route() {
   } catch (err) {
     if (alive()) showError(err);
   }
-  if (alive()) focusContent();
+  if (alive()) {
+    const announcer = $('#route-announcer');
+    if (announcer) {
+      const title = PAGE_TITLES[active] || (section === 'detail' ? 'Detalhes' : 'Início');
+      announcer.textContent = `Tela: ${title}`;
+    }
+    focusContent();
+  }
 }
 
 let usingKeys = false;
