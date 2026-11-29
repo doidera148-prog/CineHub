@@ -45,7 +45,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_desktop_matrix_runs_on_pull_requests_for_required_platform_checks(self):
         desktop = job_block(self.workflow, "desktop")
         self.assertIn("if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop)
-        self.assertIn("platform: [ubuntu-22.04, windows-latest, macos-latest]", desktop)
+        self.assertIn("platform: ${{ fromJSON(", desktop)
+        self.assertIn('["ubuntu-22.04", "windows-latest", "macos-latest"]', desktop)
+        self.assertIn('["windows-latest"]', desktop)
+        self.assertNotIn("github.event_name == 'pull_request'", desktop.split("platform:", 1)[1].splitlines()[0])
         android = job_block(self.workflow, "android")
         self.assertIn(
             "github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater'",
