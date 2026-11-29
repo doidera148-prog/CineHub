@@ -529,7 +529,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
         onRow({
           ...descriptor,
           metas: descriptor._kind === 'anime'
-            ? metas.map((meta) => ({ ...meta, catalogKind: 'anime' }))
+            ? metas.map((meta) => window.CineHubLib.classifyAnimeCatalogMeta(meta, descriptor.catalogId))
             : metas,
         });
       } catch (error) {
@@ -563,7 +563,6 @@ async function homePage(alive) {
     const animeRows = rowsByKind.anime.filter(Boolean).map((row) => ({
       ...row,
       contentKind: 'anime',
-      metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
     }));
     const cont = continueWatchingRow();
     rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
@@ -703,8 +702,7 @@ function renderBillboard(rows) {
 }
 
 function catalogKindOf(item) {
-  if (item?.catalogKind === 'anime' || item?.type === 'anime') return 'anime';
-  return item?.type || '';
+  return window.CineHubLib.catalogKindOf(item);
 }
 
 function catalogPersonalRows(kind) {
@@ -757,7 +755,8 @@ async function catalogPage(kind, title, alive) {
       const result = await call('search', { q, kind });
       if (!alive() || seq !== catalogSearchSeq) return;
       const rows = Array.isArray(result?.rows) ? result.rows.map((row) => isAnime
-        ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })) }
+        ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) =>
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.catalogId)) }
         : row) : [];
       renderRows(rows, `Nenhum resultado encontrado em ${title.toLocaleLowerCase()}.`, {
         pageable: false,
@@ -902,7 +901,8 @@ async function runSearch(raw) {
       return {
         ...row,
         contentKind: 'anime',
-        metas: (row.metas || []).map((meta) => ({ ...meta, catalogKind: 'anime' })),
+        metas: (row.metas || []).map((meta) =>
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.catalogId)),
       };
     }) : [];
     renderRows(rows, 'Nenhum resultado. Verifique se há addons de catálogo com busca instalados.', { pageable: false });
@@ -1361,7 +1361,9 @@ async function detailPage(kind, id, alive, contentKind = '') {
     return;
   }
 
-  const meta = contentKind === 'anime' ? { ...fetchedMeta, catalogKind: 'anime' } : fetchedMeta;
+  const meta = contentKind === 'anime'
+    ? { ...fetchedMeta, catalogKind: 'anime', catalogProvider: 'anime-route' }
+    : fetchedMeta;
   let nativeDetailResult = null;
   if (/Android/i.test(navigator.userAgent)) {
     const payload = JSON.stringify({
@@ -1613,7 +1615,7 @@ function cardHtml(m, contentKind = '') {
   const pct = progressPercent(p);
   const bar = pct > 0 ? `<div class="progress" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></div>` : '';
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
-  const animeContext = contentKind === 'anime' || m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
+  const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
   return `
     <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}" aria-label="${esc(label)}">
       <div class="poster">${art || esc(m.name)}${bar}${seen}</div>
@@ -2949,6 +2951,7 @@ function saveProgress(force, pos) {
     seriesId: meta.seriesId || meta.id || current.id,
     type: meta.type,
     ...(meta.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
+    ...(meta.catalogProvider ? { catalogProvider: meta.catalogProvider } : {}),
     name: meta.name || current.label,
     poster: meta.poster || '',
     updated: now,
@@ -3535,6 +3538,7 @@ function toggleFav(meta) {
       id: meta.id,
       type: meta.type,
       ...(meta.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
+      ...(meta.catalogProvider ? { catalogProvider: meta.catalogProvider } : {}),
       name: meta.name,
       poster: meta.poster || '',
       releaseInfo: meta.releaseInfo || '',
