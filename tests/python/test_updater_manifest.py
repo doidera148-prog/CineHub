@@ -46,15 +46,13 @@ class UpdaterManifestTests(unittest.TestCase):
         self.assertEqual(
             set(manifest["platforms"]),
             {
-                "windows-x86_64-nsis",
-                "windows-x86_64-msi",
-                "darwin-aarch64-app",
-                "linux-x86_64-appimage",
-                "linux-x86_64-deb",
+                "windows-x86_64",
+                "darwin-aarch64",
+                "linux-x86_64",
             },
         )
         self.assertEqual(
-            manifest["platforms"]["windows-x86_64-nsis"]["signature"],
+            manifest["platforms"]["windows-x86_64"]["signature"],
             "sig-nsis",
         )
         self.assertIn(
@@ -115,7 +113,7 @@ class UpdaterManifestTests(unittest.TestCase):
                     public_key=public_key,
                 )
 
-        self.assertEqual(verify.call_count, 5)
+        self.assertEqual(verify.call_count, 3)
         for call in verify.call_args_list:
             command = call.args[0]
             self.assertEqual(command[:2], ["minisign", "-Vm"])

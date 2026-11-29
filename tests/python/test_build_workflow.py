@@ -42,6 +42,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("types: [stable-watchdog]", self.workflow)
         self.assertIn("fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
 
+    def test_updater_branch_runs_package_matrix_only_on_push(self):
+        expected = "github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater'"
+        for name in ("desktop", "android"):
+            self.assertIn(expected, job_block(self.workflow, name))
+        for name in ("test", "lint", "web-smoke"):
+            self.assertNotIn(expected, job_block(self.workflow, name))
+
     def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
         self.assertEqual(
             self.workflow.count("toolchain: 1.100.1"),
@@ -991,7 +998,7 @@ inspect_node(root)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             with self.subTest(job=job):
                 self.assertIn(
-                    "if: ${{ needs.prepare-release.outputs.should_release == 'true' }}",
+                    "needs.prepare-release.outputs.should_release == 'true'",
                     job_block(self.workflow, job),
                 )
         release = job_block(self.workflow, "release")

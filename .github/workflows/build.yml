@@ -247,7 +247,7 @@ jobs:
 
   desktop:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') }}
     strategy:
       fail-fast: false
       matrix:
@@ -461,7 +461,7 @@ jobs:
 
   android:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') }}
     # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
     # O APK arm64-v8a continua sendo gerado e verificado separadamente.
     runs-on: ubuntu-24.04
