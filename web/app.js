@@ -1333,6 +1333,7 @@ async function addonsPage() {
   };
   addonTabs.forEach((button) => {
     button.onclick = () => selectTab(button.dataset.addonTab);
+    button.onfocus = () => selectTab(button.dataset.addonTab);
     button.onkeydown = (event) => {
       const index = addonTabs.indexOf(button);
       let next = null;
