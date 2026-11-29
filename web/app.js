@@ -529,7 +529,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}) {
         onRow({
           ...descriptor,
           metas: descriptor._kind === 'anime'
-            ? metas.map((meta) => window.CineHubLib.classifyAnimeCatalogMeta(meta, descriptor.catalogId))
+            ? metas.map((meta) => window.CineHubLib.classifyAnimeCatalogMeta(meta, descriptor.addonId || descriptor.catalogId))
             : metas,
         });
       } catch (error) {
@@ -756,7 +756,7 @@ async function catalogPage(kind, title, alive) {
       if (!alive() || seq !== catalogSearchSeq) return;
       const rows = Array.isArray(result?.rows) ? result.rows.map((row) => isAnime
         ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) =>
-          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.catalogId)) }
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId)) }
         : row) : [];
       renderRows(rows, `Nenhum resultado encontrado em ${title.toLocaleLowerCase()}.`, {
         pageable: false,
@@ -902,7 +902,7 @@ async function runSearch(raw) {
         ...row,
         contentKind: 'anime',
         metas: (row.metas || []).map((meta) =>
-          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.catalogId)),
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId)),
       };
     }) : [];
     renderRows(rows, 'Nenhum resultado. Verifique se há addons de catálogo com busca instalados.', { pageable: false });
@@ -1607,7 +1607,7 @@ view.addEventListener('error', (event) => {
   img.replaceWith(placeholder);
 }, true);
 
-function cardHtml(m, contentKind = '') {
+function cardHtml(m) {
   // Pôster vertical preenchido, seguindo PosterImage/MoviesRow do JetStream.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
