@@ -245,10 +245,10 @@ jobs:
         working-directory: tests/web
         run: node catalog-player-recovery.test.mjs
 
-  # A matriz de pacotes roda no push da branch do updater; o PR mantém testes, lint e smoke.
+  # A matriz completa também roda no PR: a proteção da main exige os três checks por plataforma.
   desktop:
     needs: [prepare-release]
-    if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') }}
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
     strategy:
       fail-fast: false
       matrix:
