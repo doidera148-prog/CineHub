@@ -427,6 +427,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
         self.assertIn("tail -n +11", release)
+        self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
         self.assertIn("isPrerelease == true", release)
         self.assertIn("fail_on_unmatched_files: false", release)
