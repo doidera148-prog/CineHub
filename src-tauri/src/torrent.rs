@@ -19,7 +19,7 @@ use axum::{
 };
 use librqbit::{
     api::TorrentIdOrHash, AddTorrent, AddTorrentOptions, ConnectionOptions, DhtSessionConfig,
-    ManagedTorrent, Magnet, PeerConnectionOptions, Session, SessionOptions,
+    Magnet, ManagedTorrent, PeerConnectionOptions, Session, SessionOptions,
 };
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
@@ -1135,7 +1135,10 @@ mod tests {
         let add = AddTorrent::from_bytes(bytes.clone());
         let folder = torrent_storage_subfolder(&add).expect("torrent válido deve ter infohash");
         assert!(folder.starts_with("btih-"));
-        assert_eq!(folder, torrent_storage_subfolder(&AddTorrent::from_bytes(bytes)).unwrap());
+        assert_eq!(
+            folder,
+            torrent_storage_subfolder(&AddTorrent::from_bytes(bytes)).unwrap()
+        );
 
         let hash = folder.strip_prefix("btih-").unwrap();
         let magnet = AddTorrent::from_url(format!("magnet:?xt=urn:btih:{hash}"));
@@ -1188,7 +1191,10 @@ mod tests {
             .await
             .expect("primeira inicialização deve concluir");
         let file_path = output_folder.join("clip.mp4");
-        assert!(file_path.is_file(), "arquivo parcial deve existir após init");
+        assert!(
+            file_path.is_file(),
+            "arquivo parcial deve existir após init"
+        );
         first_session.stop().await;
         drop(first);
         drop(first_session);
