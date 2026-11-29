@@ -549,3 +549,12 @@ test('backup preserva a origem confiável de filmes de anime', () => {
   assert.equal(fav.catalogProvider, 'anilist');
   assert.equal(progress.catalogProvider, 'anilist');
 });
+
+test('não confia em marcador de provedor desconhecido em dados locais', () => {
+  assert.equal(L.catalogKindOf({
+    type: 'movie', catalogKind: 'anime', catalogProvider: 'cinemeta',
+  }), 'movie');
+  assert.equal(L.cleanProgress({
+    type: 'movie', catalogKind: 'anime', catalogProvider: 'cinemeta',
+  }).catalogProvider, undefined);
+});
