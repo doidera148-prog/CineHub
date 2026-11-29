@@ -382,7 +382,7 @@ try {
     window.__animeHomeStarted = false;
     window.__animeHomeFinished = false;
   });
-  await seedAnimePersonalLibrary();
+  await seedPersonalLibrary();
   await page.goto(`${base}/#/animes`);
   await page.waitForSelector('#personal-rows');
   await page.waitForFunction(() => window.__animeHomeStarted === true);
