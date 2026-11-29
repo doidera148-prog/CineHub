@@ -76,7 +76,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     }
     if (args.q === 'anime-catalog') {
       return { rows: [{
-        title: 'AniList · Em alta', addon: 'Anime Catalogs', type: 'anime', metas: [{
+        title: 'AniList · Em alta', addon: 'Anime Catalogs', addonId: 'anilist', type: 'anime', metas: [{
           id: 'search-anime-catalog', type: 'series', name: 'Anime encontrado via catálogo',
           poster: '', releaseInfo: '2026'
         }]
