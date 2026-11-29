@@ -227,13 +227,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             .apply()
     }
 
-    private fun safeUpdaterErrorType(error: Throwable): String = when (error) {
-        is IOException -> "IOException"
-        is SecurityException -> "SecurityException"
-        is IllegalArgumentException -> "IllegalArgumentException"
-        is IllegalStateException -> "IllegalStateException"
-        else -> "unknown"
-    }
+    private fun safeUpdaterErrorType(error: Throwable): String =
+        AndroidUpdatePolicy.updaterErrorType(error)
 
     private data class CurrentPackage(val versionCode: Long, val versionName: String)
     private data class ReleaseAsset(
