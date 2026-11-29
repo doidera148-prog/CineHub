@@ -38,6 +38,6 @@ Em instalações existentes, as três URLs padrão antigas conhecidas do Anime C
 
 ## Dados e licença
 
-O repositório upstream descreve os dados como derivados de dados abertos do AniList e informa licença Creative Commons para distribuição pública não comercial. Consulte o repositório upstream para os termos exatos e eventuais atualizações. O CineHub não incorpora os arquivos de catálogo ao binário; consulta os recursos publicados pelo projeto, sujeitos à disponibilidade externa.
+O manifesto publicado não informa a licença nem a proveniência dos dados, e a árvore pública consultada do repositório não contém um arquivo `LICENSE` ou `README`. Portanto, esta integração não presume que os dados possam ser redistribuídos ou reutilizados sob uma licença específica. O CineHub não incorpora os dados ao binário; consulta os recursos publicados pelo projeto, sujeitos à disponibilidade externa e aos termos aplicáveis dos provedores.
 
 A integração não representa endosso nem controle do CineHub sobre os dados ou serviços externos.
