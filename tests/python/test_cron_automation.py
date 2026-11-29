@@ -75,6 +75,20 @@ class CronWorkflowTests(unittest.TestCase):
             ["beta-build-10", "beta-build-11"],
         )
 
+    def test_actions_cleanup_paginates_before_invoking_pruner_and_never_streams_from_process_substitution(self):
+        workflow = (ROOT / ".github" / "workflows" / "cleanup-actions.yml").read_text(encoding="utf-8")
+        self.assertIn("--paginate --slurp", workflow)
+        self.assertIn('> "$runs_file"', workflow)
+        self.assertIn("python3 .github/scripts/prune_actions_runs.py", workflow)
+        self.assertNotIn("< <(gh api", workflow)
+
+    def test_release_cleanup_does_not_use_cleanup_tag_and_handles_absent_refs(self):
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
+        self.assertIn("git/ref/tags/$tag", workflow)
+        self.assertIn("HTTP 404|Not Found", workflow)
+        self.assertNotIn("--cleanup-tag", workflow)
+
     def test_release_pruning_rejects_invalid_channel_and_keep_count(self):
         with self.assertRaises(ValueError):
             prune_release_tags.obsolete_tags([], "nightly")
