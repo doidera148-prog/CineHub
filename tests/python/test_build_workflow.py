@@ -1061,11 +1061,17 @@ inspect_node(root)
             )
         )
 
-    def test_updater_homologation_allows_non_windows_matrix_failures(self):
+    def test_updater_homologation_builds_and_publishes_windows_only(self):
         desktop = job_block(self.workflow, "desktop")
-        self.assertIn("continue-on-error:", desktop)
-        self.assertIn("matrix.platform != 'windows-latest'", desktop)
+        android = job_block(self.workflow, "android")
+        release = job_block(self.workflow, "release")
+        self.assertIn("fromJSON(github.event_name == 'push'", desktop)
+        self.assertIn("'[\"windows-latest\"]'", desktop)
+        self.assertIn("'[\"ubuntu-22.04\", \"windows-latest\", \"macos-latest\"]'", desktop)
         self.assertIn("'[updater-homologation]'", desktop)
+        self.assertIn("&& !(github.event_name == 'push'", android)
+        self.assertIn("needs.android.result == 'skipped'", release)
+        self.assertIn("needs.android.result == 'success'", release)
 
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
