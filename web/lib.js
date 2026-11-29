@@ -56,11 +56,13 @@
   // Só provedores dedicados a anime podem classificar filmes/séries como anime.
   // O contexto visual da aba nunca é suficiente para alterar a identidade do conteúdo.
   const TRUSTED_ANIME_CATALOG_PROVIDERS = new Set([
-    'myanimelist', 'anilist', 'kitsu', 'anisearch', 'livechart',
+    'myanimelist', 'anilist', 'kitsu', 'anisearch', 'livechart', 'animes-season-addon',
   ]);
 
-  function animeCatalogProvider(catalogId) {
-    const prefix = str(catalogId).trim().toLowerCase().split(/[_-]/, 1)[0];
+  function animeCatalogProvider(providerId) {
+    const value = str(providerId).trim().toLowerCase();
+    if (TRUSTED_ANIME_CATALOG_PROVIDERS.has(value)) return value;
+    const prefix = value.split(/[_-]/, 1)[0];
     return TRUSTED_ANIME_CATALOG_PROVIDERS.has(prefix) ? prefix : '';
   }
 
