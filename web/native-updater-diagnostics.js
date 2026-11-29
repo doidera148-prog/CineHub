@@ -12,7 +12,8 @@
   ]);
   const ERROR_TYPES = new Set([
     'IOException',
-    'SocketTimeoutException','InterruptedIOException','UnknownHostException','ConnectException','SSLException',
+    'SocketTimeoutException',
+    'ConnectTimeoutException','ResponseTimeoutException','ReadTimeoutException','InterruptedIOException','UnknownHostException','ConnectException','SSLException',
     'SecurityException',
     'IllegalArgumentException',
     'IllegalStateException',
