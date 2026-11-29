@@ -85,6 +85,9 @@ class CronWorkflowTests(unittest.TestCase):
     def test_release_cleanup_does_not_use_cleanup_tag_and_handles_absent_refs(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
+        self.assertIn('RELEASE_CHANNEL: ${{ github.event_name == \'push\' && \'beta\' || \'stable\' }}', workflow)
+        self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
+        self.assertEqual(workflow.count('python3 .github/scripts/prune_release_tags.py'), 1)
         self.assertIn("git/ref/tags/$tag", workflow)
         self.assertIn("HTTP 404|Not Found", workflow)
         self.assertNotIn("--cleanup-tag", workflow)
