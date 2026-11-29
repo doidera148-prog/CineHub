@@ -1,6 +1,12 @@
 package com.cinehub.updater
 
 import java.security.MessageDigest
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
@@ -72,4 +78,26 @@ internal object AndroidUpdatePolicy {
                 .digest(certificate)
                 .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
         }.toSortedSet()
+
+    /** Classifies network failures without exporting exception messages or URLs. */
+    fun updaterErrorType(error: Throwable): String {
+        var current: Throwable? = error
+        repeat(8) {
+            val cause = current ?: return "unknown"
+            when (cause) {
+                is SocketTimeoutException -> return "SocketTimeoutException"
+                is InterruptedIOException -> return "InterruptedIOException"
+                is UnknownHostException -> return "UnknownHostException"
+                is ConnectException -> return "ConnectException"
+                is SSLException -> return "SSLException"
+                is SecurityException -> return "SecurityException"
+                is IllegalArgumentException -> return "IllegalArgumentException"
+                is IllegalStateException -> return "IllegalStateException"
+                is IOException -> return "IOException"
+            }
+            current = cause.cause?.takeIf { it !== cause }
+        }
+        return "unknown"
+    }
+
 }
