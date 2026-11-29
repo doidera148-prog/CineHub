@@ -25,12 +25,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
     def test_workflow_has_expected_triggers_and_cancels_obsolete_builds(self):
-        for trigger in ("push:", "pull_request:", "workflow_dispatch:"):
+        for trigger in ("push:", "pull_request:", "workflow_dispatch:", "repository_dispatch:"):
             with self.subTest(trigger=trigger):
                 self.assertIn(trigger, self.workflow)
-        self.assertIn("cancel-in-progress: true", self.workflow)
-        self.assertIn("group: build-" + "$" + "{{ github.ref }}", self.workflow)
-        self.assertIn("fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
+        self.assertIn("cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'repository_dispatch' }}", self.workflow)
+        self.assertIn("group: build-" + "$" + "{{ github.ref }}-" + "$" + "{{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}", self.workflow)
+        self.assertIn("types: [stable-watchdog]", self.workflow)
+        self.assertIn("fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
 
     def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
         self.assertEqual(
@@ -87,7 +88,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "prettier@3.6.2 --check",
             "node --check",
             "eslint@10.15.0",
-            "python3 -m compileall -q src-tauri/google-tv tests/python",
+            "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
             "python3 -m unittest discover -s tests/python -v",
             "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
             "cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd",
@@ -346,6 +347,32 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("plugin:android-updater|getSignatureDiagnostics", app_js)
         self.assertIn("navigator.clipboard?.writeText", app_js)
 
+
+    def test_android_updater_failure_releases_lock_and_deduplicates_ipc_telemetry(self):
+        updater = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdaterPlugin.kt"
+        ).read_text(encoding="utf-8")
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+
+        self.assertIn("updaterOperationInProgress.set(false)", updater)
+        self.assertNotIn("updaterDiagnosticPending", updater)
+        self.assertIn("reportedError.telemetryReported = true", app_js)
+        self.assertIn("if (error?.telemetryReported) return;", app_js)
+
+
+    def test_native_ipc_failures_are_not_reported_twice_by_application_catches(self):
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("if (diagnosticDetails.telemetryReported !== true)", app_js)
+        for marker in (
+            "lastError?.telemetryReported === true",
+            "err?.telemetryReported === true",
+            "error?.telemetryReported === true",
+            "e?.telemetryReported === true",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, app_js)
+
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
@@ -395,9 +422,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
         self.assertIn("github.event_name == 'schedule'", release)
+        self.assertIn("github.event_name == 'repository_dispatch'", release)
+        self.assertIn("cancel-in-progress: false", release)
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", release)
         self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
         self.assertIn("always()", release)
+        self.assertIn("id: stable-gate", release)
+        self.assertIn("git merge-base --is-ancestor", release)
         self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
@@ -421,9 +452,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
-        self.assertIn("tail -n +11", release)
+        self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
+        self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
-        self.assertIn("isPrerelease == true", release)
+        cleanup_script = (ROOT / ".github" / "scripts" / "prune_release_tags.py").read_text(encoding="utf-8")
+        self.assertIn('prefix = "build-"', cleanup_script)
+        self.assertIn('prefix = "beta-build-"', cleanup_script)
+        self.assertIn("return tags[keep:]", cleanup_script)
         self.assertIn("fail_on_unmatched_files: false", release)
 
     def test_release_notes_extractor_selects_one_version_and_fails_when_missing(self):
