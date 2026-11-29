@@ -1000,6 +1000,29 @@ inspect_node(root)
         self.assertIn("Assinatura minisign inválida", manifest)
 
 
+    def test_release_bootstraps_pinned_minisign_without_ubuntu_apt_package(self):
+        release = job_block(self.workflow, "release")
+        marker = "      - name: Instalar minisign para validar criptograficamente os artefatos"
+        self.assertEqual(release.count(marker), 1)
+        step_lines = release.split(marker, 1)[1].splitlines()
+        step = []
+        for line in step_lines[1:]:
+            if line.startswith("      - "):
+                break
+            step.append(line)
+        step_text = "\\n".join(step)
+        self.assertIn("jedisct1/minisign/releases/download/\\u0024{version}", step_text)
+        self.assertIn("sha256sum --check -", step_text)
+        self.assertIn(
+            "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73",
+            step_text,
+        )
+        self.assertIn(
+            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db",
+            step_text,
+        )
+        self.assertNotIn("apt-get install -y minisign", step_text)
+
     def test_updater_homologation_steps_use_bash_on_windows(self):
         desktop = job_block(self.workflow, "desktop")
         step_names = (
