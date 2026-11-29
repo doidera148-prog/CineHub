@@ -159,14 +159,15 @@ page.on('console', message => { if (message.type() === 'error') errors.push(mess
 await page.addInitScript(fixture);
 const seedPersonalLibrary = () => page.evaluate(() => {
   localStorage.setItem('favs', JSON.stringify([
-    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
-    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
     { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' },
+    { id: 'legacy-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Filme legado sem origem confiável', poster: '', releaseInfo: '2025' },
     { id: 'series-saved-1', type: 'series', name: 'Série que não deve aparecer', poster: '', releaseInfo: '2025' }
   ]));
   localStorage.setItem('progress', JSON.stringify({
     'anime-episode-old': {
-      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio antigo',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime episódio antigo',
       poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
     },
     'anime-episode-1': {
@@ -178,15 +179,19 @@ const seedPersonalLibrary = () => page.evaluate(() => {
       poster: '', label: 'Episódio 5', t: 1440, duration: 1440, updated: 30, watched: true
     },
     'anime-movie-progress': {
-      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Anime filme em andamento',
+      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 25
+    },
+    'legacy-movie-progress': {
+      seriesId: 'legacy-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Filme legado em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 35
     },
     'movie-progress-1': {
       seriesId: 'movie-progress-1', type: 'movie', name: 'Filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 30
     },
     'anime-watched-1': {
-      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', name: 'Anime já concluído',
+      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime já concluído',
       poster: '', label: 'Episódio final', t: 1400, duration: 1440, updated: 40, watched: true
     },
     'series-progress-1': {
@@ -360,6 +365,8 @@ try {
   assert.match(moviePersonalContent, /Continuar assistindo/);
   assert.match(moviePersonalContent, /Filme em andamento/);
   assert.match(moviePersonalContent, /Filme que não deve aparecer/);
+  assert.match(moviePersonalContent, /Filme legado sem origem confiável/);
+  assert.match(moviePersonalContent, /Filme legado em andamento/);
   assert.doesNotMatch(moviePersonalContent, /Anime|Série em andamento|Série que não deve aparecer/,
     'a aba Filmes não deve misturar progresso ou favoritos de séries e animes');
   assert.equal(await page.locator('#personal-rows a.card[href="#/detail/movie/movie-progress-1"]').count(), 1);
@@ -412,7 +419,7 @@ try {
     'o cartão de anime deve usar o episódio parcialmente assistido, mesmo que outro episódio mais recente esteja concluído');
   assert.equal(await animeResumeCard.locator('.seen').count(), 0,
     'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
-  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
+  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Filme legado sem origem confiável|Filme legado em andamento|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Sem itens'));
   assert.match(await page.locator('#rows').innerText(), /Catálogo anime de teste/);
