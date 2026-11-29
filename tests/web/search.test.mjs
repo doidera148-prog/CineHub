@@ -76,7 +76,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     }
     if (args.q === 'anime-catalog') {
       return { rows: [{
-        title: 'AniList · Em alta', addon: 'Anime Catalogs', type: 'anime', metas: [{
+        title: 'AniList · Em alta', addon: 'Anime Catalogs', addonId: 'anilist', type: 'anime', metas: [{
           id: 'search-anime-catalog', type: 'series', name: 'Anime encontrado via catálogo',
           poster: '', releaseInfo: '2026'
         }]
@@ -97,7 +97,7 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
     const isAnimeHomeFixture = window.__animeHomeRowsEnabled
       && args.kind === 'anime' && window.location.hash === '#/';
     return { rows: args.kind === 'anime' ? [{
-      title: 'Catálogo anime de teste', addon: 'Addon de teste',
+      title: 'Catálogo anime de teste', addon: 'Addon de teste', addonId: 'anilist',
       transportUrl: 'https://test.invalid/manifest.json', type: 'series',
       catalogId: isAnimeHomeFixture ? 'home-anime-test' : 'anime-test'
     }] : [] };
@@ -159,18 +159,19 @@ page.on('console', message => { if (message.type() === 'error') errors.push(mess
 await page.addInitScript(fixture);
 const seedPersonalLibrary = () => page.evaluate(() => {
   localStorage.setItem('favs', JSON.stringify([
-    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
-    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-saved-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime salvo', poster: '', releaseInfo: '2025' },
+    { id: 'anime-movie-saved-1', type: 'movie', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime filme salvo', poster: '', releaseInfo: '2025' },
     { id: 'movie-saved-1', type: 'movie', name: 'Filme que não deve aparecer', poster: '', releaseInfo: '2025' },
+    { id: 'legacy-movie-saved-1', type: 'movie', catalogKind: 'anime', name: 'Filme legado sem origem confiável', poster: '', releaseInfo: '2025' },
     { id: 'series-saved-1', type: 'series', name: 'Série que não deve aparecer', poster: '', releaseInfo: '2025' }
   ]));
   localStorage.setItem('progress', JSON.stringify({
     'anime-episode-old': {
-      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime episódio antigo',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime episódio antigo',
       poster: '', label: 'Episódio 2', t: 120, duration: 1440, updated: 10
     },
     'anime-episode-1': {
-      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', name: 'Anime para continuar',
+      seriesId: 'anime-resume-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime para continuar',
       poster: '', label: 'Episódio 4', t: 240, duration: 1440, updated: 20
     },
     'anime-episode-watched-1': {
@@ -178,15 +179,19 @@ const seedPersonalLibrary = () => page.evaluate(() => {
       poster: '', label: 'Episódio 5', t: 1440, duration: 1440, updated: 30, watched: true
     },
     'anime-movie-progress': {
-      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Anime filme em andamento',
+      seriesId: 'anime-movie-progress', type: 'movie', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 25
+    },
+    'legacy-movie-progress': {
+      seriesId: 'legacy-movie-progress', type: 'movie', catalogKind: 'anime', name: 'Filme legado em andamento',
+      poster: '', label: '', t: 240, duration: 1440, updated: 35
     },
     'movie-progress-1': {
       seriesId: 'movie-progress-1', type: 'movie', name: 'Filme em andamento',
       poster: '', label: '', t: 240, duration: 1440, updated: 30
     },
     'anime-watched-1': {
-      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', name: 'Anime já concluído',
+      seriesId: 'anime-watched-1', type: 'series', catalogKind: 'anime', catalogProvider: 'anilist', name: 'Anime já concluído',
       poster: '', label: 'Episódio final', t: 1400, duration: 1440, updated: 40, watched: true
     },
     'series-progress-1': {
@@ -360,6 +365,8 @@ try {
   assert.match(moviePersonalContent, /Continuar assistindo/);
   assert.match(moviePersonalContent, /Filme em andamento/);
   assert.match(moviePersonalContent, /Filme que não deve aparecer/);
+  assert.match(moviePersonalContent, /Filme legado sem origem confiável/);
+  assert.match(moviePersonalContent, /Filme legado em andamento/);
   assert.doesNotMatch(moviePersonalContent, /Anime|Série em andamento|Série que não deve aparecer/,
     'a aba Filmes não deve misturar progresso ou favoritos de séries e animes');
   assert.equal(await page.locator('#personal-rows a.card[href="#/detail/movie/movie-progress-1"]').count(), 1);
@@ -412,7 +419,7 @@ try {
     'o cartão de anime deve usar o episódio parcialmente assistido, mesmo que outro episódio mais recente esteja concluído');
   assert.equal(await animeResumeCard.locator('.seen').count(), 0,
     'o cartão de retomada não deve herdar o estado assistido de outro episódio da série');
-  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
+  assert.doesNotMatch(personalContent, /Filme que não deve aparecer|Filme legado sem origem confiável|Filme legado em andamento|Série que não deve aparecer|Série em andamento|Filme em andamento|Anime já concluído/,
     'as fileiras pessoais de animes não devem misturar outros tipos nem títulos concluídos');
   await page.waitForFunction(() => document.querySelector('#rows')?.textContent.includes('Sem itens'));
   assert.match(await page.locator('#rows').innerText(), /Catálogo anime de teste/);
@@ -522,12 +529,34 @@ try {
   await page.goto(`${base}/#/`);
   const homeResumeRow = page.locator('#rows .row').filter({ hasText: 'Continuar assistindo' });
   const homeResumeAnimeCard = homeResumeRow.locator('a.card[href="#/detail/series/anime-resume-1/anime"]');
-  await page.waitForFunction(() => {
-    const row = [...document.querySelectorAll('#rows .row')]
-      .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
-    return [...(row?.querySelectorAll('a.card') || [])]
-      .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
-  });
+  try {
+    await page.waitForFunction(() => {
+      const row = [...document.querySelectorAll('#rows .row')]
+        .find((element) => element.querySelector('h2')?.textContent.includes('Continuar assistindo'));
+      return [...(row?.querySelectorAll('a.card') || [])]
+        .some((card) => card.getAttribute('href') === '#/detail/series/anime-resume-1/anime');
+    });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const progress = JSON.parse(localStorage.getItem('progress') || '{}');
+      return {
+        hash: location.hash,
+        animeProgress: Object.entries(progress)
+          .filter(([, item]) => item?.seriesId === 'anime-resume-1')
+          .map(([id, item]) => ({
+            id, type: item.type, catalogKind: item.catalogKind,
+            catalogProvider: item.catalogProvider,
+            classifiedKind: window.CineHubLib?.catalogKindOf(item),
+            t: item.t, duration: item.duration, watched: item.watched,
+          })),
+        rows: [...document.querySelectorAll('#rows .row')].map((row) => ({
+          title: row.querySelector('h2')?.textContent,
+          cards: [...row.querySelectorAll('a.card')].map((card) => card.getAttribute('href')),
+        })),
+      };
+    });
+    assert.fail(`anime resume card missing: ${JSON.stringify(diagnostic)}; ${error.message}`);
+  }
   assert.equal(await homeResumeAnimeCard.getAttribute('href'), '#/detail/series/anime-resume-1/anime',
     'a fileira global de retomada deve preservar a categoria anime');
   assert.equal(

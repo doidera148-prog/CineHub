@@ -495,3 +495,74 @@ test('backup exportado respeita os limites de favoritos e progresso', () => {
   assert.equal(payload.favs.length, 3);
   assert.deepEqual(Object.keys(payload.progress), ['movie:5', 'movie:4']);
 });
+
+test('classifica como anime apenas tipos anime ou catálogos de provedores dedicados', () => {
+  const bodyguard = { id: 'tt009Bodyguard', type: 'movie', name: 'The Bodyguard' };
+  const ordinaryMovie = L.classifyAnimeCatalogMeta(bodyguard, 'cinemeta_popular');
+  assert.equal(ordinaryMovie.catalogKind, undefined);
+  assert.equal(L.catalogKindOf(ordinaryMovie), 'movie');
+
+  const animeMovie = L.classifyAnimeCatalogMeta(
+    { id: 'anilist:movie-1', type: 'movie', name: 'A Silent Voice' },
+    'anilist_movies',
+  );
+  assert.equal(animeMovie.catalogKind, 'anime');
+  assert.equal(animeMovie.catalogProvider, 'anilist');
+  assert.equal(L.catalogKindOf(animeMovie), 'anime');
+
+  const animeSeries = L.classifyAnimeCatalogMeta(
+    { id: 'mal:series-1', type: 'series', name: 'Frieren' },
+    'myanimelist_top',
+  );
+  assert.equal(L.catalogKindOf(animeSeries), 'anime');
+
+  const explicitlyTypedAnime = L.classifyAnimeCatalogMeta(
+    { id: 'anime:1', type: 'anime', name: 'Anime metadata type' },
+    'custom_catalog',
+  );
+  assert.equal(L.catalogKindOf(explicitlyTypedAnime), 'anime');
+});
+
+test('não aceita registros legados de filmes promovidos só pelo contexto da aba anime', () => {
+  assert.equal(L.catalogKindOf({
+    type: 'movie',
+    catalogKind: 'anime',
+    name: 'The Bodyguard',
+  }), 'movie');
+  assert.equal(L.catalogKindOf({
+    type: 'movie',
+    catalogKind: 'anime',
+    catalogProvider: 'anime-route',
+    name: 'A Silent Voice',
+  }), 'anime');
+});
+
+test('backup preserva a origem confiável de filmes de anime', () => {
+  const payload = L.createBackupData(
+    [{
+      id: 'anilist:movie-1', type: 'movie', catalogKind: 'anime',
+      catalogProvider: 'anilist', name: 'A Silent Voice',
+    }],
+    {
+      'anilist:movie-1': {
+        t: 120, duration: 1000, type: 'movie', catalogKind: 'anime',
+        catalogProvider: 'anilist', name: 'A Silent Voice',
+      },
+    },
+    '2026-11-29T00:00:00.000Z',
+  );
+  assert.equal(payload.favs[0].catalogProvider, 'anilist');
+  assert.equal(payload.progress['anilist:movie-1'].catalogProvider, 'anilist');
+  const restored = L.mergeBackupData([], {}, JSON.parse(JSON.stringify(payload)));
+  assert.equal(restored.favs[0].catalogProvider, 'anilist');
+  assert.equal(restored.progress['anilist:movie-1'].catalogProvider, 'anilist');
+});
+
+test('não confia em marcador de provedor desconhecido em dados locais', () => {
+  assert.equal(L.catalogKindOf({
+    type: 'movie', catalogKind: 'anime', catalogProvider: 'cinemeta',
+  }), 'movie');
+  assert.equal(L.cleanProgress({
+    type: 'movie', catalogKind: 'anime', catalogProvider: 'cinemeta',
+  }).catalogProvider, undefined);
+});

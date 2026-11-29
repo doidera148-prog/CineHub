@@ -53,6 +53,34 @@
     return result;
   }
 
+  // Só provedores dedicados a anime podem classificar filmes/séries como anime.
+  // O contexto visual da aba nunca é suficiente para alterar a identidade do conteúdo.
+  const TRUSTED_ANIME_CATALOG_PROVIDERS = new Set([
+    'myanimelist', 'anilist', 'kitsu', 'anisearch', 'livechart', 'animes-season-addon',
+  ]);
+
+  function animeCatalogProvider(providerId) {
+    const value = str(providerId).trim().toLowerCase();
+    if (TRUSTED_ANIME_CATALOG_PROVIDERS.has(value)) return value;
+    const prefix = value.split(/[_-]/, 1)[0];
+    return TRUSTED_ANIME_CATALOG_PROVIDERS.has(prefix) ? prefix : '';
+  }
+
+  function classifyAnimeCatalogMeta(meta, catalogId) {
+    if (!meta || typeof meta !== 'object') return meta;
+    if (meta.type === 'anime') return { ...meta, catalogKind: 'anime' };
+    const provider = animeCatalogProvider(catalogId);
+    return provider ? { ...meta, catalogKind: 'anime', catalogProvider: provider } : meta;
+  }
+
+  function catalogKindOf(item) {
+    if (item?.type === 'anime') return 'anime';
+    if (item?.catalogKind === 'anime' &&
+        (TRUSTED_ANIME_CATALOG_PROVIDERS.has(str(item.catalogProvider)) ||
+         item.catalogProvider === 'anime-route')) return 'anime';
+    return str(item?.type);
+  }
+
   // Chaves estáveis para deduplicar animes entre addons, mesmo quando usam IDs diferentes.
   // O título normalizado + ano funciona como fallback entre catálogos de provedores distintos.
   function animeMetaKeys(meta) {
@@ -177,6 +205,7 @@
       id: str(f.id),
       type: str(f.type),
       ...(f.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
+      ...(animeCatalogProvider(f.catalogProvider) || f.catalogProvider === 'anime-route' ? { catalogProvider: str(f.catalogProvider) } : {}),
       name: str(f.name),
       poster: str(f.poster),
       releaseInfo: str(f.releaseInfo),
@@ -191,6 +220,7 @@
       seriesId: str(p.seriesId),
       type: str(p.type),
       ...(p.catalogKind === 'anime' ? { catalogKind: 'anime' } : {}),
+      ...(animeCatalogProvider(p.catalogProvider) || p.catalogProvider === 'anime-route' ? { catalogProvider: str(p.catalogProvider) } : {}),
       name: str(p.name),
       poster: str(p.poster),
       updated: num(p.updated),
@@ -409,6 +439,9 @@
     interleaveByProvider,
     animeMetaKeys,
     dedupeAnimeMetas,
+    animeCatalogProvider,
+    classifyAnimeCatalogMeta,
+    catalogKindOf,
     isLocalTorrentStream,
     selectSubtitles,
     normalizeTrackLanguage,
