@@ -42,6 +42,11 @@ def build_manifest(
         raise ValueError("version, repository e release_tag são obrigatórios")
 
     platforms: dict[str, dict[str, str]] = {}
+    allowed_targets = (
+        {"windows-x86_64"}
+        if release_tag == "updater-homologation"
+        else {"windows-x86_64", "darwin-aarch64", "linux-x86_64"}
+    )
     with tempfile.TemporaryDirectory(prefix="cinehub-updater-key-") as temp_dir:
         public_key_path: Path | None = None
         if public_key:
@@ -67,7 +72,7 @@ def build_manifest(
         for signature_path in sorted(artifact_root.rglob("*.sig")):
             payload_name = signature_path.name[:-4]
             target = updater_target(payload_name)
-            if target is None:
+            if target is None or target not in allowed_targets:
                 continue
 
             payload_path = signature_path.with_name(payload_name)
@@ -116,16 +121,7 @@ def build_manifest(
 
     # A homologação inicial valida somente Windows. Os canais Linux/macOS
     # entram no manifesto Stable apenas quando suas homologações forem concluídas.
-    required = (
-        {"windows-x86_64"}
-        if release_tag == "updater-homologation"
-        else {"windows-x86_64", "darwin-aarch64", "linux-x86_64"}
-    )
-    platforms = {
-        target: artifact
-        for target, artifact in platforms.items()
-        if target in required
-    }
+    required = allowed_targets
     missing = sorted(required.difference(platforms))
     if missing:
         raise ValueError(

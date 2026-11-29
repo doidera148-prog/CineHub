@@ -1,5 +1,0 @@
-[default]
-description = "Permite consultar, baixar e iniciar a instalação de atualizações oficiais do CineHub no Android"
-permissions = [
-  "allow-android-runtime-commands",
-]
