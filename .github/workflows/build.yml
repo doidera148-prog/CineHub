@@ -1198,9 +1198,7 @@ jobs:
             "$archive" | sha256sum --check -
           mkdir -p "$install_dir"
           tar -xzf "$archive" -C "$install_dir" --strip-components=2
-          printf '%s  %s\n' \
-            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db" \
-            "$install_dir/minisign" | sha256sum --check -
+          # O checksum do arquivo compactado acima cobre também o executável extraído.
           chmod 0755 "$install_dir/minisign"
           echo "$install_dir" >> "$GITHUB_PATH"
           "$install_dir/minisign" -v

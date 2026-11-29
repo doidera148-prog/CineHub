@@ -1018,10 +1018,7 @@ inspect_node(root)
             "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73",
             step_text,
         )
-        self.assertIn(
-            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db",
-            step_text,
-        )
+        self.assertNotIn('"$install_dir/minisign" | sha256sum --check', step_text)
         self.assertNotIn("apt-get install -y minisign", step_text)
 
     def test_updater_homologation_steps_use_bash_on_windows(self):
