@@ -2076,7 +2076,7 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 // dentro do WebView2; evita abrir uma janela externa do mpv e mantém os controles do CineHub.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
-const ANDROID_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ANDROID_UPDATE_CHANNEL_KEY = 'androidUpdateChannel';
 const ANDROID_UPDATE_PENDING_KEY = 'androidUpdatePendingRelease';
 const getAndroidUpdateChannel = () => store.get(ANDROID_UPDATE_CHANNEL_KEY, 'stable') === 'beta' ? 'beta' : 'stable';
@@ -2111,7 +2111,7 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     !manual &&
     lastCheck > 0 &&
     now >= lastCheck &&
-    now - lastCheck < ANDROID_UPDATE_CHECK_INTERVAL_MS
+    now - lastCheck < UPDATE_CHECK_INTERVAL_MS
   ) {
     return null;
   }
@@ -2143,6 +2143,31 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     refreshAndroidUpdateUi?.();
   }
 }
+async function checkDesktopUpdateOnStartup() {
+  if (IS_ANDROID || !IS_TAURI || navigator.onLine === false) return;
+  const storageKey = 'desktopUpdateLastCheckAt';
+  const lastCheck = Number(store.get(storageKey, 0));
+  const now = Date.now();
+  if (lastCheck > 0 && now >= lastCheck && now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return;
+
+  try {
+    const update = await call('check_desktop_update');
+    store.set(storageKey, Date.now());
+    if (update) {
+      toast(`CineHub ${update.version} está disponível. Abra Configurações → Atualizações para revisar e instalar.`, 7000);
+    }
+  } catch (error) {
+    logEvent('WARN', 'verificação automática de atualização desktop falhou', {
+      source: 'application_log',
+      operation: 'updater',
+      component: 'desktop_updater',
+      phase: 'updater_check_release',
+      codeRef: 'web.app.desktop_updater.check_update',
+      errorType: error?.name,
+    });
+  }
+}
+
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
 // Baixa todas as legendas externas para que o usuário escolha no ExoPlayer.
@@ -3133,6 +3158,17 @@ async function settingsPage() {
         </div>
         <p class="muted small">As estatísticas são consultadas somente enquanto esta opção está ligada e a tela de configurações está aberta.</p>
       </section>
+      ${!IS_ANDROID ? `
+      <section class="settings-section" id="desktop-update-section">
+        <h2>Atualizações</h2>
+        <p class="muted small">A verificação ocorre ao iniciar o app e também pode ser solicitada manualmente. O download e a instalação só começam depois da sua confirmação; a assinatura criptográfica é validada antes da instalação.</p>
+        <p id="desktop-update-status" class="muted small" role="status" aria-live="polite">Toque em Verificar atualizações para consultar a versão Estável.</p>
+        <div class="dataactions">
+          <button id="desktop-update-check" class="chip" type="button">Verificar atualizações</button>
+          <button id="desktop-update-install" type="button" hidden>Baixar e instalar</button>
+        </div>
+        <p id="desktop-update-notes" class="muted small" hidden></p>
+      </section>` : ''}
       ${IS_ANDROID ? `
       <section class="settings-section" id="android-update-section">
         <h2>Atualizações</h2>
@@ -3189,6 +3225,79 @@ async function settingsPage() {
       ? 'Compartilhamento ativado. Somente eventos técnicos futuros serão enviados.'
       : 'Compartilhamento desativado. Nenhum novo evento será enviado.';
   };
+  if (!IS_ANDROID && IS_TAURI) {
+    const updateStatus = $('#desktop-update-status');
+    const checkButton = $('#desktop-update-check');
+    const installButton = $('#desktop-update-install');
+    const updateNotes = $('#desktop-update-notes');
+    let pendingDesktopUpdate = null;
+    let checkingDesktopUpdate = false;
+    let installingDesktopUpdate = false;
+
+    checkButton.onclick = async () => {
+      if (checkingDesktopUpdate || installingDesktopUpdate) return;
+      checkingDesktopUpdate = true;
+      pendingDesktopUpdate = null;
+      installButton.hidden = true;
+      updateNotes.hidden = true;
+      checkButton.disabled = true;
+      updateStatus.textContent = 'Consultando a versão Estável…';
+      try {
+        const update = await call('check_desktop_update');
+        if (!update) {
+          updateStatus.textContent = 'O CineHub está atualizado.';
+          return;
+        }
+        pendingDesktopUpdate = update;
+        updateStatus.textContent = `Nova versão disponível: ${update.version} (instalada: ${update.currentVersion}).`;
+        if (update.body) {
+          updateNotes.textContent = `Novidades: ${update.body}`;
+          updateNotes.hidden = false;
+        }
+        installButton.hidden = false;
+      } catch (error) {
+        updateStatus.textContent = `Não foi possível verificar atualizações: ${describeError(error)}`;
+      } finally {
+        checkingDesktopUpdate = false;
+        checkButton.disabled = false;
+      }
+    };
+
+    installButton.onclick = async () => {
+      if (!pendingDesktopUpdate || installingDesktopUpdate) return;
+      const release = pendingDesktopUpdate;
+      const notes = release.body?.trim() || 'Melhorias de estabilidade e segurança.';
+      const confirmed = await askConfirm(
+        `Nova versão do CineHub: ${release.version}.\\n\\n${notes}\\n\\nDeseja baixar e instalar esta atualização agora?`,
+        'Baixar e instalar',
+      );
+      if (!confirmed) return;
+
+      installingDesktopUpdate = true;
+      checkButton.disabled = true;
+      installButton.disabled = true;
+      updateStatus.textContent = 'Baixando o instalador e validando a assinatura…';
+      try {
+        await withBusy(
+          'Baixando e verificando atualização assinada…',
+          call('install_desktop_update', { expectedVersion: release.version }),
+        );
+        pendingDesktopUpdate = null;
+        installButton.hidden = true;
+        updateStatus.textContent = IS_WINDOWS
+          ? 'O instalador foi iniciado. O CineHub será fechado para concluir a atualização.'
+          : 'Atualização instalada. O CineHub será reiniciado para carregar a nova versão.';
+      } catch (error) {
+        pendingDesktopUpdate = null;
+        installButton.hidden = true;
+        updateStatus.textContent = `Falha ao preparar a atualização: ${describeError(error)}. Verifique novamente antes de tentar outra vez.`;
+      } finally {
+        installingDesktopUpdate = false;
+        checkButton.disabled = false;
+        installButton.disabled = false;
+      }
+    };
+  }
   if (IS_ANDROID) {
     const updateStatus = $('#android-update-status');
     const channelSelect = $('#android-update-channel');
@@ -3654,6 +3763,8 @@ if (IS_ANDROID) {
       phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
     });
   });
+} else {
+  void checkDesktopUpdateOnStartup();
 }
 
 // A navegação D-pad é centralizada em web/remote-navigation.js.

@@ -150,7 +150,7 @@ jobs:
         run: |
           find web tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'web/vendor/*' -print0 | xargs -0 -r npx --yes eslint@10.15.0 --no-config-lookup --rule 'no-unused-vars:error'
       - name: Validar sintaxe Python
-        run: python3 -m compileall -q src-tauri/google-tv tests/python
+        run: python3 -m compileall -q src-tauri/google-tv tests/python .github/scripts
       - name: Verificar build.yml e executar testes de regressão Python
         run: python3 -m unittest discover -s tests/python -v
       - name: Validar metadados e dependências Rust
@@ -246,6 +246,36 @@ jobs:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           python3 -c 'import json, os; from pathlib import Path; p=Path("src-tauri/tauri.conf.json"); d=json.loads(p.read_text(encoding="utf-8")); d["version"]=os.environ["APP_VERSION"]; p.write_text(json.dumps(d, indent=2), encoding="utf-8")'
+      # PRs validam os instaladores, mas não publicam artefatos de atualização.
+      # A assinatura continua obrigatória em push na main e no build agendado.
+      - name: Desativar artefatos assinados somente em pull requests
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("src-tauri/tauri.conf.json")
+          config = json.loads(path.read_text(encoding="utf-8"))
+          config.setdefault("bundle", {})["createUpdaterArtifacts"] = False
+          path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Validar chaves de assinatura do atualizador
+        if: github.event_name != 'pull_request'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY ausente ou vazio."
+            exit 1
+          fi
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD ausente ou vazio."
+            exit 1
+          fi
       - name: Dependências do Linux
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -357,6 +387,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: cargo tauri build
       - name: Gerar pacote Windows com player libmpv
         if: matrix.platform == 'windows-latest'
@@ -364,6 +396,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: cargo tauri build --config tauri.windows.conf.json --features mpv
       - name: Verificar se o instalador desktop foi gerado
         shell: bash
@@ -1078,6 +1112,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
+      # Somente a release Stable recebe latest.json. Os pushes na main são Beta.
+      - name: Gerar manifesto assinado do atualizador Stable
+        if: github.event_name == 'schedule'
+        env:
+          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
+          RELEASE_TAG: ${{ format('build-{0}', github.run_number) }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 .github/scripts/generate-updater-manifest.py
       - name: Listar arquivos
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
@@ -1088,11 +1130,14 @@ jobs:
           prerelease: ${{ github.event_name == 'push' }}
           body_path: release-notes.md
           files: |
+            latest.json
             artifacts/**/*.msi
             artifacts/**/*.exe
             artifacts/**/*.dmg
+            artifacts/**/*.app.tar.gz
             artifacts/**/*.deb
             artifacts/**/*.AppImage
+            artifacts/**/*.sig
             artifacts/**/*.apk
             artifacts/**/*.idsig
           fail_on_unmatched_files: false

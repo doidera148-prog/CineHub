@@ -57,6 +57,8 @@ windows = { version = "0.62", optional = true, features = ["Win32_Graphics_Direc
 tauri-plugin-global-shortcut = "2"
 # Diálogo nativo "Salvar como" para exportar a biblioteca (só desktop).
 tauri-plugin-dialog = "2"
+# Atualizações assinadas de instaladores desktop; não entra no APK Android.
+tauri-plugin-updater = "2"
 
 [package.metadata.cargo-machete]
 # Dependências utilizadas exclusivamente por scripts de build.
