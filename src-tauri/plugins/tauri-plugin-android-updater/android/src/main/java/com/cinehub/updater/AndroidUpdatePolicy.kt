@@ -8,6 +8,11 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
+internal class UpdaterNetworkTimeoutException(
+    val diagnosticType: String,
+    cause: Throwable,
+) : IOException("Updater network timeout", cause)
+
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
     const val MAX_VERSION_CODE = 2_100_000_000L
@@ -85,6 +90,7 @@ internal object AndroidUpdatePolicy {
         repeat(8) {
             val cause = current ?: return "unknown"
             when (cause) {
+                is UpdaterNetworkTimeoutException -> return cause.diagnosticType
                 is SocketTimeoutException -> return "SocketTimeoutException"
                 is InterruptedIOException -> return "InterruptedIOException"
                 is UnknownHostException -> return "UnknownHostException"
