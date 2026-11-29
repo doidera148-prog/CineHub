@@ -440,7 +440,7 @@ try {
   await animeCatalogInstall.waitFor({ state: 'visible' });
   await animeCatalogInstall.click();
   await page.waitForFunction(() => window.__addonInstallUrls.length === 1);
-  assert.equal(window.__addonInstallUrls[0], 'https://victorgveloso.github.io/animes-season-addon/manifest.json');
+  assert.equal(await page.evaluate(() => window.__addonInstallUrls[0]), 'https://victorgveloso.github.io/animes-season-addon/manifest.json');
   await page.waitForFunction(() =>
     document.querySelector('[data-community-install="animes-season-addon"]')?.textContent.includes('Instalado'));
 
