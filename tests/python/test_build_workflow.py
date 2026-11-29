@@ -346,6 +346,32 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("plugin:android-updater|getSignatureDiagnostics", app_js)
         self.assertIn("navigator.clipboard?.writeText", app_js)
 
+
+    def test_android_updater_failure_releases_lock_and_deduplicates_ipc_telemetry(self):
+        updater = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdaterPlugin.kt"
+        ).read_text(encoding="utf-8")
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+
+        self.assertIn("updaterOperationInProgress.set(false)", updater)
+        self.assertNotIn("updaterDiagnosticPending", updater)
+        self.assertIn("reportedError.telemetryReported = true", app_js)
+        self.assertIn("if (error?.telemetryReported) return;", app_js)
+
+
+    def test_native_ipc_failures_are_not_reported_twice_by_application_catches(self):
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("if (diagnosticDetails.telemetryReported !== true)", app_js)
+        for marker in (
+            "lastError?.telemetryReported === true",
+            "err?.telemetryReported === true",
+            "error?.telemetryReported === true",
+            "e?.telemetryReported === true",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, app_js)
+
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
         emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
