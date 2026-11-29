@@ -3217,7 +3217,10 @@ function continueWatchingRow(kind = '') {
     metas: items.map((p) => ({
       id: p.seriesId,
       type: p.type || kind,
-      ...(catalogKindOf(p) === 'anime' ? { catalogKind: 'anime' } : {}),
+      ...(catalogKindOf(p) === 'anime' ? {
+        catalogKind: 'anime',
+        ...(p.catalogProvider ? { catalogProvider: p.catalogProvider } : {}),
+      } : {}),
       name: p.name,
       poster: p.poster || '',
       releaseInfo: p.label || '',
