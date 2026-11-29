@@ -16,11 +16,14 @@ pub struct PendingUpdate(Mutex<Option<(String, Update)>>);
 #[derive(Default)]
 pub struct PendingUpdate;
 
+#[cfg(not(target_os = "android"))]
 const STABLE_ENDPOINT: &str =
     "https://github.com/doidera148-prog/CineHub/releases/latest/download/latest.json";
+#[cfg(not(target_os = "android"))]
 const BETA_ENDPOINT: &str =
     "https://github.com/doidera148-prog/CineHub/releases/download/beta/latest.json";
 
+#[cfg(not(target_os = "android"))]
 fn updater_endpoint(channel: &str) -> Result<&'static str, String> {
     match channel {
         "stable" => Ok(STABLE_ENDPOINT),
