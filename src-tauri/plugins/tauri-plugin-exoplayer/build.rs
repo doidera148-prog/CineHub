@@ -1,4 +1,4 @@
-const COMMANDS: &[&str] = &["play", "open_compose_preview"];
+const COMMANDS: &[&str] = &["play", "open_compose_preview", "open_compose_detail"];
 
 fn main() {
     tauri_plugin::Builder::new(COMMANDS)
