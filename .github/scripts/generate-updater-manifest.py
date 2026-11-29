@@ -85,7 +85,27 @@ def build_manifest(
             if not signature:
                 raise ValueError(f"Assinatura vazia: {signature_path}")
 
+            try:
+                decoded_signature = base64.b64decode(signature, validate=True)
+                decoded_signature_text = decoded_signature.decode("utf-8")
+            except (ValueError, UnicodeDecodeError) as error:
+                raise ValueError(
+                    f"Assinatura Tauri não contém um envelope minisign Base64 válido: {payload_name}"
+                ) from error
+
+            if not decoded_signature_text.startswith(
+                "untrusted comment: signature from tauri secret key\\n"
+            ):
+                raise ValueError(
+                    f"Envelope de assinatura Tauri inválido: {payload_name}"
+                )
+
             if public_key_path is not None:
+                decoded_signature_path = Path(temp_dir) / f"{target}.minisig"
+                decoded_signature_path.write_text(
+                    decoded_signature_text,
+                    encoding="utf-8",
+                )
                 try:
                     verification = subprocess.run(
                         [
@@ -93,7 +113,7 @@ def build_manifest(
                             "-Vm",
                             str(payload_path),
                             "-x",
-                            str(signature_path),
+                            str(decoded_signature_path),
                             "-p",
                             str(public_key_path),
                         ],
