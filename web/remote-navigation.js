@@ -474,6 +474,25 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    // As abas ARIA têm navegação própria: resolva-a antes do algoritmo espacial
+    // global para não depender da região de foco nem de outros grupos aninhados.
+    const addonTabGroup = event.target?.closest?.('.addon-tabs');
+    const addonDirection = directionOf(event);
+    if (addonTabGroup && addonDirection) {
+      const tabs = focusables(addonTabGroup);
+      const current = document.activeElement;
+      const index = tabs.indexOf(current);
+      if (index !== -1) {
+        const delta = addonDirection === 'left' || addonDirection === 'up' ? -1 : 1;
+        const next = tabs[index + delta];
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        remoteMode = true;
+        if (next) focusElement(next);
+      }
+      return;
+    }
     if (event.key === 'Home' || event.key === 'End') {
       const tabs = event.target?.closest?.('.addon-tabs');
       if (tabs) {
