@@ -222,9 +222,9 @@ class UpdaterManifestTests(unittest.TestCase):
 
     def test_signature_fixture_uses_real_minisign_envelope_newlines(self) -> None:
         decoded = base64.b64decode(self.encoded_signature(), validate=True)
-        self.assertIn(b"untrusted comment: signature from tauri secret key\\n", decoded)
-        self.assertIn(b"trusted comment: timestamp:1\\n", decoded)
-        self.assertNotIn(b"\\\\n", decoded)
+        self.assertIn(b"untrusted comment: signature from tauri secret key\n", decoded)
+        self.assertIn(b"trusted comment: timestamp:1\n", decoded)
+        self.assertNotIn(b"\\n", decoded)
 
 
 
