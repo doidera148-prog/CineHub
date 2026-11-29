@@ -15,7 +15,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ### Catálogos e addons
 - Compatibilidade com o protocolo de addons do Stremio: `manifest`, `catalog` (incluindo busca), `meta`, `stream` e `subtitles`.
-- Cinemeta e Anime Catalogs são instalados automaticamente na primeira execução. O Anime Catalogs vem configurado com listas de MyAnimeList, AniList, Kitsu, aniSearch e LiveChart; instalações anteriores migram do manifesto antigo após validação.
+- Cinemeta e Animes' season são instalados automaticamente na primeira execução. O addon de anime fornece catálogos de temporadas recentes; o arquivo por ano exige filtro ainda não exposto pela interface. Ele não oferece busca, metadados nem streams próprios; detalhes e reprodução dependem dos demais addons instalados.
 - Abas separadas para filmes, séries e animes; a aba Animes usa a mesma estrutura de fileiras e cartões das outras categorias, preservando o progresso e a biblioteca pessoal.
 - A barra superior de pesquisa fica disponível nas abas Filmes, Séries e Animes, usando a pesquisa global dos addons e mantendo a categoria nos resultados.
 - Catálogo de addons da comunidade, com verificação de disponibilidade do manifesto e indicadores de estado.

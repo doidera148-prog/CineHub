@@ -1,32 +1,43 @@
-# Integração do Anime Catalogs
+# Integração do Animes' season
 
-O CineHub instala automaticamente o **Anime Catalogs** com a configuração abaixo e também o disponibiliza em Addons → Comunidade para consulta e gerenciamento, usando o serviço hospedado do projeto de referência:
+O CineHub instala automaticamente o addon **Animes' season** e o disponibiliza em Addons → Comunidade para consulta e gerenciamento.
 
-- Projeto: https://github.com/jaruba/stremio-anime-catalogs
-- Licença declarada pelo repositório: MIT
-- Versão do addon integrada: 1.0.3
-- Manifesto configurado: Anime Catalogs hospedado em `1fe84bc728af-stremio-anime-catalogs.baby-beamup.club`
+- Projeto: https://github.com/victorgveloso/animes-season-addon
+- Manifesto: https://victorgveloso.github.io/animes-season-addon/manifest.json
+- ID: `animes-season-addon`
+- Versão do manifesto validado: `1.20.1`
+- Tipos Stremio: `movie` e `series`
+- Recursos publicados: somente `catalog`
+- Prefixos de IDs: `tt` e `kitsu`
 
-## Configuração aplicada
+## Catálogos
 
-A URL do manifesto é montada pelo CineHub com a mesma convenção de configuração do addon original. Ela ativa a pesquisa, a conversão de identificadores para Cinemeta e os catálogos disponíveis com dados no repositório de referência:
+O manifesto publica dois catálogos, cada um para os tipos `movie` e `series`:
 
-- MyAnimeList: Top All Time, Top Airing, Popular e Most Favorited
-- AniList: Trending Now, Popular This Season, Upcoming Next Season, All Time Popular e Top Anime
-- Kitsu: Top Airing, Most Popular, Highest Rated e Newest
-- aniSearch: Top All Time, Trending e Popular
-- LiveChart.me: Popular
+- **Anime Seasons** (`latest_anime_seasons`): temporadas recentes. O parâmetro `genre` é opcional e representa a estação (`FALL`, `WINTER`, `SPRING` ou `SUMMER`).
+- **Anime Years** (`archive_anime_seasons`): arquivo histórico. O parâmetro `genre` é obrigatório e representa o ano.
 
-As listas AniDB e LiveChart Top Rated foram deixadas desativadas nesta configuração porque os respectivos arquivos de catálogo no repositório consultado estavam vazios. Notify.Moe também permanece desabilitado: o arquivo estático `db/notifymoe_airing-now.json` do upstream contém somente dois metadados, ambos com referência de lançamento de 2024. Isso evita exibir resultados antigos em uma lista apresentada como títulos em exibição.
+O manifesto não declara o parâmetro `skip`; por isso, o CineHub não mostra o botão `Carregar mais` para Anime Seasons. A estação é opcional, mas a interface ainda não expõe esse filtro.
 
-## Como funciona no CineHub
+A interface atual do CineHub ainda não oferece um seletor genérico de parâmetros extras de catálogo. Por isso, o backend inclui na Home apenas catálogos sem parâmetros obrigatórios: Anime Seasons aparece na aba Animes; Anime Years permanece instalado, mas não é consultado até existir uma UI de filtro por ano.
 
-O CineHub instala o manifesto configurado como qualquer outro addon Stremio. Seus catálogos são publicados com o tipo nativo `anime`; a busca usa o catálogo de pesquisa do próprio addon. A aba Animes mantém visível a mesma barra superior de pesquisa global usada em Filmes e Séries; ao pesquisar, o CineHub consulta os catálogos de anime e preserva a categoria nos resultados. O backend atual do CineHub já consulta catálogos do tipo `anime`, mantém a paginação e solicita os metadados pelos recursos publicados.
+## Limites e integração com o CineHub
 
-O addon fornece **catálogos e metadados**, não streams de vídeo. Para assistir, o usuário precisa ter addons de reprodução compatíveis instalados. A opção Cinemeta melhora a interoperabilidade dos identificadores quando há mapeamento para IMDb.
+Este addon é exclusivamente de catálogo. Ele não publica recursos `meta`, `stream`, `subtitles` ou busca (`search`). Portanto:
 
-Em instalações novas, o manifesto configurado é instalado automaticamente junto dos outros addons padrão. Quem atualiza de uma versão anterior tem os dois endereços padrão obsoletos conhecidos substituídos pelo novo somente depois que o manifesto completo é baixado e validado: o endereço antigo, que habilitava somente a pesquisa, e o manifesto usado na 0.2.4, que ainda ativava Notify.Moe. A migração preserva addons personalizados e mantém as instalações antigas se a rede impedir a validação; uma nova inicialização tentará novamente. O addon também aparece na Comunidade para consulta e gerenciamento. O CineHub não incorpora as bases de dados do addon ao binário; consulta o manifesto público e os endpoints do serviço, sujeitos à disponibilidade e às políticas dos provedores externos.
+- A lista de temporadas fornece itens para descoberta; a pesquisa global do CineHub não consulta esse addon.
+- A abertura de detalhes depende de outro addon que forneça metadados para o ID retornado (por exemplo, Cinemeta para IDs IMDb `tt`).
+- A reprodução depende de addons de streams compatíveis já instalados.
+- IDs Kitsu não são convertidos pelo addon em IDs IMDb; a disponibilidade de metadados para esses itens depende dos outros addons instalados.
 
-## Atribuição
+O CineHub mantém a categoria de navegação `anime` sem alterar o tipo técnico `movie` ou `series` recebido do catálogo. Isso preserva a rota e a biblioteca pessoal de animes.
 
-O projeto `jaruba/stremio-anime-catalogs` é desenvolvido e mantido por seu autor. Esta integração usa o manifesto hospedado e a configuração prevista pelo addon; não representa endosso nem controle do CineHub sobre os serviços externos. Consulte o repositório de origem para os termos completos da licença MIT.
+## Migração
+
+Em instalações existentes, as três URLs padrão antigas conhecidas do Anime Catalogs são removidas, e somente depois que o novo manifesto é baixado e validado. A URL padrão nova é então registrada. Addons personalizados e outras instalações do Anime Catalogs com URLs diferentes são preservados. Se o download ou a validação falhar, o estado salvo não é alterado e a inicialização seguinte tenta novamente.
+
+## Dados e licença
+
+O manifesto publicado não informa a licença nem a proveniência dos dados, e a árvore pública consultada do repositório não contém um arquivo `LICENSE` ou `README`. Portanto, esta integração não presume que os dados possam ser redistribuídos ou reutilizados sob uma licença específica. O CineHub não incorpora os dados ao binário; consulta os recursos publicados pelo projeto, sujeitos à disponibilidade externa e aos termos aplicáveis dos provedores.
+
+A integração não representa endosso nem controle do CineHub sobre os dados ou serviços externos.
