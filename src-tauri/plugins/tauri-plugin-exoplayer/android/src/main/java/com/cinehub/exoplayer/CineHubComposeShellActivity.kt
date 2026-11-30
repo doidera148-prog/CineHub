@@ -62,10 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Experimental native Compose shell.
+ * Native Compose Home and detail surfaces hosted by the Android Tauri application.
  *
- * This Activity is intentionally not the production launcher. It can be opened
- * from the native plugin to validate TV focus/navigation without replacing Tauri.
+ * Tauri remains the application/runtime owner. This Activity presents native
+ * Android UI while catalog, metadata, addon and playback operations remain in
+ * the existing Rust/Tauri backend.
  */
 class CineHubComposeShellActivity : ComponentActivity() {
     internal var loadedCatalogCount: Int = 0
@@ -318,7 +319,7 @@ private fun CineHubComposeShell(
                     )
                     Spacer(Modifier.width(18.dp))
                     Text(
-                        text = "PRÉVIA NATIVA · JETPACK COMPOSE",
+                        text = "INTERFACE NATIVA · ANDROID",
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp,
                         letterSpacing = 1.2.sp,
@@ -349,7 +350,7 @@ private fun CineHubComposeShell(
                             },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
                     ) {
-                        Text("Fechar prévia")
+                        Text("Voltar à interface Web")
                     }
                 }
             }
@@ -372,15 +373,15 @@ private fun CineHubComposeShell(
                         )
                         Text(
                             text = if (catalogs.isEmpty()) {
-                                "Nenhum catálogo real foi recebido. Volte à Home do CineHub e abra a prévia novamente."
+                                "Nenhum catálogo disponível. A interface Web continua disponível como fallback."
                             } else {
-                                "Catálogos reais carregados pelo backend Rust. Prévia nativa somente para leitura."
+                                "Catálogos carregados pelo backend Rust. Selecione um título para abrir os detalhes."
                             },
                             color = Color(0xFFD1D5DB),
                             fontSize = 16.sp,
                         )
                         Button(
-                            onClick = { },
+                            onClick = { catalogs.firstOrNull()?.items?.firstOrNull()?.let(onSelect) },
                             modifier = Modifier
                                 .testTag("compose-featured")
                                 .focusRequester(featuredFocus)
@@ -408,7 +409,7 @@ private fun CineHubComposeShell(
                                 }
                                 .height(52.dp),
                         ) {
-                            Text("Explorar catálogo")
+                            Text("Abrir primeiro título")
                         }
                     }
                 }
@@ -456,7 +457,7 @@ private fun CineHubComposeShell(
 
             item {
                 Text(
-                    text = "Prévia somente para leitura. A rede, os addons, o armazenamento e o estado de produção continuam sob controle do CineHub/Rust.",
+                    text = "A rede, os addons, o armazenamento e o estado de produção continuam sob controle do CineHub/Rust.",
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp,
                 )
