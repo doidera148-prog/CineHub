@@ -51,7 +51,7 @@ async function call(cmd, args, diagnosticContext = {}) {
       codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
     };
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name, component,
+      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name || (typeof e === 'string' ? 'NativeCommandError' : undefined), component,
       ...failureDiagnostic,
       ...diagnosticContext,
     });
