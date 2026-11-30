@@ -90,6 +90,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
         const val EXTRA_DETAIL_ACTION = "com.cinehub.exoplayer.DETAIL_ACTION"
         const val EXTRA_DETAIL_PAYLOAD = "com.cinehub.exoplayer.DETAIL_PAYLOAD"
+        const val EXTRA_NAVIGATION_ROUTE = "com.cinehub.exoplayer.NAVIGATION_ROUTE"
         const val MAX_DETAIL_EPISODES = 120
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
@@ -124,6 +125,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         onFocusNodeChanged = ::updateLastFocusedNode,
                         onClose = ::finish,
                         onSelect = ::selectItem,
+                        onNavigate = ::navigate,
                     )
                 }
             }
@@ -132,6 +134,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     private fun updateLastFocusedNode(node: ComposeShellFocusPolicy.Node) {
         lastFocusedNodeName = node.name
+    }
+
+    private fun navigate(route: String) {
+        val safeRoute = ComposeNavigationPolicy.normalize(route) ?: return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_NAVIGATION_ROUTE, safeRoute))
+        finish()
     }
 
     private fun selectItem(item: PreviewItem) {
@@ -230,6 +238,7 @@ private fun CineHubComposeShell(
     onFocusNodeChanged: (ComposeShellFocusPolicy.Node) -> Unit,
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
+    onNavigate: (String) -> Unit,
 ) {
     val featuredFocus = remember { FocusRequester() }
     val catalogFocus = remember { FocusRequester() }
@@ -351,6 +360,28 @@ private fun CineHubComposeShell(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
                     ) {
                         Text("Voltar à interface Web")
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    listOf(
+                        "search" to "Pesquisar",
+                        "library" to "Biblioteca",
+                        "addons" to "Addons",
+                        "settings" to "Configurações",
+                    ).forEach { (route, label) ->
+                        Button(
+                            onClick = { onNavigate(route) },
+                            modifier = Modifier.testTag("compose-nav-$route"),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
+                        ) {
+                            Text(label)
+                        }
                     }
                 }
             }
