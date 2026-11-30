@@ -98,6 +98,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_SEARCH_RESULTS_PAYLOAD = "com.cinehub.exoplayer.SEARCH_RESULTS_PAYLOAD"
         const val EXTRA_LIBRARY_PAYLOAD = "com.cinehub.exoplayer.LIBRARY_PAYLOAD"
         const val EXTRA_LIBRARY_REMOVE_ID = "com.cinehub.exoplayer.LIBRARY_REMOVE_ID"
+        const val EXTRA_SETTINGS_PAYLOAD = "com.cinehub.exoplayer.SETTINGS_PAYLOAD"
+        const val EXTRA_SETTINGS_RESULT = "com.cinehub.exoplayer.SETTINGS_RESULT"
         const val MAX_DETAIL_EPISODES = 120
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
@@ -113,11 +115,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
+        val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
         val libraryPayload = intent.getStringExtra(EXTRA_LIBRARY_PAYLOAD)
         val searchResultsPayload = intent.getStringExtra(EXTRA_SEARCH_RESULTS_PAYLOAD)
         val searchMode = intent.getBooleanExtra(EXTRA_SEARCH_MODE, false)
         val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
-        if (libraryPayload != null) {
+        if (settingsPayload != null) {
+            setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings) } }
+        } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
             setContent { CineHubComposeTheme { CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem) } }
@@ -158,6 +163,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun saveSettings(payload: String) {
+        if (payload.length > 2_000) return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SETTINGS_RESULT, payload))
+        finish()
     }
 
     private fun removeLibraryItem(id: String) {
@@ -782,6 +793,83 @@ private fun CineHubComposeSearchResults(
     }
 }
 
+
+
+private data class ComposeSettingsState(val theme: String, val subtitleLanguage: String, val skipSegments: Boolean, val telemetryEnabled: Boolean)
+
+private fun parseComposeSettings(payload: String): ComposeSettingsState = try {
+    val json = org.json.JSONObject(payload)
+    ComposeSettingsState(
+        json.optString("theme").takeIf { it in setOf("system", "dark", "light") } ?: "system",
+        json.optString("subtitleLanguage").takeIf { it in setOf("pt", "en", "off") } ?: "pt",
+        json.optBoolean("skipSegments", true),
+        json.optBoolean("telemetryEnabled", false),
+    )
+} catch (_: Exception) {
+    ComposeSettingsState("system", "pt", true, false)
+}
+
+@Composable
+private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave: (String) -> Unit) {
+    val initial = remember(payload) { parseComposeSettings(payload) }
+    var theme by remember { mutableStateOf(initial.theme) }
+    var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
+    var skipSegments by remember { mutableStateOf(initial.skipSegments) }
+    var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Configurações", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onClose) { Text("Voltar") }
+                }
+            }
+            item {
+                Text("Aparência · Tema", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("system" to "Automático", "dark" to "Escuro", "light" to "Claro").forEach { option ->
+                        Button(onClick = { theme = option.first }) { Text((if (theme == option.first) "✓ " else "") + option.second) }
+                    }
+                }
+            }
+            item {
+                Text("Reprodução · Idioma das legendas", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("pt" to "Português", "en" to "Inglês", "off" to "Desativadas").forEach { option ->
+                        Button(onClick = { subtitleLanguage = option.first }) { Text((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
+                    }
+                }
+                Button(onClick = { skipSegments = !skipSegments }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado")
+                }
+            }
+            item {
+                Text("Dados e privacidade", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("O envio de diagnósticos é opcional e desativado por padrão.", color = Color(0xFFCBD5E1))
+                Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
+                }
+            }
+            item {
+                Button(onClick = {
+                    onSave(org.json.JSONObject()
+                        .put("theme", theme)
+                        .put("subtitleLanguage", subtitleLanguage)
+                        .put("skipSegments", skipSegments)
+                        .put("telemetryEnabled", telemetryEnabled)
+                        .toString())
+                }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-save")) {
+                    Text("Salvar configurações")
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CineHubComposeLibrary(
