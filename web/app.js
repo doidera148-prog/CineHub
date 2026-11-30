@@ -360,6 +360,34 @@ function pickTorrentVideo(result) {
   const present = new Set(videos.map((v) => torrentLanguage(v.name)));
   const langs = ['pt', 'en', 'other'].filter((l) => present.has(l));
   const size = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
+  if (/Android/i.test(navigator.userAgent)) {
+    return (async () => {
+      const visibleVideos = videos.slice(0, 200);
+      const payload = JSON.stringify({
+        heading: 'Escolha o arquivo',
+        title: String(result.name || 'Torrent').slice(0, 160),
+        retryLabel: '',
+        options: visibleVideos.map((video) => ({
+          name: String(video.name || 'Arquivo').split(/[\\/]/).pop().slice(0, 120),
+          title: size(Number(video.sizeBytes) || 0),
+          addon: '',
+          note: ({ pt: 'Português', en: 'Inglês', other: 'Outro idioma' })[torrentLanguage(video.name)] || '',
+          playable: true,
+          external: false,
+        })),
+      });
+      const selection = await call('plugin:exoplayer|open_compose_streams', { payload });
+      if (!selection?.selected) return result;
+      const selectedIndex = Number(selection.index);
+      if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= visibleVideos.length) {
+        throw new Error('Seleção de arquivo torrent inválida.');
+      }
+      return call('torrent_select_file', {
+        token: result.token,
+        fileIndex: visibleVideos[selectedIndex].index,
+      });
+    })();
+  }
   const dlg = document.createElement('dialog');
   dlg.className = 'torrent-pick';
   dlg.setAttribute('aria-labelledby', 'tp-title');
@@ -2088,7 +2116,7 @@ async function loadStreams(kind, id, label, meta) {
     const payload = JSON.stringify({
       title: String(label || 'Título').slice(0, 160),
       errorCount: Math.min(errors.length, 100),
-      options: streams.slice(0, 100).map((stream) => ({
+      options: streams.slice(0, 200).map((stream) => ({
         name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
         title: String(stream.title || '').slice(0, 180),
         addon: String(stream.addonName || '').slice(0, 80),
@@ -2106,7 +2134,7 @@ async function loadStreams(kind, id, label, meta) {
       }
       if (!selection?.selected) return;
       const index = Number(selection.index);
-      if (!Number.isInteger(index) || index < 0 || index >= Math.min(streams.length, 100)) {
+      if (!Number.isInteger(index) || index < 0 || index >= Math.min(streams.length, 200)) {
         logEvent('WARN', 'índice de fonte Compose inválido', {
           source: 'native_ui', component: 'compose_streams', phase: 'selection_validation',
           codeRef: 'web.app.compose_streams.invalid_index',
