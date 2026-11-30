@@ -626,9 +626,12 @@
     const modal = event.target?.closest?.('dialog[open]');
     if (modal && !focusBeforeModal) {
       const previous = event.relatedTarget;
-      focusBeforeModal = previous && !modal.contains(previous)
+      const contentOrigin = isVisible(lastMainFocus) && !modal.contains(lastMainFocus)
+        ? lastMainFocus
+        : null;
+      focusBeforeModal = contentOrigin || (previous && !modal.contains(previous) && isVisible(previous)
         ? previous
-        : lastMainFocus || selectedNavigationItem();
+        : selectedNavigationItem());
     }
     const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
       document.body?.classList.contains('tv-mode') && initialFocusPending;
