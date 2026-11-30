@@ -453,8 +453,17 @@
   const observer = new MutationObserver(() => {
     const modal = activeModal();
     if (modal) {
+      if (!focusBeforeModal) {
+        // showModal() moves focus into the dialog before MutationObserver runs.
+        // Capture the last content control, not document.activeElement (already modal).
+        const contentOrigin = isVisible(lastMainFocus) && !modal.contains(lastMainFocus)
+          ? lastMainFocus
+          : null;
+        const activeOrigin = !modal.contains(document.activeElement) &&
+          isVisible(document.activeElement) ? document.activeElement : null;
+        focusBeforeModal = contentOrigin || activeOrigin;
+      }
       if (!modal.contains(document.activeElement)) {
-        if (!focusBeforeModal || !modal.contains(focusBeforeModal)) focusBeforeModal = document.activeElement;
         requestAnimationFrame(() => {
           const first = modal.querySelector('#close-player, .tp-item, button:not(:disabled), [href], input:not(:disabled)');
           if (first && isVisible(first)) focusElement(first);
