@@ -104,7 +104,7 @@ class CineHubComposeSelectionFlowTest {
                 assertEquals(Activity.RESULT_OK, host.selectionResultCode)
                 val result = host.selectionResultData
                 assertNotNull("O ActivityResult precisa retornar Intent", result)
-                assertEquals(0, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1))
+                assertEquals(0, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1) ?: -1)
                 assertEquals("play", result?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION))
             }
         }
@@ -127,7 +127,7 @@ class CineHubComposeSelectionFlowTest {
                 val result = host.selectionResultData
                 assertNotNull("O ActivityResult precisa retornar Intent", result)
                 assertEquals("retry", result?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION))
-                assertEquals(-1, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1))
+                assertEquals(-1, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1) ?: -1)
             }
         }
     }
