@@ -96,6 +96,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_SEARCH_MODE = "com.cinehub.exoplayer.SEARCH_MODE"
         const val EXTRA_SEARCH_QUERY = "com.cinehub.exoplayer.SEARCH_QUERY"
         const val EXTRA_SEARCH_RESULTS_PAYLOAD = "com.cinehub.exoplayer.SEARCH_RESULTS_PAYLOAD"
+        const val EXTRA_LIBRARY_PAYLOAD = "com.cinehub.exoplayer.LIBRARY_PAYLOAD"
+        const val EXTRA_LIBRARY_REMOVE_ID = "com.cinehub.exoplayer.LIBRARY_REMOVE_ID"
         const val MAX_DETAIL_EPISODES = 120
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
@@ -111,10 +113,15 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
+        val libraryPayload = intent.getStringExtra(EXTRA_LIBRARY_PAYLOAD)
         val searchResultsPayload = intent.getStringExtra(EXTRA_SEARCH_RESULTS_PAYLOAD)
         val searchMode = intent.getBooleanExtra(EXTRA_SEARCH_MODE, false)
         val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
-        if (searchResultsPayload != null) {
+        if (libraryPayload != null) {
+            val catalogs = parsePreviewCatalogs(libraryPayload)
+            loadedCatalogCount = catalogs.size
+            setContent { CineHubComposeTheme { CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem) } }
+        } else if (searchResultsPayload != null) {
             val catalogs = parsePreviewCatalogs(searchResultsPayload)
             loadedCatalogCount = catalogs.size
             setContent {
@@ -151,6 +158,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun removeLibraryItem(id: String) {
+        val safeId = id.takeIf { it.isNotBlank() && it.length <= 256 } ?: return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_LIBRARY_REMOVE_ID, safeId))
+        finish()
     }
 
     private fun submitSearch(rawQuery: String) {
@@ -763,6 +776,61 @@ private fun CineHubComposeSearchResults(
                             Text(item.subtitle, color = Color(0xFF9CA3AF), fontSize = 12.sp)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun CineHubComposeLibrary(
+    catalogs: List<PreviewCatalog>,
+    onClose: () -> Unit,
+    onSelect: (PreviewItem) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Biblioteca", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onClose) { Text("Voltar") }
+                }
+                Text(
+                    if (items.isEmpty()) "Sua biblioteca está vazia."
+                    else items.size.toString() + " títulos salvos neste aparelho",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 14.sp,
+                )
+            }
+            itemsIndexed(items) { index, item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF1B2231), RoundedCornerShape(12.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { onSelect(item) },
+                        modifier = Modifier.weight(1f).testTag("compose-library-item-" + index),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            if (item.subtitle.isNotBlank()) Text(item.subtitle, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                        }
+                    }
+                    Button(
+                        onClick = { onRemove(item.id) },
+                        modifier = Modifier.testTag("compose-library-remove-" + index),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2630)),
+                    ) { Text("Remover") }
                 }
             }
         }
