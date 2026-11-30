@@ -710,6 +710,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     override fun load(webView: WebView) {
         super.load(webView)
         diagnosticWebView = webView
+        ComposeSessionBridge.registerWebView(webView)
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
