@@ -481,6 +481,10 @@ try {
 } catch {
   failures.push('[modal focus] fechar diálogo não restaurou o foco ao controle de origem');
 }
+// Drena a restauração assíncrona da aplicação antes de iniciar outro ciclo modal.
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
 
 // Se o controle de origem desaparecer enquanto o diálogo está aberto,
 // restaure um destino visível da rota em vez de deixar o foco perdido no BODY.
@@ -489,8 +493,8 @@ await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#card-2').evaluate((el) => { el.style.display = 'none'; });
 await page.locator('#test-dialog').evaluate((el) => el.close());
 try {
-  // Esta fixture não possui billboard; o primeiro controle visível da rota é #card-1.
-  await page.waitForFunction(() => document.activeElement?.id === 'card-1', null, { timeout: 1000 });
+  // O destaque foi inserido antes deste cenário e é o primeiro controle visível da rota.
+  await page.waitForFunction(() => document.activeElement?.id === 'hero-primary', null, { timeout: 1000 });
 } catch {
   failures.push('[modal focus] controle de origem ocultado não restaurou o foco ao controle principal visível da rota');
 }
