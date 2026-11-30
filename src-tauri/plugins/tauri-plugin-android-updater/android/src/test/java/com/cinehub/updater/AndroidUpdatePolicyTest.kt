@@ -129,7 +129,7 @@ class AndroidUpdatePolicyTest {
         assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
         assertEquals("IOException", AndroidUpdatePolicy.updaterErrorType(IOException("generic failure")))
         assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(IOException("wrapper", SocketTimeoutException("private host"))))
-        assertEquals("unknown", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
+        assertEquals("IllegalStateException", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
     }
 
     @Test
