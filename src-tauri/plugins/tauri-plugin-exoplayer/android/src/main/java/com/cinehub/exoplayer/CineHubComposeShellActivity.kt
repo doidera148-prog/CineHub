@@ -87,6 +87,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val MAX_PAYLOAD_CHARS = 180_000
         const val MAX_ROWS = 18
         const val MAX_ITEMS_PER_ROW = 12
+        const val EXTRA_STREAMS_PAYLOAD = "com.cinehub.exoplayer.STREAMS_PAYLOAD"
+        const val EXTRA_STREAM_INDEX = "com.cinehub.exoplayer.STREAM_INDEX"
+        const val EXTRA_STREAM_ACTION = "com.cinehub.exoplayer.STREAM_ACTION"
+        const val MAX_STREAMS = 100
         const val EXTRA_DETAIL_ID = "com.cinehub.exoplayer.DETAIL_ID"
         const val EXTRA_DETAIL_KIND = "com.cinehub.exoplayer.DETAIL_KIND"
         const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
@@ -119,13 +123,27 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
+        val streamsPayload = intent.getStringExtra(EXTRA_STREAMS_PAYLOAD)
         val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
         val addonsPayload = intent.getStringExtra(EXTRA_ADDONS_PAYLOAD)
         val libraryPayload = intent.getStringExtra(EXTRA_LIBRARY_PAYLOAD)
         val searchResultsPayload = intent.getStringExtra(EXTRA_SEARCH_RESULTS_PAYLOAD)
         val searchMode = intent.getBooleanExtra(EXTRA_SEARCH_MODE, false)
         val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
-        if (addonsPayload != null) {
+        if (streamsPayload != null) {
+            val streams = parseComposeStreams(streamsPayload)
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeStreams(
+                        title = streams.first,
+                        options = streams.second,
+                        errorCount = streams.third,
+                        onClose = ::finish,
+                        onSelect = { index, action -> submitStreamSelection(index, action) },
+                    )
+                }
+            }
+        } else if (addonsPayload != null) {
             setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
         } else if (settingsPayload != null) {
             setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings, ::openAdvancedSettings) } }
@@ -170,6 +188,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun submitStreamSelection(index: Int, action: String) {
+        if (action !in setOf("play", "external") || index !in 0 until MAX_STREAMS) return
+        setResult(Activity.RESULT_OK, Intent()
+            .putExtra(EXTRA_STREAM_INDEX, index)
+            .putExtra(EXTRA_STREAM_ACTION, action))
+        finish()
     }
 
     private fun submitAddonAction(action: String, url: String) {
@@ -257,6 +283,43 @@ private data class PreviewCatalog(
     val title: String,
     val items: List<PreviewItem>,
 )
+
+private data class ComposeStreamOption(
+    val name: String,
+    val title: String,
+    val addon: String,
+    val note: String,
+    val playable: Boolean,
+    val external: Boolean,
+)
+
+private fun parseComposeStreams(payload: String): Triple<String, List<ComposeStreamOption>, Int> {
+    if (payload.isBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+        return Triple("Fontes", emptyList(), 0)
+    }
+    return try {
+        val root = org.json.JSONObject(payload)
+        val title = root.optString("title", "Fontes").trim().take(160).ifBlank { "Fontes" }
+        val errors = root.optInt("errorCount", 0).coerceIn(0, 100)
+        val rows = root.optJSONArray("options") ?: return Triple(title, emptyList(), errors)
+        val options = buildList {
+            for (index in 0 until minOf(rows.length(), CineHubComposeShellActivity.MAX_STREAMS)) {
+                val item = rows.optJSONObject(index) ?: continue
+                add(ComposeStreamOption(
+                    name = item.optString("name").trim().take(120).ifBlank { "Fonte" },
+                    title = item.optString("title").trim().take(180),
+                    addon = item.optString("addon").trim().take(80),
+                    note = item.optString("note").trim().take(180),
+                    playable = item.optBoolean("playable", false),
+                    external = item.optBoolean("external", false),
+                ))
+            }
+        }
+        Triple(title, options, errors)
+    } catch (_: Exception) {
+        Triple("Fontes", emptyList(), 0)
+    }
+}
 
 private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
     if (payload.isNullOrBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
@@ -999,6 +1062,81 @@ private fun CineHubComposeLibrary(
                         modifier = Modifier.testTag("compose-library-remove-" + index),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2630)),
                     ) { Text("Remover") }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun CineHubComposeStreams(
+    title: String,
+    options: List<ComposeStreamOption>,
+    errorCount: Int,
+    onClose: () -> Unit,
+    onSelect: (Int, String) -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fontes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text(title, color = Color(0xFFCBD5E1), fontSize = 14.sp)
+                    }
+                    Button(onClick = onClose) { Text("Voltar") }
+                }
+            }
+            item {
+                Button(
+                    onClick = { onSelect(-1, "retry") },
+                    modifier = Modifier.fillMaxWidth().testTag("compose-streams-retry"),
+                ) { Text("Buscar fontes novamente") }
+                if (errorCount > 0) {
+                    Text(
+                        "$errorCount addons não responderam. As demais fontes continuam disponíveis.",
+                        color = Color(0xFFFBBF24),
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+            if (options.isEmpty()) {
+                item {
+                    Text(
+                        "Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 16.sp,
+                    )
+                }
+            } else {
+                itemsIndexed(options) { index, option ->
+                    val enabled = option.playable || option.external
+                    Button(
+                        onClick = {
+                            if (enabled) onSelect(index, if (option.playable) "play" else "external")
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth().testTag("compose-stream-option-$index"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1B2231),
+                            disabledContainerColor = Color(0xFF151925),
+                        ),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            if (option.title.isNotBlank()) {
+                                Text(option.title, color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                            }
+                            val details = listOf(option.addon, option.note).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (details.isNotBlank()) Text(details, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                            if (!enabled) Text("Fonte indisponível", color = Color(0xFFFCA5A5), fontSize = 11.sp)
+                        }
+                    }
                 }
             }
         }
