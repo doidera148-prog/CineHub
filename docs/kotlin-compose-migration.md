@@ -18,9 +18,9 @@ Este plano acompanha o ADR-0001 e deve ser atualizado a cada etapa concluída. A
 | Etapa | Entrega | Estado |
 |---|---|---|
 | 0 | ADR, inventário de contratos, baseline de testes e métricas | Em andamento |
-| 1A | Shell Compose Android isolado, sem alterar launcher de produção | Pendente |
-| 1B | Navegação Compose, D-pad, Back e foco restaurável | Pendente |
-| 1C | Home, catálogos, busca e detalhes em Compose | Pendente |
+| 1A | Shell Compose Android isolado, sem alterar launcher de produção | Concluída (Activity privada no plugin ExoPlayer; launcher Tauri preservado) |
+| 1B | Navegação Compose, D-pad, Back e foco restaurável | Parcial (Home, menu lateral, D-pad e restauração de foco; ampliar cobertura por tela) |
+| 1C | Home, catálogos, busca e detalhes em Compose | Parcial (Home/catálogos e detalhes em prévia somente para leitura; busca ainda pendente) |
 | 1D | Biblioteca, addons, configurações e estados vazios/erro | Pendente |
 | 2A | Módulos KMP de modelos e contratos | Pendente |
 | 2B | Casos de uso de catálogo, addons e biblioteca | Pendente |
@@ -29,17 +29,18 @@ Este plano acompanha o ADR-0001 e deve ser atualizado a cada etapa concluída. A
 | 4 | Benchmark e possível substituição de torrent/proxy | Pendente |
 | 5 | Compose Multiplatform Desktop e remoção progressiva do Tauri | Pendente |
 
-## Primeiro incremento de código
+## Estado da prévia nativa
 
-A próxima PR de implementação deve introduzir um módulo Android Compose experimental e independente, com:
-- Activity/shell de demonstração sem substituir a Activity Tauri atual;
-- dependências Compose alinhadas ao catálogo de versões do projeto;
-- tema CineHub e componentes de navegação/foco para TV;
-- testes JVM para políticas puras de foco e navegação;
-- teste de compilação Android no CI;
-- nenhuma dependência nova de torrent, proxy ou rede na UI.
+A primeira shell Compose já existe no plugin Android do ExoPlayer:
+- `CineHubComposeShellActivity` é uma Activity privada e experimental; não substitui o launcher Tauri.
+- A Home recebe um snapshot JSON limitado dos catálogos já carregados pelo backend Rust.
+- A tela de detalhes recebe metadados e episódios já resolvidos pelo fluxo atual.
+- A seleção retorna um resultado ao frontend, que continua responsável pela navegação e pelas operações de produção.
+- O player Media3/ExoPlayer, a rede, os addons, a biblioteca persistente e o backend Rust não são duplicados na prévia.
 
-A shell experimental não deve acessar diretamente APIs Rust, Tauri ou arquivos de armazenamento. A integração será feita por interfaces Kotlin injetadas, inicialmente com adaptadores fake em testes. Isso permite validar Compose e DPAD antes de migrar telas reais.
+Esta entrega melhora a Home com navegação lateral, seções de Filmes/Séries/Animes, estados demonstrativos para Biblioteca/Configurações e navegação D-pad entre menu e conteúdo. Biblioteca e Configurações continuam explicitamente demonstrativas; não leem nem alteram estado de produção.
+
+A shell experimental não deve acessar diretamente APIs Rust, Tauri ou arquivos de armazenamento. A integração passa pelos comandos do plugin e snapshots limitados, permitindo validar Compose antes de migrar telas reais.
 
 ## Portões de segurança e desempenho
 
