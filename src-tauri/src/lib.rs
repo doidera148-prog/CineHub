@@ -53,6 +53,23 @@ const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
 ];
 const DEFAULT_TORRENTIO_ADDON: &str = "https://torrentio.strem.fun/manifest.json";
 
+/// Confere o contrato mínimo do AnimeStream antes de remover o addon anterior.
+fn valid_default_anime_manifest(manifest: &addon::Manifest) -> bool {
+    let has_resource = |name: &str| {
+        manifest.resources.iter().any(|resource| match resource {
+            addon::Resource::Name(resource_name) => resource_name == name,
+            addon::Resource::Detailed(detail) => detail.name == name,
+        })
+    };
+
+    manifest.id == "community.animestream"
+        && !manifest.version.trim().is_empty()
+        && manifest.types.iter().any(|kind| kind == "anime")
+        && has_resource("catalog")
+        && has_resource("meta")
+        && manifest.catalogs.iter().any(|catalog| catalog.kind == "anime")
+}
+
 /// Atualiza a instalação padrão e remove somente URLs legadas explicitamente conhecidas.
 /// A função só é chamada depois que o novo manifesto foi baixado e validado.
 fn upsert_default_addon(
@@ -102,6 +119,12 @@ async fn install_default_addon(
     for attempt in 1..=5 {
         match addon::fetch_manifest(&state.http, addon_url).await {
             Ok(manifest) => {
+                if addon_url == DEFAULT_ANIME_ADDON && !valid_default_anime_manifest(&manifest) {
+                    eprintln!("{addon_name}: manifesto não corresponde ao contrato esperado; migração preservada.");
+                    tokio::time::sleep(delay).await;
+                    delay *= 2;
+                    continue;
+                }
                 let _save = state.save_lock.lock().await;
                 let mut snapshot = state.addons.read().await.clone();
                 let changed = upsert_default_addon(&mut snapshot, addon_url, manifest, legacy_urls);
@@ -371,8 +394,34 @@ mod anime_default_tests {
                     id_prefixes: Some(vec!["tt".into(), "kitsu".into(), "mal".into()]),
                 }),
             ],
-            catalogs: Vec::new(),
+            catalogs: vec![addon::CatalogDef {
+                kind: "anime".into(),
+                id: "anime-top-rated".into(),
+                name: Some("Top Rated".into()),
+                extra: Vec::new(),
+            }],
         }
+    }
+
+    #[test]
+    fn animestream_manifest_must_match_contract_before_migration() {
+        let manifest = fixture_manifest();
+        assert!(valid_default_anime_manifest(&manifest));
+
+        let mut wrong_id = manifest.clone();
+        wrong_id.id = "unexpected.addon".into();
+        assert!(!valid_default_anime_manifest(&wrong_id));
+
+        let mut without_meta = manifest.clone();
+        without_meta.resources.retain(|resource| !matches!(
+            resource,
+            addon::Resource::Detailed(detail) if detail.name == "meta"
+        ));
+        assert!(!valid_default_anime_manifest(&without_meta));
+
+        let mut without_anime_catalog = manifest;
+        without_anime_catalog.catalogs.clear();
+        assert!(!valid_default_anime_manifest(&without_anime_catalog));
     }
 
     #[test]
