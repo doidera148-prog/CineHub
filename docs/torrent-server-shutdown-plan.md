@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementação em revisão na PR #91. A branch ainda não foi integrada à `main`.
+Implementação integrada à `main` pela PR #91. O ciclo de shutdown descrito abaixo está implementado; as limitações e os testes pendentes permanecem registrados nas seções correspondentes.
 
 ## Diagnóstico confirmado
 
