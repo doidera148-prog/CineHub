@@ -5,6 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import java.io.File
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import org.junit.Test
 
 class AndroidUpdatePolicyTest {
@@ -105,6 +110,26 @@ class AndroidUpdatePolicyTest {
                 emptyList()
             )
         )
+    }
+
+    @Test
+    fun classifiesUpdaterNetworkFailuresWithoutLeakingMessages() {
+        assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(SocketTimeoutException("private host")))
+        assertEquals("ConnectTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ConnectTimeoutException", SocketTimeoutException("private host"))
+        ))
+        assertEquals("ResponseTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ResponseTimeoutException", SocketTimeoutException("private host"))
+        ))
+        assertEquals("ReadTimeoutException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterNetworkTimeoutException("ReadTimeoutException", SocketTimeoutException("private host"))
+        ))
+        assertEquals("UnknownHostException", AndroidUpdatePolicy.updaterErrorType(UnknownHostException("private host")))
+        assertEquals("ConnectException", AndroidUpdatePolicy.updaterErrorType(ConnectException("private host")))
+        assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
+        assertEquals("IOException", AndroidUpdatePolicy.updaterErrorType(IOException("generic failure")))
+        assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(IOException("wrapper", SocketTimeoutException("private host"))))
+        assertEquals("IllegalStateException", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
     }
 
     @Test

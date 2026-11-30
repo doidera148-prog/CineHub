@@ -71,12 +71,12 @@ function fixture() {
     }
     throw new Error("unexpected upstream URL");
   };
-  const send = (payload = {}) => worker.fetch(new Request("https://worker.test/v1/events", {
+  const send = (payload = {}, clientIp = "203.0.113.42") => worker.fetch(new Request("https://worker.test/v1/events", {
     method: "POST",
     headers: {
       origin: "tauri://localhost",
       "content-type": "application/json",
-      "CF-Connecting-IP": "203.0.113.42",
+      "CF-Connecting-IP": clientIp,
     },
     body: JSON.stringify({
       event: "frontend.error",
@@ -848,13 +848,21 @@ test("accepts every native Android updater phase with typed failure metadata", a
   try {
     const cases = [
       ["updater_release_fetch", "IOException", 101],
+      ["updater_release_fetch", "SocketTimeoutException", 111],
+      ["updater_release_fetch", "ConnectTimeoutException", 116],
+      ["updater_release_fetch", "ResponseTimeoutException", 117],
+      ["updater_release_fetch", "ReadTimeoutException", 118],
+      ["updater_release_fetch", "InterruptedIOException", 112],
+      ["updater_release_fetch", "UnknownHostException", 113],
+      ["updater_release_fetch", "ConnectException", 114],
+      ["updater_release_fetch", "SSLException", 115],
       ["updater_apk_download", "SecurityException", 202],
       ["updater_digest_verify", "IllegalArgumentException", 303],
       ["updater_signature_verify", "IllegalStateException", 404],
       ["updater_package_install", "IOException", 505],
       ["updater_unknown", "unknown", 0],
     ];
-    for (const [phase, errorType, durationMs] of cases) {
+    for (const [index, [phase, errorType, durationMs]] of cases.entries()) {
       const response = await fixtureState.send({
         event: "updater.error",
         message: "Falha técnica no atualizador.",
@@ -870,7 +878,7 @@ test("accepts every native Android updater phase with typed failure metadata", a
         phase,
         code_ref: "web.app.native_call",
         duration_ms: durationMs,
-      });
+      }, `203.0.113.${index + 1}`);
       assert.equal(response.status, 201, phase);
       const issue = JSON.parse(
         fixtureState.requests.filter(request => request.url.endsWith("/issues")).at(-1).options.body
