@@ -111,6 +111,32 @@ class CineHubComposeSelectionFlowTest {
     }
 
     @Test
+    fun torrentFileSelectionUsesCustomComposeHeadingWithoutRetryControl() {
+        val payload = """{"heading":"Escolha o arquivo","title":"Torrent de teste","retryLabel":"","options":[{"name":"Filme 1.mkv","title":"1.2 GB","note":"Português","playable":true},{"name":"Filme 2.mkv","title":"900 MB","note":"Inglês","playable":true}]}"""
+        withStreamsHost(payload) { scenario, device ->
+            assertNotNull(
+                "O título específico do seletor torrent deve ser exibido",
+                device.wait(Until.findObject(By.text("Escolha o arquivo")), 10_000),
+            )
+            assertTrue(
+                "O seletor torrent não deve mostrar ação de nova busca de fontes",
+                device.wait(Until.gone(By.text("Buscar fontes novamente")), 1_000),
+            )
+            val file = requireNotNull(device.wait(Until.findObject(By.text("Filme 2.mkv")), 10_000)) {
+                "O segundo arquivo torrent deve estar visível"
+            }
+            file.click()
+            scenario.onActivity { host ->
+                assertEquals(Activity.RESULT_OK, host.selectionResultCode)
+                val result = host.selectionResultData
+                assertNotNull("O ActivityResult precisa retornar Intent", result)
+                assertEquals(1, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1) ?: -1)
+                assertEquals("play", result?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION))
+            }
+        }
+    }
+
+    @Test
     fun retrySourcesReturnsRetryActionWithoutAStreamIndex() {
         val payload = """{"title":"Filme sem fontes","options":[],"errorCount":1}"""
         withStreamsHost(payload) { scenario, device ->
