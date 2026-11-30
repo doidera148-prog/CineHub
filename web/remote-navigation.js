@@ -18,6 +18,7 @@
   let initialFocusPending = true;
   let lastMainFocus = null;
   let lastFocusedElement = null;
+  let lastFocusedViewRouteKey = null;
   let focusBeforeModal = null;
   let pendingRouteFocus = false;
   let routeFocusOrigin = null;
@@ -494,6 +495,18 @@
     }
   }, true);
 
+  function restoreFocusAfterContentReplacement() {
+    if (!remoteMode || pendingRouteFocus || activeModal() ||
+        document.activeElement !== document.body ||
+        lastFocusedViewRouteKey !== activeRouteKey ||
+        !lastFocusedElement || lastFocusedElement.isConnected) return;
+
+    const view = document.querySelector('#view');
+    const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
+    const target = remembered || preferredViewTarget(view);
+    if (target && focusElement(target)) lastFocusedElement = target;
+  }
+
   const observer = new MutationObserver(() => {
     const modal = activeModal();
     if (modal) {
@@ -514,6 +527,7 @@
       focusInitialTvControl();
       restorePendingRouteFocus();
       restorePendingSearchFocus();
+      restoreFocusAfterContentReplacement();
     }
   });
   observer.observe(document.body, { subtree: true, childList: true, attributes: true,
@@ -663,6 +677,7 @@
       if (!focusBeforeModal) focusBeforeModal = modalFocusOrigin(modal, event.relatedTarget);
     } else if (event.target && isVisible(event.target)) {
       lastFocusedElement = event.target;
+      lastFocusedViewRouteKey = event.target.closest('#view') ? activeRouteKey : null;
     }
     const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
       document.body?.classList.contains('tv-mode') && initialFocusPending;
