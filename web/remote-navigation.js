@@ -17,6 +17,7 @@
   let remoteMode = false;
   let initialFocusPending = true;
   let lastMainFocus = null;
+  let lastFocusedElement = null;
   let focusBeforeModal = null;
   let pendingRouteFocus = false;
   let routeFocusOrigin = null;
@@ -86,6 +87,9 @@
     }
     return true;
   }
+
+  // Shared visibility policy used by both navigation and app.js focus restoration.
+  window.CineHubFocus = Object.freeze({ isVisible });
 
   function focusables(root = document) {
     if (!root) return [];
@@ -451,6 +455,19 @@
 
   // Modais prendem o foco e devolvem-no ao elemento que os abriu.
   let observedModal = null;
+  function modalFocusOrigin(modal, relatedTarget = null) {
+    const candidates = [
+      relatedTarget,
+      lastFocusedElement,
+      document.activeElement,
+      lastMainFocus,
+      selectedNavigationItem(),
+    ];
+    return candidates.find((el) =>
+      el && el !== document.body && !modal.contains(el) && isVisible(el)
+    ) || null;
+  }
+
   function restoreFocusAfterModalClose() {
     observedModal = null;
     const previous = focusBeforeModal;
@@ -482,16 +499,7 @@
     if (modal) {
       if (modal !== observedModal) {
         observedModal = modal;
-      }
-      if (!focusBeforeModal) {
-        // showModal() moves focus into the dialog before MutationObserver runs.
-        // Capture the last content control, not document.activeElement (already modal).
-        const contentOrigin = isVisible(lastMainFocus) && !modal.contains(lastMainFocus)
-          ? lastMainFocus
-          : null;
-        const activeOrigin = !modal.contains(document.activeElement) &&
-          isVisible(document.activeElement) ? document.activeElement : null;
-        focusBeforeModal = contentOrigin || activeOrigin;
+        if (!focusBeforeModal) focusBeforeModal = modalFocusOrigin(modal);
       }
       if (!modal.contains(document.activeElement)) {
         requestAnimationFrame(() => {
@@ -648,16 +656,13 @@
   window.__cinehubBack = () => performBackNavigation();
 
   document.addEventListener('focusin', (event) => {
-    const modal = event.target?.closest?.('dialog[open]');
-    if (modal) observedModal = modal;
-    if (modal && !focusBeforeModal) {
-      const previous = event.relatedTarget;
-      const contentOrigin = isVisible(lastMainFocus) && !modal.contains(lastMainFocus)
-        ? lastMainFocus
-        : null;
-      focusBeforeModal = contentOrigin || (previous && !modal.contains(previous) && isVisible(previous)
-        ? previous
-        : selectedNavigationItem());
+    const active = activeModal();
+    const modal = active && active.contains(event.target) ? active : null;
+    if (modal) {
+      observedModal = modal;
+      if (!focusBeforeModal) focusBeforeModal = modalFocusOrigin(modal, event.relatedTarget);
+    } else if (event.target && isVisible(event.target)) {
+      lastFocusedElement = event.target;
     }
     const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
       document.body?.classList.contains('tv-mode') && initialFocusPending;
