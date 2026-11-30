@@ -1,43 +1,50 @@
-# Integração do Animes' season
+# Integração do AnimeStream
 
-O CineHub instala automaticamente o addon **Animes' season** e o disponibiliza em Addons → Comunidade para consulta e gerenciamento.
+O CineHub instala automaticamente o addon **AnimeStream** e o disponibiliza em Addons → Comunidade para consulta e gerenciamento.
 
-- Projeto: https://github.com/victorgveloso/animes-season-addon
-- Manifesto: https://victorgveloso.github.io/animes-season-addon/manifest.json
-- ID: `animes-season-addon`
-- Versão do manifesto validado: `1.20.1`
-- Tipos Stremio: `movie` e `series`
-- Recursos publicados: somente `catalog`
-- Prefixos de IDs: `tt` e `kitsu`
+- Projeto: https://github.com/Zen0-99/animestream-addon
+- Manifesto oficial: https://animestream-addon.keypop3750.workers.dev/manifest.json
+- ID validado: `community.animestream`
+- Versão do manifesto validado: `1.6.0`
+- Tipos Stremio: `anime`, `series` e `movie`
+- Recursos publicados: `catalog` e `meta`
+- Prefixos globais: `tt`, `kitsu` e `mal`
+- Prefixos de `meta`: `tt`, `kitsu` e `mal`
 
-## Catálogos
+## Catálogos publicados
 
-O manifesto publica dois catálogos, cada um para os tipos `movie` e `series`:
+O manifesto consultado declara seis catálogos:
 
-- **Anime Seasons** (`latest_anime_seasons`): temporadas recentes. O parâmetro `genre` é opcional e representa a estação (`FALL`, `WINTER`, `SPRING` ou `SUMMER`).
-- **Anime Years** (`archive_anime_seasons`): arquivo histórico. O parâmetro `genre` é obrigatório e representa o ano.
+- **Top Rated** (`anime-top-rated`): ranking geral; filtro opcional `genre`.
+- **Season Releases** (`anime-season-releases`): lançamentos por temporada/ano; filtro opcional `genre`.
+- **Currently Airing** (`anime-airing`): animes em exibição; filtro opcional `genre` (dia da semana).
+- **Movies** (`anime-movies`): filmes; filtro opcional `genre`.
+- **Anime Series** (`anime-series-search`): pesquisa por `search`, obrigatório.
+- **Anime Movies** (`anime-movies-search`): pesquisa por `search`, obrigatório.
 
-O manifesto não declara o parâmetro `skip`; por isso, o CineHub não mostra o botão `Carregar mais` para Anime Seasons. A estação é opcional, mas a interface ainda não expõe esse filtro.
+Os dois últimos catálogos são catálogos de pesquisa. O backend atual do CineHub inclui na Home apenas catálogos sem extras obrigatórios; por isso, eles não geram trilhos vazios na Home. Os quatro catálogos de descoberta são elegíveis para a aba Animes. Os filtros opcionais são anunciados no manifesto, mas a interface ainda não oferece seleção genérica de extras; os resultados padrão do provedor são usados.
 
-A interface atual do CineHub ainda não oferece um seletor genérico de parâmetros extras de catálogo. Por isso, o backend inclui na Home apenas catálogos sem parâmetros obrigatórios: Anime Seasons aparece na aba Animes; Anime Years permanece instalado, mas não é consultado até existir uma UI de filtro por ano.
+O manifesto também declara `skip` opcional nos catálogos de descoberta, permitindo paginação pelo comando `catalog_page`.
 
-## Limites e integração com o CineHub
+## Metadados, temporadas e reprodução
 
-Este addon é exclusivamente de catálogo. Ele não publica recursos `meta`, `stream`, `subtitles` ou busca (`search`). Portanto:
+O recurso `meta` é declarado para `anime`, `series` e `movie`, com prefixos `tt`, `kitsu` e `mal`. Isso permite ao CineHub consultar o AnimeStream para metadados de IDs compatíveis. A qualidade e a completude de cada resposta continuam dependendo do provedor externo.
 
-- A lista de temporadas fornece itens para descoberta; a pesquisa global do CineHub não consulta esse addon.
-- A abertura de detalhes depende de outro addon que forneça metadados para o ID retornado (por exemplo, Cinemeta para IDs IMDb `tt`).
-- A reprodução depende de addons de streams compatíveis já instalados.
-- IDs Kitsu não são convertidos pelo addon em IDs IMDb; a disponibilidade de metadados para esses itens depende dos outros addons instalados.
+O AnimeStream não declara recursos `stream` nem `subtitles`. A reprodução e as legendas continuam a cargo dos addons já instalados. O CineHub não cria um player ou pipeline separado para anime.
 
-O CineHub mantém a categoria de navegação `anime` sem alterar o tipo técnico `movie` ou `series` recebido do catálogo. Isso preserva a rota e a biblioteca pessoal de animes.
+A existência de Season Releases não significa que o provedor exponha uma árvore universal de franquias ou agrupe automaticamente todas as temporadas de cada obra. A estrutura de episódios exibida depende do retorno de metadados para o ID selecionado.
 
-## Migração
+## Migração segura
 
-Em instalações existentes, as três URLs padrão antigas conhecidas do Anime Catalogs são removidas, e somente depois que o novo manifesto é baixado e validado. A URL padrão nova é então registrada. Addons personalizados e outras instalações do Anime Catalogs com URLs diferentes são preservados. Se o download ou a validação falhar, o estado salvo não é alterado e a inicialização seguinte tenta novamente.
+Na inicialização, o CineHub baixa e valida o novo manifesto antes de alterar a lista persistida. Após a validação:
 
-## Dados e licença
+1. Instala ou atualiza a entrada padrão do AnimeStream.
+2. Remove somente a URL padrão anterior do Animes' season e as URLs legadas explicitamente conhecidas do Anime Catalogs.
+3. Preserva addons personalizados e outras instalações com URLs diferentes.
+4. Se o manifesto não puder ser baixado, mantém o estado salvo e tenta novamente na próxima inicialização.
 
-O manifesto publicado não informa a licença nem a proveniência dos dados, e a árvore pública consultada do repositório não contém um arquivo `LICENSE` ou `README`. Portanto, esta integração não presume que os dados possam ser redistribuídos ou reutilizados sob uma licença específica. O CineHub não incorpora os dados ao binário; consulta os recursos publicados pelo projeto, sujeitos à disponibilidade externa e aos termos aplicáveis dos provedores.
+A atualização do manifesto padrão compara ID e versão; não regrava o arquivo em toda inicialização quando nada mudou.
 
-A integração não representa endosso nem controle do CineHub sobre os dados ou serviços externos.
+## Dados e responsabilidade
+
+O CineHub consulta os recursos publicados pelo serviço externo e não incorpora os catálogos ao binário. A disponibilidade, os dados, os termos e a política de privacidade são controlados pelo projeto AnimeStream e seus provedores. A integração não representa endosso nem controle do CineHub sobre esses serviços.
