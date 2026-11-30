@@ -52,8 +52,8 @@ class CineHubComposeSettingsFlowTest {
 
             // Reobtém o nó após a recomposição. UiObject2 expõe visibleBounds,
             // não bounds; usar o nó novo evita coordenadas de uma referência obsoleta.
-            val enabledBounds = enabledConsent.visibleBounds
-            device.click(enabledBounds.centerX(), enabledBounds.centerY())
+            enabledConsent.click()
+            device.waitForIdle()
             assertTrue(
                 "O estado Ligado deve desaparecer após revogar o consentimento",
                 device.wait(Until.gone(By.textContains("Compartilhar diagnósticos técnicos: Ligado")), 5_000),
