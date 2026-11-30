@@ -1063,6 +1063,63 @@ mod tests {
     }
 
     #[test]
+    fn animestream_catalogs_are_included_in_anime_home_without_showing_search_only_catalogs() {
+        let addon = Installed {
+            transport_url: "https://animestream-addon.keypop3750.workers.dev/manifest.json".into(),
+            manifest: addon::Manifest {
+                id: "community.animestream".into(),
+                version: "1.6.0".into(),
+                name: "AnimeStream".into(),
+                description: None,
+                logo: None,
+                types: vec!["anime".into(), "series".into(), "movie".into()],
+                id_prefixes: Some(vec!["tt".into(), "kitsu".into(), "mal".into()]),
+                resources: vec![addon::Resource::Name("catalog".into())],
+                catalogs: vec![],
+            },
+        };
+        for (id, kind) in [
+            ("anime-top-rated", "anime"),
+            ("anime-season-releases", "anime"),
+            ("anime-airing", "anime"),
+            ("anime-movies", "anime"),
+        ] {
+            let catalog = CatalogDef {
+                kind: kind.into(),
+                id: id.into(),
+                name: Some(id.replace("anime-", "")),
+                extra: vec![addon::ExtraDef {
+                    name: "genre".into(),
+                    is_required: false,
+                }, addon::ExtraDef {
+                    name: "skip".into(),
+                    is_required: false,
+                }],
+            };
+            assert!(catalog_matches_kind(&addon, &catalog, "anime"));
+            assert!(!catalog.requires_extra());
+            assert!(catalog.supports_skip());
+        }
+
+        for (id, kind) in [
+            ("anime-series-search", "series"),
+            ("anime-movies-search", "movie"),
+        ] {
+            let catalog = CatalogDef {
+                kind: kind.into(),
+                id: id.into(),
+                name: Some("Anime search".into()),
+                extra: vec![addon::ExtraDef {
+                    name: "search".into(),
+                    is_required: true,
+                }],
+            };
+            assert!(catalog_matches_kind(&addon, &catalog, "anime"));
+            assert!(catalog.requires_extra());
+        }
+    }
+
+    #[test]
     fn anime_page_does_not_include_unrelated_series_catalogs() {
         let addon = Installed {
             transport_url: "https://catalog.example/manifest.json".into(),
