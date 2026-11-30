@@ -709,6 +709,12 @@ async function homePage(alive) {
           const libraryResult = await call('plugin:exoplayer|open_compose_library', { payload: libraryPayload });
           if (libraryResult?.removedId) {
             store.set('favs', getFavs().filter((favorite) => favorite.id !== libraryResult.removedId));
+          } else if (libraryResult?.selected && libraryResult.id
+            && ['movie', 'series', 'anime'].includes(libraryResult.kind)) {
+            const animeContext = libraryResult.kind === 'anime' || libraryResult.contentKind === 'anime' ? '/anime' : '';
+            location.hash = '#/detail/' + encodeURIComponent(libraryResult.kind)
+              + '/' + encodeURIComponent(libraryResult.id) + animeContext;
+            return;
           }
         } catch {
           logEvent('WARN', 'Biblioteca Compose indisponível; interface Web mantida', {
