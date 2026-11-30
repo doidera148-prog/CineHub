@@ -473,9 +473,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val data = result.data
         val action = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_ACTION) else null
         val url = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_URL) else null
-        if (action != null && action !in setOf("install", "remove")) { invoke.reject("ação de Addons Compose inválida"); return }
-        if (url != null && (url.isBlank() || url.length > 2_048)) { invoke.reject("endereço de addon inválido"); return }
-        invoke.resolve(JSObject().apply { put("action", action ?: ""); put("url", url ?: "") })
+        val normalized = if (action.isNullOrBlank() && url.isNullOrBlank()) null else ComposeAddonActionPolicy.normalize(action, url)
+        if ((!action.isNullOrBlank() || !url.isNullOrBlank()) && normalized == null) {
+            invoke.reject("ação ou endereço de addon inválido")
+            return
+        }
+        invoke.resolve(JSObject().apply {
+            put("action", normalized?.action ?: "")
+            put("url", normalized?.url ?: "")
+        })
     }
 
     /** Abre configurações Compose com snapshot de preferências locais. */
