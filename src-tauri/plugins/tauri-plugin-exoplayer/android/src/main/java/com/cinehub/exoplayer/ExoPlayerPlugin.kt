@@ -508,10 +508,19 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
     @ActivityCallback
     fun onComposeSettingsResult(invoke: Invoke, result: ActivityResult) {
-        val payload = if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
+        val data = result.data
+        val action = if (result.resultCode == Activity.RESULT_OK) {
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_ACTION)
+                ?.takeIf { it == "save" || it == "advanced" }
         } else null
-        invoke.resolve(JSObject().apply { put("settings", payload ?: "") })
+        val payload = if (action == "save") {
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
+                ?.takeIf { it.length <= 2_000 }
+        } else null
+        invoke.resolve(JSObject().apply {
+            put("action", action ?: "")
+            put("settings", payload ?: "")
+        })
     }
 
     /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
