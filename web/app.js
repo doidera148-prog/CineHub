@@ -558,10 +558,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
 }
 
 async function homePage(alive) {
-  const nativePreviewButton = /Android/i.test(navigator.userAgent)
-    ? '<div class="actions"><button id="open-compose-home" class="chip" type="button" disabled>Abrir prévia nativa (Compose)</button></div>'
-    : '';
-  setView(`${nativePreviewButton}<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
 
   let rows = [];
   let pending = 0;
@@ -570,7 +567,6 @@ async function homePage(alive) {
   const failedCatalogs = new Map();
   let catalogDiscoveryComplete = false;
   const retryingKinds = new Set();
-  const composeButton = $('#open-compose-home');
   const catalogHealth = $('#catalog-health');
   const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
 
@@ -638,6 +634,43 @@ async function homePage(alive) {
     }
   });
 
+  let composeLaunchAttempted = false;
+  const openNativeHome = async () => {
+    if (!/Android/i.test(navigator.userAgent) || composeLaunchAttempted || pending !== 0 || !alive()) return;
+    composeLaunchAttempted = true;
+    const payload = JSON.stringify({
+      rows: rows.slice(0, 18).map((row) => ({
+        title: String(row.title || 'Catálogo').slice(0, 100),
+        metas: (row.metas || []).slice(0, 12).map((meta) => ({
+          id: String(meta.id || '').slice(0, 256),
+          type: String(meta.type || '').slice(0, 20),
+          catalogKind: meta.catalogKind === 'anime' ? 'anime' : '',
+          name: String(meta.name || '').slice(0, 120),
+          releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+        })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
+      })),
+    });
+    if (payload.length > 180_000) {
+      logEvent('WARN', 'snapshot da Home Compose excedeu o limite; interface Web mantida', {
+        source: 'native_ui', component: 'compose_home', phase: 'payload_validation',
+        codeRef: 'web.app.compose_home.payload_limit',
+      });
+      return;
+    }
+    try {
+      const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
+      if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
+        const animeContext = selection.kind === 'anime' || selection.contentKind === 'anime' ? '/anime' : '';
+        location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
+      }
+    } catch {
+      logEvent('WARN', 'Home Compose indisponível; interface Web mantida', {
+        source: 'native_ui', component: 'compose_home', phase: 'native_bridge_call',
+        codeRef: 'web.app.compose_home.open',
+      });
+    }
+  };
+
   const renderAvailableRows = () => {
     if (!alive()) return;
     const animeRows = rowsByKind.anime.filter(Boolean).map((row) => ({
@@ -653,36 +686,8 @@ async function homePage(alive) {
       renderBillboard(rows);
     }
     refreshCatalogHealth();
-    if (composeButton) composeButton.disabled = pending !== 0;
+    if (pending === 0) void openNativeHome();
   };
-
-  $('#open-compose-home')?.addEventListener('click', async () => {
-    const payload = JSON.stringify({
-      rows: rows.slice(0, 18).map((row) => ({
-        title: String(row.title || 'Catálogo').slice(0, 100),
-        metas: (row.metas || []).slice(0, 12).map((meta) => ({
-          id: String(meta.id || '').slice(0, 256),
-          type: String(meta.type || '').slice(0, 20),
-          catalogKind: meta.catalogKind === 'anime' ? 'anime' : '',
-          name: String(meta.name || '').slice(0, 120),
-          releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
-        })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
-      })),
-    });
-    if (payload.length > 180_000) {
-      toast('A prévia nativa recebeu dados demais. Reduza a quantidade de catálogos e tente novamente.');
-      return;
-    }
-    try {
-      const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
-      if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
-        const animeContext = selection.kind === 'anime' || selection.catalogKind === 'anime' ? '/anime' : '';
-        location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
-      }
-    } catch (err) {
-      toast(`Não consegui abrir a prévia Compose: ${err.message}`);
-    }
-  });
 
   try {
     await loadCatalogRows(['movie', 'series', 'anime'], alive, onCatalogRow, onCatalogStart, onCatalogKindError);
