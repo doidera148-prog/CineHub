@@ -774,6 +774,10 @@ async function homePage(alive) {
         });
         try {
           const result = await call('plugin:exoplayer|open_compose_settings', { payload: settingsPayload });
+          if (result?.action === 'advanced') {
+            location.hash = '#/settings';
+            return;
+          }
           if (result?.settings) {
             const saved = JSON.parse(result.settings);
             if (['system', 'dark', 'light'].includes(saved.theme)) {
