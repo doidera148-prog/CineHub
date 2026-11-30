@@ -128,6 +128,21 @@ class AndroidUpdatePolicyTest {
         assertEquals("ConnectException", AndroidUpdatePolicy.updaterErrorType(ConnectException("private host")))
         assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
         assertEquals("IOException", AndroidUpdatePolicy.updaterErrorType(IOException("generic failure")))
+        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(403, true)
+        ))
+        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(429, true)
+        ))
+        assertEquals("Http4xxException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(404, false)
+        ))
+        assertEquals("Http5xxException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(503, false)
+        ))
+        assertEquals("InvalidReleaseResponseException", AndroidUpdatePolicy.updaterErrorType(
+            InvalidReleaseResponseException(org.json.JSONException("private response body"))
+        ))
         assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(IOException("wrapper", SocketTimeoutException("private host"))))
         assertEquals("IllegalStateException", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
     }
