@@ -84,6 +84,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
+        const val EXTRA_SESSION_ID = "com.cinehub.exoplayer.SESSION_ID"
         const val MAX_PAYLOAD_CHARS = 180_000
         const val MAX_ROWS = 18
         const val MAX_ITEMS_PER_ROW = 12
@@ -112,8 +113,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
 
+    private var composeSessionId: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        composeSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
+            ?.takeIf { ComposeSessionBridge.attach(this, it) }
         lastFocusedNodeName = savedInstanceState
             ?.getString(STATE_LAST_FOCUSED_NODE)
             ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
@@ -190,6 +195,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        composeSessionId?.let { ComposeSessionBridge.detach(this, it) }
+        super.onDestroy()
     }
 
     private fun submitStreamSelection(index: Int, action: String) {
