@@ -725,6 +725,46 @@ async function homePage(alive) {
           return;
         }
         location.hash = '#/home';
+      } else if (selection?.navigation === 'addons') {
+        try {
+          let completed = false;
+          let actions = 0;
+          while (!completed && actions < 40) {
+            const installedResponse = await call('list_addons');
+            const installed = (Array.isArray(installedResponse) ? installedResponse : []).slice(0, 80).map((entry) => ({
+              url: String(entry?.transportUrl || '').slice(0, 2_048),
+              name: String(entry?.manifest?.name || 'Addon').slice(0, 100),
+              description: String(entry?.manifest?.description || '').slice(0, 280),
+            })).filter((entry) => entry.url);
+            const payload = JSON.stringify({ installed, community: COMMUNITY_ADDONS.slice(0, 40).map((addon) => ({
+              name: String(addon.name || 'Addon').slice(0, 100),
+              description: String(addon.description || '').slice(0, 280),
+              url: String(addon.url || '').slice(0, 2_048),
+            })) });
+            if (payload.length > 180_000) throw new Error('snapshot de addons excede o limite Compose');
+            const result = await call('plugin:exoplayer|open_compose_addons', { payload });
+            const action = result?.action;
+            const url = typeof result?.url === 'string' ? result.url.trim() : '';
+            if (!action) { completed = true; break; }
+            if (!['install', 'remove'].includes(action) || !url || url.length > 2_048) throw new Error('ação de addon inválida');
+            actions += 1;
+            try {
+              if (action === 'install') {
+                const installedResult = await call('install_addon', { url });
+                toast('Addon instalado: ' + String(installedResult?.name || 'concluído'));
+              } else { await call('remove_addon', { url }); toast('Addon removido.'); }
+            } catch (operationError) {
+              logEvent('WARN', 'operação de addon Compose falhou: ' + String(operationError?.message || 'erro'), { source: 'native_ui', component: 'compose_addons', phase: action, codeRef: 'web.app.compose_addons.operation', telemetryReported: operationError?.telemetryReported === true });
+              toast(operationError?.message || 'Não foi possível concluir a operação.');
+            }
+          }
+          if (actions >= 40) toast('Limite de operações consecutivas atingido.');
+          location.hash = '#/home';
+        } catch (error) {
+          logEvent('WARN', 'gerenciador Addons Compose indisponível', { source: 'native_ui', component: 'compose_addons', phase: 'native_bridge_call', codeRef: 'web.app.compose_addons.open', telemetryReported: error?.telemetryReported === true });
+          toast(error?.message || 'Não foi possível abrir Addons nativos.');
+          location.hash = '#/addons';
+        }
       } else if (selection?.navigation === 'settings') {
         const settingsPayload = JSON.stringify({
           theme: themePref(),
