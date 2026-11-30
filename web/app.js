@@ -2114,7 +2114,9 @@ async function loadStreams(kind, id, label, meta) {
   // nunca são enviados à Activity: ela devolve apenas o índice da fonte.
   if (/Android/i.test(navigator.userAgent)) {
     const payload = JSON.stringify({
+      heading: 'Fontes',
       title: String(label || 'Título').slice(0, 160),
+      retryLabel: 'Buscar fontes novamente',
       errorCount: Math.min(errors.length, 100),
       options: streams.slice(0, 200).map((stream) => ({
         name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
