@@ -293,6 +293,11 @@ class ComposeLibraryArgs {
     var payload: String = ""
 }
 
+@InvokeArg
+class ComposeSettingsArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
@@ -435,6 +440,37 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         })
     }
 
+
+
+    /** Abre configurações Compose com snapshot de preferências locais. */
+    @Command
+    fun openComposeSettings(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeSettingsArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para Configurações Compose")
+            return
+        }
+        if (args.payload.length > 2_000) {
+            invoke.reject("preferências Compose excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeSettingsResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir Configurações Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeSettingsResult(invoke: Invoke, result: ActivityResult) {
+        val payload = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
+        } else null
+        invoke.resolve(JSObject().apply { put("settings", payload ?: "") })
+    }
 
     /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
     @Command
