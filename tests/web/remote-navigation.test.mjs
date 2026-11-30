@@ -489,9 +489,8 @@ await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#card-2').evaluate((el) => { el.style.display = 'none'; });
 await page.locator('#test-dialog').evaluate((el) => el.close());
 try {
-  // O destaque principal foi inserido antes deste cenário; ele é o destino
-  // preferencial da rota e deve receber o foco quando o opener fica oculto.
-  await page.waitForFunction(() => document.activeElement?.id === 'hero-primary', null, { timeout: 1000 });
+  // Esta fixture não possui billboard; o primeiro controle visível da rota é #card-1.
+  await page.waitForFunction(() => document.activeElement?.id === 'card-1', null, { timeout: 1000 });
 } catch {
   failures.push('[modal focus] controle de origem ocultado não restaurou o foco ao controle principal visível da rota');
 }
