@@ -16,6 +16,7 @@ internal class UpdaterNetworkTimeoutException(
 internal class UpdaterHttpException(
     val statusCode: Int,
     val rateLimited: Boolean,
+    val retryAfterMs: Long? = null,
 ) : IOException("Updater HTTP response")
 
 internal class InvalidReleaseResponseException(cause: Throwable) :
@@ -70,6 +71,52 @@ internal object AndroidUpdatePolicy {
 
     fun isUpdateAvailable(currentVersionCode: Long, latestVersionCode: Long): Boolean =
         latestVersionCode > currentVersionCode
+
+    fun retryAfterDelayMs(
+        retryAfterHeader: String?,
+        rateLimitResetHeader: String?,
+        nowEpochSeconds: Long,
+    ): Long? {
+        val retryAfterSeconds = retryAfterHeader?.trim()?.toLongOrNull()
+        if (retryAfterSeconds != null) return retryAfterSeconds.coerceAtLeast(0L) * 1_000L
+        val resetEpochSeconds = rateLimitResetHeader?.trim()?.toLongOrNull() ?: return null
+        return (resetEpochSeconds - nowEpochSeconds).coerceAtLeast(0L) * 1_000L
+    }
+
+    /** Returns a bounded delay for at most two retries of transient network failures. */
+    fun retryDelayMs(error: Throwable, retryNumber: Int): Long? {
+        if (retryNumber !in 1..2) return null
+        var current: Throwable? = error
+        repeat(8) {
+            val cause = current ?: return null
+            when (cause) {
+                is UpdaterHttpException -> {
+                    if (cause.rateLimited) {
+                        val serverDelay = cause.retryAfterMs ?: RATE_LIMIT_RETRY_DELAY_MS
+                        return serverDelay.takeIf { it in 0..MAX_SERVER_RETRY_DELAY_MS }
+                            ?.coerceAtLeast(MIN_RETRY_DELAY_MS)
+                    }
+                    if (cause.statusCode in 500..599) return transientBackoffMs(retryNumber)
+                    return null
+                }
+                is UpdaterNetworkTimeoutException,
+                is SocketTimeoutException,
+                is UnknownHostException,
+                is ConnectException -> return transientBackoffMs(retryNumber)
+            }
+            current = cause.cause?.takeIf { it !== cause }
+        }
+        return null
+    }
+
+    private fun transientBackoffMs(retryNumber: Int): Long = when (retryNumber) {
+        1 -> 1_000L
+        else -> 3_000L
+    }
+
+    private const val MIN_RETRY_DELAY_MS = 1_000L
+    private const val RATE_LIMIT_RETRY_DELAY_MS = 5_000L
+    private const val MAX_SERVER_RETRY_DELAY_MS = 30_000L
 
     fun shouldNotifyUpdate(
         currentVersionCode: Long,
