@@ -142,7 +142,7 @@ internal class AndroidUpdateNotificationWorker(
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    if (total > MAX_RELEASE_JSON_BYTES) throw IOException("Release metadata exceeds the size limit.")
+                    if (total > AndroidUpdateNotifications.MAX_RELEASE_JSON_BYTES) throw IOException("Release metadata exceeds the size limit.")
                     output.write(buffer, 0, count)
                 }
                 output.toString(Charsets.UTF_8.name())
