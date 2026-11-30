@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -689,6 +690,8 @@ private fun CineHubComposeSearchScreen(
     onClose: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { searchFocus.requestFocus() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 28.dp),
@@ -707,7 +710,7 @@ private fun CineHubComposeSearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(200) },
-                modifier = Modifier.fillMaxWidth().testTag("compose-search-input"),
+                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus).testTag("compose-search-input"),
                 singleLine = true,
                 label = { Text("Nome do filme, série ou anime") },
                 placeholder = { Text("Digite sua pesquisa") },
