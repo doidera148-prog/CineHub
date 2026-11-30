@@ -35,7 +35,7 @@ internal object AndroidUpdateNotifications {
     private const val CHANNEL_KEY = "channel"
     private const val LAST_NOTIFIED_PREFIX = "last_notified_version:"
     private const val CHECK_INTERVAL_HOURS = 24L
-    private const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
+    internal const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
 
     fun schedule(context: Context, channel: String) {
         val normalized = if (channel == "beta") "beta" else "stable"
@@ -56,11 +56,14 @@ internal object AndroidUpdateNotifications {
             ExistingPeriodicWorkPolicy.UPDATE,
             periodic
         )
+        val workManager = WorkManager.getInstance(context)
+        val previousChannel = if (normalized == "beta") "stable" else "beta"
+        workManager.cancelUniqueWork("$INITIAL_WORK:$previousChannel")
         val initial = OneTimeWorkRequestBuilder<AndroidUpdateNotificationWorker>()
             .setConstraints(constraints)
             .setInputData(workDataOf(CHANNEL_KEY to normalized))
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        workManager.enqueueUniqueWork(
             "$INITIAL_WORK:$normalized",
             ExistingWorkPolicy.KEEP,
             initial
