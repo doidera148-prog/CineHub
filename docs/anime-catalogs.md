@@ -13,7 +13,7 @@ O CineHub instala automaticamente o addon **AnimeStream** e o disponibiliza em A
 
 ## Catálogos publicados
 
-O manifesto consultado declara cinco catálogos:
+O manifesto consultado declara seis catálogos:
 
 - **Top Rated** (`anime-top-rated`): ranking geral; filtro opcional `genre`.
 - **Season Releases** (`anime-season-releases`): lançamentos por temporada/ano; filtro opcional `genre`.
