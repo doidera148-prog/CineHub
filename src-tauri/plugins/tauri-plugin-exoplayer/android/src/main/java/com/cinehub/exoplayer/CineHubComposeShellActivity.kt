@@ -114,7 +114,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     private var composeSessionId: String? = null
-    internal var sessionSnapshot by mutableStateOf(ComposeSessionSnapshot())
+    private var sessionSnapshot by mutableStateOf(ComposeSessionSnapshot())
         private set
 
     internal fun updateComposeSnapshot(screen: String, payload: String): Boolean {
@@ -1299,7 +1299,7 @@ private fun CineHubComposeDetailScreen(
     }
 }
 
-internal data class ComposeSessionSnapshot(
+private data class ComposeSessionSnapshot(
     val screen: String = "home",
     val title: String = "CineHub",
     val catalogs: List<PreviewCatalog> = emptyList(),
