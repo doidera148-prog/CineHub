@@ -365,16 +365,19 @@ private fun CineHubComposeShell(
             }
 
             item {
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(end = 8.dp),
                 ) {
-                    listOf(
-                        "search" to "Pesquisar",
-                        "library" to "Biblioteca",
-                        "addons" to "Addons",
-                        "settings" to "Configurações",
-                    ).forEach { (route, label) ->
+                    itemsIndexed(
+                        listOf(
+                            "search" to "Pesquisar",
+                            "library" to "Biblioteca",
+                            "addons" to "Addons",
+                            "settings" to "Configurações",
+                        ),
+                    ) { _, (route, label) ->
                         Button(
                             onClick = { onNavigate(route) },
                             modifier = Modifier.testTag("compose-nav-$route"),
