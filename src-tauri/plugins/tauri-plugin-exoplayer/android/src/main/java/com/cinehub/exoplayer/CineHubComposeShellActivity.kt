@@ -233,28 +233,22 @@ private fun CineHubComposeShell(
     val featuredFocus = remember { FocusRequester() }
     val catalogFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
+    val navigationFocus = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
     var closeTargetReady by remember { mutableStateOf(false) }
     var featuredTargetReady by remember { mutableStateOf(false) }
     var catalogTargetReady by remember { mutableStateOf(false) }
+    var activeSection by remember { mutableStateOf("Início") }
     val focusRestoreTarget = remember { lastFocusedNode }
     var focusRestorePending by remember { mutableStateOf(true) }
     val reportFocusedNode: (ComposeShellFocusPolicy.Node) -> Unit = { node ->
-        // A composição pode focar automaticamente o primeiro controle antes de
-        // restaurar o alvo salvo. Não deixe esse foco transitório sobrescrever
-        // o destino que veio do estado da Activity.
         if (!focusRestorePending || node.name == focusRestoreTarget) {
             onFocusNodeChanged(node)
-            if (node.name == focusRestoreTarget) {
-                focusRestorePending = false
-            }
+            if (node.name == focusRestoreTarget) focusRestorePending = false
         }
     }
 
-    // Restaure o foco quando o Android devolver o foco à janela. O callback
-    // de WindowFocusChange evita depender da ordem entre Activity recreation,
-    // attach/layout do Compose e restauração do foco pelo sistema.
     val (restoreRequester, restoreTargetReady) = when (focusRestoreTarget) {
         ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus to closeTargetReady
         ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus to catalogTargetReady
@@ -269,30 +263,41 @@ private fun CineHubComposeShell(
                     if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
                         composeHostView.isFocusable = true
                         composeHostView.isFocusableInTouchMode = true
-                        if (!composeHostView.hasFocus()) {
-                            composeHostView.requestFocus()
-                        }
+                        if (!composeHostView.hasFocus()) composeHostView.requestFocus()
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         restoreRequester.requestFocus()
                     }
                 }
             }
-
             val observer = composeHostView.viewTreeObserver
             val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
                 if (hasFocus) requestRestoredFocus()
             }
             observer.addOnWindowFocusChangeListener(focusListener)
-
-            // Cobre tanto a Activity que já recebeu foco quanto a recriada
-            // enquanto a árvore de Views ainda estava recuperando a janela.
             requestRestoredFocus()
-
             onDispose {
-                if (observer.isAlive) {
-                    observer.removeOnWindowFocusChangeListener(focusListener)
-                }
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
             }
+        }
+    }
+
+    val navigationItems = listOf("Início", "Filmes", "Séries", "Animes", "Biblioteca", "Configurações")
+    val visibleCatalogs = remember(catalogs, activeSection) {
+        when (activeSection) {
+            "Filmes" -> catalogs.mapNotNull { catalog ->
+                catalog.copy(items = catalog.items.filter { it.kind == "movie" })
+                    .takeIf { it.items.isNotEmpty() }
+            }
+            "Séries" -> catalogs.mapNotNull { catalog ->
+                catalog.copy(items = catalog.items.filter { it.kind == "series" && it.contentKind != "anime" })
+                    .takeIf { it.items.isNotEmpty() }
+            }
+            "Animes" -> catalogs.mapNotNull { catalog ->
+                catalog.copy(items = catalog.items.filter { it.kind == "anime" || it.contentKind == "anime" })
+                    .takeIf { it.items.isNotEmpty() }
+            }
+            "Início" -> catalogs
+            else -> emptyList()
         }
     }
 
@@ -300,166 +305,278 @@ private fun CineHubComposeShell(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "CineHub",
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.width(18.dp))
-                    Text(
-                        text = "PRÉVIA NATIVA · JETPACK COMPOSE",
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 12.sp,
-                        letterSpacing = 1.2.sp,
-                    )
-                    Spacer(Modifier.weight(1f))
+        Row(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .width(196.dp)
+                    .fillMaxSize()
+                    .background(Color(0xFF101521))
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "CineHub",
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+                )
+                Text(
+                    text = "NAVEGAÇÃO",
+                    color = Color(0xFF8792A5),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                )
+                navigationItems.forEachIndexed { index, section ->
                     Button(
-                        onClick = onClose,
+                        onClick = { activeSection = section },
                         modifier = Modifier
-                            .testTag("compose-close")
-                            .focusRequester(closeFocus)
-                            .onGloballyPositioned { closeTargetReady = true }
-                            .onFocusChanged {
-                                if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.CLOSE)
-                            }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                    featuredFocus.requestFocus()
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                            .focusProperties {
-                                ComposeShellFocusPolicy.next(
-                                    ComposeShellFocusPolicy.Node.CLOSE,
-                                    ComposeShellFocusPolicy.Direction.DOWN,
-                                )?.let { down = it.requester(featuredFocus, catalogFocus, closeFocus) }
-                            },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
+                            .fillMaxWidth()
+                            .then(if (index == 0) Modifier.focusRequester(navigationFocus) else Modifier)
+                            .then(
+                                if (index == 0) Modifier.focusProperties { right = featuredFocus }
+                                else Modifier
+                            )
+                            .testTag("compose-section-${section.lowercase().replace(' ', '-')}")
+                            .height(46.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (activeSection == section) Color(0xFF34305A) else Color.Transparent,
+                            contentColor = if (activeSection == section) Color.White else Color(0xFFB8C1D1),
+                        ),
                     ) {
-                        Text("Fechar prévia")
+                        Text(section, modifier = Modifier.fillMaxWidth(), fontSize = 14.sp)
                     }
                 }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "PRÉVIA NATIVA\nJETPACK COMPOSE",
+                    color = Color(0xFF8792A5),
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A)),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(start = 32.dp, end = 40.dp, top = 24.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Sua central de entretenimento",
-                            color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = if (catalogs.isEmpty()) {
-                                "Nenhum catálogo real foi recebido. Volte à Home do CineHub e abra a prévia novamente."
-                            } else {
-                                "Catálogos reais carregados pelo backend Rust. Prévia nativa somente para leitura."
-                            },
-                            color = Color(0xFFD1D5DB),
-                            fontSize = 16.sp,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = activeSection,
+                                color = Color.White,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testTag("compose-active-section"),
+                            )
+                            Text(
+                                text = "Explore seu catálogo em uma interface Android nativa",
+                                color = Color(0xFF9CA3AF),
+                                fontSize = 13.sp,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
                         Button(
-                            onClick = { },
+                            onClick = onClose,
                             modifier = Modifier
-                                .testTag("compose-featured")
-                                .focusRequester(featuredFocus)
-                                .onGloballyPositioned { featuredTargetReady = true }
+                                .testTag("compose-close")
+                                .focusRequester(closeFocus)
+                                .onGloballyPositioned { closeTargetReady = true }
                                 .onFocusChanged {
-                                    if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.FEATURED)
+                                    if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.CLOSE)
                                 }
                                 .onPreviewKeyEvent { event ->
-                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                                        closeFocus.requestFocus()
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                        featuredFocus.requestFocus()
                                         true
-                                    } else {
-                                        false
-                                    }
+                                    } else false
                                 }
                                 .focusProperties {
                                     ComposeShellFocusPolicy.next(
-                                        ComposeShellFocusPolicy.Node.FEATURED,
-                                        ComposeShellFocusPolicy.Direction.UP,
-                                    )?.let { up = it.requester(featuredFocus, catalogFocus, closeFocus) }
-                                    ComposeShellFocusPolicy.next(
-                                        ComposeShellFocusPolicy.Node.FEATURED,
+                                        ComposeShellFocusPolicy.Node.CLOSE,
                                         ComposeShellFocusPolicy.Direction.DOWN,
                                     )?.let { down = it.requester(featuredFocus, catalogFocus, closeFocus) }
-                                }
-                                .height(52.dp),
+                                },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A)),
                         ) {
-                            Text("Explorar catálogo")
+                            Text("Fechar prévia")
                         }
                     }
                 }
-            }
 
-            itemsIndexed(catalogs) { catalogIndex, catalog ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = catalog.title,
-                        color = Color.White,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                    ) {
-                        itemsIndexed(catalog.items) { itemIndex, item ->
-                            val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
-                            PreviewTile(
-                                item = item,
-                                testTag = when {
-                                    firstCatalogTile -> "compose-first-catalog-tile"
-                                    catalogIndex == 0 && itemIndex == 1 -> "compose-second-catalog-tile"
-                                    else -> null
-                                },
-                                focusRequester = if (firstCatalogTile) catalogFocus else null,
-                                onFocusUp = if (firstCatalogTile) featuredFocus else null,
-                                onSelect = onSelect,
-                                onFocused = {
-                                    if (firstCatalogTile) {
-                                        reportFocusedNode(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
+                if (activeSection == "Início") {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(204.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A)),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 30.dp, vertical = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "SUA CENTRAL DE ENTRETENIMENTO",
+                                        color = Color(0xFFB8A8FF),
+                                        fontSize = 10.sp,
+                                        letterSpacing = 1.5.sp,
+                                    )
+                                    Text(
+                                        text = "Tudo o que você gosta, em um só lugar",
+                                        color = Color.White,
+                                        fontSize = 25.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = if (catalogs.isEmpty()) {
+                                            "Volte à Home do CineHub para carregar seus catálogos."
+                                        } else {
+                                            "${catalogs.sumOf { it.items.size }} títulos disponíveis nesta prévia"
+                                        },
+                                        color = Color(0xFFD1D5DB),
+                                        fontSize = 14.sp,
+                                    )
+                                    Button(
+                                        onClick = { activeSection = "Filmes" },
+                                        modifier = Modifier
+                                            .testTag("compose-featured")
+                                            .focusRequester(featuredFocus)
+                                            .onGloballyPositioned { featuredTargetReady = true }
+                                            .onFocusChanged {
+                                                if (it.isFocused) reportFocusedNode(ComposeShellFocusPolicy.Node.FEATURED)
+                                            }
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                                    closeFocus.requestFocus()
+                                                    true
+                                                } else false
+                                            }
+                                            .focusProperties {
+                                                left = navigationFocus
+                                                ComposeShellFocusPolicy.next(
+                                                    ComposeShellFocusPolicy.Node.FEATURED,
+                                                    ComposeShellFocusPolicy.Direction.UP,
+                                                )?.let { up = it.requester(featuredFocus, catalogFocus, closeFocus) }
+                                                ComposeShellFocusPolicy.next(
+                                                    ComposeShellFocusPolicy.Node.FEATURED,
+                                                    ComposeShellFocusPolicy.Direction.DOWN,
+                                                )?.let { down = it.requester(featuredFocus, catalogFocus, closeFocus) }
+                                            }
+                                            .height(48.dp),
+                                    ) {
+                                        Text("Explorar catálogo")
                                     }
-                                },
-                                onTargetPositioned = if (firstCatalogTile) {
-                                    { catalogTargetReady = true }
-                                } else {
-                                    null
-                                },
-                            )
+                                }
+                                Spacer(Modifier.width(20.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(150.dp)
+                                        .fillMaxSize()
+                                        .background(Color(0xFF34305A), RoundedCornerShape(18.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("CH", color = Color(0xFFCEC5FF), fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            item {
-                Text(
-                    text = "Prévia somente para leitura. A rede, os addons, o armazenamento e o estado de produção continuam sob controle do CineHub/Rust.",
-                    color = Color(0xFF9CA3AF),
-                    fontSize = 13.sp,
-                )
+                if (visibleCatalogs.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151D2B)),
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = when (activeSection) {
+                                        "Biblioteca" -> "Sua biblioteca aparece aqui"
+                                        "Configurações" -> "Configurações nativas em planejamento"
+                                        else -> "Nenhum título nesta seção"
+                                    },
+                                    color = Color.White,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = when (activeSection) {
+                                        "Biblioteca" -> "Esta prévia ainda não lê favoritos ou progresso. Seus dados continuam preservados no CineHub atual."
+                                        "Configurações" -> "A tela é apenas demonstrativa; nenhuma preferência de produção é alterada."
+                                        else -> "Não há itens carregados para esta categoria no snapshot atual."
+                                    },
+                                    color = Color(0xFF9CA3AF),
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(visibleCatalogs) { catalogIndex, catalog ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = catalog.title,
+                                color = Color.White,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                itemsIndexed(catalog.items) { itemIndex, item ->
+                                    val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
+                                    PreviewTile(
+                                        item = item,
+                                        testTag = when {
+                                            firstCatalogTile -> "compose-first-catalog-tile"
+                                            catalogIndex == 0 && itemIndex == 1 -> "compose-second-catalog-tile"
+                                            else -> null
+                                        },
+                                        focusRequester = if (firstCatalogTile) catalogFocus else null,
+                                        onFocusUp = if (firstCatalogTile) featuredFocus else null,
+                                        onSelect = onSelect,
+                                        onFocused = {
+                                            if (firstCatalogTile) {
+                                                reportFocusedNode(ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE)
+                                            }
+                                        },
+                                        onTargetPositioned = if (firstCatalogTile) {
+                                            { catalogTargetReady = true }
+                                        } else null,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        text = "Prévia somente para leitura. Rede, addons, armazenamento, biblioteca e reprodução continuam sob controle do CineHub atual.",
+                        color = Color(0xFF8792A5),
+                        fontSize = 12.sp,
+                    )
+                }
             }
         }
     }
