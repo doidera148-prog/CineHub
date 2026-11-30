@@ -46,6 +46,19 @@ internal object ComposeSessionBridge {
         return true
     }
 
+    fun updateSnapshot(sessionId: String, screen: String, payload: String): Boolean {
+        val current = active ?: return false
+        if (current.id != sessionId) return false
+        val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return false
+        mainHandler.post {
+            val latest = active
+            if (latest?.id == sessionId && latest.activity?.get() === activity) {
+                activity.updateComposeSnapshot(screen, payload)
+            }
+        }
+        return true
+    }
+
     fun emit(sessionId: String, type: String, payload: Map<String, String> = emptyMap()): Boolean {
         val session = active ?: return false
         if (session.id != sessionId) return false
