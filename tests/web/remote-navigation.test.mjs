@@ -472,6 +472,47 @@ try {
 await catalogSearchFocusPage.close();
 
 
+// Atualização progressiva de catálogos substitui os cartões. O D-pad deve
+// recuperar o mesmo destino por identidade, sem voltar ao BODY.
+const catalogRefreshPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+catalogRefreshPage.on('pageerror', (error) => failures.push('[catalog refresh focus] erro JS: ' + error.message));
+await catalogRefreshPage.setContent(`<!doctype html><html><body class="tv-mode">
+  <main id="main-content"><section id="view"><div id="rows">
+    <section class="row"><a class="card" href="#/detail/movie/first">Primeiro</a><a class="card" href="#/detail/movie/second">Segundo</a></section>
+  </div></section></main>
+</body></html>`);
+await catalogRefreshPage.addScriptTag({ url: `${base}/remote-navigation.js` });
+await catalogRefreshPage.locator('a[href="#/detail/movie/second"]').focus();
+await catalogRefreshPage.keyboard.press('ArrowLeft');
+await catalogRefreshPage.waitForFunction(() => document.activeElement?.getAttribute('href') === '#/detail/movie/first');
+await catalogRefreshPage.evaluate(() => {
+  document.querySelector('#rows').replaceChildren();
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.innerHTML = '<a class="card" href="#/detail/movie/first">Primeiro atualizado</a><a class="card" href="#/detail/movie/second">Segundo atualizado</a>';
+  document.querySelector('#rows').append(row);
+});
+try {
+  await catalogRefreshPage.waitForFunction(() =>
+    document.activeElement?.getAttribute('href') === '#/detail/movie/first', null, { timeout: 1000 });
+} catch {
+  failures.push('[catalog refresh focus] atualização progressiva perdeu o foco do cartão que continuava disponível');
+}
+
+// Se o item focado deixar de existir no novo catálogo, use o primeiro controle
+// útil da rota como fallback em vez de manter o foco no BODY.
+await catalogRefreshPage.keyboard.press('ArrowRight');
+await catalogRefreshPage.evaluate(() => {
+  document.querySelector('#rows').innerHTML = '<button id="catalog-refresh-fallback">Abrir catálogo</button>';
+});
+try {
+  await catalogRefreshPage.waitForFunction(() =>
+    document.activeElement?.id === 'catalog-refresh-fallback', null, { timeout: 1000 });
+} catch {
+  failures.push('[catalog refresh focus] remoção do cartão focado não acionou fallback visível');
+}
+await catalogRefreshPage.close();
+
 // O diálogo aberto pelo menu deve retornar ao menu, não ao último cartão focado.
 await page.locator('#card-1').focus();
 await page.locator('#nav-home').focus();
