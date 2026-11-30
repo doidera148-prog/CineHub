@@ -100,6 +100,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_LIBRARY_REMOVE_ID = "com.cinehub.exoplayer.LIBRARY_REMOVE_ID"
         const val EXTRA_SETTINGS_PAYLOAD = "com.cinehub.exoplayer.SETTINGS_PAYLOAD"
         const val EXTRA_SETTINGS_RESULT = "com.cinehub.exoplayer.SETTINGS_RESULT"
+        const val EXTRA_SETTINGS_ACTION = "com.cinehub.exoplayer.SETTINGS_ACTION"
         const val EXTRA_ADDONS_PAYLOAD = "com.cinehub.exoplayer.ADDONS_PAYLOAD"
         const val EXTRA_ADDONS_ACTION = "com.cinehub.exoplayer.ADDONS_ACTION"
         const val EXTRA_ADDONS_URL = "com.cinehub.exoplayer.ADDONS_URL"
@@ -127,7 +128,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         if (addonsPayload != null) {
             setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
         } else if (settingsPayload != null) {
-            setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings) } }
+            setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings, ::openAdvancedSettings) } }
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
@@ -179,7 +180,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     private fun saveSettings(payload: String) {
         if (payload.length > 2_000) return
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SETTINGS_RESULT, payload))
+        setResult(Activity.RESULT_OK, Intent()
+            .putExtra(EXTRA_SETTINGS_RESULT, payload)
+            .putExtra(EXTRA_SETTINGS_ACTION, "save"))
+        finish()
+    }
+
+    private fun openAdvancedSettings() {
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SETTINGS_ACTION, "advanced"))
         finish()
     }
 
@@ -879,7 +887,7 @@ private fun CineHubComposeAddons(payload: String, onClose: () -> Unit, onAction:
 }
 
 @Composable
-private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave: (String) -> Unit) {
+private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave: (String) -> Unit, onAdvanced: () -> Unit) {
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
     var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
@@ -922,6 +930,11 @@ private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave:
                 Text("O envio de diagnósticos é opcional e desativado por padrão.", color = Color(0xFFCBD5E1))
                 Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth()) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
+                }
+            }
+            item {
+                Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced")) {
+                    Text("Mais configurações · Interface completa")
                 }
             }
             item {
