@@ -157,6 +157,10 @@ internal object PlayerControllerFocusPolicy {
     fun timeoutMs(overlayControlHasFocus: Boolean): Int =
         if (overlayControlHasFocus) 0 else AUTO_HIDE_TIMEOUT_MS
 
+    /** Move focus before hiding the audio selector after a dynamic track update. */
+    fun fallbackAfterAudioSelectorHidden(audioSelectorHasFocus: Boolean): FocusNode? =
+        if (audioSelectorHasFocus) FocusNode.SUBTITLES else null
+
     /** Caminho previsível do D-pad entre reprodução, progresso e controles sobrepostos. */
     fun nextFocusTarget(
         current: FocusNode,
@@ -740,7 +744,20 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             val keepFocusedOverlayButton = audioButton.hasFocus() || subtitleButton.hasFocus() ||
                 skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
             val shouldShow = visible || keepFocusedOverlayButton
-            audioButton.visibility = if (hasMultipleAudioTracks && shouldShow) View.VISIBLE else View.GONE
+            val showAudioSelector = hasMultipleAudioTracks && shouldShow
+            // If the focused audio selector disappears after tracks change, move focus to
+            // subtitles before setting it GONE. This avoids leaving TV remote navigation
+            // without a focused view. shouldShow is true here because audio had focus.
+            if (!showAudioSelector) {
+                when (PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioButton.hasFocus())) {
+                    PlayerControllerFocusPolicy.FocusNode.SUBTITLES -> {
+                        subtitleButton.visibility = View.VISIBLE
+                        subtitleButton.requestFocus()
+                    }
+                    else -> Unit
+                }
+            }
+            audioButton.visibility = if (showAudioSelector) View.VISIBLE else View.GONE
             // Botão fica disponível mesmo sem faixa para explicar que a fonte não oferece legenda.
             subtitleButton.visibility = if (shouldShow) View.VISIBLE else View.GONE
             updatePlayerFocusNavigation()

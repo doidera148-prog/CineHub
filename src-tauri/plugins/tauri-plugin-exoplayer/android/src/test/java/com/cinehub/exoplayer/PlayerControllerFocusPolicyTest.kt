@@ -7,6 +7,22 @@ import org.junit.Test
 
 class PlayerControllerFocusPolicyTest {
     @Test
+    fun focusedAudioSelectorMovesFocusToSubtitlesWhenItBecomesUnavailable() {
+        assertEquals(
+            FocusNode.SUBTITLES,
+            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioSelectorHasFocus = true),
+        )
+    }
+
+    @Test
+    fun audioSelectorRemovalDoesNotStealFocusWhenItWasNotFocused() {
+        assertEquals(
+            null,
+            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioSelectorHasFocus = false),
+        )
+    }
+
+    @Test
     fun nextEpisodeCountdownIsOfferedOnlyWhenANextEpisodeExists() {
         assertEquals(NextEpisodeAutoPlayPolicy.COUNTDOWN_SECONDS, 10)
         assertEquals(false, NextEpisodeAutoPlayPolicy.hasNextEpisode(null))
