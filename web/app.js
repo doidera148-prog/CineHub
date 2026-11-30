@@ -217,7 +217,11 @@ const TORRENT_BUSY = 'Preparando torrent (pode levar até 1 minuto)';
 function focusReturner() {
   const el = document.activeElement;
   return () => {
-    if (el && el !== document.body && el.isConnected) el.focus({ preventScroll: true });
+    // Keep app actions and D-pad navigation on the same visibility policy.
+    const isVisible = window.CineHubFocus?.isVisible;
+    if (el && el !== document.body && typeof isVisible === 'function' && isVisible(el)) {
+      el.focus({ preventScroll: true });
+    }
   };
 }
 

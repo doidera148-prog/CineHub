@@ -472,6 +472,48 @@ try {
 await catalogSearchFocusPage.close();
 
 
+// O diálogo aberto pelo menu deve retornar ao menu, não ao último cartão focado.
+await page.locator('#card-1').focus();
+await page.locator('#nav-home').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  await page.waitForFunction(() => document.activeElement?.id === 'nav-home', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] diálogo aberto pelo menu restaurou o foco ao último cartão em vez do menu');
+}
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
+
+// Ao fechar um diálogo, o foco retorna ao controle que o abriu.
+await page.locator('#card-2').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  await page.waitForFunction(() => document.activeElement?.id === 'card-2', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] fechar diálogo não restaurou o foco ao controle de origem');
+}
+// Drena a restauração assíncrona da aplicação antes de iniciar outro ciclo modal.
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
+
+// Se o controle de origem desaparecer enquanto o diálogo está aberto,
+// restaure um destino visível da rota em vez de deixar o foco perdido no BODY.
+await page.locator('#card-2').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#card-2').evaluate((el) => { el.style.display = 'none'; });
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  // O destaque foi inserido antes deste cenário e é o primeiro controle visível da rota.
+  await page.waitForFunction(() => document.activeElement?.id === 'hero-primary', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] controle de origem ocultado não restaurou o foco ao controle principal visível da rota');
+}
+await page.locator('#card-2').evaluate((el) => { el.style.display = ''; });
+
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#dialog-last').focus();
@@ -555,6 +597,8 @@ await page.locator('#close-player').evaluate((button) => {
   button.addEventListener('click', () => document.querySelector('#player').classList.add('hidden'));
 });
 await page.locator('#player').evaluate((el) => el.classList.remove('hidden'));
+// Simula o estado real do player: o controle de fechar está focado, não a busca.
+await page.locator('#close-player').focus();
 const playerBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (playerBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou o player');
 if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidden')))) {
@@ -562,10 +606,54 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
-const routeBeforeBack = await page.evaluate(() => location.hash);
+// Cria entradas explícitas e aguarda cada hashchange antes de empilhar a próxima.
+await page.evaluate(() => new Promise((resolve) => {
+  window.addEventListener('hashchange', resolve, { once: true });
+  location.hash = '#/detail/movie/back-origin';
+}));
+await page.evaluate(() => new Promise((resolve) => {
+  window.addEventListener('hashchange', resolve, { once: true });
+  location.hash = '#/detail/movie/back-test';
+}));
+// O roteador pode atualizar o item ativo durante hashchange; limpe depois da navegação
+// para exercitar especificamente o caminho de histórico, não o retorno ao menu.
+await page.evaluate(() => {
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
+});
+await page.evaluate(() => {
+  window.__backNavigationEvents = [];
+  window.addEventListener('popstate', () => window.__backNavigationEvents.push('popstate'));
+  window.addEventListener('hashchange', () => window.__backNavigationEvents.push('hashchange'));
+});
+// As mudanças de hash podem redesenhar #view. Crie um controle estável
+// após a navegação para garantir foco no conteúdo, fora do menu e de campos de texto.
+await page.evaluate(() => {
+  const target = document.createElement('button');
+  target.id = 'route-back-focus';
+  target.textContent = 'Controle de teste';
+  document.querySelector('#view').append(target);
+});
+await page.locator('#route-back-focus').focus();
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
-await page.waitForFunction((previous) => location.hash !== previous, routeBeforeBack);
+try {
+  await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin', null, { timeout: 1500 });
+} catch {
+  const state = await page.evaluate(() => ({
+    hash: location.hash,
+    historyLength: history.length,
+    activeElement: document.activeElement?.id || document.activeElement?.tagName,
+    selectedNavigation: [...document.querySelectorAll('#nav-main a')]
+      .filter((item) => item.matches('.active, [aria-current="page"]'))
+      .map((item) => item.id),
+    events: window.__backNavigationEvents || [],
+  }));
+  failures.push('[remote-navigation] history.back não retornou à rota anterior: ' +
+    JSON.stringify({ handled: routeBackHandled, ...state }));
+}
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
 await page.evaluate(() => {

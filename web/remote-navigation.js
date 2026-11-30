@@ -17,6 +17,7 @@
   let remoteMode = false;
   let initialFocusPending = true;
   let lastMainFocus = null;
+  let lastFocusedElement = null;
   let focusBeforeModal = null;
   let pendingRouteFocus = false;
   let routeFocusOrigin = null;
@@ -86,6 +87,9 @@
     }
     return true;
   }
+
+  // Shared visibility policy used by both navigation and app.js focus restoration.
+  window.CineHubFocus = Object.freeze({ isVisible });
 
   function focusables(root = document) {
     if (!root) return [];
@@ -450,20 +454,62 @@
   }, { once: true });
 
   // Modais prendem o foco e devolvem-no ao elemento que os abriu.
+  let observedModal = null;
+  function modalFocusOrigin(modal, relatedTarget = null) {
+    const candidates = [
+      relatedTarget,
+      lastFocusedElement,
+      document.activeElement,
+      lastMainFocus,
+      selectedNavigationItem(),
+    ];
+    return candidates.find((el) =>
+      el && el !== document.body && !modal.contains(el) && isVisible(el)
+    ) || null;
+  }
+
+  function restoreFocusAfterModalClose() {
+    observedModal = null;
+    const previous = focusBeforeModal;
+    focusBeforeModal = null;
+    requestAnimationFrame(() => {
+      if (previous && focusElement(previous)) return;
+      // The opener may have been removed, hidden or disabled while the modal was open.
+      const view = document.querySelector('#view');
+      const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
+      // Do not steal focus to navigation chrome while the destination is loading.
+      const fallback = remembered || preferredViewTarget(view);
+      if (fallback) focusElement(fallback);
+      else focusInitialTvControl();
+    });
+  }
+
+  // O evento close cobre diálogos cujo ciclo open/close ocorreu no mesmo task,
+  // antes de o MutationObserver conseguir observar o estado intermediário.
+  document.addEventListener('close', (event) => {
+    // O evento close não borbulha, mas é capturável. O focusin registra o
+    // diálogo ativo antes do fechamento, mesmo se o observer não rodar a tempo.
+    if (event.target?.matches?.('dialog') && observedModal === event.target) {
+      restoreFocusAfterModalClose();
+    }
+  }, true);
+
   const observer = new MutationObserver(() => {
     const modal = activeModal();
     if (modal) {
+      if (modal !== observedModal) {
+        observedModal = modal;
+        if (!focusBeforeModal) focusBeforeModal = modalFocusOrigin(modal);
+      }
       if (!modal.contains(document.activeElement)) {
-        if (!focusBeforeModal || !modal.contains(focusBeforeModal)) focusBeforeModal = document.activeElement;
         requestAnimationFrame(() => {
           const first = modal.querySelector('#close-player, .tp-item, button:not(:disabled), [href], input:not(:disabled)');
           if (first && isVisible(first)) focusElement(first);
         });
       }
-    } else if (focusBeforeModal?.isConnected) {
-      const previous = focusBeforeModal;
-      focusBeforeModal = null;
-      requestAnimationFrame(() => focusElement(previous));
+    } else if (observedModal) {
+      // A restauração nativa pode falhar quando o controle de origem desaparece.
+      restoreFocusAfterModalClose();
     } else {
       focusInitialTvControl();
       restorePendingRouteFocus();
@@ -610,6 +656,14 @@
   window.__cinehubBack = () => performBackNavigation();
 
   document.addEventListener('focusin', (event) => {
+    const active = activeModal();
+    const modal = active && active.contains(event.target) ? active : null;
+    if (modal) {
+      observedModal = modal;
+      if (!focusBeforeModal) focusBeforeModal = modalFocusOrigin(modal, event.relatedTarget);
+    } else if (event.target && isVisible(event.target)) {
+      lastFocusedElement = event.target;
+    }
     const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
       document.body?.classList.contains('tv-mode') && initialFocusPending;
     if (event.target && event.target !== document.body && !initialTvSkipLink) initialFocusPending = false;
