@@ -693,8 +693,34 @@ async function homePage(alive) {
             }
           }
         }
-      } else if (selection?.navigation && ['library', 'addons', 'settings'].includes(selection.navigation)) {
-        location.hash = `#/${selection.navigation}`;
+      } else if (selection?.navigation === 'library') {
+        const favorites = getFavs().slice(0, 216);
+        const libraryPayload = JSON.stringify({ rows: [{
+          title: 'Minha biblioteca',
+          metas: favorites.map((favorite) => ({
+            id: String(favorite.id || '').slice(0, 256),
+            type: ['movie', 'series', 'anime'].includes(favorite.type) ? favorite.type : '',
+            catalogKind: favorite.catalogKind === 'anime' ? 'anime' : '',
+            name: String(favorite.name || '').slice(0, 120),
+            releaseInfo: String(favorite.releaseInfo || '').slice(0, 40),
+          })).filter((favorite) => favorite.id && favorite.type && favorite.name),
+        }] });
+        try {
+          const libraryResult = await call('plugin:exoplayer|open_compose_library', { payload: libraryPayload });
+          if (libraryResult?.removedId) {
+            store.set('favs', getFavs().filter((favorite) => favorite.id !== libraryResult.removedId));
+          }
+        } catch {
+          logEvent('WARN', 'Biblioteca Compose indisponível; interface Web mantida', {
+            source: 'native_ui', component: 'compose_library', phase: 'native_bridge_call',
+            codeRef: 'web.app.compose_library.open',
+          });
+          location.hash = '#/library';
+          return;
+        }
+        location.hash = '#/home';
+      } else if (selection?.navigation && ['addons', 'settings'].includes(selection.navigation)) {
+        location.hash = '#/' + selection.navigation;
       } else if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
         const animeContext = selection.kind === 'anime' || selection.contentKind === 'anime' ? '/anime' : '';
         location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
