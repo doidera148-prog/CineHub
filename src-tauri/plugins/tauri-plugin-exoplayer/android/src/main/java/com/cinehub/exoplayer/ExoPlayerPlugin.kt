@@ -284,6 +284,11 @@ class ComposeDetailArgs {
 }
 
 @InvokeArg
+class ComposeStreamsArgs {
+    var payload: String = ""
+}
+
+@InvokeArg
 class ComposeSearchResultsArgs {
     var payload: String = ""
 }
@@ -563,6 +568,52 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 put("kind", selection.kind)
                 put("contentKind", selection.contentKind)
             }
+        })
+    }
+
+    /** Exibe fontes em Compose; URLs e tokens permanecem no processo Rust/WebView. */
+    @Command
+    fun openComposeStreams(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeStreamsArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para fontes Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("lista de fontes Compose excede o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeStreamsResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir a seleção de fontes Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeStreamsResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("selected", false) })
+            return
+        }
+        val data = result.data
+        val action = data?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION)
+        val index = data?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1) ?: -1
+        if (action == "retry" && index == -1) {
+            invoke.resolve(JSObject().apply { put("action", "retry") })
+            return
+        }
+        if (action !in setOf("play", "external") || index !in 0 until CineHubComposeShellActivity.MAX_STREAMS) {
+            invoke.reject("seleção de fonte Compose inválida")
+            return
+        }
+        invoke.resolve(JSObject().apply {
+            put("selected", true)
+            put("index", index)
+            put("action", action)
         })
     }
 
