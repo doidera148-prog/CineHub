@@ -279,6 +279,11 @@ class ComposeHomeArgs {
 }
 
 @InvokeArg
+class ComposeSessionOpenArgs {
+    var payload: String = ""
+}
+
+@InvokeArg
 class ComposeSessionUpdateArgs {
     lateinit var sessionId: String
     lateinit var screen: String
@@ -318,6 +323,31 @@ class ComposeSettingsArgs {
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
+    @Command
+    fun openComposeSession(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeSessionOpenArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("payload inválido para abrir a sessão Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("snapshot inicial Compose excede o limite permitido")
+            return
+        }
+        val sessionId = ComposeSessionBridge.newSessionId()
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
+            act.startActivity(intent)
+            invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
+        } catch (_: Exception) {
+            invoke.reject("não foi possível iniciar a sessão Compose")
+        }
+    }
+
     /** Atualiza um snapshot sem recriar a Activity nem reiniciar a sessão nativa. */
     @Command
     fun updateComposeSession(invoke: Invoke) {
