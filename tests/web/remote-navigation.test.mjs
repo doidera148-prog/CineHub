@@ -585,6 +585,9 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
+// Cria uma entrada explícita para não depender do histórico inicial do setContent().
+await page.evaluate(() => { location.hash = '#/detail/movie/back-test'; });
+await page.waitForFunction(() => location.hash === '#/detail/movie/back-test');
 const routeBeforeBack = await page.evaluate(() => location.hash);
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
