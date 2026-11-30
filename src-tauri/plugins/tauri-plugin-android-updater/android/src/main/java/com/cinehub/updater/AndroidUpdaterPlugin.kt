@@ -309,14 +309,14 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val json = if (channel == CHANNEL_STABLE) {
             val connection = openHttpsConnection(STABLE_RELEASE_API, "application/vnd.github+json")
             try {
-                JSONObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
             } finally {
                 connection.disconnect()
             }
         } else {
             val connection = openHttpsConnection(BETA_RELEASES_API, "application/vnd.github+json")
             val releases = try {
-                JSONArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
             } finally {
                 connection.disconnect()
             }
@@ -659,12 +659,28 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 continue
             }
             if (status !in 200..299) {
+                val rateLimited = status == 429 ||
+                    (status == 403 &&
+                        (connection.getHeaderField("X-RateLimit-Remaining") == "0" ||
+                            !connection.getHeaderField("Retry-After").isNullOrBlank()))
                 connection.disconnect()
-                throw IOException("GitHub respondeu HTTP $status ao consultar ou baixar a atualização.")
+                throw UpdaterHttpException(status, rateLimited)
             }
             return connection
         }
         throw IOException("O servidor de atualização excedeu o limite de redirecionamentos.")
+    }
+
+    private fun parseReleaseObject(body: String): JSONObject = try {
+        JSONObject(body)
+    } catch (error: org.json.JSONException) {
+        throw InvalidReleaseResponseException(error)
+    }
+
+    private fun parseReleaseArray(body: String): JSONArray = try {
+        JSONArray(body)
+    } catch (error: org.json.JSONException) {
+        throw InvalidReleaseResponseException(error)
     }
 
     private fun readBounded(input: java.io.InputStream, maxBytes: Int): String {
