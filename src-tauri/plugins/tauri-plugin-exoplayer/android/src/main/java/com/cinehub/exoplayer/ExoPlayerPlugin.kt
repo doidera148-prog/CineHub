@@ -371,11 +371,10 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.resolve(JSObject().apply { put("submitted", false) })
             return
         }
-        val query = result.data
-            ?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY)
-            ?.trim()
-            ?.take(200)
-        if (query.isNullOrBlank()) {
+        val query = ComposeSearchPolicy.normalizeQuery(
+            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY),
+        )
+        if (query == null) {
             invoke.resolve(JSObject().apply { put("submitted", false) })
             return
         }
