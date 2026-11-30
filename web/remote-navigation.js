@@ -470,7 +470,10 @@
         // remote navigation with focus on BODY.
         const view = document.querySelector('#view');
         const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
-        const fallback = remembered || preferredViewTarget(view) || activeNavigationItem();
+        // During asynchronous route transitions the view can be temporarily empty.
+        // Do not steal focus back to the navigation chrome (for example #nav-home):
+        // leave focus on BODY until the destination exposes a usable control.
+        const fallback = remembered || preferredViewTarget(view);
         if (fallback) focusElement(fallback);
         else focusInitialTvControl();
       });
