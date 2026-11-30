@@ -283,6 +283,11 @@ class ComposeDetailArgs {
     var payload: String = ""
 }
 
+@InvokeArg
+class ComposeSearchResultsArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
@@ -345,6 +350,85 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 put("contentKind", selection.contentKind)
             },
         )
+    }
+
+
+    /** Abre a tela de pesquisa Compose; a consulta é executada pelo comando Rust existente. */
+    @Command
+    fun openComposeSearch(invoke: Invoke) {
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_MODE, true)
+            startActivityForResult(invoke, intent, "onComposeSearchResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir a pesquisa Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeSearchResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("submitted", false) })
+            return
+        }
+        val query = result.data
+            ?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY)
+            ?.trim()
+            ?.take(200)
+        if (query.isNullOrBlank()) {
+            invoke.resolve(JSObject().apply { put("submitted", false) })
+            return
+        }
+        invoke.resolve(JSObject().apply {
+            put("submitted", true)
+            put("query", query)
+        })
+    }
+
+    /** Exibe no Compose os resultados já obtidos pelo comando Rust search. */
+    @Command
+    fun openComposeSearchResults(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeSearchResultsArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para resultados da pesquisa Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("resultados da pesquisa Compose excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_RESULTS_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeSearchResultsResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir os resultados da pesquisa Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeSearchResultsResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(JSObject().apply { put("selected", false) })
+            return
+        }
+        val data = result.data
+        val selection = ComposeDetailSelectionPolicy.normalize(
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+        )
+        if (selection == null) {
+            invoke.reject("seleção de resultado da pesquisa inválida")
+            return
+        }
+        invoke.resolve(JSObject().apply {
+            put("selected", true)
+            put("id", selection.id)
+            put("kind", selection.kind)
+            put("contentKind", selection.contentKind)
+        })
     }
 
     /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
