@@ -460,10 +460,20 @@
           if (first && isVisible(first)) focusElement(first);
         });
       }
-    } else if (focusBeforeModal?.isConnected) {
+    } else if (focusBeforeModal) {
       const previous = focusBeforeModal;
       focusBeforeModal = null;
-      requestAnimationFrame(() => focusElement(previous));
+      requestAnimationFrame(() => {
+        if (focusElement(previous)) return;
+        // The opener may have been removed, hidden or disabled while the modal was open.
+        // Restore the last useful destination in the current route instead of leaving
+        // remote navigation with focus on BODY.
+        const view = document.querySelector('#view');
+        const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
+        const fallback = remembered || preferredViewTarget(view) || activeNavigationItem();
+        if (fallback) focusElement(fallback);
+        else focusInitialTvControl();
+      });
     } else {
       focusInitialTvControl();
       restorePendingRouteFocus();
@@ -610,6 +620,13 @@
   window.__cinehubBack = () => performBackNavigation();
 
   document.addEventListener('focusin', (event) => {
+    const modal = event.target?.closest?.('dialog[open]');
+    if (modal && !focusBeforeModal) {
+      const previous = event.relatedTarget;
+      focusBeforeModal = previous && !modal.contains(previous)
+        ? previous
+        : lastMainFocus || selectedNavigationItem();
+    }
     const initialTvSkipLink = event.target?.matches?.('.skip-link') &&
       document.body?.classList.contains('tv-mode') && initialFocusPending;
     if (event.target && event.target !== document.body && !initialTvSkipLink) initialFocusPending = false;
