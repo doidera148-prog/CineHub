@@ -12,6 +12,10 @@
   ]);
   const ERROR_TYPES = new Set([
     'IOException',
+    'GitHubRateLimitException',
+    'Http4xxException',
+    'Http5xxException',
+    'InvalidReleaseResponseException',
     'SocketTimeoutException',
     'ConnectTimeoutException',
     'ResponseTimeoutException',

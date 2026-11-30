@@ -13,6 +13,15 @@ internal class UpdaterNetworkTimeoutException(
     cause: Throwable,
 ) : IOException("Updater network timeout", cause)
 
+internal class UpdaterHttpException(
+    val statusCode: Int,
+    val rateLimited: Boolean,
+    val retryAfterMs: Long? = null,
+) : IOException("Updater HTTP response")
+
+internal class InvalidReleaseResponseException(cause: Throwable) :
+    IOException("Invalid release metadata", cause)
+
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
     const val MAX_VERSION_CODE = 2_100_000_000L
@@ -63,6 +72,60 @@ internal object AndroidUpdatePolicy {
     fun isUpdateAvailable(currentVersionCode: Long, latestVersionCode: Long): Boolean =
         latestVersionCode > currentVersionCode
 
+    fun retryAfterDelayMs(
+        retryAfterHeader: String?,
+        rateLimitResetHeader: String?,
+        nowEpochSeconds: Long,
+    ): Long? {
+        val retryAfterSeconds = retryAfterHeader?.trim()?.toLongOrNull()
+        if (retryAfterSeconds != null) {
+            return retryAfterSeconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS) * 1_000L
+        }
+        val resetEpochSeconds = rateLimitResetHeader?.trim()?.toLongOrNull() ?: return null
+        val delaySeconds = if (resetEpochSeconds <= nowEpochSeconds) {
+            0L
+        } else {
+            (resetEpochSeconds - nowEpochSeconds).coerceAtMost(MAX_RETRY_AFTER_SECONDS)
+        }
+        return delaySeconds * 1_000L
+    }
+
+    /** Returns a bounded delay for at most two retries of transient network failures. */
+    fun retryDelayMs(error: Throwable, retryNumber: Int): Long? {
+        if (retryNumber !in 1..2) return null
+        var current: Throwable? = error
+        repeat(8) {
+            val cause = current ?: return null
+            when (cause) {
+                is UpdaterHttpException -> {
+                    if (cause.rateLimited) {
+                        val serverDelay = cause.retryAfterMs ?: RATE_LIMIT_RETRY_DELAY_MS
+                        return serverDelay.takeIf { it in 0..MAX_SERVER_RETRY_DELAY_MS }
+                            ?.coerceAtLeast(MIN_RETRY_DELAY_MS)
+                    }
+                    if (cause.statusCode in 500..599) return transientBackoffMs(retryNumber)
+                    return null
+                }
+                is UpdaterNetworkTimeoutException,
+                is SocketTimeoutException,
+                is UnknownHostException,
+                is ConnectException -> return transientBackoffMs(retryNumber)
+            }
+            current = cause.cause?.takeIf { it !== cause }
+        }
+        return null
+    }
+
+    private fun transientBackoffMs(retryNumber: Int): Long = when (retryNumber) {
+        1 -> 1_000L
+        else -> 3_000L
+    }
+
+    private const val MIN_RETRY_DELAY_MS = 1_000L
+    private const val RATE_LIMIT_RETRY_DELAY_MS = 5_000L
+    private const val MAX_SERVER_RETRY_DELAY_MS = 30_000L
+    private const val MAX_RETRY_AFTER_SECONDS = 86_400L
+
     fun shouldNotifyUpdate(
         currentVersionCode: Long,
         latestVersionCode: Long,
@@ -99,6 +162,13 @@ internal object AndroidUpdatePolicy {
             val cause = current ?: return "unknown"
             when (cause) {
                 is UpdaterNetworkTimeoutException -> return cause.diagnosticType
+                is UpdaterHttpException -> return when {
+                    cause.rateLimited -> "GitHubRateLimitException"
+                    cause.statusCode in 400..499 -> "Http4xxException"
+                    cause.statusCode in 500..599 -> "Http5xxException"
+                    else -> "IOException"
+                }
+                is InvalidReleaseResponseException -> return "InvalidReleaseResponseException"
                 is SocketTimeoutException -> return "SocketTimeoutException"
                 is InterruptedIOException -> return "InterruptedIOException"
                 is UnknownHostException -> return "UnknownHostException"
