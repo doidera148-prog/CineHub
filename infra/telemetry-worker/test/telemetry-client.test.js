@@ -672,6 +672,24 @@ test("classifies slow search IPC as a performance timeout with native-search con
   assert.equal(payload.duration_ms, 15305);
 });
 
+test("maps torrent IPC failures to fixed internal stages without exporting native error text", () => {
+  const api = client().api;
+  const cases = [
+    ["[torrent_session_init_failed] private path and error", "initialization", "native.torrent.session_init"],
+    ["[torrent_add_timeout] magnet and tracker details", "torrent_open", "native.torrent.add_timeout"],
+    ["[torrent_add_failed] raw librqbit error", "torrent_open", "native.torrent.add"],
+    ["[torrent_metadata_init_failed] raw error", "initialization", "native.torrent.metadata_init"],
+    ["[torrent_metadata_timeout] raw error", "initialization", "native.torrent.metadata_timeout"],
+    ["[torrent_prepare_failed] raw error", "prepare", "native.torrent.prepare"],
+  ];
+  for (const [error, phase, codeRef] of cases) {
+    const result = api.nativeCommandFailureDetails("torrent_open", null, error);
+    assert.equal(result.phase, phase);
+    assert.equal(result.codeRef, codeRef);
+    assert.equal(JSON.stringify(result).includes(error), false);
+  }
+});
+
 test("builds IPC failure metadata without overwriting the updater-specific code reference", () => {
   const api = client().api;
   assert.deepEqual(
