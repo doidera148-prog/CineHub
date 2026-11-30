@@ -597,6 +597,8 @@ await page.locator('#close-player').evaluate((button) => {
   button.addEventListener('click', () => document.querySelector('#player').classList.add('hidden'));
 });
 await page.locator('#player').evaluate((el) => el.classList.remove('hidden'));
+// Simula o estado real do player: o controle de fechar está focado, não a busca.
+await page.locator('#close-player').focus();
 const playerBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (playerBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou o player');
 if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidden')))) {
@@ -626,6 +628,9 @@ await page.evaluate(() => {
   window.addEventListener('popstate', () => window.__backNavigationEvents.push('popstate'));
   window.addEventListener('hashchange', () => window.__backNavigationEvents.push('hashchange'));
 });
+// O teste de campo de texto já terminou; agora o foco deve estar no conteúdo,
+// para que Voltar exercite history.back() em vez de apenas dispensar o IME.
+await page.locator('#action').focus();
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 try {
