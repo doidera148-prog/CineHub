@@ -114,6 +114,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     private var composeSessionId: String? = null
+    internal var sessionSnapshot by mutableStateOf(ComposeSessionSnapshot())
+        private set
+
+    internal fun updateComposeSnapshot(screen: String, payload: String): Boolean {
+        val snapshot = parseComposeSessionSnapshot(screen, payload) ?: return false
+        runOnUiThread { sessionSnapshot = snapshot }
+        return true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -128,6 +136,30 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
+        val initialSessionPayload = intent.getStringExtra(EXTRA_HOME_PAYLOAD)
+        if (composeSessionId != null) {
+            val initial = parseComposeSessionSnapshot("home", initialSessionPayload.orEmpty())
+            if (initial == null) {
+                finish()
+                return
+            }
+            sessionSnapshot = initial
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeSessionScreen(
+                        snapshot = sessionSnapshot,
+                        onNavigate = { route -> composeSessionId?.let { ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route)) } },
+                        onSearch = { query -> composeSessionId?.let { ComposeSessionBridge.emit(it, "search_submit", mapOf("query" to query.take(256))) } },
+                        onSelect = { item ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "detail_open", mapOf("id" to item.id.take(256), "kind" to item.kind, "contentKind" to item.contentKind))
+                            }
+                        },
+                    )
+                }
+            }
+            return
+        }
         val streamsPayload = intent.getStringExtra(EXTRA_STREAMS_PAYLOAD)
         val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
         val addonsPayload = intent.getStringExtra(EXTRA_ADDONS_PAYLOAD)
@@ -1261,6 +1293,68 @@ private fun CineHubComposeDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+internal data class ComposeSessionSnapshot(
+    val screen: String = "home",
+    val title: String = "CineHub",
+    val catalogs: List<PreviewCatalog> = emptyList(),
+    val message: String = "",
+)
+
+private fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
+    if (screen !in setOf("home", "search", "details", "library", "addons", "settings")) return null
+    if (payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) return null
+    return try {
+        val root = org.json.JSONObject(payload.ifBlank { "{}" })
+        val title = root.optString("title", "CineHub").trim().take(120).ifBlank { "CineHub" }
+        ComposeSessionSnapshot(screen, title, parsePreviewCatalogs(payload), root.optString("message", "").trim().take(240))
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun CineHubComposeSessionScreen(
+    snapshot: ComposeSessionSnapshot,
+    onNavigate: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onSelect: (PreviewItem) -> Unit,
+) {
+    var query by remember(snapshot.screen) { mutableStateOf("") }
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(snapshot.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            if (snapshot.screen == "search") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Pesquisar") }, modifier = Modifier.weight(1f))
+                    Button(onClick = { onSearch(query) }) { Text("Buscar") }
+                }
+            }
+            if (snapshot.message.isNotBlank()) Text(snapshot.message, color = Color.LightGray)
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(snapshot.catalogs) { _, catalog ->
+                    Text(catalog.title, color = Color(0xFFB8A6FF), fontWeight = FontWeight.SemiBold)
+                    catalog.items.forEach { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onSelect(item) }.focusable(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151925)),
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(item.title, color = Color.White, fontWeight = FontWeight.Medium)
+                                if (item.subtitle.isNotBlank()) Text(item.subtitle, color = Color.LightGray, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("home", "search", "library", "addons", "settings").forEach { route ->
+                    Button(onClick = { onNavigate(route) }) { Text(route.replaceFirstChar { it.uppercase() }) }
                 }
             }
         }
