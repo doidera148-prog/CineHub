@@ -585,13 +585,6 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
-// Remove a seleção lateral para exercitar especificamente o fallback de rota.
-await page.evaluate(() => {
-  document.querySelectorAll('#nav-main a').forEach((item) => {
-    item.classList.remove('active');
-    item.removeAttribute('aria-current');
-  });
-});
 // Cria entradas explícitas e aguarda cada hashchange antes de empilhar a próxima.
 await page.evaluate(() => new Promise((resolve) => {
   window.addEventListener('hashchange', resolve, { once: true });
@@ -601,6 +594,14 @@ await page.evaluate(() => new Promise((resolve) => {
   window.addEventListener('hashchange', resolve, { once: true });
   location.hash = '#/detail/movie/back-test';
 }));
+// O roteador pode atualizar o item ativo durante hashchange; limpe depois da navegação
+// para exercitar especificamente o caminho de histórico, não o retorno ao menu.
+await page.evaluate(() => {
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
+});
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin');
