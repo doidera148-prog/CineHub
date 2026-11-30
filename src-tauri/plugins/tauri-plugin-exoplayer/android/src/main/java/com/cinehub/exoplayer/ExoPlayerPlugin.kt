@@ -509,17 +509,14 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @ActivityCallback
     fun onComposeSettingsResult(invoke: Invoke, result: ActivityResult) {
         val data = result.data
-        val action = if (result.resultCode == Activity.RESULT_OK) {
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_ACTION)
-                ?.takeIf { it == "save" || it == "advanced" }
-        } else null
-        val payload = if (action == "save") {
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
-                ?.takeIf { it.length <= 2_000 }
-        } else null
+        val settingsResult = ComposeSettingsResultPolicy.normalize(
+            result.resultCode == Activity.RESULT_OK,
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_ACTION),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT),
+        )
         invoke.resolve(JSObject().apply {
-            put("action", action ?: "")
-            put("settings", payload ?: "")
+            put("action", settingsResult?.action ?: "")
+            put("settings", settingsResult?.payload ?: "")
         })
     }
 
