@@ -21,6 +21,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.workDataOf
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -33,6 +35,7 @@ internal object AndroidUpdateNotifications {
     private const val CHANNEL_KEY = "channel"
     private const val LAST_NOTIFIED_PREFIX = "last_notified_version:"
     private const val CHECK_INTERVAL_HOURS = 24L
+    private const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
 
     fun schedule(context: Context, channel: String) {
         val normalized = if (channel == "beta") "beta" else "stable"
@@ -128,8 +131,19 @@ internal class AndroidUpdateNotificationWorker(
             setRequestProperty("User-Agent", "CineHub-Android-Updater")
         }
         try {
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            if (body.length > 2 * 1024 * 1024) return null
+            val body = connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_RELEASE_JSON_BYTES) throw IOException("Release metadata exceeds the size limit.")
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
             if (channel == "stable") {
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name")
@@ -204,6 +218,5 @@ internal class AndroidUpdateNotificationWorker(
             notification
         )
     }
-
-
+\
 }
