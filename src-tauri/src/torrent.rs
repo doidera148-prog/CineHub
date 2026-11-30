@@ -332,7 +332,7 @@ impl TorrentEngine {
                 let opts = torrent_session_options();
                 Session::new_with_opts(self.download_dir.clone(), opts)
                     .await
-                    .map_err(|e| format!("não foi possível iniciar o motor torrent: {e:#}"))
+                    .map_err(|e| format!("[torrent_session_init_failed] não foi possível iniciar o motor torrent: {e:#}"))
             })
             .await
             .cloned()
@@ -383,8 +383,8 @@ impl TorrentEngine {
         let add_options = torrent_add_options(&add)?;
         let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, Some(add_options)))
             .await
-            .map_err(|_| "o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
-            .map_err(|e| format!("não foi possível abrir o torrent: {e:#}"))?;
+            .map_err(|_| "[torrent_add_timeout] o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
+            .map_err(|e| format!("[torrent_add_failed] não foi possível abrir o torrent: {e:#}"))?;
         let handle = added
             .into_handle()
             .ok_or_else(|| "o torrent não produziu um arquivo reproduzível".to_string())?;
@@ -415,7 +415,7 @@ impl TorrentEngine {
             Ok(Err(e)) => {
                 let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
-                    Ok(()) => format!("não foi possível inicializar o torrent: {e:#}"),
+                    Ok(()) => format!("[torrent_metadata_init_failed] não foi possível inicializar o torrent: {e:#}"),
                     Err(cleanup_error) => format!(
                         "não foi possível inicializar o torrent: {e:#}; a limpeza também falhou: {cleanup_error}"
                     ),
@@ -424,7 +424,7 @@ impl TorrentEngine {
             Err(_) => {
                 let cleanup = self.delete_or_track(&session, id).await;
                 return Err(match cleanup {
-                    Ok(()) => "a inicialização do torrent demorou demais".into(),
+                    Ok(()) => "[torrent_metadata_timeout] a inicialização do torrent demorou demais".into(),
                     Err(cleanup_error) => format!(
                         "a inicialização do torrent demorou demais; a limpeza também falhou: {cleanup_error}"
                     ),
@@ -454,7 +454,7 @@ impl TorrentEngine {
                         ));
                     }
                 }
-                return Err(error);
+                return Err(format!("[torrent_prepare_failed] {error}"));
             }
         };
 
