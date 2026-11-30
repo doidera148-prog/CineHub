@@ -585,7 +585,14 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
-// Cria uma entrada explícita para não depender do histórico inicial do setContent().
+// Remove a seleção lateral para exercitar especificamente o fallback de rota.
+await page.evaluate(() => {
+  document.querySelectorAll('#nav-main a').forEach((item) => {
+    item.classList.remove('active');
+    item.removeAttribute('aria-current');
+  });
+});
+// Cria entradas explícitas para não depender do histórico inicial do setContent().
 await page.evaluate(() => { location.hash = '#/detail/movie/back-origin'; });
 await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin');
 await page.evaluate(() => { location.hash = '#/detail/movie/back-test'; });
