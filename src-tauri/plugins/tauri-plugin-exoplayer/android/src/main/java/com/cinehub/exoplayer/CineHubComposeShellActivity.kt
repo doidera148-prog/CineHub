@@ -90,7 +90,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_STREAMS_PAYLOAD = "com.cinehub.exoplayer.STREAMS_PAYLOAD"
         const val EXTRA_STREAM_INDEX = "com.cinehub.exoplayer.STREAM_INDEX"
         const val EXTRA_STREAM_ACTION = "com.cinehub.exoplayer.STREAM_ACTION"
-        const val MAX_STREAMS = 100
+        const val MAX_STREAMS = 200
         const val EXTRA_DETAIL_ID = "com.cinehub.exoplayer.DETAIL_ID"
         const val EXTRA_DETAIL_KIND = "com.cinehub.exoplayer.DETAIL_KIND"
         const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
