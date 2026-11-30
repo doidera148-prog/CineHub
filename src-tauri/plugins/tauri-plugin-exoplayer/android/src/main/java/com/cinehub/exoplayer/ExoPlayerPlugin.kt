@@ -460,10 +460,26 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
     @ActivityCallback
     fun onComposeLibraryResult(invoke: Invoke, result: ActivityResult) {
+        val data = result.data
         val removedId = if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_REMOVE_ID)
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_REMOVE_ID)
         } else null
-        invoke.resolve(JSObject().apply { put("removedId", removedId ?: "") })
+        val selection = if (result.resultCode == Activity.RESULT_OK && removedId.isNullOrBlank()) {
+            ComposeDetailSelectionPolicy.normalize(
+                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
+                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
+                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+            )
+        } else null
+        invoke.resolve(JSObject().apply {
+            put("removedId", removedId ?: "")
+            put("selected", selection != null)
+            if (selection != null) {
+                put("id", selection.id)
+                put("kind", selection.kind)
+                put("contentKind", selection.contentKind)
+            }
+        })
     }
 
     /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
