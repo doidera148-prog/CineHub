@@ -279,6 +279,13 @@ class ComposeHomeArgs {
 }
 
 @InvokeArg
+class ComposeSessionUpdateArgs {
+    lateinit var sessionId: String
+    lateinit var screen: String
+    var payload: String = ""
+}
+
+@InvokeArg
 class ComposeDetailArgs {
     var payload: String = ""
 }
@@ -311,6 +318,29 @@ class ComposeSettingsArgs {
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    /** Atualiza um snapshot sem recriar a Activity nem reiniciar a sessão nativa. */
+    @Command
+    fun updateComposeSession(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeSessionUpdateArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("argumentos inválidos para atualizar a sessão Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
+            args.screen !in setOf("home", "search", "details", "library", "addons", "settings") ||
+            !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
+        ) {
+            invoke.reject("snapshot Compose fora dos limites permitidos")
+            return
+        }
+        if (!ComposeSessionBridge.updateSnapshot(args.sessionId, args.screen, args.payload)) {
+            invoke.reject("sessão Compose inexistente ou encerrada")
+            return
+        }
+        invoke.resolve(JSObject().apply { put("updated", true) })
+    }
+
     /** Abre a Home Compose experimental com snapshot limitado da Home já carregada pelo Rust. */
     @Command
     fun openComposePreview(invoke: Invoke) {
