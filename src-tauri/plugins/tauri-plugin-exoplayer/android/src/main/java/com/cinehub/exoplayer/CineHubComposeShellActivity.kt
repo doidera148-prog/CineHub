@@ -154,8 +154,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     private fun submitSearch(rawQuery: String) {
-        val query = rawQuery.trim().take(200)
-        if (query.isBlank()) return
+        val query = ComposeSearchPolicy.normalizeQuery(rawQuery) ?: return
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SEARCH_QUERY, query))
         finish()
     }
@@ -732,7 +731,7 @@ private fun CineHubComposeSearchResults(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
 ) {
-    val results = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    val results = remember(catalogs) { catalogs.flatMap { it.items }.take(ComposeSearchPolicy.MAX_RESULTS) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
