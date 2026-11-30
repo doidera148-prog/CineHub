@@ -472,6 +472,29 @@ try {
 await catalogSearchFocusPage.close();
 
 
+// Ao fechar um diálogo, o foco retorna ao controle que o abriu.
+await page.locator('#card-2').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  await page.waitForFunction(() => document.activeElement?.id === 'card-2', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] fechar diálogo não restaurou o foco ao controle de origem');
+}
+
+// Se o controle de origem desaparecer enquanto o diálogo está aberto,
+// restaure um destino visível da rota em vez de deixar o foco perdido no BODY.
+await page.locator('#card-2').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#card-2').evaluate((el) => { el.style.display = 'none'; });
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  await page.waitForFunction(() => document.activeElement?.id === 'card-1', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] controle de origem ocultado não usou fallback visível da rota');
+}
+await page.locator('#card-2').evaluate((el) => { el.style.display = ''; });
+
 // Diálogos isolam o D-pad e não deixam o foco escapar para a tela de fundo.
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
 await page.locator('#dialog-last').focus();
