@@ -196,6 +196,7 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
                     "addonId": addon.manifest.id.clone(),
                     "transportUrl": addon.transport_url.clone(),
                     "type": catalog.kind.clone(),
+                    "contentKind": catalog_content_kind(addon, catalog),
                     "catalogId": catalog.id.clone(),
                     "pageable": catalog.supports_skip(),
                 }));
@@ -226,6 +227,15 @@ fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str
     }
 
     catalog.kind == requested && !is_anime
+}
+
+/// Preserva a classificação semântica do catálogo ao serializar resultados.
+fn catalog_content_kind<'a>(addon: &Installed, catalog: &'a CatalogDef) -> &'a str {
+    if catalog_matches_kind(addon, catalog, "anime") {
+        "anime"
+    } else {
+        catalog.kind.as_str()
+    }
 }
 
 /// Tamanho máximo do texto de busca, em caracteres.
@@ -296,6 +306,7 @@ async fn run_catalogs(
                 "addonId": a.manifest.id,
                 "transportUrl": a.transport_url,
                 "type": c.kind,
+                "contentKind": catalog_content_kind(&a, &c),
                 "catalogId": c.id,
                 "pageable": c.supports_skip(),
                 "metas": metas,
@@ -1026,6 +1037,8 @@ mod tests {
 
         assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
         assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
+        assert_eq!(catalog_content_kind(&addon, &seasons_series), "anime");
+        assert_eq!(catalog_content_kind(&addon, &seasons_movie), "anime");
         assert!(
             !catalog_matches_kind(&addon, &seasons_movie, "movie"),
             "catálogo identificado como anime não deve aparecer em Filmes"
