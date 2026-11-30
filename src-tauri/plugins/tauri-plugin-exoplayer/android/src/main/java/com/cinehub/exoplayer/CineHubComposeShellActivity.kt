@@ -815,18 +815,16 @@ private fun CineHubComposeSearchResults(
 
 
 
-private data class ComposeSettingsState(val theme: String, val subtitleLanguage: String, val skipSegments: Boolean, val telemetryEnabled: Boolean)
-
 private fun parseComposeSettings(payload: String): ComposeSettingsState = try {
     val json = org.json.JSONObject(payload)
-    ComposeSettingsState(
-        json.optString("theme").takeIf { it in setOf("system", "dark", "light") } ?: "system",
-        json.optString("subtitleLanguage").takeIf { it in setOf("pt", "en", "off") } ?: "pt",
-        json.optBoolean("skipSegments", true),
-        json.optBoolean("telemetryEnabled", false),
+    ComposeSettingsPolicy.normalize(
+        theme = json.optString("theme").takeIf { it.isNotBlank() },
+        subtitleLanguage = json.optString("subtitleLanguage").takeIf { it.isNotBlank() },
+        skipSegments = json.optBoolean("skipSegments", true),
+        telemetryEnabled = json.optBoolean("telemetryEnabled", false),
     )
 } catch (_: Exception) {
-    ComposeSettingsState("system", "pt", true, false)
+    ComposeSettingsPolicy.normalize(null, null, null, null)
 }
 
 @Composable
