@@ -49,6 +49,44 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private val updaterOperationInProgress = AtomicBoolean(false)
 
     @Command
+    fun configureNotifications(invoke: Invoke) {
+        val channel = try {
+            normalizeChannel(invoke.parseArgs(UpdateChannelArgs::class.java).channel)
+        } catch (_: Exception) {
+            invoke.reject("Canal de notificação inválido.")
+            return
+        }
+        AndroidUpdateNotifications.schedule(activity.applicationContext, channel)
+        invoke.resolve(JSObject().apply {
+            put("scheduled", true)
+            put("channel", channel)
+            put("permissionGranted", AndroidUpdateNotifications.hasPermission(activity))
+        })
+    }
+
+    @Command
+    fun requestNotificationPermission(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT < 33 || AndroidUpdateNotifications.hasPermission(activity)) {
+            invoke.resolve(JSObject().apply {
+                put("granted", true)
+                put("requested", false)
+            })
+            return
+        }
+        activity.runOnUiThread {
+            try {
+                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+                invoke.resolve(JSObject().apply {
+                    put("granted", false)
+                    put("requested", true)
+                })
+            } catch (_: Exception) {
+                invoke.reject("Não foi possível solicitar a permissão de notificações do Android.")
+            }
+        }
+    }
+
+    @Command
     fun getLastFailureDiagnostics(invoke: Invoke) {
         val prefs = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
         val phase = prefs.getString(FAILURE_PHASE_KEY, "") .orEmpty()
@@ -644,6 +682,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private companion object {
+        const val NOTIFICATION_PERMISSION_REQUEST = 4103
         const val TAG = "CineHubUpdater"
         const val UPDATER_BUSY_MESSAGE = "O atualizador já está em execução."
         const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"

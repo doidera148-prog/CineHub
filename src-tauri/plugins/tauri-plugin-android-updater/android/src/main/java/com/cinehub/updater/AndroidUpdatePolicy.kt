@@ -63,6 +63,14 @@ internal object AndroidUpdatePolicy {
     fun isUpdateAvailable(currentVersionCode: Long, latestVersionCode: Long): Boolean =
         latestVersionCode > currentVersionCode
 
+    fun shouldNotifyUpdate(
+        currentVersionCode: Long,
+        latestVersionCode: Long,
+        lastNotifiedVersionCode: Long,
+    ): Boolean =
+        isUpdateAvailable(currentVersionCode, latestVersionCode) &&
+            latestVersionCode > lastNotifiedVersionCode
+
     /**
      * Compares the exact set of APK signer certificates by their SHA-256 fingerprints.
      * An empty or unavailable signer set is never trusted.

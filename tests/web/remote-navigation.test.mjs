@@ -8,6 +8,11 @@ import { chromium } from 'playwright';
 const WEB = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  // Preserve a real HTTP origin without loading the app bundle before controlled injection.
+  if (path === '/__remote-navigation-test-fixture') {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    return res.end('<!doctype html><html><head><title>D-pad test fixture</title></head><body></body></html>');
+  }
   const file = join(WEB, path === '/' ? 'index.html' : path);
   if (!file.startsWith(WEB)) return res.writeHead(403).end();
   try {
@@ -64,6 +69,9 @@ if (skipLinkState.visible) failures.push('[initial focus] o atalho Pular para o 
 await initialFocusPage.close();
 
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+// Use an HTTP fixture without loading index.html: it would register a second
+// remote-navigation.js instance before the controlled injection below.
+await page.goto(`${base}/__remote-navigation-test-fixture`);
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 
