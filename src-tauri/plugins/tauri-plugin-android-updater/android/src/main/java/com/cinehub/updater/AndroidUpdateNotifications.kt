@@ -218,5 +218,4 @@ internal class AndroidUpdateNotificationWorker(
             notification
         )
     }
-\
 }
