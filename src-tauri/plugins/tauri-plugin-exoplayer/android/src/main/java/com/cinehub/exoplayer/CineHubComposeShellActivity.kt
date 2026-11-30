@@ -100,6 +100,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_LIBRARY_REMOVE_ID = "com.cinehub.exoplayer.LIBRARY_REMOVE_ID"
         const val EXTRA_SETTINGS_PAYLOAD = "com.cinehub.exoplayer.SETTINGS_PAYLOAD"
         const val EXTRA_SETTINGS_RESULT = "com.cinehub.exoplayer.SETTINGS_RESULT"
+        const val EXTRA_ADDONS_PAYLOAD = "com.cinehub.exoplayer.ADDONS_PAYLOAD"
+        const val EXTRA_ADDONS_ACTION = "com.cinehub.exoplayer.ADDONS_ACTION"
+        const val EXTRA_ADDONS_URL = "com.cinehub.exoplayer.ADDONS_URL"
         const val MAX_DETAIL_EPISODES = 120
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
@@ -116,11 +119,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
             }
         })
         val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
+        val addonsPayload = intent.getStringExtra(EXTRA_ADDONS_PAYLOAD)
         val libraryPayload = intent.getStringExtra(EXTRA_LIBRARY_PAYLOAD)
         val searchResultsPayload = intent.getStringExtra(EXTRA_SEARCH_RESULTS_PAYLOAD)
         val searchMode = intent.getBooleanExtra(EXTRA_SEARCH_MODE, false)
         val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
-        if (settingsPayload != null) {
+        if (addonsPayload != null) {
+            setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
+        } else if (settingsPayload != null) {
             setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings) } }
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
@@ -163,6 +169,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun submitAddonAction(action: String, url: String) {
+        if (action !in setOf("install", "remove") || url.isBlank() || url.length > 2_048) return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_ADDONS_ACTION, action).putExtra(EXTRA_ADDONS_URL, url))
+        finish()
     }
 
     private fun saveSettings(payload: String) {
@@ -807,6 +819,63 @@ private fun parseComposeSettings(payload: String): ComposeSettingsState = try {
     )
 } catch (_: Exception) {
     ComposeSettingsState("system", "pt", true, false)
+}
+
+@Composable
+private fun CineHubComposeAddons(payload: String, onClose: () -> Unit, onAction: (String, String) -> Unit) {
+    val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
+    val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
+    val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
+    var manualUrl by remember { mutableStateOf("") }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Addons", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onClose, modifier = Modifier.testTag("compose-addons-back")) { Text("Voltar") }
+                }
+                Text("A instalação e a validação são executadas pelo backend Rust.", color = Color(0xFFCBD5E1))
+            }
+            item { Text("Instalados (${installed.length()})", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
+            if (installed.length() == 0) item { Text("Nenhum addon instalado.", color = Color.LightGray) }
+            itemsIndexed((0 until installed.length()).toList()) { _, index ->
+                val entry = installed.optJSONObject(index)
+                val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
+                val url = entry?.optString("url").orEmpty()
+                val description = entry?.optString("description").orEmpty()
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(name, color = Color.White, fontWeight = FontWeight.Bold)
+                            if (description.isNotBlank()) Text(description, color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 2)
+                            Text(url, color = Color(0xFF9CA3AF), fontSize = 10.sp, maxLines = 2)
+                        }
+                        Button(onClick = { onAction("remove", url) }, enabled = url.isNotBlank(), modifier = Modifier.testTag("compose-addon-remove-" + index), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633344))) { Text("Remover") }
+                    }
+                }
+            }
+            item { Text("Catálogo da comunidade", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
+            itemsIndexed((0 until community.length()).toList()) { _, index ->
+                val entry = community.optJSONObject(index)
+                val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
+                val description = entry?.optString("description").orEmpty()
+                val url = entry?.optString("url").orEmpty()
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(name, color = Color.White, fontWeight = FontWeight.Bold)
+                        if (description.isNotBlank()) Text(description, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                        Button(onClick = { onAction("install", url) }, enabled = url.startsWith("https://") || url.startsWith("http://"), modifier = Modifier.testTag("compose-addon-community-install-" + index)) { Text("Instalar") }
+                    }
+                }
+            }
+            item {
+                Text("Instalação manual", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = manualUrl, onValueChange = { manualUrl = it.take(2_048) }, modifier = Modifier.fillMaxWidth().testTag("compose-addon-url"), label = { Text("URL do manifest.json ou stremio://") }, singleLine = true)
+                Button(onClick = { onAction("install", manualUrl.trim()) }, enabled = manualUrl.trim().startsWith("https://") || manualUrl.trim().startsWith("http://") || manualUrl.trim().startsWith("stremio://"), modifier = Modifier.testTag("compose-addon-install")) { Text("Instalar addon") }
+            }
+        }
+    }
 }
 
 @Composable
