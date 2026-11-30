@@ -383,7 +383,10 @@ impl TorrentEngine {
         let add_options = torrent_add_options(&add)?;
         let added = wait_with_timeout(OPEN_TIMEOUT, session.add_torrent(add, Some(add_options)))
             .await
-            .map_err(|_| "[torrent_add_timeout] o torrent não respondeu a tempo (sem fontes ou sem conexão)".to_string())?
+            .map_err(|_| {
+                "[torrent_add_timeout] o torrent não respondeu a tempo (sem fontes ou sem conexão)"
+                    .to_string()
+            })?
             .map_err(|e| format!("[torrent_add_failed] não foi possível abrir o torrent: {e:#}"))?;
         let handle = added
             .into_handle()
