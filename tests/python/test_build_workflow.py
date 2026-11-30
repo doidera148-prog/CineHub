@@ -340,6 +340,24 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, updater)
 
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", manifest)
+        self.assertIn("android.permission.POST_NOTIFICATIONS", manifest)
+        self.assertIn("androidx.work:work-runtime-ktx:2.10.1", (
+            ROOT / "src-tauri/plugins/tauri-plugin-android-updater/android/build.gradle.kts"
+        ).read_text(encoding="utf-8"))
+        notification_worker = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdateNotifications.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("PeriodicWorkRequestBuilder<AndroidUpdateNotificationWorker>", notification_worker)
+        self.assertIn("CHECK_INTERVAL_HOURS = 24L", notification_worker)
+        self.assertIn("NetworkType.CONNECTED", notification_worker)
+        self.assertIn("notificationKey(channel)", notification_worker)
+        self.assertIn("fun configureNotifications(invoke: Invoke)", updater)
+        self.assertIn("fun requestNotificationPermission(invoke: Invoke)", updater)
+        self.assertIn("Build.VERSION.SDK_INT < 33", updater)
+        self.assertIn('id="android-update-notifications"', app_js)
+        self.assertIn("plugin:android-updater|configureNotifications", app_js)
+        self.assertIn("plugin:android-updater|requestNotificationPermission", app_js)
         self.assertNotIn("Intent.ACTION_INSTALL_PACKAGE", updater)
         self.assertIn("A instalação sempre exige sua confirmação no Android", app_js)
         self.assertIn("Beta recebe versões antecipadas", app_js)

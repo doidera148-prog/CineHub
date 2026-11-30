@@ -140,6 +140,15 @@ class AndroidUpdatePolicyTest {
     }
 
     @Test
+    fun updateNotificationsAreDeduplicatedByChannelVersion() {
+        assertTrue(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_779L, 2_000_780L, 0L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_779L, 2_000_780L, 2_000_780L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_780L, 2_000_780L, 0L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_781L, 2_000_780L, 0L))
+        assertTrue(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_780L, 2_000_781L, 2_000_780L))
+    }
+
+    @Test
     fun deletesStagedApkAfterInstallerSessionIsCommitted() {
         val apk = File.createTempFile("cinehub-staged-", ".apk")
         var cleanupWarningCalled = false

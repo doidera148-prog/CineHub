@@ -4056,6 +4056,12 @@ logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
 route();
 if (IS_ANDROID) {
+  void call('plugin:android-updater|configureNotifications', { channel: selectedAndroidUpdateChannel }).catch((error) => {
+    logEvent('WARN', 'não foi possível agendar notificações de atualização', {
+      source: 'application_log', operation: 'updater', component: 'android_updater',
+      phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
+    });
+  });
   void checkAndroidUpdate().catch((error) => {
     if (error?.telemetryReported) return;
     logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`, {
