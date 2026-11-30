@@ -472,6 +472,20 @@ try {
 await catalogSearchFocusPage.close();
 
 
+// O diálogo aberto pelo menu deve retornar ao menu, não ao último cartão focado.
+await page.locator('#card-1').focus();
+await page.locator('#nav-home').focus();
+await page.locator('#test-dialog').evaluate((el) => el.showModal());
+await page.locator('#test-dialog').evaluate((el) => el.close());
+try {
+  await page.waitForFunction(() => document.activeElement?.id === 'nav-home', null, { timeout: 1000 });
+} catch {
+  failures.push('[modal focus] diálogo aberto pelo menu restaurou o foco ao último cartão em vez do menu');
+}
+await page.evaluate(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
+
 // Ao fechar um diálogo, o foco retorna ao controle que o abriu.
 await page.locator('#card-2').focus();
 await page.locator('#test-dialog').evaluate((el) => el.showModal());
