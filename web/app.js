@@ -725,8 +725,39 @@ async function homePage(alive) {
           return;
         }
         location.hash = '#/home';
-      } else if (selection?.navigation && ['addons', 'settings'].includes(selection.navigation)) {
-        location.hash = '#/' + selection.navigation;
+      } else if (selection?.navigation === 'settings') {
+        const settingsPayload = JSON.stringify({
+          theme: themePref(),
+          subtitleLanguage: subPref(),
+          skipSegments: skipPref(),
+          telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
+        });
+        try {
+          const result = await call('plugin:exoplayer|open_compose_settings', { payload: settingsPayload });
+          if (result?.settings) {
+            const saved = JSON.parse(result.settings);
+            if (['system', 'dark', 'light'].includes(saved.theme)) {
+              store.set('theme', saved.theme);
+              applyTheme(saved.theme);
+            }
+            if (['pt', 'en', 'off'].includes(saved.subtitleLanguage)) store.set('subLang', saved.subtitleLanguage);
+            if (typeof saved.skipSegments === 'boolean') store.set('skipSegments', saved.skipSegments ? 'on' : 'off');
+            if (typeof saved.telemetryEnabled === 'boolean') {
+              const enabled = window.CineHubTelemetry?.setEnabled(saved.telemetryEnabled) === true;
+              if (saved.telemetryEnabled && !enabled) toast('Não foi possível ativar o envio de diagnósticos.');
+            }
+          }
+        } catch {
+          logEvent('WARN', 'Configurações Compose indisponíveis; interface Web mantida', {
+            source: 'native_ui', component: 'compose_settings', phase: 'native_bridge_call',
+            codeRef: 'web.app.compose_settings.open',
+          });
+          location.hash = '#/settings';
+          return;
+        }
+        location.hash = '#/home';
+      } else if (selection?.navigation === 'addons') {
+        location.hash = '#/addons';
       } else if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
         const animeContext = selection.kind === 'anime' || selection.contentKind === 'anime' ? '/anime' : '';
         location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
