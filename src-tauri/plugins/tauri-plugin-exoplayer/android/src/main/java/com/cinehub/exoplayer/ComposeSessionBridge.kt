@@ -90,7 +90,11 @@ internal object ComposeSessionBridge {
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
         if (current.id != sessionId || current.activity?.get() !== activity) return
-        active = null
+        if (activity.isChangingConfigurations) {
+            current.activity = null
+        } else {
+            active = null
+        }
     }
 
     @Synchronized
