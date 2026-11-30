@@ -45,7 +45,15 @@ class CineHubComposeSettingsFlowTest {
                 "A alternância deve refletir o consentimento ligado",
                 device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")), 5_000),
             )
-            device.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")).click()
+            // Reutiliza o centro do mesmo controle. O nó de texto do Compose é
+            // recriado quando o rótulo muda; buscar o nó antigo pelo texto pode
+            // devolver uma referência de acessibilidade obsoleta no UiAutomator.
+            val consentBounds = consent.bounds
+            device.click(consentBounds.centerX(), consentBounds.centerY())
+            assertTrue(
+                "O estado Ligado deve desaparecer após revogar o consentimento",
+                device.wait(Until.gone(By.textContains("Compartilhar diagnósticos técnicos: Ligado")), 5_000),
+            )
             assertNotNull(
                 "O consentimento deve poder ser revogado antes de salvar",
                 device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 5_000),
