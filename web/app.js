@@ -2082,6 +2082,58 @@ async function loadStreams(kind, id, label, meta) {
     }
   };
 
+  // Android usa a seleção nativa. URLs, magnet links, tokens e cabeçalhos
+  // nunca são enviados à Activity: ela devolve apenas o índice da fonte.
+  if (/Android/i.test(navigator.userAgent)) {
+    const payload = JSON.stringify({
+      title: String(label || 'Título').slice(0, 160),
+      errorCount: Math.min(errors.length, 100),
+      options: streams.slice(0, 100).map((stream) => ({
+        name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
+        title: String(stream.title || '').slice(0, 180),
+        addon: String(stream.addonName || '').slice(0, 80),
+        note: String(stream.note || '').slice(0, 180),
+        playable: Boolean(stream.url || stream.infoHash || stream.hash || String(stream.url || '').startsWith('magnet:?')),
+        external: isWebUrl(stream.externalUrl),
+      })),
+    });
+    try {
+      const selection = await call('plugin:exoplayer|open_compose_streams', { payload });
+      if (seq !== streamsSeq) return;
+      if (selection?.action === 'retry') {
+        await loadStreams(kind, id, label, meta);
+        return;
+      }
+      if (!selection?.selected) return;
+      const index = Number(selection.index);
+      if (!Number.isInteger(index) || index < 0 || index >= Math.min(streams.length, 100)) {
+        logEvent('WARN', 'índice de fonte Compose inválido', {
+          source: 'native_ui', component: 'compose_streams', phase: 'selection_validation',
+          codeRef: 'web.app.compose_streams.invalid_index',
+        });
+        return;
+      }
+      const selectedStream = streams[index];
+      if (selection.action === 'external' && isWebUrl(selectedStream.externalUrl)) {
+        await openExternal(selectedStream.externalUrl);
+      } else if (selection.action === 'play' && (selectedStream.url || selectedStream.infoHash || selectedStream.hash)) {
+        if (isTorrentStream(selectedStream)) {
+          await openTorrentSource(selectedStream, label, id, meta, subtitles || []);
+        } else {
+          await play(selectedStream, label, id, meta, subtitles || []);
+        }
+      }
+    } catch (error) {
+      logEvent('ERROR', 'seletor nativo de fontes falhou', {
+        source: 'native_ui', component: 'compose_streams', phase: 'native_bridge_call',
+        codeRef: 'web.app.compose_streams.open',
+        telemetryReported: error?.telemetryReported === true,
+      });
+      toast('Não foi possível abrir as fontes nativas. Tente novamente.');
+    }
+    return;
+  }
+
   if (!streams.length) {
     const message = document.createElement('p');
     message.className = 'muted';
