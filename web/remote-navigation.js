@@ -451,6 +451,30 @@
 
   // Modais prendem o foco e devolvem-no ao elemento que os abriu.
   let observedModal = null;
+  function restoreFocusAfterModalClose() {
+    observedModal = null;
+    const previous = focusBeforeModal;
+    focusBeforeModal = null;
+    requestAnimationFrame(() => {
+      if (previous && focusElement(previous)) return;
+      // The opener may have been removed, hidden or disabled while the modal was open.
+      const view = document.querySelector('#view');
+      const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
+      // Do not steal focus to navigation chrome while the destination is loading.
+      const fallback = remembered || preferredViewTarget(view);
+      if (fallback) focusElement(fallback);
+      else focusInitialTvControl();
+    });
+  }
+
+  // O evento close cobre diálogos cujo ciclo open/close ocorreu no mesmo task,
+  // antes de o MutationObserver conseguir observar o estado intermediário.
+  document.addEventListener('close', (event) => {
+    if (event.target?.matches?.('dialog') && observedModal === event.target) {
+      restoreFocusAfterModalClose();
+    }
+  }, true);
+
   const observer = new MutationObserver(() => {
     const modal = activeModal();
     if (modal) {
@@ -474,26 +498,8 @@
         });
       }
     } else if (observedModal) {
-      // A restauração nativa do navegador pode falhar se o controle de origem
-      // tiver sido ocultado/removido. Detectar a transição modal->fechado também
-      // permite executar o fallback quando a origem não pôde ser capturada.
-      observedModal = null;
-      const previous = focusBeforeModal;
-      focusBeforeModal = null;
-      requestAnimationFrame(() => {
-        if (previous && focusElement(previous)) return;
-        // The opener may have been removed, hidden or disabled while the modal was open.
-        // Restore the last useful destination in the current route instead of leaving
-        // remote navigation with focus on BODY.
-        const view = document.querySelector('#view');
-        const remembered = findFocusByIdentity(view, routeFocusMemory.get(activeRouteKey));
-        // During asynchronous route transitions the view can be temporarily empty.
-        // Do not steal focus back to the navigation chrome (for example #nav-home):
-        // leave focus on BODY until the destination exposes a usable control.
-        const fallback = remembered || preferredViewTarget(view);
-        if (fallback) focusElement(fallback);
-        else focusInitialTvControl();
-      });
+      // A restauração nativa pode falhar quando o controle de origem desaparece.
+      restoreFocusAfterModalClose();
     } else {
       focusInitialTvControl();
       restorePendingRouteFocus();
