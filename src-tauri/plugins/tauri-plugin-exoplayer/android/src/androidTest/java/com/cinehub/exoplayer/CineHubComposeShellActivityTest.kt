@@ -4,8 +4,10 @@ import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ActivityScenario
@@ -38,6 +40,25 @@ class CineHubComposeShellActivityTest {
         }
         composeRule.waitForIdle()
         assertEventuallyFocused("compose-featured")
+    }
+
+
+    @Test
+    fun sidebarNavigationIsReachableWithDpadAndChangesPreviewSection() {
+        composeRule.waitForIdle()
+        awaitRealWindowFocus()
+        assertEventuallyFocused("compose-featured")
+
+        composeRule.onNodeWithTag("compose-featured").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionLeft)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-section-home")
+
+        composeRule.onNodeWithTag("compose-section-movies").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-active-section").assertTextEquals("Filmes")
+        composeRule.onNodeWithText("Nenhum título nesta seção").assertExists()
     }
 
     @Test
