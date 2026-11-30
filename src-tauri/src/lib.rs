@@ -43,14 +43,34 @@ pub struct AppState {
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
-const DEFAULT_ANIME_ADDON: &str =
-    "https://victorgveloso.github.io/animes-season-addon/manifest.json";
+const DEFAULT_ANIME_ADDON: &str = "https://animestream-addon.keypop3750.workers.dev/manifest.json";
 const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
+    "https://victorgveloso.github.io/animes-season-addon/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%2C%22notifymoe_airing-now%22%3A%22on%22%7D/manifest.json",
 ];
 const DEFAULT_TORRENTIO_ADDON: &str = "https://torrentio.strem.fun/manifest.json";
+
+/// Confere o contrato mínimo do AnimeStream antes de remover o addon anterior.
+fn valid_default_anime_manifest(manifest: &addon::Manifest) -> bool {
+    let has_resource = |name: &str| {
+        manifest.resources.iter().any(|resource| match resource {
+            addon::Resource::Name(resource_name) => resource_name == name,
+            addon::Resource::Detailed(detail) => detail.name == name,
+        })
+    };
+
+    manifest.id == "community.animestream"
+        && !manifest.version.trim().is_empty()
+        && manifest.types.iter().any(|kind| kind == "anime")
+        && has_resource("catalog")
+        && has_resource("meta")
+        && manifest
+            .catalogs
+            .iter()
+            .any(|catalog| catalog.kind == "anime")
+}
 
 /// Atualiza a instalação padrão e remove somente URLs legadas explicitamente conhecidas.
 /// A função só é chamada depois que o novo manifesto foi baixado e validado.
@@ -67,10 +87,17 @@ fn upsert_default_addon(
         changed |= list.len() != previous_len;
     }
 
-    if !list
-        .iter()
-        .any(|installed| installed.transport_url == addon_url)
+    if let Some(installed) = list
+        .iter_mut()
+        .find(|installed| installed.transport_url == addon_url)
     {
+        // Atualiza o manifesto padrão quando o provedor publica uma nova versão,
+        // sem reinstalar nem alterar addons personalizados.
+        if installed.manifest.id != manifest.id || installed.manifest.version != manifest.version {
+            installed.manifest = manifest;
+            changed = true;
+        }
+    } else {
         list.push(Installed {
             transport_url: addon_url.into(),
             manifest,
@@ -94,6 +121,12 @@ async fn install_default_addon(
     for attempt in 1..=5 {
         match addon::fetch_manifest(&state.http, addon_url).await {
             Ok(manifest) => {
+                if addon_url == DEFAULT_ANIME_ADDON && !valid_default_anime_manifest(&manifest) {
+                    eprintln!("{addon_name}: manifesto não corresponde ao contrato esperado; migração preservada.");
+                    tokio::time::sleep(delay).await;
+                    delay *= 2;
+                    continue;
+                }
                 let _save = state.save_lock.lock().await;
                 let mut snapshot = state.addons.read().await.clone();
                 let changed = upsert_default_addon(&mut snapshot, addon_url, manifest, legacy_urls);
@@ -348,20 +381,55 @@ mod anime_default_tests {
 
     fn fixture_manifest() -> addon::Manifest {
         addon::Manifest {
-            id: "animes-season-addon".into(),
-            version: "1.20.1".into(),
-            name: "Animes' season".into(),
+            id: "community.animestream".into(),
+            version: "1.6.0".into(),
+            name: "AnimeStream".into(),
             description: None,
             logo: None,
-            types: vec!["movie".into(), "series".into()],
-            id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
-            resources: vec![addon::Resource::Name("catalog".into())],
-            catalogs: Vec::new(),
+            types: vec!["anime".into(), "series".into(), "movie".into()],
+            id_prefixes: Some(vec!["tt".into(), "kitsu".into(), "mal".into()]),
+            resources: vec![
+                addon::Resource::Name("catalog".into()),
+                addon::Resource::Detailed(addon::ResourceDetail {
+                    name: "meta".into(),
+                    types: Some(vec!["series".into(), "movie".into(), "anime".into()]),
+                    id_prefixes: Some(vec!["tt".into(), "kitsu".into(), "mal".into()]),
+                }),
+            ],
+            catalogs: vec![addon::CatalogDef {
+                kind: "anime".into(),
+                id: "anime-top-rated".into(),
+                name: Some("Top Rated".into()),
+                extra: Vec::new(),
+            }],
         }
     }
 
     #[test]
-    fn anime_season_migration_replaces_all_legacy_urls_and_preserves_custom_addons() {
+    fn animestream_manifest_must_match_contract_before_migration() {
+        let manifest = fixture_manifest();
+        assert!(valid_default_anime_manifest(&manifest));
+
+        let mut wrong_id = manifest.clone();
+        wrong_id.id = "unexpected.addon".into();
+        assert!(!valid_default_anime_manifest(&wrong_id));
+
+        let mut without_meta = manifest.clone();
+        without_meta.resources.retain(|resource| {
+            !matches!(
+                resource,
+                addon::Resource::Detailed(detail) if detail.name == "meta"
+            )
+        });
+        assert!(!valid_default_anime_manifest(&without_meta));
+
+        let mut without_anime_catalog = manifest;
+        without_anime_catalog.catalogs.clear();
+        assert!(!valid_default_anime_manifest(&without_anime_catalog));
+    }
+
+    #[test]
+    fn animestream_migration_replaces_legacy_urls_and_preserves_custom_addons() {
         assert!(
             !DEFAULT_ANIME_ADDON.contains("notifymoe_airing-now"),
             "o manifesto padrão Rust não deve reativar o catálogo Notify.Moe desatualizado"
@@ -394,8 +462,11 @@ mod anime_default_tests {
     }
 
     #[test]
-    fn anime_season_default_migration_is_idempotent() {
-        let mut installed = vec![fixture_addon(DEFAULT_ANIME_ADDON)];
+    fn animestream_default_migration_is_idempotent() {
+        let mut installed = vec![Installed {
+            transport_url: DEFAULT_ANIME_ADDON.into(),
+            manifest: fixture_manifest(),
+        }];
         assert!(!upsert_default_addon(
             &mut installed,
             DEFAULT_ANIME_ADDON,
@@ -403,5 +474,35 @@ mod anime_default_tests {
             LEGACY_DEFAULT_ANIME_ADDONS,
         ));
         assert_eq!(installed.len(), 1);
+    }
+
+    #[test]
+    fn animestream_manifest_supports_all_declared_metadata_id_prefixes() {
+        let installed = Installed {
+            transport_url: DEFAULT_ANIME_ADDON.into(),
+            manifest: fixture_manifest(),
+        };
+        for (kind, id) in [
+            ("anime", "tt123"),
+            ("series", "kitsu-456"),
+            ("movie", "mal-789"),
+        ] {
+            assert!(installed.supports("meta", kind, id));
+        }
+        assert!(!installed.supports("stream", "series", "tt123"));
+    }
+
+    #[test]
+    fn animestream_migration_updates_an_existing_default_manifest_version() {
+        let mut installed = vec![fixture_addon(DEFAULT_ANIME_ADDON)];
+        assert!(upsert_default_addon(
+            &mut installed,
+            DEFAULT_ANIME_ADDON,
+            fixture_manifest(),
+            LEGACY_DEFAULT_ANIME_ADDONS,
+        ));
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].manifest.id, "community.animestream");
+        assert_eq!(installed[0].manifest.version, "1.6.0");
     }
 }

@@ -1122,6 +1122,51 @@ mod tests {
     }
 
     #[test]
+    fn animestream_manifest_shape_deserializes_with_catalog_extras() {
+        let manifest: Manifest = serde_json::from_str(
+            r#"{
+                "id":"community.animestream",
+                "version":"1.6.0",
+                "name":"AnimeStream",
+                "types":["anime","series","movie"],
+                "idPrefixes":["tt","kitsu","mal"],
+                "resources":["catalog",{
+                    "name":"meta",
+                    "types":["series","movie","anime"],
+                    "idPrefixes":["tt","kitsu","mal"]
+                }],
+                "catalogs":[{
+                    "type":"anime",
+                    "id":"anime-season-releases",
+                    "name":"Season Releases",
+                    "extra":[
+                        {"name":"genre","options":["2026 - Fall"],"isRequired":false},
+                        {"name":"skip","isRequired":false}
+                    ]
+                },{
+                    "type":"series",
+                    "id":"anime-series-search",
+                    "name":"Anime Series",
+                    "extra":[{"name":"search","isRequired":true},{"name":"skip"}]
+                }]
+            }"#,
+        )
+        .expect("manifesto oficial do AnimeStream deve ser desserializável");
+
+        assert_eq!(manifest.id, "community.animestream");
+        assert!(manifest.resources.iter().any(|resource| matches!(
+            resource,
+            Resource::Detailed(detail) if detail.name == "meta"
+                && detail.types.as_ref().is_some_and(|types| types.iter().any(|kind| kind == "anime"))
+        )));
+        assert_eq!(manifest.catalogs.len(), 2);
+        assert!(!manifest.catalogs[0].requires_extra());
+        assert!(manifest.catalogs[0].supports_skip());
+        assert!(manifest.catalogs[1].requires_extra());
+        assert!(manifest.catalogs[1].supports_search());
+    }
+
+    #[test]
     fn catalog_flags() {
         let c: CatalogDef = serde_json::from_str(
             r#"{"type":"movie","id":"s","extra":[{"name":"search","isRequired":true}]}"#,
