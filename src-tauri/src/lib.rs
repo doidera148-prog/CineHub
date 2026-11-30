@@ -43,8 +43,7 @@ pub struct AppState {
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
-const DEFAULT_ANIME_ADDON: &str =
-    "https://animestream-addon.keypop3750.workers.dev/manifest.json";
+const DEFAULT_ANIME_ADDON: &str = "https://animestream-addon.keypop3750.workers.dev/manifest.json";
 const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
     "https://victorgveloso.github.io/animes-season-addon/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json",
@@ -67,7 +66,10 @@ fn valid_default_anime_manifest(manifest: &addon::Manifest) -> bool {
         && manifest.types.iter().any(|kind| kind == "anime")
         && has_resource("catalog")
         && has_resource("meta")
-        && manifest.catalogs.iter().any(|catalog| catalog.kind == "anime")
+        && manifest
+            .catalogs
+            .iter()
+            .any(|catalog| catalog.kind == "anime")
 }
 
 /// Atualiza a instalação padrão e remove somente URLs legadas explicitamente conhecidas.
@@ -413,10 +415,12 @@ mod anime_default_tests {
         assert!(!valid_default_anime_manifest(&wrong_id));
 
         let mut without_meta = manifest.clone();
-        without_meta.resources.retain(|resource| !matches!(
-            resource,
-            addon::Resource::Detailed(detail) if detail.name == "meta"
-        ));
+        without_meta.resources.retain(|resource| {
+            !matches!(
+                resource,
+                addon::Resource::Detailed(detail) if detail.name == "meta"
+            )
+        });
         assert!(!valid_default_anime_manifest(&without_meta));
 
         let mut without_anime_catalog = manifest;
