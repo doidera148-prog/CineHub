@@ -470,7 +470,8 @@
   // O evento close cobre diálogos cujo ciclo open/close ocorreu no mesmo task,
   // antes de o MutationObserver conseguir observar o estado intermediário.
   document.addEventListener('close', (event) => {
-    if (event.target?.matches?.('dialog') && observedModal === event.target) {
+    if (event.target?.matches?.('dialog') &&
+        (observedModal === event.target || focusBeforeModal)) {
       restoreFocusAfterModalClose();
     }
   }, true);
