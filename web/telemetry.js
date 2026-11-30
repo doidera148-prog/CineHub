@@ -157,7 +157,10 @@
   // sobrescrito por um fallback genérico no chamador.
   function nativeCommandFailureDetails(command, updaterDiagnostic, nativeError) {
     const commandDiagnostic = nativeCommandDiagnostic(command) || {};
-    const torrentStage = typeof nativeError === 'string' ? nativeError.match(/^\[(torrent_[a-z_]+)\]/)?.[1] : null;
+    const nativeErrorMessage = typeof nativeError === 'string'
+      ? nativeError
+      : (typeof nativeError?.message === 'string' ? nativeError.message : '');
+    const torrentStage = nativeErrorMessage.match(/^\[(torrent_[a-z_]+)\]/)?.[1] || null;
     const torrentStages = {
       torrent_session_init_failed: ['initialization', 'native.torrent.session_init'],
       torrent_add_timeout: ['torrent_open', 'native.torrent.add_timeout'],
