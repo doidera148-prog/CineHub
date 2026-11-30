@@ -36,6 +36,7 @@ async function call(cmd, args, diagnosticContext = {}) {
   try {
     return await invoke(cmd, args);
   } catch (e) {
+    const failureDurationMs = Math.max(0, (globalThis.performance?.now?.() ?? Date.now()) - started);
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
@@ -47,11 +48,11 @@ async function call(cmd, args, diagnosticContext = {}) {
     const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic, e) || {
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
-      durationMs: nativeUpdaterDiagnostic?.durationMs,
+      durationMs: nativeUpdaterDiagnostic?.durationMs ?? failureDurationMs,
       codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
     };
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
-      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || e?.name || (typeof e === 'string' ? 'NativeCommandError' : undefined), component,
+      source: 'ipc', operation, errorType: nativeUpdaterDiagnostic?.errorType || (e?.name && e.name !== 'Error' ? e.name : 'NativeCommandError'), component,
       ...failureDiagnostic,
       ...diagnosticContext,
     });
@@ -3467,6 +3468,7 @@ async function settingsPage() {
         <p id="android-update-status" class="muted small" role="status" aria-live="polite">Toque em Atualizações para consultar a versão mais recente.</p>
         <div class="dataactions">
           <button id="android-update-check" class="chip" type="button">Atualizações</button>
+          <button id="android-update-notifications" class="chip" type="button">Ativar notificações</button>
           <button id="android-update-permission" class="chip" type="button" hidden>Permitir instalação</button>
         </div>
         <p id="android-update-permission-help" class="muted small" hidden>Ative a permissão para instalar apps desta fonte nas configurações do Android. Depois volte ao CineHub e toque em Atualizar.</p>
@@ -3601,7 +3603,27 @@ async function settingsPage() {
     const channelSelect = $('#android-update-channel');
     const checkButton = $('#android-update-check');
     const permissionButton = $('#android-update-permission');
+    const notificationsButton = $('#android-update-notifications');
     const permissionHelp = $('#android-update-permission-help');
+    void call('plugin:android-updater|configureNotifications', { channel: selectedAndroidUpdateChannel }).catch((error) => {
+      logEvent('WARN', 'não foi possível agendar verificações de atualização em segundo plano', {
+        source: 'application_log', operation: 'updater', component: 'android_updater',
+        phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
+      });
+    });
+    notificationsButton.onclick = async () => {
+      notificationsButton.disabled = true;
+      try {
+        const result = await call('plugin:android-updater|requestNotificationPermission');
+        toast(result.granted
+          ? 'Notificações de atualização ativadas.'
+          : 'Autorize as notificações na solicitação do Android. Se já negou, libere-as nas configurações do sistema.');
+      } catch (error) {
+        toast(`Não foi possível ativar notificações: ${error.message}`);
+      } finally {
+        notificationsButton.disabled = false;
+      }
+    };
     const updateNotes = $('#android-update-notes');
     const signatureDiagnostic = $('#android-signature-diagnostic');
     const signatureRefresh = $('#android-signature-refresh');
@@ -3760,6 +3782,12 @@ async function settingsPage() {
       if (nextChannel === selectedAndroidUpdateChannel) return;
       selectedAndroidUpdateChannel = nextChannel;
       store.set(ANDROID_UPDATE_CHANNEL_KEY, nextChannel);
+      void call('plugin:android-updater|configureNotifications', { channel: nextChannel }).catch((error) => {
+        logEvent('WARN', 'não foi possível atualizar o canal das notificações', {
+          source: 'application_log', operation: 'updater', component: 'android_updater',
+          phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
+        });
+      });
       pendingAndroidUpdate = store.get(androidUpdatePendingKey(nextChannel), null);
       if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) {
         pendingAndroidUpdate = null;
@@ -4063,6 +4091,12 @@ logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
 route();
 if (IS_ANDROID) {
+  void call('plugin:android-updater|configureNotifications', { channel: selectedAndroidUpdateChannel }).catch((error) => {
+    logEvent('WARN', 'não foi possível agendar notificações de atualização', {
+      source: 'application_log', operation: 'updater', component: 'android_updater',
+      phase: 'updater_check_release', codeRef: 'web.app.updater.check_update', errorType: error?.name,
+    });
+  });
   void checkAndroidUpdate().catch((error) => {
     if (error?.telemetryReported) return;
     logEvent('WARN', `verificação automática de atualização falhou: ${error.message || String(error)}`, {

@@ -128,8 +128,46 @@ class AndroidUpdatePolicyTest {
         assertEquals("ConnectException", AndroidUpdatePolicy.updaterErrorType(ConnectException("private host")))
         assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
         assertEquals("IOException", AndroidUpdatePolicy.updaterErrorType(IOException("generic failure")))
+        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(403, true)
+        ))
+        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(429, true)
+        ))
+        assertEquals("Http4xxException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(404, false)
+        ))
+        assertEquals("Http5xxException", AndroidUpdatePolicy.updaterErrorType(
+            UpdaterHttpException(503, false)
+        ))
+        assertEquals("InvalidReleaseResponseException", AndroidUpdatePolicy.updaterErrorType(
+            InvalidReleaseResponseException(org.json.JSONException("private response body"))
+        ))
         assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(IOException("wrapper", SocketTimeoutException("private host"))))
         assertEquals("IllegalStateException", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
+    }
+
+    @Test
+    fun retriesOnlyTransientGithubAndNetworkFailuresWithBoundedBackoff() {
+        assertEquals(1_000L, AndroidUpdatePolicy.retryDelayMs(SocketTimeoutException(), 1))
+        assertEquals(3_000L, AndroidUpdatePolicy.retryDelayMs(ConnectException(), 2))
+        assertEquals(1_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(503, false), 1))
+        assertEquals(5_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(429, true), 1))
+        assertEquals(8_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(403, true, 8_000L), 1))
+        assertNull(AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(403, true, 45_000L), 1))
+        assertNull(AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(404, false), 1))
+        assertNull(AndroidUpdatePolicy.retryDelayMs(SSLException("certificate"), 1))
+        assertNull(AndroidUpdatePolicy.retryDelayMs(SocketTimeoutException(), 3))
+    }
+
+    @Test
+    fun parsesGithubRetryAfterAndRateLimitResetWithoutOverflowingTypicalValues() {
+        assertEquals(5_000L, AndroidUpdatePolicy.retryAfterDelayMs("5", null, 100L))
+        assertEquals(10_000L, AndroidUpdatePolicy.retryAfterDelayMs(null, "110", 100L))
+        assertEquals(0L, AndroidUpdatePolicy.retryAfterDelayMs(null, "90", 100L))
+        assertEquals(86_400_000L, AndroidUpdatePolicy.retryAfterDelayMs("999999999999999999", null, 100L))
+        assertNull(AndroidUpdatePolicy.retryAfterDelayMs(null, null, 100L))
+        assertNull(AndroidUpdatePolicy.retryAfterDelayMs("invalid", "invalid", 100L))
     }
 
     @Test
@@ -137,6 +175,15 @@ class AndroidUpdatePolicyTest {
         assertTrue(AndroidUpdatePolicy.isUpdateAvailable(2_000_779L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_780L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_781L, 2_000_780L))
+    }
+
+    @Test
+    fun updateNotificationsAreDeduplicatedByChannelVersion() {
+        assertTrue(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_779L, 2_000_780L, 0L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_779L, 2_000_780L, 2_000_780L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_780L, 2_000_780L, 0L))
+        assertFalse(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_781L, 2_000_780L, 0L))
+        assertTrue(AndroidUpdatePolicy.shouldNotifyUpdate(2_000_780L, 2_000_781L, 2_000_780L))
     }
 
     @Test

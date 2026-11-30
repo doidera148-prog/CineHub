@@ -949,7 +949,12 @@ jobs:
           adb install -r "$apk"
           elapsed=$((SECONDS - started_at))
           echo "Emulador pronto e APK instalado em ${elapsed}s."
-          adb logcat -c
+          # Preserve o buffer crash: ele contém stack traces que podem desaparecer
+          # quando os buffers gerais são limpos ou sobrescritos durante o boot do Google TV.
+          mkdir -p test-evidence
+          adb logcat -b crash -d -v threadtime > test-evidence/prelaunch-crash-buffer.txt || true
+          # Limpa apenas buffers ruidosos; não apaga o buffer crash.
+          adb logcat -b main -b system -b events -c
           # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
           # Verifica a sobrevivência do processo após a abertura e cada tecla.
           # Se houver encerramento, coleta motivo de saída, atividade em primeiro plano,
@@ -965,10 +970,15 @@ jobs:
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|Resumed:' || true
             echo "===== Motivos de encerramento registrados pelo Android ====="
             adb shell dumpsys activity exit-info com.cinehub.app || true
-            echo "===== Exceções Android ====="
-            adb logcat -d -b all -v threadtime -t 1200 | grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|am_kill|Force finishing|Killing .*com.cinehub.app|Process .*com.cinehub.app|libc.*(fatal|signal)|tombstone' | tail -n 250 || true
+            echo "===== Buffer crash (preservado desde antes do launch) ====="
+            adb logcat -b crash -d -v threadtime -t 500 | tee test-evidence/postlaunch-crash-buffer.txt || true
+            echo "===== Exceções Android nos demais buffers ====="
+            adb logcat -d -b main -b system -b events -v threadtime -t 1200 | grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|am_kill|Force finishing|Killing .*com.cinehub.app|Process .*com.cinehub.app|libc.*(fatal|signal)|tombstone' | tail -n 250 || true
             echo "===== Últimas linhas do logcat ====="
             adb logcat -d -b all -v threadtime -t 500 | tail -n 500 || true
+            echo "===== Evidência de saída do processo ====="
+            adb shell dumpsys activity exit-info com.cinehub.app > test-evidence/android-exit-info.txt 2>&1 || true
+            cat test-evidence/android-exit-info.txt || true
             exit 1
           }
           transient_recovery_attempted=0

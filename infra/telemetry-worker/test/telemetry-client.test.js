@@ -681,6 +681,7 @@ test("maps torrent IPC failures to fixed internal stages without exporting nativ
     ["[torrent_metadata_init_failed] raw error", "initialization", "native.torrent.metadata_init"],
     ["[torrent_metadata_timeout] raw error", "initialization", "native.torrent.metadata_timeout"],
     ["[torrent_prepare_failed] raw error", "prepare", "native.torrent.prepare"],
+    [{ message: "[torrent_metadata_timeout] native rejection object" }, "initialization", "native.torrent.metadata_timeout"],
   ];
   for (const [error, phase, codeRef] of cases) {
     const result = api.nativeCommandFailureDetails("torrent_open", null, error);

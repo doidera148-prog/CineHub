@@ -47,6 +47,45 @@ class DownloadAndInstallArgs {
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private val updaterOperationInProgress = AtomicBoolean(false)
+    @Volatile private var cachedRelease: CachedRelease? = null
+
+    @Command
+    fun configureNotifications(invoke: Invoke) {
+        val channel = try {
+            normalizeChannel(invoke.parseArgs(UpdateChannelArgs::class.java).channel)
+        } catch (_: Exception) {
+            invoke.reject("Canal de notificação inválido.")
+            return
+        }
+        AndroidUpdateNotifications.schedule(activity.applicationContext, channel)
+        invoke.resolve(JSObject().apply {
+            put("scheduled", true)
+            put("channel", channel)
+            put("permissionGranted", AndroidUpdateNotifications.hasPermission(activity))
+        })
+    }
+
+    @Command
+    fun requestNotificationPermission(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT < 33 || AndroidUpdateNotifications.hasPermission(activity)) {
+            invoke.resolve(JSObject().apply {
+                put("granted", true)
+                put("requested", false)
+            })
+            return
+        }
+        activity.runOnUiThread {
+            try {
+                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+                invoke.resolve(JSObject().apply {
+                    put("granted", false)
+                    put("requested", true)
+                })
+            } catch (_: Exception) {
+                invoke.reject("Não foi possível solicitar a permissão de notificações do Android.")
+            }
+        }
+    }
 
     @Command
     fun getLastFailureDiagnostics(invoke: Invoke) {
@@ -84,7 +123,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         runInBackground(invoke) {
             setUpdaterFailurePhase("updater_release_fetch")
-            val release = fetchLatestRelease(channel)
+            val release = fetchLatestRelease(channel).also { cacheRelease(channel, it) }
             val current = currentPackageInfo()
             JSObject().apply {
                 put("updateAvailable", AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode))
@@ -154,7 +193,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
 
             setUpdaterFailurePhase("updater_release_fetch")
-            val release = fetchLatestRelease(channel)
+            val release = releaseForInstall(channel, expectedTagName, expectedVersionCode)
             if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
                 throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
             }
@@ -245,6 +284,27 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val notes: String,
         val asset: ReleaseAsset?,
     )
+    private data class CachedRelease(
+        val channel: String,
+        val release: UpdateRelease,
+        val cachedAtElapsedMs: Long,
+    )
+
+    private fun cacheRelease(channel: String, release: UpdateRelease) {
+        cachedRelease = CachedRelease(channel, release, android.os.SystemClock.elapsedRealtime())
+    }
+
+    private fun releaseForInstall(channel: String, tagName: String, versionCode: Long): UpdateRelease {
+        val cached = cachedRelease
+        val ageMs = cached?.let { android.os.SystemClock.elapsedRealtime() - it.cachedAtElapsedMs }
+        if (cached != null && cached.channel == channel &&
+            cached.release.tagName == tagName && cached.release.versionCode == versionCode &&
+            ageMs != null && ageMs in 0..RELEASE_CACHE_TTL_MS
+        ) {
+            return cached.release
+        }
+        return fetchLatestRelease(channel).also { cacheRelease(channel, it) }
+    }
 
     private fun currentPackageInfo(): CurrentPackage {
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
@@ -267,18 +327,21 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         else -> throw IOException("Canal de atualização desconhecido.")
     }
 
-    private fun fetchLatestRelease(channel: String): UpdateRelease {
+    private fun fetchLatestRelease(channel: String): UpdateRelease =
+        withTransientNetworkRetry("release metadata") { fetchLatestReleaseOnce(channel) }
+
+    private fun fetchLatestReleaseOnce(channel: String): UpdateRelease {
         val json = if (channel == CHANNEL_STABLE) {
             val connection = openHttpsConnection(STABLE_RELEASE_API, "application/vnd.github+json")
             try {
-                JSONObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
             } finally {
                 connection.disconnect()
             }
         } else {
             val connection = openHttpsConnection(BETA_RELEASES_API, "application/vnd.github+json")
             val releases = try {
-                JSONArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
             } finally {
                 connection.disconnect()
             }
@@ -355,7 +418,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    private fun downloadAndVerify(asset: ReleaseAsset, release: UpdateRelease): File {
+    private fun downloadAndVerify(asset: ReleaseAsset, release: UpdateRelease): File =
+        withTransientNetworkRetry("APK download") { downloadAndVerifyOnce(asset, release) }
+
+    private fun downloadAndVerifyOnce(asset: ReleaseAsset, release: UpdateRelease): File {
         saveSignatureDiagnostics(
             "Verificação iniciada. Versão instalada: ${currentPackageInfo().versionName}; " +
                 "versão solicitada: ${release.name}; Android: ${Build.VERSION.SDK_INT}."
@@ -621,12 +687,56 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 continue
             }
             if (status !in 200..299) {
+                val rateLimited = status == 429 ||
+                    (status == 403 &&
+                        (connection.getHeaderField("X-RateLimit-Remaining") == "0" ||
+                            !connection.getHeaderField("Retry-After").isNullOrBlank() ||
+                            !connection.getHeaderField("X-RateLimit-Reset").isNullOrBlank()))
+                val retryAfterMs = AndroidUpdatePolicy.retryAfterDelayMs(
+                    connection.getHeaderField("Retry-After"),
+                    connection.getHeaderField("X-RateLimit-Reset"),
+                    System.currentTimeMillis() / 1_000L,
+                )
                 connection.disconnect()
-                throw IOException("GitHub respondeu HTTP $status ao consultar ou baixar a atualização.")
+                throw UpdaterHttpException(status, rateLimited, retryAfterMs)
             }
             return connection
         }
         throw IOException("O servidor de atualização excedeu o limite de redirecionamentos.")
+    }
+
+    private fun <T> withTransientNetworkRetry(operation: String, action: () -> T): T {
+        var retryNumber = 0
+        while (true) {
+            try {
+                return action()
+            } catch (error: Exception) {
+                val delayMs = AndroidUpdatePolicy.retryDelayMs(error, retryNumber + 1)
+                    ?: throw error
+                retryNumber += 1
+                Log.w(TAG, "Falha transitória na operação de $operation; nova tentativa $retryNumber.")
+                try {
+                    Thread.sleep(delayMs)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.io.InterruptedIOException("Operação de atualização interrompida.").apply {
+                        initCause(interrupted)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseReleaseObject(body: String): JSONObject = try {
+        JSONObject(body)
+    } catch (error: org.json.JSONException) {
+        throw InvalidReleaseResponseException(error)
+    }
+
+    private fun parseReleaseArray(body: String): JSONArray = try {
+        JSONArray(body)
+    } catch (error: org.json.JSONException) {
+        throw InvalidReleaseResponseException(error)
     }
 
     private fun readBounded(input: java.io.InputStream, maxBytes: Int): String {
@@ -644,6 +754,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private companion object {
+        const val NOTIFICATION_PERMISSION_REQUEST = 4103
         const val TAG = "CineHubUpdater"
         const val UPDATER_BUSY_MESSAGE = "O atualizador já está em execução."
         const val DIAGNOSTICS_PREFS = "cinehub_updater_diagnostics"
@@ -664,6 +775,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         const val USER_AGENT = "CineHub-Android-Updater"
         const val CONNECTION_TIMEOUT_MS = 20_000
         const val READ_TIMEOUT_MS = 45_000
+        const val RELEASE_CACHE_TTL_MS = 5 * 60 * 1_000L
         const val MAX_REDIRECTS = 5
         const val MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
         const val MAX_APK_BYTES = 512L * 1024L * 1024L
