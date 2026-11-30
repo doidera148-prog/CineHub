@@ -1088,13 +1088,16 @@ mod tests {
                 kind: kind.into(),
                 id: id.into(),
                 name: Some(id.replace("anime-", "")),
-                extra: vec![addon::ExtraDef {
-                    name: "genre".into(),
-                    is_required: false,
-                }, addon::ExtraDef {
-                    name: "skip".into(),
-                    is_required: false,
-                }],
+                extra: vec![
+                    addon::ExtraDef {
+                        name: "genre".into(),
+                        is_required: false,
+                    },
+                    addon::ExtraDef {
+                        name: "skip".into(),
+                        is_required: false,
+                    },
+                ],
             };
             assert!(catalog_matches_kind(&addon, &catalog, "anime"));
             assert!(!catalog.requires_extra());
