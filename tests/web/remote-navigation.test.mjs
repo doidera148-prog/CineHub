@@ -628,9 +628,15 @@ await page.evaluate(() => {
   window.addEventListener('popstate', () => window.__backNavigationEvents.push('popstate'));
   window.addEventListener('hashchange', () => window.__backNavigationEvents.push('hashchange'));
 });
-// O teste de campo de texto já terminou; agora o foco deve estar no conteúdo,
-// para que Voltar exercite history.back() em vez de apenas dispensar o IME.
-await page.locator('#action').focus();
+// As mudanças de hash podem redesenhar #view. Crie um controle estável
+// após a navegação para garantir foco no conteúdo, fora do menu e de campos de texto.
+await page.evaluate(() => {
+  const target = document.createElement('button');
+  target.id = 'route-back-focus';
+  target.textContent = 'Controle de teste';
+  document.querySelector('#view').append(target);
+});
+await page.locator('#route-back-focus').focus();
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 try {
