@@ -294,6 +294,11 @@ class ComposeLibraryArgs {
 }
 
 @InvokeArg
+class ComposeAddonsArgs {
+    var payload: String = ""
+}
+
+@InvokeArg
 class ComposeSettingsArgs {
     var payload: String = ""
 }
@@ -441,6 +446,37 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     }
 
 
+
+    /** Abre o gerenciador de addons Compose; o backend Rust executa as operações. */
+    @Command
+    fun openComposeAddons(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeAddonsArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para Addons Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("dados de Addons Compose excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java).putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeAddonsResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir Addons Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeAddonsResult(invoke: Invoke, result: ActivityResult) {
+        val data = result.data
+        val action = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_ACTION) else null
+        val url = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_URL) else null
+        if (action != null && action !in setOf("install", "remove")) { invoke.reject("ação de Addons Compose inválida"); return }
+        if (url != null && (url.isBlank() || url.length > 2_048)) { invoke.reject("endereço de addon inválido"); return }
+        invoke.resolve(JSObject().apply { put("action", action ?: ""); put("url", url ?: "") })
+    }
 
     /** Abre configurações Compose com snapshot de preferências locais. */
     @Command
