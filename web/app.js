@@ -31,6 +31,39 @@ const invoke = (cmd, args) => {
   if (!IS_TAURI) return Promise.reject(new Error('Este recurso ainda não está disponível na versão web do CineHub.'));
   return window.__TAURI__.core.invoke(cmd, args);
 };
+
+/** Bounded bridge used by the Android-native Compose shell. */
+window.CineHubNative = Object.assign(window.CineHubNative || {}, {
+  sessionId: null,
+  async openSession(payload) {
+    const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
+    if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
+      throw new Error('Identificador de sessão Compose inválido.');
+    }
+    this.sessionId = result.sessionId;
+    return result.sessionId;
+  },
+  async updateSession(screen, payload) {
+    if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
+    if (!['home', 'search', 'details', 'library', 'addons', 'settings'].includes(screen)) {
+      throw new Error('Tela Compose não permitida.');
+    }
+    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
+    if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
+    return call('plugin:exoplayer|update_compose_session', {
+      sessionId: this.sessionId, screen, payload: serialized,
+    });
+  },
+  onEvent(event) {
+    if (!event || event.sessionId !== this.sessionId ||
+        !Number.isSafeInteger(event.sequence) || event.sequence <= 0 ||
+        !['navigate', 'search_submit', 'detail_open', 'library_remove', 'settings_save', 'focus_changed', 'exit'].includes(event.type)) {
+      return false;
+    }
+    window.dispatchEvent(new CustomEvent('cinehub:native-session-event', { detail: event }));
+    return true;
+  },
+});
 async function call(cmd, args, diagnosticContext = {}) {
   const started = globalThis.performance?.now?.() ?? Date.now();
   try {
