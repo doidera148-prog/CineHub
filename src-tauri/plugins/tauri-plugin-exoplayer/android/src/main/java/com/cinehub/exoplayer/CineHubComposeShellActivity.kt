@@ -135,9 +135,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
             setContent {
                 CineHubComposeTheme {
                     CineHubComposeStreams(
-                        title = streams.first,
-                        options = streams.second,
-                        errorCount = streams.third,
+                        heading = streams.heading,
+                        title = streams.title,
+                        retryLabel = streams.retryLabel,
+                        options = streams.options,
+                        errorCount = streams.errorCount,
                         onClose = ::finish,
                         onSelect = { index, action -> submitStreamSelection(index, action) },
                     )
@@ -298,15 +300,25 @@ private data class ComposeStreamOption(
     val external: Boolean,
 )
 
-private fun parseComposeStreams(payload: String): Triple<String, List<ComposeStreamOption>, Int> {
+private data class ComposeStreamsData(
+    val heading: String,
+    val title: String,
+    val retryLabel: String,
+    val options: List<ComposeStreamOption>,
+    val errorCount: Int,
+)
+
+private fun parseComposeStreams(payload: String): ComposeStreamsData {
     if (payload.isBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-        return Triple("Fontes", emptyList(), 0)
+        return ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
     }
     return try {
         val root = org.json.JSONObject(payload)
-        val title = root.optString("title", "Fontes").trim().take(160).ifBlank { "Fontes" }
+        val heading = root.optString("heading", "Fontes").trim().take(80).ifBlank { "Fontes" }
+        val title = root.optString("title", "").trim().take(160)
+        val retryLabel = root.optString("retryLabel", "Buscar fontes novamente").trim().take(80)
         val errors = root.optInt("errorCount", 0).coerceIn(0, 100)
-        val rows = root.optJSONArray("options") ?: return Triple(title, emptyList(), errors)
+        val rows = root.optJSONArray("options") ?: return ComposeStreamsData(heading, title, retryLabel, emptyList(), errors)
         val options = buildList {
             for (index in 0 until minOf(rows.length(), CineHubComposeShellActivity.MAX_STREAMS)) {
                 val item = rows.optJSONObject(index) ?: continue
@@ -320,9 +332,9 @@ private fun parseComposeStreams(payload: String): Triple<String, List<ComposeStr
                 ))
             }
         }
-        Triple(title, options, errors)
+        ComposeStreamsData(heading, title, retryLabel, options, errors)
     } catch (_: Exception) {
-        Triple("Fontes", emptyList(), 0)
+        ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
     }
 }
 
@@ -1076,7 +1088,9 @@ private fun CineHubComposeLibrary(
 
 @Composable
 private fun CineHubComposeStreams(
+    heading: String,
     title: String,
+    retryLabel: String,
     options: List<ComposeStreamOption>,
     errorCount: Int,
     onClose: () -> Unit,
@@ -1091,23 +1105,27 @@ private fun CineHubComposeStreams(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Fontes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text(heading, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text(title, color = Color(0xFFCBD5E1), fontSize = 14.sp)
                     }
                     Button(onClick = onClose) { Text("Voltar") }
                 }
             }
-            item {
-                Button(
-                    onClick = { onSelect(-1, "retry") },
-                    modifier = Modifier.fillMaxWidth().testTag("compose-streams-retry"),
-                ) { Text("Buscar fontes novamente") }
-                if (errorCount > 0) {
+            if (retryLabel.isNotBlank() || errorCount > 0) {
+                item {
+                    if (retryLabel.isNotBlank()) {
+                        Button(
+                            onClick = { onSelect(-1, "retry") },
+                            modifier = Modifier.fillMaxWidth().testTag("compose-streams-retry"),
+                        ) { Text(retryLabel) }
+                    }
+                    if (errorCount > 0) {
                     Text(
                         "$errorCount addons não responderam. As demais fontes continuam disponíveis.",
                         color = Color(0xFFFBBF24),
                         fontSize = 13.sp,
                     )
+                    }
                 }
             }
             if (options.isEmpty()) {
