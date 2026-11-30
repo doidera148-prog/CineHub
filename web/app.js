@@ -659,7 +659,9 @@ async function homePage(alive) {
     }
     try {
       const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
-      if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
+      if (selection?.navigation && ['search', 'library', 'addons', 'settings'].includes(selection.navigation)) {
+        location.hash = `#/${selection.navigation}`;
+      } else if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
         const animeContext = selection.kind === 'anime' || selection.contentKind === 'anime' ? '/anime' : '';
         location.hash = `#/detail/${encodeURIComponent(selection.kind)}/${encodeURIComponent(selection.id)}${animeContext}`;
       }
