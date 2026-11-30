@@ -690,7 +690,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 val rateLimited = status == 429 ||
                     (status == 403 &&
                         (connection.getHeaderField("X-RateLimit-Remaining") == "0" ||
-                            !connection.getHeaderField("Retry-After").isNullOrBlank()))
+                            !connection.getHeaderField("Retry-After").isNullOrBlank() ||
+                            !connection.getHeaderField("X-RateLimit-Reset").isNullOrBlank()))
                 val retryAfterMs = AndroidUpdatePolicy.retryAfterDelayMs(
                     connection.getHeaderField("Retry-After"),
                     connection.getHeaderField("X-RateLimit-Reset"),
