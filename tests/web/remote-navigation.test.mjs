@@ -64,6 +64,8 @@ if (skipLinkState.visible) failures.push('[initial focus] o atalho Pular para o 
 await initialFocusPage.close();
 
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+// Use a real HTTP origin: hash-history traversal from about:blank is not representative.
+await page.goto(base);
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 
