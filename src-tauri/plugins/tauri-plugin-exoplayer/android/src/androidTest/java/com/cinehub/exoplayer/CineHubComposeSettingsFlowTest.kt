@@ -65,6 +65,8 @@ class CineHubComposeSettingsFlowTest {
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            lateinit var launchedActivity: CineHubComposeShellActivity
+            scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
             val advanced = device.wait(
                 Until.findObject(By.textContains("Mais configurações")),
@@ -73,9 +75,7 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull("A navegação para configurações avançadas deve estar disponível", advanced)
             advanced.click()
             device.waitForIdle()
-            scenario.onActivity { activity ->
-                assertTrue("A ação avançada deve encerrar a tela Compose", activity.isFinishing)
-            }
+            assertTrue("A ação avançada deve encerrar a tela Compose", launchedActivity.isFinishing || launchedActivity.isDestroyed)
         }
     }
 
@@ -90,15 +90,15 @@ class CineHubComposeSettingsFlowTest {
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            lateinit var launchedActivity: CineHubComposeShellActivity
+            scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
-            assertFalse("A tela não pode fechar sem confirmação", scenario.getResultCodeForSettings())
+            assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
             val save = device.wait(Until.findObject(By.text("Salvar configurações")), 10_000)
             assertNotNull("O botão Salvar precisa estar disponível", save)
             save.click()
             device.waitForIdle()
-            scenario.onActivity { activity ->
-                assertTrue("Salvar deve encerrar a Activity com o resultado", activity.isFinishing)
-            }
+            assertTrue("Salvar deve encerrar a Activity com o resultado", launchedActivity.isFinishing || launchedActivity.isDestroyed)
         }
     }
 }
