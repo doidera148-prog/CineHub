@@ -217,13 +217,9 @@ const TORRENT_BUSY = 'Preparando torrent (pode levar até 1 minuto)';
 function focusReturner() {
   const el = document.activeElement;
   return () => {
-    // A modal action may refresh the list that contained its opener. Do not try
-    // to focus a detached, hidden, inert or disabled control; remote-navigation.js
-    // will restore the remembered route target or its visible fallback.
-    if (el && el !== document.body && el.isConnected &&
-        !el.matches(':disabled, [aria-disabled="true"]') &&
-        !el.closest('.hidden, [hidden], [inert], [aria-hidden="true"]') &&
-        el.getClientRects().length > 0) {
+    // Keep app actions and D-pad navigation on the same visibility policy.
+    const isVisible = window.CineHubFocus?.isVisible;
+    if (el && el !== document.body && typeof isVisible === 'function' && isVisible(el)) {
       el.focus({ preventScroll: true });
     }
   };
