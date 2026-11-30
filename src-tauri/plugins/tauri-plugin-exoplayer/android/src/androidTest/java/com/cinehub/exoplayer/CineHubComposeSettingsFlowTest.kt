@@ -5,6 +5,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiScrollable
+import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -94,11 +96,27 @@ class CineHubComposeSettingsFlowTest {
             scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
-            val save = device.wait(Until.findObject(By.text("Salvar configurações")), 10_000)
-            assertNotNull("O botão Salvar precisa estar disponível", save)
+
+            // O botão fica no fim da LazyColumn. Encontrá-lo no nó de acessibilidade
+            // não garante que esteja na área visível; role a lista antes do toque.
+            val scroller = UiScrollable(UiSelector().scrollable(true)).setAsVerticalList()
+            assertTrue(
+                "A lista deve rolar até o botão Salvar",
+                scroller.scrollIntoView(UiSelector().text("Salvar configurações")),
+            )
+            val save = device.wait(Until.findObject(By.text("Salvar configurações")), 5_000)
+            assertNotNull("O botão Salvar precisa estar visível", save)
             save.click()
+
+            assertTrue(
+                "Salvar deve devolver o resultado e encerrar a Activity",
+                device.wait(Until.gone(By.text("Salvar configurações")), 5_000),
+            )
             device.waitForIdle()
-            assertTrue("Salvar deve encerrar a Activity com o resultado", launchedActivity.isFinishing || launchedActivity.isDestroyed)
+            assertTrue(
+                "A Activity deve finalizar somente após a ação Salvar",
+                launchedActivity.isFinishing || launchedActivity.isDestroyed,
+            )
         }
     }
 }
