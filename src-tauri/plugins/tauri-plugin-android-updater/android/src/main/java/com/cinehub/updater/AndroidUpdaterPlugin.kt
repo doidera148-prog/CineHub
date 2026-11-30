@@ -48,10 +48,6 @@ class DownloadAndInstallArgs {
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private val updaterOperationInProgress = AtomicBoolean(false)
 
-    init {
-        AndroidUpdateNotifications.schedule(activity.applicationContext, CHANNEL_STABLE)
-    }
-
     @Command
     fun configureNotifications(invoke: Invoke) {
         val channel = try {
