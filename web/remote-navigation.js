@@ -470,10 +470,9 @@
   // O evento close cobre diálogos cujo ciclo open/close ocorreu no mesmo task,
   // antes de o MutationObserver conseguir observar o estado intermediário.
   document.addEventListener('close', (event) => {
-    // O evento close não borbulha, mas é capturável. Não dependa do observer:
-    // showModal() e close() podem ocorrer antes da entrega de uma mutação.
-    // Todo diálogo fechado precisa restaurar o foco, mesmo sem opener capturado.
-    if (event.target?.matches?.('dialog')) {
+    // O evento close não borbulha, mas é capturável. O focusin registra o
+    // diálogo ativo antes do fechamento, mesmo se o observer não rodar a tempo.
+    if (event.target?.matches?.('dialog') && observedModal === event.target) {
       restoreFocusAfterModalClose();
     }
   }, true);
@@ -650,6 +649,7 @@
 
   document.addEventListener('focusin', (event) => {
     const modal = event.target?.closest?.('dialog[open]');
+    if (modal) observedModal = modal;
     if (modal && !focusBeforeModal) {
       const previous = event.relatedTarget;
       const contentOrigin = isVisible(lastMainFocus) && !modal.contains(lastMainFocus)
