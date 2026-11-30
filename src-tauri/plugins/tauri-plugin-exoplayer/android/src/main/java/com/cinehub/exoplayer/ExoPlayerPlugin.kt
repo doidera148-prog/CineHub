@@ -316,6 +316,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
 
         val data = result.data
+        val navigationRoute = ComposeNavigationPolicy.normalize(
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_NAVIGATION_ROUTE),
+        )
+        if (navigationRoute != null) {
+            invoke.resolve(JSObject().apply {
+                put("selected", false)
+                put("navigation", navigationRoute)
+            })
+            return
+        }
+
         val selection = ComposeDetailSelectionPolicy.normalize(
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
