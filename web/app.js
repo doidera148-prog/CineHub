@@ -36,6 +36,7 @@ async function call(cmd, args, diagnosticContext = {}) {
   try {
     return await invoke(cmd, args);
   } catch (e) {
+    const failureDurationMs = Math.max(0, (globalThis.performance?.now?.() ?? Date.now()) - started);
     // Preserva apenas a categoria do comando. Nome, argumentos e resposta de erro
     // nunca são incluídos no evento remoto.
     const operation = window.CineHubTelemetry?.nativeCommandCategory(cmd) || 'other';
@@ -47,7 +48,7 @@ async function call(cmd, args, diagnosticContext = {}) {
     const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic, e) || {
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
-      durationMs: nativeUpdaterDiagnostic?.durationMs,
+      durationMs: nativeUpdaterDiagnostic?.durationMs ?? failureDurationMs,
       codeRef: commandDiagnostic.codeRef || 'web.app.native_call',
     };
     logEvent('ERROR', window.CineHubTelemetry?.nativeCommandFailureMessage(cmd) || 'falha IPC other', {
