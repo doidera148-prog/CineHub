@@ -1,0 +1,63 @@
+package com.cinehub.exoplayer
+
+/**
+ * Wire contract for the long-lived Compose UI session.
+ *
+ * Only identifiers and user intent cross this boundary. Media URLs, addon URLs,
+ * magnet links, headers, filesystem paths and playback tokens are deliberately
+ * absent from the event schema.
+ */
+internal data class ComposeSessionEvent(
+    val sessionId: String,
+    val sequence: Long,
+    val type: String,
+    val payload: Map<String, String>,
+)
+
+internal object ComposeSessionEventPolicy {
+    const val MAX_SESSION_ID_CHARS = 64
+    const val MAX_PAYLOAD_CHARS = 4_096
+    const val MAX_VALUE_CHARS = 256
+
+    private val eventFields = mapOf(
+        "navigate" to setOf("route"),
+        "search_submit" to setOf("query"),
+        "detail_open" to setOf("id", "kind", "contentKind"),
+        "library_remove" to setOf("id"),
+        "settings_save" to setOf("theme", "subtitleLanguage", "telemetryEnabled"),
+        "focus_changed" to setOf("node"),
+        "exit" to emptySet(),
+    )
+
+    fun normalize(event: ComposeSessionEvent?): ComposeSessionEvent? {
+        event ?: return null
+        if (!event.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return null
+        if (event.sequence <= 0L) return null
+        val allowedFields = eventFields[event.type] ?: return null
+        if (event.payload.keys.any { it !in allowedFields }) return null
+        if (event.payload.values.any { it.length > MAX_VALUE_CHARS }) return null
+        val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
+        if (payloadSize > MAX_PAYLOAD_CHARS) return null
+        if (event.payload.values.any { value ->
+                value.contains("://") ||
+                    value.startsWith("magnet:", ignoreCase = true) ||
+                    value.contains("Bearer ", ignoreCase = true)
+            }) return null
+
+        return event.copy(payload = event.payload.toMap())
+    }
+}
+
+/** Rejects duplicate and out-of-order callbacks after Activity recreation/reconnect. */
+internal class ComposeSessionSequenceGuard(
+    private val sessionId: String,
+) {
+    private var lastSequence = 0L
+
+    fun accept(event: ComposeSessionEvent?): Boolean {
+        val normalized = ComposeSessionEventPolicy.normalize(event) ?: return false
+        if (normalized.sessionId != sessionId || normalized.sequence <= lastSequence) return false
+        lastSequence = normalized.sequence
+        return true
+    }
+}
