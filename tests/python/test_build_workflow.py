@@ -1200,5 +1200,29 @@ inspect_node(root)
                     step.append(line)
                 self.assertIn("        shell: bash", step)
 
+
+    def test_android_workmanager_reflection_classes_are_kept_by_r8(self):
+        plugin = ROOT / "src-tauri/plugins/tauri-plugin-android-updater/android"
+        gradle = (plugin / "build.gradle.kts").read_text(encoding="utf-8")
+        rules = (plugin / "consumer-rules.pro").read_text(encoding="utf-8")
+
+        self.assertIn('consumerProguardFiles("consumer-rules.pro")', gradle)
+        self.assertIn(
+            "-keep class androidx.work.impl.WorkDatabase_Impl",
+            rules,
+            "WorkManager's Room database is instantiated reflectively",
+        )
+        self.assertIn("public <init>();", rules)
+        self.assertIn(
+            "-keep class com.cinehub.updater.AndroidUpdateNotificationWorker",
+            rules,
+            "WorkManager persists and reflectively instantiates this Worker",
+        )
+        self.assertIn(
+            "android.content.Context, androidx.work.WorkerParameters",
+            rules,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
