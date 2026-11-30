@@ -165,6 +165,7 @@ class AndroidUpdatePolicyTest {
         assertEquals(5_000L, AndroidUpdatePolicy.retryAfterDelayMs("5", null, 100L))
         assertEquals(10_000L, AndroidUpdatePolicy.retryAfterDelayMs(null, "110", 100L))
         assertEquals(0L, AndroidUpdatePolicy.retryAfterDelayMs(null, "90", 100L))
+        assertEquals(86_400_000L, AndroidUpdatePolicy.retryAfterDelayMs("999999999999999999", null, 100L))
         assertNull(AndroidUpdatePolicy.retryAfterDelayMs(null, null, 100L))
         assertNull(AndroidUpdatePolicy.retryAfterDelayMs("invalid", "invalid", 100L))
     }
