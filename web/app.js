@@ -660,7 +660,40 @@ async function homePage(alive) {
     }
     try {
       const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
-      if (selection?.navigation && ['search', 'library', 'addons', 'settings'].includes(selection.navigation)) {
+      if (selection?.navigation === 'search') {
+        const searchSession = await call('plugin:exoplayer|open_compose_search', {});
+        if (searchSession?.submitted && typeof searchSession.query === 'string') {
+          const query = normalizeSearchQuery(searchSession.query);
+          if (query) {
+            const result = await call('search', { q: query, kind: null });
+            const searchRows = Array.isArray(result?.rows) ? result.rows : [];
+            const searchPayload = JSON.stringify({
+              rows: searchRows.slice(0, 18).map((row) => ({
+                title: String(row.title || row.name || 'Resultados').slice(0, 100),
+                metas: (row.metas || []).slice(0, 12).map((meta) => ({
+                  id: String(meta.id || '').slice(0, 256),
+                  type: String(meta.type || row.type || '').slice(0, 20),
+                  catalogKind: row.contentKind === 'anime' || row.catalogKind === 'anime' || meta.catalogKind === 'anime' ? 'anime' : '',
+                  name: String(meta.name || '').slice(0, 120),
+                  releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+                })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
+              })),
+            });
+            if (searchPayload.length <= 180_000) {
+              const resultSelection = await call('plugin:exoplayer|open_compose_search_results', { payload: searchPayload });
+              if (resultSelection?.selected && resultSelection.id && ['movie', 'series', 'anime'].includes(resultSelection.kind)) {
+                const animeContext = resultSelection.kind === 'anime' || resultSelection.contentKind === 'anime' ? '/anime' : '';
+                location.hash = `#/detail/${encodeURIComponent(resultSelection.kind)}/${encodeURIComponent(resultSelection.id)}${animeContext}`;
+              }
+            } else {
+              logEvent('WARN', 'resultados da pesquisa excederam o limite Compose', {
+                source: 'native_ui', component: 'compose_search', phase: 'payload_validation',
+                codeRef: 'web.app.compose_search.payload_limit',
+              });
+            }
+          }
+        }
+      } else if (selection?.navigation && ['library', 'addons', 'settings'].includes(selection.navigation)) {
         location.hash = `#/${selection.navigation}`;
       } else if (selection?.selected && selection.id && ['movie', 'series', 'anime'].includes(selection.kind)) {
         const animeContext = selection.kind === 'anime' || selection.contentKind === 'anime' ? '/anime' : '';
