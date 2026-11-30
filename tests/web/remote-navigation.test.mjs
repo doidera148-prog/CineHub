@@ -592,15 +592,17 @@ await page.evaluate(() => {
     item.removeAttribute('aria-current');
   });
 });
-// Cria entradas explícitas para não depender do histórico inicial do setContent().
-await page.evaluate(() => { location.hash = '#/detail/movie/back-origin'; });
-await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin');
-await page.evaluate(() => { location.hash = '#/detail/movie/back-test'; });
-await page.waitForFunction(() => location.hash === '#/detail/movie/back-test');
-const routeBeforeBack = await page.evaluate(() => location.hash);
+// Cria entradas explícitas e aguarda cada hashchange antes de empilhar a próxima.
+await page.evaluate(() => new Promise((resolve) => {
+  window.addEventListener('hashchange', resolve, { once: true });
+  location.hash = '#/detail/movie/back-origin';
+}));
+await page.evaluate(() => new Promise((resolve) => {
+  window.addEventListener('hashchange', resolve, { once: true });
+  location.hash = '#/detail/movie/back-test';
+}));
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
-await page.waitForFunction((previous) => location.hash !== previous, routeBeforeBack);
 await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin');
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
