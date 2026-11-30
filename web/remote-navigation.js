@@ -450,9 +450,13 @@
   }, { once: true });
 
   // Modais prendem o foco e devolvem-no ao elemento que os abriu.
+  let observedModal = null;
   const observer = new MutationObserver(() => {
     const modal = activeModal();
     if (modal) {
+      if (modal !== observedModal) {
+        observedModal = modal;
+      }
       if (!focusBeforeModal) {
         // showModal() moves focus into the dialog before MutationObserver runs.
         // Capture the last content control, not document.activeElement (already modal).
@@ -469,11 +473,15 @@
           if (first && isVisible(first)) focusElement(first);
         });
       }
-    } else if (focusBeforeModal) {
+    } else if (observedModal) {
+      // A restauração nativa do navegador pode falhar se o controle de origem
+      // tiver sido ocultado/removido. Detectar a transição modal->fechado também
+      // permite executar o fallback quando a origem não pôde ser capturada.
+      observedModal = null;
       const previous = focusBeforeModal;
       focusBeforeModal = null;
       requestAnimationFrame(() => {
-        if (focusElement(previous)) return;
+        if (previous && focusElement(previous)) return;
         // The opener may have been removed, hidden or disabled while the modal was open.
         // Restore the last useful destination in the current route instead of leaving
         // remote navigation with focus on BODY.
