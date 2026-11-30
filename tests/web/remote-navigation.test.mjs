@@ -621,9 +621,28 @@ await page.evaluate(() => {
     item.removeAttribute('aria-current');
   });
 });
+await page.evaluate(() => {
+  window.__backNavigationEvents = [];
+  window.addEventListener('popstate', () => window.__backNavigationEvents.push('popstate'));
+  window.addEventListener('hashchange', () => window.__backNavigationEvents.push('hashchange'));
+});
 const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
-await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin');
+try {
+  await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin', null, { timeout: 1500 });
+} catch {
+  const state = await page.evaluate(() => ({
+    hash: location.hash,
+    historyLength: history.length,
+    activeElement: document.activeElement?.id || document.activeElement?.tagName,
+    selectedNavigation: [...document.querySelectorAll('#nav-main a')]
+      .filter((item) => item.matches('.active, [aria-current="page"]'))
+      .map((item) => item.id),
+    events: window.__backNavigationEvents || [],
+  }));
+  failures.push('[remote-navigation] history.back não retornou à rota anterior: ' +
+    JSON.stringify({ handled: routeBackHandled, ...state }));
+}
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
 await page.evaluate(() => {
