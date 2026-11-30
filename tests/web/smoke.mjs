@@ -458,7 +458,8 @@ async function checkAndroidPlayer() {
   await page.evaluate(() => localStorage.setItem('progress', JSON.stringify({
     tt1: { t: 123, duration: 600, updated: Date.now(), watched: false, label: 'Teste', seriesId: 'tt1', type: 'movie', name: 'Título de teste' },
   })));
-  await page.locator('.stream').click();
+  // O seletor Android é Compose: o fixture já retorna a seleção nativa acima.
+  // Não deve existir nem ser exigido um botão HTML `.stream` neste fluxo.
   await page.waitForFunction(() => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'));
   const args = await page.evaluate(() => window.__calls.find((call) => call.cmd === 'plugin:exoplayer|play')?.args);
   if (args?.startMs !== 123000) failures.push('[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar');
