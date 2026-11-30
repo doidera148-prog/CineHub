@@ -87,6 +87,66 @@ class CineHubComposeSelectionFlowTest {
         }
     }
 
+
+    @Test
+    fun selectingStreamReturnsOnlyItsBoundedIndex() {
+        val payload = """{"title":"Filme de teste","options":[{"name":"Fonte 1080p","title":"H.264 · Português","addon":"Addon teste","note":"Direto","playable":true,"external":false}]}"""
+        withStreamsHost(payload) { scenario, device ->
+            val stream = requireNotNull(device.wait(Until.findObject(By.text("Fonte 1080p")), 10_000)) {
+                "A fonte deve estar visível na tela Compose"
+            }
+            stream.click()
+            assertTrue("A tela de fontes deve fechar após a seleção", device.wait(
+                Until.gone(By.text("Fonte 1080p")),
+                10_000,
+            ))
+            scenario.onActivity { host ->
+                assertEquals(Activity.RESULT_OK, host.selectionResultCode)
+                val result = host.selectionResultData
+                assertNotNull("O ActivityResult precisa retornar Intent", result)
+                assertEquals(0, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1))
+                assertEquals("play", result?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION))
+            }
+        }
+    }
+
+    @Test
+    fun retrySourcesReturnsRetryActionWithoutAStreamIndex() {
+        val payload = """{"title":"Filme sem fontes","options":[],"errorCount":1}"""
+        withStreamsHost(payload) { scenario, device ->
+            val retry = requireNotNull(device.wait(Until.findObject(By.text("Buscar fontes novamente")), 10_000)) {
+                "A ação de tentar novamente deve estar visível"
+            }
+            retry.click()
+            assertTrue("A tela de fontes deve fechar após solicitar nova busca", device.wait(
+                Until.gone(By.text("Buscar fontes novamente")),
+                10_000,
+            ))
+            scenario.onActivity { host ->
+                assertEquals(Activity.RESULT_OK, host.selectionResultCode)
+                val result = host.selectionResultData
+                assertNotNull("O ActivityResult precisa retornar Intent", result)
+                assertEquals("retry", result?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION))
+                assertEquals(-1, result?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1))
+            }
+        }
+    }
+
+    private inline fun withStreamsHost(
+        payload: String,
+        block: (ActivityScenario<ComposeDetailResultHostActivity>, UiDevice) -> Unit,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val testContext = instrumentation.targetContext
+        val intent = Intent(testContext, ComposeDetailResultHostActivity::class.java)
+            .putExtra(ComposeDetailResultHostActivity.EXTRA_STREAMS_PAYLOAD, payload)
+        ActivityScenario.launch<ComposeDetailResultHostActivity>(intent).use { scenario ->
+            val device = UiDevice.getInstance(instrumentation)
+            device.waitForIdle()
+            block(scenario, device)
+        }
+    }
+
     private inline fun withDetailHost(
         payload: String,
         block: (ActivityScenario<ComposeDetailResultHostActivity>, UiDevice) -> Unit,
