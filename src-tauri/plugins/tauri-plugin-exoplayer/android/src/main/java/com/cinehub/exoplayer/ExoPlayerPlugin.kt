@@ -288,6 +288,11 @@ class ComposeSearchResultsArgs {
     var payload: String = ""
 }
 
+@InvokeArg
+class ComposeLibraryArgs {
+    var payload: String = ""
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
@@ -428,6 +433,37 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             put("kind", selection.kind)
             put("contentKind", selection.contentKind)
         })
+    }
+
+
+    /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
+    @Command
+    fun openComposeLibrary(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(ComposeLibraryArgs::class.java)
+        } catch (_: Exception) {
+            invoke.reject("dados inválidos para a Biblioteca Compose")
+            return
+        }
+        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            invoke.reject("dados da Biblioteca Compose excedem o limite permitido")
+            return
+        }
+        try {
+            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_PAYLOAD, args.payload)
+            startActivityForResult(invoke, intent, "onComposeLibraryResult")
+        } catch (_: Exception) {
+            invoke.reject("não foi possível abrir a Biblioteca Compose")
+        }
+    }
+
+    @ActivityCallback
+    fun onComposeLibraryResult(invoke: Invoke, result: ActivityResult) {
+        val removedId = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_REMOVE_ID)
+        } else null
+        invoke.resolve(JSObject().apply { put("removedId", removedId ?: "") })
     }
 
     /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
