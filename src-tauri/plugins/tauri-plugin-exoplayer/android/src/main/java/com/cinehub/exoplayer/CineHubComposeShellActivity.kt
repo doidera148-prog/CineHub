@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -91,6 +92,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_DETAIL_ACTION = "com.cinehub.exoplayer.DETAIL_ACTION"
         const val EXTRA_DETAIL_PAYLOAD = "com.cinehub.exoplayer.DETAIL_PAYLOAD"
         const val EXTRA_NAVIGATION_ROUTE = "com.cinehub.exoplayer.NAVIGATION_ROUTE"
+        const val EXTRA_SEARCH_MODE = "com.cinehub.exoplayer.SEARCH_MODE"
+        const val EXTRA_SEARCH_QUERY = "com.cinehub.exoplayer.SEARCH_QUERY"
+        const val EXTRA_SEARCH_RESULTS_PAYLOAD = "com.cinehub.exoplayer.SEARCH_RESULTS_PAYLOAD"
         const val MAX_DETAIL_EPISODES = 120
         private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
@@ -106,8 +110,24 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 finish()
             }
         })
+        val searchResultsPayload = intent.getStringExtra(EXTRA_SEARCH_RESULTS_PAYLOAD)
+        val searchMode = intent.getBooleanExtra(EXTRA_SEARCH_MODE, false)
         val detail = parseComposeDetail(intent.getStringExtra(EXTRA_DETAIL_PAYLOAD))
-        if (detail != null) {
+        if (searchResultsPayload != null) {
+            val catalogs = parsePreviewCatalogs(searchResultsPayload)
+            loadedCatalogCount = catalogs.size
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
+                }
+            }
+        } else if (searchMode) {
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeSearchScreen(::submitSearch, ::finish)
+                }
+            }
+        } else if (detail != null) {
             loadedDetailEpisodeCount = detail.episodes.size
             setContent {
                 CineHubComposeTheme {
@@ -130,6 +150,13 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun submitSearch(rawQuery: String) {
+        val query = rawQuery.trim().take(200)
+        if (query.isBlank()) return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SEARCH_QUERY, query))
+        finish()
     }
 
     private fun updateLastFocusedNode(node: ComposeShellFocusPolicy.Node) {
@@ -652,6 +679,91 @@ private fun parseComposeDetail(payload: String?): ComposeDetailData? {
         )
     } catch (_: Exception) {
         null
+    }
+}
+
+
+@Composable
+private fun CineHubComposeSearchScreen(
+    onSearch: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Pesquisar", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onClose) { Text("Voltar") }
+            }
+            Text(
+                "Busque em todos os catálogos instalados. A pesquisa é executada pelo backend Rust.",
+                color = Color(0xFFCBD5E1),
+                fontSize = 15.sp,
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it.take(200) },
+                modifier = Modifier.fillMaxWidth().testTag("compose-search-input"),
+                singleLine = true,
+                label = { Text("Nome do filme, série ou anime") },
+                placeholder = { Text("Digite sua pesquisa") },
+            )
+            Button(
+                onClick = { onSearch(query) },
+                modifier = Modifier.testTag("compose-search-submit"),
+                enabled = query.isNotBlank(),
+            ) {
+                Text("Pesquisar")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CineHubComposeSearchResults(
+    catalogs: List<PreviewCatalog>,
+    onClose: () -> Unit,
+    onSelect: (PreviewItem) -> Unit,
+) {
+    val results = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Resultados da pesquisa", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onClose) { Text("Voltar") }
+                }
+                Text(
+                    if (results.isEmpty()) "Nenhum resultado encontrado."
+                    else results.size.toString() + " resultados disponíveis",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 14.sp,
+                )
+            }
+            itemsIndexed(results) { index, item ->
+                Button(
+                    onClick = { onSelect(item) },
+                    modifier = Modifier.fillMaxWidth().testTag("compose-search-result-$index"),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B2231)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (item.subtitle.isNotBlank()) {
+                            Text(item.subtitle, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
