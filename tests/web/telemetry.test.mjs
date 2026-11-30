@@ -59,3 +59,59 @@ test('não transmite texto arbitrário de erro recebido do backend', async () =>
   assert.equal(payload.error_type, 'unknown');
   assert.equal(JSON.stringify(payload).includes(secret), false);
 });
+
+test('consentimento pode ser ativado e desativado com persistência verificável', async () => {
+  const storage = new Map();
+  const context = {
+    window: {},
+    navigator: { onLine: false, userAgent: 'Android TV' },
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+    Date,
+    Promise,
+    Set,
+    String,
+    Number,
+    Math,
+    JSON,
+    setTimeout,
+  };
+  runInNewContext(telemetrySource, context);
+  const telemetry = context.window.CineHubTelemetry;
+
+  assert.equal(telemetry.isEnabled(), false, 'consentimento começa desativado');
+  assert.equal(telemetry.setEnabled(true), true, 'ativação deve confirmar gravação');
+  assert.equal(telemetry.isEnabled(), true, 'estado ativo deve ser relido do storage');
+  assert.equal(storage.get('cinehubTelemetryConsent'), 'true');
+
+  assert.equal(telemetry.setEnabled(false), true, 'desativação deve confirmar gravação');
+  assert.equal(telemetry.isEnabled(), false, 'estado desativado deve ser relido do storage');
+  assert.equal(storage.get('cinehubTelemetryConsent'), 'false');
+});
+
+test('falha de armazenamento nunca concede consentimento por engano', async () => {
+  const context = {
+    window: {},
+    navigator: { onLine: false, userAgent: 'Android TV' },
+    localStorage: {
+      getItem: () => { throw new Error('storage indisponível'); },
+      setItem: () => { throw new Error('storage indisponível'); },
+    },
+    Date,
+    Promise,
+    Set,
+    String,
+    Number,
+    Math,
+    JSON,
+    setTimeout,
+  };
+  runInNewContext(telemetrySource, context);
+  const telemetry = context.window.CineHubTelemetry;
+
+  assert.equal(telemetry.isEnabled(), false);
+  assert.equal(telemetry.setEnabled(true), false);
+  assert.equal(telemetry.isEnabled(), false);
+});
