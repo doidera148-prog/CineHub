@@ -191,6 +191,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     private fun submitStreamSelection(index: Int, action: String) {
+        if (action == "retry" && index == -1) {
+            setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_STREAM_ACTION, "retry"))
+            finish()
+            return
+        }
         if (action !in setOf("play", "external") || index !in 0 until MAX_STREAMS) return
         setResult(Activity.RESULT_OK, Intent()
             .putExtra(EXTRA_STREAM_INDEX, index)
