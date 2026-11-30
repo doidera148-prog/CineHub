@@ -44,7 +44,7 @@ async function call(cmd, args, diagnosticContext = {}) {
     const nativeUpdaterDiagnostic = await window.CineHubUpdaterDiagnostics?.readAfterFailure(
       invoke, cmd, operation, e,
     ) ?? null;
-    const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic) || {
+    const failureDiagnostic = window.CineHubTelemetry?.nativeCommandFailureDetails(cmd, nativeUpdaterDiagnostic, e) || {
       ...commandDiagnostic,
       phase: nativeUpdaterDiagnostic?.phase || commandDiagnostic.phase || 'native_bridge_call',
       durationMs: nativeUpdaterDiagnostic?.durationMs,
