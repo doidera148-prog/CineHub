@@ -78,9 +78,16 @@ internal object AndroidUpdatePolicy {
         nowEpochSeconds: Long,
     ): Long? {
         val retryAfterSeconds = retryAfterHeader?.trim()?.toLongOrNull()
-        if (retryAfterSeconds != null) return retryAfterSeconds.coerceAtLeast(0L) * 1_000L
+        if (retryAfterSeconds != null) {
+            return retryAfterSeconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS) * 1_000L
+        }
         val resetEpochSeconds = rateLimitResetHeader?.trim()?.toLongOrNull() ?: return null
-        return (resetEpochSeconds - nowEpochSeconds).coerceAtLeast(0L) * 1_000L
+        val delaySeconds = if (resetEpochSeconds <= nowEpochSeconds) {
+            0L
+        } else {
+            (resetEpochSeconds - nowEpochSeconds).coerceAtMost(MAX_RETRY_AFTER_SECONDS)
+        }
+        return delaySeconds * 1_000L
     }
 
     /** Returns a bounded delay for at most two retries of transient network failures. */
@@ -117,6 +124,7 @@ internal object AndroidUpdatePolicy {
     private const val MIN_RETRY_DELAY_MS = 1_000L
     private const val RATE_LIMIT_RETRY_DELAY_MS = 5_000L
     private const val MAX_SERVER_RETRY_DELAY_MS = 30_000L
+    private const val MAX_RETRY_AFTER_SECONDS = 86_400L
 
     fun shouldNotifyUpdate(
         currentVersionCode: Long,
