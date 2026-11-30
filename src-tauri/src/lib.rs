@@ -459,7 +459,10 @@ mod anime_default_tests {
 
     #[test]
     fn animestream_default_migration_is_idempotent() {
-        let mut installed = vec![fixture_addon(DEFAULT_ANIME_ADDON)];
+        let mut installed = vec![Installed {
+            transport_url: DEFAULT_ANIME_ADDON.into(),
+            manifest: fixture_manifest(),
+        }];
         assert!(!upsert_default_addon(
             &mut installed,
             DEFAULT_ANIME_ADDON,
