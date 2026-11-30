@@ -35,12 +35,14 @@ const invoke = (cmd, args) => {
 /** Bounded bridge used by the Android-native Compose shell. */
 window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   sessionId: null,
+  lastSequence: 0,
   async openSession(payload) {
     const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
       throw new Error('Identificador de sessão Compose inválido.');
     }
     this.sessionId = result.sessionId;
+    this.lastSequence = 0;
     return result.sessionId;
   },
   async updateSession(screen, payload) {
@@ -56,10 +58,11 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   },
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
-        !Number.isSafeInteger(event.sequence) || event.sequence <= 0 ||
+        !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
         !['navigate', 'search_submit', 'detail_open', 'library_remove', 'settings_save', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
+    this.lastSequence = event.sequence;
     window.dispatchEvent(new CustomEvent('cinehub:native-session-event', { detail: event }));
     return true;
   },
