@@ -13,6 +13,14 @@ internal class UpdaterNetworkTimeoutException(
     cause: Throwable,
 ) : IOException("Updater network timeout", cause)
 
+internal class UpdaterHttpException(
+    val statusCode: Int,
+    val rateLimited: Boolean,
+) : IOException("Updater HTTP response")
+
+internal class InvalidReleaseResponseException(cause: Throwable) :
+    IOException("Invalid release metadata", cause)
+
 internal object AndroidUpdatePolicy {
     const val VERSION_CODE_BASE = 2_000_000L
     const val MAX_VERSION_CODE = 2_100_000_000L
@@ -99,6 +107,13 @@ internal object AndroidUpdatePolicy {
             val cause = current ?: return "unknown"
             when (cause) {
                 is UpdaterNetworkTimeoutException -> return cause.diagnosticType
+                is UpdaterHttpException -> return when {
+                    cause.rateLimited -> "GitHubRateLimitException"
+                    cause.statusCode in 400..499 -> "Http4xxException"
+                    cause.statusCode in 500..599 -> "Http5xxException"
+                    else -> "IOException"
+                }
+                is InvalidReleaseResponseException -> return "InvalidReleaseResponseException"
                 is SocketTimeoutException -> return "SocketTimeoutException"
                 is InterruptedIOException -> return "InterruptedIOException"
                 is UnknownHostException -> return "UnknownHostException"
