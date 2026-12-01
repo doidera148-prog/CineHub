@@ -1176,6 +1176,10 @@ jobs:
           done
           # A Activity Compose é exported=false: o teste instrumentado inicia-a
           # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
+          # Os testes gravam hierarquia e screenshot no diretório externo privado do app.
+          # O trap coleta a evidência mesmo quando connectedDebugAndroidTest termina com falha.
+          mkdir -p test-evidence/compose-focus
+          trap 'adb -s "$ADB_SERIAL" pull /sdcard/Android/data/com.cinehub.app/files/diagnostics/. test-evidence/compose-focus/ >/dev/null 2>&1 || true' EXIT
           (
             cd src-tauri/gen/android
             # Preserva o código de saída do Gradle através do tee.
