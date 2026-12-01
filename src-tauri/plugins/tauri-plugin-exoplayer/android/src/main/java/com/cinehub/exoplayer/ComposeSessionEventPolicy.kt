@@ -37,7 +37,7 @@ internal object ComposeSessionEventPolicy {
         val allowedFields = eventFields[event.type] ?: return null
         if (event.payload.keys != allowedFields) return null
         if (event.payload.values.any { it.isBlank() } && event.type != "exit" &&
-            !(event.type == "detail_open" && event.payload["contentKind"] == "")
+            !(event.type in setOf("detail_open", "stream_select") && event.payload["contentKind"] == "")
         ) return null
         if (event.type == "navigate" &&
             event.payload["route"] !in setOf("home", "search", "library", "addons", "settings", "back")
