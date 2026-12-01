@@ -1163,49 +1163,52 @@ private fun CineHubComposeSettings(
                     }
                 }
             }
-            item {
-                Text("Atualizações do CineHub", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("A instalação só começa após sua confirmação e sempre usa o instalador oficial do Android.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("stable" to "Estável", "beta" to "Beta").forEach { option ->
+            if (updater?.has("updateChannel") == true) {
+                item {
+                    Text("Atualizações do CineHub", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("A instalação só começa após sua confirmação e sempre usa o instalador oficial do Android.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("stable" to "Estável", "beta" to "Beta").forEach { option ->
+                            Button(
+                                onClick = { onUpdaterAction("channel", option.first) },
+                                enabled = !updateBusy,
+                            ) { Text((if (updateChannel == option.first) "✓ " else "") + option.second) }
+                        }
+                    }
+                    Text(updateStatus.ifBlank { "Toque em Verificar para consultar atualizações." }, color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    if (updateNotes.isNotBlank()) {
+                        Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { onUpdaterAction("channel", option.first) },
+                            onClick = { onUpdaterAction(if (updateAvailable) "install" else "check", "none") },
                             enabled = !updateBusy,
-                        ) { Text((if (updateChannel == option.first) "✓ " else "") + option.second) }
+                            modifier = Modifier.testTag("compose-updater-check"),
+                        ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
+                        Button(
+                            onClick = { onUpdaterAction("notifications", "none") },
+                            enabled = !updateBusy,
+                            modifier = Modifier.testTag("compose-updater-notifications"),
+                        ) { Text("Notificações") }
+                    }
+                    if (updatePermissionRequired) {
+                        Button(
+                            onClick = { onUpdaterAction("permission", "none") },
+                            enabled = !updateBusy,
+                            modifier = Modifier.testTag("compose-updater-permission"),
+                        ) { Text("Permitir instalação") }
+                        Text("Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    }
+                    Text("Diagnóstico da assinatura", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                    if (updateDiagnostic.isNotBlank()) {
+                        Text(updateDiagnostic.take(1_800), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onUpdaterAction("signature", "none") }, enabled = !updateBusy) { Text("Consultar") }
+                        Button(onClick = { onUpdaterAction("copy_signature", "none") }, enabled = !updateBusy && updateDiagnostic.isNotBlank()) { Text("Copiar") }
                     }
                 }
-                Text(updateStatus.ifBlank { "Toque em Verificar para consultar atualizações." }, color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                if (updateNotes.isNotBlank()) {
-                    Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { onUpdaterAction(if (updateAvailable) "install" else "check", "none") },
-                        enabled = !updateBusy,
-                        modifier = Modifier.testTag("compose-updater-check"),
-                    ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
-                    Button(
-                        onClick = { onUpdaterAction("notifications", "none") },
-                        enabled = !updateBusy,
-                        modifier = Modifier.testTag("compose-updater-notifications"),
-                    ) { Text("Notificações") }
-                }
-                if (updatePermissionRequired) {
-                    Button(
-                        onClick = { onUpdaterAction("permission", "none") },
-                        enabled = !updateBusy,
-                        modifier = Modifier.testTag("compose-updater-permission"),
-                    ) { Text("Permitir instalação") }
-                    Text("Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                }
-                Text("Diagnóstico da assinatura", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
-                if (updateDiagnostic.isNotBlank()) {
-                    Text(updateDiagnostic.take(1_800), color = Color(0xFF9CA3AF), fontSize = 11.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onUpdaterAction("signature", "none") }, enabled = !updateBusy) { Text("Consultar") }
-                    Button(onClick = { onUpdaterAction("copy_signature", "none") }, enabled = !updateBusy && updateDiagnostic.isNotBlank()) { Text("Copiar") }
-                }
+    
             }
             item {
                 Button(onClick = {
