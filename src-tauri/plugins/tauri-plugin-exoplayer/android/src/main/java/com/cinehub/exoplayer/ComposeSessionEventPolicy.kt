@@ -3,9 +3,10 @@ package com.cinehub.exoplayer
 /**
  * Wire contract for the long-lived Compose UI session.
  *
- * Only identifiers and user intent cross this boundary. Media URLs, addon URLs,
- * magnet links, headers, filesystem paths and playback tokens are deliberately
- * absent from the event schema.
+ * Only identifiers and user intent cross this boundary. Media URLs, magnet links,
+ * headers, filesystem paths and playback tokens are deliberately absent. A
+ * user-entered addon manifest URL is the sole URL exception and is scheme/size
+ * checked here before the Rust addon installer performs its own validation.
  */
 internal data class ComposeSessionEvent(
     val sessionId: String,
