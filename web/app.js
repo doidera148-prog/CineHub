@@ -48,7 +48,24 @@ window.addEventListener('cinehub:native-session-event', (event) => {
 });
 
 async function loadComposeAddons(message = '') {
-  const response = await call('list_addons');
+  let response;
+  try {
+    response = await call('list_addons');
+  } catch (error) {
+    logEvent('WARN', 'não foi possível carregar a lista de addons Compose', {
+      source: 'native_ui', component: 'compose_addons', phase: 'load',
+      codeRef: 'web.app.compose_addons.load',
+      telemetryReported: error?.telemetryReported === true,
+    });
+    window.CineHubNative.addonUrls = Object.create(null);
+    await window.CineHubNative.updateSession('addons', {
+      title: 'Addons',
+      installed: [],
+      community: [],
+      message: 'Não foi possível carregar os addons. Verifique a conexão e tente novamente.',
+    });
+    return;
+  }
   const installed = (Array.isArray(response) ? response : []).slice(0, 80);
   const urls = Object.create(null);
   const installedItems = installed.map((entry, index) => {
@@ -233,9 +250,30 @@ async function handleNativeComposeEvent(event) {
       const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
       if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
       if (window.CineHubNative.sessionId) {
-        const { meta } = await call('meta', { kind, id });
+        let meta;
+        try {
+          ({ meta } = await call('meta', { kind, id }));
+        } catch (error) {
+          logEvent('WARN', 'não foi possível carregar os detalhes Compose', {
+            source: 'native_ui', component: 'compose_details', phase: 'metadata',
+            codeRef: 'web.app.compose_details.load',
+            telemetryReported: error?.telemetryReported === true,
+          });
+          await window.CineHubNative.updateSession('details', {
+            id, kind, contentKind,
+            name: 'Título indisponível',
+            description: 'Não foi possível carregar os detalhes. Verifique a conexão e tente novamente.',
+            videos: [],
+          });
+          return;
+        }
         if (!meta) {
-          await window.CineHubNative.updateSession('details', { id, kind, contentKind, name: 'Título indisponível', description: 'Não foi possível obter os metadados deste título.', videos: [] });
+          await window.CineHubNative.updateSession('details', {
+            id, kind, contentKind,
+            name: 'Título indisponível',
+            description: 'Não foi possível obter os metadados deste título.',
+            videos: [],
+          });
           return;
         }
         window.CineHubNative.activeDetailMeta = meta;
@@ -270,8 +308,31 @@ async function handleNativeComposeEvent(event) {
       const kind = String(payload.kind || '');
       if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
       if (payload.action === 'sources') {
-        const { meta } = await call('meta', { kind, id });
-        if (meta) await loadStreams(kind, id, meta.name || 'Título', meta);
+        try {
+          const { meta } = await call('meta', { kind, id });
+          if (meta) {
+            await loadStreams(kind, id, meta.name || 'Título', meta);
+          } else {
+            throw new Error('metadata_missing');
+          }
+        } catch (error) {
+          logEvent('WARN', 'não foi possível preparar a busca de fontes Compose', {
+            source: 'native_ui', component: 'compose_streams', phase: 'metadata',
+            codeRef: 'web.app.compose_streams.metadata',
+            telemetryReported: error?.telemetryReported === true,
+          });
+          window.CineHubNative.pendingStreamSelection = {
+            streams: [], subtitles: [], kind, id, label: 'Título', meta: null,
+          };
+          await update('streams', {
+            heading: 'Fontes',
+            title: 'Título',
+            retryLabel: 'Buscar fontes novamente',
+            errorCount: 0,
+            options: [],
+            message: 'Não foi possível preparar a busca de fontes. Tente novamente.',
+          });
+        }
       } else if (payload.action === 'episode') {
         const parent = window.CineHubNative.activeDetailMeta;
         const episode = Array.isArray(parent?.videos) ? parent.videos.find((video) => video?.id === id) : null;
