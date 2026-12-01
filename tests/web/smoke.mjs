@@ -875,6 +875,54 @@ async function checkAndroidComposeConsent() {
     failures.push('[android-consent] recusa não persistiu com telemetria desativada');
   }
   await page.close();
+
+  const storageFailurePage = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  await storageFailurePage.addInitScript(fixtures);
+  await storageFailurePage.goto(`${base}/#/`);
+  await storageFailurePage.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_session'),
+    null,
+    { timeout: 15_000 },
+  );
+  await storageFailurePage.evaluate(() => {
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'cinehubTelemetryConsent') throw new Error('storage indisponível');
+      return originalSetItem.call(this, key, value);
+    };
+  });
+  const failureAccepted = await storageFailurePage.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 1,
+    type: 'telemetry_consent',
+    payload: { allowed: 'true' },
+  }));
+  if (!failureAccepted) failures.push('[android-consent] a ponte rejeitou o evento de consentimento com storage indisponível');
+  await storageFailurePage.waitForFunction(
+    () => window.__calls.some((call) =>
+      call.cmd === 'plugin:exoplayer|update_compose_session'
+      && JSON.parse(call.args?.payload || '{}').telemetryConsentRequired === true,
+    ),
+    { timeout: 8_000 },
+  );
+  const failedPersistence = await storageFailurePage.evaluate(() => ({
+    enabled: window.CineHubTelemetry.isEnabled(),
+    decision: window.CineHubTelemetry.hasDecision(),
+    promptPending: JSON.parse(
+      window.__calls.filter((call) => call.cmd === 'plugin:exoplayer|update_compose_session').at(-1)?.args?.payload || '{}',
+    ).telemetryConsentRequired,
+    notice: document.querySelector('#toast')?.textContent || '',
+  }));
+  if (failedPersistence.enabled || failedPersistence.decision || !failedPersistence.promptPending) {
+    failures.push('[android-consent] falha ao persistir não manteve a telemetria bloqueada e o consentimento pendente');
+  }
+  if (!failedPersistence.notice.includes('consentimento continua pendente')) {
+    failures.push('[android-consent] falha de persistência não foi explicada ao usuário');
+  }
+  await storageFailurePage.close();
 }
 
 async function checkAndroidComposeNavigationStack() {
