@@ -102,6 +102,25 @@ async function loadComposeSettings() {
   } catch {
     updateDiagnostic = 'Diagnóstico indisponível no momento.';
   }
+  let torrentStats = null;
+  if (store.get('showTorrentStats', false) === true) {
+    try {
+      const stats = await call('torrent_stats');
+      torrentStats = {
+        active: stats?.active === true,
+        download: formatRate(stats?.downloadSpeedBytes),
+        upload: formatRate(stats?.uploadSpeedBytes),
+        peers: Math.max(0, Number(stats?.peers) || 0),
+        peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
+        downloaded: formatBytes(stats?.downloadedBytes),
+        total: formatBytes(stats?.totalBytes),
+        state: String(stats?.state || '').slice(0, 64),
+        error: String(stats?.error || '').slice(0, 160),
+      };
+    } catch {
+      torrentStats = { active: false, error: 'Não foi possível consultar as estatísticas neste momento.' };
+    }
+  }
   await window.CineHubNative.updateSession('settings', {
     title: 'Configurações',
     theme: themePref(),
@@ -109,6 +128,7 @@ async function loadComposeSettings() {
     skipSegments: skipPref(),
     telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
     showTorrentStats: store.get('showTorrentStats', false) === true,
+    torrentStats,
     updateChannel: selectedAndroidUpdateChannel,
     updateStatus: String(updateStatus || 'Toque em Verificar para consultar atualizações.').slice(0, 320),
     updateNotes: String(release?.releaseNotes || '').slice(0, 1_000),
@@ -412,6 +432,25 @@ async function handleNativeComposeEvent(event) {
       await loadComposeSettings();
       break;
     }
+    case 'telemetry_consent': {
+      const allowed = payload.allowed === 'true';
+      const saved = window.CineHubTelemetry?.setEnabled(allowed) === true;
+      if (allowed && !saved) {
+        window.CineHubTelemetry?.setEnabled(false);
+        toast('Não foi possível salvar sua escolha. O envio de diagnósticos permanecerá desativado.');
+      }
+      const home = JSON.parse(window.CineHubNative.snapshots.home || '{"rows":[]}');
+      await update('home', { ...home, telemetryConsentRequired: false });
+      break;
+    }
+    case 'diagnostics_export': {
+      await exportDiagnostics();
+      break;
+    }
+    case 'torrent_stats_refresh': {
+      await loadComposeSettings();
+      break;
+    }
     case 'settings_save': {
       if (['system', 'dark', 'light'].includes(payload.theme)) {
         store.set('theme', payload.theme);
@@ -476,7 +515,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
@@ -1116,11 +1155,11 @@ async function homePage(alive) {
     }
   });
 
-  let composeLaunchAttempted = false;
+  let composeSessionOpening = false;
+  let latestComposeHomePayload = null;
   const openNativeHome = async () => {
-    if (!/Android/i.test(navigator.userAgent) || composeLaunchAttempted || pending !== 0 || !alive()) return;
-    composeLaunchAttempted = true;
-    const payload = JSON.stringify({
+    if (!/Android/i.test(navigator.userAgent) || !alive()) return;
+    const snapshot = {
       rows: rows.slice(0, 18).map((row) => ({
         title: String(row.title || 'Catálogo').slice(0, 100),
         metas: (row.metas || []).slice(0, 12).map((meta) => ({
@@ -1131,7 +1170,10 @@ async function homePage(alive) {
           releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
         })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
       })),
-    });
+      telemetryConsentRequired: window.CineHubTelemetry?.hasDecision() !== true,
+    };
+    const payload = JSON.stringify(snapshot);
+    latestComposeHomePayload = payload;
     if (payload.length > 180_000) {
       logEvent('WARN', 'snapshot da Home Compose excedeu o limite; interface Web mantida', {
         source: 'native_ui', component: 'compose_home', phase: 'payload_validation',
@@ -1139,8 +1181,21 @@ async function homePage(alive) {
       });
       return;
     }
+    if (composeSessionOpening) return;
     try {
-      await window.CineHubNative.openSession(payload);
+      if (!window.CineHubNative.sessionId) {
+        composeSessionOpening = true;
+        try {
+          await window.CineHubNative.openSession(payload);
+        } finally {
+          composeSessionOpening = false;
+        }
+        if (latestComposeHomePayload && latestComposeHomePayload !== payload) {
+          await window.CineHubNative.updateSession('home', latestComposeHomePayload);
+        }
+      } else {
+        await window.CineHubNative.updateSession('home', payload);
+      }
     } catch (error) {
       logEvent('WARN', 'Home Compose indisponível; interface Web mantida', {
         source: 'native_ui', component: 'compose_home', phase: 'native_bridge_call',
@@ -1167,6 +1222,8 @@ async function homePage(alive) {
     refreshCatalogHealth();
     if (pending === 0) void openNativeHome();
   };
+
+  if (/Android/i.test(navigator.userAgent)) void openNativeHome();
 
   try {
     await loadCatalogRows(['movie', 'series', 'anime'], alive, onCatalogRow, onCatalogStart, onCatalogKindError);
@@ -4675,7 +4732,7 @@ function requestTelemetryConsent() {
   dialog.showModal();
 }
 
-requestTelemetryConsent();
+if (!IS_ANDROID) requestTelemetryConsent();
 
 logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
