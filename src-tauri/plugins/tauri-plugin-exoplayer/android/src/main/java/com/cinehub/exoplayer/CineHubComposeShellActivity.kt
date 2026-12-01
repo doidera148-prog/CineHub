@@ -1186,35 +1186,35 @@ private fun CineHubComposeSettings(
     val initialFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
+    var initialFocusTargetReady by remember { mutableStateOf(false) }
 
-    // A Activity pode compor Configurações antes de a janela receber foco.
-    // Adiar a solicitação até a View estar anexada evita perder o foco inicial
-    // e deixar o D-pad sem um ponto de partida na LazyColumn.
-    DisposableEffect(composeHostView, initialFocusRequester) {
-        fun requestInitialFocus() {
-            composeHostView.post {
-                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                    composeHostView.isFocusable = true
-                    composeHostView.isFocusableInTouchMode = true
-                    if (!composeHostView.hasFocus()) {
-                        composeHostView.requestFocus()
+    // O FocusRequester só pode ser usado depois que o botão-alvo entrou na
+    // árvore de layout. A Activity pode já ter foco de janela antes disso;
+    // por isso a prontidão do alvo também participa do efeito.
+    DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
+        if (!initialFocusTargetReady) {
+            onDispose {}
+        } else {
+            fun requestInitialFocus() {
+                composeHostView.post {
+                    if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                        initialFocusRequester.requestFocus()
                     }
-                    inputModeManager.requestInputMode(InputMode.Keyboard)
-                    initialFocusRequester.requestFocus()
                 }
             }
-        }
 
-        val observer = composeHostView.viewTreeObserver
-        val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-            if (hasFocus) requestInitialFocus()
-        }
-        observer.addOnWindowFocusChangeListener(focusListener)
-        requestInitialFocus()
+            val observer = composeHostView.viewTreeObserver
+            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus) requestInitialFocus()
+            }
+            observer.addOnWindowFocusChangeListener(focusListener)
+            requestInitialFocus()
 
-        onDispose {
-            if (observer.isAlive) {
-                observer.removeOnWindowFocusChangeListener(focusListener)
+            onDispose {
+                if (observer.isAlive) {
+                    observer.removeOnWindowFocusChangeListener(focusListener)
+                }
             }
         }
     }
@@ -1244,7 +1244,9 @@ private fun CineHubComposeSettings(
                     Spacer(Modifier.weight(1f))
                     Button(
                         onClick = onClose,
-                        modifier = Modifier.focusRequester(initialFocusRequester),
+                        modifier = Modifier
+                            .focusRequester(initialFocusRequester)
+                            .onGloballyPositioned { initialFocusTargetReady = true },
                     ) { Text("Voltar") }
                 }
             }
