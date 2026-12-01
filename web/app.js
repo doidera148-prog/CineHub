@@ -2102,7 +2102,7 @@ async function detailPage(kind, id, alive, contentKind = '') {
   const meta = contentKind === 'anime'
     ? { ...fetchedMeta, catalogKind: 'anime', catalogProvider: 'anime-route' }
     : fetchedMeta;
-  if (/Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
+  if (composeSession) {
     window.CineHubNative.activeDetailMeta = meta;
     const payload = {
       id: String(meta.id || id).slice(0, 256),
@@ -2535,9 +2535,12 @@ function streamFailureMessage(error) {
 let streamsSeq = 0;
 async function loadStreams(kind, id, label, meta) {
   const seq = ++streamsSeq;
+  const composeSession = IS_ANDROID && IS_TAURI && Boolean(window.CineHubNative?.sessionId);
   const first = $('#streams') || $('#body');
-  if (!first) return;
-  first.innerHTML = '<div class="loading">Buscando fontes nos addons…</div>';
+  // A tela Compose não renderiza containers HTML de detalhe/fontes. Ainda assim,
+  // a busca permanece no runtime JS e o resultado segue para o snapshot nativo.
+  if (!first && !composeSession) return;
+  if (first) first.innerHTML = '<div class="loading">Buscando fontes nos addons…</div>';
 
   let result;
   try {
@@ -2580,19 +2583,6 @@ async function loadStreams(kind, id, label, meta) {
   // Fontes que tocam vêm primeiro, depois as de maior resolução (e dublagem em português).
   const allStreams = Array.isArray(result.streams) ? result.streams : [];
   const streams = sortStreams(allStreams);
-  const box = $('#streams') || $('#body');
-  if (!box) return;
-  box.innerHTML = '';
-
-  // Addons que falharam aparecem aqui, mesmo quando outros devolveram fontes.
-  const showErrors = () => {
-    for (const e of errors) {
-      const p = document.createElement('p');
-      p.className = 'muted small';
-      p.textContent = `${e.addon || 'Addon'}: ${addonFailureMessage(e.error)}`;
-      box.append(p);
-    }
-  };
 
   // A sessão Compose persistente recebe apenas metadados de apresentação.
   // A lista real de streams permanece no runtime JS e nunca sai para Kotlin.
@@ -2619,6 +2609,20 @@ async function loadStreams(kind, id, label, meta) {
     await window.CineHubNative.updateSession('streams', payload);
     return;
   }
+
+  const box = $('#streams') || $('#body');
+  if (!box) return;
+  box.innerHTML = '';
+
+  // Addons que falharam aparecem aqui, mesmo quando outros devolveram fontes.
+  const showErrors = () => {
+    for (const e of errors) {
+      const p = document.createElement('p');
+      p.className = 'muted small';
+      p.textContent = `${e.addon || 'Addon'}: ${addonFailureMessage(e.error)}`;
+      box.append(p);
+    }
+  };
 
   // Android sem sessão Compose mantém compatibilidade com a Activity isolada.
   if (/Android/i.test(navigator.userAgent)) {
