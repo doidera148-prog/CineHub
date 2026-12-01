@@ -1939,13 +1939,13 @@ private fun CineHubPlatformSessionScreen(
                 onTorrentStatsRefresh = onTorrentStatsRefresh,
             )
         }
-        return
+        return@CineHubComposeTheme
     }
     CineHubComposeTheme {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
         CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent, message = snapshot.message)
-        return
+        return@CineHubComposeTheme
     }
     if (snapshot.screen == "streams" && snapshot.streams != null) {
         CineHubComposeStreams(
@@ -1958,7 +1958,7 @@ private fun CineHubPlatformSessionScreen(
             onClose = { onNavigate("back") },
             onSelect = onStreamPick,
         )
-        return
+        return@CineHubComposeTheme
     }
     if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
         CineHubComposeAddons(
@@ -1967,7 +1967,7 @@ private fun CineHubPlatformSessionScreen(
             onAction = onAddonAction,
             onManualInstall = onAddonManualInstall,
         )
-        return
+        return@CineHubComposeTheme
     }
     if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
         CineHubComposeSettings(
@@ -1979,7 +1979,7 @@ private fun CineHubPlatformSessionScreen(
             onTorrentStatsRefresh = onTorrentStatsRefresh,
             onUpdaterAction = onUpdaterAction,
         )
-        return
+        return@CineHubComposeTheme
     }
     if (snapshot.screen == "details" && snapshot.detail != null) {
         CineHubComposeDetailScreen(
@@ -1987,7 +1987,7 @@ private fun CineHubPlatformSessionScreen(
             onClose = { onNavigate("back") },
             onSelect = onStreamSelect,
         )
-        return
+        return@CineHubComposeTheme
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
