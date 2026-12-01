@@ -605,18 +605,25 @@ jobs:
       - name: Remover dependências de teste obsoletas do módulo Tauri
         run: |
           python3 - <<'PY'
-          import re
           from pathlib import Path
+          import re
 
           cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
-          tauri_match = re.search(
-              r'(?ms)^\\[\\[package\\]\\]\\s+name = "tauri"\\s+version = "([^"]+)"',
-              cargo_lock,
+          tauri_package = next(
+              (
+                  package for package in cargo_lock.split("[[package]]")
+                  if '\\nname = "tauri"\\n' in package
+              ),
+              None,
           )
-          if tauri_match is None:
+          if tauri_package is None:
               raise SystemExit("Não foi possível resolver a versão de Tauri em Cargo.lock.")
 
-          tauri_version = tauri_match.group(1)
+          version_match = re.search(r'\\nversion = "([^"]+)"', tauri_package)
+          if version_match is None:
+              raise SystemExit("A versão de Tauri não está declarada no Cargo.lock.")
+
+          tauri_version = version_match.group(1)
           registry = Path.home() / ".cargo" / "registry" / "src"
           candidates = list(
               registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
@@ -629,8 +636,8 @@ jobs:
 
           gradle_file = candidates[0]
           obsolete = (
-              "androidTestImplementation(\\"androidx.test.ext:junit:1.1.5\\")",
-              "androidTestImplementation(\\"androidx.test.espresso:espresso-core:3.5.1\\")",
+              'androidTestImplementation("androidx.test.ext:junit:1.1.5")',
+              'androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")',
           )
           lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
           filtered = [
