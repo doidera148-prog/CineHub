@@ -447,11 +447,14 @@ async function handleNativeComposeEvent(event) {
     case 'telemetry_consent': {
       const allowed = payload.allowed === 'true';
       const saved = window.CineHubTelemetry?.setEnabled(allowed) === true;
-      if (allowed && !saved) {
-        window.CineHubTelemetry?.setEnabled(false);
-        toast('Não foi possível salvar sua escolha. O envio de diagnósticos permanecerá desativado.');
-      }
       const home = JSON.parse(window.CineHubNative.snapshots.home || '{"rows":[]}');
+      if (!saved) {
+        // Não esconder o consentimento quando a preferência não foi persistida.
+        // O backend de telemetria continua fail-closed e a escolha pode ser refeita.
+        toast('Não foi possível salvar sua escolha. O consentimento continua pendente e os diagnósticos permanecem desativados.');
+        await update('home', { ...home, telemetryConsentRequired: true });
+        break;
+      }
       await update('home', { ...home, telemetryConsentRequired: false });
       break;
     }
