@@ -69,6 +69,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1201,6 +1203,12 @@ internal fun CineHubComposeTelemetryConsent(
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.dpadFocusTrace(target: String): Modifier = onFocusChanged { state ->
+    if (state.isFocused) {
+        Log.i("CineHubDpadFocus", "focused target=$target")
+    }
+}
+
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
@@ -1423,6 +1431,8 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(consentFocusRequester)
                         .dpadRoute(up = skipFocusRequester, down = torrentFocusRequester)
+                        .dpadFocusTrace("consent")
+                        .semantics { contentDescription = if (telemetryEnabled) "telemetry-consent-enabled" else "telemetry-consent-disabled" }
                         .testTag("compose-settings-telemetry-consent"),
                 ) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
@@ -1493,6 +1503,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(advancedFocusRequester)
+                        .dpadFocusTrace("advanced")
                         .dpadRoute(
                             up = if (showTorrentStats) torrentRefreshFocusRequester else torrentFocusRequester,
                             down = if (advancedExpanded) {
@@ -1575,6 +1586,7 @@ internal fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(updaterCheckFocusRequester)
+                                .dpadFocusTrace("updater")
                                 .dpadRoute(
                                     up = if (advancedExpanded) exportFocusRequester else advancedFocusRequester,
                                     down = updaterNotificationsFocusRequester,
@@ -1643,6 +1655,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(saveFocusRequester)
+                        .dpadFocusTrace("save")
                         .dpadRoute(
                             up = when {
                                 updater?.has("updateChannel") == true && !updateBusy && updateDiagnostic.isNotBlank() -> updaterCopyFocusRequester
