@@ -445,6 +445,40 @@ async function checkWindowsPlayerFailure() {
   await page.close();
 }
 
+async function openAndroidComposeSourcePicker(page, beforeStreams = null) {
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(
+    () => window.CineHubNative?.sessionId === 'session_0123456789',
+    null,
+    { timeout: 15_000 },
+  );
+  if (beforeStreams) await page.evaluate(beforeStreams);
+  const detailAccepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 1,
+    type: 'detail_open',
+    payload: { id: 'tt1', kind: 'movie', contentKind: '' },
+  }));
+  if (!detailAccepted) throw new Error('Compose detail_open event was rejected');
+  await page.waitForFunction(
+    () => window.CineHubNative.currentScreen === 'details',
+    null,
+    { timeout: 10_000 },
+  );
+  const streamsAccepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 2,
+    type: 'stream_select',
+    payload: { action: 'sources', id: 'tt1', kind: 'movie', contentKind: '' },
+  }));
+  if (!streamsAccepted) throw new Error('Compose stream_select event was rejected');
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'),
+    null,
+    { timeout: 30_000 },
+  );
+}
+
 async function checkAndroidPlayer() {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
@@ -453,12 +487,11 @@ async function checkAndroidPlayer() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(fixturesWithConsent);
-  await page.goto(`${base}/#/detail/movie/tt1`);
-  await page.waitForFunction(() => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'));
-  await page.evaluate(() => localStorage.setItem('progress', JSON.stringify({
+  await openAndroidComposeSourcePicker(page, () => localStorage.setItem('progress', JSON.stringify({
     tt1: { t: 123, duration: 600, updated: Date.now(), watched: false, label: 'Teste', seriesId: 'tt1', type: 'movie', name: 'Título de teste' },
   })));
-  // O seletor Android é Compose: o fixture já retorna a seleção nativa acima.
+  // A seleção de fontes é alcançada pela mesma ponte usada pelos botões Compose:
+  // Home -> detalhe -> fontes; nenhum hash de rota Web deve ser necessário.
   // Não deve existir nem ser exigido um botão HTML `.stream` neste fluxo.
   await page.waitForFunction(() => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'));
   const args = await page.evaluate(() => window.__calls.find((call) => call.cmd === 'plugin:exoplayer|play')?.args);
@@ -482,12 +515,7 @@ async function checkAndroidPlayerFallback() {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
-  await page.goto(`${base}/#/detail/movie/tt1`);
-  await page.waitForFunction(
-    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'),
-    null,
-    { timeout: 30_000 },
-  );
+  await openAndroidComposeSourcePicker(page);
   await page.waitForFunction(
     () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
     null,
