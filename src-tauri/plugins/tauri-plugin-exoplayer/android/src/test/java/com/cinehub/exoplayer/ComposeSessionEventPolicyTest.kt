@@ -94,6 +94,48 @@ class ComposeSessionEventPolicyTest {
 
 
     @Test
+    fun validatesAddonActionsAndManualInstallSchemes() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_action", payload = mapOf("action" to "install", "addonId" to "community-2")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_action", payload = mapOf("action" to "install", "addonId" to "https://evil.test")),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_manual_install", payload = mapOf("url" to "https://addons.example/manifest.json")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_manual_install", payload = mapOf("url" to "file:///etc/passwd")),
+            ) != null,
+        )
+    }
+
+    @Test
+    fun validatesExtendedSettingsBooleans() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "settings_save",
+                    payload = mapOf(
+                        "theme" to "dark",
+                        "subtitleLanguage" to "pt",
+                        "skipSegments" to "true",
+                        "telemetryEnabled" to "false",
+                        "showTorrentStats" to "true",
+                    ),
+                ),
+            ) != null,
+        )
+    }
+
+    @Test
     fun acceptsValidStreamSelectionAndRejectsInvalidActions() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
