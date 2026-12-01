@@ -1536,7 +1536,6 @@ private fun CineHubComposeSessionScreen(
             onAdvanced = { },
             showAdvancedButton = false,
             onUpdaterAction = onUpdaterAction,
-            showAdvancedButton = false,
         )
         return
     }
