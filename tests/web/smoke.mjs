@@ -482,34 +482,41 @@ async function checkAndroidPlayerFallback() {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
-  await page.route('**/sample.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(1024) }));
   await page.goto(`${base}/#/detail/movie/tt1`);
   await page.waitForFunction(
     () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'),
+    null,
     { timeout: 30_000 },
   );
   await page.waitForFunction(
     () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
+    null,
     { timeout: 30_000 },
   );
-  await page.locator('#player:not(.hidden)').waitFor({ state: 'visible', timeout: 10_000 });
-  // A camada do player fica visível imediatamente antes de o Video.js terminar
-  // de refletir a fonte no elemento <video>. Aguarda a URL efetiva para evitar
-  // uma leitura prematura que falhe intermitentemente no runner de CI.
-  await page.waitForFunction(() => {
-    const video = document.querySelector('video');
-    const source = video?.currentSrc || video?.src;
-    return source?.includes('/sample.mp4');
-  }, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(
+    () => window.__calls.some((call) =>
+      call.cmd === 'plugin:exoplayer|update_compose_session'
+      && call.args?.screen === 'streams'
+      && JSON.parse(call.args?.payload || '{}').message?.includes('ExoPlayer não conseguiu iniciar'),
+    ),
+    { timeout: 10_000 },
+  );
   const result = await page.evaluate(() => ({
     nativeAttempted: window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
-    source: document.querySelector('video')?.currentSrc || document.querySelector('video')?.src,
+    webPlayerVisible: !document.querySelector('#player')?.classList.contains('hidden'),
     mediaProxy: window.__calls.some((call) => call.cmd === 'media_proxy_url'),
+    htmlVideoSource: document.querySelector('video')?.currentSrc || document.querySelector('video')?.src || '',
+    nativeMessage: JSON.parse(
+      window.__calls.filter((call) => call.cmd === 'plugin:exoplayer|update_compose_session' && call.args?.screen === 'streams').at(-1)?.args?.payload || '{}',
+    ).message || '',
+    activeScreen: window.CineHubNative.currentScreen,
   }));
-  if (!result.nativeAttempted) failures.push('[android-player-fallback] ExoPlayer nativo não foi tentado');
-  if (!result.source?.includes('/sample.mp4')) failures.push('[android-player-fallback] player web não assumiu após falha nativa');
-  if (!result.mediaProxy) failures.push('[android-player-fallback] fallback não preparou a fonte no proxy');
-  if (errors.length) failures.push(...errors.map((e) => `[android-player-fallback] ${e}`));
+  if (!result.nativeAttempted) failures.push('[android-player-failure] ExoPlayer nativo não foi tentado');
+  if (result.webPlayerVisible || result.htmlVideoSource) failures.push('[android-player-failure] falha do ExoPlayer abriu o player HTML5 escondido');
+  if (!result.mediaProxy) failures.push('[android-player-failure] fonte HTTP não passou pela validação/proxy antes do player');
+  if (!result.nativeMessage.includes('ExoPlayer não conseguiu iniciar')) failures.push('[android-player-failure] a falha não retornou à seleção Compose com mensagem');
+  if (result.activeScreen !== 'streams') failures.push('[android-player-failure] a sessão Compose não retornou à lista de fontes');
+  if (errors.length) failures.push(...errors.map((e) => `[android-player-failure] ${e}`));
   await page.close();
 }
 
