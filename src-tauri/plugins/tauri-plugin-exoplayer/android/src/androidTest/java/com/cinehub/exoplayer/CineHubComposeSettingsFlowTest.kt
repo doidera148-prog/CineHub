@@ -49,9 +49,11 @@ class CineHubComposeSettingsFlowTest {
         val focused = awaitFocusedText(device, "Voltar", timeoutMs = 5_000)
         if (!focused) {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val cacheDir = instrumentation.targetContext.cacheDir
-            val hierarchyFile = java.io.File(cacheDir, "compose-settings-initial-focus.xml")
-            val screenshotFile = java.io.File(cacheDir, "compose-settings-initial-focus.png")
+            val diagnosticsDir = instrumentation.targetContext.getExternalFilesDir("diagnostics")
+                ?: instrumentation.targetContext.cacheDir
+            diagnosticsDir.mkdirs()
+            val hierarchyFile = java.io.File(diagnosticsDir, "compose-settings-initial-focus.xml")
+            val screenshotFile = java.io.File(diagnosticsDir, "compose-settings-initial-focus.png")
             runCatching { device.dumpWindowHierarchy(hierarchyFile) }
             val hierarchy = runCatching { hierarchyFile.readText().take(24_000) }
                 .getOrDefault("<hierarquia indisponível>")
