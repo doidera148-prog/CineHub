@@ -621,15 +621,21 @@ jobs:
                   matches.append((gradle_file, filtered, removed))
 
           total = sum(removed for _, _, removed in matches)
-          if total != 1:
+          if total > 1:
               raise SystemExit(
-                  f"Esperada exatamente uma declaração de {artifact}; encontradas {total}. "
+                  f"Esperada no máximo uma declaração de {artifact}; encontradas {total}. "
                   "Não alterando dependências implicitamente."
               )
 
-          for gradle_file, filtered, _ in matches:
-              gradle_file.write_text("".join(filtered), encoding="utf-8")
-              print(f"Removida dependência de teste não utilizada: {gradle_file}")
+          if total == 0:
+              print(
+                  f"Dependência {artifact} ausente no template Tauri; "
+                  "nenhuma remoção necessária."
+              )
+          else:
+              for gradle_file, filtered, _ in matches:
+                  gradle_file.write_text("".join(filtered), encoding="utf-8")
+                  print(f"Removida dependência de teste não utilizada: {gradle_file}")
           PY
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
