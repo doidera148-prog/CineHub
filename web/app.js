@@ -99,7 +99,7 @@ async function loadComposeSettings() {
       .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
       .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
       .slice(0, 1_800);
-  } catch (_) {
+  } catch {
     updateDiagnostic = 'Diagnóstico indisponível no momento.';
   }
   await window.CineHubNative.updateSession('settings', {
@@ -219,7 +219,6 @@ async function handleNativeComposeEvent(event) {
     case 'stream_select': {
       const id = String(payload.id || '').trim();
       const kind = String(payload.kind || '');
-      const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
       if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
       if (payload.action === 'sources') {
         const { meta } = await call('meta', { kind, id });
