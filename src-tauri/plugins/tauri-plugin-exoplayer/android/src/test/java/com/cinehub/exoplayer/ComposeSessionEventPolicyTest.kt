@@ -92,6 +92,37 @@ class ComposeSessionEventPolicyTest {
         )
     }
 
+
+    @Test
+    fun acceptsValidStreamSelectionAndRejectsInvalidActions() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "stream_select",
+                    payload = mapOf(
+                        "action" to "episode",
+                        "id" to "episode-1",
+                        "kind" to "series",
+                        "contentKind" to "",
+                    ),
+                ),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "stream_select",
+                    payload = mapOf(
+                        "action" to "play-url",
+                        "id" to "episode-1",
+                        "kind" to "series",
+                        "contentKind" to "",
+                    ),
+                ),
+            ) != null,
+        )
+    }
+
     @Test
     fun sequenceGuardRejectsDuplicatesOldEventsAndForeignSessions() {
         val guard = ComposeSessionSequenceGuard("session_0123456789")
