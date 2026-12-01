@@ -891,6 +891,11 @@ async function checkBillboardAndSeriesFocus() {
   // A rota de série é exercitada em um contexto limpo para que o teste de foco
   // não dependa do timer/estado de interação do destaque da Home.
   const seriesPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const seriesPageErrors = [];
+  seriesPage.on('pageerror', (error) => seriesPageErrors.push(error.message));
+  seriesPage.on('console', (message) => {
+    if (message.type() === 'error') seriesPageErrors.push(message.text());
+  });
   await seriesPage.addInitScript(fixturesWithConsent);
   await seriesPage.goto(`${base}/#/detail/series/series-test`);
   await seriesPage.waitForFunction(
@@ -899,7 +904,23 @@ async function checkBillboardAndSeriesFocus() {
     { timeout: 8000 },
   );
   const watch = seriesPage.locator('.watch[data-watch="episode-1"]');
-  await watch.waitFor({ state: 'visible', timeout: 8000 });
+  const watchVisible = await watch.isVisible().catch(() => false);
+  if (!watchVisible) {
+    const renderState = await seriesPage.evaluate(() => ({
+      hash: location.hash,
+      userAgent: navigator.userAgent,
+      title: document.title,
+      viewText: document.querySelector('#view')?.innerText?.slice(0, 800) || '',
+      viewHtml: document.querySelector('#view')?.innerHTML?.slice(0, 2400) || '',
+      hasCineHubLib: Boolean(window.CineHubLib),
+      isSeriesLike: window.CineHubLib?.isSeriesLike?.('series') ?? null,
+      metaCalls: window.__calls.filter((call) => call.cmd === 'meta').map((call) => ({
+        args: call.args,
+        result: window.__lastMetaResult || null,
+      })),
+    }));
+    throw new Error(`[UX] série não renderizou o controle de episódio: ${JSON.stringify({ renderState, pageErrors: seriesPageErrors })}`);
+  }
   await watch.click();
   if (await seriesPage.evaluate(() => document.activeElement?.dataset.watch) !== 'episode-1') failures.push('[UX] marcar episódio como assistido perdeu o foco');
   await seriesPage.locator('.seasons .chip[data-s="2"]').click();
