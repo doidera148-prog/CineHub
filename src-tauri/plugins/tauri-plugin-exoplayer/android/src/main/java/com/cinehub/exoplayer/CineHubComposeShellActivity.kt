@@ -1231,14 +1231,13 @@ private fun CineHubComposeSettings(
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            // O grupo mantém a navegação DPAD dentro da lista e permite que
-            // o foco avance entre itens lazy; a LazyColumn traz o próximo item
-            // para a viewport durante a busca de foco.
+            // A coluna eager mantém todos os alvos DPAD compostos; a rolagem
+            // preserva o acesso aos controles sem depender de itens lazy.
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .padding(PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp))
                 .focusGroup(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column {
