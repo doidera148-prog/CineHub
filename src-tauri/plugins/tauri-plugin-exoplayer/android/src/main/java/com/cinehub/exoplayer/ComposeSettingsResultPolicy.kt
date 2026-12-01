@@ -14,7 +14,9 @@ internal object ComposeSettingsResultPolicy {
         if (!resultOk) return null
 
         return when (rawAction) {
-            "advanced", "library", "export_diagnostics" -> ComposeSettingsResult(action = rawAction, payload = null)
+            "advanced" -> ComposeSettingsResult(action = "advanced", payload = null)
+            "library" -> ComposeSettingsResult(action = "library", payload = null)
+            "export_diagnostics" -> ComposeSettingsResult(action = "export_diagnostics", payload = null)
             "save" -> {
                 val payload = rawPayload?.takeIf {
                     it.isNotBlank() && it.length <= MAX_PAYLOAD_CHARS
