@@ -607,6 +607,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
+          import subprocess
+
+          subprocess.run(
+              ["cargo", "fetch", "--locked", "--manifest-path", "src-tauri/Cargo.toml"],
+              check=True,
+          )
           cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
           tauri_package = next(
               (
