@@ -15,6 +15,9 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DECISION = "com.cinehub.exoplayer.test.TELEMETRY_CONSENT_DECISION"
+
+        @Volatile
+        var lastDecision: Boolean? = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +26,7 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CineHubComposeTelemetryConsent { allowed ->
                     decisionResult = allowed
+                    lastDecision = allowed
                     setResult(
                         Activity.RESULT_OK,
                         Intent().putExtra(EXTRA_DECISION, allowed),
