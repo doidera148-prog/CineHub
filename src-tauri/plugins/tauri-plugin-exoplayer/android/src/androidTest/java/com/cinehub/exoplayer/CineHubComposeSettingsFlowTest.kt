@@ -99,16 +99,21 @@ class CineHubComposeSettingsFlowTest {
         // AccessibilityNodeInfo.isFocused em todas as imagens Google TV.
         // A confirmação vem do onFocusChanged real no composable-alvo.
         device.executeShellCommand("logcat -c")
+        var focusLog = ""
         repeat(maxAttempts) {
             device.pressDPadDown()
             device.waitForIdle()
+            // Pare assim que o alvo realmente receber foco. Enviar dezenas de
+            // DOWN após alcançá-lo desloca o foco e invalida a ação seguinte.
+            focusLog = device.executeShellCommand("logcat -d -s CineHubDpadFocus:I")
+            if (focusLog.lineSequence().any { line ->
+                    line.contains("focused target=$focusTarget")
+                }
+            ) {
+                return true
+            }
             SystemClock.sleep(25)
         }
-        val focusLog = device.executeShellCommand("logcat -d -s CineHubDpadFocus:I")
-        val reached = focusLog.lineSequence().any { line ->
-            line.contains("focused target=$focusTarget")
-        }
-        if (reached) return true
 
         val hierarchyFile = java.io.File(
             InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
@@ -136,16 +141,18 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             awaitSettingsWindowFocus(scenario, device)
             assertInitialBackFocus(scenario, device)
-            assertNotNull(
-                "O controle de consentimento precisa estar visível",
-                device.wait(Until.findObject(By.desc("telemetry-consent-disabled")), 10_000),
-            )
-
+            // O consentimento fica abaixo da primeira dobra da tela; só deve
+            // ser procurado na árvore de acessibilidade depois que a rolagem
+            // por foco o trouxer para a viewport.
             // A tela define foco inicial no primeiro controle e mantém todos os
             // controles da lista em um único grupo de navegação/rolagem DPAD.
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
                 focusTextWithDpad(device, "Compartilhar diagnósticos técnicos", "consent"),
+            )
+            assertNotNull(
+                "O controle de consentimento deve ficar acessível após receber foco",
+                device.wait(Until.findObject(By.desc("telemetry-consent-disabled")), 5_000),
             )
 
             device.pressDPadCenter()
@@ -274,10 +281,9 @@ class CineHubComposeSettingsFlowTest {
                 assertFalse("Cancelar não pode finalizar a tela de Configurações", activity.isFinishing)
             }
 
-            assertTrue(
-                "A atualização deve continuar acessível após cancelar",
-                focusTextWithDpad(device, "Atualizar", "updater"),
-            )
+            // Cancelar deve devolver o foco ao botão que abriu o diálogo.
+            // Validamos a restauração acionando-o novamente sem uma nova sequência
+            // de DOWN que poderia deslocar o foco para outro controle.
             device.pressDPadCenter()
             device.waitForIdle()
             assertNotNull(
