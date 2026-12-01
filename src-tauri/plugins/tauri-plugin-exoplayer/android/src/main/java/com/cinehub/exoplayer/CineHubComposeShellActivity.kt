@@ -1166,6 +1166,7 @@ internal fun CineHubComposeTelemetryConsent(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
@@ -1175,8 +1176,14 @@ private fun Modifier.dpadRoute(
             false
         } else {
             when (event.key) {
-                Key.DirectionUp -> up?.requestFocus() ?: false
-                Key.DirectionDown -> down?.requestFocus() ?: false
+                Key.DirectionUp -> up?.let { requester ->
+                    requester.requestFocus()
+                    true
+                } ?: false
+                Key.DirectionDown -> down?.let { requester ->
+                    requester.requestFocus()
+                    true
+                } ?: false
                 else -> false
             }
         }
