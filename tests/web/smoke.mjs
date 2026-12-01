@@ -484,9 +484,15 @@ async function checkAndroidPlayerFallback() {
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
   await page.route('**/sample.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(1024) }));
   await page.goto(`${base}/#/detail/movie/tt1`);
-  await page.locator('.stream').waitFor({ state: 'visible' });
-  await page.locator('.stream').click();
-  await page.locator('#player:not(.hidden)').waitFor({ state: 'visible' });
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'),
+    { timeout: 30_000 },
+  );
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
+    { timeout: 30_000 },
+  );
+  await page.locator('#player:not(.hidden)').waitFor({ state: 'visible', timeout: 10_000 });
   // A camada do player fica visível imediatamente antes de o Video.js terminar
   // de refletir a fonte no elemento <video>. Aguarda a URL efetiva para evitar
   // uma leitura prematura que falhe intermitentemente no runner de CI.
