@@ -1062,6 +1062,87 @@ async function checkAndroidComposeNavigationStack() {
   await page.close();
 }
 
+async function checkAndroidComposeDataErrors() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(fixtures);
+  await page.addInitScript(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, args) => {
+      if (command === 'meta') throw new Error('metadata private failure');
+      if (command === 'list_addons') throw new Error('addon private failure');
+      return originalInvoke(command, args);
+    };
+  });
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(
+    () => window.CineHubNative?.sessionId === 'session_0123456789',
+    null,
+    { timeout: 15_000 },
+  );
+
+  const detailAccepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 1,
+    type: 'detail_open',
+    payload: { id: 'tt1', kind: 'movie', contentKind: '' },
+  }));
+  if (!detailAccepted) failures.push('[android-compose-errors] detail_open event rejected');
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|update_compose_session'
+      && call.args?.screen === 'details'
+      && JSON.parse(call.args?.payload || '{}').description?.includes('Não foi possível carregar os detalhes')),
+    { timeout: 10_000 },
+  );
+
+  const sourcesAccepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 2,
+    type: 'stream_select',
+    payload: { action: 'sources', id: 'tt1', kind: 'movie', contentKind: '' },
+  }));
+  if (!sourcesAccepted) failures.push('[android-compose-errors] stream_select event rejected');
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|update_compose_session'
+      && call.args?.screen === 'streams'
+      && JSON.parse(call.args?.payload || '{}').message?.includes('Não foi possível preparar a busca de fontes')),
+    { timeout: 10_000 },
+  );
+
+  const addonsAccepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 3,
+    type: 'navigate',
+    payload: { route: 'addons' },
+  }));
+  if (!addonsAccepted) failures.push('[android-compose-errors] addons navigation event rejected');
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|update_compose_session'
+      && call.args?.screen === 'addons'
+      && JSON.parse(call.args?.payload || '{}').message?.includes('Não foi possível carregar os addons')),
+    { timeout: 10_000 },
+  );
+  const safeMessages = await page.evaluate(() => {
+    const payloads = window.__calls
+      .filter((call) => call.cmd === 'plugin:exoplayer|update_compose_session')
+      .map((call) => call.args?.payload || '{}')
+      .join('\n');
+    return {
+      rawMetadataErrorLeaked: payloads.includes('metadata private failure'),
+      rawAddonErrorLeaked: payloads.includes('addon private failure'),
+    };
+  });
+  if (safeMessages.rawMetadataErrorLeaked || safeMessages.rawAddonErrorLeaked) {
+    failures.push('[android-compose-errors] texto bruto de erro do backend vazou para snapshots Compose');
+  }
+  if (errors.length) failures.push(...errors.map((e) => `[android-compose-errors] ${e}`));
+  await page.close();
+}
+
 async function checkAndroidComposeStartupFailure() {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
@@ -1139,7 +1220,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); await checkAndroidComposeStartupFailure(); }
+try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); await checkAndroidComposeDataErrors(); await checkAndroidComposeStartupFailure(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
