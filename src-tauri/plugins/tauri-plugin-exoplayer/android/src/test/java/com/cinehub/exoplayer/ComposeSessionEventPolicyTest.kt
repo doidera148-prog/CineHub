@@ -152,6 +152,35 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun validatesUpdaterActionsAndChannels() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "updater_action", payload = mapOf("action" to "check", "value" to "none")),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "updater_action", payload = mapOf("action" to "channel", "value" to "beta")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "updater_action", payload = mapOf("action" to "channel", "value" to "https://evil.test")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "updater_action", payload = mapOf("action" to "install", "value" to "beta")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "updater_action", payload = mapOf("action" to "open_url", "value" to "none")),
+            ) != null,
+        )
+    }
+
+    @Test
     fun acceptsValidStreamSelectionAndRejectsInvalidActions() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
