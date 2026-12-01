@@ -386,8 +386,20 @@ async function handleNativeComposeEvent(event) {
           const result = await call('plugin:android-updater|getSignatureDiagnostics');
           const diagnostic = String(result?.diagnostic || '').slice(0, 1_800);
           if (action === 'copy_signature' && diagnostic) {
-            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(diagnostic);
-            else throw new Error('Área de transferência indisponível neste dispositivo.');
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(diagnostic);
+            } else {
+              const field = document.createElement('textarea');
+              field.value = diagnostic;
+              field.setAttribute('readonly', '');
+              field.style.position = 'fixed';
+              field.style.opacity = '0';
+              document.body.append(field);
+              field.select();
+              const copied = document.execCommand('copy');
+              field.remove();
+              if (!copied) throw new Error('A cópia não foi autorizada pelo sistema.');
+            }
             toast('Diagnóstico copiado.');
           }
         }
