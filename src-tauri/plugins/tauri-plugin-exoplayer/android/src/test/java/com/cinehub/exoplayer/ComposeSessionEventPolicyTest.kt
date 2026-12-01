@@ -56,6 +56,42 @@ class ComposeSessionEventPolicyTest {
         )
     }
 
+
+    @Test
+    fun rejectsMissingRequiredFieldsAndUnknownNavigationRoutes() {
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "search_submit", payload = emptyMap()),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "navigate", payload = mapOf("route" to "open_url")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "detail_open", payload = mapOf("id" to "tt123", "kind" to "movie")),
+            ) != null,
+        )
+    }
+
+    @Test
+    fun validatesSettingsValues() {
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "settings_save",
+                    payload = mapOf(
+                        "theme" to "dark",
+                        "subtitleLanguage" to "pt",
+                        "telemetryEnabled" to "maybe",
+                    ),
+                ),
+            ) != null,
+        )
+    }
+
     @Test
     fun sequenceGuardRejectsDuplicatesOldEventsAndForeignSessions() {
         val guard = ComposeSessionSequenceGuard("session_0123456789")
