@@ -1054,9 +1054,10 @@ async function checkAndroidComposeNavigationStack() {
   const routeGuard = await page.evaluate(() => ({
     currentScreen: window.CineHubNative.currentScreen,
     sentinelStillPresent: document.querySelector('#legacy-route-sentinel') !== null,
+    hash: location.hash,
   }));
-  if (routeGuard.currentScreen !== 'settings' || !routeGuard.sentinelStillPresent) {
-    failures.push('[android-navigation] hashchange reativou a rota visual legada da WebView');
+  if (routeGuard.currentScreen !== 'settings' || !routeGuard.sentinelStillPresent || routeGuard.hash !== '#/') {
+    failures.push('[android-navigation] hashchange reativou a rota visual legada da WebView ou não foi normalizado para Home');
   }
   await page.close();
 }
