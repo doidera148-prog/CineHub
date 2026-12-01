@@ -1164,6 +1164,7 @@ internal fun CineHubComposeTelemetryConsent(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubComposeSettings(
     payload: String,
