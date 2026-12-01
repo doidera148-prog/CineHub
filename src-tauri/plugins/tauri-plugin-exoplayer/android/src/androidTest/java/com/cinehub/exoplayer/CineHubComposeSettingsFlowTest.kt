@@ -179,12 +179,9 @@ class CineHubComposeSettingsFlowTest {
                 enabledConsent,
             )
 
-            // A recomposição deve preservar o foco no mesmo controle para permitir
-            // revogação pela mesma ação de D-pad, sem clicar diretamente no nó.
-            assertTrue(
-                "O foco deve permanecer no controle de consentimento após recompor",
-                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos: Ligado", "consent", maxAttempts = 1),
-            )
+            // A segunda tecla central deve revogar o consentimento no mesmo controle.
+            // Isso valida a preservação do foco sem consultar o foco de acessibilidade
+            // do UiAutomator, que diverge do FocusState do Compose.
             device.pressDPadCenter()
             device.waitForIdle()
             val disabledAgain = device.wait(
