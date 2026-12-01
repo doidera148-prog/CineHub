@@ -28,6 +28,9 @@ internal object ComposeSessionEventPolicy {
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
         "settings_save" to setOf("theme", "subtitleLanguage", "skipSegments", "telemetryEnabled", "showTorrentStats"),
+        "telemetry_consent" to setOf("allowed"),
+        "diagnostics_export" to emptySet(),
+        "torrent_stats_refresh" to emptySet(),
         "addon_action" to setOf("action", "addonId"),
         "addon_manual_install" to setOf("url"),
         "updater_action" to setOf("action", "value"),
@@ -61,6 +64,9 @@ internal object ComposeSessionEventPolicy {
             if (event.payload["action"] !in setOf("play", "external", "retry") || index !in -1..199 ||
                 (event.payload["action"] == "retry") != (index == -1)
             ) return null
+        }
+        if (event.type == "telemetry_consent" && event.payload["allowed"] !in setOf("true", "false")) {
+            return null
         }
         if (event.type == "settings_save" &&
             (event.payload["theme"] !in setOf("system", "dark", "light") ||
