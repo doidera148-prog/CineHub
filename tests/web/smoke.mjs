@@ -18,7 +18,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const base = `http://127.0.0.1:${server.address().port}`;
-const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'plugin:exoplayer|open_compose_session':return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); ${fixtures}`;
 const routes = ['#/', '#/movies', '#/series', '#/animes', '#/search?q=filme', '#/library', '#/addons', '#/detail/movie/tt1'];
 const failures = [];
@@ -827,6 +827,55 @@ async function checkBillboardAndSeriesFocus() {
   await page.close();
 }
 
+async function checkAndroidComposeConsent() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  await page.addInitScript(fixtures);
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_session'),
+    { timeout: 15_000 },
+  );
+  const initial = await page.evaluate(() => {
+    const call = window.__calls.find((entry) => entry.cmd === 'plugin:exoplayer|open_compose_session');
+    return {
+      payload: JSON.parse(call?.args?.payload || '{}'),
+      consentDialog: document.querySelector('#telemetry-consent-title') !== null,
+      consentStored: localStorage.getItem('cinehubTelemetryConsent'),
+    };
+  });
+  if (initial.payload.telemetryConsentRequired !== true) {
+    failures.push('[android-consent] primeiro início não abriu a decisão de consentimento na sessão Compose');
+  }
+  if (initial.consentDialog) failures.push('[android-consent] diálogo HTML antigo ainda aparece no Android');
+  if (initial.consentStored !== null) failures.push('[android-consent] consentimento foi gravado sem decisão do usuário');
+
+  const accepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 1,
+    type: 'telemetry_consent',
+    payload: { allowed: 'false' },
+  }));
+  if (!accepted) failures.push('[android-consent] a ponte rejeitou a decisão explícita do usuário');
+  await page.waitForFunction(
+    () => window.__calls.some((call) =>
+      call.cmd === 'plugin:exoplayer|update_compose_session'
+      && JSON.parse(call.args?.payload || '{}').telemetryConsentRequired === false,
+    ),
+    { timeout: 8_000 },
+  );
+  const finalState = await page.evaluate(() => ({
+    enabled: window.CineHubTelemetry.isEnabled(),
+    decision: localStorage.getItem('cinehubTelemetryConsent'),
+  }));
+  if (finalState.enabled || finalState.decision !== 'false') {
+    failures.push('[android-consent] recusa não persistiu com telemetria desativada');
+  }
+  await page.close();
+}
+
 async function checkAddonAccessibilityAndOnboarding() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.addInitScript(fixturesWithConsent);
@@ -881,7 +930,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
