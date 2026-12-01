@@ -124,6 +124,30 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun acceptsBoundedStreamPickAndRejectsInvalidIndicesOrActionPairs() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "stream_pick", payload = mapOf("index" to "0", "action" to "play")),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "retry")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "stream_pick", payload = mapOf("index" to "200", "action" to "play")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "play")),
+            ) != null,
+        )
+    }
+
+    @Test
     fun sequenceGuardRejectsDuplicatesOldEventsAndForeignSessions() {
         val guard = ComposeSessionSequenceGuard("session_0123456789")
         assertTrue(guard.accept(event(sequence = 1)))
