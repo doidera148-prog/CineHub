@@ -174,6 +174,32 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 ComposeSessionBridge.emit(it, "stream_pick", mapOf("index" to index.toString(), "action" to action))
                             }
                         },
+                        onAddonAction = { action, addonId ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "addon_action", mapOf("action" to action, "addonId" to addonId))
+                            }
+                        },
+                        onAddonManualInstall = { url ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "addon_manual_install", mapOf("url" to url.take(2_048)))
+                            }
+                        },
+                        onSettingsSave = { settings ->
+                            runCatching { org.json.JSONObject(settings) }.getOrNull()?.let { values ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it, "settings_save",
+                                        mapOf(
+                                            "theme" to values.optString("theme"),
+                                            "subtitleLanguage" to values.optString("subtitleLanguage"),
+                                            "skipSegments" to values.optBoolean("skipSegments").toString(),
+                                            "telemetryEnabled" to values.optBoolean("telemetryEnabled").toString(),
+                                            "showTorrentStats" to values.optBoolean("showTorrentStats").toString(),
+                                        ),
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }
@@ -964,13 +990,19 @@ private fun parseComposeSettings(payload: String): ComposeSettingsState = try {
         subtitleLanguage = json.optString("subtitleLanguage").takeIf { it.isNotBlank() },
         skipSegments = json.optBoolean("skipSegments", true),
         telemetryEnabled = json.optBoolean("telemetryEnabled", false),
+        showTorrentStats = json.optBoolean("showTorrentStats", false),
     )
 } catch (_: Exception) {
     ComposeSettingsPolicy.normalize(null, null, null, null)
 }
 
 @Composable
-private fun CineHubComposeAddons(payload: String, onClose: () -> Unit, onAction: (String, String) -> Unit) {
+private fun CineHubComposeAddons(
+    payload: String,
+    onClose: () -> Unit,
+    onAction: (String, String) -> Unit,
+    onManualInstall: (String) -> Unit,
+) {
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
@@ -990,16 +1022,15 @@ private fun CineHubComposeAddons(payload: String, onClose: () -> Unit, onAction:
             itemsIndexed((0 until installed.length()).toList()) { _, index ->
                 val entry = installed.optJSONObject(index)
                 val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
-                val url = entry?.optString("url").orEmpty()
+                val addonId = entry?.optString("id").orEmpty()
                 val description = entry?.optString("description").orEmpty()
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                             if (description.isNotBlank()) Text(description, color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 2)
-                            Text(url, color = Color(0xFF9CA3AF), fontSize = 10.sp, maxLines = 2)
                         }
-                        Button(onClick = { onAction("remove", url) }, enabled = url.isNotBlank(), modifier = Modifier.testTag("compose-addon-remove-" + index), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633344))) { Text("Remover") }
+                        Button(onClick = { onAction("remove", addonId) }, enabled = addonId.isNotBlank(), modifier = Modifier.testTag("compose-addon-remove-" + index), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633344))) { Text("Remover") }
                     }
                 }
             }
@@ -1008,19 +1039,19 @@ private fun CineHubComposeAddons(payload: String, onClose: () -> Unit, onAction:
                 val entry = community.optJSONObject(index)
                 val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
                 val description = entry?.optString("description").orEmpty()
-                val url = entry?.optString("url").orEmpty()
+                val addonId = entry?.optString("id").orEmpty()
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                         if (description.isNotBlank()) Text(description, color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                        Button(onClick = { onAction("install", url) }, enabled = url.startsWith("https://") || url.startsWith("http://"), modifier = Modifier.testTag("compose-addon-community-install-" + index)) { Text("Instalar") }
+                        Button(onClick = { onAction("install", addonId) }, enabled = addonId.isNotBlank(), modifier = Modifier.testTag("compose-addon-community-install-" + index)) { Text("Instalar") }
                     }
                 }
             }
             item {
                 Text("Instalação manual", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(value = manualUrl, onValueChange = { manualUrl = it.take(2_048) }, modifier = Modifier.fillMaxWidth().testTag("compose-addon-url"), label = { Text("URL do manifest.json ou stremio://") }, singleLine = true)
-                Button(onClick = { onAction("install", manualUrl.trim()) }, enabled = manualUrl.trim().startsWith("https://") || manualUrl.trim().startsWith("http://") || manualUrl.trim().startsWith("stremio://"), modifier = Modifier.testTag("compose-addon-install")) { Text("Instalar addon") }
+                Button(onClick = { onManualInstall(manualUrl.trim()) }, enabled = manualUrl.trim().startsWith("https://") || manualUrl.trim().startsWith("http://") || manualUrl.trim().startsWith("stremio://"), modifier = Modifier.testTag("compose-addon-install")) { Text("Instalar addon") }
             }
         }
     }
@@ -1033,6 +1064,7 @@ private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave:
     var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
     var skipSegments by remember { mutableStateOf(initial.skipSegments) }
     var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
+    var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1073,9 +1105,11 @@ private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave:
                 }
             }
             item {
-                Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced")) {
-                    Text("Mais configurações · Interface completa")
+                Text("Rede e torrent", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Button(onClick = { showTorrentStats = !showTorrentStats }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Estatísticas de rede do torrent: " + if (showTorrentStats) "Ligado" else "Desligado")
                 }
+                Text("As estatísticas são consultadas somente enquanto esta opção está ligada.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
             }
             item {
                 Button(onClick = {
@@ -1084,6 +1118,7 @@ private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave:
                         .put("subtitleLanguage", subtitleLanguage)
                         .put("skipSegments", skipSegments)
                         .put("telemetryEnabled", telemetryEnabled)
+                        .put("showTorrentStats", showTorrentStats)
                         .toString())
                 }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-save")) {
                     Text("Salvar configurações")
@@ -1329,6 +1364,8 @@ private data class ComposeSessionSnapshot(
     val catalogs: List<PreviewCatalog> = emptyList(),
     val detail: ComposeDetailData? = null,
     val streams: ComposeStreamsData? = null,
+    val addonsPayload: String? = null,
+    val settingsPayload: String? = null,
     val message: String = "",
 )
 
@@ -1340,6 +1377,8 @@ private fun parseComposeSessionSnapshot(screen: String, payload: String): Compos
         val title = root.optString("title", "CineHub").trim().take(120).ifBlank { "CineHub" }
         val detail = if (screen == "details") parseComposeDetail(payload) else null
         val streams = if (screen == "streams") parseComposeStreams(payload) else null
+        val addonsPayload = if (screen == "addons") payload else null
+        val settingsPayload = if (screen == "settings") payload else null
         if (screen == "details" && detail == null) return null
         if (screen == "streams" && streams == null) return null
         ComposeSessionSnapshot(
@@ -1348,6 +1387,8 @@ private fun parseComposeSessionSnapshot(screen: String, payload: String): Compos
             catalogs = if (screen in setOf("details", "streams")) emptyList() else parsePreviewCatalogs(payload),
             detail = detail,
             streams = streams,
+            addonsPayload = addonsPayload,
+            settingsPayload = settingsPayload,
             message = root.optString("message", "").trim().take(240),
         )
     } catch (_: Exception) {
@@ -1363,6 +1404,9 @@ private fun CineHubComposeSessionScreen(
     onSelect: (PreviewItem) -> Unit,
     onStreamSelect: (String, String, String, String) -> Unit,
     onStreamPick: (Int, String) -> Unit,
+    onAddonAction: (String, String) -> Unit,
+    onAddonManualInstall: (String) -> Unit,
+    onSettingsSave: (String) -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     if (snapshot.screen == "streams" && snapshot.streams != null) {
@@ -1375,6 +1419,24 @@ private fun CineHubComposeSessionScreen(
             message = snapshot.streams.message,
             onClose = { onNavigate("back") },
             onSelect = onStreamPick,
+        )
+        return
+    }
+    if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
+        CineHubComposeAddons(
+            payload = snapshot.addonsPayload,
+            onClose = { onNavigate("back") },
+            onAction = onAddonAction,
+            onManualInstall = onAddonManualInstall,
+        )
+        return
+    }
+    if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
+        CineHubComposeSettings(
+            payload = snapshot.settingsPayload,
+            onClose = { onNavigate("back") },
+            onSave = onSettingsSave,
+            onAdvanced = { },
         )
         return
     }
