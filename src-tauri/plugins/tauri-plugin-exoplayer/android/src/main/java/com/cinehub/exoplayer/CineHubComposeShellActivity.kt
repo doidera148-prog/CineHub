@@ -1195,7 +1195,12 @@ private fun CineHubComposeSettings(
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().focusGroup(),
+            // Não agrupe a LazyColumn inteira em focusGroup: itens ainda não
+            // compostos ficam fora da busca espacial e o D-pad não consegue
+            // solicitar que a lista role até "Mais configurações"/"Salvar".
+            // O foco padrão da LazyColumn faz a rolagem quando o próximo item
+            // precisa entrar na viewport.
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

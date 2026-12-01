@@ -12,14 +12,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
-    private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 64): Boolean {
+    private fun focusedText(device: UiDevice): String? {
+        // Compose republishes accessibility nodes after LazyColumn scroll and
+        // state recomposition. A UiObject2 captured just before that update can
+        // become stale between findObject() and getText().
+        return try {
+            device.findObject(By.focused(true))?.text
+        } catch (_: androidx.test.uiautomator.StaleObjectException) {
+            null
+        }
+    }
+
+    private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 96): Boolean {
         repeat(maxAttempts) {
-            val focused = device.findObject(By.focused(true))
-            if (focused?.text.orEmpty().contains(phrase)) return true
+            if (focusedText(device).orEmpty().contains(phrase)) return true
             device.pressDPadDown()
             device.waitForIdle()
         }
-        return device.findObject(By.focused(true))?.text.orEmpty().contains(phrase)
+        return focusedText(device).orEmpty().contains(phrase)
     }
 
     @Test
@@ -56,13 +66,9 @@ class CineHubComposeSettingsFlowTest {
 
             // A recomposição deve preservar o foco no mesmo controle para permitir
             // revogação pela mesma ação de D-pad, sem clicar diretamente no nó.
-            val enabledFocused = device.wait(
-                Until.findObject(By.focused(true)),
-                5_000,
-            )
             assertTrue(
                 "O foco deve permanecer no controle de consentimento após recompor",
-                enabledFocused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos: Ligado"),
+                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos: Ligado", maxAttempts = 1),
             )
             device.pressDPadCenter()
             device.waitForIdle()
