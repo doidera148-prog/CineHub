@@ -99,9 +99,56 @@ async function handleNativeComposeEvent(event) {
     case 'detail_open': {
       const id = String(payload.id || '').trim();
       const kind = String(payload.kind || '');
+      const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
       if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
-      const animeContext = kind === 'anime' || payload.contentKind === 'anime' ? '/anime' : '';
-      location.hash = '#/detail/' + encodeURIComponent(kind) + '/' + encodeURIComponent(id) + animeContext;
+      if (window.CineHubNative.sessionId) {
+        const { meta } = await call('meta', { kind, id });
+        if (!meta) {
+          await window.CineHubNative.updateSession('details', { id, kind, contentKind, name: 'Título indisponível', description: 'Não foi possível obter os metadados deste título.', videos: [] });
+          return;
+        }
+        window.CineHubNative.activeDetailMeta = meta;
+        const detail = {
+          id: String(meta.id || id).slice(0, 256),
+          kind: String(meta.type || kind).slice(0, 20),
+          contentKind: contentKind || (meta.catalogKind === 'anime' ? 'anime' : ''),
+          name: String(meta.name || '').slice(0, 160),
+          description: String(meta.description || '').slice(0, 1600),
+          releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
+          imdbRating: String(meta.imdbRating || '').slice(0, 24),
+          genres: (Array.isArray(meta.genres) ? meta.genres : []).slice(0, 12).map((value) => String(value).slice(0, 48)),
+          videos: (Array.isArray(meta.videos) ? meta.videos : []).slice(0, 120).filter((video) => video && video.id).map((video) => ({
+            id: String(video.id).slice(0, 256),
+            title: String(video.title || video.name || '').slice(0, 160),
+            season: Number.isInteger(Number(video.season)) ? Number(video.season) : 0,
+            episode: Number.isInteger(Number(video.episode)) ? Number(video.episode) : 0,
+          })),
+        };
+        await window.CineHubNative.updateSession('details', detail);
+      } else {
+        const animeContext = kind === 'anime' || contentKind === 'anime' ? '/anime' : '';
+        location.hash = '#/detail/' + encodeURIComponent(kind) + '/' + encodeURIComponent(id) + animeContext;
+      }
+      break;
+    }
+    case 'stream_select': {
+      const id = String(payload.id || '').trim();
+      const kind = String(payload.kind || '');
+      const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
+      if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
+      if (payload.action === 'sources') {
+        const { meta } = await call('meta', { kind, id });
+        if (meta) await loadStreams(kind, id, meta.name || 'Título', meta);
+      } else if (payload.action === 'episode') {
+        const parent = window.CineHubNative.activeDetailMeta;
+        const episode = Array.isArray(parent?.videos) ? parent.videos.find((video) => video?.id === id) : null;
+        const label = episode
+          ? `${parent.name} · T${seasonNo(episode)}E${episodeNo(episode) ?? ''}`
+          : 'Episódio';
+        await loadStreams(kind, id, label, {
+          ...(parent || {}), type: kind, seriesId: parent?.id, name: label,
+        });
+      }
       break;
     }
     case 'library_remove': {
@@ -1739,6 +1786,27 @@ async function detailPage(kind, id, alive, contentKind = '') {
   const meta = contentKind === 'anime'
     ? { ...fetchedMeta, catalogKind: 'anime', catalogProvider: 'anime-route' }
     : fetchedMeta;
+  if (/Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
+    window.CineHubNative.activeDetailMeta = meta;
+    const payload = {
+      id: String(meta.id || id).slice(0, 256),
+      kind: String(meta.type || kind).slice(0, 20),
+      contentKind: contentKind === 'anime' ? 'anime' : '',
+      name: String(meta.name || '').slice(0, 160),
+      description: String(meta.description || '').slice(0, 1600),
+      releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
+      imdbRating: String(meta.imdbRating || '').slice(0, 24),
+      genres: (Array.isArray(meta.genres) ? meta.genres : []).slice(0, 12).map((value) => String(value).slice(0, 48)),
+      videos: (Array.isArray(meta.videos) ? meta.videos : []).slice(0, 120).filter((video) => video && video.id).map((video) => ({
+        id: String(video.id).slice(0, 256),
+        title: String(video.title || video.name || '').slice(0, 160),
+        season: Number.isInteger(Number(video.season)) ? Number(video.season) : 0,
+        episode: Number.isInteger(Number(video.episode)) ? Number(video.episode) : 0,
+      })),
+    };
+    await window.CineHubNative.updateSession('details', payload);
+    return;
+  }
   let nativeDetailResult = null;
   if (/Android/i.test(navigator.userAgent)) {
     const payload = JSON.stringify({
