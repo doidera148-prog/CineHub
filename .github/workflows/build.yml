@@ -661,6 +661,25 @@ jobs:
               )
 
           gradle_file.write_text("".join(filtered), encoding="utf-8")
+
+          # O crate Tauri inclui um teste Android de exemplo que depende das
+          # bibliotecas JUnit/AndroidX que acabamos de retirar. Ele não testa
+          # o CineHub e é compilado junto com os testes do plugin consumidor.
+          # Removê-lo evita reintroduzir dependências legadas (e javawriter).
+          sample_test = (
+              gradle_file.parent
+              / "src/androidTest/java/app/tauri/ExampleInstrumentedTest.kt"
+          )
+          if sample_test.exists():
+              sample_source = sample_test.read_text(encoding="utf-8")
+              if "class ExampleInstrumentedTest" not in sample_source:
+                  raise SystemExit(
+                      "O teste de exemplo Tauri mudou inesperadamente; "
+                      f"remoção bloqueada: {sample_test}"
+                  )
+              sample_test.unlink()
+              print(f"Removido teste Android de exemplo não utilizado: {sample_test}")
+
           print(
               "Removidas dependências AndroidTest não utilizadas do módulo Tauri "
               f"{tauri_version}: {gradle_file}"
