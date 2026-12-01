@@ -67,6 +67,7 @@ async function handleNativeComposeEvent(event) {
     case 'navigate': {
       const route = String(payload.route || '');
       if (route === 'back' && window.CineHubNative.currentScreen === 'streams') {
+        window.CineHubNative.pendingStreamSelection = null;
         const snapshot = window.CineHubNative.snapshots.details || '{}';
         await update('details', snapshot);
       } else if (route === 'back' || route === 'home') {
@@ -2260,7 +2261,9 @@ async function loadStreams(kind, id, label, meta) {
   } catch (err) {
     logEvent('WARN', `buscar fontes falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
     if (seq === streamsSeq && /Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
-      window.CineHubNative.pendingStreamSelection = null;
+      window.CineHubNative.pendingStreamSelection = {
+        streams: [], subtitles: [], kind, id, label, meta,
+      };
       await window.CineHubNative.updateSession('streams', {
         heading: 'Fontes',
         title: String(label || 'Título').slice(0, 160),
