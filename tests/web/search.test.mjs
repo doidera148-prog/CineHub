@@ -263,7 +263,11 @@ const emitComposeUpdaterAction = async (targetPage, sequence, action) => {
   }), { sequence, action });
   assert.equal(accepted, true, `a ponte deve aceitar a ação nativa ${action}`);
   await targetPage.waitForFunction(
-    (count) => window.__composeSnapshots.length > count,
+    (count) => {
+      const updates = window.__composeSnapshots.slice(count)
+        .filter((snapshot) => snapshot.screen === 'settings');
+      return updates.length > 0 && updates.at(-1)?.payload?.updateBusy !== true;
+    },
     previousCount,
     { timeout: 8_000 },
   );
