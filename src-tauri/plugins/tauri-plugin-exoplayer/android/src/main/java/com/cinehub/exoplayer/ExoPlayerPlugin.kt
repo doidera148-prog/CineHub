@@ -358,7 +358,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
-            args.screen !in setOf("home", "search", "details", "library", "addons", "settings") ||
+            args.screen !in setOf("home", "search", "details", "streams", "library", "addons", "settings") ||
             !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
         ) {
             invoke.reject("snapshot Compose fora dos limites permitidos")
