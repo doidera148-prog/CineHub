@@ -1275,7 +1275,10 @@ internal fun CineHubComposeSettings(
     LaunchedEffect(initialFocusTargetReady) {
         if (initialFocusTargetReady) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
-            val granted = runCatching { initialFocusRequester.requestFocus() }.getOrDefault(false)
+            val granted = runCatching {
+                initialFocusRequester.requestFocus()
+                true
+            }.getOrDefault(false)
             initialFocusGranted = granted
             Log.i(
                 "CineHubFocusDiag",
@@ -1297,7 +1300,10 @@ internal fun CineHubComposeSettings(
                             composeHostView.requestFocus()
                         }
                         inputModeManager.requestInputMode(InputMode.Keyboard)
-                        val granted = runCatching { initialFocusRequester.requestFocus() }.getOrDefault(false)
+                        val granted = runCatching {
+                initialFocusRequester.requestFocus()
+                true
+            }.getOrDefault(false)
                         initialFocusGranted = granted
                         Log.i(
                             "CineHubFocusDiag",
