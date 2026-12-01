@@ -110,19 +110,26 @@ class CineHubComposeSettingsFlowTest {
         return focusedText(device).orEmpty().contains(phrase)
     }
 
-    private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 96): Boolean {
-        val focusTrace = mutableListOf<String>()
-        repeat(maxAttempts) { attempt ->
-            val focused = focusedText(device)
-            if (focused.orEmpty().contains(phrase)) return true
-            if (focusTrace.lastOrNull() != focused) {
-                focusTrace += "[$attempt] " + (focused ?: "<sem nó focado>")
-            }
+    private fun focusTextWithDpad(
+        device: UiDevice,
+        phrase: String,
+        focusTarget: String,
+        maxAttempts: Int = 96,
+    ): Boolean {
+        // O foco do Compose não é publicado de forma consistente como
+        // AccessibilityNodeInfo.isFocused em todas as imagens Google TV.
+        // A confirmação vem do onFocusChanged real no composable-alvo.
+        device.executeShellCommand("logcat -c")
+        repeat(maxAttempts) {
             device.pressDPadDown()
             device.waitForIdle()
+            SystemClock.sleep(25)
         }
-        val finalFocus = focusedText(device)
-        if (finalFocus.orEmpty().contains(phrase)) return true
+        val focusLog = device.executeShellCommand("logcat -d -s CineHubDpadFocus:I")
+        val reached = focusLog.lineSequence().any { line ->
+            line.contains("focused target=$focusTarget")
+        }
+        if (reached) return true
 
         val hierarchyFile = java.io.File(
             InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
@@ -132,10 +139,8 @@ class CineHubComposeSettingsFlowTest {
         val hierarchy = runCatching { hierarchyFile.readText().take(12_000) }
             .getOrDefault("<hierarquia indisponível>")
         System.err.println(
-            "CINEHUB_DPAD_DIAGNOSTIC target=" + phrase +
-                " finalFocus=" + (finalFocus ?: "<none>") +
-                " trace=" + focusTrace.joinToString(" -> ") +
-                " hierarchy=" + hierarchy,
+            "CINEHUB_DPAD_DIAGNOSTIC target=$phrase focusTarget=$focusTarget " +
+                "focusLog=$focusLog hierarchy=$hierarchy",
         )
         return false
     }
@@ -154,19 +159,19 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertNotNull(
                 "O controle de consentimento precisa estar visível",
-                device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 10_000),
+                device.wait(Until.findObject(By.desc("telemetry-consent-disabled")), 10_000),
             )
 
             // A tela define foco inicial no primeiro controle e mantém todos os
             // controles da lista em um único grupo de navegação/rolagem DPAD.
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
-                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos"),
+                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos", "consent"),
             )
 
             device.pressDPadCenter()
             val enabledConsent = device.wait(
-                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
+                Until.findObject(By.desc("telemetry-consent-enabled")),
                 5_000,
             )
             assertNotNull(
@@ -178,7 +183,7 @@ class CineHubComposeSettingsFlowTest {
             // revogação pela mesma ação de D-pad, sem clicar diretamente no nó.
             assertTrue(
                 "O foco deve permanecer no controle de consentimento após recompor",
-                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos: Ligado", maxAttempts = 1),
+                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos: Ligado", "consent", maxAttempts = 1),
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -218,7 +223,7 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
-                focusTextWithDpad(device, "Mais configurações"),
+                focusTextWithDpad(device, "Mais configurações", "advanced"),
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -261,7 +266,7 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar a ação de atualização",
-                focusTextWithDpad(device, "Atualizar"),
+                focusTextWithDpad(device, "Atualizar", "updater"),
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -335,7 +340,7 @@ class CineHubComposeSettingsFlowTest {
 
             assertTrue(
                 "O D-pad precisa alcançar o botão Salvar depois da rolagem",
-                focusTextWithDpad(device, "Salvar configurações"),
+                focusTextWithDpad(device, "Salvar configurações", "save"),
             )
             device.pressDPadCenter()
 
