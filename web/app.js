@@ -84,6 +84,20 @@ async function loadComposeAddons() {
 }
 
 async function loadComposeSettings() {
+  const release = pendingAndroidUpdate;
+  let updateStatus = androidUpdateStatusOverride;
+  if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
+  else if (androidUpdateInstallInProgress) updateStatus = 'Baixando e verificando o APK…';
+  else if (release?.updateAvailable) updateStatus = 'Disponível: ' + String(release.releaseName || release.tagName || 'Nova versão') + ' · versionCode ' + String(release.latestVersionCode || '');
+  else if (androidUpdateCheckError) updateStatus = 'Falha na consulta: ' + androidUpdateCheckError;
+  else if (lastAndroidUpdateResult && !lastAndroidUpdateResult.updateAvailable) updateStatus = 'O CineHub está atualizado (' + String(lastAndroidUpdateResult.currentVersionName || 'versão atual') + ').';
+  let updateDiagnostic = '';
+  try {
+    const result = await call('plugin:android-updater|getSignatureDiagnostics');
+    updateDiagnostic = String(result?.diagnostic || '').slice(0, 1_800);
+  } catch (_) {
+    updateDiagnostic = 'Diagnóstico indisponível no momento.';
+  }
   await window.CineHubNative.updateSession('settings', {
     title: 'Configurações',
     theme: themePref(),
@@ -91,6 +105,13 @@ async function loadComposeSettings() {
     skipSegments: skipPref(),
     telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
     showTorrentStats: store.get('showTorrentStats', false) === true,
+    updateChannel: selectedAndroidUpdateChannel,
+    updateStatus: String(updateStatus || 'Toque em Verificar para consultar atualizações.').slice(0, 320),
+    updateNotes: String(release?.releaseNotes || '').slice(0, 1_000),
+    updateAvailable: release?.updateAvailable === true,
+    updatePermissionRequired: androidUpdatePermissionRequired,
+    updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
+    updateDiagnostic,
   });
 }
 
@@ -277,6 +298,102 @@ async function handleNativeComposeEvent(event) {
       await loadComposeAddons();
       break;
     }
+    case 'updater_action': {
+      const action = String(payload.action || '');
+      const value = String(payload.value || '');
+      try {
+        if (action === 'channel') {
+          if (!['stable', 'beta'].includes(value)) return;
+          selectedAndroidUpdateChannel = value;
+          store.set(ANDROID_UPDATE_CHANNEL_KEY, value);
+          await call('plugin:android-updater|configureNotifications', { channel: value });
+          pendingAndroidUpdate = store.get(androidUpdatePendingKey(value), null);
+          if (!pendingAndroidUpdate || pendingAndroidUpdate.updateAvailable !== true) pendingAndroidUpdate = null;
+          lastAndroidUpdateResult = null;
+          androidUpdateCheckError = '';
+          androidUpdateStatusOverride = '';
+          androidUpdatePermissionRequired = false;
+          await checkAndroidUpdate({ manual: true, channel: value });
+        } else if (action === 'check') {
+          androidUpdateStatusOverride = '';
+          androidUpdatePermissionRequired = false;
+          const result = await checkAndroidUpdate({ manual: true });
+          if (result?.updateAvailable) toast('Nova versão disponível: ' + String(result.releaseName || result.tagName || 'CineHub'));
+          else toast('O CineHub está atualizado.');
+        } else if (action === 'install') {
+          let release = pendingAndroidUpdate;
+          if (!release?.updateAvailable) {
+            release = await checkAndroidUpdate({ manual: true });
+          }
+          if (!release?.updateAvailable) {
+            toast('Nenhuma atualização disponível.');
+            await loadComposeSettings();
+            return;
+          }
+          const notes = String(release.releaseNotes || '').trim() || 'Melhorias de estabilidade e segurança.';
+          if (!await askConfirm(
+            'Nova versão do CineHub disponível: ' + String(release.tagName || release.releaseName || 'Nova versão') +
+              '\\n\\n' + notes + '\\n\\nDeseja baixar e preparar a atualização agora?',
+            'Baixar e instalar',
+          )) return;
+          androidUpdateInstallInProgress = true;
+          await loadComposeSettings();
+          try {
+            const result = await withBusy(
+              'Baixando e verificando atualização…',
+              call('plugin:android-updater|downloadAndInstall', {
+                channel: selectedAndroidUpdateChannel,
+                expectedTagName: release.tagName,
+                expectedVersionCode: release.latestVersionCode,
+              }),
+            );
+            if (result.permissionRequired) {
+              androidUpdatePermissionRequired = true;
+              androidUpdateStatusOverride = 'O Android ainda não autorizou instalações desta fonte. Libere a permissão e tente novamente.';
+            } else {
+              pendingAndroidUpdate = null;
+              store.set(androidUpdatePendingKey(selectedAndroidUpdateChannel), null);
+              androidUpdatePermissionRequired = false;
+              androidUpdateStatusOverride = 'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android.';
+            }
+          } catch (error) {
+            androidUpdateStatusOverride = 'Falha ao preparar a atualização: ' + String(error?.message || error);
+            logEvent('ERROR', 'falha ao preparar atualização Android', {
+              source: 'application_log', operation: 'updater', component: 'android_updater',
+              phase: 'updater_install', codeRef: 'web.app.compose_updater.install',
+              errorType: error?.name,
+            });
+          } finally {
+            androidUpdateInstallInProgress = false;
+          }
+        } else if (action === 'permission') {
+          const result = await call('plugin:android-updater|requestInstallPermission');
+          androidUpdateStatusOverride = result.opened
+            ? 'Conclua a permissão nas configurações do Android e retorne ao CineHub.'
+            : 'Permissão liberada. Toque em Atualizar para continuar.';
+          if (!result.opened) androidUpdatePermissionRequired = false;
+        } else if (action === 'notifications') {
+          const result = await call('plugin:android-updater|requestNotificationPermission');
+          toast(result.granted ? 'Notificações ativadas.' : 'Permissão de notificações não concedida.');
+        } else if (action === 'signature' || action === 'copy_signature') {
+          const result = await call('plugin:android-updater|getSignatureDiagnostics');
+          const diagnostic = String(result?.diagnostic || '').slice(0, 1_800);
+          if (action === 'copy_signature' && diagnostic) {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(diagnostic);
+            else throw new Error('Área de transferência indisponível neste dispositivo.');
+            toast('Diagnóstico copiado.');
+          }
+        }
+      } catch (error) {
+        androidUpdateStatusOverride = 'Operação de atualização falhou: ' + String(error?.message || error);
+        logEvent('WARN', 'operação do atualizador Android falhou na sessão Compose', {
+          source: 'application_log', operation: 'updater', component: 'android_updater',
+          phase: action, codeRef: 'web.app.compose_updater.action', errorType: error?.name,
+        });
+      }
+      await loadComposeSettings();
+      break;
+    }
     case 'settings_save': {
       if (['system', 'dark', 'light'].includes(payload.theme)) {
         store.set('theme', payload.theme);
@@ -341,7 +458,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'addon_action', 'addon_manual_install', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
