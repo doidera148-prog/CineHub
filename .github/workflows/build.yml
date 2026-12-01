@@ -602,40 +602,54 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
-      - name: Remover Espresso legado não utilizado do template Tauri
+      - name: Remover dependências de teste obsoletas do módulo Tauri
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
-          root = Path("src-tauri/gen/android")
-          artifact = "androidx.test.espresso:espresso-core:3.5.1"
-          matches = []
+          cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
+          tauri_match = re.search(
+              r'(?ms)^\\[\\[package\\]\\]\\s+name = "tauri"\\s+version = "([^"]+)"',
+              cargo_lock,
+          )
+          if tauri_match is None:
+              raise SystemExit("Não foi possível resolver a versão de Tauri em Cargo.lock.")
 
-          for gradle_file in root.rglob("*.gradle*"):
-              if not gradle_file.is_file():
-                  continue
-              lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
-              filtered = [line for line in lines if artifact not in line]
-              removed = len(lines) - len(filtered)
-              if removed:
-                  matches.append((gradle_file, filtered, removed))
-
-          total = sum(removed for _, _, removed in matches)
-          if total > 1:
+          tauri_version = tauri_match.group(1)
+          registry = Path.home() / ".cargo" / "registry" / "src"
+          candidates = list(
+              registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
+          )
+          if len(candidates) != 1:
               raise SystemExit(
-                  f"Esperada no máximo uma declaração de {artifact}; encontradas {total}. "
-                  "Não alterando dependências implicitamente."
+                  "Esperado exatamente um build.gradle.kts do módulo Android Tauri "
+                  f"{tauri_version}; encontrados {len(candidates)}."
               )
 
-          if total == 0:
-              print(
-                  f"Dependência {artifact} ausente no template Tauri; "
-                  "nenhuma remoção necessária."
+          gradle_file = candidates[0]
+          obsolete = (
+              "androidTestImplementation(\\"androidx.test.ext:junit:1.1.5\\")",
+              "androidTestImplementation(\\"androidx.test.espresso:espresso-core:3.5.1\\")",
+          )
+          lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
+          filtered = [
+              line for line in lines
+              if not any(dependency in line for dependency in obsolete)
+          ]
+          removed = len(lines) - len(filtered)
+          if removed != len(obsolete):
+              raise SystemExit(
+                  "Esperadas as duas dependências instrumentadas legadas do módulo Tauri; "
+                  f"removidas {removed} de {len(obsolete)}. Build bloqueado para evitar "
+                  "alteração silenciosa do classpath."
               )
-          else:
-              for gradle_file, filtered, _ in matches:
-                  gradle_file.write_text("".join(filtered), encoding="utf-8")
-                  print(f"Removida dependência de teste não utilizada: {gradle_file}")
+
+          gradle_file.write_text("".join(filtered), encoding="utf-8")
+          print(
+              "Removidas dependências AndroidTest não utilizadas do módulo Tauri "
+              f"{tauri_version}: {gradle_file}"
+          )
           PY
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
