@@ -36,17 +36,6 @@ class CineHubComposeSettingsFlowTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Voltar").assertIsFocused()
     }
-    private fun focusedText(device: UiDevice): String? {
-        // Compose republishes accessibility nodes after LazyColumn scroll and
-        // state recomposition. A UiObject2 captured just before that update can
-        // become stale between findObject() and getText().
-        return try {
-            device.findObject(By.focused(true))?.text
-        } catch (_: androidx.test.uiautomator.StaleObjectException) {
-            null
-        }
-    }
-
     private fun awaitSettingsWindowFocus(
         scenario: ActivityScenario<CineHubComposeShellActivity>,
         device: UiDevice,
@@ -98,16 +87,6 @@ class CineHubComposeSettingsFlowTest {
         }
         assertTrue("O botão Voltar deve estar visível na Activity Compose", backButtonVisible)
         assertTrue("A hierarquia Android/Compose deve manter foco; consulte CineHubFocusDiag", composeHostHasFocus)
-    }
-
-    private fun awaitFocusedText(device: UiDevice, phrase: String, timeoutMs: Long = 5_000): Boolean {
-        val deadline = SystemClock.uptimeMillis() + timeoutMs
-        while (SystemClock.uptimeMillis() < deadline) {
-            if (focusedText(device).orEmpty().contains(phrase)) return true
-            device.waitForIdle()
-            SystemClock.sleep(50)
-        }
-        return focusedText(device).orEmpty().contains(phrase)
     }
 
     private fun focusTextWithDpad(
