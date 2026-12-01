@@ -7,6 +7,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -1179,6 +1180,8 @@ private fun CineHubComposeSettings(
     var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
     var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
     var advancedExpanded by remember { mutableStateOf(false) }
+    val initialFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { initialFocusRequester.requestFocus() }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val torrentStats = updater?.optJSONObject("torrentStats")
     val updateChannel = updater?.optString("updateChannel", "stable") ?: "stable"
@@ -1190,7 +1193,7 @@ private fun CineHubComposeSettings(
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusGroup(),
             contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1198,7 +1201,10 @@ private fun CineHubComposeSettings(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Configurações", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = onClose) { Text("Voltar") }
+                    Button(
+                        onClick = onClose,
+                        modifier = Modifier.focusRequester(initialFocusRequester),
+                    ) { Text("Voltar") }
                 }
             }
             val settingsMessage = updater?.optString("message").orEmpty().take(240)

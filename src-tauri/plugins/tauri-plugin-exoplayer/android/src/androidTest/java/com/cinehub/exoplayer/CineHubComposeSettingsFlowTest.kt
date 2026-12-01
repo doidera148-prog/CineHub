@@ -12,6 +12,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
+    private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 64): Boolean {
+        repeat(maxAttempts) {
+            val focused = device.findObject(By.focused(true))
+            if (focused?.text.orEmpty().contains(phrase)) return true
+            device.pressDPadDown()
+            device.waitForIdle()
+        }
+        return device.findObject(By.focused(true))?.text.orEmpty().contains(phrase)
+    }
+
     @Test
     fun settingsControlsAreReachableWithDpadAndConsentCanBeToggled() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -27,22 +37,11 @@ class CineHubComposeSettingsFlowTest {
                 device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 10_000),
             )
 
-            // Navegação real por DPAD: percorre os controles até o consentimento
-            // receber foco, sem depender de clique por coordenadas/UiAutomator.
-            var consentFocused = false
-            var focusAttempts = 0
-            while (!consentFocused && focusAttempts < 32) {
-                val focused = device.findObject(By.focused(true))
-                consentFocused = focused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos")
-                if (!consentFocused) {
-                    device.pressDPadDown()
-                    device.waitForIdle()
-                }
-                focusAttempts += 1
-            }
+            // A tela define foco inicial no primeiro controle e mantém todos os
+            // controles da lista em um único grupo de navegação/rolagem DPAD.
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
-                consentFocused,
+                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos"),
             )
 
             device.pressDPadCenter()
@@ -99,12 +98,11 @@ class CineHubComposeSettingsFlowTest {
             lateinit var launchedActivity: CineHubComposeShellActivity
             scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
-            val advanced = device.wait(
-                Until.findObject(By.textContains("Mais configurações")),
-                10_000,
+            assertTrue(
+                "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
+                focusTextWithDpad(device, "Mais configurações"),
             )
-            assertNotNull("As opções avançadas devem estar disponíveis na tela Compose", advanced)
-            advanced.click()
+            device.pressDPadCenter()
             device.waitForIdle()
             assertNotNull(
                 "A explicação completa de privacidade deve permanecer na tela nativa",
@@ -142,32 +140,9 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
 
-            // LazyColumn do Compose pode não expor um contêiner UiScrollable clássico.
-            // Gesto na área da lista percorre a tela independentemente da árvore de Views.
-            repeat(6) {
-                device.swipe(
-                    device.displayWidth / 2,
-                    device.displayHeight * 3 / 4,
-                    device.displayWidth / 2,
-                    device.displayHeight / 4,
-                    12,
-                )
-                device.waitForIdle()
-            }
-            var saveFocused = false
-            var saveFocusAttempts = 0
-            while (!saveFocused && saveFocusAttempts < 24) {
-                val focused = device.findObject(By.focused(true))
-                saveFocused = focused?.text.orEmpty().contains("Salvar configurações")
-                if (!saveFocused) {
-                    device.pressDPadDown()
-                    device.waitForIdle()
-                }
-                saveFocusAttempts += 1
-            }
             assertTrue(
                 "O D-pad precisa alcançar o botão Salvar depois da rolagem",
-                saveFocused,
+                focusTextWithDpad(device, "Salvar configurações"),
             )
             device.pressDPadCenter()
 

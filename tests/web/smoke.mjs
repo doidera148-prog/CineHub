@@ -876,24 +876,35 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.close();
 }
 async function checkBillboardAndSeriesFocus() {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.addInitScript(fixturesWithConsent);
-  await page.goto(`${base}/#/`);
-  const toggle = page.locator('#billboard .billboard-toggle');
+  const billboardPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await billboardPage.addInitScript(fixturesWithConsent);
+  await billboardPage.goto(`${base}/#/`);
+  const toggle = billboardPage.locator('#billboard .billboard-toggle');
   await toggle.waitFor({ state: 'visible', timeout: 8000 });
-  if (!(await page.locator('#billboard .billboard-slide.is-active .btn-light').textContent())?.includes('Ver opções')) failures.push('[UX] CTA do destaque não descreve a navegação para opções');
+  if (!(await billboardPage.locator('#billboard .billboard-slide.is-active .btn-light').textContent())?.includes('Ver opções')) failures.push('[UX] CTA do destaque não descreve a navegação para opções');
   await toggle.click();
   if (await toggle.getAttribute('aria-pressed') !== 'true' || (await toggle.textContent())?.trim() !== 'Retomar') failures.push('[UX] botão não pausou ou não anunciou o estado');
   await toggle.click();
   if (await toggle.getAttribute('aria-pressed') !== 'false') failures.push('[UX] botão não retomou a rotação');
-  await page.goto(`${base}/#/detail/series/series-test`);
-  const watch = page.locator('.watch[data-watch="episode-1"]');
+  await billboardPage.close();
+
+  // A rota de série é exercitada em um contexto limpo para que o teste de foco
+  // não dependa do timer/estado de interação do destaque da Home.
+  const seriesPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await seriesPage.addInitScript(fixturesWithConsent);
+  await seriesPage.goto(`${base}/#/detail/series/series-test`);
+  await seriesPage.waitForFunction(
+    () => window.__calls.some((call) => call.cmd === 'meta' && call.args?.id === 'series-test'),
+    null,
+    { timeout: 8000 },
+  );
+  const watch = seriesPage.locator('.watch[data-watch="episode-1"]');
   await watch.waitFor({ state: 'visible', timeout: 8000 });
   await watch.click();
-  if (await page.evaluate(() => document.activeElement?.dataset.watch) !== 'episode-1') failures.push('[UX] marcar episódio como assistido perdeu o foco');
-  await page.locator('.seasons .chip[data-s="2"]').click();
-  if (await page.evaluate(() => document.activeElement?.dataset.s) !== '2') failures.push('[UX] trocar temporada perdeu o foco');
-  await page.close();
+  if (await seriesPage.evaluate(() => document.activeElement?.dataset.watch) !== 'episode-1') failures.push('[UX] marcar episódio como assistido perdeu o foco');
+  await seriesPage.locator('.seasons .chip[data-s="2"]').click();
+  if (await seriesPage.evaluate(() => document.activeElement?.dataset.s) !== '2') failures.push('[UX] trocar temporada perdeu o foco');
+  await seriesPage.close();
 }
 
 async function checkAndroidComposeConsent() {
