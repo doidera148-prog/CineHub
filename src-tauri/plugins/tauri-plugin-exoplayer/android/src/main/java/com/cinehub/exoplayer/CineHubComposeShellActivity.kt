@@ -1185,12 +1185,38 @@ private fun CineHubComposeSettings(
     var showUpdateConfirmation by remember { mutableStateOf(false) }
     val initialFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    LaunchedEffect(Unit) {
-        // Configurações também é uma superfície 10-foot: solicitar foco sem
-        // trocar o modo de entrada deixa o Compose em Touch e impede a navegação
-        // por DPAD/teclado em controles que já estão na árvore de foco.
-        inputModeManager.requestInputMode(InputMode.Keyboard)
-        initialFocusRequester.requestFocus()
+    val composeHostView = LocalView.current
+
+    // A Activity pode compor Configurações antes de a janela receber foco.
+    // Adiar a solicitação até a View estar anexada evita perder o foco inicial
+    // e deixar o D-pad sem um ponto de partida na LazyColumn.
+    DisposableEffect(composeHostView, initialFocusRequester) {
+        fun requestInitialFocus() {
+            composeHostView.post {
+                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                    composeHostView.isFocusable = true
+                    composeHostView.isFocusableInTouchMode = true
+                    if (!composeHostView.hasFocus()) {
+                        composeHostView.requestFocus()
+                    }
+                    inputModeManager.requestInputMode(InputMode.Keyboard)
+                    initialFocusRequester.requestFocus()
+                }
+            }
+        }
+
+        val observer = composeHostView.viewTreeObserver
+        val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus) requestInitialFocus()
+        }
+        observer.addOnWindowFocusChangeListener(focusListener)
+        requestInitialFocus()
+
+        onDispose {
+            if (observer.isAlive) {
+                observer.removeOnWindowFocusChangeListener(focusListener)
+            }
+        }
     }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val torrentStats = updater?.optJSONObject("torrentStats")
