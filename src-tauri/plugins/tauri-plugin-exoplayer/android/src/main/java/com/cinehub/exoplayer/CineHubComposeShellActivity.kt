@@ -2126,8 +2126,9 @@ private fun CineHubTvSessionScreen(
             when {
                 snapshot.screen == "home" && snapshot.telemetryConsentRequired -> {
                     TvText("Ajude a melhorar o CineHub", style = TvMaterialTheme.typography.headlineMedium)
-                    TvText("O envio de diagnósticos técnicos é opcional e fica desativado por padrão.")
-                    TvText("Não enviamos títulos assistidos, histórico, addons, URLs de mídia, magnets ou tokens.")
+                    TvText("Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?")
+                    TvText("A participação é opcional e fica desativada por padrão. São enviados somente categorias técnicas de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub.")
+                    TvText("Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. A infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha em Configurações → Dados e privacidade.", color = Color(0xFF9CA3AF))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         TvButton(onClick = { onTelemetryConsent(false) }) { TvText("Não permitir") }
                         TvButton(onClick = { onTelemetryConsent(true) }) { TvText("Permitir") }
@@ -2291,6 +2292,21 @@ private fun CineHubTvSessionScreen(
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 20.sp),
                     )
                     TvButton(enabled = query.isNotBlank(), onClick = { onSearch(query) }) { TvText("Buscar") }
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(snapshot.catalogs) { _, catalog ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TvText(catalog.title, style = TvMaterialTheme.typography.titleLarge)
+                                catalog.items.forEach { item ->
+                                    TvButton(onClick = { onSelect(item) }, modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            TvText(item.title)
+                                            if (item.subtitle.isNotBlank()) TvText(item.subtitle, color = Color.LightGray)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 else -> {
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
