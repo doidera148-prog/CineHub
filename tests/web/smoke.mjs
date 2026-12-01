@@ -876,6 +876,46 @@ async function checkAndroidComposeConsent() {
   await page.close();
 }
 
+async function checkAndroidComposeNavigationStack() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  await page.addInitScript(fixturesWithConsent);
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(
+    () => window.CineHubNative?.sessionId === 'session_0123456789',
+    { timeout: 15_000 },
+  );
+
+  const emit = (sequence, route) => page.evaluate(({ sequence, route }) => (
+    window.CineHubNative.onEvent({
+      sessionId: 'session_0123456789',
+      sequence,
+      type: 'navigate',
+      payload: { route },
+    })
+  ), { sequence, route });
+
+  if (!(await emit(1, 'settings'))) failures.push('[android-navigation] settings event was rejected');
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', { timeout: 8_000 });
+  if (!(await emit(2, 'library'))) failures.push('[android-navigation] library event was rejected');
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'library', { timeout: 8_000 });
+  if (!(await emit(3, 'back'))) failures.push('[android-navigation] back event was rejected');
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', { timeout: 8_000 });
+
+  const restored = await page.evaluate(() => ({
+    depth: window.CineHubNative.navigationStack.length,
+    settingsTitle: JSON.parse(window.CineHubNative.snapshots.settings || '{}').title,
+    screen: window.CineHubNative.currentScreen,
+  }));
+  if (restored.screen !== 'settings' || restored.settingsTitle !== 'Configurações') {
+    failures.push('[android-navigation] Back did not restore the previous settings snapshot');
+  }
+  if (restored.depth !== 1) failures.push('[android-navigation] restored history depth is not bounded/consistent');
+  await page.close();
+}
+
 async function checkAddonAccessibilityAndOnboarding() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.addInitScript(fixturesWithConsent);
@@ -930,7 +970,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
