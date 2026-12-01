@@ -2052,6 +2052,7 @@ private fun CineHubTvSessionScreen(
     var skipSegments by remember(snapshot.settingsPayload) { mutableStateOf(true) }
     var telemetryEnabled by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     var showTorrentStats by remember(snapshot.settingsPayload) { mutableStateOf(false) }
+    var showUpdateConfirmation by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     val firstFocusRequester = remember { FocusRequester() }
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     LaunchedEffect(firstFocusReady, snapshot.screen) {
@@ -2118,8 +2119,46 @@ private fun CineHubTvSessionScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         TvButton(onClick = { onNavigate("library") }) { TvText("Abrir biblioteca") }
                         TvButton(onClick = onDiagnosticsExport) { TvText("Exportar diagnóstico") }
-                        TvButton(onClick = { onUpdaterAction("check", "none") }) { TvText("Verificar atualizações") }
                     }
+                    val updateChannel = settingsJson?.optString("updateChannel", "stable") ?: "stable"
+                    val updateStatus = settingsJson?.optString("updateStatus").orEmpty()
+                    val updateNotes = settingsJson?.optString("updateNotes").orEmpty()
+                    val updateBusy = settingsJson?.optBoolean("updateBusy", false) == true
+                    val updateAvailable = settingsJson?.optBoolean("updateAvailable", false) == true
+                    val updatePermissionRequired = settingsJson?.optBoolean("updatePermissionRequired", false) == true
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("stable" to "Canal estável", "beta" to "Canal beta").forEach { channel ->
+                            TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("channel", channel.first) }) {
+                                TvText((if (updateChannel == channel.first) "✓ " else "") + channel.second)
+                            }
+                        }
+                    }
+                    TvText(updateStatus.ifBlank { "Verifique atualizações quando desejar." })
+                    if (updateNotes.isNotBlank()) TvText(updateNotes.take(1_000), color = Color.LightGray)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("check", "none") }) {
+                            TvText(if (updateBusy) "Verificando…" else "Verificar atualizações")
+                        }
+                        TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("notifications", "none") }) { TvText("Notificações") }
+                        if (updatePermissionRequired) {
+                            TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("permission", "none") }) { TvText("Permitir instalação") }
+                        }
+                    }
+                    if (updateAvailable) {
+                        TvButton(enabled = !updateBusy, onClick = { showUpdateConfirmation = true }) { TvText("Preparar atualização") }
+                    }
+                    if (showUpdateConfirmation) {
+                        TvText("Confirme para baixar e preparar o pacote. O instalador oficial do Android ainda poderá solicitar confirmação.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TvButton(onClick = {
+                                showUpdateConfirmation = false
+                                onUpdaterAction("install", "none")
+                            }) { TvText("Confirmar download") }
+                            TvButton(onClick = { showUpdateConfirmation = false }) { TvText("Cancelar") }
+                        }
+                    }
+                    TvButton(onClick = { onUpdaterAction("signature", "none") }) { TvText("Consultar assinatura") }
+                    TvButton(onClick = { onUpdaterAction("copy_signature", "none") }) { TvText("Copiar diagnóstico da assinatura") }
                     TvButton(onClick = {
                         val json = org.json.JSONObject()
                             .put("theme", theme)
