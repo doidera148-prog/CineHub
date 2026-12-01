@@ -27,35 +27,36 @@ class CineHubComposeSettingsFlowTest {
                 device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 10_000),
             )
 
-            // Navegação real por DPAD: o foco deve alcançar os controles da tela,
-            // sem fechar a Activity nem perder o conteúdo das preferências.
-            repeat(5) {
+            // Navegação real por DPAD: percorre os controles até o consentimento
+            // receber foco, sem depender de clique por coordenadas/UiAutomator.
+            var consentFocused = false
+            repeat(32) {
+                val focused = device.findObject(By.focused(true))
+                if (focused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos")) {
+                    consentFocused = true
+                    return@repeat
+                }
                 device.pressDPadDown()
                 device.waitForIdle()
             }
-            val focused = device.findObject(By.focused(true))
-            assertNotNull("Algum controle Compose deve receber foco pelo D-pad", focused)
+            assertTrue(
+                "O D-pad precisa alcançar o controle de consentimento",
+                consentFocused,
+            )
 
-            val consent = device.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado"))
-            assertNotNull(consent)
-            consent.click()
+            device.pressDPadCenter()
             val enabledConsent = device.wait(
                 Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
                 5_000,
             )
             assertNotNull(
-                "A alternância deve refletir o consentimento ligado",
+                "A alternância por D-pad deve refletir o consentimento ligado",
                 enabledConsent,
             )
 
-            // Reobtém o nó após a recomposição. UiObject2 expõe visibleBounds,
-            // não bounds; usar o nó novo evita coordenadas de uma referência obsoleta.
-            val enabledConsentAgain = device.wait(
-                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
-                5_000,
-            )
-            assertNotNull(enabledConsentAgain)
-            enabledConsentAgain.click()
+            // A recomposição deve preservar foco suficiente para permitir a revogação
+            // pela mesma ação de D-pad, sem clicar diretamente no nó.
+            device.pressDPadCenter()
             device.waitForIdle()
             val disabledAgain = device.wait(
                 Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
