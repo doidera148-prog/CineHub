@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -2021,5 +2022,225 @@ private fun CineHubPlatformSessionScreen(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun CineHubTvTheme(content: @Composable () -> Unit) {
+    TvMaterialTheme(
+        colorScheme = tvDarkColorScheme(
+            primary = Color(0xFFB69CFF),
+            secondary = Color(0xFF38BDF8),
+            background = Color(0xFF090B12),
+            surface = Color(0xFF151925),
+        ),
+        content = content,
+    )
+}
+
+@Composable
+private fun CineHubTvSessionScreen(
+    snapshot: ComposeSessionSnapshot,
+    onNavigate: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onSelect: (PreviewItem) -> Unit,
+    onStreamSelect: (String, String, String, String) -> Unit,
+    onStreamPick: (Int, String) -> Unit,
+    onAddonAction: (String, String) -> Unit,
+    onAddonManualInstall: (String) -> Unit,
+    onSettingsSave: (String) -> Unit,
+    onUpdaterAction: (String, String) -> Unit,
+    onTelemetryConsent: (Boolean) -> Unit,
+    onDiagnosticsExport: () -> Unit,
+    onTorrentStatsRefresh: () -> Unit,
+) {
+    var query by remember(snapshot.screen) { mutableStateOf("") }
+    var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
+    var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
+    var theme by remember(snapshot.settingsPayload) { mutableStateOf("dark") }
+    var subtitleLanguage by remember(snapshot.settingsPayload) { mutableStateOf("pt") }
+    var skipSegments by remember(snapshot.settingsPayload) { mutableStateOf(true) }
+    var telemetryEnabled by remember(snapshot.settingsPayload) { mutableStateOf(false) }
+    var showTorrentStats by remember(snapshot.settingsPayload) { mutableStateOf(false) }
+    val settingsJson = remember(snapshot.settingsPayload) {
+        runCatching { org.json.JSONObject(snapshot.settingsPayload.orEmpty()) }.getOrNull()
+    }
+    LaunchedEffect(settingsJson) {
+        settingsJson?.let {
+            theme = it.optString("theme", "dark")
+            subtitleLanguage = it.optString("subtitleLanguage", "pt")
+            skipSegments = it.optBoolean("skipSegments", true)
+            telemetryEnabled = it.optBoolean("telemetryEnabled", false)
+            showTorrentStats = it.optBoolean("showTorrentStats", false)
+        }
+    }
+    TvSurface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TvText("CineHub", style = TvMaterialTheme.typography.headlineLarge, color = Color.White)
+                Spacer(Modifier.width(20.dp))
+                TvText(snapshot.title, style = TvMaterialTheme.typography.titleLarge, color = Color(0xFFCBD5E1))
+                Spacer(Modifier.weight(1f))
+                TvButton(onClick = { onNavigate("back") }) { TvText("Voltar") }
+            }
+            if (snapshot.message.isNotBlank()) TvText(snapshot.message.take(240), color = Color(0xFFFCA5A5))
+            when {
+                snapshot.screen == "home" && snapshot.telemetryConsentRequired -> {
+                    TvText("Ajude a melhorar o CineHub", style = TvMaterialTheme.typography.headlineMedium)
+                    TvText("O envio de diagnósticos técnicos é opcional e fica desativado por padrão.")
+                    TvText("Não enviamos títulos assistidos, histórico, addons, URLs de mídia, magnets ou tokens.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TvButton(onClick = { onTelemetryConsent(false) }) { TvText("Não permitir") }
+                        TvButton(onClick = { onTelemetryConsent(true) }) { TvText("Permitir") }
+                    }
+                }
+                snapshot.screen == "settings" -> {
+                    TvText("Aparência")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("system" to "Automático", "dark" to "Escuro", "light" to "Claro").forEach { option ->
+                            TvButton(onClick = { theme = option.first }) { TvText((if (theme == option.first) "✓ " else "") + option.second) }
+                        }
+                    }
+                    TvText("Idioma das legendas")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("pt" to "Português", "en" to "Inglês", "off" to "Desativadas").forEach { option ->
+                            TvButton(onClick = { subtitleLanguage = option.first }) { TvText((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
+                        }
+                    }
+                    TvButton(onClick = { skipSegments = !skipSegments }) { TvText("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado") }
+                    TvButton(onClick = { telemetryEnabled = !telemetryEnabled }) { TvText("Compartilhar diagnósticos: " + if (telemetryEnabled) "Ligado" else "Desligado") }
+                    TvButton(onClick = { showTorrentStats = !showTorrentStats }) { TvText("Estatísticas de torrent: " + if (showTorrentStats) "Ligado" else "Desligado") }
+                    if (showTorrentStats) TvButton(onClick = onTorrentStatsRefresh) { TvText("Atualizar estatísticas") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvButton(onClick = { onNavigate("library") }) { TvText("Abrir biblioteca") }
+                        TvButton(onClick = onDiagnosticsExport) { TvText("Exportar diagnóstico") }
+                        TvButton(onClick = { onUpdaterAction("check", "none") }) { TvText("Verificar atualizações") }
+                    }
+                    TvButton(onClick = {
+                        val json = org.json.JSONObject()
+                            .put("theme", theme)
+                            .put("subtitleLanguage", subtitleLanguage)
+                            .put("skipSegments", skipSegments)
+                            .put("telemetryEnabled", telemetryEnabled)
+                            .put("showTorrentStats", showTorrentStats)
+                        onSettingsSave(json.toString())
+                    }) { TvText("Salvar configurações") }
+                }
+                snapshot.screen == "addons" -> {
+                    val root = remember(snapshot.addonsPayload) { runCatching { org.json.JSONObject(snapshot.addonsPayload.orEmpty()) }.getOrNull() }
+                    val installed = root?.optJSONArray("installed") ?: org.json.JSONArray()
+                    val community = root?.optJSONArray("community") ?: org.json.JSONArray()
+                    TvText("Addons instalados (${installed.length()})", style = TvMaterialTheme.typography.titleLarge)
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed((0 until installed.length()).toList()) { _, index ->
+                            val entry = installed.optJSONObject(index)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    TvText(entry?.optString("name").orEmpty().ifBlank { "Addon" })
+                                    TvText(entry?.optString("description").orEmpty(), color = Color.LightGray)
+                                }
+                                TvButton(onClick = { onAddonAction("remove", entry?.optString("id").orEmpty()) }) { TvText("Remover") }
+                            }
+                        }
+                        item { TvText("Catálogo da comunidade", style = TvMaterialTheme.typography.titleLarge) }
+                        itemsIndexed((0 until community.length()).toList()) { _, index ->
+                            val entry = community.optJSONObject(index)
+                            val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
+                            if (communityQuery.isBlank() || name.contains(communityQuery, true)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TvText(name, modifier = Modifier.weight(1f))
+                                    TvButton(
+                                        enabled = entry?.optBoolean("installed", false) != true,
+                                        onClick = { onAddonAction("install", entry?.optString("id").orEmpty()) },
+                                    ) { TvText("Instalar") }
+                                }
+                            }
+                        }
+                    }
+                    TvText("Buscar addons")
+                    BasicTextField(value = communityQuery, onValueChange = { communityQuery = it.take(80) }, modifier = Modifier.fillMaxWidth().background(Color(0xFF20283A)).padding(14.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White))
+                    TvText("URL de instalação manual")
+                    BasicTextField(value = manualUrl, onValueChange = { manualUrl = it.take(2_048) }, modifier = Modifier.fillMaxWidth().background(Color(0xFF20283A)).padding(14.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White))
+                    TvButton(
+                        enabled = manualUrl.startsWith("https://") || manualUrl.startsWith("http://") || manualUrl.startsWith("stremio://"),
+                        onClick = { onAddonManualInstall(manualUrl.trim()) },
+                    ) { TvText("Instalar addon") }
+                }
+                snapshot.screen == "streams" && snapshot.streams != null -> {
+                    TvText(snapshot.streams.heading, style = TvMaterialTheme.typography.headlineMedium)
+                    TvText(snapshot.streams.title, color = Color.LightGray)
+                    if (snapshot.streams.message.isNotBlank()) TvText(snapshot.streams.message, color = Color(0xFFFCA5A5))
+                    if (snapshot.streams.errorCount > 0) TvText("${snapshot.streams.errorCount} addons não responderam.")
+                    TvButton(onClick = { onStreamPick(-1, "retry") }) { TvText(snapshot.streams.retryLabel) }
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(snapshot.streams.options) { index, option ->
+                            TvButton(
+                                enabled = option.playable || option.external,
+                                onClick = { onStreamPick(index, if (option.playable) "play" else "external") },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    TvText(option.name)
+                                    if (option.title.isNotBlank()) TvText(option.title, color = Color.LightGray)
+                                    if (option.note.isNotBlank()) TvText(option.note, color = Color.LightGray)
+                                }
+                            }
+                        }
+                    }
+                }
+                snapshot.screen == "details" && snapshot.detail != null -> {
+                    TvText(snapshot.detail.name, style = TvMaterialTheme.typography.headlineLarge)
+                    TvText(snapshot.detail.subtitle, color = Color.LightGray)
+                    TvText(snapshot.detail.description, color = Color(0xFFCBD5E1))
+                    if (snapshot.detail.episodes.isEmpty()) {
+                        TvButton(onClick = { onStreamSelect("sources", snapshot.detail.id, snapshot.detail.kind, snapshot.detail.contentKind) }) { TvText("Ver fontes disponíveis") }
+                    } else {
+                        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(snapshot.detail.episodes.take(CineHubComposeShellActivity.MAX_DETAIL_EPISODES)) { _, episode ->
+                                TvButton(onClick = {
+                                    val kind = ComposeDetailSelectionPolicy.episodeKind(snapshot.detail.kind, snapshot.detail.contentKind)
+                                    onStreamSelect("episode", episode.id, kind, snapshot.detail.contentKind)
+                                }, modifier = Modifier.fillMaxWidth()) { TvText(episode.title, modifier = Modifier.fillMaxWidth()) }
+                            }
+                        }
+                    }
+                }
+                snapshot.screen == "search" -> {
+                    TvText("Pesquisar em todos os catálogos")
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it.take(200) },
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFF20283A)).padding(18.dp),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 20.sp),
+                    )
+                    TvButton(enabled = query.isNotBlank(), onClick = { onSearch(query) }) { TvText("Buscar") }
+                }
+                else -> {
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        itemsIndexed(snapshot.catalogs) { _, catalog ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TvText(catalog.title, style = TvMaterialTheme.typography.titleLarge, color = Color(0xFFB69CFF))
+                                catalog.items.forEach { item ->
+                                    TvButton(onClick = { onSelect(item) }, modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            TvText(item.title)
+                                            if (item.subtitle.isNotBlank()) TvText(item.subtitle, color = Color.LightGray)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("home", "search", "library", "addons", "settings").forEach { route ->
+                    TvButton(onClick = { onNavigate(route) }) { TvText(route.replaceFirstChar { it.uppercase() }) }
+                }
+            }
+        }
     }
 }
