@@ -169,6 +169,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 )
                             }
                         },
+                        onStreamPick = { index, action ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "stream_pick", mapOf("index" to index.toString(), "action" to action))
+                            }
+                        },
                     )
                 }
             }
@@ -1318,22 +1323,26 @@ private data class ComposeSessionSnapshot(
     val title: String = "CineHub",
     val catalogs: List<PreviewCatalog> = emptyList(),
     val detail: ComposeDetailData? = null,
+    val streams: ComposeStreamsData? = null,
     val message: String = "",
 )
 
 private fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
-    if (screen !in setOf("home", "search", "details", "library", "addons", "settings")) return null
+    if (screen !in setOf("home", "search", "details", "streams", "library", "addons", "settings")) return null
     if (payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) return null
     return try {
         val root = org.json.JSONObject(payload.ifBlank { "{}" })
         val title = root.optString("title", "CineHub").trim().take(120).ifBlank { "CineHub" }
         val detail = if (screen == "details") parseComposeDetail(payload) else null
+        val streams = if (screen == "streams") parseComposeStreams(payload) else null
         if (screen == "details" && detail == null) return null
+        if (screen == "streams" && streams == null) return null
         ComposeSessionSnapshot(
             screen = screen,
             title = title,
-            catalogs = if (screen == "details") emptyList() else parsePreviewCatalogs(payload),
+            catalogs = if (screen in setOf("details", "streams")) emptyList() else parsePreviewCatalogs(payload),
             detail = detail,
+            streams = streams,
             message = root.optString("message", "").trim().take(240),
         )
     } catch (_: Exception) {
@@ -1348,8 +1357,21 @@ private fun CineHubComposeSessionScreen(
     onSearch: (String) -> Unit,
     onSelect: (PreviewItem) -> Unit,
     onStreamSelect: (String, String, String, String) -> Unit,
+    onStreamPick: (Int, String) -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
+    if (snapshot.screen == "streams" && snapshot.streams != null) {
+        CineHubComposeStreams(
+            heading = snapshot.streams.heading,
+            title = snapshot.streams.title,
+            retryLabel = snapshot.streams.retryLabel,
+            options = snapshot.streams.options,
+            errorCount = snapshot.streams.errorCount,
+            onClose = { onNavigate("back") },
+            onSelect = onStreamPick,
+        )
+        return
+    }
     if (snapshot.screen == "details" && snapshot.detail != null) {
         CineHubComposeDetailScreen(
             detail = snapshot.detail,
