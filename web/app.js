@@ -281,14 +281,25 @@ async function handleNativeComposeEvent(event) {
       }
       const selectedStream = pending.streams[index];
       if (!selectedStream) return;
-      window.CineHubNative.pendingStreamSelection = null;
       if (action === 'external' && isWebUrl(selectedStream.externalUrl)) {
+        window.CineHubNative.pendingStreamSelection = null;
         await openExternal(selectedStream.externalUrl);
       } else if (action === 'play' && (selectedStream.url || selectedStream.infoHash || selectedStream.hash)) {
-        if (isTorrentStream(selectedStream)) {
-          await openTorrentSource(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || []);
+        window.CineHubNative.pendingStreamSelection = pending;
+        const playback = isTorrentStream(selectedStream)
+          ? await openTorrentSource(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || [])
+          : await play(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || []);
+        if (playback === false && IS_ANDROID && IS_TAURI && window.CineHubNative.sessionId) {
+          const currentSnapshot = JSON.parse(window.CineHubNative.snapshots.streams || '{}');
+          await update('streams', {
+            ...currentSnapshot,
+            message: 'O ExoPlayer não conseguiu iniciar esta fonte. Escolha outra fonte ou tente novamente.',
+          });
         } else {
-          await play(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || []);
+          window.CineHubNative.pendingStreamSelection = null;
+          const previous = window.CineHubNative.navigationStack.pop();
+          if (previous) await update(previous.screen, previous.payload);
+          else await update('home', window.CineHubNative.snapshots.home || '{"rows":[]}');
         }
       }
       break;
@@ -837,7 +848,7 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     : magnetFromInfoHash(stream?.infoHash ?? stream?.hash ?? '', label || meta?.name || 'CineHub');
   if (!magnet) {
     toast('Fonte torrent inválida.');
-    return;
+    return IS_ANDROID && IS_TAURI ? false : undefined;
   }
 
   try {
@@ -862,11 +873,17 @@ async function openTorrentSource(stream, label, id, meta, subs) {
       name: chosen.name || stream?.name || label,
       torrentToken: openedToken,
     };
-    await play(fixed, label, id, meta, subs);
+    const playback = await play(fixed, label, id, meta, subs);
+    if (playback === false) {
+      if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
+      return false;
+    }
+    return true;
   } catch (err) {
     if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
     logEvent('WARN', `abrir torrent falhou: ${err.message || String(err)}`, { telemetryReported: err?.telemetryReported === true });
     toast(err.message || String(err));
+    return IS_ANDROID && IS_TAURI ? false : undefined;
   }
 }
 
@@ -3580,7 +3597,7 @@ async function play(stream, label, id, meta, subs) {
       };
     } catch (e) {
       toast(`Fonte não pode ser reproduzida com segurança: ${describeError(e)}`);
-      return;
+      return IS_ANDROID && IS_TAURI ? false : undefined;
     }
   }
   const segments = await skipSegmentsFor(id, meta);
@@ -3607,6 +3624,9 @@ async function play(stream, label, id, meta, subs) {
     if (nativePlayback.autoNext) await playNextEpisodeFor(meta, id);
     return;
   }
+  // Android/Google TV não deve abrir o Video.js escondido na WebView:
+  // Media3/ExoPlayer é o player oficial e a falha retorna à seleção Compose.
+  if (IS_ANDROID && IS_TAURI) return false;
 
   saveProgress(true);
   const seq = ++playSeq;
