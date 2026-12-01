@@ -150,9 +150,22 @@ class CineHubComposeSettingsFlowTest {
                 )
                 device.waitForIdle()
             }
-            val save = device.wait(Until.findObject(By.text("Salvar configurações")), 5_000)
-            assertNotNull("O botão Salvar precisa estar visível", save)
-            save.click()
+            var saveFocused = false
+            var saveFocusAttempts = 0
+            while (!saveFocused && saveFocusAttempts < 24) {
+                val focused = device.findObject(By.focused(true))
+                saveFocused = focused?.text.orEmpty().contains("Salvar configurações")
+                if (!saveFocused) {
+                    device.pressDPadDown()
+                    device.waitForIdle()
+                }
+                saveFocusAttempts += 1
+            }
+            assertTrue(
+                "O D-pad precisa alcançar o botão Salvar depois da rolagem",
+                saveFocused,
+            )
+            device.pressDPadCenter()
 
             assertTrue(
                 "Salvar deve devolver o resultado e encerrar a Activity",
