@@ -10,9 +10,6 @@ import androidx.compose.material3.darkColorScheme
 
 /** Debug-only host that exercises the first-run native diagnostics consent surface. */
 class ComposeTelemetryConsentHostActivity : ComponentActivity() {
-    internal var decisionResult: Boolean? = null
-        private set
-
     companion object {
         const val EXTRA_DECISION = "com.cinehub.exoplayer.test.TELEMETRY_CONSENT_DECISION"
 
@@ -25,7 +22,6 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CineHubComposeTelemetryConsent { allowed ->
-                    decisionResult = allowed
                     lastDecision = allowed
                     setResult(
                         Activity.RESULT_OK,
