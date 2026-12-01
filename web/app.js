@@ -2259,6 +2259,18 @@ async function loadStreams(kind, id, label, meta) {
     result = await call('streams', { kind, id });
   } catch (err) {
     logEvent('WARN', `buscar fontes falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
+    if (seq === streamsSeq && /Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
+      window.CineHubNative.pendingStreamSelection = null;
+      await window.CineHubNative.updateSession('streams', {
+        heading: 'Fontes',
+        title: String(label || 'Título').slice(0, 160),
+        retryLabel: 'Tentar novamente',
+        errorCount: 0,
+        options: [],
+        message: streamFailureMessage(err),
+      });
+      return;
+    }
     if (seq === streamsSeq) {
       const box = $('#streams') || $('#body');
       if (box) {
