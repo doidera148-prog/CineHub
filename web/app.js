@@ -103,11 +103,12 @@ async function loadComposeAddons(message = '') {
 
 async function loadComposeSettings(message = '') {
   const release = pendingAndroidUpdate;
-  let updateStatus = androidUpdateStatusOverride;
+  let updateStatus = '';
   if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
   else if (androidUpdateInstallInProgress) updateStatus = 'Baixando e verificando o APK…';
-  else if (release?.updateAvailable) updateStatus = 'Disponível: ' + String(release.releaseName || release.tagName || 'Nova versão') + ' · versionCode ' + String(release.latestVersionCode || '');
+  else if (androidUpdateStatusOverride) updateStatus = androidUpdateStatusOverride;
   else if (androidUpdateCheckError) updateStatus = 'Falha na consulta: ' + androidUpdateCheckError;
+  else if (release?.updateAvailable) updateStatus = 'Disponível: ' + String(release.releaseName || release.tagName || 'Nova versão') + ' · versionCode ' + String(release.latestVersionCode || '');
   else if (lastAndroidUpdateResult && !lastAndroidUpdateResult.updateAvailable) updateStatus = 'O CineHub está atualizado (' + String(lastAndroidUpdateResult.currentVersionName || 'versão atual') + ').';
   let updateDiagnostic = '';
   try {
