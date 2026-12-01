@@ -42,6 +42,16 @@ class CineHubComposeSettingsFlowTest {
         assertTrue("A Activity de Configurações precisa receber foco da janela antes do D-pad", hasWindowFocus)
     }
 
+    private fun awaitFocusedText(device: UiDevice, phrase: String, timeoutMs: Long = 5_000): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (focusedText(device).orEmpty().contains(phrase)) return true
+            device.waitForIdle()
+            SystemClock.sleep(50)
+        }
+        return focusedText(device).orEmpty().contains(phrase)
+    }
+
     private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 96): Boolean {
         val focusTrace = mutableListOf<String>()
         repeat(maxAttempts) { attempt ->
@@ -85,7 +95,7 @@ class CineHubComposeSettingsFlowTest {
             awaitSettingsWindowFocus(scenario, device)
             assertTrue(
                 "O primeiro controle deve receber foco inicial",
-                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+                awaitFocusedText(device, "Voltar"),
             )
             assertNotNull(
                 "O controle de consentimento precisa estar visível",
@@ -152,7 +162,7 @@ class CineHubComposeSettingsFlowTest {
             awaitSettingsWindowFocus(scenario, device)
             assertTrue(
                 "O primeiro controle deve receber foco inicial",
-                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+                awaitFocusedText(device, "Voltar"),
             )
             assertTrue(
                 "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
@@ -198,7 +208,7 @@ class CineHubComposeSettingsFlowTest {
             awaitSettingsWindowFocus(scenario, device)
             assertTrue(
                 "O primeiro controle deve receber foco inicial",
-                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+                awaitFocusedText(device, "Voltar"),
             )
             assertTrue(
                 "O D-pad precisa alcançar a ação de atualização",
@@ -274,7 +284,7 @@ class CineHubComposeSettingsFlowTest {
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
             assertTrue(
                 "O primeiro controle deve receber foco inicial",
-                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+                awaitFocusedText(device, "Voltar"),
             )
 
             assertTrue(
