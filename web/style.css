@@ -1751,3 +1751,75 @@ body.pwa-preview main { padding: max(1.25rem, env(safe-area-inset-top)) 1rem cal
   #view .ep-description { -webkit-line-clamp: 2; }
   #view .ep-title { font-size: 0.92rem; }
 }
+
+/* Android production renders product/navigation screens only in the native Compose Activity.
+   Keep the Tauri WebView as a hidden runtime/IPC host; never expose its legacy DOM as a fallback. */
+body.android-compose-native-pending > :not(#android-compose-boot):not(script),
+body.android-compose-native-active > :not(#android-compose-boot):not(script),
+body.android-compose-unavailable > :not(#android-compose-fatal):not(script) {
+  display: none !important;
+}
+
+#android-compose-boot,
+#android-compose-fatal {
+  display: none;
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  width: 100%;
+  min-height: 100dvh;
+  padding: max(32px, env(safe-area-inset-top)) 32px max(32px, env(safe-area-inset-bottom));
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #090b12;
+  color: #f4f4f5;
+  text-align: center;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+body.android-compose-native-pending > #android-compose-boot {
+  display: grid !important;
+}
+
+body.android-compose-native-active > #android-compose-boot {
+  display: none !important;
+}
+
+body.android-compose-unavailable > #android-compose-fatal {
+  display: grid !important;
+}
+
+#android-compose-boot .android-compose-boot-mark {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+#android-compose-boot p,
+#android-compose-fatal p {
+  max-width: 34rem;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+#android-compose-fatal h1 {
+  max-width: 34rem;
+  margin: 0;
+  font-size: clamp(24px, 4vw, 36px);
+}
+
+#android-compose-fatal button {
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #8b5cf6;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+}
