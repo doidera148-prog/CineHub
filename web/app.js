@@ -1741,8 +1741,10 @@ async function exportDiagnostics() {
       label: 'Diagnóstico',
       fallback: () => call('save_diagnostics'),
     });
+    return true;
   } catch (err) {
     toast(`Não consegui exportar o diagnóstico: ${err.message}`);
+    return false;
   }
 }
 
