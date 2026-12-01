@@ -1038,6 +1038,7 @@ private fun CineHubComposeAddons(
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
+    val statusMessage = root?.optString("message").orEmpty().take(240)
     var manualUrl by remember { mutableStateOf("") }
     var communityQuery by remember { mutableStateOf("") }
     val filteredCommunity = remember(payload, communityQuery) {
@@ -1059,6 +1060,9 @@ private fun CineHubComposeAddons(
                     Button(onClick = onClose, modifier = Modifier.testTag("compose-addons-back")) { Text("Voltar") }
                 }
                 Text("A instalação e a validação são executadas pelo backend Rust.", color = Color(0xFFCBD5E1))
+            }
+            if (statusMessage.isNotBlank()) {
+                item { Text(statusMessage, color = Color(0xFFCBD5E1), fontSize = 13.sp, modifier = Modifier.testTag("compose-addons-status")) }
             }
             item { Text("Instalados (${installed.length()})", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
             if (installed.length() == 0) item { Text("Nenhum addon instalado.", color = Color.LightGray) }
@@ -1117,6 +1121,7 @@ private fun CineHubComposeAddons(
 @Composable
 internal fun CineHubComposeTelemetryConsent(
     onDecision: (Boolean) -> Unit,
+    message: String = "",
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
@@ -1130,6 +1135,9 @@ internal fun CineHubComposeTelemetryConsent(
                 color = Color(0xFFCBD5E1),
                 fontSize = 18.sp,
             )
+            if (message.isNotBlank()) {
+                Text(message.take(240), color = Color(0xFFFCA5A5), fontSize = 14.sp, modifier = Modifier.testTag("compose-telemetry-consent-status"))
+            }
             Text(
                 "A participação é opcional e fica desativada por padrão. São enviados somente categorias técnicas de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub.",
                 color = Color(0xFFCBD5E1),
@@ -1192,6 +1200,10 @@ private fun CineHubComposeSettings(
                     Spacer(Modifier.weight(1f))
                     Button(onClick = onClose) { Text("Voltar") }
                 }
+            }
+            val settingsMessage = updater?.optString("message").orEmpty().take(240)
+            if (settingsMessage.isNotBlank()) {
+                item { Text(settingsMessage, color = Color(0xFFCBD5E1), fontSize = 13.sp, modifier = Modifier.testTag("compose-settings-status")) }
             }
             item {
                 Text("Aparência · Tema", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -1645,7 +1657,7 @@ private fun CineHubComposeSessionScreen(
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
-        CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent)
+        CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent, message = snapshot.message)
         return
     }
     if (snapshot.screen == "streams" && snapshot.streams != null) {
