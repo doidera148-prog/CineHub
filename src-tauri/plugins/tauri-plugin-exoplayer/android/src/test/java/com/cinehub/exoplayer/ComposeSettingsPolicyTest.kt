@@ -7,8 +7,8 @@ class ComposeSettingsPolicyTest {
     @Test
     fun preservesSupportedPreferences() {
         assertEquals(
-            ComposeSettingsState("dark", "en", false, true),
-            ComposeSettingsPolicy.normalize("dark", "en", false, true),
+            ComposeSettingsState("dark", "en", false, true, true),
+            ComposeSettingsPolicy.normalize("dark", "en", false, true, true),
         )
     }
 
@@ -33,6 +33,12 @@ class ComposeSettingsPolicyTest {
     }
 
     @Test
+    fun preservesTorrentStatsPreference() {
+        assertEquals(true, ComposeSettingsPolicy.normalize("dark", "pt", true, false, true).showTorrentStats)
+        assertEquals(false, ComposeSettingsPolicy.normalize("dark", "pt", true, false, false).showTorrentStats)
+    }
+
+    @Test
     fun preservesExplicitBooleanFalseValues() {
         val state = ComposeSettingsPolicy.normalize("light", "off", false, false)
         assertEquals(false, state.skipSegments)
@@ -42,7 +48,7 @@ class ComposeSettingsPolicyTest {
     @Test
     fun usesConservativeBooleanDefaultsWhenValuesAreMissing() {
         assertEquals(
-            ComposeSettingsState("system", "pt", true, false),
+            ComposeSettingsState("system", "pt", true, false, false),
             ComposeSettingsPolicy.normalize(null, null, null, null),
         )
     }
