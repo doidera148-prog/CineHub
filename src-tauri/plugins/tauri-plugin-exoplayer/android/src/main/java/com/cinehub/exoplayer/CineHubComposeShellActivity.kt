@@ -3,7 +3,6 @@ package com.cinehub.exoplayer
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -66,7 +65,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -2116,39 +2114,18 @@ private fun CineHubTvSessionScreen(
     var showUpdateConfirmation by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     val firstFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    val composeHostView = LocalView.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
-    LaunchedEffect(firstFocusReady, snapshot.screen) {
-        if (firstFocusReady) {
+    var firstFocusAcquired by remember(snapshot.screen) { mutableStateOf(false) }
+    LaunchedEffect(firstFocusReady, firstFocusAcquired, snapshot.screen) {
+        if (firstFocusReady && !firstFocusAcquired) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
-            composeHostView.post {
-                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                    composeHostView.isFocusable = true
-                    composeHostView.isFocusableInTouchMode = true
-                    if (!composeHostView.hasFocus()) composeHostView.requestFocus()
-                    firstFocusRequester.requestFocus()
-                }
-            }
-        }
-    }
-    DisposableEffect(composeHostView, firstFocusReady, firstFocusRequester) {
-        if (!firstFocusReady) {
-            onDispose {}
-        } else {
-            val observer = composeHostView.viewTreeObserver
-            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) {
-                    composeHostView.post {
-                        if (composeHostView.isAttachedToWindow) {
-                            inputModeManager.requestInputMode(InputMode.Keyboard)
-                            firstFocusRequester.requestFocus()
-                        }
-                    }
-                }
-            }
-            if (observer.isAlive) observer.addOnWindowFocusChangeListener(focusListener)
-            onDispose {
-                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
+            // TV focus belongs to Compose. Requesting focus on the host Android
+            // View can steal it from the Compose focus tree, especially when
+            // ActivityScenario and the real Leanback launcher race window focus.
+            repeat(20) {
+                firstFocusRequester.requestFocus()
+                if (firstFocusAcquired) return@LaunchedEffect
+                kotlinx.coroutines.delay(100)
             }
         }
     }
@@ -2178,6 +2155,7 @@ private fun CineHubTvSessionScreen(
                     onClick = { onNavigate("back") },
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
+                        .onFocusChanged { firstFocusAcquired = it.isFocused }
                         .onGloballyPositioned { firstFocusReady = true }
                         .testTag("compose-tv-root-back"),
                 ) { TvText("Voltar") }
