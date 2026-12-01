@@ -2,6 +2,9 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.os.SystemClock
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -10,9 +13,28 @@ import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun composeSemanticsConfirmsInitialBackButtonFocus() {
+        composeRule.setContent {
+            CineHubComposeSettings(
+                payload = """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
+                onClose = {},
+                onSave = {},
+                onOpenLibrary = {},
+                onExportDiagnostics = {},
+                onTorrentStatsRefresh = {},
+            )
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Voltar").assertIsFocused()
+    }
     private fun focusedText(device: UiDevice): String? {
         // Compose republishes accessibility nodes after LazyColumn scroll and
         // state recomposition. A UiObject2 captured just before that update can
