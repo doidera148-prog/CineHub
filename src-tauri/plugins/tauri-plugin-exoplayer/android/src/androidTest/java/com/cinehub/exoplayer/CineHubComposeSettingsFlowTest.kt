@@ -276,7 +276,7 @@ class CineHubComposeSettingsFlowTest {
 
             assertTrue(
                 "A atualização deve continuar acessível após cancelar",
-                focusTextWithDpad(device, "Atualizar"),
+                focusTextWithDpad(device, "Atualizar", "updater"),
             )
             device.pressDPadCenter()
             device.waitForIdle()
