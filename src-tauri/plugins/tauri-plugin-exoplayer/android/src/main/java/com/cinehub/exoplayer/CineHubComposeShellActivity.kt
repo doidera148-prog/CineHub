@@ -161,6 +161,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 ComposeSessionBridge.emit(it, "detail_open", mapOf("id" to item.id.take(256), "kind" to item.kind, "contentKind" to item.contentKind))
                             }
                         },
+                        onStreamSelect = { action, id, kind, contentKind ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it, "stream_select",
+                                    mapOf("action" to action, "id" to id.take(256), "kind" to kind, "contentKind" to contentKind),
+                                )
+                            }
+                        },
                     )
                 }
             }
@@ -1309,6 +1317,7 @@ private data class ComposeSessionSnapshot(
     val screen: String = "home",
     val title: String = "CineHub",
     val catalogs: List<PreviewCatalog> = emptyList(),
+    val detail: ComposeDetailData? = null,
     val message: String = "",
 )
 
@@ -1318,7 +1327,15 @@ private fun parseComposeSessionSnapshot(screen: String, payload: String): Compos
     return try {
         val root = org.json.JSONObject(payload.ifBlank { "{}" })
         val title = root.optString("title", "CineHub").trim().take(120).ifBlank { "CineHub" }
-        ComposeSessionSnapshot(screen, title, parsePreviewCatalogs(payload), root.optString("message", "").trim().take(240))
+        val detail = if (screen == "details") parseComposeDetail(payload) else null
+        if (screen == "details" && detail == null) return null
+        ComposeSessionSnapshot(
+            screen = screen,
+            title = title,
+            catalogs = if (screen == "details") emptyList() else parsePreviewCatalogs(payload),
+            detail = detail,
+            message = root.optString("message", "").trim().take(240),
+        )
     } catch (_: Exception) {
         null
     }
@@ -1330,8 +1347,17 @@ private fun CineHubComposeSessionScreen(
     onNavigate: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelect: (PreviewItem) -> Unit,
+    onStreamSelect: (String, String, String, String) -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
+    if (snapshot.screen == "details" && snapshot.detail != null) {
+        CineHubComposeDetailScreen(
+            detail = snapshot.detail,
+            onClose = { onNavigate("back") },
+            onSelect = onStreamSelect,
+        )
+        return
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(snapshot.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
