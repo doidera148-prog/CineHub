@@ -836,6 +836,7 @@ async function checkAndroidComposeConsent() {
   await page.goto(`${base}/#/`);
   await page.waitForFunction(
     () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_session'),
+    null,
     { timeout: 15_000 },
   );
   const initial = await page.evaluate(() => {
@@ -885,6 +886,7 @@ async function checkAndroidComposeNavigationStack() {
   await page.goto(`${base}/#/`);
   await page.waitForFunction(
     () => window.CineHubNative?.sessionId === 'session_0123456789',
+    null,
     { timeout: 15_000 },
   );
 
@@ -898,11 +900,11 @@ async function checkAndroidComposeNavigationStack() {
   ), { sequence, route });
 
   if (!(await emit(1, 'settings'))) failures.push('[android-navigation] settings event was rejected');
-  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', { timeout: 8_000 });
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', null, { timeout: 8_000 });
   if (!(await emit(2, 'library'))) failures.push('[android-navigation] library event was rejected');
-  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'library', { timeout: 8_000 });
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'library', null, { timeout: 8_000 });
   if (!(await emit(3, 'back'))) failures.push('[android-navigation] back event was rejected');
-  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', { timeout: 8_000 });
+  await page.waitForFunction(() => window.CineHubNative.currentScreen === 'settings', null, { timeout: 8_000 });
 
   const restored = await page.evaluate(() => ({
     depth: window.CineHubNative.navigationStack.length,
