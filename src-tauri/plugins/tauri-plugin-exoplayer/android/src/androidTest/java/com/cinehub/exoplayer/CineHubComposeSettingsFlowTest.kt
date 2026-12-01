@@ -92,7 +92,7 @@ class CineHubComposeSettingsFlowTest {
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """{"theme":"dark","subtitleLanguage":"en","skipSegments":false,"telemetryEnabled":true}""",
+                """{"theme":"dark","subtitleLanguage":"en","skipSegments":false,"telemetryEnabled":true,"message":"Operação concluída na sessão Compose."}""",
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -109,6 +109,10 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "A explicação completa de privacidade deve permanecer na tela nativa",
                 device.wait(Until.findObject(By.textContains("Cloudflare KV")), 5_000),
+            )
+            assertNotNull(
+                "Mensagens de sucesso/erro devem ser exibidas dentro do Compose, sem depender do toast WebView",
+                device.wait(Until.findObject(By.text("Operação concluída na sessão Compose.")), 5_000),
             )
             assertNotNull(
                 "O atalho para a biblioteca deve estar disponível nas opções avançadas",
