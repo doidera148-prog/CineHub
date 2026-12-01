@@ -899,6 +899,25 @@ jobs:
               exit 1
             fi
 
+            # V1 é validada explicitamente para Android API 21–23. A verificação
+            # padrão respeita o minSdkVersion (24+) e pode mostrar v1=false sem
+            # significar que a assinatura JAR esteja ausente.
+            legacy_v1_report=$("$BT/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 23 "$apk" 2>&1)
+            printf '%s\n' "$legacy_v1_report"
+            grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$legacy_v1_report" || {
+              echo "::error::A assinatura V1 do APK $abi falhou na validação para API 21–23."
+              exit 1
+            }
+            modern_report=$("$BT/apksigner" verify --verbose "$apk" 2>&1)
+            grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$modern_report" || {
+              echo "::error::A assinatura V2 do APK $abi não foi validada."
+              exit 1
+            }
+            grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$modern_report" || {
+              echo "::error::A assinatura V3 do APK $abi não foi validada."
+              exit 1
+            }
+
             {
               echo "CineHub Android final APK audit"
               echo "ABI: $abi"
@@ -906,8 +925,14 @@ jobs:
               echo "Package metadata:"
               printf '%s\n' "$package_line"
               echo
-              echo "Signer verification:"
+              echo "Signer verification (default minSdkVersion):"
               printf '%s\n' "$certificate_report"
+              echo
+              echo "Legacy V1 verification (Android API 21–23):"
+              printf '%s\n' "$legacy_v1_report"
+              echo
+              echo "Modern V2/V3 verification (configured minSdkVersion):"
+              printf '%s\n' "$modern_report"
               echo
               echo "Merged manifest permissions:"
               cat "$permissions_file"
