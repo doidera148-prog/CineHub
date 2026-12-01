@@ -2163,6 +2163,7 @@ async function detailPage(kind, id, alive, contentKind = '') {
   const meta = contentKind === 'anime'
     ? { ...fetchedMeta, catalogKind: 'anime', catalogProvider: 'anime-route' }
     : fetchedMeta;
+  const composeSession = IS_ANDROID && IS_TAURI && Boolean(window.CineHubNative?.sessionId);
   if (composeSession) {
     window.CineHubNative.activeDetailMeta = meta;
     const payload = {
