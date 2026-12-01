@@ -23,14 +23,17 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
         val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                CineHubComposeTelemetryConsent(message = message) { allowed ->
-                    lastDecision = allowed
-                    setResult(
-                        Activity.RESULT_OK,
-                        Intent().putExtra(EXTRA_DECISION, allowed),
-                    )
-                    finish()
-                }
+                CineHubComposeTelemetryConsent(
+                    onDecision = { allowed ->
+                        lastDecision = allowed
+                        setResult(
+                            Activity.RESULT_OK,
+                            Intent().putExtra(EXTRA_DECISION, allowed),
+                        )
+                        finish()
+                    },
+                    message = message,
+                )
             }
         }
     }
