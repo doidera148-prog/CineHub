@@ -1007,6 +1007,17 @@ private fun CineHubComposeAddons(
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
     var manualUrl by remember { mutableStateOf("") }
+    var communityQuery by remember { mutableStateOf("") }
+    val filteredCommunity = remember(payload, communityQuery) {
+        (0 until community.length()).mapNotNull { index ->
+            val entry = community.optJSONObject(index) ?: return@mapNotNull null
+            val query = communityQuery.trim()
+            if (query.isNotEmpty() &&
+                !entry.optString("name").contains(query, ignoreCase = true) &&
+                !entry.optString("description").contains(query, ignoreCase = true)
+            ) null else index
+        }
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
@@ -1034,17 +1045,31 @@ private fun CineHubComposeAddons(
                     }
                 }
             }
-            item { Text("Catálogo da comunidade", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
-            itemsIndexed((0 until community.length()).toList()) { _, index ->
+            item {
+                Text("Catálogo da comunidade", color = Color(0xFFB69CFF), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = communityQuery,
+                    onValueChange = { communityQuery = it.take(80) },
+                    modifier = Modifier.fillMaxWidth().testTag("compose-addon-search"),
+                    label = { Text("Buscar addons") },
+                    singleLine = true,
+                )
+            }
+            itemsIndexed(filteredCommunity) { _, index ->
                 val entry = community.optJSONObject(index)
                 val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
                 val description = entry?.optString("description").orEmpty()
                 val addonId = entry?.optString("id").orEmpty()
+                val installedAddon = entry?.optBoolean("installed", false) == true
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                         if (description.isNotBlank()) Text(description, color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                        Button(onClick = { onAction("install", addonId) }, enabled = addonId.isNotBlank(), modifier = Modifier.testTag("compose-addon-community-install-" + index)) { Text("Instalar") }
+                        Button(
+                            onClick = { onAction("install", addonId) },
+                            enabled = addonId.isNotBlank() && !installedAddon,
+                            modifier = Modifier.testTag("compose-addon-community-install-" + index),
+                        ) { Text(if (installedAddon) "Instalado" else "Instalar") }
                     }
                 }
             }
