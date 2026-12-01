@@ -23,6 +23,7 @@ internal object ComposeSessionEventPolicy {
         "navigate" to setOf("route"),
         "search_submit" to setOf("query"),
         "detail_open" to setOf("id", "kind", "contentKind"),
+        "stream_select" to setOf("action", "id", "kind", "contentKind"),
         "library_remove" to setOf("id"),
         "settings_save" to setOf("theme", "subtitleLanguage", "telemetryEnabled"),
         "focus_changed" to setOf("node"),
@@ -43,6 +44,11 @@ internal object ComposeSessionEventPolicy {
         ) return null
         if (event.type == "detail_open" &&
             (event.payload["kind"] !in setOf("movie", "series", "anime") ||
+                event.payload["contentKind"] !in setOf("", "anime"))
+        ) return null
+        if (event.type == "stream_select" &&
+            (event.payload["action"] !in setOf("sources", "episode") ||
+                event.payload["kind"] !in setOf("movie", "series", "anime") ||
                 event.payload["contentKind"] !in setOf("", "anime"))
         ) return null
         if (event.type == "settings_save" &&
