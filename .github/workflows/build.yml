@@ -606,24 +606,26 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
           tauri_package = next(
               (
                   package for package in cargo_lock.split("[[package]]")
-                  if '\\nname = "tauri"\\n' in package
+                  if package.lstrip().startswith('name = "tauri"')
               ),
               None,
           )
           if tauri_package is None:
               raise SystemExit("Não foi possível resolver a versão de Tauri em Cargo.lock.")
 
-          version_match = re.search(r'\\nversion = "([^"]+)"', tauri_package)
-          if version_match is None:
+          version_line = next(
+              (line for line in tauri_package.splitlines() if line.startswith('version = "')),
+              None,
+          )
+          if version_line is None:
               raise SystemExit("A versão de Tauri não está declarada no Cargo.lock.")
 
-          tauri_version = version_match.group(1)
+          tauri_version = version_line.split('"')[1]
           registry = Path.home() / ".cargo" / "registry" / "src"
           candidates = list(
               registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
