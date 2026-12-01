@@ -1183,7 +1183,14 @@ private fun CineHubComposeSettings(
     var advancedExpanded by remember { mutableStateOf(false) }
     var showUpdateConfirmation by remember { mutableStateOf(false) }
     val initialFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { initialFocusRequester.requestFocus() }
+    val inputModeManager = LocalInputModeManager.current
+    LaunchedEffect(Unit) {
+        // Configurações também é uma superfície 10-foot: solicitar foco sem
+        // trocar o modo de entrada deixa o Compose em Touch e impede a navegação
+        // por DPAD/teclado em controles que já estão na árvore de foco.
+        inputModeManager.requestInputMode(InputMode.Keyboard)
+        initialFocusRequester.requestFocus()
+    }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val torrentStats = updater?.optJSONObject("torrentStats")
     val updateChannel = updater?.optString("updateChannel", "stable") ?: "stable"
