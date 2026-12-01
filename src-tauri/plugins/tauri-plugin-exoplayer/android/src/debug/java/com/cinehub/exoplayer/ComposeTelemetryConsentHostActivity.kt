@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 class ComposeTelemetryConsentHostActivity : ComponentActivity() {
     companion object {
         const val EXTRA_DECISION = "com.cinehub.exoplayer.test.TELEMETRY_CONSENT_DECISION"
+        const val EXTRA_MESSAGE = "com.cinehub.exoplayer.test.TELEMETRY_CONSENT_MESSAGE"
 
         @Volatile
         var lastDecision: Boolean? = null
@@ -19,9 +20,10 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                CineHubComposeTelemetryConsent { allowed ->
+                CineHubComposeTelemetryConsent(message = message) { allowed ->
                     lastDecision = allowed
                     setResult(
                         Activity.RESULT_OK,
