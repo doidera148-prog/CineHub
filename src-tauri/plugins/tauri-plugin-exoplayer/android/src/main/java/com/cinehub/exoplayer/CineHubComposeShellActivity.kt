@@ -133,7 +133,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
             ?: ComposeShellFocusPolicy.Node.FEATURED.name
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                finish()
+                val sessionId = composeSessionId
+                if (sessionId != null) {
+                    ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "back"))
+                } else {
+                    finish()
+                }
             }
         })
         val initialSessionPayload = intent.getStringExtra(EXTRA_HOME_PAYLOAD)
