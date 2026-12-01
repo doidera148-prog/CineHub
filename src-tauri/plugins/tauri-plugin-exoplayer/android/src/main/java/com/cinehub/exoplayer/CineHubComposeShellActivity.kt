@@ -367,6 +367,7 @@ private data class ComposeStreamsData(
     val retryLabel: String,
     val options: List<ComposeStreamOption>,
     val errorCount: Int,
+    val message: String = "",
 )
 
 private fun parseComposeStreams(payload: String): ComposeStreamsData {
@@ -393,7 +394,7 @@ private fun parseComposeStreams(payload: String): ComposeStreamsData {
                 ))
             }
         }
-        ComposeStreamsData(heading, title, retryLabel, options, errors)
+        ComposeStreamsData(heading, title, retryLabel, options, errors, root.optString("message", "").trim().take(240))
     } catch (_: Exception) {
         ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
     }
@@ -1154,6 +1155,7 @@ private fun CineHubComposeStreams(
     retryLabel: String,
     options: List<ComposeStreamOption>,
     errorCount: Int,
+    message: String = "",
     onClose: () -> Unit,
     onSelect: (Int, String) -> Unit,
 ) {
@@ -1188,6 +1190,9 @@ private fun CineHubComposeStreams(
                     )
                     }
                 }
+            }
+            if (message.isNotBlank()) {
+                item { Text(message, color = Color(0xFFFCA5A5), fontSize = 14.sp) }
             }
             if (options.isEmpty()) {
                 item {
@@ -1367,6 +1372,7 @@ private fun CineHubComposeSessionScreen(
             retryLabel = snapshot.streams.retryLabel,
             options = snapshot.streams.options,
             errorCount = snapshot.streams.errorCount,
+            message = snapshot.streams.message,
             onClose = { onNavigate("back") },
             onSelect = onStreamPick,
         )
