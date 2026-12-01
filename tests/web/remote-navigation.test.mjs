@@ -655,15 +655,19 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
-// Cria entradas explícitas e aguarda cada hashchange antes de empilhar a próxima.
-await page.evaluate(() => new Promise((resolve) => {
-  window.addEventListener('hashchange', resolve, { once: true });
-  location.hash = '#/detail/movie/back-origin';
-}));
-await page.evaluate(() => new Promise((resolve) => {
-  window.addEventListener('hashchange', resolve, { once: true });
-  location.hash = '#/detail/movie/back-test';
-}));
+// Empilha estados explícitos sem depender do agendamento assíncrono de hashchange.
+// pushState cria entradas reais no histórico e evita que o fixture avance antes
+// que o Chromium tenha confirmado a navegação anterior.
+await page.evaluate(() => {
+  history.pushState({ cinehubTestRoute: 'back-origin' }, '', '#/detail/movie/back-origin');
+  history.pushState({ cinehubTestRoute: 'back-test' }, '', '#/detail/movie/back-test');
+  if (
+    location.hash !== '#/detail/movie/back-test' ||
+    history.state?.cinehubTestRoute !== 'back-test'
+  ) {
+    throw new Error('Não foi possível preparar as entradas determinísticas do histórico');
+  }
+});
 // O roteador pode atualizar o item ativo durante hashchange; limpe depois da navegação
 // para exercitar especificamente o caminho de histórico, não o retorno ao menu.
 await page.evaluate(() => {
