@@ -1166,6 +1166,26 @@ internal fun CineHubComposeTelemetryConsent(
     }
 }
 
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+): Modifier = this
+    .onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) {
+            false
+        } else {
+            when (event.key) {
+                Key.DirectionUp -> up?.requestFocus() ?: false
+                Key.DirectionDown -> down?.requestFocus() ?: false
+                else -> false
+            }
+        }
+    }
+    .focusProperties {
+        if (up != null) this.up = up
+        if (down != null) this.down = down
+    }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubComposeSettings(
@@ -1202,15 +1222,42 @@ private fun CineHubComposeSettings(
     val updaterCopyFocusRequester = remember { FocusRequester() }
     val saveFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
+    val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
 
-    // Solicita foco pelo ciclo de vida do Compose assim que o botão estiver
-    // medido. Não depende do View host já reportar window focus, condição que
-    // pode ocorrer depois do primeiro frame em transições rápidas entre telas.
-    LaunchedEffect(initialFocusTargetReady) {
-        if (initialFocusTargetReady) {
-            inputModeManager.requestInputMode(InputMode.Keyboard)
-            initialFocusRequester.requestFocus()
+    // Reutiliza o mecanismo validado na shell principal: primeiro garante que
+    // a View host possa receber foco, depois solicita foco ao alvo Compose.
+    // A escuta de janela cobre tanto abertura normal quanto retorno de foco.
+    DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
+        if (!initialFocusTargetReady) {
+            onDispose {}
+        } else {
+            fun requestInitialFocus() {
+                composeHostView.post {
+                    if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                        composeHostView.isFocusable = true
+                        composeHostView.isFocusableInTouchMode = true
+                        if (!composeHostView.hasFocus()) {
+                            composeHostView.requestFocus()
+                        }
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                        initialFocusRequester.requestFocus()
+                    }
+                }
+            }
+
+            val observer = composeHostView.viewTreeObserver
+            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus) requestInitialFocus()
+            }
+            observer.addOnWindowFocusChangeListener(focusListener)
+            requestInitialFocus()
+
+            onDispose {
+                if (observer.isAlive) {
+                    observer.removeOnWindowFocusChangeListener(focusListener)
+                }
+            }
         }
     }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
@@ -1241,7 +1288,7 @@ private fun CineHubComposeSettings(
                         onClick = onClose,
                         modifier = Modifier
                             .focusRequester(initialFocusRequester)
-                            .focusProperties { down = themeFocusRequester }
+                            .dpadRoute(down = themeFocusRequester)
                             .onGloballyPositioned { initialFocusTargetReady = true },
                     ) { Text("Voltar") }
                 }
@@ -1258,7 +1305,7 @@ private fun CineHubComposeSettings(
                             onClick = { theme = option.first },
                             modifier = Modifier
                                 .then(if (option.first == "system") Modifier.focusRequester(themeFocusRequester) else Modifier)
-                                .focusProperties { down = subtitleFocusRequester },
+                                .dpadRoute(down = subtitleFocusRequester),
                         ) { Text((if (theme == option.first) "✓ " else "") + option.second) }
                     }
                 }
@@ -1271,7 +1318,7 @@ private fun CineHubComposeSettings(
                             onClick = { subtitleLanguage = option.first },
                             modifier = Modifier
                                 .then(if (option.first == "pt") Modifier.focusRequester(subtitleFocusRequester) else Modifier)
-                                .focusProperties { down = skipFocusRequester },
+                                .dpadRoute(up = themeFocusRequester, down = skipFocusRequester),
                         ) { Text((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
                     }
                 }
@@ -1280,7 +1327,7 @@ private fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
-                        .focusProperties { down = consentFocusRequester },
+                        .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester),
                 ) {
                     Text("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado")
                 }
@@ -1293,7 +1340,7 @@ private fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(consentFocusRequester)
-                        .focusProperties { down = torrentFocusRequester }
+                        .dpadRoute(up = skipFocusRequester, down = torrentFocusRequester)
                         .testTag("compose-settings-telemetry-consent"),
                 ) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
@@ -1306,7 +1353,10 @@ private fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                        .focusProperties { down = if (showTorrentStats) torrentRefreshFocusRequester else advancedFocusRequester },
+                        .dpadRoute(
+                            up = consentFocusRequester,
+                            down = if (showTorrentStats) torrentRefreshFocusRequester else advancedFocusRequester,
+                        ),
                 ) {
                     Text("Estatísticas de rede do torrent: " + if (showTorrentStats) "Ligado" else "Desligado")
                 }
@@ -1348,7 +1398,7 @@ private fun CineHubComposeSettings(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(torrentRefreshFocusRequester)
-                            .focusProperties { down = advancedFocusRequester }
+                            .dpadRoute(up = torrentFocusRequester, down = advancedFocusRequester)
                             .testTag("compose-torrent-stats-refresh"),
                     ) {
                         Text("Atualizar estatísticas")
@@ -1361,15 +1411,16 @@ private fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(advancedFocusRequester)
-                        .focusProperties {
+                        .dpadRoute(
+                            up = if (showTorrentStats) torrentRefreshFocusRequester else torrentFocusRequester,
                             down = if (advancedExpanded) {
                                 libraryFocusRequester
                             } else if (updater?.has("updateChannel") == true) {
                                 updaterCheckFocusRequester
                             } else {
                                 saveFocusRequester
-                            }
-                        }
+                            },
+                        )
                         .testTag("compose-settings-advanced"),
                 ) {
                     Text(if (advancedExpanded) "Ocultar opções avançadas" else "Mais configurações")
@@ -1393,7 +1444,7 @@ private fun CineHubComposeSettings(
                             onClick = onOpenLibrary,
                             modifier = Modifier
                                 .focusRequester(libraryFocusRequester)
-                                .focusProperties { down = exportFocusRequester }
+                                .dpadRoute(up = advancedFocusRequester, down = exportFocusRequester)
                                 .testTag("compose-settings-open-library"),
                         ) {
                             Text("Abrir biblioteca")
@@ -1402,9 +1453,10 @@ private fun CineHubComposeSettings(
                             onClick = onExportDiagnostics,
                             modifier = Modifier
                                 .focusRequester(exportFocusRequester)
-                                .focusProperties {
-                                    down = if (updater?.has("updateChannel") == true) updaterCheckFocusRequester else saveFocusRequester
-                                }
+                                .dpadRoute(
+                                    up = libraryFocusRequester,
+                                    down = if (updater?.has("updateChannel") == true) updaterCheckFocusRequester else saveFocusRequester,
+                                )
                                 .testTag("compose-settings-export-diagnostics"),
                         ) {
                             Text("Exportar diagnóstico")
@@ -1437,7 +1489,10 @@ private fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(updaterCheckFocusRequester)
-                                .focusProperties { down = updaterNotificationsFocusRequester }
+                                .dpadRoute(
+                                    up = if (advancedExpanded) exportFocusRequester else advancedFocusRequester,
+                                    down = updaterNotificationsFocusRequester,
+                                )
                                 .testTag("compose-updater-check"),
                         ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
                         Button(
@@ -1445,9 +1500,10 @@ private fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(updaterNotificationsFocusRequester)
-                                .focusProperties {
-                                    down = if (updatePermissionRequired) updaterPermissionFocusRequester else updaterSignatureFocusRequester
-                                }
+                                .dpadRoute(
+                                    up = updaterCheckFocusRequester,
+                                    down = if (updatePermissionRequired) updaterPermissionFocusRequester else updaterSignatureFocusRequester,
+                                )
                                 .testTag("compose-updater-notifications"),
                         ) { Text("Notificações") }
                     }
@@ -1457,7 +1513,7 @@ private fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(updaterPermissionFocusRequester)
-                                .focusProperties { down = updaterSignatureFocusRequester }
+                                .dpadRoute(up = updaterNotificationsFocusRequester, down = updaterSignatureFocusRequester)
                                 .testTag("compose-updater-permission"),
                         ) { Text("Permitir instalação") }
                         Text("Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
@@ -1472,14 +1528,17 @@ private fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(updaterSignatureFocusRequester)
-                                .focusProperties { down = updaterCopyFocusRequester },
+                                .dpadRoute(
+                                    up = if (updatePermissionRequired) updaterPermissionFocusRequester else updaterNotificationsFocusRequester,
+                                    down = if (updateDiagnostic.isNotBlank()) updaterCopyFocusRequester else saveFocusRequester,
+                                ),
                         ) { Text("Consultar") }
                         Button(
                             onClick = { onUpdaterAction("copy_signature", "none") },
                             enabled = !updateBusy && updateDiagnostic.isNotBlank(),
                             modifier = Modifier
                                 .focusRequester(updaterCopyFocusRequester)
-                                .focusProperties { down = saveFocusRequester },
+                                .dpadRoute(up = updaterSignatureFocusRequester, down = saveFocusRequester),
                         ) { Text("Copiar") }
                     }
                 }
@@ -1498,6 +1557,14 @@ private fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(saveFocusRequester)
+                        .dpadRoute(
+                            up = when {
+                                updater?.has("updateChannel") == true && updateDiagnostic.isNotBlank() -> updaterCopyFocusRequester
+                                updater?.has("updateChannel") == true -> updaterSignatureFocusRequester
+                                advancedExpanded -> exportFocusRequester
+                                else -> advancedFocusRequester
+                            },
+                        )
                         .testTag("compose-settings-save"),
                 ) {
                     Text("Salvar configurações")
