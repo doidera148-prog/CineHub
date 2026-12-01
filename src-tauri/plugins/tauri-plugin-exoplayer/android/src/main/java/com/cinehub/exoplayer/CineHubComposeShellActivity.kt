@@ -205,6 +205,17 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 }
                             }
                         },
+                        onTelemetryConsent = { allowed ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "telemetry_consent", mapOf("allowed" to allowed.toString()))
+                            }
+                        },
+                        onDiagnosticsExport = {
+                            composeSessionId?.let { ComposeSessionBridge.emit(it, "diagnostics_export") }
+                        },
+                        onTorrentStatsRefresh = {
+                            composeSessionId?.let { ComposeSessionBridge.emit(it, "torrent_stats_refresh") }
+                        },
                     )
                 }
             }
@@ -235,7 +246,18 @@ class CineHubComposeShellActivity : ComponentActivity() {
         } else if (addonsPayload != null) {
             setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
         } else if (settingsPayload != null) {
-            setContent { CineHubComposeTheme { CineHubComposeSettings(settingsPayload, ::finish, ::saveSettings, ::openAdvancedSettings) } }
+            setContent {
+                CineHubComposeTheme {
+                    CineHubComposeSettings(
+                        payload = settingsPayload,
+                        onClose = ::finish,
+                        onSave = ::saveSettings,
+                        onOpenLibrary = { returnSettingsAction("library") },
+                        onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
+                        onTorrentStatsRefresh = {},
+                    )
+                }
+            }
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
@@ -311,8 +333,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
         finish()
     }
 
-    private fun openAdvancedSettings() {
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SETTINGS_ACTION, "advanced"))
+    private fun returnSettingsAction(action: String) {
+        if (action !in setOf("library", "export_diagnostics")) return
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SETTINGS_ACTION, action))
         finish()
     }
 
@@ -1088,12 +1111,53 @@ private fun CineHubComposeAddons(
 }
 
 @Composable
+internal fun CineHubComposeTelemetryConsent(
+    onDecision: (Boolean) -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Text("Ajude a melhorar o CineHub", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?",
+                color = Color(0xFFCBD5E1),
+                fontSize = 18.sp,
+            )
+            Text(
+                "A participação é opcional e fica desativada por padrão. São enviados somente categorias técnicas de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub.",
+                color = Color(0xFFCBD5E1),
+                fontSize = 14.sp,
+            )
+            Text(
+                "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. A infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha em Configurações → Dados e privacidade.",
+                color = Color(0xFF9CA3AF),
+                fontSize = 13.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(
+                    onClick = { onDecision(false) },
+                    modifier = Modifier.testTag("compose-telemetry-consent-deny"),
+                ) { Text("Não permitir") }
+                Button(
+                    onClick = { onDecision(true) },
+                    modifier = Modifier.testTag("compose-telemetry-consent-allow"),
+                ) { Text("Permitir") }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CineHubComposeSettings(
     payload: String,
     onClose: () -> Unit,
     onSave: (String) -> Unit,
-    onAdvanced: () -> Unit,
-    showAdvancedButton: Boolean = true,
+    onOpenLibrary: () -> Unit,
+    onExportDiagnostics: () -> Unit,
+    onTorrentStatsRefresh: () -> Unit,
     onUpdaterAction: (String, String) -> Unit = { _, _ -> },
 ) {
     val initial = remember(payload) { parseComposeSettings(payload) }
@@ -1102,7 +1166,9 @@ private fun CineHubComposeSettings(
     var skipSegments by remember { mutableStateOf(initial.skipSegments) }
     var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
     var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
+    var advancedExpanded by remember { mutableStateOf(false) }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
+    val torrentStats = updater?.optJSONObject("torrentStats")
     val updateChannel = updater?.optString("updateChannel", "stable") ?: "stable"
     val updateStatus = updater?.optString("updateStatus").orEmpty()
     val updateNotes = updater?.optString("updateNotes").orEmpty()
@@ -1145,7 +1211,7 @@ private fun CineHubComposeSettings(
             item {
                 Text("Dados e privacidade", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("O envio de diagnósticos é opcional e desativado por padrão.", color = Color(0xFFCBD5E1))
-                Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-telemetry-consent")) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
                 }
             }
@@ -1156,10 +1222,70 @@ private fun CineHubComposeSettings(
                 }
                 Text("As estatísticas são consultadas somente enquanto esta opção está ligada.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
             }
-            if (showAdvancedButton) {
+            if (showTorrentStats) {
                 item {
-                    Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced")) {
-                        Text("Mais configurações · Interface completa")
+                    Text("Atividade do torrent", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                    when {
+                        torrentStats == null -> Text("Toque em Atualizar para consultar o estado do torrent.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                        !torrentStats.optBoolean("active", false) -> Text(
+                            torrentStats.optString("error").ifBlank { "Nenhum torrent ativo no momento." },
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 12.sp,
+                        )
+                        else -> {
+                            Text(
+                                "Download: ${torrentStats.optString("download")} · Upload: ${torrentStats.optString("upload")}",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                            )
+                            Text(
+                                "Peers: ${torrentStats.optInt("peers")} conectados · ${torrentStats.optInt("peersSeen")} descobertos",
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 12.sp,
+                            )
+                            Text(
+                                "Baixado: ${torrentStats.optString("downloaded")} / ${torrentStats.optString("total")} · ${torrentStats.optString("state")}",
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 12.sp,
+                            )
+                            if (torrentStats.optString("error").isNotBlank()) {
+                                Text(torrentStats.optString("error").take(160), color = Color(0xFFFCA5A5), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Button(onClick = onTorrentStatsRefresh, modifier = Modifier.fillMaxWidth().testTag("compose-torrent-stats-refresh")) {
+                        Text("Atualizar estatísticas")
+                    }
+                }
+            }
+            item {
+                Button(
+                    onClick = { advancedExpanded = !advancedExpanded },
+                    modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced"),
+                ) {
+                    Text(if (advancedExpanded) "Ocultar opções avançadas" else "Mais configurações")
+                }
+            }
+            if (advancedExpanded) {
+                item {
+                    Text("Dados, privacidade e suporte", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "O estado da biblioteca, o progresso e as preferências permanecem locais neste aparelho. O consentimento de diagnósticos é opcional; quando autorizado, são enviados apenas campos técnicos permitidos. Títulos assistidos, histórico, addons, URLs de mídia, magnets, tokens, arquivos e mensagens brutas não são enviados.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 13.sp,
+                    )
+                    Text(
+                        "Para proteção contra abuso, o endpoint pode receber metadados de conexão para gerar um hash temporário de rede, mantido no Cloudflare KV por até 2 minutos. Esse hash não é incluído nas Issues. O envio pode consumir dados móveis.",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 12.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onOpenLibrary, modifier = Modifier.testTag("compose-settings-open-library")) {
+                            Text("Abrir biblioteca")
+                        }
+                        Button(onClick = onExportDiagnostics, modifier = Modifier.testTag("compose-settings-export-diagnostics")) {
+                            Text("Exportar diagnóstico")
+                        }
                     }
                 }
             }
@@ -1465,6 +1591,7 @@ private data class ComposeSessionSnapshot(
     val streams: ComposeStreamsData? = null,
     val addonsPayload: String? = null,
     val settingsPayload: String? = null,
+    val telemetryConsentRequired: Boolean = false,
     val message: String = "",
 )
 
@@ -1488,6 +1615,7 @@ private fun parseComposeSessionSnapshot(screen: String, payload: String): Compos
             streams = streams,
             addonsPayload = addonsPayload,
             settingsPayload = settingsPayload,
+            telemetryConsentRequired = screen == "home" && root.optBoolean("telemetryConsentRequired", false),
             message = root.optString("message", "").trim().take(240),
         )
     } catch (_: Exception) {
@@ -1507,8 +1635,15 @@ private fun CineHubComposeSessionScreen(
     onAddonManualInstall: (String) -> Unit,
     onSettingsSave: (String) -> Unit,
     onUpdaterAction: (String, String) -> Unit,
+    onTelemetryConsent: (Boolean) -> Unit,
+    onDiagnosticsExport: () -> Unit,
+    onTorrentStatsRefresh: () -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
+    if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
+        CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent)
+        return
+    }
     if (snapshot.screen == "streams" && snapshot.streams != null) {
         CineHubComposeStreams(
             heading = snapshot.streams.heading,
@@ -1536,8 +1671,9 @@ private fun CineHubComposeSessionScreen(
             payload = snapshot.settingsPayload,
             onClose = { onNavigate("back") },
             onSave = onSettingsSave,
-            onAdvanced = { },
-            showAdvancedButton = false,
+            onOpenLibrary = { onNavigate("library") },
+            onExportDiagnostics = onDiagnosticsExport,
+            onTorrentStatsRefresh = onTorrentStatsRefresh,
             onUpdaterAction = onUpdaterAction,
         )
         return
