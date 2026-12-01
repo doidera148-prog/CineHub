@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.sp
  * the existing Rust/Tauri backend.
  */
 class CineHubComposeShellActivity : ComponentActivity() {
+    internal var isGoogleTvDevice: Boolean = false
+        private set
     internal var loadedCatalogCount: Int = 0
         private set
     internal var loadedDetailEpisodeCount: Int = 0
@@ -129,6 +131,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isGoogleTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         composeSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
             ?.takeIf { ComposeSessionBridge.attach(this, it) }
         lastFocusedNodeName = savedInstanceState
