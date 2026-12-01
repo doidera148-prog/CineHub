@@ -1199,16 +1199,17 @@ jobs:
             sleep 2
             check_app_alive "após D-pad keycode=$key"
           done
-          # A Activity Compose é exported=false: o teste instrumentado inicia-a
-          # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
-          # Os testes gravam hierarquia e screenshot no diretório externo privado do app.
-          # Armazena evidências em files/ para leitura confiável via run-as no Android 14.
+          # A Activity Compose é exported=false e o teste instrumentado a inicia
+          # pelo próprio runner. Não usar run-as: o pacote de teste pode apontar
+          # para um target não-debuggable. A evidência é coletada do logcat e do
+          # framebuffer do emulador, sem habilitar debuggable no APK de produção.
           mkdir -p test-evidence/compose-focus
           trap '
-            for file in compose-settings-initial-focus.xml compose-settings-initial-focus.png; do
-              adb -s "$ADB_SERIAL" exec-out run-as com.cinehub.app cat "files/diagnostics/$file" > "test-evidence/compose-focus/$file" 2>/dev/null || true
-            done
             adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > test-evidence/compose-focus/focus-logcat.txt 2>&1 || true
+            adb -s "$ADB_SERIAL" exec-out screencap -p > test-evidence/compose-focus/focus-screen.png 2>/dev/null || true
+            if [ -s test-evidence/compose-focus/focus-screen.png ] && ! file test-evidence/compose-focus/focus-screen.png | grep -Fq "PNG image data"; then
+              rm -f test-evidence/compose-focus/focus-screen.png
+            fi
             find test-evidence/compose-focus -maxdepth 1 -type f -printf "%f %s bytes\n" || true
           ' EXIT
           (
