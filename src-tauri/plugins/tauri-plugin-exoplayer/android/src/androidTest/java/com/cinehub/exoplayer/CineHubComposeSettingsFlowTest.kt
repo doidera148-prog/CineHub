@@ -5,8 +5,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -52,15 +50,24 @@ class CineHubComposeSettingsFlowTest {
 
             // Reobtém o nó após a recomposição. UiObject2 expõe visibleBounds,
             // não bounds; usar o nó novo evita coordenadas de uma referência obsoleta.
-            enabledConsent.click()
+            val enabledConsentAgain = device.wait(
+                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
+                5_000,
+            )
+            assertNotNull(enabledConsentAgain)
+            enabledConsentAgain.click()
             device.waitForIdle()
-            assertTrue(
-                "O estado Ligado deve desaparecer após revogar o consentimento",
-                device.wait(Until.gone(By.textContains("Compartilhar diagnósticos técnicos: Ligado")), 5_000),
+            val disabledAgain = device.wait(
+                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
+                5_000,
             )
             assertNotNull(
                 "O consentimento deve poder ser revogado antes de salvar",
-                device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 5_000),
+                disabledAgain,
+            )
+            assertTrue(
+                "O estado Ligado deve desaparecer após revogar o consentimento",
+                device.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")) == null,
             )
             scenario.onActivity { activity ->
                 assertFalse("A tela deve permanecer aberta até salvar ou sair", activity.isFinishing)
@@ -86,10 +93,22 @@ class CineHubComposeSettingsFlowTest {
                 Until.findObject(By.textContains("Mais configurações")),
                 10_000,
             )
-            assertNotNull("A navegação para configurações avançadas deve estar disponível", advanced)
+            assertNotNull("As opções avançadas devem estar disponíveis na tela Compose", advanced)
             advanced.click()
             device.waitForIdle()
-            assertTrue("A ação avançada deve encerrar a tela Compose", launchedActivity.isFinishing || launchedActivity.isDestroyed)
+            assertNotNull(
+                "A explicação completa de privacidade deve permanecer na tela nativa",
+                device.wait(Until.findObject(By.textContains("Cloudflare KV")), 5_000),
+            )
+            assertNotNull(
+                "O atalho para a biblioteca deve estar disponível nas opções avançadas",
+                device.findObject(By.text("Abrir biblioteca")),
+            )
+            assertNotNull(
+                "A exportação de diagnóstico deve estar disponível nas opções avançadas",
+                device.findObject(By.text("Exportar diagnóstico")),
+            )
+            assertFalse("Expandir opções avançadas não pode encerrar a Activity", launchedActivity.isFinishing)
         }
     }
 
@@ -109,13 +128,18 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
 
-            // O botão fica no fim da LazyColumn. Encontrá-lo no nó de acessibilidade
-            // não garante que esteja na área visível; role a lista antes do toque.
-            val scroller = UiScrollable(UiSelector().scrollable(true)).setAsVerticalList()
-            assertTrue(
-                "A lista deve rolar até o botão Salvar",
-                scroller.scrollIntoView(UiSelector().text("Salvar configurações")),
-            )
+            // LazyColumn do Compose pode não expor um contêiner UiScrollable clássico.
+            // Gesto na área da lista percorre a tela independentemente da árvore de Views.
+            repeat(6) {
+                device.swipe(
+                    device.displayWidth / 2,
+                    device.displayHeight * 3 / 4,
+                    device.displayWidth / 2,
+                    device.displayHeight / 4,
+                    12,
+                )
+                device.waitForIdle()
+            }
             val save = device.wait(Until.findObject(By.text("Salvar configurações")), 5_000)
             assertNotNull("O botão Salvar precisa estar visível", save)
             save.click()
