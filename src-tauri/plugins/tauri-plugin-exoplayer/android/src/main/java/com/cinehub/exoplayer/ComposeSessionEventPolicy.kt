@@ -30,6 +30,7 @@ internal object ComposeSessionEventPolicy {
         "settings_save" to setOf("theme", "subtitleLanguage", "skipSegments", "telemetryEnabled", "showTorrentStats"),
         "addon_action" to setOf("action", "addonId"),
         "addon_manual_install" to setOf("url"),
+        "updater_action" to setOf("action", "value"),
         "focus_changed" to setOf("node"),
         "exit" to emptySet(),
     )
@@ -74,6 +75,11 @@ internal object ComposeSessionEventPolicy {
         if (event.type == "addon_action" &&
             (event.payload["action"] !in setOf("install", "remove") ||
                 !event.payload["addonId"].orEmpty().matches(Regex("(community|installed)-[0-9]{1,3}")))
+        ) return null
+        if (event.type == "updater_action" &&
+            (event.payload["action"] !in setOf("check", "install", "permission", "notifications", "channel", "signature", "copy_signature") ||
+                (event.payload["action"] == "channel" && event.payload["value"] !in setOf("stable", "beta")) ||
+                (event.payload["action"] != "channel" && event.payload["value"] != "none"))
         ) return null
         if (event.type == "addon_manual_install") {
             val url = event.payload["url"].orEmpty()
