@@ -1069,15 +1069,16 @@ async function checkAndroidComposeDataErrors() {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(fixtures);
-  await page.addInitScript(() => {
-    const originalInvoke = window.__TAURI__.core.invoke;
-    window.__TAURI__.core.invoke = async (command, args) => {
-      if (command === 'meta') throw new Error('metadata private failure');
-      if (command === 'list_addons') throw new Error('addon private failure');
-      return originalInvoke(command, args);
-    };
-  });
+  await page.addInitScript(`${fixtures}
+(() => {
+  const originalInvoke = window.__TAURI__.core.invoke;
+  window.__TAURI__.core.invoke = async (command, args) => {
+    if (command === 'meta') throw new Error('metadata private failure');
+    if (command === 'list_addons') throw new Error('addon private failure');
+    return originalInvoke(command, args);
+  };
+})();
+`);
   await page.goto(`${base}/#/`);
   await page.waitForFunction(
     () => window.CineHubNative?.sessionId === 'session_0123456789',
