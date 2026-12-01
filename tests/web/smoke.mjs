@@ -473,10 +473,24 @@ async function openAndroidComposeSourcePicker(page, beforeStreams = null) {
   }));
   if (!streamsAccepted) throw new Error('Compose stream_select event was rejected');
   await page.waitForFunction(
-    () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|open_compose_streams'),
+    () => window.__calls.some((call) =>
+      call.cmd === 'plugin:exoplayer|update_compose_session'
+      && call.args?.screen === 'streams'
+      && JSON.parse(call.args?.payload || '{}').options?.length > 0,
+    ),
     null,
     { timeout: 30_000 },
   );
+}
+
+async function pickAndroidComposeStream(page) {
+  const accepted = await page.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'session_0123456789',
+    sequence: 3,
+    type: 'stream_pick',
+    payload: { index: '0', action: 'play' },
+  }));
+  if (!accepted) throw new Error('Compose stream_pick event was rejected');
 }
 
 async function checkAndroidPlayer() {
@@ -491,8 +505,8 @@ async function checkAndroidPlayer() {
     tt1: { t: 123, duration: 600, updated: Date.now(), watched: false, label: 'Teste', seriesId: 'tt1', type: 'movie', name: 'Título de teste' },
   })));
   // A seleção de fontes é alcançada pela mesma ponte usada pelos botões Compose:
-  // Home -> detalhe -> fontes; nenhum hash de rota Web deve ser necessário.
-  // Não deve existir nem ser exigido um botão HTML `.stream` neste fluxo.
+  // Home -> detalhe -> fontes -> selecionar primeira fonte; nenhum hash Web é usado.
+  await pickAndroidComposeStream(page);
   await page.waitForFunction(() => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'));
   const args = await page.evaluate(() => window.__calls.find((call) => call.cmd === 'plugin:exoplayer|play')?.args);
   if (args?.startMs !== 123000) failures.push('[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar');
@@ -516,6 +530,7 @@ async function checkAndroidPlayerFallback() {
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => { window.__rejectNativePlayer = true; });
   await openAndroidComposeSourcePicker(page);
+  await pickAndroidComposeStream(page);
   await page.waitForFunction(
     () => window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
     null,
