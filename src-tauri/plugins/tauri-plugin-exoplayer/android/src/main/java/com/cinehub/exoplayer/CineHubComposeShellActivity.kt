@@ -2088,6 +2088,7 @@ private fun CineHubTvTheme(content: @Composable () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubTvSessionScreen(
     snapshot: ComposeSessionSnapshot,
