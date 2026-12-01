@@ -2121,13 +2121,43 @@ private fun CineHubTvSessionScreen(
     LaunchedEffect(firstFocusReady, firstFocusAcquired, snapshot.screen) {
         if (firstFocusReady && !firstFocusAcquired) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
-            // TV focus belongs to Compose. Requesting focus on the host Android
-            // View can steal it from the Compose focus tree, especially when
-            // ActivityScenario and the real Leanback launcher race window focus.
-            repeat(20) {
-                firstFocusRequester.requestFocus()
-                if (firstFocusAcquired) return@LaunchedEffect
-                kotlinx.coroutines.delay(100)
+            firstFocusRequester.requestFocus()
+        }
+    }
+    val composeHostView = LocalView.current
+    DisposableEffect(composeHostView, firstFocusReady, firstFocusAcquired, snapshot.screen) {
+        if (!firstFocusReady || firstFocusAcquired) {
+            onDispose {}
+        } else {
+            // The Compose tree can be laid out before Android grants window focus.
+            // A short retry loop is not sufficient on TV launchers/emulators:
+            // the window may gain focus after that loop has already expired.
+            // Observe the actual window transition and request focus in Compose
+            // only; never move focus to the host View itself.
+            fun requestInitialComposeFocus() {
+                composeHostView.post {
+                    if (
+                        composeHostView.isAttachedToWindow &&
+                        composeHostView.hasWindowFocus() &&
+                        !firstFocusAcquired
+                    ) {
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                        firstFocusRequester.requestFocus()
+                    }
+                }
+            }
+
+            val observer = composeHostView.viewTreeObserver
+            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus) requestInitialComposeFocus()
+            }
+            observer.addOnWindowFocusChangeListener(focusListener)
+            requestInitialComposeFocus()
+
+            onDispose {
+                if (observer.isAlive) {
+                    observer.removeOnWindowFocusChangeListener(focusListener)
+                }
             }
         }
     }
