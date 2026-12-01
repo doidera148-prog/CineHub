@@ -77,6 +77,40 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun validatesConsentAndAdvancedSettingsActions() {
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "false")),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "true")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "yes")),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "diagnostics_export", payload = emptyMap()),
+            ) != null,
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "torrent_stats_refresh", payload = emptyMap()),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "diagnostics_export", payload = mapOf("url" to "https://example.test")),
+            ) != null,
+        )
+    }
+
+    @Test
     fun validatesSettingsValues() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(
