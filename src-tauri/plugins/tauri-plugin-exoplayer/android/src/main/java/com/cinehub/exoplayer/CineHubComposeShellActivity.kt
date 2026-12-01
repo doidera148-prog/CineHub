@@ -1229,7 +1229,7 @@ private fun Modifier.dpadRoute(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun CineHubComposeSettings(
+internal fun CineHubComposeSettings(
     payload: String,
     onClose: () -> Unit,
     onSave: (String) -> Unit,
