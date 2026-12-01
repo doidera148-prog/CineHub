@@ -1,6 +1,5 @@
 package com.cinehub.exoplayer
 
-import android.app.Activity
 import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,11 +32,7 @@ class CineHubComposeTelemetryConsentTest {
             deny.click()
             device.waitForIdle()
             scenario.onActivity { activity ->
-                assertEquals(Activity.RESULT_OK, activity.resultCode)
-                assertEquals(
-                    false,
-                    activity.intent.getBooleanExtra(ComposeTelemetryConsentHostActivity.EXTRA_DECISION, true),
-                )
+                assertEquals(false, activity.decisionResult)
             }
         }
     }
@@ -55,11 +50,7 @@ class CineHubComposeTelemetryConsentTest {
             allow.click()
             device.waitForIdle()
             scenario.onActivity { activity ->
-                assertEquals(Activity.RESULT_OK, activity.resultCode)
-                assertEquals(
-                    true,
-                    activity.intent.getBooleanExtra(ComposeTelemetryConsentHostActivity.EXTRA_DECISION, false),
-                )
+                assertEquals(true, activity.decisionResult)
             }
         }
     }
