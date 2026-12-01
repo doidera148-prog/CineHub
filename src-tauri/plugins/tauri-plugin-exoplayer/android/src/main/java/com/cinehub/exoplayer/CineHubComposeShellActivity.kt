@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
+import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.Text as TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -2025,7 +2026,40 @@ private fun CineHubPlatformSessionScreen(
 
 @Composable
 private fun CineHubTvTheme(content: @Composable () -> Unit) {
-    TvMaterialTheme(content = content)
+    TvMaterialTheme(
+        colorScheme = TvColorScheme(
+            primary = Color(0xFFB69CFF),
+            onPrimary = Color(0xFF24134A),
+            primaryContainer = Color(0xFF493879),
+            onPrimaryContainer = Color(0xFFEADDFF),
+            inversePrimary = Color(0xFFD0BCFF),
+            secondary = Color(0xFF38BDF8),
+            onSecondary = Color(0xFF003548),
+            secondaryContainer = Color(0xFF164E63),
+            onSecondaryContainer = Color(0xFFC5EFFF),
+            tertiary = Color(0xFF80CBC4),
+            onTertiary = Color(0xFF003731),
+            tertiaryContainer = Color(0xFF20504B),
+            onTertiaryContainer = Color(0xFFB6F2E9),
+            background = Color(0xFF090B12),
+            onBackground = Color(0xFFE6E8F0),
+            surface = Color(0xFF151925),
+            onSurface = Color(0xFFE6E8F0),
+            surfaceVariant = Color(0xFF252B3A),
+            onSurfaceVariant = Color(0xFFCBD5E1),
+            surfaceTint = Color(0xFFB69CFF),
+            inverseSurface = Color(0xFFE6E8F0),
+            inverseOnSurface = Color(0xFF252B3A),
+            error = Color(0xFFFFB4AB),
+            onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A),
+            onErrorContainer = Color(0xFFFFDAD6),
+            border = Color(0xFF64748B),
+            borderVariant = Color(0xFF334155),
+            scrim = Color(0xFF000000),
+        ),
+        content = content,
+    )
 }
 
 @Composable
