@@ -3,6 +3,7 @@ package com.cinehub.exoplayer
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -1264,7 +1265,9 @@ private fun CineHubComposeSettings(
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
+    var initialFocusGranted by remember { mutableStateOf(false) }
 
+    // Diagnóstico temporário: registra composição, janela e foco Compose separadamente.
     // Solicita foco assim que o primeiro alvo existe. Não condicione a
     // solicitação inicial a hasWindowFocus(): ActivityScenario/TV podem concluir
     // o primeiro layout antes da janela receber foco. A janela será observada
@@ -1272,7 +1275,12 @@ private fun CineHubComposeSettings(
     LaunchedEffect(initialFocusTargetReady) {
         if (initialFocusTargetReady) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
-            initialFocusRequester.requestFocus()
+            val granted = runCatching { initialFocusRequester.requestFocus() }.getOrDefault(false)
+            initialFocusGranted = granted
+            Log.i(
+                "CineHubFocusDiag",
+                "settings LaunchedEffect targetReady=$initialFocusTargetReady requestGranted=$granted attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}",
+            )
         }
     }
 
@@ -1289,7 +1297,14 @@ private fun CineHubComposeSettings(
                             composeHostView.requestFocus()
                         }
                         inputModeManager.requestInputMode(InputMode.Keyboard)
-                        initialFocusRequester.requestFocus()
+                        val granted = runCatching { initialFocusRequester.requestFocus() }.getOrDefault(false)
+                        initialFocusGranted = granted
+                        Log.i(
+                            "CineHubFocusDiag",
+                            "settings windowCallback hasFocus=true requestGranted=$granted targetReady=$initialFocusTargetReady attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}",
+                        )
+                    } else {
+                        Log.i("CineHubFocusDiag", "settings windowCallback hasFocus=false")
                     }
                 }
             }
@@ -1335,9 +1350,22 @@ private fun CineHubComposeSettings(
                     Button(
                         onClick = onClose,
                         modifier = Modifier
+                            .testTag("compose-settings-back")
                             .focusRequester(initialFocusRequester)
+                            .onFocusChanged { state ->
+                                Log.i(
+                                    "CineHubFocusDiag",
+                                    "settings back onFocusChanged isFocused=${state.isFocused} hasFocus=${state.hasFocus} targetReady=$initialFocusTargetReady requestGranted=$initialFocusGranted",
+                                )
+                            }
                             .dpadRoute(down = themeFocusRequester)
-                            .onGloballyPositioned { initialFocusTargetReady = true },
+                            .onGloballyPositioned {
+                                initialFocusTargetReady = true
+                                Log.i(
+                                    "CineHubFocusDiag",
+                                    "settings back positioned size=${it.size.width}x${it.size.height} attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}",
+                                )
+                            },
                     ) { Text("Voltar") }
                 }
             }
