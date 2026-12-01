@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1228,17 +1230,18 @@ private fun CineHubComposeSettings(
     val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        LazyColumn(
+        Column(
             // O grupo mantém a navegação DPAD dentro da lista e permite que
             // o foco avance entre itens lazy; a LazyColumn traz o próximo item
             // para a viewport durante a busca de foco.
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .focusGroup(),
             contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Configurações", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
@@ -1252,9 +1255,9 @@ private fun CineHubComposeSettings(
             }
             val settingsMessage = updater?.optString("message").orEmpty().take(240)
             if (settingsMessage.isNotBlank()) {
-                item { Text(settingsMessage, color = Color(0xFFCBD5E1), fontSize = 13.sp, modifier = Modifier.testTag("compose-settings-status")) }
+                Column { Text(settingsMessage, color = Color(0xFFCBD5E1), fontSize = 13.sp, modifier = Modifier.testTag("compose-settings-status")) }
             }
-            item {
+            Column {
                 Text("Aparência · Tema", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "Automático", "dark" to "Escuro", "light" to "Claro").forEach { option ->
@@ -1262,7 +1265,7 @@ private fun CineHubComposeSettings(
                     }
                 }
             }
-            item {
+            Column {
                 Text("Reprodução · Idioma das legendas", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("pt" to "Português", "en" to "Inglês", "off" to "Desativadas").forEach { option ->
@@ -1273,14 +1276,14 @@ private fun CineHubComposeSettings(
                     Text("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado")
                 }
             }
-            item {
+            Column {
                 Text("Dados e privacidade", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("O envio de diagnósticos é opcional e desativado por padrão.", color = Color(0xFFCBD5E1))
                 Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-telemetry-consent")) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
                 }
             }
-            item {
+            Column {
                 Text("Rede e torrent", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = { showTorrentStats = !showTorrentStats }, modifier = Modifier.fillMaxWidth()) {
                     Text("Estatísticas de rede do torrent: " + if (showTorrentStats) "Ligado" else "Desligado")
@@ -1288,7 +1291,7 @@ private fun CineHubComposeSettings(
                 Text("As estatísticas são consultadas somente enquanto esta opção está ligada.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
             }
             if (showTorrentStats) {
-                item {
+                Column {
                     Text("Atividade do torrent", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                     when {
                         torrentStats == null -> Text("Toque em Atualizar para consultar o estado do torrent.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
@@ -1323,7 +1326,7 @@ private fun CineHubComposeSettings(
                     }
                 }
             }
-            item {
+            Column {
                 Button(
                     onClick = { advancedExpanded = !advancedExpanded },
                     modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced"),
@@ -1332,7 +1335,7 @@ private fun CineHubComposeSettings(
                 }
             }
             if (advancedExpanded) {
-                item {
+                Column {
                     Text("Dados, privacidade e suporte", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "O estado da biblioteca, o progresso e as preferências permanecem locais neste aparelho. O consentimento de diagnósticos é opcional; quando autorizado, são enviados apenas campos técnicos permitidos. Títulos assistidos, histórico, addons, URLs de mídia, magnets, tokens, arquivos e mensagens brutas não são enviados.",
@@ -1355,7 +1358,7 @@ private fun CineHubComposeSettings(
                 }
             }
             if (updater?.has("updateChannel") == true) {
-                item {
+                Column {
                     Text("Atualizações do CineHub", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("A instalação só começa após sua confirmação e sempre usa o instalador oficial do Android.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1404,7 +1407,7 @@ private fun CineHubComposeSettings(
                 }
     
             }
-            item {
+            Column {
                 Button(onClick = {
                     onSave(org.json.JSONObject()
                         .put("theme", theme)
