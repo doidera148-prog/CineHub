@@ -602,6 +602,35 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
+      - name: Remover Espresso legado não utilizado do template Tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("src-tauri/gen/android")
+          artifact = "androidx.test.espresso:espresso-core:3.5.1"
+          matches = []
+
+          for gradle_file in root.rglob("*.gradle*"):
+              if not gradle_file.is_file():
+                  continue
+              lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
+              filtered = [line for line in lines if artifact not in line]
+              removed = len(lines) - len(filtered)
+              if removed:
+                  matches.append((gradle_file, filtered, removed))
+
+          total = sum(removed for _, _, removed in matches)
+          if total != 1:
+              raise SystemExit(
+                  f"Esperada exatamente uma declaração de {artifact}; encontradas {total}. "
+                  "Não alterando dependências implicitamente."
+              )
+
+          for gradle_file, filtered, _ in matches:
+              gradle_file.write_text("".join(filtered), encoding="utf-8")
+              print(f"Removida dependência de teste não utilizada: {gradle_file}")
+          PY
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
