@@ -830,64 +830,7 @@ async function homePage(alive) {
     try {
       await window.CineHubNative.openSession(payload);
       return;
-      const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
-      if (selection?.navigation === 'search') {
-        const searchSession = await call('plugin:exoplayer|open_compose_search', {});
-        if (searchSession?.submitted && typeof searchSession.query === 'string') {
-          const query = normalizeSearchQuery(searchSession.query);
-          if (query) {
-            const result = await call('search', { q: query, kind: null });
-            const searchRows = Array.isArray(result?.rows) ? result.rows : [];
-            const searchPayload = JSON.stringify({
-              rows: searchRows.slice(0, 18).map((row) => ({
-                title: String(row.title || row.name || 'Resultados').slice(0, 100),
-                metas: (row.metas || []).slice(0, 12).map((meta) => ({
-                  id: String(meta.id || '').slice(0, 256),
-                  type: String(meta.type || row.type || '').slice(0, 20),
-                  catalogKind: row.contentKind === 'anime' || row.catalogKind === 'anime' || meta.catalogKind === 'anime' ? 'anime' : '',
-                  name: String(meta.name || '').slice(0, 120),
-                  releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
-                })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
-              })),
-            });
-            if (searchPayload.length <= 180_000) {
-              const resultSelection = await call('plugin:exoplayer|open_compose_search_results', { payload: searchPayload });
-              if (resultSelection?.selected && resultSelection.id && ['movie', 'series', 'anime'].includes(resultSelection.kind)) {
-                const animeContext = resultSelection.kind === 'anime' || resultSelection.contentKind === 'anime' ? '/anime' : '';
-                location.hash = `#/detail/${encodeURIComponent(resultSelection.kind)}/${encodeURIComponent(resultSelection.id)}${animeContext}`;
-              }
-            } else {
-              logEvent('WARN', 'resultados da pesquisa excederam o limite Compose', {
-                source: 'native_ui', component: 'compose_search', phase: 'payload_validation',
-                codeRef: 'web.app.compose_search.payload_limit',
-              });
-            }
-          }
-        }
-      } else if (selection?.navigation === 'library') {
-        const favorites = getFavs().slice(0, 216);
-        const libraryPayload = JSON.stringify({ rows: [{
-          title: 'Minha biblioteca',
-          metas: favorites.map((favorite) => ({
-            id: String(favorite.id || '').slice(0, 256),
-            type: ['movie', 'series', 'anime'].includes(favorite.type) ? favorite.type : '',
-            catalogKind: favorite.catalogKind === 'anime' ? 'anime' : '',
-            name: String(favorite.name || '').slice(0, 120),
-            releaseInfo: String(favorite.releaseInfo || '').slice(0, 40),
-          })).filter((favorite) => favorite.id && favorite.type && favorite.name),
-        }] });
-        try {
-          const libraryResult = await call('plugin:exoplayer|open_compose_library', { payload: libraryPayload });
-          if (libraryResult?.removedId) {
-            store.set('favs', getFavs().filter((favorite) => favorite.id !== libraryResult.removedId));
-          } else if (libraryResult?.selected && libraryResult.id
-            && ['movie', 'series', 'anime'].includes(libraryResult.kind)) {
-            const animeContext = libraryResult.kind === 'anime' || libraryResult.contentKind === 'anime' ? '/anime' : '';
-            location.hash = '#/detail/' + encodeURIComponent(libraryResult.kind)
-              + '/' + encodeURIComponent(libraryResult.id) + animeContext;
-            return;
-          }
-        } catch {
+    } catch {
           logEvent('WARN', 'Biblioteca Compose indisponível; interface Web mantida', {
             source: 'native_ui', component: 'compose_library', phase: 'native_bridge_call',
             codeRef: 'web.app.compose_library.open',
