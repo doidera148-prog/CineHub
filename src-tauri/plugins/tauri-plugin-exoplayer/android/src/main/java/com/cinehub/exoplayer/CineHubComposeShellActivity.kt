@@ -136,8 +136,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 val sessionId = composeSessionId
                 if (sessionId != null && sessionSnapshot.screen != "home") {
                     ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "back"))
+                } else if (sessionId != null) {
+                    ComposeSessionBridge.emit(sessionId, "exit")
+                    // A WebView Tauri Activity fica abaixo desta shell como runtime técnico.
+                    // Encerrar somente a shell revelaria a UI Web antiga; feche o task inteiro.
+                    finishAffinity()
                 } else {
-                    if (sessionId != null) ComposeSessionBridge.emit(sessionId, "exit")
                     finish()
                 }
             }
