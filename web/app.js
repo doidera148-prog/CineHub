@@ -47,6 +47,49 @@ window.addEventListener('cinehub:native-session-event', (event) => {
     });
 });
 
+async function loadComposeAddons() {
+  const response = await call('list_addons');
+  const installed = (Array.isArray(response) ? response : []).slice(0, 80);
+  const urls = Object.create(null);
+  const installedItems = installed.map((entry, index) => {
+    const id = 'installed-' + index;
+    const url = String(entry?.transportUrl || '').trim().slice(0, 2_048);
+    if (url) urls[id] = url;
+    return {
+      id,
+      name: String(entry?.manifest?.name || 'Addon').slice(0, 100),
+      description: String(entry?.manifest?.description || '').slice(0, 280),
+    };
+  }).filter((entry) => urls[entry.id]);
+  const communityItems = COMMUNITY_ADDONS.slice(0, 40).map((addon, index) => {
+    const id = 'community-' + index;
+    const url = String(addon.url || '').trim().slice(0, 2_048);
+    if (url) urls[id] = url;
+    return {
+      id,
+      name: String(addon.name || 'Addon').slice(0, 100),
+      description: String(addon.description || '').slice(0, 280),
+    };
+  }).filter((entry) => urls[entry.id]);
+  window.CineHubNative.addonUrls = urls;
+  await window.CineHubNative.updateSession('addons', {
+    title: 'Addons',
+    installed: installedItems,
+    community: communityItems,
+  });
+}
+
+async function loadComposeSettings() {
+  await window.CineHubNative.updateSession('settings', {
+    title: 'Configurações',
+    theme: themePref(),
+    subtitleLanguage: subPref(),
+    skipSegments: skipPref(),
+    telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
+    showTorrentStats: store.get('showTorrentStats', false) === true,
+  });
+}
+
 async function handleNativeComposeEvent(event) {
   const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
   const update = (screen, data) => window.CineHubNative.updateSession(screen, data);
@@ -86,9 +129,9 @@ async function handleNativeComposeEvent(event) {
         }]);
         await update('library', { title: 'Minha biblioteca', ...library });
       } else if (route === 'addons') {
-        location.hash = '#/addons';
+        await loadComposeAddons();
       } else if (route === 'settings') {
-        location.hash = '#/settings';
+        await loadComposeSettings();
       }
       break;
     }
@@ -188,16 +231,66 @@ async function handleNativeComposeEvent(event) {
       await update('library', { title: 'Minha biblioteca', ...rows });
       break;
     }
+    case 'addon_action': {
+      const action = String(payload.action || '');
+      const addonId = String(payload.addonId || '');
+      const addonUrl = window.CineHubNative.addonUrls?.[addonId];
+      if (!['install', 'remove'].includes(action) || !addonUrl || addonUrl.length > 2_048) return;
+      try {
+        if (action === 'install') {
+          const result = await call('install_addon', { url: addonUrl });
+          toast('Addon instalado: ' + String(result?.name || 'concluído'));
+        } else {
+          await call('remove_addon', { url: addonUrl });
+          toast('Addon removido.');
+        }
+      } catch (error) {
+        toast(error?.message || 'Não foi possível concluir a operação.');
+        logEvent('WARN', 'operação de addon Compose falhou', {
+          source: 'native_ui', component: 'compose_addons', phase: action,
+          codeRef: 'web.app.compose_addons.operation',
+          telemetryReported: error?.telemetryReported === true,
+        });
+      }
+      await loadComposeAddons();
+      break;
+    }
+    case 'addon_manual_install': {
+      const url = String(payload.url || '').trim();
+      if (url.length < 10 || url.length > 2_048 ||
+          !/^(https?:\/\/|stremio:\/\/)/i.test(url) || /:\/\/[^/@]+@/.test(url)) return;
+      try {
+        const result = await call('install_addon', { url });
+        toast('Addon instalado: ' + String(result?.name || 'concluído'));
+      } catch (error) {
+        toast(error?.message || 'Não foi possível instalar o addon.');
+        logEvent('WARN', 'instalação manual de addon Compose falhou', {
+          source: 'native_ui', component: 'compose_addons', phase: 'install',
+          codeRef: 'web.app.compose_addons.manual_install',
+          telemetryReported: error?.telemetryReported === true,
+        });
+      }
+      await loadComposeAddons();
+      break;
+    }
     case 'settings_save': {
       if (['system', 'dark', 'light'].includes(payload.theme)) {
         store.set('theme', payload.theme);
         applyTheme(payload.theme);
       }
       if (['pt', 'en', 'off'].includes(payload.subtitleLanguage)) store.set('subLang', payload.subtitleLanguage);
+      if (payload.skipSegments === 'true' || payload.skipSegments === 'false') {
+        store.set('skipSegments', payload.skipSegments === 'true' ? 'on' : 'off');
+      }
+      if (payload.showTorrentStats === 'true' || payload.showTorrentStats === 'false') {
+        store.set('showTorrentStats', payload.showTorrentStats === 'true');
+      }
       if (payload.telemetryEnabled === 'true' || payload.telemetryEnabled === 'false') {
         const enabled = window.CineHubTelemetry?.setEnabled(payload.telemetryEnabled === 'true') === true;
         if (payload.telemetryEnabled === 'true' && !enabled) toast('Não foi possível ativar o envio de diagnósticos.');
       }
+      await loadComposeSettings();
+      toast('Configurações salvas.');
       break;
     }
     case 'focus_changed':
@@ -216,6 +309,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   currentScreen: 'home',
   activeDetailMeta: null,
   pendingStreamSelection: null,
+  addonUrls: Object.create(null),
   async openSession(payload) {
     const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
@@ -228,7 +322,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   },
   async updateSession(screen, payload) {
     if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
-    if (!['home', 'search', 'details', 'library', 'addons', 'settings'].includes(screen)) {
+    if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
     const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
@@ -243,7 +337,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'addon_action', 'addon_manual_install', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
