@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -23,13 +24,52 @@ class CineHubComposeSettingsFlowTest {
         }
     }
 
+    private fun awaitSettingsWindowFocus(
+        scenario: ActivityScenario<CineHubComposeShellActivity>,
+        device: UiDevice,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        var hasWindowFocus = false
+        while (!hasWindowFocus && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                hasWindowFocus = activity.window.decorView.hasWindowFocus()
+            }
+            if (!hasWindowFocus) {
+                device.waitForIdle()
+                SystemClock.sleep(50)
+            }
+        }
+        assertTrue("A Activity de Configurações precisa receber foco da janela antes do D-pad", hasWindowFocus)
+    }
+
     private fun focusTextWithDpad(device: UiDevice, phrase: String, maxAttempts: Int = 96): Boolean {
-        repeat(maxAttempts) {
-            if (focusedText(device).orEmpty().contains(phrase)) return true
+        val focusTrace = mutableListOf<String>()
+        repeat(maxAttempts) { attempt ->
+            val focused = focusedText(device)
+            if (focused.orEmpty().contains(phrase)) return true
+            if (focusTrace.lastOrNull() != focused) {
+                focusTrace += "[$attempt] " + (focused ?: "<sem nó focado>")
+            }
             device.pressDPadDown()
             device.waitForIdle()
         }
-        return focusedText(device).orEmpty().contains(phrase)
+        val finalFocus = focusedText(device)
+        if (finalFocus.orEmpty().contains(phrase)) return true
+
+        val hierarchyFile = java.io.File(
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "compose-settings-focus.xml",
+        )
+        runCatching { device.dumpWindowHierarchy(hierarchyFile) }
+        val hierarchy = runCatching { hierarchyFile.readText().take(12_000) }
+            .getOrDefault("<hierarquia indisponível>")
+        System.err.println(
+            "CINEHUB_DPAD_DIAGNOSTIC target=" + phrase +
+                " finalFocus=" + (finalFocus ?: "<none>") +
+                " trace=" + focusTrace.joinToString(" -> ") +
+                " hierarchy=" + hierarchy,
+        )
+        return false
     }
 
     @Test
@@ -42,6 +82,11 @@ class CineHubComposeSettingsFlowTest {
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
+            awaitSettingsWindowFocus(scenario, device)
+            assertTrue(
+                "O primeiro controle deve receber foco inicial",
+                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+            )
             assertNotNull(
                 "O controle de consentimento precisa estar visível",
                 device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 10_000),
@@ -104,6 +149,11 @@ class CineHubComposeSettingsFlowTest {
             lateinit var launchedActivity: CineHubComposeShellActivity
             scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
+            awaitSettingsWindowFocus(scenario, device)
+            assertTrue(
+                "O primeiro controle deve receber foco inicial",
+                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+            )
             assertTrue(
                 "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
                 focusTextWithDpad(device, "Mais configurações"),
@@ -145,6 +195,11 @@ class CineHubComposeSettingsFlowTest {
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
+            awaitSettingsWindowFocus(scenario, device)
+            assertTrue(
+                "O primeiro controle deve receber foco inicial",
+                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+            )
             assertTrue(
                 "O D-pad precisa alcançar a ação de atualização",
                 focusTextWithDpad(device, "Atualizar"),
@@ -215,7 +270,12 @@ class CineHubComposeSettingsFlowTest {
             lateinit var launchedActivity: CineHubComposeShellActivity
             scenario.onActivity { launchedActivity = it }
             val device = UiDevice.getInstance(instrumentation)
+            awaitSettingsWindowFocus(scenario, device)
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
+            assertTrue(
+                "O primeiro controle deve receber foco inicial",
+                focusTextWithDpad(device, "Voltar", maxAttempts = 1),
+            )
 
             assertTrue(
                 "O D-pad precisa alcançar o botão Salvar depois da rolagem",
