@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
-import androidx.tv.material3.Surface as TvSurface
 import androidx.tv.material3.Text as TvText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1988,7 +1987,7 @@ private fun CineHubPlatformSessionScreen(
         )
         return@CineHubComposeTheme
     }
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+    Surface(modifier = Modifier.fillMaxSize().testTag("compose-mobile-root"), color = Color(0xFF090B12)) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(snapshot.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             if (snapshot.screen == "search") {
@@ -2053,6 +2052,11 @@ private fun CineHubTvSessionScreen(
     var skipSegments by remember(snapshot.settingsPayload) { mutableStateOf(true) }
     var telemetryEnabled by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     var showTorrentStats by remember(snapshot.settingsPayload) { mutableStateOf(false) }
+    val firstFocusRequester = remember { FocusRequester() }
+    var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
+    LaunchedEffect(firstFocusReady, snapshot.screen) {
+        if (firstFocusReady) firstFocusRequester.requestFocus()
+    }
     val settingsJson = remember(snapshot.settingsPayload) {
         runCatching { org.json.JSONObject(snapshot.settingsPayload.orEmpty()) }.getOrNull()
     }
@@ -2065,7 +2069,7 @@ private fun CineHubTvSessionScreen(
             showTorrentStats = it.optBoolean("showTorrentStats", false)
         }
     }
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF090B12))) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -2075,7 +2079,13 @@ private fun CineHubTvSessionScreen(
                 Spacer(Modifier.width(20.dp))
                 TvText(snapshot.title, style = TvMaterialTheme.typography.titleLarge, color = Color(0xFFCBD5E1))
                 Spacer(Modifier.weight(1f))
-                TvButton(onClick = { onNavigate("back") }) { TvText("Voltar") }
+                TvButton(
+                    onClick = { onNavigate("back") },
+                    modifier = Modifier
+                        .focusRequester(firstFocusRequester)
+                        .onGloballyPositioned { firstFocusReady = true }
+                        .testTag("compose-tv-root-back"),
+                ) { TvText("Voltar") }
             }
             if (snapshot.message.isNotBlank()) TvText(snapshot.message.take(240), color = Color(0xFFFCA5A5))
             when {
