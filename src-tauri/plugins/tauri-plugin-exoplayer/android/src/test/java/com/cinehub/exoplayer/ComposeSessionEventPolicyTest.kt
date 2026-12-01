@@ -85,13 +85,29 @@ class ComposeSessionEventPolicyTest {
                     payload = mapOf(
                         "theme" to "dark",
                         "subtitleLanguage" to "pt",
+                        "skipSegments" to "true",
                         "telemetryEnabled" to "maybe",
+                        "showTorrentStats" to "false",
                     ),
                 ),
             ) != null,
         )
     }
 
+
+    @Test
+    fun rejectsManualAddonCredentialsAndOversizedUrls() {
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_manual_install", payload = mapOf("url" to "https://user:pass@addons.example/manifest.json")),
+            ) != null,
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "addon_manual_install", payload = mapOf("url" to "https://a.example/" + "x".repeat(2_050))),
+            ) != null,
+        )
+    }
 
     @Test
     fun validatesAddonActionsAndManualInstallSchemes() {
