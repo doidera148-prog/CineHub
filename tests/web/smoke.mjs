@@ -617,6 +617,22 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     // usa a shell Compose e não deve validar a UI Web como fallback.
     userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
   });
+  const tvPageErrors = [];
+  page.on('pageerror', (error) => tvPageErrors.push(error.message));
+  await page.addInitScript(() => {
+    window.__tvShortcutKey = null;
+    window.addEventListener('keydown', (event) => {
+      if (event.key === '/' || event.code === 'Slash' || event.keyCode === 191) {
+        window.__tvShortcutKey = {
+          key: event.key,
+          code: event.code,
+          keyCode: event.keyCode,
+          shiftKey: event.shiftKey,
+          target: event.target?.id || event.target?.tagName || '',
+        };
+      }
+    }, true);
+  });
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => {
     const applyTvMode = () => {
@@ -816,14 +832,35 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     failures.push(`[${label}] o foco do cartão deve permanecer no conteúdo antes do atalho global`);
   }
   await page.keyboard.press('/');
-  await page.locator('#sq').waitFor({ state: 'visible', timeout: 8000 });
-  const slashSearchFocus = await page.evaluate(() => ({
-    route: location.hash.split('?')[0],
-    focused: document.activeElement?.id === 'sq',
-    visible: Boolean(document.activeElement?.getClientRects().length),
-  }));
-  if (slashSearchFocus.route !== '#/search') failures.push(`[${label}] atalho / não abriu a pesquisa da TabRow`);
-  if (!slashSearchFocus.focused || !slashSearchFocus.visible) failures.push(`[${label}] atalho / não focou o campo de pesquisa visível`);
+  await page.waitForTimeout(100);
+  const slashSearchFocus = await page.evaluate(() => {
+    const input = document.querySelector('#sq');
+    const rect = input?.getBoundingClientRect();
+    const style = input ? getComputedStyle(input) : null;
+    return {
+      route: location.hash.split('?')[0],
+      focused: document.activeElement?.id === 'sq',
+      visible: Boolean(rect && rect.width > 0 && rect.height > 0 &&
+        style?.display !== 'none' && style?.visibility !== 'hidden' &&
+        input?.getClientRects().length),
+      inputExists: Boolean(input),
+      bodyTvMode: document.body.classList.contains('tv-mode'),
+      htmlTvMode: document.documentElement.classList.contains('tv-mode'),
+      activeElement: {
+        id: document.activeElement?.id || '',
+        tag: document.activeElement?.tagName || '',
+        className: typeof document.activeElement?.className === 'string' ? document.activeElement.className : '',
+      },
+      topSearchFocused: document.activeElement?.id === 'q',
+      catalogSearchExists: Boolean(document.querySelector('#catalog-search-input')),
+      playerHidden: document.querySelector('#player')?.classList.contains('hidden') ?? null,
+      confirmOpen: document.querySelector('#confirm')?.open ?? null,
+      key: window.__tvShortcutKey,
+      viewText: document.querySelector('#view')?.innerText?.slice(0, 300) || '',
+    };
+  });
+  if (slashSearchFocus.route !== '#/search') failures.push(`[${label}] atalho / não abriu a pesquisa da TabRow: ${JSON.stringify({ ...slashSearchFocus, pageErrors: tvPageErrors })}`);
+  if (!slashSearchFocus.focused || !slashSearchFocus.visible) failures.push(`[${label}] atalho / não focou o campo de pesquisa visível: ${JSON.stringify({ ...slashSearchFocus, pageErrors: tvPageErrors })}`);
 
   const compactLayout = await page.evaluate(() => {
     const main = document.querySelector('#main-content');
