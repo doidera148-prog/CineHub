@@ -18,7 +18,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const base = `http://127.0.0.1:${server.address().port}`;
-const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'plugin:exoplayer|open_compose_session':return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); ${fixtures}`;
 const routes = ['#/', '#/movies', '#/series', '#/animes', '#/search?q=filme', '#/library', '#/addons', '#/detail/movie/tt1'];
 const failures = [];
@@ -563,10 +563,29 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   const page = await browser.newPage({
     viewport,
     deviceScaleFactor,
-    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+    // Testa o layout 10-foot do frontend web em desktop; o Android de produção
+    // usa a shell Compose e não deve validar a UI Web como fallback.
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
   });
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => {
+    const applyTvMode = () => {
+      if (!document.body) return false;
+      document.documentElement.classList.add('tv-mode');
+      document.body.classList.add('tv-mode');
+      const pixels = Math.max(screen.width || 0, screen.height || 0);
+      if (pixels * Math.max(1, window.devicePixelRatio || 1) >= 3000) {
+        document.documentElement.classList.add('tv-4k');
+        document.body.classList.add('tv-4k');
+      }
+      return true;
+    };
+    if (!applyTvMode()) {
+      const observer = new MutationObserver(() => {
+        if (applyTvMode()) observer.disconnect();
+      });
+      observer.observe(document.documentElement, { childList: true });
+    }
     const original = window.matchMedia.bind(window);
     window.matchMedia = (query) => {
       if (query.includes('(pointer: none)') || query.includes('(hover: none)')) {
@@ -937,6 +956,19 @@ async function checkAndroidComposeNavigationStack() {
     null,
     { timeout: 15_000 },
   );
+  await page.waitForFunction(
+    () => document.body.classList.contains('android-compose-native-active'),
+    null,
+    { timeout: 8_000 },
+  );
+  const surfaceState = await page.evaluate(() => ({
+    nativeActive: document.body.classList.contains('android-compose-native-active'),
+    legacyNavigationHidden: getComputedStyle(document.querySelector('.sidebar')).display === 'none',
+    mainHidden: getComputedStyle(document.querySelector('#main-content')).display === 'none',
+  }));
+  if (!surfaceState.nativeActive || !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden) {
+    failures.push('[android-compose] a WebView permaneceu visível como superfície de produto');
+  }
 
   const emit = (sequence, route) => page.evaluate(({ sequence, route }) => (
     window.CineHubNative.onEvent({
@@ -963,6 +995,42 @@ async function checkAndroidComposeNavigationStack() {
     failures.push('[android-navigation] Back did not restore the previous settings snapshot');
   }
   if (restored.depth !== 1) failures.push('[android-navigation] restored history depth is not bounded/consistent');
+
+  await page.evaluate(() => {
+    document.querySelector('#view').innerHTML = '<p id="legacy-route-sentinel">legacy web route</p>';
+    location.hash = '#/movies';
+  });
+  await page.waitForTimeout(250);
+  const routeGuard = await page.evaluate(() => ({
+    currentScreen: window.CineHubNative.currentScreen,
+    sentinelStillPresent: document.querySelector('#legacy-route-sentinel') !== null,
+  }));
+  if (routeGuard.currentScreen !== 'settings' || !routeGuard.sentinelStillPresent) {
+    failures.push('[android-navigation] hashchange reativou a rota visual legada da WebView');
+  }
+  await page.close();
+}
+
+async function checkAndroidComposeStartupFailure() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  await page.addInitScript(fixtures);
+  await page.addInitScript(() => { window.__rejectComposeSession = true; });
+  await page.goto(`${base}/#/`);
+  const fatal = await page.waitForSelector('#android-compose-fatal', { timeout: 15_000 });
+  const state = await page.evaluate(() => ({
+    unavailable: document.body.classList.contains('android-compose-unavailable'),
+    fatalDisplay: getComputedStyle(document.querySelector('#android-compose-fatal')).display,
+    sidebarHidden: getComputedStyle(document.querySelector('.sidebar')).display === 'none',
+    mainHidden: getComputedStyle(document.querySelector('#main-content')).display === 'none',
+    message: document.querySelector('#android-compose-fatal-message')?.textContent || '',
+  }));
+  if (!fatal || !state.unavailable || state.fatalDisplay === 'none' ||
+      !state.sidebarHidden || !state.mainHidden || !state.message.includes('interface Web foi bloqueada')) {
+    failures.push('[android-compose] falha ao iniciar Compose expôs a interface Web como fallback');
+  }
   await page.close();
 }
 
@@ -1020,7 +1088,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); }
+try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); await checkAndroidComposeStartupFailure(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
