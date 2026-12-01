@@ -17,7 +17,7 @@ internal data class ComposeSessionEvent(
 internal object ComposeSessionEventPolicy {
     const val MAX_SESSION_ID_CHARS = 64
     const val MAX_PAYLOAD_CHARS = 4_096
-    const val MAX_VALUE_CHARS = 256
+    const val MAX_VALUE_CHARS = 2_048
 
     private val eventFields = mapOf(
         "navigate" to setOf("route"),
@@ -26,7 +26,9 @@ internal object ComposeSessionEventPolicy {
         "stream_select" to setOf("action", "id", "kind", "contentKind"),
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
-        "settings_save" to setOf("theme", "subtitleLanguage", "telemetryEnabled"),
+        "settings_save" to setOf("theme", "subtitleLanguage", "skipSegments", "telemetryEnabled", "showTorrentStats"),
+        "addon_action" to setOf("action", "addonId"),
+        "addon_manual_install" to setOf("url"),
         "focus_changed" to setOf("node"),
         "exit" to emptySet(),
     )
@@ -61,13 +63,26 @@ internal object ComposeSessionEventPolicy {
         if (event.type == "settings_save" &&
             (event.payload["theme"] !in setOf("system", "dark", "light") ||
                 event.payload["subtitleLanguage"] !in setOf("pt", "en", "off") ||
-                event.payload["telemetryEnabled"] !in setOf("true", "false"))
+                event.payload["skipSegments"] !in setOf("true", "false") ||
+                event.payload["telemetryEnabled"] !in setOf("true", "false") ||
+                event.payload["showTorrentStats"] !in setOf("true", "false"))
         ) return null
         if (event.payload.values.any { it.length > MAX_VALUE_CHARS }) return null
         val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
         if (payloadSize > MAX_PAYLOAD_CHARS) return null
+        if (event.type == "addon_action" &&
+            (event.payload["action"] !in setOf("install", "remove") ||
+                !event.payload["addonId"].orEmpty().matches(Regex("(community|installed)-[0-9]{1,3}")))
+        ) return null
+        if (event.type == "addon_manual_install") {
+            val url = event.payload["url"].orEmpty()
+            if (url.length !in 10..2_048 ||
+                !url.matches(Regex("^(https?://|stremio://)[^\\s]+$", RegexOption.IGNORE_CASE)) ||
+                Regex("://[^/@]+@").containsMatchIn(url)
+            ) return null
+        }
         if (event.payload.values.any { value ->
-                value.contains("://") ||
+                (value.contains("://") && event.type != "addon_manual_install") ||
                     value.startsWith("magnet:", ignoreCase = true) ||
                     value.contains("Bearer ", ignoreCase = true)
             }) return null
