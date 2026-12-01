@@ -1232,9 +1232,17 @@ private fun CineHubComposeSettings(
     val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
 
-    // Reutiliza o mecanismo validado na shell principal: primeiro garante que
-    // a View host possa receber foco, depois solicita foco ao alvo Compose.
-    // A escuta de janela cobre tanto abertura normal quanto retorno de foco.
+    // Solicita foco assim que o primeiro alvo existe. Não condicione a
+    // solicitação inicial a hasWindowFocus(): ActivityScenario/TV podem concluir
+    // o primeiro layout antes da janela receber foco. A janela será observada
+    // separadamente para restaurar o foco quando o Android o devolver.
+    LaunchedEffect(initialFocusTargetReady) {
+        if (initialFocusTargetReady) {
+            inputModeManager.requestInputMode(InputMode.Keyboard)
+            initialFocusRequester.requestFocus()
+        }
+    }
+
     DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
         if (!initialFocusTargetReady) {
             onDispose {}
