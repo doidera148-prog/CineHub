@@ -184,6 +184,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 ComposeSessionBridge.emit(it, "addon_manual_install", mapOf("url" to url.take(2_048)))
                             }
                         },
+                        onUpdaterAction = { action, value ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "updater_action", mapOf("action" to action, "value" to value))
+                            }
+                        },
                         onSettingsSave = { settings ->
                             runCatching { org.json.JSONObject(settings) }.getOrNull()?.let { values ->
                                 composeSessionId?.let {
@@ -1089,6 +1094,7 @@ private fun CineHubComposeSettings(
     onSave: (String) -> Unit,
     onAdvanced: () -> Unit,
     showAdvancedButton: Boolean = true,
+    onUpdaterAction: (String, String) -> Unit = { _, _ -> },
 ) {
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
@@ -1096,6 +1102,14 @@ private fun CineHubComposeSettings(
     var skipSegments by remember { mutableStateOf(initial.skipSegments) }
     var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
     var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
+    val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
+    val updateChannel = updater?.optString("updateChannel", "stable") ?: "stable"
+    val updateStatus = updater?.optString("updateStatus").orEmpty()
+    val updateNotes = updater?.optString("updateNotes").orEmpty()
+    val updateDiagnostic = updater?.optString("updateDiagnostic").orEmpty()
+    val updateAvailable = updater?.optBoolean("updateAvailable", false) == true
+    val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
+    val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1147,6 +1161,50 @@ private fun CineHubComposeSettings(
                     Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced")) {
                         Text("Mais configurações · Interface completa")
                     }
+                }
+            }
+            item {
+                Text("Atualizações do CineHub", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("A instalação só começa após sua confirmação e sempre usa o instalador oficial do Android.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("stable" to "Estável", "beta" to "Beta").forEach { option ->
+                        Button(
+                            onClick = { onUpdaterAction("channel", option.first) },
+                            enabled = !updateBusy,
+                        ) { Text((if (updateChannel == option.first) "✓ " else "") + option.second) }
+                    }
+                }
+                Text(updateStatus.ifBlank { "Toque em Verificar para consultar atualizações." }, color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                if (updateNotes.isNotBlank()) {
+                    Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onUpdaterAction(if (updateAvailable) "install" else "check", "none") },
+                        enabled = !updateBusy,
+                        modifier = Modifier.testTag("compose-updater-check"),
+                    ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
+                    Button(
+                        onClick = { onUpdaterAction("notifications", "none") },
+                        enabled = !updateBusy,
+                        modifier = Modifier.testTag("compose-updater-notifications"),
+                    ) { Text("Notificações") }
+                }
+                if (updatePermissionRequired) {
+                    Button(
+                        onClick = { onUpdaterAction("permission", "none") },
+                        enabled = !updateBusy,
+                        modifier = Modifier.testTag("compose-updater-permission"),
+                    ) { Text("Permitir instalação") }
+                    Text("Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                }
+                Text("Diagnóstico da assinatura", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                if (updateDiagnostic.isNotBlank()) {
+                    Text(updateDiagnostic.take(1_800), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onUpdaterAction("signature", "none") }, enabled = !updateBusy) { Text("Consultar") }
+                    Button(onClick = { onUpdaterAction("copy_signature", "none") }, enabled = !updateBusy && updateDiagnostic.isNotBlank()) { Text("Copiar") }
                 }
             }
             item {
@@ -1445,6 +1503,7 @@ private fun CineHubComposeSessionScreen(
     onAddonAction: (String, String) -> Unit,
     onAddonManualInstall: (String) -> Unit,
     onSettingsSave: (String) -> Unit,
+    onUpdaterAction: (String, String) -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     if (snapshot.screen == "streams" && snapshot.streams != null) {
@@ -1476,6 +1535,7 @@ private fun CineHubComposeSessionScreen(
             onSave = onSettingsSave,
             onAdvanced = { },
             showAdvancedButton = false,
+            onUpdaterAction = onUpdaterAction,
             showAdvancedButton = false,
         )
         return
