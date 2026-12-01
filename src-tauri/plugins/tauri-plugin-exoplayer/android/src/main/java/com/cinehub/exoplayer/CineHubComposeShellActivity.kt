@@ -134,9 +134,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val sessionId = composeSessionId
-                if (sessionId != null) {
+                if (sessionId != null && sessionSnapshot.screen != "home") {
                     ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "back"))
                 } else {
+                    if (sessionId != null) ComposeSessionBridge.emit(sessionId, "exit")
                     finish()
                 }
             }
