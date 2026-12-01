@@ -33,9 +33,111 @@ const invoke = (cmd, args) => {
 };
 
 /** Bounded bridge used by the Android-native Compose shell. */
+
+let nativeComposeEventQueue = Promise.resolve();
+window.addEventListener('cinehub:native-session-event', (event) => {
+  nativeComposeEventQueue = nativeComposeEventQueue
+    .then(() => handleNativeComposeEvent(event.detail))
+    .catch((error) => {
+      logEvent('WARN', 'evento da sessão Compose não pôde ser processado', {
+        source: 'native_ui', component: 'compose_session', phase: 'event_dispatch',
+        codeRef: 'web.app.compose_session.event_dispatch',
+      });
+      console.warn('[CineHub] Compose event dispatch failed:', error);
+    });
+});
+
+async function handleNativeComposeEvent(event) {
+  const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
+  const update = (screen, data) => window.CineHubNative.updateSession(screen, data);
+  const buildRows = (rows) => ({
+    rows: (Array.isArray(rows) ? rows : []).slice(0, 18).map((row) => ({
+      title: String(row.title || row.name || 'Catálogo').slice(0, 100),
+      metas: (Array.isArray(row.metas) ? row.metas : []).slice(0, 12).map((meta) => ({
+        id: String(meta.id || '').slice(0, 256),
+        type: String(meta.type || row.type || '').slice(0, 20),
+        catalogKind: meta.catalogKind === 'anime' || row.catalogKind === 'anime' ? 'anime' : '',
+        name: String(meta.name || '').slice(0, 120),
+        releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+      })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
+    })),
+  });
+
+  switch (event.type) {
+    case 'navigate': {
+      const route = String(payload.route || '');
+      if (route === 'back' || route === 'home') {
+        const snapshot = window.CineHubNative.snapshots.home || '{"rows":[]}';
+        await update('home', snapshot);
+      } else if (route === 'search') {
+        await update('search', { title: 'Pesquisar', rows: [] });
+      } else if (route === 'library') {
+        const favorites = getFavs().slice(0, 216);
+        const library = buildRows([{
+          title: 'Minha biblioteca',
+          metas: favorites.map((favorite) => ({
+            id: favorite.id, type: favorite.type, catalogKind: favorite.catalogKind,
+            name: favorite.name, releaseInfo: favorite.releaseInfo,
+          })),
+        }]);
+        await update('library', { title: 'Minha biblioteca', ...library });
+      } else if (route === 'addons') {
+        location.hash = '#/addons';
+      } else if (route === 'settings') {
+        location.hash = '#/settings';
+      }
+      break;
+    }
+    case 'search_submit': {
+      const query = normalizeSearchQuery(payload.query);
+      if (!query) return;
+      const result = await call('search', { q: query, kind: null });
+      const rows = buildRows(result?.rows);
+      await update('search', { title: 'Resultados', ...rows });
+      break;
+    }
+    case 'detail_open': {
+      const id = String(payload.id || '').trim();
+      const kind = String(payload.kind || '');
+      if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
+      const animeContext = kind === 'anime' || payload.contentKind === 'anime' ? '/anime' : '';
+      location.hash = '#/detail/' + encodeURIComponent(kind) + '/' + encodeURIComponent(id) + animeContext;
+      break;
+    }
+    case 'library_remove': {
+      const id = String(payload.id || '');
+      if (!id || id.length > 256) return;
+      store.set('favs', getFavs().filter((favorite) => favorite.id !== id));
+      const favorites = getFavs().slice(0, 216);
+      const rows = buildRows([{ title: 'Minha biblioteca', metas: favorites }]);
+      await update('library', { title: 'Minha biblioteca', ...rows });
+      break;
+    }
+    case 'settings_save': {
+      if (['system', 'dark', 'light'].includes(payload.theme)) {
+        store.set('theme', payload.theme);
+        applyTheme(payload.theme);
+      }
+      if (['pt', 'en', 'off'].includes(payload.subtitleLanguage)) store.set('subLang', payload.subtitleLanguage);
+      if (payload.telemetryEnabled === 'true' || payload.telemetryEnabled === 'false') {
+        const enabled = window.CineHubTelemetry?.setEnabled(payload.telemetryEnabled === 'true') === true;
+        if (payload.telemetryEnabled === 'true' && !enabled) toast('Não foi possível ativar o envio de diagnósticos.');
+      }
+      break;
+    }
+    case 'focus_changed':
+      break;
+    case 'exit':
+      window.CineHubNative.sessionId = null;
+      break;
+    default:
+      break;
+  }
+}
 window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   sessionId: null,
   lastSequence: 0,
+  snapshots: Object.create(null),
   async openSession(payload) {
     const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
@@ -43,6 +145,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     this.sessionId = result.sessionId;
     this.lastSequence = 0;
+    this.snapshots.home = String(payload || '');
     return result.sessionId;
   },
   async updateSession(screen, payload) {
@@ -52,9 +155,11 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
     if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
-    return call('plugin:exoplayer|update_compose_session', {
+    const result = await call('plugin:exoplayer|update_compose_session', {
       sessionId: this.sessionId, screen, payload: serialized,
     });
+    this.snapshots[screen] = serialized;
+    return result;
   },
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
@@ -723,6 +828,8 @@ async function homePage(alive) {
       return;
     }
     try {
+      await window.CineHubNative.openSession(payload);
+      return;
       const selection = await call('plugin:exoplayer|open_compose_preview', { payload });
       if (selection?.navigation === 'search') {
         const searchSession = await call('plugin:exoplayer|open_compose_search', {});
