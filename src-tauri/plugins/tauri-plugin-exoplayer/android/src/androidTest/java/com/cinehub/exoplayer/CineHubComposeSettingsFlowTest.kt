@@ -71,8 +71,7 @@ class CineHubComposeSettingsFlowTest {
         val focused = awaitFocusedText(device, "Voltar", timeoutMs = 5_000)
         if (!focused) {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val diagnosticsDir = instrumentation.targetContext.getExternalFilesDir("diagnostics")
-                ?: instrumentation.targetContext.cacheDir
+            val diagnosticsDir = java.io.File(instrumentation.targetContext.filesDir, "diagnostics")
             diagnosticsDir.mkdirs()
             val hierarchyFile = java.io.File(diagnosticsDir, "compose-settings-initial-focus.xml")
             val screenshotFile = java.io.File(diagnosticsDir, "compose-settings-initial-focus.png")
