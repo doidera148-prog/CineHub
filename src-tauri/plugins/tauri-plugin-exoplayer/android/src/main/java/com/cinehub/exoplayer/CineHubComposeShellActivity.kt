@@ -1939,7 +1939,7 @@ private fun CineHubPlatformSessionScreen(
                 onTorrentStatsRefresh = onTorrentStatsRefresh,
             )
         }
-        return@CineHubComposeTheme
+        return
     }
     CineHubComposeTheme {
     var query by remember(snapshot.screen) { mutableStateOf("") }
