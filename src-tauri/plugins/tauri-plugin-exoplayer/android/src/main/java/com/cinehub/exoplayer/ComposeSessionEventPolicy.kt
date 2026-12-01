@@ -24,6 +24,7 @@ internal object ComposeSessionEventPolicy {
         "search_submit" to setOf("query"),
         "detail_open" to setOf("id", "kind", "contentKind"),
         "stream_select" to setOf("action", "id", "kind", "contentKind"),
+        "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
         "settings_save" to setOf("theme", "subtitleLanguage", "telemetryEnabled"),
         "focus_changed" to setOf("node"),
@@ -51,6 +52,12 @@ internal object ComposeSessionEventPolicy {
                 event.payload["kind"] !in setOf("movie", "series", "anime") ||
                 event.payload["contentKind"] !in setOf("", "anime"))
         ) return null
+        if (event.type == "stream_pick") {
+            val index = event.payload["index"]?.toIntOrNull() ?: return null
+            if (event.payload["action"] !in setOf("play", "external", "retry") || index !in -1..199 ||
+                (event.payload["action"] == "retry") != (index == -1)
+            ) return null
+        }
         if (event.type == "settings_save" &&
             (event.payload["theme"] !in setOf("system", "dark", "light") ||
                 event.payload["subtitleLanguage"] !in setOf("pt", "en", "off") ||
