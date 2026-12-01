@@ -34,7 +34,22 @@ internal object ComposeSessionEventPolicy {
         if (!event.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return null
         if (event.sequence <= 0L) return null
         val allowedFields = eventFields[event.type] ?: return null
-        if (event.payload.keys.any { it !in allowedFields }) return null
+        if (event.payload.keys != allowedFields) return null
+        if (event.payload.values.any { it.isBlank() } && event.type != "exit" &&
+            !(event.type == "detail_open" && event.payload["contentKind"] == "")
+        ) return null
+        if (event.type == "navigate" &&
+            event.payload["route"] !in setOf("home", "search", "library", "addons", "settings", "back")
+        ) return null
+        if (event.type == "detail_open" &&
+            (event.payload["kind"] !in setOf("movie", "series", "anime") ||
+                event.payload["contentKind"] !in setOf("", "anime"))
+        ) return null
+        if (event.type == "settings_save" &&
+            (event.payload["theme"] !in setOf("system", "dark", "light") ||
+                event.payload["subtitleLanguage"] !in setOf("pt", "en", "off") ||
+                event.payload["telemetryEnabled"] !in setOf("true", "false"))
+        ) return null
         if (event.payload.values.any { it.length > MAX_VALUE_CHARS }) return null
         val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
         if (payloadSize > MAX_PAYLOAD_CHARS) return null
