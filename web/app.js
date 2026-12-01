@@ -66,7 +66,10 @@ async function handleNativeComposeEvent(event) {
   switch (event.type) {
     case 'navigate': {
       const route = String(payload.route || '');
-      if (route === 'back' || route === 'home') {
+      if (route === 'back' && window.CineHubNative.currentScreen === 'streams') {
+        const snapshot = window.CineHubNative.snapshots.details || '{}';
+        await update('details', snapshot);
+      } else if (route === 'back' || route === 'home') {
         const snapshot = window.CineHubNative.snapshots.home || '{"rows":[]}';
         await update('home', snapshot);
       } else if (route === 'search') {
@@ -151,6 +154,30 @@ async function handleNativeComposeEvent(event) {
       }
       break;
     }
+    case 'stream_pick': {
+      const index = Number(payload.index);
+      const action = String(payload.action || '');
+      const pending = window.CineHubNative.pendingStreamSelection;
+      if (!pending || !Number.isInteger(index) || index < -1 || index >= pending.streams.length ||
+          !['play', 'external', 'retry'].includes(action) || (action === 'retry') !== (index === -1)) return;
+      if (action === 'retry') {
+        await loadStreams(pending.kind, pending.id, pending.label, pending.meta);
+        break;
+      }
+      const selectedStream = pending.streams[index];
+      if (!selectedStream) return;
+      window.CineHubNative.pendingStreamSelection = null;
+      if (action === 'external' && isWebUrl(selectedStream.externalUrl)) {
+        await openExternal(selectedStream.externalUrl);
+      } else if (action === 'play' && (selectedStream.url || selectedStream.infoHash || selectedStream.hash)) {
+        if (isTorrentStream(selectedStream)) {
+          await openTorrentSource(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || []);
+        } else {
+          await play(selectedStream, pending.label, pending.id, pending.meta, pending.subtitles || []);
+        }
+      }
+      break;
+    }
     case 'library_remove': {
       const id = String(payload.id || '');
       if (!id || id.length > 256) return;
@@ -185,6 +212,9 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   sessionId: null,
   lastSequence: 0,
   snapshots: Object.create(null),
+  currentScreen: 'home',
+  activeDetailMeta: null,
+  pendingStreamSelection: null,
   async openSession(payload) {
     const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
@@ -206,12 +236,13 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
       sessionId: this.sessionId, screen, payload: serialized,
     });
     this.snapshots[screen] = serialized;
+    this.currentScreen = screen;
     return result;
   },
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'library_remove', 'settings_save', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
@@ -2264,8 +2295,33 @@ async function loadStreams(kind, id, label, meta) {
     }
   };
 
-  // Android usa a seleção nativa. URLs, magnet links, tokens e cabeçalhos
-  // nunca são enviados à Activity: ela devolve apenas o índice da fonte.
+  // A sessão Compose persistente recebe apenas metadados de apresentação.
+  // A lista real de streams permanece no runtime JS e nunca sai para Kotlin.
+  if (/Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
+    const payload = JSON.stringify({
+      heading: 'Fontes',
+      title: String(label || 'Título').slice(0, 160),
+      retryLabel: 'Buscar fontes novamente',
+      errorCount: Math.min(errors.length, 100),
+      options: streams.slice(0, 200).map((stream) => ({
+        name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
+        title: String(stream.title || '').slice(0, 180),
+        addon: String(stream.addonName || '').slice(0, 80),
+        note: String(stream.note || '').slice(0, 180),
+        playable: Boolean(stream.url || stream.infoHash || stream.hash || String(stream.url || '').startsWith('magnet:?')),
+        external: isWebUrl(stream.externalUrl),
+      })),
+    });
+    window.CineHubNative.pendingStreamSelection = {
+      streams: streams.slice(0, 200),
+      subtitles: Array.isArray(subtitles) ? subtitles : [],
+      kind, id, label, meta,
+    };
+    await window.CineHubNative.updateSession('streams', payload);
+    return;
+  }
+
+  // Android sem sessão Compose mantém compatibilidade com a Activity isolada.
   if (/Android/i.test(navigator.userAgent)) {
     const payload = JSON.stringify({
       heading: 'Fontes',
