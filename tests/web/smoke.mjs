@@ -636,7 +636,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
   await page.addInitScript(fixturesWithConsent);
   await page.addInitScript(() => {
     const applyTvMode = () => {
-      if (!document.body) return false;
+      if (!document.documentElement || !document.body) return false;
       document.documentElement.classList.add('tv-mode');
       document.body.classList.add('tv-mode');
       const pixels = Math.max(screen.width || 0, screen.height || 0);
@@ -647,10 +647,9 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       return true;
     };
     if (!applyTvMode()) {
-      const observer = new MutationObserver(() => {
-        if (applyTvMode()) observer.disconnect();
-      });
-      observer.observe(document.documentElement, { childList: true });
+      // addInitScript executa antes da criação de <body>; aguarda o DOM pronto
+      // em vez de observar document.documentElement enquanto ele ainda é null.
+      document.addEventListener('DOMContentLoaded', applyTvMode, { once: true });
     }
     const original = window.matchMedia.bind(window);
     window.matchMedia = (query) => {
@@ -1052,7 +1051,9 @@ async function checkAndroidComposeConsent() {
     promptPending: JSON.parse(
       window.__calls.filter((call) => call.cmd === 'plugin:exoplayer|update_compose_session').at(-1)?.args?.payload || '{}',
     ).telemetryConsentRequired,
-    notice: document.querySelector('#toast')?.textContent || '',
+    notice: JSON.parse(
+      window.__calls.filter((call) => call.cmd === 'plugin:exoplayer|update_compose_session').at(-1)?.args?.payload || '{}',
+    ).message || '',
   }));
   if (failedPersistence.enabled || failedPersistence.decision || !failedPersistence.promptPending) {
     failures.push('[android-consent] falha ao persistir não manteve a telemetria bloqueada e o consentimento pendente');
