@@ -1001,7 +1001,7 @@ private fun CineHubComposeAddons(
     payload: String,
     onClose: () -> Unit,
     onAction: (String, String) -> Unit,
-    onManualInstall: (String) -> Unit,
+    onManualInstall: (String) -> Unit = { url -> onAction("install", url) },
 ) {
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
@@ -1058,7 +1058,13 @@ private fun CineHubComposeAddons(
 }
 
 @Composable
-private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave: (String) -> Unit, onAdvanced: () -> Unit) {
+private fun CineHubComposeSettings(
+    payload: String,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit,
+    onAdvanced: () -> Unit,
+    showAdvancedButton: Boolean = true,
+) {
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
     var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
@@ -1110,6 +1116,13 @@ private fun CineHubComposeSettings(payload: String, onClose: () -> Unit, onSave:
                     Text("Estatísticas de rede do torrent: " + if (showTorrentStats) "Ligado" else "Desligado")
                 }
                 Text("As estatísticas são consultadas somente enquanto esta opção está ligada.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            }
+            if (showAdvancedButton) {
+                item {
+                    Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced")) {
+                        Text("Mais configurações · Interface completa")
+                    }
+                }
             }
             item {
                 Button(onClick = {
@@ -1437,6 +1450,7 @@ private fun CineHubComposeSessionScreen(
             onClose = { onNavigate("back") },
             onSave = onSettingsSave,
             onAdvanced = { },
+            showAdvancedButton = false,
         )
         return
     }
