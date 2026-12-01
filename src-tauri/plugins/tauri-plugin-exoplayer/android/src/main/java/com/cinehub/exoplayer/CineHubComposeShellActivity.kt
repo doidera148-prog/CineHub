@@ -1187,37 +1187,15 @@ private fun CineHubComposeSettings(
     var showUpdateConfirmation by remember { mutableStateOf(false) }
     val initialFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
 
-    // O FocusRequester só pode ser usado depois que o botão-alvo entrou na
-    // árvore de layout. A Activity pode já ter foco de janela antes disso;
-    // por isso a prontidão do alvo também participa do efeito.
-    DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
-        if (!initialFocusTargetReady) {
-            onDispose {}
-        } else {
-            fun requestInitialFocus() {
-                composeHostView.post {
-                    if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                        inputModeManager.requestInputMode(InputMode.Keyboard)
-                        initialFocusRequester.requestFocus()
-                    }
-                }
-            }
-
-            val observer = composeHostView.viewTreeObserver
-            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) requestInitialFocus()
-            }
-            observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialFocus()
-
-            onDispose {
-                if (observer.isAlive) {
-                    observer.removeOnWindowFocusChangeListener(focusListener)
-                }
-            }
+    // Solicita foco pelo ciclo de vida do Compose assim que o botão estiver
+    // medido. Não depende do View host já reportar window focus, condição que
+    // pode ocorrer depois do primeiro frame em transições rápidas entre telas.
+    LaunchedEffect(initialFocusTargetReady) {
+        if (initialFocusTargetReady) {
+            inputModeManager.requestInputMode(InputMode.Keyboard)
+            initialFocusRequester.requestFocus()
         }
     }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
