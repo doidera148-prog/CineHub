@@ -43,7 +43,6 @@ import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Surface as TvSurface
 import androidx.tv.material3.Text as TvText
-import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -2027,15 +2026,7 @@ private fun CineHubPlatformSessionScreen(
 
 @Composable
 private fun CineHubTvTheme(content: @Composable () -> Unit) {
-    TvMaterialTheme(
-        colorScheme = tvDarkColorScheme(
-            primary = Color(0xFFB69CFF),
-            secondary = Color(0xFF38BDF8),
-            background = Color(0xFF090B12),
-            surface = Color(0xFF151925),
-        ),
-        content = content,
-    )
+    TvMaterialTheme(content = content)
 }
 
 @Composable
@@ -2074,7 +2065,7 @@ private fun CineHubTvSessionScreen(
             showTorrentStats = it.optBoolean("showTorrentStats", false)
         }
     }
-    TvSurface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF090B12))) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
