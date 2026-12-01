@@ -241,7 +241,7 @@ async function handleNativeComposeEvent(event) {
           })),
         };
         await window.CineHubNative.updateSession('details', detail);
-      } else if (IS_ANDROID) {
+      } else if (IS_ANDROID && IS_TAURI) {
         showAndroidComposeUnavailable('O CineHub não conseguiu conectar a interface nativa ao mecanismo local. Reinicie o aplicativo para tentar novamente.');
       } else {
         const animeContext = kind === 'anime' || contentKind === 'anime' ? '/anime' : '';
@@ -1520,7 +1520,7 @@ function searchPage(raw) {
 // Atualiza a busca: na página de pesquisa troca só a URL e refaz a busca; em outras páginas, navega.
 function setSearch(raw) {
   const q = normalizeSearchQuery(raw);
-  if (IS_ANDROID) {
+  if (IS_ANDROID && IS_TAURI) {
     if (!window.CineHubNative?.sessionId) {
       showAndroidComposeUnavailable('A pesquisa nativa não está disponível nesta sessão. Reinicie o aplicativo para tentar novamente.');
     }
@@ -2989,7 +2989,7 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 function showAndroidComposeUnavailable(message) {
-  if (!IS_ANDROID) return;
+  if (!IS_ANDROID || !IS_TAURI) return;
   document.body.classList.remove('android-compose-native-pending', 'android-compose-native-active');
   document.body.classList.add('android-compose-unavailable');
 
@@ -3017,7 +3017,7 @@ function showAndroidComposeUnavailable(message) {
 }
 
 function markAndroidComposeActive() {
-  if (!IS_ANDROID) return;
+  if (!IS_ANDROID || !IS_TAURI) return;
   document.body.classList.remove('android-compose-native-pending', 'android-compose-unavailable');
   document.body.classList.add('android-compose-native-active');
   document.getElementById('android-compose-fatal')?.remove();
@@ -4669,9 +4669,9 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
-  if (IS_ANDROID && window.CineHubNative?.sessionId) return;
-  if (IS_ANDROID && document.body.classList.contains('android-compose-unavailable')) return;
-  if (IS_ANDROID && sectionOf() !== 'home') {
+  if (IS_ANDROID && IS_TAURI && window.CineHubNative?.sessionId) return;
+  if (IS_ANDROID && IS_TAURI && document.body.classList.contains('android-compose-unavailable')) return;
+  if (IS_ANDROID && IS_TAURI && sectionOf() !== 'home') {
     history.replaceState(null, '', '#/');
   }
   if (!IS_TAURI) {
