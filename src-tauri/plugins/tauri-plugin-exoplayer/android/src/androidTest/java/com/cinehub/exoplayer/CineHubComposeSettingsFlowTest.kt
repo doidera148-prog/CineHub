@@ -30,14 +30,15 @@ class CineHubComposeSettingsFlowTest {
             // Navegação real por DPAD: percorre os controles até o consentimento
             // receber foco, sem depender de clique por coordenadas/UiAutomator.
             var consentFocused = false
-            repeat(32) {
+            var focusAttempts = 0
+            while (!consentFocused && focusAttempts < 32) {
                 val focused = device.findObject(By.focused(true))
-                if (focused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos")) {
-                    consentFocused = true
-                    return@repeat
+                consentFocused = focused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos")
+                if (!consentFocused) {
+                    device.pressDPadDown()
+                    device.waitForIdle()
                 }
-                device.pressDPadDown()
-                device.waitForIdle()
+                focusAttempts += 1
             }
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
@@ -54,8 +55,16 @@ class CineHubComposeSettingsFlowTest {
                 enabledConsent,
             )
 
-            // A recomposição deve preservar foco suficiente para permitir a revogação
-            // pela mesma ação de D-pad, sem clicar diretamente no nó.
+            // A recomposição deve preservar o foco no mesmo controle para permitir
+            // revogação pela mesma ação de D-pad, sem clicar diretamente no nó.
+            val enabledFocused = device.wait(
+                Until.findObject(By.focused(true)),
+                5_000,
+            )
+            assertTrue(
+                "O foco deve permanecer no controle de consentimento após recompor",
+                enabledFocused?.text.orEmpty().contains("Compartilhar diagnósticos técnicos: Ligado"),
+            )
             device.pressDPadCenter()
             device.waitForIdle()
             val disabledAgain = device.wait(
