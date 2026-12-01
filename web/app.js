@@ -158,16 +158,24 @@ async function handleNativeComposeEvent(event) {
   switch (event.type) {
     case 'navigate': {
       const route = String(payload.route || '');
-      if (route === 'back' && window.CineHubNative.currentScreen === 'streams') {
+      if (route === 'back') {
         window.CineHubNative.pendingStreamSelection = null;
-        const snapshot = window.CineHubNative.snapshots.details || '{}';
-        await update('details', snapshot);
-      } else if (route === 'back' || route === 'home') {
-        const snapshot = window.CineHubNative.snapshots.home || '{"rows":[]}';
-        await update('home', snapshot);
+        const previous = window.CineHubNative.navigationStack.pop();
+        if (previous) {
+          await update(previous.screen, previous.payload);
+        } else {
+          const home = window.CineHubNative.snapshots.home || '{"rows":[]}';
+          await update('home', home);
+        }
+      } else if (route === 'home') {
+        window.CineHubNative.navigationStack = [];
+        const home = window.CineHubNative.snapshots.home || '{"rows":[]}';
+        await update('home', home);
       } else if (route === 'search') {
+        window.CineHubNative.pushCurrentScreen('search');
         await update('search', { title: 'Pesquisar', rows: [] });
       } else if (route === 'library') {
+        window.CineHubNative.pushCurrentScreen('library');
         const favorites = getFavs().slice(0, 216);
         const library = buildRows([{
           title: 'Minha biblioteca',
@@ -178,8 +186,10 @@ async function handleNativeComposeEvent(event) {
         }]);
         await update('library', { title: 'Minha biblioteca', ...library });
       } else if (route === 'addons') {
+        window.CineHubNative.pushCurrentScreen('addons');
         await loadComposeAddons();
       } else if (route === 'settings') {
+        window.CineHubNative.pushCurrentScreen('settings');
         try {
           await call('plugin:android-updater|configureNotifications', { channel: selectedAndroidUpdateChannel });
         } catch (error) {
@@ -202,6 +212,7 @@ async function handleNativeComposeEvent(event) {
       break;
     }
     case 'detail_open': {
+      window.CineHubNative.pushCurrentScreen('details');
       const id = String(payload.id || '').trim();
       const kind = String(payload.kind || '');
       const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
@@ -237,6 +248,7 @@ async function handleNativeComposeEvent(event) {
       break;
     }
     case 'stream_select': {
+      window.CineHubNative.pushCurrentScreen('streams');
       const id = String(payload.id || '').trim();
       const kind = String(payload.kind || '');
       if (!id || id.length > 256 || !['movie', 'series', 'anime'].includes(kind)) return;
@@ -485,6 +497,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   lastSequence: 0,
   snapshots: Object.create(null),
   currentScreen: 'home',
+  navigationStack: [],
   activeDetailMeta: null,
   pendingStreamSelection: null,
   addonUrls: Object.create(null),
@@ -495,8 +508,17 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     this.sessionId = result.sessionId;
     this.lastSequence = 0;
+    this.currentScreen = 'home';
+    this.navigationStack = [];
     this.snapshots.home = String(payload || '');
     return result.sessionId;
+  },
+  pushCurrentScreen(targetScreen) {
+    if (!this.currentScreen || this.currentScreen === targetScreen) return;
+    const payload = this.snapshots[this.currentScreen];
+    if (typeof payload !== 'string') return;
+    this.navigationStack.push({ screen: this.currentScreen, payload });
+    if (this.navigationStack.length > 12) this.navigationStack.shift();
   },
   async updateSession(screen, payload) {
     if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
