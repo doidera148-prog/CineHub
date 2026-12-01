@@ -1186,6 +1186,21 @@ private fun CineHubComposeSettings(
     var advancedExpanded by remember { mutableStateOf(false) }
     var showUpdateConfirmation by remember { mutableStateOf(false) }
     val initialFocusRequester = remember { FocusRequester() }
+    val themeFocusRequester = remember { FocusRequester() }
+    val subtitleFocusRequester = remember { FocusRequester() }
+    val skipFocusRequester = remember { FocusRequester() }
+    val consentFocusRequester = remember { FocusRequester() }
+    val torrentFocusRequester = remember { FocusRequester() }
+    val torrentRefreshFocusRequester = remember { FocusRequester() }
+    val advancedFocusRequester = remember { FocusRequester() }
+    val libraryFocusRequester = remember { FocusRequester() }
+    val exportFocusRequester = remember { FocusRequester() }
+    val updaterCheckFocusRequester = remember { FocusRequester() }
+    val updaterNotificationsFocusRequester = remember { FocusRequester() }
+    val updaterPermissionFocusRequester = remember { FocusRequester() }
+    val updaterSignatureFocusRequester = remember { FocusRequester() }
+    val updaterCopyFocusRequester = remember { FocusRequester() }
+    val saveFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
 
@@ -1226,6 +1241,7 @@ private fun CineHubComposeSettings(
                         onClick = onClose,
                         modifier = Modifier
                             .focusRequester(initialFocusRequester)
+                            .focusProperties { down = themeFocusRequester }
                             .onGloballyPositioned { initialFocusTargetReady = true },
                     ) { Text("Voltar") }
                 }
@@ -1238,7 +1254,12 @@ private fun CineHubComposeSettings(
                 Text("Aparência · Tema", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "Automático", "dark" to "Escuro", "light" to "Claro").forEach { option ->
-                        Button(onClick = { theme = option.first }) { Text((if (theme == option.first) "✓ " else "") + option.second) }
+                        Button(
+                            onClick = { theme = option.first },
+                            modifier = Modifier
+                                .then(if (option.first == "system") Modifier.focusRequester(themeFocusRequester) else Modifier)
+                                .focusProperties { down = subtitleFocusRequester },
+                        ) { Text((if (theme == option.first) "✓ " else "") + option.second) }
                     }
                 }
             }
@@ -1246,23 +1267,47 @@ private fun CineHubComposeSettings(
                 Text("Reprodução · Idioma das legendas", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("pt" to "Português", "en" to "Inglês", "off" to "Desativadas").forEach { option ->
-                        Button(onClick = { subtitleLanguage = option.first }) { Text((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
+                        Button(
+                            onClick = { subtitleLanguage = option.first },
+                            modifier = Modifier
+                                .then(if (option.first == "pt") Modifier.focusRequester(subtitleFocusRequester) else Modifier)
+                                .focusProperties { down = skipFocusRequester },
+                        ) { Text((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
                     }
                 }
-                Button(onClick = { skipSegments = !skipSegments }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { skipSegments = !skipSegments },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(skipFocusRequester)
+                        .focusProperties { down = consentFocusRequester },
+                ) {
                     Text("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado")
                 }
             }
             Column {
                 Text("Dados e privacidade", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("O envio de diagnósticos é opcional e desativado por padrão.", color = Color(0xFFCBD5E1))
-                Button(onClick = { telemetryEnabled = !telemetryEnabled }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-telemetry-consent")) {
+                Button(
+                    onClick = { telemetryEnabled = !telemetryEnabled },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(consentFocusRequester)
+                        .focusProperties { down = torrentFocusRequester }
+                        .testTag("compose-settings-telemetry-consent"),
+                ) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
                 }
             }
             Column {
                 Text("Rede e torrent", color = Color(0xFF8B5CF6), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Button(onClick = { showTorrentStats = !showTorrentStats }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { showTorrentStats = !showTorrentStats },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(torrentFocusRequester)
+                        .focusProperties { down = if (showTorrentStats) torrentRefreshFocusRequester else advancedFocusRequester },
+                ) {
                     Text("Estatísticas de rede do torrent: " + if (showTorrentStats) "Ligado" else "Desligado")
                 }
                 Text("As estatísticas são consultadas somente enquanto esta opção está ligada.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
@@ -1298,7 +1343,14 @@ private fun CineHubComposeSettings(
                             }
                         }
                     }
-                    Button(onClick = onTorrentStatsRefresh, modifier = Modifier.fillMaxWidth().testTag("compose-torrent-stats-refresh")) {
+                    Button(
+                        onClick = onTorrentStatsRefresh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(torrentRefreshFocusRequester)
+                            .focusProperties { down = advancedFocusRequester }
+                            .testTag("compose-torrent-stats-refresh"),
+                    ) {
                         Text("Atualizar estatísticas")
                     }
                 }
@@ -1306,7 +1358,19 @@ private fun CineHubComposeSettings(
             Column {
                 Button(
                     onClick = { advancedExpanded = !advancedExpanded },
-                    modifier = Modifier.fillMaxWidth().testTag("compose-settings-advanced"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(advancedFocusRequester)
+                        .focusProperties {
+                            down = if (advancedExpanded) {
+                                libraryFocusRequester
+                            } else if (updater?.has("updateChannel") == true) {
+                                updaterCheckFocusRequester
+                            } else {
+                                saveFocusRequester
+                            }
+                        }
+                        .testTag("compose-settings-advanced"),
                 ) {
                     Text(if (advancedExpanded) "Ocultar opções avançadas" else "Mais configurações")
                 }
@@ -1325,10 +1389,24 @@ private fun CineHubComposeSettings(
                         fontSize = 12.sp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenLibrary, modifier = Modifier.testTag("compose-settings-open-library")) {
+                        Button(
+                            onClick = onOpenLibrary,
+                            modifier = Modifier
+                                .focusRequester(libraryFocusRequester)
+                                .focusProperties { down = exportFocusRequester }
+                                .testTag("compose-settings-open-library"),
+                        ) {
                             Text("Abrir biblioteca")
                         }
-                        Button(onClick = onExportDiagnostics, modifier = Modifier.testTag("compose-settings-export-diagnostics")) {
+                        Button(
+                            onClick = onExportDiagnostics,
+                            modifier = Modifier
+                                .focusRequester(exportFocusRequester)
+                                .focusProperties {
+                                    down = if (updater?.has("updateChannel") == true) updaterCheckFocusRequester else saveFocusRequester
+                                }
+                                .testTag("compose-settings-export-diagnostics"),
+                        ) {
                             Text("Exportar diagnóstico")
                         }
                     }
@@ -1357,19 +1435,30 @@ private fun CineHubComposeSettings(
                                 else onUpdaterAction("check", "none")
                             },
                             enabled = !updateBusy,
-                            modifier = Modifier.testTag("compose-updater-check"),
+                            modifier = Modifier
+                                .focusRequester(updaterCheckFocusRequester)
+                                .focusProperties { down = updaterNotificationsFocusRequester }
+                                .testTag("compose-updater-check"),
                         ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
                         Button(
                             onClick = { onUpdaterAction("notifications", "none") },
                             enabled = !updateBusy,
-                            modifier = Modifier.testTag("compose-updater-notifications"),
+                            modifier = Modifier
+                                .focusRequester(updaterNotificationsFocusRequester)
+                                .focusProperties {
+                                    down = if (updatePermissionRequired) updaterPermissionFocusRequester else updaterSignatureFocusRequester
+                                }
+                                .testTag("compose-updater-notifications"),
                         ) { Text("Notificações") }
                     }
                     if (updatePermissionRequired) {
                         Button(
                             onClick = { onUpdaterAction("permission", "none") },
                             enabled = !updateBusy,
-                            modifier = Modifier.testTag("compose-updater-permission"),
+                            modifier = Modifier
+                                .focusRequester(updaterPermissionFocusRequester)
+                                .focusProperties { down = updaterSignatureFocusRequester }
+                                .testTag("compose-updater-permission"),
                         ) { Text("Permitir instalação") }
                         Text("Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     }
@@ -1378,8 +1467,20 @@ private fun CineHubComposeSettings(
                         Text(updateDiagnostic.take(1_800), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onUpdaterAction("signature", "none") }, enabled = !updateBusy) { Text("Consultar") }
-                        Button(onClick = { onUpdaterAction("copy_signature", "none") }, enabled = !updateBusy && updateDiagnostic.isNotBlank()) { Text("Copiar") }
+                        Button(
+                            onClick = { onUpdaterAction("signature", "none") },
+                            enabled = !updateBusy,
+                            modifier = Modifier
+                                .focusRequester(updaterSignatureFocusRequester)
+                                .focusProperties { down = updaterCopyFocusRequester },
+                        ) { Text("Consultar") }
+                        Button(
+                            onClick = { onUpdaterAction("copy_signature", "none") },
+                            enabled = !updateBusy && updateDiagnostic.isNotBlank(),
+                            modifier = Modifier
+                                .focusRequester(updaterCopyFocusRequester)
+                                .focusProperties { down = saveFocusRequester },
+                        ) { Text("Copiar") }
                     }
                 }
     
@@ -1393,7 +1494,12 @@ private fun CineHubComposeSettings(
                         .put("telemetryEnabled", telemetryEnabled)
                         .put("showTorrentStats", showTorrentStats)
                         .toString())
-                }, modifier = Modifier.fillMaxWidth().testTag("compose-settings-save")) {
+                },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(saveFocusRequester)
+                        .testTag("compose-settings-save"),
+                ) {
                     Text("Salvar configurações")
                 }
             }
