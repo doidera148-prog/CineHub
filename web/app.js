@@ -94,7 +94,11 @@ async function loadComposeSettings() {
   let updateDiagnostic = '';
   try {
     const result = await call('plugin:android-updater|getSignatureDiagnostics');
-    updateDiagnostic = String(result?.diagnostic || '').slice(0, 1_800);
+    updateDiagnostic = String(result?.diagnostic || '')
+      .replace(/https?:\/\/\S+/gi, '[url omitida]')
+      .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
+      .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
+      .slice(0, 1_800);
   } catch (_) {
     updateDiagnostic = 'Diagnóstico indisponível no momento.';
   }
@@ -156,6 +160,15 @@ async function handleNativeComposeEvent(event) {
       } else if (route === 'addons') {
         await loadComposeAddons();
       } else if (route === 'settings') {
+        try {
+          await call('plugin:android-updater|configureNotifications', { channel: selectedAndroidUpdateChannel });
+        } catch (error) {
+          logEvent('WARN', 'não foi possível agendar notificações do atualizador', {
+            source: 'application_log', operation: 'updater', component: 'android_updater',
+            phase: 'updater_check_release', codeRef: 'web.app.compose_updater.configure_notifications',
+            errorType: error?.name,
+          });
+        }
         await loadComposeSettings();
       }
       break;
@@ -330,12 +343,6 @@ async function handleNativeComposeEvent(event) {
             await loadComposeSettings();
             return;
           }
-          const notes = String(release.releaseNotes || '').trim() || 'Melhorias de estabilidade e segurança.';
-          if (!await askConfirm(
-            'Nova versão do CineHub disponível: ' + String(release.tagName || release.releaseName || 'Nova versão') +
-              '\\n\\n' + notes + '\\n\\nDeseja baixar e preparar a atualização agora?',
-            'Baixar e instalar',
-          )) return;
           androidUpdateInstallInProgress = true;
           await loadComposeSettings();
           try {
