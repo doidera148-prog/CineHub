@@ -241,6 +241,8 @@ async function handleNativeComposeEvent(event) {
           })),
         };
         await window.CineHubNative.updateSession('details', detail);
+      } else if (IS_ANDROID) {
+        showAndroidComposeUnavailable('O CineHub não conseguiu conectar a interface nativa ao mecanismo local. Reinicie o aplicativo para tentar novamente.');
       } else {
         const animeContext = kind === 'anime' || contentKind === 'anime' ? '/anime' : '';
         location.hash = '#/detail/' + encodeURIComponent(kind) + '/' + encodeURIComponent(id) + animeContext;
@@ -1200,10 +1202,11 @@ async function homePage(alive) {
     const payload = JSON.stringify(snapshot);
     latestComposeHomePayload = payload;
     if (payload.length > 180_000) {
-      logEvent('WARN', 'snapshot da Home Compose excedeu o limite; interface Web mantida', {
+      logEvent('WARN', 'snapshot da Home Compose excedeu o limite permitido', {
         source: 'native_ui', component: 'compose_home', phase: 'payload_validation',
         codeRef: 'web.app.compose_home.payload_limit',
       });
+      showAndroidComposeUnavailable('Os dados iniciais excederam o limite seguro da interface nativa. Reinicie o aplicativo para tentar novamente.');
       return;
     }
     if (composeSessionOpening) return;
@@ -1221,12 +1224,14 @@ async function homePage(alive) {
       } else {
         await window.CineHubNative.updateSession('home', payload);
       }
+      markAndroidComposeActive();
     } catch (error) {
-      logEvent('WARN', 'Home Compose indisponível; interface Web mantida', {
+      logEvent('WARN', 'interface nativa Compose não pôde ser iniciada', {
         source: 'native_ui', component: 'compose_home', phase: 'native_bridge_call',
         codeRef: 'web.app.compose_home.open',
         telemetryReported: error?.telemetryReported === true,
       });
+      showAndroidComposeUnavailable('Não foi possível iniciar a interface nativa. A interface Web foi bloqueada para evitar uma navegação inconsistente. Reinicie o aplicativo para tentar novamente.');
     }
   };
 
@@ -1515,6 +1520,12 @@ function searchPage(raw) {
 // Atualiza a busca: na página de pesquisa troca só a URL e refaz a busca; em outras páginas, navega.
 function setSearch(raw) {
   const q = normalizeSearchQuery(raw);
+  if (IS_ANDROID) {
+    if (!window.CineHubNative?.sessionId) {
+      showAndroidComposeUnavailable('A pesquisa nativa não está disponível nesta sessão. Reinicie o aplicativo para tentar novamente.');
+    }
+    return;
+  }
   if (sectionOf() !== 'search') {
     location.hash = '#/search?q=' + encodeURIComponent(q);
     return;
@@ -2976,6 +2987,41 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 // Android usa ExoPlayer. No Windows, a reprodução é sempre feita pelo player HTML5
 // dentro do WebView2; evita abrir uma janela externa do mpv e mantém os controles do CineHub.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
+function showAndroidComposeUnavailable(message) {
+  if (!IS_ANDROID) return;
+  document.body.classList.remove('android-compose-native-pending', 'android-compose-native-active');
+  document.body.classList.add('android-compose-unavailable');
+
+  let panel = document.getElementById('android-compose-fatal');
+  if (!panel) {
+    panel = document.createElement('main');
+    panel.id = 'android-compose-fatal';
+    panel.setAttribute('role', 'alert');
+
+    const title = document.createElement('h1');
+    title.textContent = 'Interface nativa indisponível';
+    const description = document.createElement('p');
+    description.id = 'android-compose-fatal-message';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Reiniciar CineHub';
+    retry.addEventListener('click', () => window.location.reload());
+
+    panel.append(title, description, retry);
+    document.body.append(panel);
+  }
+
+  const description = document.getElementById('android-compose-fatal-message');
+  if (description) description.textContent = message;
+}
+
+function markAndroidComposeActive() {
+  if (!IS_ANDROID) return;
+  document.body.classList.remove('android-compose-native-pending', 'android-compose-unavailable');
+  document.body.classList.add('android-compose-native-active');
+  document.getElementById('android-compose-fatal')?.remove();
+}
 
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ANDROID_UPDATE_CHANNEL_KEY = 'androidUpdateChannel';
@@ -4623,6 +4669,11 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
+  if (IS_ANDROID && window.CineHubNative?.sessionId) return;
+  if (IS_ANDROID && document.body.classList.contains('android-compose-unavailable')) return;
+  if (IS_ANDROID && sectionOf() !== 'home') {
+    history.replaceState(null, '', '#/');
+  }
   if (!IS_TAURI) {
     document.body.classList.add('pwa-preview');
     document.title = 'CineHub · versão web';
