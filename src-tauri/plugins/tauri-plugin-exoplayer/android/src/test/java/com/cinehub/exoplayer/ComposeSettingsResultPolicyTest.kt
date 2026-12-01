@@ -23,6 +23,16 @@ class ComposeSettingsResultPolicyTest {
     }
 
     @Test
+    fun acceptsAdvancedSettingsActionsWithoutPayload() {
+        listOf("library", "export_diagnostics").forEach { action ->
+            assertEquals(
+                ComposeSettingsResult(action, null),
+                ComposeSettingsResultPolicy.normalize(true, action, null),
+            )
+        }
+    }
+
+    @Test
     fun rejectsUnknownOrMissingActions() {
         assertNull(ComposeSettingsResultPolicy.normalize(true, "delete", "{}"))
         assertNull(ComposeSettingsResultPolicy.normalize(true, null, "{}"))
