@@ -4273,7 +4273,10 @@ async function settingsPage() {
   $('#theme-pref').onchange = (e) => { store.set('theme', e.target.value); applyTheme(e.target.value); };
   $('#sub-lang').onchange = (e) => store.set('subLang', e.target.value);
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
-  $('#open-library').onclick = () => { location.hash = '#/library'; };
+  $('#open-library').onclick = () => {
+  if (IS_ANDROID && IS_TAURI) return;
+  location.hash = '#/library';
+};
   $('#export-diag').onclick = exportDiagnostics;
   const telemetryConsent = $('#telemetry-consent');
   const telemetryStatus = $('#telemetry-consent-status');
@@ -4724,7 +4727,11 @@ const NAV = {
 
 let routeSeq = 0;
 async function route() {
-  if (IS_ANDROID && IS_TAURI && window.CineHubNative?.sessionId) return;
+  if (IS_ANDROID && IS_TAURI && window.CineHubNative?.sessionId) {
+    // Mesmo eventos de hash externos/legados não podem reativar uma rota Web.
+    if (sectionOf() !== 'home') history.replaceState(null, '', '#/');
+    return;
+  }
   if (IS_ANDROID && IS_TAURI && document.body.classList.contains('android-compose-unavailable')) return;
   if (IS_ANDROID && IS_TAURI && sectionOf() !== 'home') {
     history.replaceState(null, '', '#/');
@@ -4780,6 +4787,7 @@ async function route() {
 let usingKeys = false;
 // "/" foca a pesquisa (fora de campos de texto).
 document.addEventListener('keydown', (e) => {
+  if (IS_ANDROID && IS_TAURI) return;
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
   const el = document.activeElement;
   const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
