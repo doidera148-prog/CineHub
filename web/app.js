@@ -47,7 +47,7 @@ window.addEventListener('cinehub:native-session-event', (event) => {
     });
 });
 
-async function loadComposeAddons() {
+async function loadComposeAddons(message = '') {
   const response = await call('list_addons');
   const installed = (Array.isArray(response) ? response : []).slice(0, 80);
   const urls = Object.create(null);
@@ -80,10 +80,11 @@ async function loadComposeAddons() {
     title: 'Addons',
     installed: installedItems,
     community: communityItems,
+    message: String(message || '').slice(0, 240),
   });
 }
 
-async function loadComposeSettings() {
+async function loadComposeSettings(message = '') {
   const release = pendingAndroidUpdate;
   let updateStatus = androidUpdateStatusOverride;
   if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
@@ -136,6 +137,7 @@ async function loadComposeSettings() {
     updatePermissionRequired: androidUpdatePermissionRequired,
     updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
     updateDiagnostic,
+    message: String(message || '').slice(0, 240),
   });
 }
 
@@ -206,9 +208,22 @@ async function handleNativeComposeEvent(event) {
     case 'search_submit': {
       const query = normalizeSearchQuery(payload.query);
       if (!query) return;
-      const result = await call('search', { q: query, kind: null });
-      const rows = buildRows(result?.rows);
-      await update('search', { title: 'Resultados', ...rows });
+      try {
+        const result = await call('search', { q: query, kind: null });
+        const rows = buildRows(result?.rows);
+        await update('search', { title: 'Resultados', ...rows });
+      } catch (error) {
+        logEvent('WARN', 'pesquisa Compose falhou', {
+          source: 'native_ui', component: 'compose_search', phase: 'search',
+          codeRef: 'web.app.compose_search.submit',
+          telemetryReported: error?.telemetryReported === true,
+        });
+        await update('search', {
+          title: 'Falha na pesquisa',
+          rows: [],
+          message: 'Não foi possível concluir a pesquisa. Verifique a conexão e tente novamente.',
+        });
+      }
       break;
     }
     case 'detail_open': {
@@ -318,46 +333,49 @@ async function handleNativeComposeEvent(event) {
       const addonId = String(payload.addonId || '');
       const addonUrl = window.CineHubNative.addonUrls?.[addonId];
       if (!['install', 'remove'].includes(action) || !addonUrl || addonUrl.length > 2_048) return;
+      let statusMessage = '';
       try {
         if (action === 'install') {
-          const result = await call('install_addon', { url: addonUrl });
-          toast('Addon instalado: ' + String(result?.name || 'concluído'));
+          await call('install_addon', { url: addonUrl });
+          statusMessage = 'Addon instalado.';
         } else {
           await call('remove_addon', { url: addonUrl });
-          toast('Addon removido.');
+          statusMessage = 'Addon removido.';
         }
       } catch (error) {
-        toast(error?.message || 'Não foi possível concluir a operação.');
+        statusMessage = 'Não foi possível concluir a operação do addon.';
         logEvent('WARN', 'operação de addon Compose falhou', {
           source: 'native_ui', component: 'compose_addons', phase: action,
           codeRef: 'web.app.compose_addons.operation',
           telemetryReported: error?.telemetryReported === true,
         });
       }
-      await loadComposeAddons();
+      await loadComposeAddons(statusMessage);
       break;
     }
     case 'addon_manual_install': {
       const url = String(payload.url || '').trim();
       if (url.length < 10 || url.length > 2_048 ||
           !/^(https?:\/\/|stremio:\/\/)/i.test(url) || /:\/\/[^/@]+@/.test(url)) return;
+      let statusMessage = '';
       try {
-        const result = await call('install_addon', { url });
-        toast('Addon instalado: ' + String(result?.name || 'concluído'));
+        await call('install_addon', { url });
+        statusMessage = 'Addon instalado.';
       } catch (error) {
-        toast(error?.message || 'Não foi possível instalar o addon.');
+        statusMessage = 'Não foi possível instalar o addon.';
         logEvent('WARN', 'instalação manual de addon Compose falhou', {
           source: 'native_ui', component: 'compose_addons', phase: 'install',
           codeRef: 'web.app.compose_addons.manual_install',
           telemetryReported: error?.telemetryReported === true,
         });
       }
-      await loadComposeAddons();
+      await loadComposeAddons(statusMessage);
       break;
     }
     case 'updater_action': {
       const action = String(payload.action || '');
       const value = String(payload.value || '');
+      let composeMessage = '';
       try {
         if (action === 'channel') {
           if (!['stable', 'beta'].includes(value)) return;
@@ -425,7 +443,9 @@ async function handleNativeComposeEvent(event) {
           if (!result.opened) androidUpdatePermissionRequired = false;
         } else if (action === 'notifications') {
           const result = await call('plugin:android-updater|requestNotificationPermission');
-          toast(result.granted ? 'Notificações ativadas.' : 'Permissão de notificações não concedida.');
+          composeMessage = result.granted
+            ? 'Notificações ativadas.'
+            : 'Permissão de notificações não concedida.';
         } else if (action === 'signature' || action === 'copy_signature') {
           const result = await call('plugin:android-updater|getSignatureDiagnostics');
           const diagnostic = String(result?.diagnostic || '').slice(0, 1_800);
@@ -444,17 +464,18 @@ async function handleNativeComposeEvent(event) {
               field.remove();
               if (!copied) throw new Error('A cópia não foi autorizada pelo sistema.');
             }
-            toast('Diagnóstico copiado.');
+            composeMessage = 'Diagnóstico copiado.';
           }
         }
       } catch (error) {
         androidUpdateStatusOverride = 'Operação de atualização falhou: ' + String(error?.message || error);
+        composeMessage = 'A operação do atualizador falhou. Consulte o status acima e tente novamente.';
         logEvent('WARN', 'operação do atualizador Android falhou na sessão Compose', {
           source: 'application_log', operation: 'updater', component: 'android_updater',
           phase: action, codeRef: 'web.app.compose_updater.action', errorType: error?.name,
         });
       }
-      await loadComposeSettings();
+      await loadComposeSettings(composeMessage);
       break;
     }
     case 'telemetry_consent': {
@@ -464,15 +485,21 @@ async function handleNativeComposeEvent(event) {
       if (!saved) {
         // Não esconder o consentimento quando a preferência não foi persistida.
         // O backend de telemetria continua fail-closed e a escolha pode ser refeita.
-        toast('Não foi possível salvar sua escolha. O consentimento continua pendente e os diagnósticos permanecem desativados.');
-        await update('home', { ...home, telemetryConsentRequired: true });
+        await update('home', {
+          ...home,
+          telemetryConsentRequired: true,
+          message: 'Não foi possível salvar sua escolha. O consentimento continua pendente e os diagnósticos permanecem desativados.',
+        });
         break;
       }
       await update('home', { ...home, telemetryConsentRequired: false });
       break;
     }
     case 'diagnostics_export': {
-      await exportDiagnostics();
+      const exported = await exportDiagnostics();
+      await loadComposeSettings(exported
+        ? 'Diagnóstico exportado.'
+        : 'Não foi possível exportar o diagnóstico.');
       break;
     }
     case 'torrent_stats_refresh': {
@@ -480,6 +507,7 @@ async function handleNativeComposeEvent(event) {
       break;
     }
     case 'settings_save': {
+      let statusMessage = 'Configurações salvas.';
       if (['system', 'dark', 'light'].includes(payload.theme)) {
         store.set('theme', payload.theme);
         applyTheme(payload.theme);
@@ -493,10 +521,11 @@ async function handleNativeComposeEvent(event) {
       }
       if (payload.telemetryEnabled === 'true' || payload.telemetryEnabled === 'false') {
         const enabled = window.CineHubTelemetry?.setEnabled(payload.telemetryEnabled === 'true') === true;
-        if (payload.telemetryEnabled === 'true' && !enabled) toast('Não foi possível ativar o envio de diagnósticos.');
+        if (payload.telemetryEnabled === 'true' && !enabled) {
+          statusMessage = 'Não foi possível ativar o envio de diagnósticos. A telemetria permanece desativada.';
+        }
       }
-      await loadComposeSettings();
-      toast('Configurações salvas.');
+      await loadComposeSettings(statusMessage);
       break;
     }
     case 'focus_changed':
