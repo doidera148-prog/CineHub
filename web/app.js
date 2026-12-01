@@ -65,10 +65,14 @@ async function loadComposeAddons() {
     const id = 'community-' + index;
     const url = String(addon.url || '').trim().slice(0, 2_048);
     if (url) urls[id] = url;
+    const isInstalled = installed.some((entry) =>
+      entry?.manifest?.id === addon.id || entry?.transportUrl === url,
+    );
     return {
       id,
       name: String(addon.name || 'Addon').slice(0, 100),
       description: String(addon.description || '').slice(0, 280),
+      installed: isInstalled,
     };
   }).filter((entry) => urls[entry.id]);
   window.CineHubNative.addonUrls = urls;
