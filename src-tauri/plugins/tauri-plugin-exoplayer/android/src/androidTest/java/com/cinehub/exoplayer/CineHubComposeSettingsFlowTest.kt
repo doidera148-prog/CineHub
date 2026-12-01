@@ -125,6 +125,77 @@ class CineHubComposeSettingsFlowTest {
     }
 
     @Test
+    fun updaterDownloadRequiresNativeConfirmation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val payload = """{
+            "updateChannel":"stable",
+            "updateStatus":"Disponível: build-780 · versionCode 2000780",
+            "updateAvailable":true,
+            "updateNotes":"Correções e melhorias de estabilidade.\nA confirmação do Android continua obrigatória."
+        }"""
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue(
+                "O D-pad precisa alcançar a ação de atualização",
+                focusTextWithDpad(device, "Atualizar"),
+            )
+            device.pressDPadCenter()
+            device.waitForIdle()
+
+            assertNotNull(
+                "A ação Atualizar deve abrir uma confirmação nativa antes do download",
+                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000),
+            )
+            assertNotNull(
+                "A confirmação deve mostrar as notas da versão",
+                device.findObject(By.textContains("Correções e melhorias de estabilidade.")),
+            )
+            assertNotNull(
+                "A confirmação deve oferecer cancelamento explícito",
+                device.findObject(By.text("Cancelar")),
+            )
+            assertNotNull(
+                "O início do download deve exigir uma ação de confirmação distinta",
+                device.findObject(By.text("Baixar e preparar")),
+            )
+
+            device.findObject(By.text("Cancelar")).click()
+            device.waitForIdle()
+            assertTrue(
+                "Cancelar deve fechar o diálogo sem encerrar Configurações",
+                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
+            )
+            scenario.onActivity { activity ->
+                assertFalse("Cancelar não pode finalizar a tela de Configurações", activity.isFinishing)
+            }
+
+            assertTrue(
+                "A atualização deve continuar acessível após cancelar",
+                focusTextWithDpad(device, "Atualizar"),
+            )
+            device.pressDPadCenter()
+            device.waitForIdle()
+            assertNotNull(
+                "A confirmação deve aparecer novamente antes de uma nova tentativa",
+                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000),
+            )
+            device.findObject(By.text("Baixar e preparar")).click()
+            device.waitForIdle()
+            assertTrue(
+                "Confirmar deve fechar o diálogo após emitir a ação de download",
+                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
+            )
+            scenario.onActivity { activity ->
+                assertFalse("Confirmar atualização não deve fechar Configurações", activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
     fun saveActionClosesSettingsOnlyAfterUserConfirms() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

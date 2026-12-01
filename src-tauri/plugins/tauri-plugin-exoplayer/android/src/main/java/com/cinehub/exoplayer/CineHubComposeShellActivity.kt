@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -1180,6 +1181,7 @@ private fun CineHubComposeSettings(
     var telemetryEnabled by remember { mutableStateOf(initial.telemetryEnabled) }
     var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
     var advancedExpanded by remember { mutableStateOf(false) }
+    var showUpdateConfirmation by remember { mutableStateOf(false) }
     val initialFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { initialFocusRequester.requestFocus() }
     val updater = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
@@ -1329,7 +1331,10 @@ private fun CineHubComposeSettings(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { onUpdaterAction(if (updateAvailable) "install" else "check", "none") },
+                            onClick = {
+                                if (updateAvailable) showUpdateConfirmation = true
+                                else onUpdaterAction("check", "none")
+                            },
                             enabled = !updateBusy,
                             modifier = Modifier.testTag("compose-updater-check"),
                         ) { Text(if (updateBusy) "Aguarde…" else if (updateAvailable) "Atualizar" else "Verificar") }
@@ -1372,6 +1377,39 @@ private fun CineHubComposeSettings(
                 }
             }
         }
+    }
+    if (showUpdateConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showUpdateConfirmation = false },
+            title = { Text("Confirmar atualização") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(updateStatus.ifBlank { "Uma nova versão do CineHub está disponível." })
+                    if (updateNotes.isNotBlank()) {
+                        Text(updateNotes, modifier = Modifier.testTag("compose-updater-confirm-notes"))
+                    }
+                    Text(
+                        "O download e a preparação do APK só começam após sua confirmação. " +
+                            "O instalador oficial do Android ainda poderá solicitar confirmação final.",
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showUpdateConfirmation = false
+                        onUpdaterAction("install", "none")
+                    },
+                    modifier = Modifier.testTag("compose-updater-confirm-install"),
+                ) { Text("Baixar e preparar") }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showUpdateConfirmation = false },
+                    modifier = Modifier.testTag("compose-updater-cancel-install"),
+                ) { Text("Cancelar") }
+            },
+        )
     }
 }
 
