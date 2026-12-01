@@ -38,6 +38,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.tv.material3.Button as TvButton
+import androidx.tv.material3.MaterialTheme as TvMaterialTheme
+import androidx.tv.material3.Surface as TvSurface
+import androidx.tv.material3.Text as TvText
+import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,8 +167,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
             }
             sessionSnapshot = initial
             setContent {
-                CineHubComposeTheme {
-                    CineHubComposeSessionScreen(
+                    CineHubPlatformSessionScreen(
+                        isGoogleTv = isGoogleTvDevice,
                         snapshot = sessionSnapshot,
                         onNavigate = { route -> composeSessionId?.let { ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route)) } },
                         onSearch = { query -> composeSessionId?.let { ComposeSessionBridge.emit(it, "search_submit", mapOf("query" to query.take(256))) } },
@@ -228,7 +233,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             composeSessionId?.let { ComposeSessionBridge.emit(it, "torrent_stats_refresh") }
                         },
                     )
-                }
             }
             return
         }
@@ -1900,7 +1904,8 @@ private fun parseComposeSessionSnapshot(screen: String, payload: String): Compos
 }
 
 @Composable
-private fun CineHubComposeSessionScreen(
+private fun CineHubPlatformSessionScreen(
+    isGoogleTv: Boolean,
     snapshot: ComposeSessionSnapshot,
     onNavigate: (String) -> Unit,
     onSearch: (String) -> Unit,
@@ -1915,6 +1920,27 @@ private fun CineHubComposeSessionScreen(
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
 ) {
+    if (isGoogleTv) {
+        CineHubTvTheme {
+            CineHubTvSessionScreen(
+                snapshot = snapshot,
+                onNavigate = onNavigate,
+                onSearch = onSearch,
+                onSelect = onSelect,
+                onStreamSelect = onStreamSelect,
+                onStreamPick = onStreamPick,
+                onAddonAction = onAddonAction,
+                onAddonManualInstall = onAddonManualInstall,
+                onSettingsSave = onSettingsSave,
+                onUpdaterAction = onUpdaterAction,
+                onTelemetryConsent = onTelemetryConsent,
+                onDiagnosticsExport = onDiagnosticsExport,
+                onTorrentStatsRefresh = onTorrentStatsRefresh,
+            )
+        }
+        return
+    }
+    CineHubComposeTheme {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
         CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent, message = snapshot.message)
@@ -1994,5 +2020,6 @@ private fun CineHubComposeSessionScreen(
                 }
             }
         }
+    }
     }
 }
