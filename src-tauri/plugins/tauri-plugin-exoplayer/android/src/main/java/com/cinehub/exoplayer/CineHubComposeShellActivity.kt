@@ -262,15 +262,41 @@ class CineHubComposeShellActivity : ComponentActivity() {
             setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
         } else if (settingsPayload != null) {
             setContent {
-                CineHubComposeTheme {
-                    CineHubComposeSettings(
-                        payload = settingsPayload,
-                        onClose = ::finish,
-                        onSave = ::saveSettings,
-                        onOpenLibrary = { returnSettingsAction("library") },
-                        onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
-                        onTorrentStatsRefresh = {},
-                    )
+                if (isGoogleTvDevice) {
+                    CineHubTvTheme {
+                        CineHubTvSessionScreen(
+                            snapshot = ComposeSessionSnapshot(
+                                screen = "settings",
+                                title = "Configurações",
+                                settingsPayload = settingsPayload,
+                            ),
+                            onNavigate = { route ->
+                                if (route == "back") finish() else navigate(route)
+                            },
+                            onSearch = ::submitSearch,
+                            onSelect = ::selectItem,
+                            onStreamSelect = ::selectDetailAction,
+                            onStreamPick = ::submitStreamSelection,
+                            onAddonAction = ::submitAddonAction,
+                            onAddonManualInstall = { url -> submitAddonAction("install", url) },
+                            onSettingsSave = ::saveSettings,
+                            onUpdaterAction = { _, _ -> },
+                            onTelemetryConsent = {},
+                            onDiagnosticsExport = { returnSettingsAction("export_diagnostics") },
+                            onTorrentStatsRefresh = {},
+                        )
+                    }
+                } else {
+                    CineHubComposeTheme {
+                        CineHubComposeSettings(
+                            payload = settingsPayload,
+                            onClose = ::finish,
+                            onSave = ::saveSettings,
+                            onOpenLibrary = { returnSettingsAction("library") },
+                            onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
+                            onTorrentStatsRefresh = {},
+                        )
+                    }
                 }
             }
         } else if (libraryPayload != null) {
@@ -2088,9 +2114,42 @@ private fun CineHubTvSessionScreen(
     var showTorrentStats by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     var showUpdateConfirmation by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     val firstFocusRequester = remember { FocusRequester() }
+    val inputModeManager = LocalInputModeManager.current
+    val composeHostView = LocalView.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     LaunchedEffect(firstFocusReady, snapshot.screen) {
-        if (firstFocusReady) firstFocusRequester.requestFocus()
+        if (firstFocusReady) {
+            inputModeManager.requestInputMode(InputMode.Keyboard)
+            composeHostView.post {
+                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                    composeHostView.isFocusable = true
+                    composeHostView.isFocusableInTouchMode = true
+                    if (!composeHostView.hasFocus()) composeHostView.requestFocus()
+                    firstFocusRequester.requestFocus()
+                }
+            }
+        }
+    }
+    DisposableEffect(composeHostView, firstFocusReady, firstFocusRequester) {
+        if (!firstFocusReady) {
+            onDispose {}
+        } else {
+            val observer = composeHostView.viewTreeObserver
+            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus) {
+                    composeHostView.post {
+                        if (composeHostView.isAttachedToWindow) {
+                            inputModeManager.requestInputMode(InputMode.Keyboard)
+                            firstFocusRequester.requestFocus()
+                        }
+                    }
+                }
+            }
+            if (observer.isAlive) observer.addOnWindowFocusChangeListener(focusListener)
+            onDispose {
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
+            }
+        }
     }
     val settingsJson = remember(snapshot.settingsPayload) {
         runCatching { org.json.JSONObject(snapshot.settingsPayload.orEmpty()) }.getOrNull()
