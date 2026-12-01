@@ -1422,7 +1422,7 @@ private fun CineHubComposeSettings(
                             up = if (showTorrentStats) torrentRefreshFocusRequester else torrentFocusRequester,
                             down = if (advancedExpanded) {
                                 libraryFocusRequester
-                            } else if (updater?.has("updateChannel") == true) {
+                            } else if (updater?.has("updateChannel") == true && !updateBusy) {
                                 updaterCheckFocusRequester
                             } else {
                                 saveFocusRequester
@@ -1462,7 +1462,11 @@ private fun CineHubComposeSettings(
                                 .focusRequester(exportFocusRequester)
                                 .dpadRoute(
                                     up = libraryFocusRequester,
-                                    down = if (updater?.has("updateChannel") == true) updaterCheckFocusRequester else saveFocusRequester,
+                                    down = if (updater?.has("updateChannel") == true && !updateBusy) {
+                                        updaterCheckFocusRequester
+                                    } else {
+                                        saveFocusRequester
+                                    },
                                 )
                                 .testTag("compose-settings-export-diagnostics"),
                         ) {
@@ -1566,8 +1570,8 @@ private fun CineHubComposeSettings(
                         .focusRequester(saveFocusRequester)
                         .dpadRoute(
                             up = when {
-                                updater?.has("updateChannel") == true && updateDiagnostic.isNotBlank() -> updaterCopyFocusRequester
-                                updater?.has("updateChannel") == true -> updaterSignatureFocusRequester
+                                updater?.has("updateChannel") == true && !updateBusy && updateDiagnostic.isNotBlank() -> updaterCopyFocusRequester
+                                updater?.has("updateChannel") == true && !updateBusy -> updaterSignatureFocusRequester
                                 advancedExpanded -> exportFocusRequester
                                 else -> advancedFocusRequester
                             },
