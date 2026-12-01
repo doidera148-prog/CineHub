@@ -16,6 +16,7 @@ class CineHubComposeTelemetryConsentTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        ComposeTelemetryConsentHostActivity.lastDecision = null
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
@@ -31,9 +32,7 @@ class CineHubComposeTelemetryConsentTest {
             assertNotNull(deny)
             deny.click()
             device.waitForIdle()
-            scenario.onActivity { activity ->
-                assertEquals(false, activity.decisionResult)
-            }
+            assertEquals(false, ComposeTelemetryConsentHostActivity.lastDecision)
         }
     }
 
@@ -42,6 +41,7 @@ class CineHubComposeTelemetryConsentTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        ComposeTelemetryConsentHostActivity.lastDecision = null
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
@@ -49,9 +49,7 @@ class CineHubComposeTelemetryConsentTest {
             assertNotNull(allow)
             allow.click()
             device.waitForIdle()
-            scenario.onActivity { activity ->
-                assertEquals(true, activity.decisionResult)
-            }
+            assertEquals(true, ComposeTelemetryConsentHostActivity.lastDecision)
         }
     }
 }
