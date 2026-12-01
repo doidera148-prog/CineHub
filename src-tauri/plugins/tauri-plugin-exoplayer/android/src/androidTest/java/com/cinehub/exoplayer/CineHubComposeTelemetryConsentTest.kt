@@ -52,4 +52,30 @@ class CineHubComposeTelemetryConsentTest {
             assertEquals(true, ComposeTelemetryConsentHostActivity.lastDecision)
         }
     }
+
+    @Test
+    fun consentStorageFailureMessageIsVisibleInNativeCompose() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+            .putExtra(
+                ComposeTelemetryConsentHostActivity.EXTRA_MESSAGE,
+                "Não foi possível salvar sua escolha. O consentimento continua pendente.",
+            )
+
+        ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use {
+            val device = UiDevice.getInstance(instrumentation)
+            assertNotNull(
+                "A falha de persistência precisa ser explicada na própria UI Compose",
+                device.wait(
+                    Until.findObject(By.text("Não foi possível salvar sua escolha. O consentimento continua pendente.")),
+                    10_000,
+                ),
+            )
+            assertNotNull(
+                "O usuário ainda precisa poder negar o consentimento",
+                device.findObject(By.text("Não permitir")),
+            )
+        }
+    }
 }
