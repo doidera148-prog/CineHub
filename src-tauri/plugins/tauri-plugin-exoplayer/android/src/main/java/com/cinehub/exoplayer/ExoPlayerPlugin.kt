@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -326,21 +327,29 @@ class ComposeSettingsArgs {
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+    private companion object {
+        const val COMPOSE_INIT_TAG = "CineHubComposeInit"
+    }
     /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
     @Command
     fun openComposeSession(invoke: Invoke) {
+        Log.i(COMPOSE_INIT_TAG, "stage=open_command_received")
         val args = try {
             invoke.parseArgs(ComposeSessionOpenArgs::class.java)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(COMPOSE_INIT_TAG, "stage=parse_arguments result=rejected error_type=${error.javaClass.simpleName}")
             invoke.reject("payload inválido para abrir a sessão Compose")
             return
         }
+        Log.i(COMPOSE_INIT_TAG, "stage=parse_arguments result=accepted payload_chars=${args.payload.length}")
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
+            Log.w(COMPOSE_INIT_TAG, "stage=payload_validation result=rejected reason=payload_too_large")
             invoke.reject("snapshot inicial Compose excede o limite permitido")
             return
         }
         val sessionId = ComposeSessionBridge.newSessionId()
         if (!ComposeSessionBridge.beginSession(sessionId)) {
+            Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected")
             invoke.reject("runtime WebView ainda não está associado à ponte Compose")
             return
         }
@@ -348,9 +357,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             val intent = Intent(act, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
                 .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
+            Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested")
             act.startActivity(intent)
+            Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted")
             invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(COMPOSE_INIT_TAG, "stage=start_activity result=failed error_type=${error.javaClass.simpleName}")
             ComposeSessionBridge.cancelSession(sessionId)
             invoke.reject("não foi possível iniciar a sessão Compose")
         }
@@ -887,9 +899,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
      * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
      */
     override fun load(webView: WebView) {
+        Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_entered")
         super.load(webView)
         diagnosticWebView = webView
         ComposeSessionBridge.registerWebView(webView)
+        Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
