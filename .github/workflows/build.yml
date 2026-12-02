@@ -463,8 +463,6 @@ jobs:
             !src-tauri/target/release/bundle/**/*.d
 
   android:
-    permissions:
-      contents: write
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
     # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
