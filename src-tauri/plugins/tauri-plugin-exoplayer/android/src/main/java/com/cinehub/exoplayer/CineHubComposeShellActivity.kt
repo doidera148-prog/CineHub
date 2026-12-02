@@ -2761,10 +2761,30 @@ private fun CineHubPlatformSessionScreen(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    if (snapshot.screen == "home") "CineHub" else snapshot.title,
-                    color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "CineHub",
+                            color = Color.White,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (snapshot.screen == "home") {
+                            Text(
+                                "Seu universo de entretenimento",
+                                color = Color(0xFFAAA3BC),
+                                fontSize = 12.sp
+                            )
+                        } else {
+                            Text(snapshot.title, color = Color(0xFFAAA3BC), fontSize = 12.sp)
+                        }
+                    }
+                    Text("◉", color = Color(0xFFB69CFF), fontSize = 25.sp)
+                }
                 if (snapshot.screen == "search") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2805,70 +2825,71 @@ private fun CineHubPlatformSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                catalog.title,
-                                color = Color(0xFFB8A6FF),
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            catalog.items.forEach { item ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth().height(132.dp)
-                                        .clickable { onSelect(item) }.focusable()
-                                        .testTag("compose-catalog-item-${item.id}"),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = Color(0xFF171C29)
-                                    )
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    catalog.title,
+                                    color = Color(0xFFD8CCFF),
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(end = 16.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxSize().padding(8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (item.poster != null) {
-                                            AsyncImage(
-                                                model = item.poster,
-                                                contentDescription = "Pôster de ${item.title}",
-                                                modifier = Modifier
-                                                    .width(78.dp)
-                                                    .fillMaxSize()
-                                                    .clip(RoundedCornerShape(10.dp)),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.width(78.dp).fillMaxSize()
-                                                    .background(
-                                                        Color(0xFF252B3A),
-                                                        RoundedCornerShape(10.dp)
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    "CineHub",
-                                                    color = Color(0xFF9CA3AF),
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
+                                    itemsIndexed(catalog.items) { _, item ->
                                         Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            modifier = Modifier
+                                                .width(116.dp)
+                                                .clickable { onSelect(item) }
+                                                .focusable()
+                                                .testTag("compose-catalog-item-${item.id}"),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
+                                            Card(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(164.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color(0xFF202033)
+                                                )
+                                            ) {
+                                                if (item.poster != null) {
+                                                    AsyncImage(
+                                                        model = item.poster,
+                                                        contentDescription = "Pôster de ${item.title}",
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(Color(0xFF29243D)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            "CineHub",
+                                                            color = Color(0xFFB8A6FF),
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             Text(
                                                 item.title,
                                                 color = Color.White,
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 16.sp,
+                                                fontSize = 13.sp,
                                                 maxLines = 2
                                             )
                                             if (item.subtitle.isNotBlank()) {
                                                 Text(
                                                     item.subtitle,
                                                     color = Color(0xFF9CA3AF),
-                                                    fontSize = 13.sp,
+                                                    fontSize = 11.sp,
                                                     maxLines = 1
                                                 )
                                             }
