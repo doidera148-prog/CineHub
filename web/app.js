@@ -1369,7 +1369,7 @@ async function homePage(alive) {
     } catch (error) {
       logComposeInit('web_compose_home_failed', {
         errorName: error?.name || 'unknown',
-        errorMessage: error?.message || 'no_message',
+        errorMessage: error?.message === 'native_open_session_unavailable' ? 'native_open_session_unavailable' : 'rejected',
         bridgeAvailable: Boolean(nativeBridge),
         openSessionType: typeof nativeBridge?.openSession,
       });
