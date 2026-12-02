@@ -139,10 +139,20 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.i("CineHubComposeInit", "stage=activity_on_create entered")
         isGoogleTvDevice =
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
-        composeSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
-            ?.takeIf { ComposeSessionBridge.attach(this, it) }
+        val incomingSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
+        Log.i(
+            "CineHubComposeInit",
+            "stage=activity_intent has_session_id=${incomingSessionId != null} " +
+                "payload_chars=${intent.getStringExtra(EXTRA_HOME_PAYLOAD)?.length ?: 0}"
+        )
+        composeSessionId = incomingSessionId?.takeIf { ComposeSessionBridge.attach(this, it) }
+        Log.i(
+            "CineHubComposeInit",
+            "stage=activity_attach result=${if (composeSessionId != null) "accepted" else "rejected"}"
+        )
         lastFocusedNodeName = savedInstanceState
             ?.getString(STATE_LAST_FOCUSED_NODE)
             ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
@@ -169,10 +179,13 @@ class CineHubComposeShellActivity : ComponentActivity() {
         if (composeSessionId != null) {
             val initial = parseComposeSessionSnapshot("home", initialSessionPayload.orEmpty())
             if (initial == null) {
+                Log.e("CineHubComposeInit", "stage=initial_snapshot result=rejected reason=parse_failed")
                 finish()
                 return
             }
+            Log.i("CineHubComposeInit", "stage=initial_snapshot result=accepted")
             sessionSnapshot = initial
+            Log.i("CineHubComposeInit", "stage=set_content requested")
             setContent {
                 CineHubPlatformSessionScreen(
                     isGoogleTv = isGoogleTvDevice,
@@ -305,8 +318,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     }
                 )
             }
+            Log.i("CineHubComposeInit", "stage=set_content returned")
             return
         }
+        Log.e("CineHubComposeInit", "stage=compose_session result=not_started reason=attach_failed_or_missing_id")
         val streamsPayload = intent.getStringExtra(EXTRA_STREAMS_PAYLOAD)
         val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
         val addonsPayload = intent.getStringExtra(EXTRA_ADDONS_PAYLOAD)
@@ -399,6 +414,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        Log.i(
+            "CineHubComposeInit",
+            "stage=activity_on_destroy attached=${composeSessionId != null} " +
+                "changing_configurations=$isChangingConfigurations"
+        )
         composeSessionId?.let { ComposeSessionBridge.detach(this, it) }
         super.onDestroy()
     }
