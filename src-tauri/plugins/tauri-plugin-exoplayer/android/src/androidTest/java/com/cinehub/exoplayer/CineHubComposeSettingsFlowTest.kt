@@ -49,7 +49,10 @@ class CineHubComposeSettingsFlowTest {
                 SystemClock.sleep(50)
             }
         }
-        assertTrue("A Activity de Configurações precisa receber foco da janela antes do D-pad", hasWindowFocus)
+        assertTrue(
+            "A Activity de Configurações precisa receber foco da janela antes do D-pad",
+            hasWindowFocus,
+        )
     }
 
     private fun assertInitialBackFocus(
@@ -67,8 +70,11 @@ class CineHubComposeSettingsFlowTest {
             val decor = activity.window.decorView
             val focusedView = activity.currentFocus
             composeHostHasFocus = decor.hasFocus()
-            activityState = "windowFocus=${decor.hasWindowFocus()} decorAttached=${decor.isAttachedToWindow} " +
-                "decorHasFocus=${decor.hasFocus()} focusedView=${focusedView?.javaClass?.name ?: "<none>"}"
+            activityState =
+                "windowFocus=${decor.hasWindowFocus()} " +
+                    "decorAttached=${decor.isAttachedToWindow} " +
+                "decorHasFocus=${decor.hasFocus()} " +
+                    "focusedView=${focusedView?.javaClass?.name ?: "<none>"}"
         }
         if (!backButtonVisible || !composeHostHasFocus) {
             val hierarchyFile =
@@ -81,12 +87,16 @@ class CineHubComposeSettingsFlowTest {
                 .getOrDefault("<hierarquia indisponível>")
             Log.e(
                 "CineHubFocusDiag",
-                "CINEHUB_INITIAL_FOCUS_FAILURE visible=$backButtonVisible hostFocus=$composeHostHasFocus " +
+                "CINEHUB_INITIAL_FOCUS_FAILURE " +
+                    "visible=$backButtonVisible hostFocus=$composeHostHasFocus " +
                     "activity=\"$activityState\" hierarchy=$hierarchy",
             )
         }
         assertTrue("O botão Voltar deve estar visível na Activity Compose", backButtonVisible)
-        assertTrue("A hierarquia Android/Compose deve manter foco; consulte CineHubFocusDiag", composeHostHasFocus)
+        assertTrue(
+            "A hierarquia Android/Compose deve manter foco; consulte CineHubFocusDiag",
+            composeHostHasFocus,
+        )
     }
 
     private fun focusTextWithDpad(
@@ -128,7 +138,8 @@ class CineHubComposeSettingsFlowTest {
     fun settingsControlsAreReachableWithDpadAndConsentCanBeToggled() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val payload = """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}"""
+        val payload =
+            """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}"""
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
@@ -148,7 +159,10 @@ class CineHubComposeSettingsFlowTest {
             )
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
-                device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 5_000),
+                device.wait(
+                    Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
+                    5_000,
+                ),
             )
 
             device.pressDPadCenter()
@@ -178,10 +192,15 @@ class CineHubComposeSettingsFlowTest {
             )
             assertTrue(
                 "O estado Ligado deve desaparecer após revogar o consentimento",
-                device.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")) == null,
+                device.findObject(
+                    By.textContains("Compartilhar diagnósticos técnicos: Ligado"),
+                ) == null,
             )
             scenario.onActivity { activity ->
-                assertFalse("A tela deve permanecer aberta até salvar ou sair", activity.isFinishing)
+                assertFalse(
+                    "A tela deve permanecer aberta até salvar ou sair",
+                    activity.isFinishing,
+                )
             }
         }
     }
@@ -195,7 +214,8 @@ class CineHubComposeSettingsFlowTest {
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
                 """
-                    {"theme":"dark","subtitleLanguage":"en","skipSegments":false,"telemetryEnabled":true,
+                    {"theme":"dark","subtitleLanguage":"en","skipSegments":false,
+                    "telemetryEnabled":true,
                     "message":"Operação concluída na sessão Compose."}
                     """.trimIndent(),
             )
@@ -217,8 +237,12 @@ class CineHubComposeSettingsFlowTest {
                 device.wait(Until.findObject(By.textContains("Cloudflare KV")), 5_000),
             )
             assertNotNull(
-                "Mensagens de sucesso/erro devem ser exibidas dentro do Compose, sem depender do toast WebView",
-                device.wait(Until.findObject(By.text("Operação concluída na sessão Compose.")), 5_000),
+                "Mensagens de sucesso/erro devem ser exibidas dentro do Compose, " +
+                    "sem depender do toast WebView",
+                device.wait(
+                    Until.findObject(By.text("Operação concluída na sessão Compose.")),
+                    5_000,
+                ),
             )
             assertNotNull(
                 "O atalho para a biblioteca deve estar disponível nas opções avançadas",
@@ -228,7 +252,10 @@ class CineHubComposeSettingsFlowTest {
                 "A exportação de diagnóstico deve estar disponível nas opções avançadas",
                 device.findObject(By.text("Exportar diagnóstico")),
             )
-            assertFalse("Expandir opções avançadas não pode encerrar a Activity", launchedActivity.isFinishing)
+            assertFalse(
+                "Expandir opções avançadas não pode encerrar a Activity",
+                launchedActivity.isFinishing,
+            )
         }
     }
 
@@ -240,7 +267,8 @@ class CineHubComposeSettingsFlowTest {
             "updateChannel":"stable",
             "updateStatus":"Disponível: build-780 · versionCode 2000780",
             "updateAvailable":true,
-            "updateNotes":"Correções e melhorias de estabilidade.\nA confirmação do Android continua obrigatória."
+            "updateNotes":"Correções e melhorias de estabilidade.\\n" +
+                "A confirmação do Android continua obrigatória."
         }"""
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
@@ -281,7 +309,10 @@ class CineHubComposeSettingsFlowTest {
                 device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
             )
             scenario.onActivity { activity ->
-                assertFalse("Cancelar não pode finalizar a tela de Configurações", activity.isFinishing)
+                assertFalse(
+                    "Cancelar não pode finalizar a tela de Configurações",
+                    activity.isFinishing,
+                )
             }
 
             // Cancelar deve devolver o foco ao botão que abriu o diálogo.
@@ -300,7 +331,10 @@ class CineHubComposeSettingsFlowTest {
                 device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
             )
             scenario.onActivity { activity ->
-                assertFalse("Confirmar atualização não deve fechar Configurações", activity.isFinishing)
+                assertFalse(
+                    "Confirmar atualização não deve fechar Configurações",
+                    activity.isFinishing,
+                )
             }
         }
     }
