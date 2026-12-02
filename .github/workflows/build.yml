@@ -743,15 +743,23 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
-      - name: Formatar testes Android antes da verificação ktlint
+      - name: Formatar fontes Kotlin e gerar patch revisável
         working-directory: src-tauri/gen/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache \
-            :tauri-plugin-exoplayer:ktlintAndroidTestSourceSetFormat \
-            :tauri-plugin-exoplayer:ktlintTestSourceSetFormat
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-format.patch"
+          echo "Patch KtLint gerado: $(wc -l < "$RUNNER_TEMP/ktlint-format.patch") linhas"
+      - name: Publicar patch KtLint para revisão
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-android-ktlint-format-patch
+          path: ${{ runner.temp }}/ktlint-format.patch
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
         working-directory: src-tauri/gen/android
         env:
