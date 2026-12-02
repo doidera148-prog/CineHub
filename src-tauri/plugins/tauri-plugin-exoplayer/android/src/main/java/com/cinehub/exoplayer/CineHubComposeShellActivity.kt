@@ -834,9 +834,11 @@ private fun CineHubComposeShell(
                         )
                         Text(
                             text = if (catalogs.isEmpty()) {
-                                "Nenhum catálogo disponível. A interface Web continua disponível como fallback."
+                                "Nenhum catálogo disponível. " +
+                                    "A interface Web continua disponível como fallback."
                             } else {
-                                "Catálogos carregados pelo backend Rust. Selecione um título para abrir os detalhes."
+                                "Catálogos carregados pelo backend Rust. " +
+                                    "Selecione um título para abrir os detalhes."
                             },
                             color = Color(0xFFD1D5DB),
                             fontSize = 16.sp
@@ -1130,7 +1132,8 @@ private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -
                 Button(onClick = onClose) { Text("Voltar") }
             }
             Text(
-                "Busque em todos os catálogos instalados. A pesquisa é executada pelo backend Rust.",
+                "Busque em todos os catálogos instalados. " +
+                    "A pesquisa é executada pelo backend Rust.",
                 color = Color(0xFFCBD5E1),
                 fontSize = 15.sp
             )
@@ -1428,7 +1431,8 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?",
+                "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
+                    "e melhorar o aplicativo?",
                 color = Color(0xFFCBD5E1),
                 fontSize = 18.sp
             )
@@ -1441,12 +1445,19 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                 )
             }
             Text(
-                "A participação é opcional e fica desativada por padrão. São enviados somente categorias técnicas de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub.",
+                "A participação é opcional e fica desativada por padrão. São enviados somente " +
+                    "categorias técnicas de erros, versão do app quando disponível e plataforma. " +
+                    "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, " +
+                    "mensagens brutas ou seu endereço IP para o GitHub.",
                 color = Color(0xFFCBD5E1),
                 fontSize = 14.sp
             )
             Text(
-                "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. A infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha em Configurações → Dados e privacidade.",
+                "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula " +
+                    "um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. " +
+                    "A infraestrutura da Cloudflare também pode processar metadados de conexão. " +
+                    "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
+                    "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
                 color = Color(0xFF9CA3AF),
                 fontSize = 13.sp
             )
@@ -1555,7 +1566,10 @@ internal fun CineHubComposeSettings(
             initialFocusGranted = granted
             Log.i(
                 "CineHubFocusDiag",
-                "settings LaunchedEffect targetReady=$initialFocusTargetReady requestGranted=$granted attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}"
+                "settings LaunchedEffect targetReady=$initialFocusTargetReady " +
+                    "requestGranted=$granted attached=${composeHostView.isAttachedToWindow} " +
+                    "windowFocus=${composeHostView.hasWindowFocus()} " +
+                    "hostViewFocus=${composeHostView.hasFocus()}"
             )
         }
     }
@@ -1580,7 +1594,11 @@ internal fun CineHubComposeSettings(
                         initialFocusGranted = granted
                         Log.i(
                             "CineHubFocusDiag",
-                            "settings windowCallback hasFocus=true requestGranted=$granted targetReady=$initialFocusTargetReady attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}"
+                            "settings windowCallback hasFocus=true requestGranted=$granted " +
+                                "targetReady=$initialFocusTargetReady " +
+                                "attached=${composeHostView.isAttachedToWindow} " +
+                                "windowFocus=${composeHostView.hasWindowFocus()} " +
+                                "hostViewFocus=${composeHostView.hasFocus()}"
                         )
                     } else {
                         Log.i("CineHubFocusDiag", "settings windowCallback hasFocus=false")
@@ -1640,7 +1658,10 @@ internal fun CineHubComposeSettings(
                             .onFocusChanged { state ->
                                 Log.i(
                                     "CineHubFocusDiag",
-                                    "settings back onFocusChanged isFocused=${state.isFocused} hasFocus=${state.hasFocus} targetReady=$initialFocusTargetReady requestGranted=$initialFocusGranted"
+                                    "settings back onFocusChanged isFocused=${state.isFocused} " +
+                                        "hasFocus=${state.hasFocus} " +
+                                        "targetReady=$initialFocusTargetReady " +
+                                        "requestGranted=$initialFocusGranted"
                                 )
                             }
                             .dpadRoute(down = themeFocusRequester)
@@ -1648,7 +1669,10 @@ internal fun CineHubComposeSettings(
                                 initialFocusTargetReady = true
                                 Log.i(
                                     "CineHubFocusDiag",
-                                    "settings back positioned size=${it.size.width}x${it.size.height} attached=${composeHostView.isAttachedToWindow} windowFocus=${composeHostView.hasWindowFocus()} hostViewFocus=${composeHostView.hasFocus()}"
+                                    "settings back positioned size=${it.size.width}x${it.size.height} " +
+                                        "attached=${composeHostView.isAttachedToWindow} " +
+                                        "windowFocus=${composeHostView.hasWindowFocus()} " +
+                                        "hostViewFocus=${composeHostView.hasFocus()}"
                                 )
                             }
                     ) { Text("Voltar") }
@@ -1905,12 +1929,19 @@ internal fun CineHubComposeSettings(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "O estado da biblioteca, o progresso e as preferências permanecem locais neste aparelho. O consentimento de diagnósticos é opcional; quando autorizado, são enviados apenas campos técnicos permitidos. Títulos assistidos, histórico, addons, URLs de mídia, magnets, tokens, arquivos e mensagens brutas não são enviados.",
+                        "O estado da biblioteca, o progresso e as preferências permanecem locais " +
+                            "neste aparelho. O consentimento de diagnósticos é opcional; quando " +
+                            "autorizado, são enviados apenas campos técnicos permitidos. " +
+                            "Títulos assistidos, histórico, addons, URLs de mídia, magnets, " +
+                            "tokens, arquivos e mensagens brutas não são enviados.",
                         color = Color(0xFFCBD5E1),
                         fontSize = 13.sp
                     )
                     Text(
-                        "Para proteção contra abuso, o endpoint pode receber metadados de conexão para gerar um hash temporário de rede, mantido no Cloudflare KV por até 2 minutos. Esse hash não é incluído nas Issues. O envio pode consumir dados móveis.",
+                        "Para proteção contra abuso, o endpoint pode receber metadados de conexão " +
+                            "para gerar um hash temporário de rede, mantido no Cloudflare KV por " +
+                            "até 2 minutos. Esse hash não é incluído nas Issues. O envio pode " +
+                            "consumir dados móveis.",
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp
                     )
@@ -1954,7 +1985,8 @@ internal fun CineHubComposeSettings(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "A instalação só começa após sua confirmação e sempre usa o instalador oficial do Android.",
+                        "A instalação só começa após sua confirmação e sempre usa o instalador " +
+                            "oficial do Android.",
                         color = Color(0xFFCBD5E1),
                         fontSize = 12.sp
                     )
@@ -2043,7 +2075,8 @@ internal fun CineHubComposeSettings(
                                 .testTag("compose-updater-permission")
                         ) { Text("Permitir instalação") }
                         Text(
-                            "Libere a permissão de instalação nas configurações do Android e retorne ao CineHub.",
+                            "Libere a permissão de instalação nas configurações do Android " +
+                                "e retorne ao CineHub.",
                             color = Color(0xFFCBD5E1),
                             fontSize = 12.sp
                         )
@@ -2279,7 +2312,8 @@ private fun CineHubComposeStreams(
                     }
                     if (errorCount > 0) {
                         Text(
-                            "$errorCount addons não responderam. As demais fontes continuam disponíveis.",
+                            "$errorCount addons não responderam. " +
+                                "As demais fontes continuam disponíveis.",
                             color = Color(0xFFFBBF24),
                             fontSize = 13.sp
                         )
@@ -2292,7 +2326,8 @@ private fun CineHubComposeStreams(
             if (options.isEmpty()) {
                 item {
                     Text(
-                        "Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.",
+                        "Nenhuma fonte reproduzível encontrada. " +
+                            "Verifique os addons instalados ou tente novamente.",
                         color = Color(0xFFCBD5E1),
                         fontSize = 16.sp
                     )
@@ -2855,13 +2890,23 @@ private fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(
-                        "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros e melhorar o aplicativo?"
+                        "Você permite o envio de diagnósticos técnicos para ajudar a identificar " +
+                            "erros e melhorar o aplicativo?"
                     )
                     TvText(
-                        "A participação é opcional e fica desativada por padrão. São enviados somente categorias técnicas de erros, versão do app quando disponível e plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, mensagens brutas ou seu endereço IP para o GitHub."
+                        "A participação é opcional e fica desativada por padrão. São enviados " +
+                            "somente categorias técnicas de erros, versão do app quando disponível " +
+                            "e plataforma. Não enviamos títulos assistidos, histórico, addons, " +
+                            "URLs, magnets, arquivos, mensagens brutas ou seu endereço IP " +
+                            "para o GitHub."
                     )
                     TvText(
-                        "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. A infraestrutura da Cloudflare também pode processar metadados de conexão. O hash não é incluído nas Issues. O envio pode consumir dados móveis. Você pode mudar sua escolha em Configurações → Dados e privacidade.",
+                        "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
+                            "calcula um hash temporário e mantém essa chave no Cloudflare KV por " +
+                            "até 2 minutos. A infraestrutura da Cloudflare também pode processar " +
+                            "metadados de conexão. O hash não é incluído nas Issues. O envio pode " +
+                            "consumir dados móveis. Você pode mudar sua escolha em Configurações " +
+                            "→ Dados e privacidade.",
                         color = Color(0xFF9CA3AF)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
