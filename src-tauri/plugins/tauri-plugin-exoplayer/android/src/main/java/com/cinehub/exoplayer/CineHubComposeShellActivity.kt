@@ -586,6 +586,26 @@ private data class PreviewItem(
 
 private data class PreviewCatalog(val title: String, val items: List<PreviewItem>)
 
+private fun filterPreviewCatalogs(
+    catalogs: List<PreviewCatalog>,
+    category: String
+): List<PreviewCatalog> {
+    if (category == "all") return catalogs
+    return catalogs.mapNotNull { catalog ->
+        val filteredItems = catalog.items.filter { item ->
+            when (category) {
+                "movie" -> item.kind == "movie" && item.contentKind != "anime"
+                "series" -> item.kind == "series" && item.contentKind != "anime"
+                "anime" -> item.contentKind == "anime" || item.kind == "anime"
+                else -> false
+            }
+        }
+        filteredItems.takeIf { it.isNotEmpty() }?.let {
+            catalog.copy(items = it)
+        }
+    }
+}
+
 private data class ComposeStreamOption(
     val name: String,
     val title: String,
@@ -2694,6 +2714,10 @@ private fun CineHubPlatformSessionScreen(
     }
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
+        var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
+        val visibleCatalogs = remember(snapshot.catalogs, selectedCategory) {
+            filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
+        }
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
@@ -2757,12 +2781,26 @@ private fun CineHubPlatformSessionScreen(
                 if (snapshot.message.isNotBlank()) {
                     Text(snapshot.message, color = Color.LightGray, maxLines = 2)
                 }
+                if (snapshot.screen == "home") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
+                            .forEach { (category, label) ->
+                                Button(
+                                    onClick = { selectedCategory = category },
+                                    modifier = Modifier.testTag("compose-mobile-category-$category"),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selectedCategory == category) Color(0xFF5B46A8) else Color(0xFF252B3A)
+                                    )
+                                ) { Text(label) }
+                            }
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
                     contentPadding = PaddingValues(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    itemsIndexed(snapshot.catalogs) { _, catalog ->
+                    itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 catalog.title,
@@ -2946,6 +2984,10 @@ private fun CineHubTvSessionScreen(
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
+    var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
+    val visibleCatalogs = remember(snapshot.catalogs, selectedCategory) {
+        filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
+    }
     val firstFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
@@ -3312,11 +3354,27 @@ private fun CineHubTvSessionScreen(
                     }
                 }
                 else -> {
+                    if (snapshot.screen == "home") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
+                                .forEach { (category, label) ->
+                                    TvButton(
+                                        onClick = { selectedCategory = category },
+                                        modifier = Modifier.testTag("compose-category-$category")
+                                    ) { TvText(if (selectedCategory == category) "✓ $label" else label) }
+                                }
+                        }
+                    }
+                    if (visibleCatalogs.isEmpty()) {
+                        TvText(
+                            if (snapshot.screen == "home") "Nenhum título disponível nesta categoria." else "Nenhum catálogo disponível."
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        itemsIndexed(snapshot.catalogs) { _, catalog ->
+                        itemsIndexed(visibleCatalogs) { _, catalog ->
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TvText(
                                     catalog.title,
