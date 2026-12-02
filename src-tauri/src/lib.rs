@@ -465,7 +465,9 @@ mod anime_default_tests {
         let mut refreshed = fixture_manifest();
         refreshed.id = installed[0].manifest.id.clone();
         refreshed.version = installed[0].manifest.version.clone();
-        refreshed.resources.push(addon::Resource::Name("stream".into()));
+        refreshed
+            .resources
+            .push(addon::Resource::Name("stream".into()));
 
         assert!(upsert_default_addon(
             &mut installed,
