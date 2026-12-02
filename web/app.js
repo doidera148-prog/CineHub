@@ -2653,6 +2653,31 @@ function streamFailureMessage(error) {
   return message;
 }
 
+// Alguns addons de metadados devolvem o IMDb individual do episódio (ttEpisode),
+// enquanto addons Stremio de streams esperam o ID da série + temporada + episódio.
+// Só derivamos o formato padrão quando os dados do episódio e o ID da série são válidos.
+function seriesEpisodeFallbackId(kind, id, meta) {
+  if (!['series', 'anime'].includes(kind)) return '';
+  const currentId = String(id || '').trim();
+  if (/^(?:tt\\d+|kitsu:\\d+):\\d+:\\d+$/.test(currentId)) return '';
+
+  const parentId = String(meta?.seriesId || meta?.id || '').trim();
+  if (!/^(?:tt\\d+|kitsu:\\d+)$/.test(parentId)) return '';
+
+  const episode = Array.isArray(meta?.videos)
+    ? meta.videos.find((video) => String(video?.id || '').trim() === currentId)
+    : null;
+  if (!episode) return '';
+
+  const season = Number(episode.season);
+  const number = Number(episode.episode);
+  if (!Number.isInteger(season) || season < 0 ||
+      !Number.isInteger(number) || number < 1) return '';
+
+  const fallbackId = `${parentId}:${season}:${number}`;
+  return fallbackId !== currentId ? fallbackId : '';
+}
+
 // Fontes do título. Respostas de cliques antigos (outro episódio) são descartadas.
 let streamsSeq = 0;
 async function loadStreams(kind, id, label, meta) {
@@ -2667,6 +2692,38 @@ async function loadStreams(kind, id, label, meta) {
   let result;
   try {
     result = await call('streams', { kind, id });
+
+    // Compatibilidade com catálogos que usam o IMDb próprio do episódio.
+    // Primeiro consultamos o ID original; só fazemos uma segunda consulta quando
+    // nenhum addon devolveu fontes e existe um ID Stremio de episódio inequívoco.
+    if (!Array.isArray(result?.streams) || result.streams.length === 0) {
+      const fallbackId = seriesEpisodeFallbackId(kind, id, meta);
+      if (fallbackId) {
+        try {
+          const fallbackResult = await call('streams', { kind, id: fallbackId });
+          const fallbackStreams = Array.isArray(fallbackResult?.streams)
+            ? fallbackResult.streams
+            : [];
+          logEvent(fallbackStreams.length ? 'INFO' : 'WARN',
+            'tentativa de compatibilidade de ID de episódio do addon', {
+              source: 'addon_streams', component: 'addon_client',
+              phase: 'episode_id_fallback', requestedKind: kind,
+              fallbackResultCount: fallbackStreams.length,
+              fallbackUsed: fallbackStreams.length > 0,
+            });
+          if (fallbackStreams.length > 0) result = fallbackResult;
+        } catch (fallbackError) {
+          // Uma tentativa auxiliar nunca deve apagar o resultado original nem
+          // transformar uma resposta vazia válida em falha total da tela.
+          logEvent('WARN', 'fallback de ID de episódio falhou', {
+            source: 'addon_streams', component: 'addon_client',
+            phase: 'episode_id_fallback',
+            errorCategory: classifyAddonFailure(fallbackError),
+            telemetryReported: fallbackError?.telemetryReported === true,
+          });
+        }
+      }
+    }
   } catch (err) {
     logEvent('WARN', `buscar fontes falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
     if (seq === streamsSeq && /Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
