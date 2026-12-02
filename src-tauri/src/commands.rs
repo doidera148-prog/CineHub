@@ -994,6 +994,16 @@ mod tests {
             Some("anime")
         );
         assert_eq!(stream_kind_for_addon(&torrentio, "anime", "mal:12345:1:1"), None);
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "tt10919486:1:1"),
+            Some("series"),
+            "Torrentio deve aceitar IDs IMDb de episódios no tipo series"
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "mal:12345:1:1"),
+            None,
+            "o prefixo precisa respeitar os idPrefixes declarados no recurso stream"
+        );
     }
 
     #[tokio::test]
