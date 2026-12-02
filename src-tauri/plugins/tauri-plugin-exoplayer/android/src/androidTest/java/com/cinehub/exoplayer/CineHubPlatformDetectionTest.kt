@@ -19,7 +19,8 @@ class CineHubPlatformDetectionTest {
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
                 assertEquals(
-                    "A seleção de experiência deve seguir a feature oficial LEANBACK do dispositivo",
+                    "A seleção de experiência deve seguir a feature oficial " +
+                        "LEANBACK do dispositivo",
                     expected,
                     activity.isGoogleTvDevice,
                 )
