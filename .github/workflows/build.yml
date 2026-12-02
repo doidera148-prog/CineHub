@@ -742,7 +742,9 @@ jobs:
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/DecoderTypePolicyTest.kt
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/PlayerControllerFocusPolicyTest.kt
           )
-          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          ./gradlew --no-configuration-cache \
+            :tauri-plugin-exoplayer:ktlintAndroidTestSourceSetFormat \
+            :tauri-plugin-exoplayer:ktlintTestSourceSetFormat
           patch_file="$RUNNER_TEMP/ktlint-tests.patch"
           git -C "$GITHUB_WORKSPACE" diff --binary -- "${files[@]}" > "$patch_file"
           if [ ! -s "$patch_file" ]; then
