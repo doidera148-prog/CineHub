@@ -191,7 +191,9 @@ class CineHubComposeSettingsFlowTest {
             device.waitForIdle()
             val disabledAgain =
                 device.wait(
-                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
+                Until.findObject(
+                    By.textContains("Compartilhar diagnósticos técnicos: Desligado"),
+                ),
                 5_000,
             )
             assertNotNull(
