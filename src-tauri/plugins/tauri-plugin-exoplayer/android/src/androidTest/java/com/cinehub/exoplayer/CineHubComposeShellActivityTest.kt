@@ -22,6 +22,34 @@ class CineHubComposeShellActivityTest {
     val composeRule = createAndroidComposeRule<CineHubComposeShellActivity>()
 
     @Test
+    fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
+        val catalogs = listOf(
+            PreviewCatalog(
+                "Mixed",
+                listOf(
+                    PreviewItem("tt-movie", "movie", "", "Filme", ""),
+                    PreviewItem("tt-series", "series", "", "Série", ""),
+                    PreviewItem("tt-anime", "series", "anime", "Anime", "")
+                )
+            )
+        )
+
+        assertEquals(
+            listOf("tt-movie"),
+            filterPreviewCatalogs(catalogs, "movie").flatMap { row -> row.items }.map { it.id }
+        )
+        assertEquals(
+            listOf("tt-series"),
+            filterPreviewCatalogs(catalogs, "series").flatMap { row -> row.items }.map { it.id }
+        )
+        assertEquals(
+            listOf("tt-anime"),
+            filterPreviewCatalogs(catalogs, "anime").flatMap { row -> row.items }.map { it.id }
+        )
+        assertTrue(filterPreviewCatalogs(catalogs, "all").single().items.size == 3)
+    }
+
+    @Test
     fun dpadMovesFocusAcrossAvailablePrimaryControlsWithoutCatalogData() {
         composeRule.waitForIdle()
         awaitRealWindowFocus()
