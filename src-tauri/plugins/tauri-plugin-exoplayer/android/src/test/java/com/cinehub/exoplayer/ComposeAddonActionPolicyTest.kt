@@ -7,7 +7,10 @@ import org.junit.Test
 class ComposeAddonActionPolicyTest {
     @Test
     fun acceptsHttpInstallAndNormalizesWhitespace() {
-        assertEquals(ComposeAddonAction("install", "https://example.com/manifest.json"), ComposeAddonActionPolicy.normalize("install", "  https://example.com/manifest.json  "))
+        assertEquals(
+            ComposeAddonAction("install", "https://example.com/manifest.json"),
+            ComposeAddonActionPolicy.normalize("install", "  https://example.com/manifest.json  "),
+        )
     }
 
     @Test
