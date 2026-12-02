@@ -22,7 +22,10 @@ class CineHubComposeSettingsFlowTest {
             Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
+                """
+                    {"theme":"system","subtitleLanguage":"pt","skipSegments":true,
+                    "telemetryEnabled":false}
+                """,
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
@@ -139,7 +142,10 @@ class CineHubComposeSettingsFlowTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val payload =
-            """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}"""
+            """
+                    {"theme":"system","subtitleLanguage":"pt","skipSegments":true,
+                    "telemetryEnabled":false}
+                """
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
@@ -160,7 +166,9 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
                 device.wait(
-                    Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
+                    Until.findObject(
+                        By.textContains("Compartilhar diagnósticos técnicos: Desligado"),
+                    ),
                     5_000,
                 ),
             )
@@ -347,7 +355,10 @@ class CineHubComposeSettingsFlowTest {
             Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
+                """
+                    {"theme":"system","subtitleLanguage":"pt","skipSegments":true,
+                    "telemetryEnabled":false}
+                """,
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
