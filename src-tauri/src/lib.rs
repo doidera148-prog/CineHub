@@ -91,9 +91,9 @@ fn upsert_default_addon(
         .iter_mut()
         .find(|installed| installed.transport_url == addon_url)
     {
-        // Atualiza o manifesto padrão quando o provedor publica uma nova versão,
-        // sem reinstalar nem alterar addons personalizados.
-        if installed.manifest.id != manifest.id || installed.manifest.version != manifest.version {
+        // O provedor pode alterar recursos, tipos e prefixos sem incrementar a versão.
+        // Atualizar o manifesto completo evita manter filtros de compatibilidade obsoletos.
+        if installed.manifest != manifest {
             installed.manifest = manifest;
             changed = true;
         }
@@ -212,9 +212,6 @@ pub fn run() {
                 .iter()
                 .any(|a| LEGACY_DEFAULT_ANIME_ADDONS.contains(&a.transport_url.as_str()));
             let needs_anime = !has_default_anime || has_legacy_anime;
-            let needs_torrentio = !installed
-                .iter()
-                .any(|a| a.transport_url == DEFAULT_TORRENTIO_ADDON);
             let torrent_dir = data_dir.join("torrents");
             let (torrent, torrent_server) = match torrent::TorrentEngine::new(torrent_dir) {
                 Ok(engine) => {
@@ -261,15 +258,15 @@ pub fn run() {
                     LEGACY_DEFAULT_ANIME_ADDONS,
                 ));
             }
-            if needs_torrentio {
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(install_default_addon(
-                    handle,
-                    DEFAULT_TORRENTIO_ADDON,
-                    "Torrentio",
-                    &[],
-                ));
-            }
+            // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
+            // A comparação integral evita manter types/idPrefixes/resources obsoletos.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(install_default_addon(
+                handle,
+                DEFAULT_TORRENTIO_ADDON,
+                "Torrentio",
+                &[],
+            ));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -460,6 +457,30 @@ mod anime_default_tests {
         assert!(!installed
             .iter()
             .any(|item| LEGACY_DEFAULT_ANIME_ADDONS.contains(&item.transport_url.as_str())));
+    }
+
+    #[test]
+    fn default_addon_refresh_updates_manifest_even_when_version_is_unchanged() {
+        let mut installed = vec![fixture_addon(DEFAULT_TORRENTIO_ADDON)];
+        let mut refreshed = fixture_manifest();
+        refreshed.id = installed[0].manifest.id.clone();
+        refreshed.version = installed[0].manifest.version.clone();
+        refreshed.resources.push(addon::Resource::Name("stream".into()));
+
+        assert!(upsert_default_addon(
+            &mut installed,
+            DEFAULT_TORRENTIO_ADDON,
+            refreshed.clone(),
+            &[],
+        ));
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].manifest.resources, refreshed.resources);
+        assert!(!upsert_default_addon(
+            &mut installed,
+            DEFAULT_TORRENTIO_ADDON,
+            refreshed,
+            &[],
+        ));
     }
 
     #[test]
