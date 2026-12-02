@@ -385,6 +385,18 @@ struct Fetched {
     stale_if_error: Duration,
 }
 
+/// Streams mudam com frequência e respostas vazias não podem ficar presas no cache longo.
+/// Só catálogos/metadados mantêm cache; buscas de fontes são sempre consultadas novamente.
+fn resource_cache_policy(
+    url: &str,
+    headers: &reqwest::header::HeaderMap,
+) -> (Duration, Duration, Duration) {
+    if url.contains("/stream/") {
+        return (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+    }
+    cache_policy(headers)
+}
+
 /// Lê max-age e janelas stale com limites locais.
 fn cache_policy(headers: &reqwest::header::HeaderMap) -> (Duration, Duration, Duration) {
     let Some(cc) = headers
@@ -448,7 +460,8 @@ async fn fetch_once(client: &Client, url: &str, max: usize) -> Result<Fetched, F
     if status.is_client_error() {
         return Err(Failure::NotFound(format!("HTTP {status}")));
     }
-    let (ttl, mut stale_while_revalidate, mut stale_if_error) = cache_policy(resp.headers());
+    let (ttl, mut stale_while_revalidate, mut stale_if_error) =
+        resource_cache_policy(url, resp.headers());
     // Fallback local apenas para catálogos: não servir streams, metadados ou legendas
     // antigos além da política publicada pelo addon.
     if !ttl.is_zero() && url.contains("/catalog/") {
@@ -997,6 +1010,26 @@ mod tests {
         assert!(cache.get("k0").is_some());
         assert!(cache.get("k1").is_none());
         assert!(cache.get("novo").is_some());
+    }
+
+    #[test]
+    fn stream_responses_are_never_cached_even_without_cache_control() {
+        use reqwest::header::{HeaderMap, HeaderValue, CACHE_CONTROL};
+
+        let mut headers = HeaderMap::new();
+        assert_eq!(
+            resource_cache_policy("https://addon.example/stream/anime/tt123:1:1.json", &headers),
+            (Duration::ZERO, Duration::ZERO, Duration::ZERO)
+        );
+        headers.insert(CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600"));
+        assert_eq!(
+            resource_cache_policy("https://addon.example/stream/series/tt123:1:1.json", &headers),
+            (Duration::ZERO, Duration::ZERO, Duration::ZERO)
+        );
+        assert_eq!(
+            resource_cache_policy("https://addon.example/catalog/anime/top.json", &headers).0,
+            Duration::from_secs(3600)
+        );
     }
 
     #[test]
