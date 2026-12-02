@@ -51,7 +51,11 @@ class ComposeSessionEventPolicyTest {
     fun rejectsOversizedValues() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(payload = mapOf("route" to "x".repeat(ComposeSessionEventPolicy.MAX_VALUE_CHARS + 1))),
+                event(
+                    payload = mapOf(
+                        "route" to "x".repeat(ComposeSessionEventPolicy.MAX_VALUE_CHARS + 1),
+                    ),
+                ),
             ) != null,
         )
     }
@@ -105,7 +109,10 @@ class ComposeSessionEventPolicyTest {
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "diagnostics_export", payload = mapOf("url" to "https://example.test")),
+                event(
+                    type = "diagnostics_export",
+                    payload = mapOf("url" to "https://example.test"),
+                ),
             ) != null,
         )
     }
@@ -133,12 +140,18 @@ class ComposeSessionEventPolicyTest {
     fun rejectsManualAddonCredentialsAndOversizedUrls() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_manual_install", payload = mapOf("url" to "https://user:pass@addons.example/manifest.json")),
+                event(
+                    type = "addon_manual_install",
+                    payload = mapOf("url" to "https://user:pass@addons.example/manifest.json"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_manual_install", payload = mapOf("url" to "https://a.example/" + "x".repeat(2_050))),
+                event(
+                    type = "addon_manual_install",
+                    payload = mapOf("url" to "https://a.example/" + "x".repeat(2_050)),
+                ),
             ) != null,
         )
     }
@@ -147,22 +160,34 @@ class ComposeSessionEventPolicyTest {
     fun validatesAddonActionsAndManualInstallSchemes() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_action", payload = mapOf("action" to "install", "addonId" to "community-2")),
+                event(
+                    type = "addon_action",
+                    payload = mapOf("action" to "install", "addonId" to "community-2"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_action", payload = mapOf("action" to "install", "addonId" to "https://evil.test")),
+                event(
+                    type = "addon_action",
+                    payload = mapOf("action" to "install", "addonId" to "https://evil.test"),
+                ),
             ) != null,
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_manual_install", payload = mapOf("url" to "https://addons.example/manifest.json")),
+                event(
+                    type = "addon_manual_install",
+                    payload = mapOf("url" to "https://addons.example/manifest.json"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "addon_manual_install", payload = mapOf("url" to "file:///etc/passwd")),
+                event(
+                    type = "addon_manual_install",
+                    payload = mapOf("url" to "file:///etc/passwd"),
+                ),
             ) != null,
         )
     }
@@ -189,27 +214,42 @@ class ComposeSessionEventPolicyTest {
     fun validatesUpdaterActionsAndChannels() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "updater_action", payload = mapOf("action" to "check", "value" to "none")),
+                event(
+                    type = "updater_action",
+                    payload = mapOf("action" to "check", "value" to "none"),
+                ),
             ) != null,
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "updater_action", payload = mapOf("action" to "channel", "value" to "beta")),
+                event(
+                    type = "updater_action",
+                    payload = mapOf("action" to "channel", "value" to "beta"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "updater_action", payload = mapOf("action" to "channel", "value" to "https://evil.test")),
+                event(
+                    type = "updater_action",
+                    payload = mapOf("action" to "channel", "value" to "https://evil.test"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "updater_action", payload = mapOf("action" to "install", "value" to "beta")),
+                event(
+                    type = "updater_action",
+                    payload = mapOf("action" to "install", "value" to "beta"),
+                ),
             ) != null,
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "updater_action", payload = mapOf("action" to "open_url", "value" to "none")),
+                event(
+                    type = "updater_action",
+                    payload = mapOf("action" to "open_url", "value" to "none"),
+                ),
             ) != null,
         )
     }
