@@ -296,6 +296,7 @@ pub fn run() {
             kodi::kodi_browse,
             kodi::kodi_play,
             diag::log_event,
+            diag::compose_init_trace,
             diag::diagnostics_text,
             diag::save_diagnostics,
             player::player_play,
