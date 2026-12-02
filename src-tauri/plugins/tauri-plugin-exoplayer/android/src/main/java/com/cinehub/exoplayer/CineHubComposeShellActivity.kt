@@ -2695,7 +2695,10 @@ private fun CineHubPlatformSessionScreen(
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
-            CineHubComposeTelemetryConsent(onDecision = onTelemetryConsent, message = snapshot.message)
+            CineHubComposeTelemetryConsent(
+                onDecision = onTelemetryConsent,
+                message = snapshot.message
+            )
             return@CineHubComposeTheme
         }
         if (snapshot.screen == "streams" && snapshot.streams != null) {
@@ -2716,7 +2719,9 @@ private fun CineHubPlatformSessionScreen(
         }
         if (snapshot.screen == "details" && snapshot.detail != null) {
             CineHubComposeDetailScreen(
-                detail = snapshot.detail, onClose = { onNavigate("back") }, onSelect = onStreamSelect
+                detail = snapshot.detail,
+                onClose = { onNavigate("back") },
+                onSelect = onStreamSelect
             )
             return@CineHubComposeTheme
         }
@@ -2733,12 +2738,20 @@ private fun CineHubPlatformSessionScreen(
                     color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold
                 )
                 if (snapshot.screen == "search") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedTextField(
                             value = query, onValueChange = { query = it.take(200) },
-                            label = { Text("Pesquisar") }, modifier = Modifier.weight(1f), singleLine = true
+                            label = { Text("Pesquisar") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
                         )
-                        Button(onClick = { onSearch(query) }, enabled = query.isNotBlank()) { Text("Buscar") }
+                        Button(
+                            onClick = { onSearch(query) },
+                            enabled = query.isNotBlank()
+                        ) { Text("Buscar") }
                     }
                 }
                 if (snapshot.message.isNotBlank()) {
@@ -2751,14 +2764,21 @@ private fun CineHubPlatformSessionScreen(
                 ) {
                     itemsIndexed(snapshot.catalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(catalog.title, color = Color(0xFFB8A6FF), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                catalog.title,
+                                color = Color(0xFFB8A6FF),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             catalog.items.forEach { item ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth().height(132.dp)
                                         .clickable { onSelect(item) }.focusable()
                                         .testTag("compose-catalog-item-${item.id}"),
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF171C29))
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = Color(0xFF171C29)
+                                    )
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -2767,24 +2787,48 @@ private fun CineHubPlatformSessionScreen(
                                     ) {
                                         if (item.poster != null) {
                                             AsyncImage(
-                                                model = item.poster, contentDescription = "Pôster de ${item.title}",
-                                                modifier = Modifier.width(78.dp).fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                                                model = item.poster,
+                                                contentDescription = "Pôster de ${item.title}",
+                                                modifier = Modifier
+                                                    .width(78.dp)
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(10.dp)),
                                                 contentScale = ContentScale.Crop
                                             )
                                         } else {
                                             Box(
                                                 modifier = Modifier.width(78.dp).fillMaxSize()
-                                                    .background(Color(0xFF252B3A), RoundedCornerShape(10.dp)),
+                                                    .background(
+                                                        Color(0xFF252B3A),
+                                                        RoundedCornerShape(10.dp)
+                                                    ),
                                                 contentAlignment = Alignment.Center
-                                            ) { Text("CineHub", color = Color(0xFF9CA3AF), fontSize = 11.sp) }
+                                            ) {
+                                                Text(
+                                                    "CineHub",
+                                                    color = Color(0xFF9CA3AF),
+                                                    fontSize = 11.sp
+                                                )
+                                            }
                                         }
                                         Column(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2)
+                                            Text(
+                                                item.title,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp,
+                                                maxLines = 2
+                                            )
                                             if (item.subtitle.isNotBlank()) {
-                                                Text(item.subtitle, color = Color(0xFF9CA3AF), fontSize = 13.sp, maxLines = 1)
+                                                Text(
+                                                    item.subtitle,
+                                                    color = Color(0xFF9CA3AF),
+                                                    fontSize = 13.sp,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
                                     }
@@ -2793,7 +2837,12 @@ private fun CineHubPlatformSessionScreen(
                         }
                     }
                     if (snapshot.catalogs.isEmpty()) {
-                        item { Text("Nenhum título disponível neste catálogo.", color = Color(0xFF9CA3AF)) }
+                        item {
+                            Text(
+                                "Nenhum título disponível neste catálogo.",
+                                color = Color(0xFF9CA3AF)
+                            )
+                        }
                     }
                 }
                 Surface(
@@ -2801,19 +2850,38 @@ private fun CineHubPlatformSessionScreen(
                     modifier = Modifier.fillMaxWidth().testTag("compose-mobile-bottom-nav")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf("home" to "Home", "search" to "Buscar", "library" to "Biblioteca", "addons" to "Addons", "settings" to "Ajustes")
+                        listOf(
+                            "home" to "Home",
+                            "search" to "Buscar",
+                            "library" to "Biblioteca",
+                            "addons" to "Addons",
+                            "settings" to "Ajustes"
+                        )
                             .forEach { (route, label) ->
                                 val selected = snapshot.screen == route
                                 Button(
                                     onClick = { onNavigate(route) },
                                     modifier = Modifier.weight(1f).height(46.dp),
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 2.dp,
+                                        vertical = 0.dp
+                                    ),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (selected) Color(0xFF8B5CF6) else Color(0xFF252B3A),
-                                        contentColor = if (selected) Color(0xFF21133D) else Color.White
+                                        containerColor = if (selected) {
+                                            Color(0xFF8B5CF6)
+                                        } else {
+                                            Color(0xFF252B3A)
+                                        },
+                                        contentColor = if (selected) {
+                                            Color(0xFF21133D)
+                                        } else {
+                                            Color.White
+                                        }
                                     )
                                 ) { Text(label, fontSize = 10.sp, maxLines = 1) }
                             }
