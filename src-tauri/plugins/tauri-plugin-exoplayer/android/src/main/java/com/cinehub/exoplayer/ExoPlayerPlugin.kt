@@ -345,9 +345,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("payload inválido para abrir a sessão Compose")
             return
         }
+        val traceId = runCatching {
+            org.json.JSONObject(args.payload).optString("_diagnosticId")
+        }.getOrNull()?.takeIf {
+            it.matches(Regex("[A-Za-z0-9-]{1,40}"))
+        } ?: "missing"
         Log.i(
             COMPOSE_INIT_TAG,
-            "stage=parse_arguments result=accepted payload_chars=${args.payload.length}"
+            "stage=parse_arguments result=accepted trace_id=$traceId " +
+                "payload_chars=${args.payload.length}"
         )
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
             Log.w(
@@ -359,22 +365,23 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         val sessionId = ComposeSessionBridge.newSessionId()
         if (!ComposeSessionBridge.beginSession(sessionId)) {
-            Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected")
+            Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected trace_id=$traceId")
             invoke.reject("runtime WebView ainda não está associado à ponte Compose")
             return
         }
         try {
             val intent = Intent(act, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+                .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
                 .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
-            Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested")
+            Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
             act.startActivity(intent)
-            Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted")
+            Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
             invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
         } catch (error: Exception) {
             Log.e(
                 COMPOSE_INIT_TAG,
-                "stage=start_activity result=failed " +
+                "stage=start_activity result=failed trace_id=$traceId " +
                     "error_type=${error.javaClass.simpleName}"
             )
             ComposeSessionBridge.cancelSession(sessionId)
