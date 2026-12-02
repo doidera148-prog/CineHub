@@ -3459,17 +3459,27 @@ private fun CineHubTvSessionScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        itemsIndexed(visibleCatalogs) { _, catalog ->
+                        itemsIndexed(visibleCatalogs) { catalogIndex, catalog ->
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TvText(
                                     catalog.title,
                                     style = TvMaterialTheme.typography.titleLarge,
                                     color = Color(0xFFB69CFF)
                                 )
-                                catalog.items.forEach { item ->
+                                catalog.items.forEachIndexed { itemIndex, item ->
                                     TvButton(
                                         onClick = { onSelect(item) },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag(
+                                                when {
+                                                    catalogIndex == 0 && itemIndex == 0 ->
+                                                        "compose-tv-first-catalog-item"
+                                                    catalogIndex == 0 && itemIndex == 1 ->
+                                                        "compose-tv-second-catalog-item"
+                                                    else -> "compose-tv-catalog-item-${item.id}"
+                                                }
+                                            )
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
