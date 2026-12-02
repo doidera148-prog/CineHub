@@ -99,6 +99,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
     companion object {
         const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
         const val EXTRA_SESSION_ID = "com.cinehub.exoplayer.SESSION_ID"
+        const val EXTRA_DIAGNOSTIC_TRACE_ID = "com.cinehub.exoplayer.DIAGNOSTIC_TRACE_ID"
         const val MAX_PAYLOAD_CHARS = 180_000
         const val MAX_ROWS = 18
         const val MAX_ITEMS_PER_ROW = 12
@@ -139,19 +140,25 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.i("CineHubComposeInit", "stage=activity_on_create entered")
+        val diagnosticTraceId = intent.getStringExtra(EXTRA_DIAGNOSTIC_TRACE_ID)
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9-]{1,40}")) } ?: "missing"
+        Log.i(
+            "CineHubComposeInit",
+            "stage=activity_on_create entered trace_id=$diagnosticTraceId"
+        )
         isGoogleTvDevice =
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         val incomingSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
         Log.i(
             "CineHubComposeInit",
-            "stage=activity_intent has_session_id=${incomingSessionId != null} " +
+            "stage=activity_intent trace_id=$diagnosticTraceId " +
+                "has_session_id=${incomingSessionId != null} " +
                 "payload_chars=${intent.getStringExtra(EXTRA_HOME_PAYLOAD)?.length ?: 0}"
         )
         composeSessionId = incomingSessionId?.takeIf { ComposeSessionBridge.attach(this, it) }
         Log.i(
             "CineHubComposeInit",
-            "stage=activity_attach result=" +
+            "stage=activity_attach trace_id=$diagnosticTraceId result=" +
                 if (composeSessionId != null) "accepted" else "rejected"
         )
         lastFocusedNodeName = savedInstanceState
@@ -182,14 +189,21 @@ class CineHubComposeShellActivity : ComponentActivity() {
             if (initial == null) {
                 Log.e(
                     "CineHubComposeInit",
-                    "stage=initial_snapshot result=rejected reason=parse_failed"
+                    "stage=initial_snapshot trace_id=$diagnosticTraceId " +
+                        "result=rejected reason=parse_failed"
                 )
                 finish()
                 return
             }
-            Log.i("CineHubComposeInit", "stage=initial_snapshot result=accepted")
+            Log.i(
+                "CineHubComposeInit",
+                "stage=initial_snapshot trace_id=$diagnosticTraceId result=accepted"
+            )
             sessionSnapshot = initial
-            Log.i("CineHubComposeInit", "stage=set_content requested")
+            Log.i(
+                "CineHubComposeInit",
+                "stage=set_content trace_id=$diagnosticTraceId requested"
+            )
             setContent {
                 CineHubPlatformSessionScreen(
                     isGoogleTv = isGoogleTvDevice,
