@@ -13,7 +13,7 @@ if (start < 0 || end < 0) {
   throw new Error('Não foi possível localizar seriesEpisodeFallbackId em web/app.js.');
 }
 const helper = app.slice(start, end);
-const seriesEpisodeFallbackId = vm.runInNewContext(`(${helper}; seriesEpisodeFallbackId)`);
+const seriesEpisodeFallbackId = vm.runInNewContext(`${helper}\nseriesEpisodeFallbackId`);
 
 test('normaliza ID individual de episódio IMDb para ID Stremio da série', () => {
   const meta = {
