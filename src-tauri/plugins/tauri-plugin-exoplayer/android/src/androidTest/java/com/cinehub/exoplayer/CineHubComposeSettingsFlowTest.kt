@@ -3,9 +3,6 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -14,28 +11,28 @@ import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
-    @get:Rule
-    val composeRule = createComposeRule()
-
     @Test
-    fun composeSemanticsConfirmsInitialBackButtonFocus() {
-        composeRule.setContent {
-            CineHubComposeSettings(
-                payload = """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
-                onClose = {},
-                onSave = {},
-                onOpenLibrary = {},
-                onExportDiagnostics = {},
-                onTorrentStatsRefresh = {},
+    fun activitySemanticsConfirmsInitialBackButtonFocus() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(
+                CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
+                """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
+            )
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
+            val device = UiDevice.getInstance(instrumentation)
+            assertNotNull(
+                "A Activity real deve iniciar com foco Compose no botão Voltar",
+                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 10_000),
             )
         }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Voltar").assertIsFocused()
     }
+
     private fun awaitSettingsWindowFocus(
         scenario: ActivityScenario<CineHubComposeShellActivity>,
         device: UiDevice,
