@@ -77,6 +77,7 @@ class CineHubComposeShellActivityTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
     }
+
     private fun awaitRealWindowFocus() {
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.activity.window.decorView.hasWindowFocus()
@@ -98,7 +99,8 @@ class CineHubComposeShellActivityTest {
     @Test
     fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -109,12 +111,25 @@ class CineHubComposeShellActivityTest {
         }
     }
 
-
     @Test
     fun composeDetailParsesMetadataAndEpisodeListForDpadNavigation() {
-        val payload = """{"id":"tt123","kind":"series","contentKind":"","name":"Série de teste","description":"Sinopse","releaseInfo":"2026","genres":["Drama"],"videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},{"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}"""
+        val payload =
+            """
+            {"id":"tt123",
+            "kind":"series",
+            "contentKind":"",
+            "name":"Série de teste",
+            "description":"Sinopse",
+            "releaseInfo":"2026",
+            "genres":["Drama"],"videos":[{"id":"tt123:1:1",
+            "title":"Piloto",
+            "season":1,"episode":1},{"id":"tt123:1:2",
+            "title":"Segundo episódio",
+            "season":1,"episode":2}]}
+            """.trimIndent()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -138,7 +153,8 @@ class CineHubComposeShellActivityTest {
     @Test
     fun oversizedSnapshotIsRejectedWithoutCrashingTheActivity() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD,
                 "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1),
@@ -154,9 +170,17 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun realCatalogSnapshotIsParsedAndActivityRemainsOpen() {
-        val payload = """{"rows":[{"title":"Catálogo de teste","metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}"""
+        val payload =
+            """
+            {"rows":[{"title":"Catálogo de teste",
+            "metas":[{"id":"tt123",
+            "name":"Filme de teste",
+            "releaseInfo":"2026",
+            "type":"movie"}]}]}
+            """.trimIndent()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = android.content.Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            android.content.Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
 
         androidx.test.core.app.ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
