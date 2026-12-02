@@ -25,7 +25,7 @@ class ComposeDetailResultHostActivity : ComponentActivity() {
 
     private val detailLauncher =
         registerForActivityResult(
-            ActivityResultContracts.StartActivityForResult(),
+            ActivityResultContracts.StartActivityForResult()
         ) { result: ActivityResult ->
             selectionResultCode = result.resultCode
             selectionResultData = result.data
@@ -42,10 +42,16 @@ class ComposeDetailResultHostActivity : ComponentActivity() {
                 when {
                     !streamsPayload.isNullOrBlank() ->
                         Intent(this, CineHubComposeShellActivity::class.java)
-                            .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, streamsPayload)
+                            .putExtra(
+                                CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD,
+                                streamsPayload
+                            )
                     !detailPayload.isNullOrBlank() ->
                         Intent(this, CineHubComposeShellActivity::class.java)
-                            .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, detailPayload)
+                            .putExtra(
+                                CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD,
+                                detailPayload
+                            )
                     else -> error("A detail or streams payload is required for this test host")
                 }
             detailLauncher.launch(targetIntent)
