@@ -145,12 +145,12 @@ class CineHubComposeSettingsFlowTest {
             )
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
-                device.wait(Until.findObject(By.desc("telemetry-consent-disabled")), 5_000),
+                device.wait(Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")), 5_000),
             )
 
             device.pressDPadCenter()
             val enabledConsent = device.wait(
-                Until.findObject(By.desc("telemetry-consent-enabled")),
+                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
                 5_000,
             )
             assertNotNull(
