@@ -1,9 +1,9 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
-import android.webkit.WebView
 import android.os.Handler
 import android.os.Looper
+import android.webkit.WebView
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -51,7 +51,7 @@ internal object ComposeSessionBridge {
     fun attach(activity: Activity, sessionId: String): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
         val current = active?.takeIf { it.id == sessionId } ?: return false
-        val webView = current.webView.get() ?: pendingWebView?.get() ?: return false
+        if (current.webView.get() == null && pendingWebView?.get() == null) return false
         current.activity = WeakReference(activity)
         val queued = current.pendingSnapshots.drain()
         if (queued.isNotEmpty()) {
