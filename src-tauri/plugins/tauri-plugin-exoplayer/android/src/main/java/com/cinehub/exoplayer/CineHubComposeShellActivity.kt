@@ -2825,8 +2825,7 @@ private fun CineHubPlatformSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
                                     catalog.title,
                                     color = Color(0xFFD8CCFF),
@@ -2897,7 +2896,6 @@ private fun CineHubPlatformSessionScreen(
                                     }
                                 }
                             }
-                        }
                     }
                     if (snapshot.catalogs.isEmpty()) {
                         item {
