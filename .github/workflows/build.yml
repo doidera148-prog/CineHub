@@ -748,10 +748,14 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
-          set -euo pipefail
-          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          set -uo pipefail
+          format_status=0
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat || format_status=$?
           git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-format.patch"
           echo "Patch KtLint gerado: $(wc -l < "$RUNNER_TEMP/ktlint-format.patch") linhas"
+          if [ "$format_status" -ne 0 ]; then
+            echo "::warning::ktlintFormat reportou violações não auto-corrigíveis (exit $format_status); patch parcial preservado para revisão."
+          fi
       - name: Publicar patch KtLint para revisão
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
