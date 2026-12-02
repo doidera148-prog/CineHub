@@ -265,42 +265,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
             setContent { CineHubComposeTheme { CineHubComposeAddons(addonsPayload, ::finish, ::submitAddonAction) } }
         } else if (settingsPayload != null) {
             setContent {
-                if (isGoogleTvDevice) {
-                    CineHubTvTheme {
-                        CineHubTvSessionScreen(
-                            snapshot = ComposeSessionSnapshot(
-                                screen = "settings",
-                                title = "Configurações",
-                                settingsPayload = settingsPayload,
-                            ),
-                            onNavigate = { route ->
-                                if (route == "back") finish() else navigate(route)
-                            },
-                            onSearch = ::submitSearch,
-                            onSelect = ::selectItem,
-                            onStreamSelect = ::selectDetailAction,
-                            onStreamPick = ::submitStreamSelection,
-                            onAddonAction = ::submitAddonAction,
-                            onAddonManualInstall = { url -> submitAddonAction("install", url) },
-                            onSettingsSave = ::saveSettings,
-                            onUpdaterAction = { _, _ -> },
-                            onTelemetryConsent = {},
-                            onDiagnosticsExport = { returnSettingsAction("export_diagnostics") },
-                            onTorrentStatsRefresh = {},
-                        )
-                    }
-                } else {
-                    CineHubComposeTheme {
-                        CineHubComposeSettings(
-                            payload = settingsPayload,
-                            onClose = ::finish,
-                            onSave = ::saveSettings,
-                            onOpenLibrary = { returnSettingsAction("library") },
-                            onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
-                            onTorrentStatsRefresh = {},
-                        )
-                    }
-                }
+                CineHubSettingsScreen(
+                    payload = settingsPayload,
+                    onClose = ::finish,
+                    onSave = ::saveSettings,
+                    onOpenLibrary = { returnSettingsAction("library") },
+                    onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
+                    onTorrentStatsRefresh = {},
+                )
             }
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
@@ -435,6 +407,29 @@ private fun CineHubComposeTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+}
+
+@Composable
+private fun CineHubSettingsScreen(
+    payload: String,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onExportDiagnostics: () -> Unit,
+    onTorrentStatsRefresh: () -> Unit,
+    onUpdaterAction: (String, String) -> Unit = { _, _ -> },
+) {
+    CineHubComposeTheme {
+        CineHubComposeSettings(
+            payload = payload,
+            onClose = onClose,
+            onSave = onSave,
+            onOpenLibrary = onOpenLibrary,
+            onExportDiagnostics = onExportDiagnostics,
+            onTorrentStatsRefresh = onTorrentStatsRefresh,
+            onUpdaterAction = onUpdaterAction,
+        )
+    }
 }
 
 private data class PreviewItem(
@@ -1997,6 +1992,18 @@ private fun CineHubPlatformSessionScreen(
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
 ) {
+    if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
+        CineHubSettingsScreen(
+            payload = snapshot.settingsPayload,
+            onClose = { onNavigate("back") },
+            onSave = onSettingsSave,
+            onOpenLibrary = { onNavigate("library") },
+            onExportDiagnostics = onDiagnosticsExport,
+            onTorrentStatsRefresh = onTorrentStatsRefresh,
+            onUpdaterAction = onUpdaterAction,
+        )
+        return
+    }
     if (isGoogleTv) {
         CineHubTvTheme {
             CineHubTvSessionScreen(
@@ -2159,12 +2166,6 @@ private fun CineHubTvSessionScreen(
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
-    var theme by remember(snapshot.settingsPayload) { mutableStateOf("dark") }
-    var subtitleLanguage by remember(snapshot.settingsPayload) { mutableStateOf("pt") }
-    var skipSegments by remember(snapshot.settingsPayload) { mutableStateOf(true) }
-    var telemetryEnabled by remember(snapshot.settingsPayload) { mutableStateOf(false) }
-    var showTorrentStats by remember(snapshot.settingsPayload) { mutableStateOf(false) }
-    var showUpdateConfirmation by remember(snapshot.settingsPayload) { mutableStateOf(false) }
     val firstFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
@@ -2212,18 +2213,6 @@ private fun CineHubTvSessionScreen(
             }
         }
     }
-    val settingsJson = remember(snapshot.settingsPayload) {
-        runCatching { org.json.JSONObject(snapshot.settingsPayload.orEmpty()) }.getOrNull()
-    }
-    LaunchedEffect(settingsJson) {
-        settingsJson?.let {
-            theme = it.optString("theme", "dark")
-            subtitleLanguage = it.optString("subtitleLanguage", "pt")
-            skipSegments = it.optBoolean("skipSegments", true)
-            telemetryEnabled = it.optBoolean("telemetryEnabled", false)
-            showTorrentStats = it.optBoolean("showTorrentStats", false)
-        }
-    }
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp),
@@ -2255,76 +2244,7 @@ private fun CineHubTvSessionScreen(
                         TvButton(onClick = { onTelemetryConsent(true) }) { TvText("Permitir") }
                     }
                 }
-                snapshot.screen == "settings" -> {
-                    TvText("Aparência")
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("system" to "Automático", "dark" to "Escuro", "light" to "Claro").forEach { option ->
-                            TvButton(onClick = { theme = option.first }) { TvText((if (theme == option.first) "✓ " else "") + option.second) }
-                        }
-                    }
-                    TvText("Idioma das legendas")
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("pt" to "Português", "en" to "Inglês", "off" to "Desativadas").forEach { option ->
-                            TvButton(onClick = { subtitleLanguage = option.first }) { TvText((if (subtitleLanguage == option.first) "✓ " else "") + option.second) }
-                        }
-                    }
-                    TvButton(onClick = { skipSegments = !skipSegments }) { TvText("Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado") }
-                    TvButton(onClick = { telemetryEnabled = !telemetryEnabled }) { TvText("Compartilhar diagnósticos: " + if (telemetryEnabled) "Ligado" else "Desligado") }
-                    TvButton(onClick = { showTorrentStats = !showTorrentStats }) { TvText("Estatísticas de torrent: " + if (showTorrentStats) "Ligado" else "Desligado") }
-                    if (showTorrentStats) TvButton(onClick = onTorrentStatsRefresh) { TvText("Atualizar estatísticas") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TvButton(onClick = { onNavigate("library") }) { TvText("Abrir biblioteca") }
-                        TvButton(onClick = onDiagnosticsExport) { TvText("Exportar diagnóstico") }
-                    }
-                    val updateChannel = settingsJson?.optString("updateChannel", "stable") ?: "stable"
-                    val updateStatus = settingsJson?.optString("updateStatus").orEmpty()
-                    val updateNotes = settingsJson?.optString("updateNotes").orEmpty()
-                    val updateBusy = settingsJson?.optBoolean("updateBusy", false) == true
-                    val updateAvailable = settingsJson?.optBoolean("updateAvailable", false) == true
-                    val updatePermissionRequired = settingsJson?.optBoolean("updatePermissionRequired", false) == true
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("stable" to "Canal estável", "beta" to "Canal beta").forEach { channel ->
-                            TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("channel", channel.first) }) {
-                                TvText((if (updateChannel == channel.first) "✓ " else "") + channel.second)
-                            }
-                        }
-                    }
-                    TvText(updateStatus.ifBlank { "Verifique atualizações quando desejar." })
-                    if (updateNotes.isNotBlank()) TvText(updateNotes.take(1_000), color = Color.LightGray)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("check", "none") }) {
-                            TvText(if (updateBusy) "Verificando…" else "Verificar atualizações")
-                        }
-                        TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("notifications", "none") }) { TvText("Notificações") }
-                        if (updatePermissionRequired) {
-                            TvButton(enabled = !updateBusy, onClick = { onUpdaterAction("permission", "none") }) { TvText("Permitir instalação") }
-                        }
-                    }
-                    if (updateAvailable) {
-                        TvButton(enabled = !updateBusy, onClick = { showUpdateConfirmation = true }) { TvText("Preparar atualização") }
-                    }
-                    if (showUpdateConfirmation) {
-                        TvText("Confirme para baixar e preparar o pacote. O instalador oficial do Android ainda poderá solicitar confirmação.")
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TvButton(onClick = {
-                                showUpdateConfirmation = false
-                                onUpdaterAction("install", "none")
-                            }) { TvText("Confirmar download") }
-                            TvButton(onClick = { showUpdateConfirmation = false }) { TvText("Cancelar") }
-                        }
-                    }
-                    TvButton(onClick = { onUpdaterAction("signature", "none") }) { TvText("Consultar assinatura") }
-                    TvButton(onClick = { onUpdaterAction("copy_signature", "none") }) { TvText("Copiar diagnóstico da assinatura") }
-                    TvButton(onClick = {
-                        val json = org.json.JSONObject()
-                            .put("theme", theme)
-                            .put("subtitleLanguage", subtitleLanguage)
-                            .put("skipSegments", skipSegments)
-                            .put("telemetryEnabled", telemetryEnabled)
-                            .put("showTorrentStats", showTorrentStats)
-                        onSettingsSave(json.toString())
-                    }) { TvText("Salvar configurações") }
-                }
+
                 snapshot.screen == "addons" -> {
                     val root = remember(snapshot.addonsPayload) { runCatching { org.json.JSONObject(snapshot.addonsPayload.orEmpty()) }.getOrNull() }
                     val installed = root?.optJSONArray("installed") ?: org.json.JSONArray()
