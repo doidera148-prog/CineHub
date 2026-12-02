@@ -15,7 +15,8 @@ class CineHubComposeTelemetryConsentTest {
     fun firstRunConsentExplainsDataAndAllowsExplicitDenial() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        val intent =
+            Intent(context, ComposeTelemetryConsentHostActivity::class.java)
         ComposeTelemetryConsentHostActivity.lastDecision = null
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
@@ -28,7 +29,8 @@ class CineHubComposeTelemetryConsentTest {
                 "A explicação de privacidade deve mencionar retenção temporária",
                 device.wait(Until.findObject(By.textContains("Cloudflare KV por até 2 minutos")), 5_000),
             )
-            val deny = device.wait(Until.findObject(By.text("Não permitir")), 5_000)
+            val deny =
+                device.wait(Until.findObject(By.text("Não permitir")), 5_000)
             assertNotNull(deny)
             deny.click()
             device.waitForIdle()
@@ -40,12 +42,14 @@ class CineHubComposeTelemetryConsentTest {
     fun firstRunConsentCanBeExplicitlyAllowed() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        val intent =
+            Intent(context, ComposeTelemetryConsentHostActivity::class.java)
         ComposeTelemetryConsentHostActivity.lastDecision = null
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
-            val allow = device.wait(Until.findObject(By.text("Permitir")), 10_000)
+            val allow =
+                device.wait(Until.findObject(By.text("Permitir")), 10_000)
             assertNotNull(allow)
             allow.click()
             device.waitForIdle()
@@ -57,7 +61,8 @@ class CineHubComposeTelemetryConsentTest {
     fun consentStorageFailureMessageIsVisibleInNativeCompose() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        val intent =
+            Intent(context, ComposeTelemetryConsentHostActivity::class.java)
             .putExtra(
                 ComposeTelemetryConsentHostActivity.EXTRA_MESSAGE,
                 "Não foi possível salvar sua escolha. O consentimento continua pendente.",
