@@ -3441,7 +3441,9 @@ private fun CineHubTvSessionScreen(
                                         onClick = { selectedCategory = category },
                                         modifier = Modifier.testTag("compose-category-$category")
                                     ) {
-                                        TvText(if (selectedCategory == category) "✓ $label" else label)
+                                        TvText(
+                                            if (selectedCategory == category) "✓ $label" else label
+                                        )
                                     }
                                 }
                         }
