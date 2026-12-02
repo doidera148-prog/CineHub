@@ -1449,7 +1449,6 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                     "categorias técnicas de erros, versão do app quando disponível e plataforma. " +
                     "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, " +
                     "arquivos, mensagens brutas ou seu endereço IP para o GitHub.",
-                    "mensagens brutas ou seu endereço IP para o GitHub.",
                 color = Color(0xFFCBD5E1),
                 fontSize = 14.sp
             )
@@ -2910,7 +2909,7 @@ private fun CineHubTvSessionScreen(
                             "calcula um hash temporário e mantém essa chave no Cloudflare KV por " +
                             "até 2 minutos. A infraestrutura da Cloudflare também pode processar " +
                             "metadados de conexão. O hash não é incluído nas Issues. " +
-                            "O envio pode "
+                            "O envio pode " +
                             "consumir dados móveis. Você pode mudar sua escolha em Configurações " +
                             "→ Dados e privacidade.",
                         color = Color(0xFF9CA3AF)
