@@ -17,6 +17,8 @@ const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 
 /// Tempo máximo geral para operações de addon que não têm política específica.
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
+/// Scraping de fontes pode ser mais lento que catálogos; não cortar Torrentio aos 15 s.
+const STREAM_ADDON_TIMEOUT: Duration = Duration::from_secs(25);
 /// Primeira página de catálogo pode demorar mais em serviços compartilhados (ex.: Anime Catalogs).
 /// Mantém o limite abaixo do timeout HTTP do cliente, sem cancelar respostas válidas aos 8 segundos.
 const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(25);
@@ -532,7 +534,12 @@ pub async fn streams(
             let cache = state.cache.clone();
             let (request_kind, id, a) = (request_kind.to_string(), id.clone(), a.clone());
             async move {
-                match bounded(addon::streams(&http, &cache, &a, &request_kind, &id)).await {
+                match bounded_with_timeout(
+                    addon::streams(&http, &cache, &a, &request_kind, &id),
+                    STREAM_ADDON_TIMEOUT,
+                )
+                .await
+                {
                     Ok(list) => {
                         let result_count = list.len();
                         let attempted = json!({
