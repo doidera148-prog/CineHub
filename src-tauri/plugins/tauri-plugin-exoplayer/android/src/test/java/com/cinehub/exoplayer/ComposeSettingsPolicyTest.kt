@@ -8,7 +8,7 @@ class ComposeSettingsPolicyTest {
     fun preservesSupportedPreferences() {
         assertEquals(
             ComposeSettingsState("dark", "en", false, true, true),
-            ComposeSettingsPolicy.normalize("dark", "en", false, true, true),
+            ComposeSettingsPolicy.normalize("dark", "en", false, true, true)
         )
     }
 
@@ -27,15 +27,30 @@ class ComposeSettingsPolicyTest {
 
     @Test
     fun rejectsUnknownSubtitleLanguageAndUsesPortuguese() {
-        assertEquals("pt", ComposeSettingsPolicy.normalize("dark", "es", true, false).subtitleLanguage)
-        assertEquals("pt", ComposeSettingsPolicy.normalize("dark", null, true, false).subtitleLanguage)
-        assertEquals("off", ComposeSettingsPolicy.normalize("dark", "off", true, false).subtitleLanguage)
+        assertEquals(
+            "pt",
+            ComposeSettingsPolicy.normalize("dark", "es", true, false).subtitleLanguage
+        )
+        assertEquals(
+            "pt",
+            ComposeSettingsPolicy.normalize("dark", null, true, false).subtitleLanguage
+        )
+        assertEquals(
+            "off",
+            ComposeSettingsPolicy.normalize("dark", "off", true, false).subtitleLanguage
+        )
     }
 
     @Test
     fun preservesTorrentStatsPreference() {
-        assertEquals(true, ComposeSettingsPolicy.normalize("dark", "pt", true, false, true).showTorrentStats)
-        assertEquals(false, ComposeSettingsPolicy.normalize("dark", "pt", true, false, false).showTorrentStats)
+        assertEquals(
+            true,
+            ComposeSettingsPolicy.normalize("dark", "pt", true, false, true).showTorrentStats
+        )
+        assertEquals(
+            false,
+            ComposeSettingsPolicy.normalize("dark", "pt", true, false, false).showTorrentStats
+        )
     }
 
     @Test
@@ -49,7 +64,7 @@ class ComposeSettingsPolicyTest {
     fun usesConservativeBooleanDefaultsWhenValuesAreMissing() {
         assertEquals(
             ComposeSettingsState("system", "pt", true, false, false),
-            ComposeSettingsPolicy.normalize(null, null, null, null),
+            ComposeSettingsPolicy.normalize(null, null, null, null)
         )
     }
 }

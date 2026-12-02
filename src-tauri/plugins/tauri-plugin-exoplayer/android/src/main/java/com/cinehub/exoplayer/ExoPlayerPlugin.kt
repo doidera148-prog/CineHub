@@ -2,25 +2,41 @@ package com.cinehub.exoplayer
 
 import android.app.Activity
 import android.app.ActivityManager
-import androidx.activity.result.ActivityResult
-import android.content.Intent
-import android.media.MediaCodecList
-import android.content.Context
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.media.MediaCodecList
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.webkit.WebView
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResult
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Tracks
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -37,36 +53,23 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.View
-import android.view.Window
-import android.view.WindowManager
-import android.os.Build
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import android.widget.Button
-import android.webkit.WebView
-import android.util.Base64
 import java.io.File
 import org.json.JSONArray
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 
 @InvokeArg
 class PlayArgs {
     lateinit var url: String
     var startMs: Long = 0
+
     /** Lista JSON de legendas VTT em base64, com idioma, rótulo e preferência inicial. */
     var subtitles: String? = null
     var subtitlesDisabled: Boolean = false
     var audioLanguage: String? = null
     var subtitleLanguage: String? = null
+
     /** Rótulo do próximo episódio, quando houver, para oferecer reprodução automática ao terminar. */
     var nextEpisodeLabel: String? = null
+
     /** Trechos para pular, como JSON: [{"type":"intro","start":5,"end":90}, ...] (opcional). */
     var segments: String? = null
 }
@@ -117,7 +120,7 @@ internal data class PlayerBufferConfig(
     val maxBufferMs: Int,
     val bufferForPlaybackMs: Int,
     val bufferForPlaybackAfterRebufferMs: Int,
-    val targetBufferBytes: Int,
+    val targetBufferBytes: Int
 )
 
 internal object PlayerBufferPolicy {
@@ -133,17 +136,17 @@ internal object PlayerBufferPolicy {
 
 /** Validação isolada para permitir testes unitários sem iniciar a Activity/player. */
 internal object ExoPlayerUrlValidator {
-    fun isPlayableUrl(raw: String): Boolean {
-        return try {
-            // java.net.URI funciona em testes JVM locais; android.net.Uri é um stub
-            // nesses testes e retorna valores nulos fora de um dispositivo Android.
-            val uri = java.net.URI(raw.trim())
-            (uri.scheme.equals("http", ignoreCase = true) ||
-                uri.scheme.equals("https", ignoreCase = true)) &&
-                !uri.host.isNullOrBlank()
-        } catch (_: Exception) {
-            false
-        }
+    fun isPlayableUrl(raw: String): Boolean = try {
+        // java.net.URI funciona em testes JVM locais; android.net.Uri é um stub
+        // nesses testes e retorna valores nulos fora de um dispositivo Android.
+        val uri = java.net.URI(raw.trim())
+        (
+            uri.scheme.equals("http", ignoreCase = true) ||
+                uri.scheme.equals("https", ignoreCase = true)
+            ) &&
+            !uri.host.isNullOrBlank()
+    } catch (_: Exception) {
+        false
     }
 }
 
@@ -167,7 +170,7 @@ internal object PlayerControllerFocusPolicy {
         direction: FocusDirection,
         hasAudioSelector: Boolean,
         hasSkipButton: Boolean = false,
-        hasNextEpisode: Boolean = false,
+        hasNextEpisode: Boolean = false
     ): FocusNode? = when (current) {
         FocusNode.PLAY_PAUSE -> when (direction) {
             FocusDirection.UP -> if (hasAudioSelector) FocusNode.AUDIO else FocusNode.SUBTITLES
@@ -363,7 +366,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
-            args.screen !in setOf("home", "search", "details", "streams", "library", "addons", "settings") ||
+            args.screen !in
+            setOf("home", "search", "details", "streams", "library", "addons", "settings") ||
             !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
         ) {
             invoke.reject("snapshot Compose fora dos limites permitidos")
@@ -407,20 +411,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
         val data = result.data
         val navigationRoute = ComposeNavigationPolicy.normalize(
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_NAVIGATION_ROUTE),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_NAVIGATION_ROUTE)
         )
         if (navigationRoute != null) {
-            invoke.resolve(JSObject().apply {
-                put("selected", false)
-                put("navigation", navigationRoute)
-            })
+            invoke.resolve(
+                JSObject().apply {
+                    put("selected", false)
+                    put("navigation", navigationRoute)
+                }
+            )
             return
         }
 
         val selection = ComposeDetailSelectionPolicy.normalize(
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
         )
         if (selection == null) {
             invoke.reject("seleção de catálogo inválida")
@@ -433,10 +439,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 put("id", selection.id)
                 put("kind", selection.kind)
                 put("contentKind", selection.contentKind)
-            },
+            }
         )
     }
-
 
     /** Abre a tela de pesquisa Compose; a consulta é executada pelo comando Rust existente. */
     @Command
@@ -457,16 +462,18 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         val query = ComposeSearchPolicy.normalizeQuery(
-            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY),
+            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY)
         )
         if (query == null) {
             invoke.resolve(JSObject().apply { put("submitted", false) })
             return
         }
-        invoke.resolve(JSObject().apply {
-            put("submitted", true)
-            put("query", query)
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("submitted", true)
+                put("query", query)
+            }
+        )
     }
 
     /** Exibe no Compose os resultados já obtidos pelo comando Rust search. */
@@ -501,21 +508,21 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val selection = ComposeDetailSelectionPolicy.normalize(
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
         )
         if (selection == null) {
             invoke.reject("seleção de resultado da pesquisa inválida")
             return
         }
-        invoke.resolve(JSObject().apply {
-            put("selected", true)
-            put("id", selection.id)
-            put("kind", selection.kind)
-            put("contentKind", selection.contentKind)
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("selected", true)
+                put("id", selection.id)
+                put("kind", selection.kind)
+                put("contentKind", selection.contentKind)
+            }
+        )
     }
-
-
 
     /** Abre o gerenciador de addons Compose; o backend Rust executa as operações. */
     @Command
@@ -531,7 +538,10 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java).putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, args.payload)
+            val intent = Intent(
+                act,
+                CineHubComposeShellActivity::class.java
+            ).putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeAddonsResult")
         } catch (_: Exception) {
             invoke.reject("não foi possível abrir Addons Compose")
@@ -541,17 +551,38 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @ActivityCallback
     fun onComposeAddonsResult(invoke: Invoke, result: ActivityResult) {
         val data = result.data
-        val action = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_ACTION) else null
-        val url = if (result.resultCode == Activity.RESULT_OK) data?.getStringExtra(CineHubComposeShellActivity.EXTRA_ADDONS_URL) else null
-        val normalized = if (action.isNullOrBlank() && url.isNullOrBlank()) null else ComposeAddonActionPolicy.normalize(action, url)
+        val action = if (result.resultCode == Activity.RESULT_OK) {
+            data?.getStringExtra(
+                CineHubComposeShellActivity.EXTRA_ADDONS_ACTION
+            )
+        } else {
+            null
+        }
+        val url = if (result.resultCode == Activity.RESULT_OK) {
+            data?.getStringExtra(
+                CineHubComposeShellActivity.EXTRA_ADDONS_URL
+            )
+        } else {
+            null
+        }
+        val normalized = if (action.isNullOrBlank() && url.isNullOrBlank()) {
+            null
+        } else {
+            ComposeAddonActionPolicy.normalize(
+                action,
+                url
+            )
+        }
         if ((!action.isNullOrBlank() || !url.isNullOrBlank()) && normalized == null) {
             invoke.reject("ação ou endereço de addon inválido")
             return
         }
-        invoke.resolve(JSObject().apply {
-            put("action", normalized?.action ?: "")
-            put("url", normalized?.url ?: "")
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("action", normalized?.action ?: "")
+                put("url", normalized?.url ?: "")
+            }
+        )
     }
 
     /** Abre configurações Compose com snapshot de preferências locais. */
@@ -582,12 +613,14 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val settingsResult = ComposeSettingsResultPolicy.normalize(
             result.resultCode == Activity.RESULT_OK,
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_ACTION),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
         )
-        invoke.resolve(JSObject().apply {
-            put("action", settingsResult?.action ?: "")
-            put("settings", settingsResult?.payload ?: "")
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("action", settingsResult?.action ?: "")
+                put("settings", settingsResult?.payload ?: "")
+            }
+        )
     }
 
     /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
@@ -617,23 +650,29 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val data = result.data
         val removedId = if (result.resultCode == Activity.RESULT_OK) {
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_REMOVE_ID)
-        } else null
+        } else {
+            null
+        }
         val selection = if (result.resultCode == Activity.RESULT_OK && removedId.isNullOrBlank()) {
             ComposeDetailSelectionPolicy.normalize(
                 data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
                 data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
             )
-        } else null
-        invoke.resolve(JSObject().apply {
-            put("removedId", removedId ?: "")
-            put("selected", selection != null)
-            if (selection != null) {
-                put("id", selection.id)
-                put("kind", selection.kind)
-                put("contentKind", selection.contentKind)
+        } else {
+            null
+        }
+        invoke.resolve(
+            JSObject().apply {
+                put("removedId", removedId ?: "")
+                put("selected", selection != null)
+                if (selection != null) {
+                    put("id", selection.id)
+                    put("kind", selection.kind)
+                    put("contentKind", selection.contentKind)
+                }
             }
-        })
+        )
     }
 
     /** Exibe fontes em Compose; URLs e tokens permanecem no processo Rust/WebView. */
@@ -671,15 +710,19 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.resolve(JSObject().apply { put("action", "retry") })
             return
         }
-        if (action !in setOf("play", "external") || index !in 0 until CineHubComposeShellActivity.MAX_STREAMS) {
+        if (action !in setOf("play", "external") ||
+            index !in 0 until CineHubComposeShellActivity.MAX_STREAMS
+        ) {
             invoke.reject("seleção de fonte Compose inválida")
             return
         }
-        invoke.resolve(JSObject().apply {
-            put("selected", true)
-            put("index", index)
-            put("action", action)
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("selected", true)
+                put("index", index)
+                put("action", action)
+            }
+        )
     }
 
     /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
@@ -719,7 +762,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val selection = ComposeDetailSelectionPolicy.normalize(
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
             data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND),
+            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
         )
         if (selection == null) {
             invoke.reject("seleção de detalhes Compose inválida")
@@ -732,24 +775,94 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 put("id", selection.id)
                 put("kind", selection.kind)
                 put("contentKind", selection.contentKind)
-            },
+            }
         )
     }
 
     @Volatile private var diagnosticWebView: WebView? = null
 
-    private fun reportTelemetry(message: String, phase: String, codeRef: String, errorType: String = "unknown", level: String = "ERROR") {
+    private fun reportTelemetry(
+        message: String,
+        phase: String,
+        codeRef: String,
+        errorType: String = "unknown",
+        level: String = "ERROR"
+    ) {
         // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
         // argumentos do player, nomes de arquivos ou caminhos locais.
-        val allowedMessages = setOf("falha decoder hardware", "falha decoder software", "falha decoder desconhecido", "falha player android", "falha codec video", "falha codec audio", "anomalia quadros descartados")
-        val allowedPhases = setOf("argument_validation", "media_validation", "player_initialization", "subtitle_configuration", "media_item_setup", "seek", "prepare", "decoder_initialization", "decoder_decoding", "decoder_runtime", "playback_runtime")
-        val allowedCodeRefs = setOf("android.exoplayer.play.validate_args", "android.exoplayer.play.validate_media", "android.exoplayer.player.build", "android.exoplayer.subtitles.configure", "android.exoplayer.media_item.set", "android.exoplayer.player.seek", "android.exoplayer.player.prepare", "android.exoplayer.decoder.initialize", "android.exoplayer.decoder.decode", "android.exoplayer.playback.listener_error", "android.exoplayer.analytics.audio_codec_error", "android.exoplayer.analytics.video_codec_error", "android.exoplayer.analytics.dropped_frames")
-        if (message !in allowedMessages || phase !in allowedPhases || codeRef !in allowedCodeRefs) return
-        val safeTypes = setOf("Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError", "EvalError", "PlaybackException", "IOException", "IllegalStateException", "IllegalArgumentException", "SecurityException", "CodecException", "DecoderException", "DecoderInitializationException", "AudioSinkWriteException")
+        val allowedMessages =
+            setOf(
+                "falha decoder hardware",
+                "falha decoder software",
+                "falha decoder desconhecido",
+                "falha player android",
+                "falha codec video",
+                "falha codec audio",
+                "anomalia quadros descartados"
+            )
+        val allowedPhases =
+            setOf(
+                "argument_validation",
+                "media_validation",
+                "player_initialization",
+                "subtitle_configuration",
+                "media_item_setup",
+                "seek",
+                "prepare",
+                "decoder_initialization",
+                "decoder_decoding",
+                "decoder_runtime",
+                "playback_runtime"
+            )
+        val allowedCodeRefs =
+            setOf(
+                "android.exoplayer.play.validate_args",
+                "android.exoplayer.play.validate_media",
+                "android.exoplayer.player.build",
+                "android.exoplayer.subtitles.configure",
+                "android.exoplayer.media_item.set",
+                "android.exoplayer.player.seek",
+                "android.exoplayer.player.prepare",
+                "android.exoplayer.decoder.initialize",
+                "android.exoplayer.decoder.decode",
+                "android.exoplayer.playback.listener_error",
+                "android.exoplayer.analytics.audio_codec_error",
+                "android.exoplayer.analytics.video_codec_error",
+                "android.exoplayer.analytics.dropped_frames"
+            )
+        if (message !in allowedMessages ||
+            phase !in allowedPhases ||
+            codeRef !in allowedCodeRefs
+        ) {
+            return
+        }
+        val safeTypes =
+            setOf(
+                "Error",
+                "TypeError",
+                "ReferenceError",
+                "RangeError",
+                "SyntaxError",
+                "URIError",
+                "EvalError",
+                "PlaybackException",
+                "IOException",
+                "IllegalStateException",
+                "IllegalArgumentException",
+                "SecurityException",
+                "CodecException",
+                "DecoderException",
+                "DecoderInitializationException",
+                "AudioSinkWriteException"
+            )
         val safeType = if (errorType in safeTypes) errorType else "unknown"
         val safeLevel = if (level == "WARN") "WARN" else "ERROR"
         diagnosticWebView?.post {
-            val script = "window.CineHubTelemetry?.send('$safeLevel', '$message', {source:'application_log', operation:'playback', component:'android_exoplayer', phase:'$phase', codeRef:'$codeRef', errorType:'$safeType'})"
+            val script =
+                "window.CineHubTelemetry?.send('$safeLevel', '$message', " +
+                    "{source:'application_log', operation:'playback', " +
+                    "component:'android_exoplayer', phase:'$phase', " +
+                    "codeRef:'$codeRef', errorType:'$safeType'})"
             diagnosticWebView?.evaluateJavascript(script, null)
         }
     }
@@ -762,12 +875,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             DecoderTypePolicy.classify(
                 Build.VERSION.SDK_INT,
                 codec?.isHardwareAccelerated,
-                codec?.isSoftwareOnly,
+                codec?.isSoftwareOnly
             )
         } catch (_: Exception) {
             DecoderTypePolicy.UNKNOWN
         }
     }
+
     /**
      * A página fecha primeiro os overlays e retorna entre destinos. No menu lateral,
      * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
@@ -779,8 +893,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                webView.evaluateJavascript("(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0") { handled ->
-                    if (NativeBackNavigationPolicy.isHandledByWebView(handled)) return@evaluateJavascript
+                webView.evaluateJavascript(
+                    "(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0"
+                ) { handled ->
+                    if (NativeBackNavigationPolicy.isHandledByWebView(
+                            handled
+                        )
+                    ) {
+                        return@evaluateJavascript
+                    }
                     // Wry's fallback would call WebView.goBack() whenever canGoBack() is true.
                     // The page has already decided there is no in-app destination: finish instead.
                     isEnabled = false
@@ -796,12 +917,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val args = try {
             invoke.parseArgs(PlayArgs::class.java)
         } catch (e: Exception) {
-            reportTelemetry("falha player android", "argument_validation", "android.exoplayer.play.validate_args", e.javaClass.simpleName)
+            reportTelemetry(
+                "falha player android",
+                "argument_validation",
+                "android.exoplayer.play.validate_args",
+                e.javaClass.simpleName
+            )
             invoke.reject("argumentos inválidos para o player nativo")
             return
         }
         if (!ExoPlayerUrlValidator.isPlayableUrl(args.url)) {
-            reportTelemetry("falha player android", "media_validation", "android.exoplayer.play.validate_media", "IllegalArgumentException")
+            reportTelemetry(
+                "falha player android",
+                "media_validation",
+                "android.exoplayer.play.validate_media",
+                "IllegalArgumentException"
+            )
             invoke.reject("endereço de vídeo inválido")
             return
         }
@@ -828,7 +959,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 bufferConfig.minBufferMs,
                 bufferConfig.maxBufferMs,
                 bufferConfig.bufferForPlaybackMs,
-                bufferConfig.bufferForPlaybackAfterRebufferMs,
+                bufferConfig.bufferForPlaybackAfterRebufferMs
             )
             .setTargetBufferBytes(bufferConfig.targetBufferBytes)
             .setPrioritizeTimeOverSizeThresholds(false)
@@ -840,22 +971,35 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 .setMediaSourceFactory(mediaSource)
                 .build()
         } catch (e: Exception) {
-            reportTelemetry("falha player android", "player_initialization", "android.exoplayer.player.build", e.javaClass.simpleName)
+            reportTelemetry(
+                "falha player android",
+                "player_initialization",
+                "android.exoplayer.player.build",
+                e.javaClass.simpleName
+            )
             invoke.reject("não foi possível inicializar o player Android")
             return
         }
-        val preferences = act.getSharedPreferences("cinehub_player_preferences", Context.MODE_PRIVATE)
-        val preferredAudio = TrackLanguagePreference.normalize(preferences.getString("audioLanguage", null))
-            ?: TrackLanguagePreference.normalize(args.audioLanguage)
-        val preferredSubtitle = TrackLanguagePreference.normalize(preferences.getString("subtitleLanguage", null))
-            ?: TrackLanguagePreference.normalize(args.subtitleLanguage)
+        val preferences = act.getSharedPreferences(
+            "cinehub_player_preferences",
+            Context.MODE_PRIVATE
+        )
+        val preferredAudio =
+            TrackLanguagePreference.normalize(preferences.getString("audioLanguage", null))
+                ?: TrackLanguagePreference.normalize(args.audioLanguage)
+        val preferredSubtitle =
+            TrackLanguagePreference.normalize(preferences.getString("subtitleLanguage", null))
+                ?: TrackLanguagePreference.normalize(args.subtitleLanguage)
         // A escolha feita pelo usuário prevalece; sem escolha salva, mantém português como padrão.
         val audioLanguages = listOfNotNull(preferredAudio, "pt-BR", "pt").distinct()
         val subtitleLanguages = listOfNotNull(preferredSubtitle, "pt-BR", "pt").distinct()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(*audioLanguages.toTypedArray())
             .setPreferredTextLanguages(*subtitleLanguages.toTypedArray())
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, preferences.getBoolean("subtitlesDisabled", args.subtitlesDisabled))
+            .setTrackTypeDisabled(
+                C.TRACK_TYPE_TEXT,
+                preferences.getBoolean("subtitlesDisabled", args.subtitlesDisabled)
+            )
             .build()
 
         val view = PlayerView(act).apply {
@@ -894,17 +1038,26 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 AlertDialog.Builder(act).setTitle("Faixa de áudio")
                     .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
                         val (group, trackIndex) = tracks[which]
-                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                            .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
-                            .build()
+                        player.trackSelectionParameters =
+                            player.trackSelectionParameters.buildUpon()
+                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .addOverride(
+                                    TrackSelectionOverride(
+                                        group.mediaTrackGroup,
+                                        listOf(trackIndex)
+                                    )
+                                )
+                                .build()
                         val format = group.getTrackFormat(trackIndex)
                         val language = TrackLanguagePreference.normalize(format.language)
                             ?: TrackLanguagePreference.normalize(format.label)
                         val editor = preferences.edit()
-                        if (language == null) editor.remove("audioLanguage")
-                        else editor.putString("audioLanguage", language)
+                        if (language == null) {
+                            editor.remove("audioLanguage")
+                        } else {
+                            editor.putString("audioLanguage", language)
+                        }
                         editor.apply()
                         audioButton.text = "Áudio: ${choices[which]} ▾"
                         dialog.dismiss()
@@ -936,8 +1089,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                             ?: language?.let { "Legenda ($it)" } ?: ("Legenda " + (index + 1))
                         choices.add(label)
                     }
-                    val selected = if (player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) 0
-                        else tracks.indexOfFirst { it.first.isTrackSelected(it.second) }.let { if (it < 0) -1 else it + 1 }
+                    val selected = if (player.trackSelectionParameters.disabledTrackTypes.contains(
+                            C.TRACK_TYPE_TEXT
+                        )
+                    ) {
+                        0
+                    } else {
+                        tracks.indexOfFirst { it.first.isTrackSelected(it.second) }.let {
+                            if (it <
+                                0
+                            ) {
+                                -1
+                            } else {
+                                it + 1
+                            }
+                        }
+                    }
                     AlertDialog.Builder(act).setTitle("Legendas")
                         .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
                             val builder = player.trackSelectionParameters.buildUpon()
@@ -950,13 +1117,24 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                             } else {
                                 val (group, trackIndex) = tracks[which - 1]
                                 builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                    .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
+                                    .addOverride(
+                                        TrackSelectionOverride(
+                                            group.mediaTrackGroup,
+                                            listOf(trackIndex)
+                                        )
+                                    )
                                 val format = group.getTrackFormat(trackIndex)
                                 val language = TrackLanguagePreference.normalize(format.language)
-                            ?: TrackLanguagePreference.normalize(format.label)
-                                val editor = preferences.edit().putBoolean("subtitlesDisabled", false)
-                                if (language == null) editor.remove("subtitleLanguage")
-                                else editor.putString("subtitleLanguage", language)
+                                    ?: TrackLanguagePreference.normalize(format.label)
+                                val editor = preferences.edit().putBoolean(
+                                    "subtitlesDisabled",
+                                    false
+                                )
+                                if (language == null) {
+                                    editor.remove("subtitleLanguage")
+                                } else {
+                                    editor.putString("subtitleLanguage", language)
+                                }
                                 editor.apply()
                                 subtitleButton.text = "Legendas: " + choices[which] + " ▾"
                             }
@@ -1016,8 +1194,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 cancelNextEpisodeButton,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { leftMargin = (12 * density).toInt() },
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { leftMargin = (12 * density).toInt() }
             )
         }
         val nextEpisodePanel = LinearLayout(act).apply {
@@ -1029,15 +1207,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 nextEpisodeStatus,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = (8 * density).toInt() },
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * density).toInt() }
             )
             addView(
                 nextEpisodeActions,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
             )
         }
         var hasMultipleAudioTracks = false
@@ -1052,7 +1230,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 PlayerControllerFocusPolicy.FocusNode.PROGRESS to
                     view.findViewById<View>(androidx.media3.ui.R.id.exo_progress),
                 PlayerControllerFocusPolicy.FocusNode.AUDIO to audioButton,
-                PlayerControllerFocusPolicy.FocusNode.SUBTITLES to subtitleButton,
+                PlayerControllerFocusPolicy.FocusNode.SUBTITLES to subtitleButton
             )
             val hasSkipButton = skipButton.visibility == View.VISIBLE
             val hasNextEpisode = nextEpisodePanel.visibility == View.VISIBLE
@@ -1060,7 +1238,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             if (hasNextEpisode) {
                 focusViews[PlayerControllerFocusPolicy.FocusNode.NEXT_EPISODE] = nextEpisodeButton
                 if (cancelNextEpisodeButton.visibility == View.VISIBLE) {
-                    focusViews[PlayerControllerFocusPolicy.FocusNode.NEXT_CANCEL] = cancelNextEpisodeButton
+                    focusViews[PlayerControllerFocusPolicy.FocusNode.NEXT_CANCEL] =
+                        cancelNextEpisodeButton
                 }
             }
 
@@ -1070,17 +1249,26 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                     val targetNode = PlayerControllerFocusPolicy.nextFocusTarget(
                         node,
                         direction,
-                        hasAudioSelector = hasMultipleAudioTracks && audioButton.visibility == View.VISIBLE,
+                        hasAudioSelector =
+                        hasMultipleAudioTracks && audioButton.visibility == View.VISIBLE,
                         hasSkipButton = hasSkipButton,
-                        hasNextEpisode = hasNextEpisode,
+                        hasNextEpisode = hasNextEpisode
                     ) ?: continue
                     val target = focusViews[targetNode] ?: continue
                     if (target.id == View.NO_ID) continue
                     when (direction) {
-                        PlayerControllerFocusPolicy.FocusDirection.UP -> source.nextFocusUpId = target.id
-                        PlayerControllerFocusPolicy.FocusDirection.DOWN -> source.nextFocusDownId = target.id
-                        PlayerControllerFocusPolicy.FocusDirection.LEFT -> source.nextFocusLeftId = target.id
-                        PlayerControllerFocusPolicy.FocusDirection.RIGHT -> source.nextFocusRightId = target.id
+                        PlayerControllerFocusPolicy.FocusDirection.UP ->
+                            source.nextFocusUpId =
+                                target.id
+                        PlayerControllerFocusPolicy.FocusDirection.DOWN ->
+                            source.nextFocusDownId =
+                                target.id
+                        PlayerControllerFocusPolicy.FocusDirection.LEFT ->
+                            source.nextFocusLeftId =
+                                target.id
+                        PlayerControllerFocusPolicy.FocusDirection.RIGHT ->
+                            source.nextFocusRightId =
+                                target.id
                     }
                 }
             }
@@ -1088,15 +1276,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
         fun updateTrackButtons(visible: Boolean) {
             // Não remova da hierarquia um seletor que ainda está focado pelo D-pad.
-            val keepFocusedOverlayButton = audioButton.hasFocus() || subtitleButton.hasFocus() ||
-                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
+            val keepFocusedOverlayButton = audioButton.hasFocus() ||
+                subtitleButton.hasFocus() ||
+                skipButton.hasFocus() ||
+                nextEpisodeButton.hasFocus() ||
+                cancelNextEpisodeButton.hasFocus()
             val shouldShow = visible || keepFocusedOverlayButton
             val showAudioSelector = hasMultipleAudioTracks && shouldShow
             // If the focused audio selector disappears after tracks change, move focus to
             // subtitles before setting it GONE. This avoids leaving TV remote navigation
             // without a focused view. shouldShow is true here because audio had focus.
             if (!showAudioSelector) {
-                when (PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioButton.hasFocus())) {
+                when (
+                    PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(
+                        audioButton.hasFocus()
+                    )
+                ) {
                     PlayerControllerFocusPolicy.FocusNode.SUBTITLES -> {
                         subtitleButton.visibility = View.VISIBLE
                         subtitleButton.requestFocus()
@@ -1115,24 +1310,55 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 eventTime: AnalyticsListener.EventTime,
                 decoderName: String,
                 initializedTimestampMs: Long,
-                initializationDurationMs: Long,
+                initializationDurationMs: Long
             ) {
                 activeVideoDecoderType = decoderType(decoderName)
-                android.util.Log.i("CineHubExoPlayer", "Decoder de vídeo classificado como $activeVideoDecoderType")
+                android.util.Log.i(
+                    "CineHubExoPlayer",
+                    "Decoder de vídeo classificado como $activeVideoDecoderType"
+                )
             }
 
             // Callbacks recuperáveis: não representam necessariamente falha fatal do player.
-            override fun onVideoCodecError(eventTime: AnalyticsListener.EventTime, videoCodecError: Exception) {
-                reportTelemetry("falha codec video", "decoder_runtime", "android.exoplayer.analytics.video_codec_error", videoCodecError.javaClass.simpleName, "WARN")
+            override fun onVideoCodecError(
+                eventTime: AnalyticsListener.EventTime,
+                videoCodecError: Exception
+            ) {
+                reportTelemetry(
+                    "falha codec video",
+                    "decoder_runtime",
+                    "android.exoplayer.analytics.video_codec_error",
+                    videoCodecError.javaClass.simpleName,
+                    "WARN"
+                )
             }
 
-            override fun onAudioCodecError(eventTime: AnalyticsListener.EventTime, audioCodecError: Exception) {
-                reportTelemetry("falha codec audio", "decoder_runtime", "android.exoplayer.analytics.audio_codec_error", audioCodecError.javaClass.simpleName, "WARN")
+            override fun onAudioCodecError(
+                eventTime: AnalyticsListener.EventTime,
+                audioCodecError: Exception
+            ) {
+                reportTelemetry(
+                    "falha codec audio",
+                    "decoder_runtime",
+                    "android.exoplayer.analytics.audio_codec_error",
+                    audioCodecError.javaClass.simpleName,
+                    "WARN"
+                )
             }
 
-            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+            override fun onDroppedVideoFrames(
+                eventTime: AnalyticsListener.EventTime,
+                droppedFrames: Int,
+                elapsedMs: Long
+            ) {
                 if (droppedFrames >= 30 && elapsedMs >= 1_000) {
-                    reportTelemetry("anomalia quadros descartados", "decoder_runtime", "android.exoplayer.analytics.dropped_frames", "unknown", "WARN")
+                    reportTelemetry(
+                        "anomalia quadros descartados",
+                        "decoder_runtime",
+                        "android.exoplayer.analytics.dropped_frames",
+                        "unknown",
+                        "WARN"
+                    )
                 }
             }
         })
@@ -1140,16 +1366,18 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             override fun onTracksChanged(tracks: Tracks) {
                 availableAudioTracks = tracks.groups
                     .filter { it.type == C.TRACK_TYPE_AUDIO }
-                    .flatMap { group -> (0 until group.length)
-                        .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
-                        .map { index -> group to index }
+                    .flatMap { group ->
+                        (0 until group.length)
+                            .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
+                            .map { index -> group to index }
                     }
                 hasMultipleAudioTracks = availableAudioTracks.size > 1
                 availableSubtitleTracks = tracks.groups
                     .filter { it.type == C.TRACK_TYPE_TEXT }
-                    .flatMap { group -> (0 until group.length)
-                        .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
-                        .map { index -> group to index }
+                    .flatMap { group ->
+                        (0 until group.length)
+                            .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
+                            .map { index -> group to index }
                     }
                 if (availableSubtitleTracks.isEmpty()) subtitleButton.text = "Legendas ▾"
                 updateTrackButtons(view.isControllerFullyVisible)
@@ -1159,20 +1387,36 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // Enquanto Áudio, Legendas, Pular ou Próximo episódio estiver focado, mantenha os controles
         // visíveis; ao sair, restaure os 6 segundos normais de auto-ocultação.
         fun updateOverlayButtonFocusTimeout() {
-            val overlayButtonHasFocus = audioButton.hasFocus() || subtitleButton.hasFocus() ||
-                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
-            view.setControllerShowTimeoutMs(PlayerControllerFocusPolicy.timeoutMs(overlayButtonHasFocus))
+            val overlayButtonHasFocus = audioButton.hasFocus() ||
+                subtitleButton.hasFocus() ||
+                skipButton.hasFocus() ||
+                nextEpisodeButton.hasFocus() ||
+                cancelNextEpisodeButton.hasFocus()
+            view.setControllerShowTimeoutMs(
+                PlayerControllerFocusPolicy.timeoutMs(overlayButtonHasFocus)
+            )
             if (overlayButtonHasFocus) view.showController()
         }
-        listOf(audioButton, subtitleButton, skipButton, nextEpisodeButton, cancelNextEpisodeButton).forEach { button ->
+        listOf(
+            audioButton,
+            subtitleButton,
+            skipButton,
+            nextEpisodeButton,
+            cancelNextEpisodeButton
+        ).forEach { button ->
             button.setOnFocusChangeListener { _, _ -> updateOverlayButtonFocusTimeout() }
         }
-        view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-            val overlayButtonHasFocus = audioButton.hasFocus() || subtitleButton.hasFocus() ||
-                skipButton.hasFocus() || nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
-            if (visibility != View.VISIBLE && overlayButtonHasFocus) view.showController()
-            updateTrackButtons(visibility == View.VISIBLE)
-        })
+        view.setControllerVisibilityListener(
+            PlayerView.ControllerVisibilityListener { visibility ->
+                val overlayButtonHasFocus = audioButton.hasFocus() ||
+                    subtitleButton.hasFocus() ||
+                    skipButton.hasFocus() ||
+                    nextEpisodeButton.hasFocus() ||
+                    cancelNextEpisodeButton.hasFocus()
+                if (visibility != View.VISIBLE && overlayButtonHasFocus) view.showController()
+                updateTrackButtons(visibility == View.VISIBLE)
+            }
+        )
 
         // Pular abertura, recapitulação e créditos: um botão sobre o vídeo enquanto o trecho toca.
         val skips = parseSkips(args.segments)
@@ -1184,7 +1428,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             skipButton.visibility = View.GONE
             shownEnd = null
             updatePlayerFocusNavigation()
-            if (returnFocus) view.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)?.requestFocus()
+            if (returnFocus) {
+                view.findViewById<View>(
+                    androidx.media3.ui.R.id.exo_play_pause
+                )?.requestFocus()
+            }
         }
         val skipTick = object : Runnable {
             override fun run() {
@@ -1197,7 +1445,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                         val returnFocus = skipButton.hasFocus()
                         skipButton.visibility = View.GONE
                         if (returnFocus) {
-                            view.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)?.requestFocus()
+                            view.findViewById<View>(
+                                androidx.media3.ui.R.id.exo_play_pause
+                            )?.requestFocus()
                         }
                     } else {
                         skipButton.text = seg.label + " ▶"
@@ -1216,7 +1466,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 if (NextEpisodeAutoPlayPolicy.shouldStart(
                         hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(nextEpisodeLabel),
                         cancelled = nextEpisodeCountdownCancelled,
-                        secondsRemaining = countdownSecondsRemaining,
+                        secondsRemaining = countdownSecondsRemaining
                     )
                 ) {
                     nextEpisodeCountdownActive = false
@@ -1242,8 +1492,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         fun startNextEpisodeCountdown() {
             if (!NextEpisodeAutoPlayPolicy.hasNextEpisode(nextEpisodeLabel) ||
-                nextEpisodeCountdownActive || nextEpisodeCountdownCancelled
-            ) return
+                nextEpisodeCountdownActive ||
+                nextEpisodeCountdownCancelled
+            ) {
+                return
+            }
             finishedWithoutNextEpisode = false
             nextEpisodeButton.text = "Reproduzir agora"
             cancelNextEpisodeButton.visibility = View.VISIBLE
@@ -1262,7 +1515,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 dialog.dismiss()
                 return@setOnClickListener
             }
-            if (!nextEpisodeCountdownActive || nextEpisodeCountdownCancelled) return@setOnClickListener
+            if (!nextEpisodeCountdownActive ||
+                nextEpisodeCountdownCancelled
+            ) {
+                return@setOnClickListener
+            }
             nextEpisodeCountdownActive = false
             autoNextRequested = true
             handler.removeCallbacks(nextEpisodeCountdownTick)
@@ -1287,7 +1544,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             val dismissCountdown = keyCode == KeyEvent.KEYCODE_BACK &&
                 NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
                     panelVisible = nextEpisodePanel.visibility == View.VISIBLE,
-                    countdownActive = nextEpisodeCountdownActive && !nextEpisodeCountdownCancelled,
+                    countdownActive = nextEpisodeCountdownActive && !nextEpisodeCountdownCancelled
                 )
             if (!dismissCountdown) {
                 false
@@ -1304,7 +1561,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                     playbackEnded = true
                     if (NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
                             playbackEnded = true,
-                            hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(nextEpisodeLabel),
+                            hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(
+                                nextEpisodeLabel
+                            )
                         )
                     ) {
                         showPlaybackFinishedWithoutNextEpisode()
@@ -1315,8 +1574,18 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         })
         val frame = FrameLayout(act)
-        frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val buttonParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
+        frame.addView(
+            view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        val buttonParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        )
         val margin = (24 * density).toInt()
         buttonParams.setMargins(margin, margin, 0, 0)
         frame.addView(skipButton, buttonParams)
@@ -1341,7 +1610,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         nextEpisodePanelParams.setMargins(margin, 0, margin, (104 * density).toInt())
         frame.addView(nextEpisodePanel, nextEpisodePanelParams)
-        dialog.setContentView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        dialog.setContentView(
+            frame,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
         var errorMessage: String? = null
         val subtitleFiles = mutableListOf<File>()
@@ -1357,26 +1632,56 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             player.release()
             subtitleFiles.forEach { it.delete() }
             subtitleFiles.clear()
-            if (errorMessage != null) invoke.reject(errorMessage!!)
-            else invoke.resolve(JSObject().apply {
-                put("positionMs", position)
-                put("durationMs", duration)
-                put("ended", playbackEnded)
-                put("autoNext", autoNextRequested)
-            })
+            if (errorMessage != null) {
+                invoke.reject(errorMessage!!)
+            } else {
+                invoke.resolve(
+                    JSObject().apply {
+                        put("positionMs", position)
+                        put("durationMs", duration)
+                        put("ended", playbackEnded)
+                        put("autoNext", autoNextRequested)
+                    }
+                )
+            }
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val decoderFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
-                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
-                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
-                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+                val decoderFailure =
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                        error.errorCode ==
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                        error.errorCode ==
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
                 if (decoderFailure) {
-                    val phase = if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) "decoder_initialization" else "decoder_decoding"
-                    val codeRef = if (phase == "decoder_initialization") "android.exoplayer.decoder.initialize" else "android.exoplayer.decoder.decode"
-                    reportTelemetry("falha decoder $activeVideoDecoderType", phase, codeRef, "PlaybackException")
+                    val phase = if (error.errorCode ==
+                        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                    ) {
+                        "decoder_initialization"
+                    } else {
+                        "decoder_decoding"
+                    }
+                    val codeRef = if (phase ==
+                        "decoder_initialization"
+                    ) {
+                        "android.exoplayer.decoder.initialize"
+                    } else {
+                        "android.exoplayer.decoder.decode"
+                    }
+                    reportTelemetry(
+                        "falha decoder $activeVideoDecoderType",
+                        phase,
+                        codeRef,
+                        "PlaybackException"
+                    )
                 } else {
-                    reportTelemetry("falha player android", "playback_runtime", "android.exoplayer.playback.listener_error", "PlaybackException")
+                    reportTelemetry(
+                        "falha player android",
+                        "playback_runtime",
+                        "android.exoplayer.playback.listener_error",
+                        "PlaybackException"
+                    )
                 }
                 errorMessage = friendlyMessage(error)
                 dialog.dismiss()
@@ -1401,9 +1706,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 val file = File.createTempFile("cinehub-subtitle-", ".vtt", act.cacheDir)
                 file.writeBytes(bytes)
                 subtitleFiles.add(file)
-                val language = subtitle.optString("language", "und").takeIf { it.isNotBlank() } ?: "und"
-                val label = subtitle.optString("label", "Legenda " + (index + 1)).takeIf { it.isNotBlank() }
-                    ?: "Legenda " + (index + 1)
+                val language =
+                    subtitle.optString("language", "und").takeIf { it.isNotBlank() } ?: "und"
+                val label =
+                    subtitle.optString("label", "Legenda " + (index + 1)).takeIf { it.isNotBlank() }
+                        ?: "Legenda " + (index + 1)
                 val isDefault = subtitle.optBoolean("isDefault", false)
                 subtitleConfigurations.add(
                     MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
@@ -1415,14 +1722,32 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 )
             }
         } catch (e: Exception) {
-            reportTelemetry("falha player android", "subtitle_configuration", "android.exoplayer.subtitles.configure", e.javaClass.simpleName)
-            android.util.Log.w("CineHubExoPlayer", "Não foi possível preparar uma ou mais legendas externas", e)
+            reportTelemetry(
+                "falha player android",
+                "subtitle_configuration",
+                "android.exoplayer.subtitles.configure",
+                e.javaClass.simpleName
+            )
+            android.util.Log.w(
+                "CineHubExoPlayer",
+                "Não foi possível preparar uma ou mais legendas externas",
+                e
+            )
         }
-        if (subtitleConfigurations.isNotEmpty()) item.setSubtitleConfigurations(subtitleConfigurations)
+        if (subtitleConfigurations.isNotEmpty()) {
+            item.setSubtitleConfigurations(
+                subtitleConfigurations
+            )
+        }
         try {
             player.setMediaItem(item.build())
         } catch (e: Exception) {
-            reportTelemetry("falha player android", "media_item_setup", "android.exoplayer.media_item.set", e.javaClass.simpleName)
+            reportTelemetry(
+                "falha player android",
+                "media_item_setup",
+                "android.exoplayer.media_item.set",
+                e.javaClass.simpleName
+            )
             errorMessage = "não foi possível preparar a mídia para reprodução"
             dialog.dismiss()
             return
@@ -1437,7 +1762,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             try {
                 player.seekTo(args.startMs)
             } catch (e: Exception) {
-                reportTelemetry("falha player android", "seek", "android.exoplayer.player.seek", e.javaClass.simpleName)
+                reportTelemetry(
+                    "falha player android",
+                    "seek",
+                    "android.exoplayer.player.seek",
+                    e.javaClass.simpleName
+                )
                 errorMessage = "não foi possível posicionar a reprodução"
                 dialog.dismiss()
                 return
@@ -1446,7 +1776,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         try {
             player.prepare()
         } catch (e: Exception) {
-            reportTelemetry("falha player android", "prepare", "android.exoplayer.player.prepare", e.javaClass.simpleName)
+            reportTelemetry(
+                "falha player android",
+                "prepare",
+                "android.exoplayer.player.prepare",
+                e.javaClass.simpleName
+            )
             errorMessage = "não foi possível preparar a reprodução"
             dialog.dismiss()
             return
@@ -1469,17 +1804,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
     private fun friendlyMessage(error: PlaybackException): String {
         val detail = when (error.errorCode) {
-            PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> "conexão sem criptografia bloqueada pelo sistema"
+            PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ->
+                "conexão sem criptografia bloqueada pelo sistema"
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "falha de rede ao baixar o vídeo. Verifique a conexão"
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+                "falha de rede ao baixar o vídeo. Verifique a conexão"
             PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "o servidor recusou o vídeo"
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "o vídeo não foi encontrado no servidor"
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
+                "o vídeo não foi encontrado no servidor"
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> "formato de contêiner não suportado ou arquivo danificado"
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
+                "formato de contêiner não suportado ou arquivo danificado"
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "codec sem suporte neste aparelho"
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
+                "codec sem suporte neste aparelho"
             else -> "erro de reprodução"
         }
         return "O Android não conseguiu tocar: $detail (${error.errorCodeName})"

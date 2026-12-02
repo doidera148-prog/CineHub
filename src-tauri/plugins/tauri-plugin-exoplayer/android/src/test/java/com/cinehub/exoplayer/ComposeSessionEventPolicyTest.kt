@@ -9,7 +9,7 @@ class ComposeSessionEventPolicyTest {
         sequence: Long = 1,
         type: String = "navigate",
         payload: Map<String, String> = mapOf("route" to "search"),
-        sessionId: String = "session_0123456789",
+        sessionId: String = "session_0123456789"
     ) = ComposeSessionEvent(sessionId, sequence, type, payload)
 
     @Test
@@ -22,8 +22,8 @@ class ComposeSessionEventPolicyTest {
         assertFalse(ComposeSessionEventPolicy.normalize(event(type = "execute")) != null)
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(payload = mapOf("route" to "search", "url" to "https://example.test")),
-            ) != null,
+                event(payload = mapOf("route" to "search", "url" to "https://example.test"))
+            ) != null
         )
     }
 
@@ -37,13 +37,13 @@ class ComposeSessionEventPolicyTest {
     fun rejectsSensitiveMediaReferences() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "detail_open", payload = mapOf("id" to "magnet:?xt=urn:btih:abc")),
-            ) != null,
+                event(type = "detail_open", payload = mapOf("id" to "magnet:?xt=urn:btih:abc"))
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "search_submit", payload = mapOf("query" to "https://private.test")),
-            ) != null,
+                event(type = "search_submit", payload = mapOf("query" to "https://private.test"))
+            ) != null
         )
     }
 
@@ -53,30 +53,29 @@ class ComposeSessionEventPolicyTest {
             ComposeSessionEventPolicy.normalize(
                 event(
                     payload = mapOf(
-                        "route" to "x".repeat(ComposeSessionEventPolicy.MAX_VALUE_CHARS + 1),
-                    ),
-                ),
-            ) != null,
+                        "route" to "x".repeat(ComposeSessionEventPolicy.MAX_VALUE_CHARS + 1)
+                    )
+                )
+            ) != null
         )
     }
-
 
     @Test
     fun rejectsMissingRequiredFieldsAndUnknownNavigationRoutes() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "search_submit", payload = emptyMap()),
-            ) != null,
+                event(type = "search_submit", payload = emptyMap())
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "navigate", payload = mapOf("route" to "open_url")),
-            ) != null,
+                event(type = "navigate", payload = mapOf("route" to "open_url"))
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "detail_open", payload = mapOf("id" to "tt123", "kind" to "movie")),
-            ) != null,
+                event(type = "detail_open", payload = mapOf("id" to "tt123", "kind" to "movie"))
+            ) != null
         )
     }
 
@@ -84,36 +83,36 @@ class ComposeSessionEventPolicyTest {
     fun validatesConsentAndAdvancedSettingsActions() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "telemetry_consent", payload = mapOf("allowed" to "false")),
-            ) != null,
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "false"))
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "telemetry_consent", payload = mapOf("allowed" to "true")),
-            ) != null,
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "true"))
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "telemetry_consent", payload = mapOf("allowed" to "yes")),
-            ) != null,
+                event(type = "telemetry_consent", payload = mapOf("allowed" to "yes"))
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "diagnostics_export", payload = emptyMap()),
-            ) != null,
+                event(type = "diagnostics_export", payload = emptyMap())
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "torrent_stats_refresh", payload = emptyMap()),
-            ) != null,
+                event(type = "torrent_stats_refresh", payload = emptyMap())
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "diagnostics_export",
-                    payload = mapOf("url" to "https://example.test"),
-                ),
-            ) != null,
+                    payload = mapOf("url" to "https://example.test")
+                )
+            ) != null
         )
     }
 
@@ -128,13 +127,12 @@ class ComposeSessionEventPolicyTest {
                         "subtitleLanguage" to "pt",
                         "skipSegments" to "true",
                         "telemetryEnabled" to "maybe",
-                        "showTorrentStats" to "false",
-                    ),
-                ),
-            ) != null,
+                        "showTorrentStats" to "false"
+                    )
+                )
+            ) != null
         )
     }
-
 
     @Test
     fun rejectsManualAddonCredentialsAndOversizedUrls() {
@@ -142,17 +140,17 @@ class ComposeSessionEventPolicyTest {
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_manual_install",
-                    payload = mapOf("url" to "https://user:pass@addons.example/manifest.json"),
-                ),
-            ) != null,
+                    payload = mapOf("url" to "https://user:pass@addons.example/manifest.json")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_manual_install",
-                    payload = mapOf("url" to "https://a.example/" + "x".repeat(2_050)),
-                ),
-            ) != null,
+                    payload = mapOf("url" to "https://a.example/" + "x".repeat(2_050))
+                )
+            ) != null
         )
     }
 
@@ -162,33 +160,33 @@ class ComposeSessionEventPolicyTest {
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_action",
-                    payload = mapOf("action" to "install", "addonId" to "community-2"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "install", "addonId" to "community-2")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_action",
-                    payload = mapOf("action" to "install", "addonId" to "https://evil.test"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "install", "addonId" to "https://evil.test")
+                )
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_manual_install",
-                    payload = mapOf("url" to "https://addons.example/manifest.json"),
-                ),
-            ) != null,
+                    payload = mapOf("url" to "https://addons.example/manifest.json")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "addon_manual_install",
-                    payload = mapOf("url" to "file:///etc/passwd"),
-                ),
-            ) != null,
+                    payload = mapOf("url" to "file:///etc/passwd")
+                )
+            ) != null
         )
     }
 
@@ -203,10 +201,10 @@ class ComposeSessionEventPolicyTest {
                         "subtitleLanguage" to "pt",
                         "skipSegments" to "true",
                         "telemetryEnabled" to "false",
-                        "showTorrentStats" to "true",
-                    ),
-                ),
-            ) != null,
+                        "showTorrentStats" to "true"
+                    )
+                )
+            ) != null
         )
     }
 
@@ -216,41 +214,41 @@ class ComposeSessionEventPolicyTest {
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "updater_action",
-                    payload = mapOf("action" to "check", "value" to "none"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "check", "value" to "none")
+                )
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "updater_action",
-                    payload = mapOf("action" to "channel", "value" to "beta"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "channel", "value" to "beta")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "updater_action",
-                    payload = mapOf("action" to "channel", "value" to "https://evil.test"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "channel", "value" to "https://evil.test")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "updater_action",
-                    payload = mapOf("action" to "install", "value" to "beta"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "install", "value" to "beta")
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
                 event(
                     type = "updater_action",
-                    payload = mapOf("action" to "open_url", "value" to "none"),
-                ),
-            ) != null,
+                    payload = mapOf("action" to "open_url", "value" to "none")
+                )
+            ) != null
         )
     }
 
@@ -264,10 +262,10 @@ class ComposeSessionEventPolicyTest {
                         "action" to "episode",
                         "id" to "episode-1",
                         "kind" to "series",
-                        "contentKind" to "",
-                    ),
-                ),
-            ) != null,
+                        "contentKind" to ""
+                    )
+                )
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
@@ -277,10 +275,10 @@ class ComposeSessionEventPolicyTest {
                         "action" to "play-url",
                         "id" to "episode-1",
                         "kind" to "series",
-                        "contentKind" to "",
-                    ),
-                ),
-            ) != null,
+                        "contentKind" to ""
+                    )
+                )
+            ) != null
         )
     }
 
@@ -288,23 +286,23 @@ class ComposeSessionEventPolicyTest {
     fun acceptsBoundedStreamPickAndRejectsInvalidIndicesOrActionPairs() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "stream_pick", payload = mapOf("index" to "0", "action" to "play")),
-            ) != null,
+                event(type = "stream_pick", payload = mapOf("index" to "0", "action" to "play"))
+            ) != null
         )
         assertTrue(
             ComposeSessionEventPolicy.normalize(
-                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "retry")),
-            ) != null,
+                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "retry"))
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "stream_pick", payload = mapOf("index" to "200", "action" to "play")),
-            ) != null,
+                event(type = "stream_pick", payload = mapOf("index" to "200", "action" to "play"))
+            ) != null
         )
         assertFalse(
             ComposeSessionEventPolicy.normalize(
-                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "play")),
-            ) != null,
+                event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "play"))
+            ) != null
         )
     }
 

@@ -9,24 +9,35 @@ class ComposeAddonActionPolicyTest {
     fun acceptsHttpInstallAndNormalizesWhitespace() {
         assertEquals(
             ComposeAddonAction("install", "https://example.com/manifest.json"),
-            ComposeAddonActionPolicy.normalize("install", "  https://example.com/manifest.json  "),
+            ComposeAddonActionPolicy.normalize("install", "  https://example.com/manifest.json  ")
         )
     }
 
     @Test
     fun acceptsStremioSchemeForRustNormalization() {
-        assertEquals("stremio://example.com", ComposeAddonActionPolicy.normalize("install", "stremio://example.com")?.url)
+        assertEquals(
+            "stremio://example.com",
+            ComposeAddonActionPolicy.normalize("install", "stremio://example.com")?.url
+        )
     }
 
     @Test
     fun acceptsRemoveOnlyWithAnExplicitActionAndUrl() {
-        assertEquals("remove", ComposeAddonActionPolicy.normalize("remove", "https://example.com/manifest.json")?.action)
+        assertEquals(
+            "remove",
+            ComposeAddonActionPolicy.normalize(
+                "remove",
+                "https://example.com/manifest.json"
+            )?.action
+        )
         assertNull(ComposeAddonActionPolicy.normalize("remove", null))
     }
 
     @Test
     fun rejectsUnknownActionsAndSchemes() {
-        assertNull(ComposeAddonActionPolicy.normalize("execute", "https://example.com/manifest.json"))
+        assertNull(
+            ComposeAddonActionPolicy.normalize("execute", "https://example.com/manifest.json")
+        )
         assertNull(ComposeAddonActionPolicy.normalize("install", "file:///etc/passwd"))
         assertNull(ComposeAddonActionPolicy.normalize("install", "javascript:alert(1)"))
     }
@@ -35,7 +46,12 @@ class ComposeAddonActionPolicyTest {
     fun rejectsBlankWhitespaceAndOversizedUrls() {
         assertNull(ComposeAddonActionPolicy.normalize("install", "  "))
         assertNull(ComposeAddonActionPolicy.normalize("install", "https://exa mple.com"))
-        assertNull(ComposeAddonActionPolicy.normalize("install", "https://example.com/" + "a".repeat(2_048)))
+        assertNull(
+            ComposeAddonActionPolicy.normalize(
+                "install",
+                "https://example.com/" + "a".repeat(2_048)
+            )
+        )
     }
 
     @Test

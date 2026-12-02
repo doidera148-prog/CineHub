@@ -12,7 +12,7 @@ internal data class ComposeSessionEvent(
     val sessionId: String,
     val sequence: Long,
     val type: String,
-    val payload: Map<String, String>,
+    val payload: Map<String, String>
 )
 
 internal object ComposeSessionEventPolicy {
@@ -27,7 +27,14 @@ internal object ComposeSessionEventPolicy {
         "stream_select" to setOf("action", "id", "kind", "contentKind"),
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
-        "settings_save" to setOf("theme", "subtitleLanguage", "skipSegments", "telemetryEnabled", "showTorrentStats"),
+        "settings_save" to
+            setOf(
+                "theme",
+                "subtitleLanguage",
+                "skipSegments",
+                "telemetryEnabled",
+                "showTorrentStats"
+            ),
         "telemetry_consent" to setOf("allowed"),
         "diagnostics_export" to emptySet(),
         "torrent_stats_refresh" to emptySet(),
@@ -35,7 +42,7 @@ internal object ComposeSessionEventPolicy {
         "addon_manual_install" to setOf("url"),
         "updater_action" to setOf("action", "value"),
         "focus_changed" to setOf("node"),
-        "exit" to emptySet(),
+        "exit" to emptySet()
     )
 
     fun normalize(event: ComposeSessionEvent?): ComposeSessionEvent? {
@@ -44,70 +51,121 @@ internal object ComposeSessionEventPolicy {
         if (event.sequence <= 0L) return null
         val allowedFields = eventFields[event.type] ?: return null
         if (event.payload.keys != allowedFields) return null
-        if (event.payload.values.any { it.isBlank() } && event.type != "exit" &&
-            !(event.type in setOf("detail_open", "stream_select") && event.payload["contentKind"] == "")
-        ) return null
+        if (event.payload.values.any { it.isBlank() } &&
+            event.type != "exit" &&
+            !(
+                event.type in setOf("detail_open", "stream_select") &&
+                    event.payload["contentKind"] == ""
+                )
+        ) {
+            return null
+        }
         if (event.type == "navigate" &&
-            event.payload["route"] !in setOf("home", "search", "library", "addons", "settings", "back")
-        ) return null
+            event.payload["route"] !in
+            setOf("home", "search", "library", "addons", "settings", "back")
+        ) {
+            return null
+        }
         if (event.type == "detail_open" &&
-            (event.payload["kind"] !in setOf("movie", "series", "anime") ||
-                event.payload["contentKind"] !in setOf("", "anime"))
-        ) return null
-        if (event.type == "stream_select" &&
-            (event.payload["action"] !in setOf("sources", "episode") ||
+            (
                 event.payload["kind"] !in setOf("movie", "series", "anime") ||
-                event.payload["contentKind"] !in setOf("", "anime"))
-        ) return null
+                    event.payload["contentKind"] !in setOf("", "anime")
+                )
+        ) {
+            return null
+        }
+        if (event.type == "stream_select" &&
+            (
+                event.payload["action"] !in setOf("sources", "episode") ||
+                    event.payload["kind"] !in setOf("movie", "series", "anime") ||
+                    event.payload["contentKind"] !in setOf("", "anime")
+                )
+        ) {
+            return null
+        }
         if (event.type == "stream_pick") {
             val index = event.payload["index"]?.toIntOrNull() ?: return null
-            if (event.payload["action"] !in setOf("play", "external", "retry") || index !in -1..199 ||
+            if (event.payload["action"] !in setOf("play", "external", "retry") ||
+                index !in -1..199 ||
                 (event.payload["action"] == "retry") != (index == -1)
-            ) return null
+            ) {
+                return null
+            }
         }
-        if (event.type == "telemetry_consent" && event.payload["allowed"] !in setOf("true", "false")) {
+        if (event.type == "telemetry_consent" &&
+            event.payload["allowed"] !in setOf("true", "false")
+        ) {
             return null
         }
         if (event.type == "settings_save" &&
-            (event.payload["theme"] !in setOf("system", "dark", "light") ||
-                event.payload["subtitleLanguage"] !in setOf("pt", "en", "off") ||
-                event.payload["skipSegments"] !in setOf("true", "false") ||
-                event.payload["telemetryEnabled"] !in setOf("true", "false") ||
-                event.payload["showTorrentStats"] !in setOf("true", "false"))
-        ) return null
+            (
+                event.payload["theme"] !in setOf("system", "dark", "light") ||
+                    event.payload["subtitleLanguage"] !in setOf("pt", "en", "off") ||
+                    event.payload["skipSegments"] !in setOf("true", "false") ||
+                    event.payload["telemetryEnabled"] !in setOf("true", "false") ||
+                    event.payload["showTorrentStats"] !in setOf("true", "false")
+                )
+        ) {
+            return null
+        }
         if (event.payload.values.any { it.length > MAX_VALUE_CHARS }) return null
         val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
         if (payloadSize > MAX_PAYLOAD_CHARS) return null
         if (event.type == "addon_action" &&
-            (event.payload["action"] !in setOf("install", "remove") ||
-                !event.payload["addonId"].orEmpty().matches(Regex("(community|installed)-[0-9]{1,3}")))
-        ) return null
+            (
+                event.payload["action"] !in setOf("install", "remove") ||
+                    !event.payload["addonId"].orEmpty().matches(
+                        Regex("(community|installed)-[0-9]{1,3}")
+                    )
+                )
+        ) {
+            return null
+        }
         if (event.type == "updater_action" &&
-            (event.payload["action"] !in setOf("check", "install", "permission", "notifications", "channel", "signature", "copy_signature") ||
-                (event.payload["action"] == "channel" && event.payload["value"] !in setOf("stable", "beta")) ||
-                (event.payload["action"] != "channel" && event.payload["value"] != "none"))
-        ) return null
+            (
+                event.payload["action"] !in
+                    setOf(
+                        "check",
+                        "install",
+                        "permission",
+                        "notifications",
+                        "channel",
+                        "signature",
+                        "copy_signature"
+                    ) ||
+                    (
+                        event.payload["action"] == "channel" &&
+                            event.payload["value"] !in setOf("stable", "beta")
+                        ) ||
+                    (event.payload["action"] != "channel" && event.payload["value"] != "none")
+                )
+        ) {
+            return null
+        }
         if (event.type == "addon_manual_install") {
             val url = event.payload["url"].orEmpty()
             if (url.length !in 10..2_048 ||
                 !url.matches(Regex("^(https?://|stremio://)[^\\s]+$", RegexOption.IGNORE_CASE)) ||
                 Regex("://[^/@]+@").containsMatchIn(url)
-            ) return null
+            ) {
+                return null
+            }
         }
         if (event.payload.values.any { value ->
                 (value.contains("://") && event.type != "addon_manual_install") ||
                     value.startsWith("magnet:", ignoreCase = true) ||
                     value.contains("Bearer ", ignoreCase = true)
-            }) return null
+            }
+        ) {
+            return null
+        }
 
         return event.copy(payload = event.payload.toMap())
     }
 }
 
 /** Rejects duplicate and out-of-order callbacks after Activity recreation/reconnect. */
-internal class ComposeSessionSequenceGuard(
-    private val sessionId: String,
-) {
+internal class ComposeSessionSequenceGuard(private val sessionId: String) {
     private var lastSequence = 0L
 
     fun accept(event: ComposeSessionEvent?): Boolean {

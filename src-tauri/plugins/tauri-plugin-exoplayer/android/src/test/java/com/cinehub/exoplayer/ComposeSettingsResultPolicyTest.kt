@@ -10,7 +10,7 @@ class ComposeSettingsResultPolicyTest {
         val payload = """{"theme":"dark","telemetryEnabled":false}"""
         assertEquals(
             ComposeSettingsResult("save", payload),
-            ComposeSettingsResultPolicy.normalize(true, "save", payload),
+            ComposeSettingsResultPolicy.normalize(true, "save", payload)
         )
     }
 
@@ -18,7 +18,7 @@ class ComposeSettingsResultPolicyTest {
     fun acceptsAdvancedNavigationWithoutReturningPreferences() {
         assertEquals(
             ComposeSettingsResult("advanced", null),
-            ComposeSettingsResultPolicy.normalize(true, "advanced", """{"theme":"light"}"""),
+            ComposeSettingsResultPolicy.normalize(true, "advanced", """{"theme":"light"}""")
         )
     }
 
@@ -27,7 +27,7 @@ class ComposeSettingsResultPolicyTest {
         listOf("library", "export_diagnostics").forEach { action ->
             assertEquals(
                 ComposeSettingsResult(action, null),
-                ComposeSettingsResultPolicy.normalize(true, action, null),
+                ComposeSettingsResultPolicy.normalize(true, action, null)
             )
         }
     }
@@ -51,8 +51,8 @@ class ComposeSettingsResultPolicyTest {
             ComposeSettingsResultPolicy.normalize(
                 true,
                 "save",
-                "x".repeat(ComposeSettingsResultPolicy.MAX_PAYLOAD_CHARS + 1),
-            ),
+                "x".repeat(ComposeSettingsResultPolicy.MAX_PAYLOAD_CHARS + 1)
+            )
         )
     }
 

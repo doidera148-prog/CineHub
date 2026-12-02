@@ -20,26 +20,26 @@ class CineHubComposeSettingsFlowTest {
         val context = instrumentation.targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(
-                CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """
+                .putExtra(
+                    CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
+                    """
                     {"theme":"system","subtitleLanguage":"pt","skipSegments":true,
                     "telemetryEnabled":false}
-                """,
-            )
+                """
+                )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "A Activity real deve iniciar com foco Compose no botão Voltar",
-                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 10_000),
+                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 10_000)
             )
         }
     }
 
     private fun awaitSettingsWindowFocus(
         scenario: ActivityScenario<CineHubComposeShellActivity>,
-        device: UiDevice,
+        device: UiDevice
     ) {
         val deadline = SystemClock.uptimeMillis() + 10_000
         var hasWindowFocus = false
@@ -54,13 +54,13 @@ class CineHubComposeSettingsFlowTest {
         }
         assertTrue(
             "A Activity de Configurações precisa receber foco da janela antes do D-pad",
-            hasWindowFocus,
+            hasWindowFocus
         )
     }
 
     private fun assertInitialBackFocus(
         scenario: ActivityScenario<CineHubComposeShellActivity>,
-        device: UiDevice,
+        device: UiDevice
     ) {
         // UiAutomator's By.focused(true) reports accessibility/input focus differently
         // from Compose's FocusState. The Compose semantics regression test below is
@@ -75,16 +75,16 @@ class CineHubComposeSettingsFlowTest {
             composeHostHasFocus = decor.hasFocus()
             activityState =
                 "windowFocus=${decor.hasWindowFocus()} " +
-                    "decorAttached=${decor.isAttachedToWindow} " +
+                "decorAttached=${decor.isAttachedToWindow} " +
                 "decorHasFocus=${decor.hasFocus()} " +
-                    "focusedView=${focusedView?.javaClass?.name ?: "<none>"}"
+                "focusedView=${focusedView?.javaClass?.name ?: "<none>"}"
         }
         if (!backButtonVisible || !composeHostHasFocus) {
             val hierarchyFile =
                 java.io.File(
-                InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
-                "compose-settings-initial-focus.xml",
-            )
+                    InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+                    "compose-settings-initial-focus.xml"
+                )
             runCatching { device.dumpWindowHierarchy(hierarchyFile) }
             val hierarchy = runCatching { hierarchyFile.readText().take(12_000) }
                 .getOrDefault("<hierarquia indisponível>")
@@ -92,13 +92,13 @@ class CineHubComposeSettingsFlowTest {
                 "CineHubFocusDiag",
                 "CINEHUB_INITIAL_FOCUS_FAILURE " +
                     "visible=$backButtonVisible hostFocus=$composeHostHasFocus " +
-                    "activity=\"$activityState\" hierarchy=$hierarchy",
+                    "activity=\"$activityState\" hierarchy=$hierarchy"
             )
         }
         assertTrue("O botão Voltar deve estar visível na Activity Compose", backButtonVisible)
         assertTrue(
             "A hierarquia Android/Compose deve manter foco; consulte CineHubFocusDiag",
-            composeHostHasFocus,
+            composeHostHasFocus
         )
     }
 
@@ -106,7 +106,7 @@ class CineHubComposeSettingsFlowTest {
         device: UiDevice,
         phrase: String,
         focusTarget: String,
-        maxAttempts: Int = 96,
+        maxAttempts: Int = 96
     ): Boolean {
         // Consulta a semântica publicada pelo próprio Compose. Isso evita
         // depender do buffer/tag do logcat ou de AccessibilityNodeInfo.isFocused,
@@ -124,15 +124,15 @@ class CineHubComposeSettingsFlowTest {
         val hierarchyFile =
 
             java.io.File(
-            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
-            "compose-settings-focus.xml",
-        )
+                InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+                "compose-settings-focus.xml"
+            )
         runCatching { device.dumpWindowHierarchy(hierarchyFile) }
         val hierarchy = runCatching { hierarchyFile.readText().take(12_000) }
             .getOrDefault("<hierarquia indisponível>")
         System.err.println(
             "CINEHUB_DPAD_DIAGNOSTIC target=$phrase focusTarget=$focusTarget " +
-                "expectedDescription=$focusedDescription hierarchy=$hierarchy",
+                "expectedDescription=$focusedDescription hierarchy=$hierarchy"
         )
         return false
     }
@@ -148,7 +148,7 @@ class CineHubComposeSettingsFlowTest {
                 """
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
@@ -161,27 +161,27 @@ class CineHubComposeSettingsFlowTest {
             // controles da lista em um único grupo de navegação/rolagem DPAD.
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
-                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos", "consent"),
+                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos", "consent")
             )
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
                 device.wait(
                     Until.findObject(
-                        By.textContains("Compartilhar diagnósticos técnicos: Desligado"),
+                        By.textContains("Compartilhar diagnósticos técnicos: Desligado")
                     ),
-                    5_000,
-                ),
+                    5_000
+                )
             )
 
             device.pressDPadCenter()
             val enabledConsent =
                 device.wait(
-                Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
-                5_000,
-            )
+                    Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
+                    5_000
+                )
             assertNotNull(
                 "A alternância por D-pad deve refletir o consentimento ligado",
-                enabledConsent,
+                enabledConsent
             )
 
             // A segunda tecla central deve revogar o consentimento no mesmo controle.
@@ -191,25 +191,25 @@ class CineHubComposeSettingsFlowTest {
             device.waitForIdle()
             val disabledAgain =
                 device.wait(
-                Until.findObject(
-                    By.textContains("Compartilhar diagnósticos técnicos: Desligado"),
-                ),
-                5_000,
-            )
+                    Until.findObject(
+                        By.textContains("Compartilhar diagnósticos técnicos: Desligado")
+                    ),
+                    5_000
+                )
             assertNotNull(
                 "O consentimento deve poder ser revogado antes de salvar",
-                disabledAgain,
+                disabledAgain
             )
             assertTrue(
                 "O estado Ligado deve desaparecer após revogar o consentimento",
                 device.findObject(
-                    By.textContains("Compartilhar diagnósticos técnicos: Ligado"),
-                ) == null,
+                    By.textContains("Compartilhar diagnósticos técnicos: Ligado")
+                ) == null
             )
             scenario.onActivity { activity ->
                 assertFalse(
                     "A tela deve permanecer aberta até salvar ou sair",
-                    activity.isFinishing,
+                    activity.isFinishing
                 )
             }
         }
@@ -221,14 +221,14 @@ class CineHubComposeSettingsFlowTest {
         val context = instrumentation.targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(
-                CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """
+                .putExtra(
+                    CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
+                    """
                     {"theme":"dark","subtitleLanguage":"en","skipSegments":false,
                     "telemetryEnabled":true,
                     "message":"Operação concluída na sessão Compose."}
-                    """.trimIndent(),
-            )
+                    """.trimIndent()
+                )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             lateinit var launchedActivity: CineHubComposeShellActivity
@@ -238,33 +238,33 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
-                focusTextWithDpad(device, "Mais configurações", "advanced"),
+                focusTextWithDpad(device, "Mais configurações", "advanced")
             )
             device.pressDPadCenter()
             device.waitForIdle()
             assertNotNull(
                 "A explicação completa de privacidade deve permanecer na tela nativa",
-                device.wait(Until.findObject(By.textContains("Cloudflare KV")), 5_000),
+                device.wait(Until.findObject(By.textContains("Cloudflare KV")), 5_000)
             )
             assertNotNull(
                 "Mensagens de sucesso/erro devem ser exibidas dentro do Compose, " +
                     "sem depender do toast WebView",
                 device.wait(
                     Until.findObject(By.text("Operação concluída na sessão Compose.")),
-                    5_000,
-                ),
+                    5_000
+                )
             )
             assertNotNull(
                 "O atalho para a biblioteca deve estar disponível nas opções avançadas",
-                device.findObject(By.text("Abrir biblioteca")),
+                device.findObject(By.text("Abrir biblioteca"))
             )
             assertNotNull(
                 "A exportação de diagnóstico deve estar disponível nas opções avançadas",
-                device.findObject(By.text("Exportar diagnóstico")),
+                device.findObject(By.text("Exportar diagnóstico"))
             )
             assertFalse(
                 "Expandir opções avançadas não pode encerrar a Activity",
-                launchedActivity.isFinishing,
+                launchedActivity.isFinishing
             )
         }
     }
@@ -282,7 +282,7 @@ class CineHubComposeSettingsFlowTest {
         }"""
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
@@ -290,38 +290,38 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar a ação de atualização",
-                focusTextWithDpad(device, "Atualizar", "updater"),
+                focusTextWithDpad(device, "Atualizar", "updater")
             )
             device.pressDPadCenter()
             device.waitForIdle()
 
             assertNotNull(
                 "A ação Atualizar deve abrir uma confirmação nativa antes do download",
-                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000),
+                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000)
             )
             assertNotNull(
                 "A confirmação deve mostrar as notas da versão",
-                device.findObject(By.textContains("Correções e melhorias de estabilidade.")),
+                device.findObject(By.textContains("Correções e melhorias de estabilidade."))
             )
             assertNotNull(
                 "A confirmação deve oferecer cancelamento explícito",
-                device.findObject(By.text("Cancelar")),
+                device.findObject(By.text("Cancelar"))
             )
             assertNotNull(
                 "O início do download deve exigir uma ação de confirmação distinta",
-                device.findObject(By.text("Baixar e preparar")),
+                device.findObject(By.text("Baixar e preparar"))
             )
 
             device.findObject(By.text("Cancelar")).click()
             device.waitForIdle()
             assertTrue(
                 "Cancelar deve fechar o diálogo sem encerrar Configurações",
-                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
+                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000)
             )
             scenario.onActivity { activity ->
                 assertFalse(
                     "Cancelar não pode finalizar a tela de Configurações",
-                    activity.isFinishing,
+                    activity.isFinishing
                 )
             }
 
@@ -332,18 +332,18 @@ class CineHubComposeSettingsFlowTest {
             device.waitForIdle()
             assertNotNull(
                 "A confirmação deve aparecer novamente antes de uma nova tentativa",
-                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000),
+                device.wait(Until.findObject(By.text("Confirmar atualização")), 5_000)
             )
             device.findObject(By.text("Baixar e preparar")).click()
             device.waitForIdle()
             assertTrue(
                 "Confirmar deve fechar o diálogo após emitir a ação de download",
-                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000),
+                device.wait(Until.gone(By.text("Confirmar atualização")), 5_000)
             )
             scenario.onActivity { activity ->
                 assertFalse(
                     "Confirmar atualização não deve fechar Configurações",
-                    activity.isFinishing,
+                    activity.isFinishing
                 )
             }
         }
@@ -355,13 +355,13 @@ class CineHubComposeSettingsFlowTest {
         val context = instrumentation.targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(
-                CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """
+                .putExtra(
+                    CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
+                    """
                     {"theme":"system","subtitleLanguage":"pt","skipSegments":true,
                     "telemetryEnabled":false}
-                """,
-            )
+                """
+                )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             lateinit var launchedActivity: CineHubComposeShellActivity
@@ -373,18 +373,18 @@ class CineHubComposeSettingsFlowTest {
 
             assertTrue(
                 "O D-pad precisa alcançar o botão Salvar depois da rolagem",
-                focusTextWithDpad(device, "Salvar configurações", "save"),
+                focusTextWithDpad(device, "Salvar configurações", "save")
             )
             device.pressDPadCenter()
 
             assertTrue(
                 "Salvar deve devolver o resultado e encerrar a Activity",
-                device.wait(Until.gone(By.text("Salvar configurações")), 5_000),
+                device.wait(Until.gone(By.text("Salvar configurações")), 5_000)
             )
             device.waitForIdle()
             assertTrue(
                 "A Activity deve finalizar somente após a ação Salvar",
-                launchedActivity.isFinishing || launchedActivity.isDestroyed,
+                launchedActivity.isFinishing || launchedActivity.isDestroyed
             )
         }
     }

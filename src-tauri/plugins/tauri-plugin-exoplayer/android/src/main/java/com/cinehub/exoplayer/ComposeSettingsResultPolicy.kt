@@ -9,14 +9,17 @@ internal object ComposeSettingsResultPolicy {
     fun normalize(
         resultOk: Boolean,
         rawAction: String?,
-        rawPayload: String?,
+        rawPayload: String?
     ): ComposeSettingsResult? {
         if (!resultOk) return null
 
         return when (rawAction) {
             "advanced" -> ComposeSettingsResult(action = "advanced", payload = null)
             "library" -> ComposeSettingsResult(action = "library", payload = null)
-            "export_diagnostics" -> ComposeSettingsResult(action = "export_diagnostics", payload = null)
+            "export_diagnostics" -> ComposeSettingsResult(
+                action = "export_diagnostics",
+                payload = null
+            )
             "save" -> {
                 val payload = rawPayload?.takeIf {
                     it.isNotBlank() && it.length <= MAX_PAYLOAD_CHARS

@@ -15,11 +15,11 @@ class NativeBackNavigationPolicyTest {
         listOf(null, "0", "", "true", "null", " 1 ").forEach { result ->
             assertFalse(
                 "Resultado inesperado do WebView: $result",
-                NativeBackNavigationPolicy.isHandledByWebView(result),
+                NativeBackNavigationPolicy.isHandledByWebView(result)
             )
             assertTrue(
                 "A Activity deve encerrar sem retornar ao histórico do WebView: $result",
-                NativeBackNavigationPolicy.shouldFinishActivity(result),
+                NativeBackNavigationPolicy.shouldFinishActivity(result)
             )
         }
     }

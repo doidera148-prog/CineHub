@@ -4,7 +4,7 @@ package com.cinehub.exoplayer
 internal data class ComposeDetailSelection(
     val id: String,
     val kind: String,
-    val contentKind: String,
+    val contentKind: String
 )
 
 internal object ComposeDetailSelectionPolicy {
@@ -12,7 +12,8 @@ internal object ComposeDetailSelectionPolicy {
     private val supportedKinds = setOf("movie", "series", "anime")
 
     fun normalize(id: String?, kind: String?, contentKind: String?): ComposeDetailSelection? {
-        val safeId = id?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_ID_LENGTH } ?: return null
+        val safeId =
+            id?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_ID_LENGTH } ?: return null
         val safeKind = kind?.trim()?.lowercase()?.takeIf { it in supportedKinds } ?: return null
         val safeContentKind = contentKind?.trim()?.lowercase().orEmpty()
         if (safeContentKind.isNotEmpty() && safeContentKind != "anime") return null

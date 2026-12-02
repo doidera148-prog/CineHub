@@ -23,14 +23,14 @@ class CineHubComposeTelemetryConsentTest {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "O consentimento inicial deve ser apresentado pela UI nativa",
-                device.wait(Until.findObject(By.text("Ajude a melhorar o CineHub")), 10_000),
+                device.wait(Until.findObject(By.text("Ajude a melhorar o CineHub")), 10_000)
             )
             assertNotNull(
                 "A explicação de privacidade deve mencionar retenção temporária",
                 device.wait(
                     Until.findObject(By.textContains("Cloudflare KV por até 2 minutos")),
-                    5_000,
-                ),
+                    5_000
+                )
             )
             val deny =
                 device.wait(Until.findObject(By.text("Não permitir")), 5_000)
@@ -66,10 +66,10 @@ class CineHubComposeTelemetryConsentTest {
         val context = instrumentation.targetContext
         val intent =
             Intent(context, ComposeTelemetryConsentHostActivity::class.java)
-            .putExtra(
-                ComposeTelemetryConsentHostActivity.EXTRA_MESSAGE,
-                "Não foi possível salvar sua escolha. O consentimento continua pendente.",
-            )
+                .putExtra(
+                    ComposeTelemetryConsentHostActivity.EXTRA_MESSAGE,
+                    "Não foi possível salvar sua escolha. O consentimento continua pendente."
+                )
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use {
             val device = UiDevice.getInstance(instrumentation)
@@ -79,15 +79,15 @@ class CineHubComposeTelemetryConsentTest {
                     Until.findObject(
                         By.text(
                             "Não foi possível salvar sua escolha. " +
-                                "O consentimento continua pendente.",
-                        ),
+                                "O consentimento continua pendente."
+                        )
                     ),
-                    10_000,
-                ),
+                    10_000
+                )
             )
             assertNotNull(
                 "O usuário ainda precisa poder negar o consentimento",
-                device.findObject(By.text("Não permitir")),
+                device.findObject(By.text("Não permitir"))
             )
         }
     }

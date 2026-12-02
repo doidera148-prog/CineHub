@@ -9,11 +9,11 @@ class ComposeDetailSelectionPolicyTest {
     fun acceptsSupportedMovieAndAnimeSelections() {
         assertEquals(
             ComposeDetailSelection("tt123", "movie", ""),
-            ComposeDetailSelectionPolicy.normalize(" tt123 ", "MOVIE", null),
+            ComposeDetailSelectionPolicy.normalize(" tt123 ", "MOVIE", null)
         )
         assertEquals(
             ComposeDetailSelection("anime:42", "series", "anime"),
-            ComposeDetailSelectionPolicy.normalize("anime:42", "series", "anime"),
+            ComposeDetailSelectionPolicy.normalize("anime:42", "series", "anime")
         )
     }
 
