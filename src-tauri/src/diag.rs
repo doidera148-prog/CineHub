@@ -190,7 +190,7 @@ const COMPOSE_INIT_STAGES: &[&str] = &[
     "frontend_open_home_entered",
     "frontend_open_session_requested",
     "frontend_open_session_resolved",
-    "frontend_open_session_failed",
+    "frontend_open_home_failed",
 ];
 
 /// Registra a travessia frontend → comando Rust/Tauri sem armazenar payloads ou dados da sessão.
