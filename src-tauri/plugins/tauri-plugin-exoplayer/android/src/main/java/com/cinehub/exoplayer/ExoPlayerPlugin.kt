@@ -337,13 +337,23 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val args = try {
             invoke.parseArgs(ComposeSessionOpenArgs::class.java)
         } catch (error: Exception) {
-            Log.e(COMPOSE_INIT_TAG, "stage=parse_arguments result=rejected error_type=${error.javaClass.simpleName}")
+            Log.e(
+                COMPOSE_INIT_TAG,
+                "stage=parse_arguments result=rejected " +
+                    "error_type=${error.javaClass.simpleName}"
+            )
             invoke.reject("payload inválido para abrir a sessão Compose")
             return
         }
-        Log.i(COMPOSE_INIT_TAG, "stage=parse_arguments result=accepted payload_chars=${args.payload.length}")
+        Log.i(
+            COMPOSE_INIT_TAG,
+            "stage=parse_arguments result=accepted payload_chars=${args.payload.length}"
+        )
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            Log.w(COMPOSE_INIT_TAG, "stage=payload_validation result=rejected reason=payload_too_large")
+            Log.w(
+                COMPOSE_INIT_TAG,
+                "stage=payload_validation result=rejected reason=payload_too_large"
+            )
             invoke.reject("snapshot inicial Compose excede o limite permitido")
             return
         }
@@ -362,7 +372,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted")
             invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
         } catch (error: Exception) {
-            Log.e(COMPOSE_INIT_TAG, "stage=start_activity result=failed error_type=${error.javaClass.simpleName}")
+            Log.e(
+                COMPOSE_INIT_TAG,
+                "stage=start_activity result=failed " +
+                    "error_type=${error.javaClass.simpleName}"
+            )
             ComposeSessionBridge.cancelSession(sessionId)
             invoke.reject("não foi possível iniciar a sessão Compose")
         }
