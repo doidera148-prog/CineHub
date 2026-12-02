@@ -1339,6 +1339,7 @@ async function homePage(alive) {
           catalogKind: meta.catalogKind === 'anime' ? 'anime' : '',
           name: String(meta.name || '').slice(0, 120),
           releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+          poster: isWebUrl(meta.poster) ? String(meta.poster).slice(0, 2048) : '',
         })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
       })),
       telemetryConsentRequired: window.CineHubTelemetry?.hasDecision() !== true,
