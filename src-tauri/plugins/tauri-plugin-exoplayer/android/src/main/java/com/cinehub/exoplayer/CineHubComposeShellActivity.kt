@@ -1365,6 +1365,7 @@ internal fun CineHubComposeSettings(
                         modifier = Modifier
                             .testTag("compose-settings-back")
                             .focusRequester(initialFocusRequester)
+                            .dpadFocusTrace("back")
                             .onFocusChanged { state ->
                                 Log.i(
                                     "CineHubFocusDiag",
