@@ -1447,7 +1447,8 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
             Text(
                 "A participação é opcional e fica desativada por padrão. São enviados somente " +
                     "categorias técnicas de erros, versão do app quando disponível e plataforma. " +
-                    "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, " +
+                    "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, " +
+                    "arquivos, mensagens brutas ou seu endereço IP para o GitHub.",
                     "mensagens brutas ou seu endereço IP para o GitHub.",
                 color = Color(0xFFCBD5E1),
                 fontSize = 14.sp
@@ -1669,7 +1670,8 @@ internal fun CineHubComposeSettings(
                                 initialFocusTargetReady = true
                                 Log.i(
                                     "CineHubFocusDiag",
-                                    "settings back positioned size=${it.size.width}x${it.size.height} " +
+                                    "settings back positioned " +
+                                        "size=${it.size.width}x${it.size.height} " +
                                         "attached=${composeHostView.isAttachedToWindow} " +
                                         "windowFocus=${composeHostView.hasWindowFocus()} " +
                                         "hostViewFocus=${composeHostView.hasFocus()}"
@@ -1938,7 +1940,8 @@ internal fun CineHubComposeSettings(
                         fontSize = 13.sp
                     )
                     Text(
-                        "Para proteção contra abuso, o endpoint pode receber metadados de conexão " +
+                        "Para proteção contra abuso, o endpoint pode receber " +
+                            "metadados de conexão " +
                             "para gerar um hash temporário de rede, mantido no Cloudflare KV por " +
                             "até 2 minutos. Esse hash não é incluído nas Issues. O envio pode " +
                             "consumir dados móveis.",
@@ -2177,7 +2180,8 @@ internal fun CineHubComposeSettings(
                     }
                     Text(
                         "O download e a preparação do APK só começam após sua confirmação. " +
-                            "O instalador oficial do Android ainda poderá solicitar confirmação final."
+                            "O instalador oficial do Android ainda poderá solicitar " +
+                                "confirmação final."
                     )
                 }
             },
@@ -2895,7 +2899,8 @@ private fun CineHubTvSessionScreen(
                     )
                     TvText(
                         "A participação é opcional e fica desativada por padrão. São enviados " +
-                            "somente categorias técnicas de erros, versão do app quando disponível " +
+                            "somente categorias técnicas de erros, versão do app " +
+                            "quando disponível " +
                             "e plataforma. Não enviamos títulos assistidos, histórico, addons, " +
                             "URLs, magnets, arquivos, mensagens brutas ou seu endereço IP " +
                             "para o GitHub."
@@ -2904,7 +2909,8 @@ private fun CineHubTvSessionScreen(
                         "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
                             "calcula um hash temporário e mantém essa chave no Cloudflare KV por " +
                             "até 2 minutos. A infraestrutura da Cloudflare também pode processar " +
-                            "metadados de conexão. O hash não é incluído nas Issues. O envio pode " +
+                            "metadados de conexão. O hash não é incluído nas Issues. " +
+                            "O envio pode "
                             "consumir dados móveis. Você pode mudar sua escolha em Configurações " +
                             "→ Dados e privacidade.",
                         color = Color(0xFF9CA3AF)
