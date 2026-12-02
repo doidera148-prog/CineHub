@@ -3282,13 +3282,27 @@ private fun CineHubTvSessionScreen(
                                         onClick = { onSelect(item) },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            TvText(item.title)
-                                            if (item.subtitle.isNotBlank()) {
-                                                TvText(
-                                                    item.subtitle,
-                                                    color = Color.LightGray
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (item.poster != null) {
+                                                AsyncImage(
+                                                    model = item.poster,
+                                                    contentDescription = "Pôster de ${item.title}",
+                                                    modifier = Modifier
+                                                        .width(76.dp)
+                                                        .height(108.dp)
+                                                        .clip(RoundedCornerShape(8.dp)),
+                                                    contentScale = ContentScale.Crop
                                                 )
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                TvText(item.title)
+                                                if (item.subtitle.isNotBlank()) {
+                                                    TvText(item.subtitle, color = Color.LightGray)
+                                                }
                                             }
                                         }
                                     }
@@ -3314,13 +3328,27 @@ private fun CineHubTvSessionScreen(
                                         onClick = { onSelect(item) },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            TvText(item.title)
-                                            if (item.subtitle.isNotBlank()) {
-                                                TvText(
-                                                    item.subtitle,
-                                                    color = Color.LightGray
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (item.poster != null) {
+                                                AsyncImage(
+                                                    model = item.poster,
+                                                    contentDescription = "Pôster de ${item.title}",
+                                                    modifier = Modifier
+                                                        .width(76.dp)
+                                                        .height(108.dp)
+                                                        .clip(RoundedCornerShape(8.dp)),
+                                                    contentScale = ContentScale.Crop
                                                 )
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                TvText(item.title)
+                                                if (item.subtitle.isNotBlank()) {
+                                                    TvText(item.subtitle, color = Color.LightGray)
+                                                }
                                             }
                                         }
                                     }
