@@ -3352,19 +3352,24 @@ private fun CineHubTvSessionScreen(
                                 snapshot.detail.episodes.take(
                                     CineHubComposeShellActivity.MAX_DETAIL_EPISODES
                                 )
-                            ) { _, episode ->
-                                TvButton(onClick = {
-                                    val kind = ComposeDetailSelectionPolicy.episodeKind(
-                                        snapshot.detail.kind,
-                                        snapshot.detail.contentKind
-                                    )
-                                    onStreamSelect(
-                                        "episode",
-                                        episode.id,
-                                        kind,
-                                        snapshot.detail.contentKind
-                                    )
-                                }, modifier = Modifier.fillMaxWidth()) {
+                            ) { episodeIndex, episode ->
+                                TvButton(
+                                    onClick = {
+                                        val kind = ComposeDetailSelectionPolicy.episodeKind(
+                                            snapshot.detail.kind,
+                                            snapshot.detail.contentKind
+                                        )
+                                        onStreamSelect(
+                                            "episode",
+                                            episode.id,
+                                            kind,
+                                            snapshot.detail.contentKind
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("compose-tv-detail-episode-$episodeIndex")
+                                ) {
                                     TvText(
                                         episode.title,
                                         modifier = Modifier.fillMaxWidth()
