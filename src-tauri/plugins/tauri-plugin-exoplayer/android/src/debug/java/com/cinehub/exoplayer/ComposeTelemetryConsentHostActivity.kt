@@ -28,11 +28,11 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
                         lastDecision = allowed
                         setResult(
                             Activity.RESULT_OK,
-                            Intent().putExtra(EXTRA_DECISION, allowed),
+                            Intent().putExtra(EXTRA_DECISION, allowed)
                         )
                         finish()
                     },
-                    message = message,
+                    message = message
                 )
             }
         }
