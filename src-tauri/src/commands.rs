@@ -479,6 +479,24 @@ fn merge_missing(base: &mut Value, extra: &Value) {
     }
 }
 
+/// Tipo Stremio usado para consultar um addon de streams.
+/// "anime" é um contexto interno do CineHub; addons Stremio que só declaram "series"
+/// ainda podem resolver episódios de anime quando o ID realmente satisfaz seus prefixos.
+fn stream_kind_for_addon(addon: &Installed, requested_kind: &str, id: &str) -> Option<&'static str> {
+    if addon.supports("stream", requested_kind, id) {
+        return match requested_kind {
+            "movie" => Some("movie"),
+            "series" => Some("series"),
+            "anime" => Some("anime"),
+            _ => None,
+        };
+    }
+    if requested_kind == "anime" && addon.supports("stream", "series", id) {
+        return Some("series");
+    }
+    None
+}
+
 /// Fontes: junta as fontes de todos os addons com o recurso "stream", e as legendas
 /// de addons com o recurso "subtitles". Cada fonte recebe um aviso quando o app não consegue tocá-la.
 #[tauri::command]
@@ -489,15 +507,32 @@ pub async fn streams(
 ) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
 
+    let mut skipped_addons: Vec<Value> = Vec::new();
     let stream_jobs = addons
         .iter()
-        .filter(|a| a.supports("stream", &kind, &id))
-        .map(|a| {
+        .filter_map(|a| match stream_kind_for_addon(a, &kind, &id) {
+            Some(request_kind) => Some((a, request_kind)),
+            None => {
+                if a.manifest.resources.iter().any(|resource| match resource {
+                    addon::Resource::Name(name) => name == "stream",
+                    addon::Resource::Detailed(detail) => detail.name == "stream",
+                }) {
+                    skipped_addons.push(json!({
+                        "addon": a.manifest.name,
+                        "reason": "unsupported_kind_or_id",
+                        "requestedKind": kind,
+                        "idPrefix": id.split(':').next().unwrap_or("").chars().take(24).collect::<String>(),
+                    }));
+                }
+                None
+            }
+        })
+        .map(|(a, request_kind)| {
             let http = state.http.clone();
             let cache = state.cache.clone();
-            let (kind, id, a) = (kind.clone(), id.clone(), a.clone());
+            let (request_kind, id, a) = (request_kind.to_string(), id.clone(), a.clone());
             async move {
-                match bounded(addon::streams(&http, &cache, &a, &kind, &id)).await {
+                match bounded(addon::streams(&http, &cache, &a, &request_kind, &id)).await {
                     Ok(list) => (
                         list.into_iter()
                             .map(|mut s| {
@@ -509,7 +544,7 @@ pub async fn streams(
                     ),
                     Err(e) => (
                         Vec::new(),
-                        Some(json!({ "addon": a.manifest.name, "error": e })),
+                        Some(json!({ "addon": a.manifest.name, "kind": request_kind, "error": e })),
                     ),
                 }
             }
@@ -541,7 +576,7 @@ pub async fn streams(
         .filter(|s| s.get("url").and_then(Value::as_str).is_some())
         .collect();
 
-    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors }))
+    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "skippedAddons": skipped_addons }))
 }
 
 /// Marca o que o app consegue fazer com cada fonte e adiciona o nome do addon.
@@ -855,6 +890,45 @@ fn normalize_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn anime_streams_fall_back_to_series_only_when_addon_manifest_accepts_episode_id() {
+        use crate::addon::{Manifest, Resource, ResourceDetail};
+
+        let torrentio = Installed {
+            transport_url: "https://torrentio.example/manifest.json".into(),
+            manifest: Manifest {
+                id: "torrentio".into(),
+                version: "1".into(),
+                name: "Torrentio".into(),
+                description: None,
+                logo: None,
+                types: vec!["movie".into(), "series".into()],
+                id_prefixes: Some(vec!["tt".into()]),
+                resources: vec![Resource::Detailed(ResourceDetail {
+                    name: "stream".into(),
+                    types: Some(vec!["movie".into(), "series".into()]),
+                    id_prefixes: None,
+                })],
+                catalogs: Vec::new(),
+            },
+        };
+
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "tt2298919:1:1"),
+            Some("series")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "kitsu:12345:1:1"),
+            None,
+            "não deve forçar um ID Kitsu em addon que só aceita IMDb"
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "tt2298919:1:1"),
+            Some("series")
+        );
+        assert_eq!(stream_kind_for_addon(&torrentio, "movie", "tt2298919"), Some("movie"));
+    }
+
     #[tokio::test]
     async fn catalog_request_cancellation_drops_pending_operation() {
         use std::sync::atomic::{AtomicBool, Ordering};
