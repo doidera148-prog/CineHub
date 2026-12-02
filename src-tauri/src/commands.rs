@@ -533,27 +533,48 @@ pub async fn streams(
             let (request_kind, id, a) = (request_kind.to_string(), id.clone(), a.clone());
             async move {
                 match bounded(addon::streams(&http, &cache, &a, &request_kind, &id)).await {
-                    Ok(list) => (
-                        list.into_iter()
-                            .map(|mut s| {
-                                annotate(&mut s, &a.manifest.name);
-                                s
+                    Ok(list) => {
+                        let result_count = list.len();
+                        let attempted = json!({
+                            "addon": a.manifest.name,
+                            "kind": request_kind,
+                            "resultCount": result_count,
+                        });
+                        let streams = list
+                            .into_iter()
+                            .map(|mut stream| {
+                                annotate(&mut stream, &a.manifest.name);
+                                stream
                             })
-                            .collect::<Vec<Value>>(),
-                        None,
-                    ),
-                    Err(e) => (
-                        Vec::new(),
-                        Some(json!({ "addon": a.manifest.name, "kind": request_kind, "error": e })),
-                    ),
+                            .collect::<Vec<Value>>();
+                        (streams, None, Some(attempted))
+                    }
+                    Err(error) => {
+                        let attempted = json!({
+                            "addon": a.manifest.name,
+                            "kind": request_kind,
+                            "failed": true,
+                        });
+                        (
+                            Vec::new(),
+                            Some(json!({
+                                "addon": a.manifest.name,
+                                "kind": request_kind,
+                                "error": error,
+                            })),
+                            Some(attempted),
+                        )
+                    }
                 }
             }
         });
     let mut streams: Vec<Value> = Vec::new();
     let mut errors: Vec<Value> = Vec::new();
-    for (list, error) in join_all(stream_jobs).await {
+    let mut attempted_addons: Vec<Value> = Vec::new();
+    for (list, error, attempted) in join_all(stream_jobs).await {
         streams.extend(list);
         errors.extend(error);
+        attempted_addons.extend(attempted);
     }
 
     let sub_jobs = addons
@@ -576,7 +597,7 @@ pub async fn streams(
         .filter(|s| s.get("url").and_then(Value::as_str).is_some())
         .collect();
 
-    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "skippedAddons": skipped_addons }))
+    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "attemptedAddons": attempted_addons, "skippedAddons": skipped_addons }))
 }
 
 /// Marca o que o app consegue fazer com cada fonte e adiciona o nome do addon.
