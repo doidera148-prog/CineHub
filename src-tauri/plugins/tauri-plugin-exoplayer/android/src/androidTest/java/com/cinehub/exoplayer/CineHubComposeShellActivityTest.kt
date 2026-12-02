@@ -97,6 +97,60 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvDpadMovesThroughCategoriesAndCatalogItems() {
+        org.junit.Assume.assumeTrue(composeRule.activity.isGoogleTvDevice)
+        composeRule.waitForIdle()
+        awaitRealWindowFocus()
+
+        val payload =
+            """
+            {"rows":[{"title":"Catálogo de teste","metas":[
+                {"id":"tt123","name":"Primeiro filme","releaseInfo":"2026","type":"movie"},
+                {"id":"tt456","name":"Segundo filme","releaseInfo":"2025","type":"movie"}
+            ]}]}
+            """.trimIndent()
+        assertTrue(composeRule.activity.updateComposeSnapshot("home", payload))
+        composeRule.waitForIdle()
+
+        assertEventuallyFocused("compose-tv-root-back")
+        composeRule.onNodeWithTag("compose-tv-root-back").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-category-movie")
+
+        composeRule.onNodeWithTag("compose-category-movie").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-first-catalog-item")
+
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-second-catalog-item")
+
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-first-catalog-item")
+
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-category-movie")
+
+        composeRule.onNodeWithTag("compose-category-movie").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-root-back")
+    }
+
+    @Test
     fun backKeyFinishesThePreviewActivity() {
         val activityBeforeBack = composeRule.activity
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
