@@ -484,7 +484,11 @@ fn merge_missing(base: &mut Value, extra: &Value) {
 /// Tipo Stremio usado para consultar um addon de streams.
 /// "anime" é um contexto interno do CineHub; addons Stremio que só declaram "series"
 /// ainda podem resolver episódios de anime quando o ID realmente satisfaz seus prefixos.
-fn stream_kind_for_addon(addon: &Installed, requested_kind: &str, id: &str) -> Option<&'static str> {
+fn stream_kind_for_addon(
+    addon: &Installed,
+    requested_kind: &str,
+    id: &str,
+) -> Option<&'static str> {
     if addon.supports("stream", requested_kind, id) {
         return match requested_kind {
             "movie" => Some("movie"),
@@ -604,7 +608,9 @@ pub async fn streams(
         .filter(|s| s.get("url").and_then(Value::as_str).is_some())
         .collect();
 
-    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "attemptedAddons": attempted_addons, "skippedAddons": skipped_addons }))
+    Ok(
+        json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "attemptedAddons": attempted_addons, "skippedAddons": skipped_addons }),
+    )
 }
 
 /// Marca o que o app consegue fazer com cada fonte e adiciona o nome do addon.
@@ -954,7 +960,10 @@ mod tests {
             stream_kind_for_addon(&torrentio, "series", "tt2298919:1:1"),
             Some("series")
         );
-        assert_eq!(stream_kind_for_addon(&torrentio, "movie", "tt2298919"), Some("movie"));
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "movie", "tt2298919"),
+            Some("movie")
+        );
     }
 
     #[test]
@@ -993,7 +1002,10 @@ mod tests {
             stream_kind_for_addon(&torrentio, "anime", "kitsu:12345:1:1"),
             Some("anime")
         );
-        assert_eq!(stream_kind_for_addon(&torrentio, "anime", "mal:12345:1:1"), None);
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "mal:12345:1:1"),
+            None
+        );
         assert_eq!(
             stream_kind_for_addon(&torrentio, "series", "tt10919486:1:1"),
             Some("series"),
