@@ -22,7 +22,8 @@ class CineHubComposeAddonsFlowTest {
               "message": "Addon instalado."
             }
         """.trimIndent()
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
