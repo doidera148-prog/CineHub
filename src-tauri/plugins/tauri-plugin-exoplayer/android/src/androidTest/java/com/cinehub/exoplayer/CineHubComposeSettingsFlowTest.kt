@@ -95,21 +95,14 @@ class CineHubComposeSettingsFlowTest {
         focusTarget: String,
         maxAttempts: Int = 96,
     ): Boolean {
-        // O foco do Compose não é publicado de forma consistente como
-        // AccessibilityNodeInfo.isFocused em todas as imagens Google TV.
-        // A confirmação vem do onFocusChanged real no composable-alvo.
-        device.executeShellCommand("logcat -c")
-        var focusLog = ""
+        // Consulta a semântica publicada pelo próprio Compose. Isso evita
+        // depender do buffer/tag do logcat ou de AccessibilityNodeInfo.isFocused,
+        // ambos inconsistentes entre imagens do emulador Google TV.
+        val focusedDescription = "cinehub-focus:$focusTarget"
         repeat(maxAttempts) {
             device.pressDPadDown()
             device.waitForIdle()
-            // Pare assim que o alvo realmente receber foco. Enviar dezenas de
-            // DOWN após alcançá-lo desloca o foco e invalida a ação seguinte.
-            focusLog = device.executeShellCommand("logcat -d -s CineHubDpadFocus:I")
-            if (focusLog.lineSequence().any { line ->
-                    line.contains("focused target=$focusTarget")
-                }
-            ) {
+            if (device.wait(Until.findObject(By.desc(focusedDescription)), 100) != null) {
                 return true
             }
             SystemClock.sleep(25)
@@ -124,7 +117,7 @@ class CineHubComposeSettingsFlowTest {
             .getOrDefault("<hierarquia indisponível>")
         System.err.println(
             "CINEHUB_DPAD_DIAGNOSTIC target=$phrase focusTarget=$focusTarget " +
-                "focusLog=$focusLog hierarchy=$hierarchy",
+                "expectedDescription=$focusedDescription hierarchy=$hierarchy",
         )
         return false
     }
