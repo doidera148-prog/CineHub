@@ -8,11 +8,11 @@ class DecoderTypePolicyTest {
     fun olderAndroidVersionsAreUnknownRatherThanGuessingFromCodecNames() {
         assertEquals(
             DecoderTypePolicy.UNKNOWN,
-            DecoderTypePolicy.classify(24, true, false),
+            DecoderTypePolicy.classify(24, true, false)
         )
         assertEquals(
             DecoderTypePolicy.UNKNOWN,
-            DecoderTypePolicy.classify(28, false, true),
+            DecoderTypePolicy.classify(28, false, true)
         )
     }
 
@@ -20,11 +20,11 @@ class DecoderTypePolicyTest {
     fun api29AndNewerUseThePlatformHardwareAccelerationFlags() {
         assertEquals(
             DecoderTypePolicy.HARDWARE,
-            DecoderTypePolicy.classify(29, true, false),
+            DecoderTypePolicy.classify(29, true, false)
         )
         assertEquals(
             DecoderTypePolicy.SOFTWARE,
-            DecoderTypePolicy.classify(35, false, true),
+            DecoderTypePolicy.classify(35, false, true)
         )
     }
 
@@ -32,19 +32,18 @@ class DecoderTypePolicyTest {
     fun ambiguousOrMissingCodecMetadataRemainsUnknown() {
         assertEquals(
             DecoderTypePolicy.UNKNOWN,
-            DecoderTypePolicy.classify(35, null, null),
+            DecoderTypePolicy.classify(35, null, null)
         )
         assertEquals(
             DecoderTypePolicy.UNKNOWN,
-            DecoderTypePolicy.classify(35, true, true),
+            DecoderTypePolicy.classify(35, true, true)
         )
         assertEquals(
             DecoderTypePolicy.UNKNOWN,
-            DecoderTypePolicy.classify(35, false, false),
+            DecoderTypePolicy.classify(35, false, false)
         )
     }
 }
-
 
 class PlayerBufferPolicyTest {
     @Test

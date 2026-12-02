@@ -24,17 +24,17 @@ class CineHubComposeAddonsFlowTest {
         """.trimIndent()
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, payload)
+                .putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "O resultado da operação precisa aparecer na tela Addons nativa",
-                device.wait(Until.findObject(By.text("Addon instalado.")), 10_000),
+                device.wait(Until.findObject(By.text("Addon instalado.")), 10_000)
             )
             assertNotNull(
                 "A lista de addons permanece disponível após a mensagem de status",
-                device.findObject(By.text("Addon instalado")),
+                device.findObject(By.text("Addon instalado"))
             )
         }
     }

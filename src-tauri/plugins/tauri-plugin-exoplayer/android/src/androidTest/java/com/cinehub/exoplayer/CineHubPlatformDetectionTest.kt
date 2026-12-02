@@ -14,10 +14,10 @@ class CineHubPlatformDetectionTest {
         val expected = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(
-                CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """{"theme":"system"}""",
-            )
+                .putExtra(
+                    CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
+                    """{"theme":"system"}"""
+                )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
@@ -25,7 +25,7 @@ class CineHubPlatformDetectionTest {
                     "A seleção de experiência deve seguir a feature oficial " +
                         "LEANBACK do dispositivo",
                     expected,
-                    activity.isGoogleTvDevice,
+                    activity.isGoogleTvDevice
                 )
             }
         }

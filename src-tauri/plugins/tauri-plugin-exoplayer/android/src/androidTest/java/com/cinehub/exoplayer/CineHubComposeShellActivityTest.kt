@@ -51,20 +51,20 @@ class CineHubComposeShellActivityTest {
         assertEventuallyFocused("compose-close")
         assertEquals(
             ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName,
+            composeRule.activity.lastFocusedNodeName
         )
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         assertEquals(
             ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName,
+            composeRule.activity.lastFocusedNodeName
         )
         awaitRealWindowFocus()
         assertEventuallyFocused("compose-close")
         assertEquals(
             ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName,
+            composeRule.activity.lastFocusedNodeName
         )
     }
 
@@ -101,7 +101,7 @@ class CineHubComposeShellActivityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
@@ -130,7 +130,7 @@ class CineHubComposeShellActivityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
+                .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -145,7 +145,10 @@ class CineHubComposeShellActivityTest {
                     instrumentation.waitForIdleSync()
                 }
             scenario.onActivity { activity ->
-                assertFalse("Compose detail must remain open during D-pad navigation", activity.isFinishing)
+                assertFalse(
+                    "Compose detail must remain open during D-pad navigation",
+                    activity.isFinishing
+                )
             }
         }
     }
@@ -155,10 +158,10 @@ class CineHubComposeShellActivityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(
-                CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD,
-                "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1),
-            )
+                .putExtra(
+                    CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD,
+                    "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1)
+                )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
@@ -181,9 +184,11 @@ class CineHubComposeShellActivityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent =
             android.content.Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
 
-        androidx.test.core.app.ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+        androidx.test.core.app.ActivityScenario.launch<CineHubComposeShellActivity>(
+            intent
+        ).use { scenario ->
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
                 org.junit.Assert.assertEquals(1, activity.loadedCatalogCount)
@@ -191,5 +196,4 @@ class CineHubComposeShellActivityTest {
             }
         }
     }
-
 }

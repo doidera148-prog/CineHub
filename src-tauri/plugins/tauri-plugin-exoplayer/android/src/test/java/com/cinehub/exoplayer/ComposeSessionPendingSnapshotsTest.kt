@@ -16,9 +16,9 @@ class ComposeSessionPendingSnapshotsTest {
         assertEquals(
             mapOf(
                 "home" to """{"revision":3}""",
-                "settings" to """{"revision":2}""",
+                "settings" to """{"revision":2}"""
             ),
-            pending.drain(),
+            pending.drain()
         )
         assertTrue(pending.drain().isEmpty())
     }

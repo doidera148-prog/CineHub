@@ -4,10 +4,10 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
-import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONObject
 
 /**
  * Process-local transport for the single foreground Compose session.
@@ -21,11 +21,13 @@ internal object ComposeSessionBridge {
         val webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
         val sequence: AtomicLong = AtomicLong(0),
-        val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots(),
+        val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
     @Volatile private var pendingWebView: WeakReference<WebView>? = null
+
     @Volatile private var active: Session? = null
 
     fun registerWebView(webView: WebView) {
@@ -98,7 +100,7 @@ internal object ComposeSessionBridge {
             sessionId = sessionId,
             sequence = session.sequence.incrementAndGet(),
             type = type,
-            payload = payload,
+            payload = payload
         )
         val normalized = ComposeSessionEventPolicy.normalize(event) ?: return false
         val webView = session.webView.get() ?: return false

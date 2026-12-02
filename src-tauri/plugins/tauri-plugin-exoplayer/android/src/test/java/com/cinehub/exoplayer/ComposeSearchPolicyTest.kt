@@ -19,7 +19,10 @@ class ComposeSearchPolicyTest {
 
     @Test
     fun limitsSearchQueryToTwoHundredCharacters() {
-        assertEquals(ComposeSearchPolicy.MAX_QUERY_CHARS, ComposeSearchPolicy.normalizeQuery("x".repeat(250))?.length)
+        assertEquals(
+            ComposeSearchPolicy.MAX_QUERY_CHARS,
+            ComposeSearchPolicy.normalizeQuery("x".repeat(250))?.length
+        )
     }
 
     @Test

@@ -34,16 +34,22 @@ class ExoPlayerUrlValidatorTest {
             "ftp://cdn.example/video.mkv",
             "/storage/emulated/0/video.mkv",
             "--script=/tmp/payload.lua",
-            "",
+            ""
         ).forEach { url ->
-            assertFalse("URL não deveria ser reproduzível: $url", ExoPlayerUrlValidator.isPlayableUrl(url))
+            assertFalse(
+                "URL não deveria ser reproduzível: $url",
+                ExoPlayerUrlValidator.isPlayableUrl(url)
+            )
         }
     }
 
     @Test
     fun rejectsHttpUrlsWithoutAValidHost() {
         listOf("http://", "https:///video.mp4", "https://", "://missing-scheme").forEach { url ->
-            assertFalse("URL sem host deveria ser recusada: $url", ExoPlayerUrlValidator.isPlayableUrl(url))
+            assertFalse(
+                "URL sem host deveria ser recusada: $url",
+                ExoPlayerUrlValidator.isPlayableUrl(url)
+            )
         }
     }
 

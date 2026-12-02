@@ -11,15 +11,15 @@ class ComposeShellFocusPolicyTest {
             ComposeShellFocusPolicy.Node.CLOSE,
             ComposeShellFocusPolicy.next(
                 ComposeShellFocusPolicy.Node.FEATURED,
-                ComposeShellFocusPolicy.Direction.UP,
-            ),
+                ComposeShellFocusPolicy.Direction.UP
+            )
         )
         assertEquals(
             ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
             ComposeShellFocusPolicy.next(
                 ComposeShellFocusPolicy.Node.FEATURED,
-                ComposeShellFocusPolicy.Direction.DOWN,
-            ),
+                ComposeShellFocusPolicy.Direction.DOWN
+            )
         )
     }
 
@@ -29,8 +29,8 @@ class ComposeShellFocusPolicyTest {
             ComposeShellFocusPolicy.Node.FEATURED,
             ComposeShellFocusPolicy.next(
                 ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
-                ComposeShellFocusPolicy.Direction.UP,
-            ),
+                ComposeShellFocusPolicy.Direction.UP
+            )
         )
     }
 
@@ -40,8 +40,8 @@ class ComposeShellFocusPolicyTest {
             ComposeShellFocusPolicy.Node.FEATURED,
             ComposeShellFocusPolicy.next(
                 ComposeShellFocusPolicy.Node.CLOSE,
-                ComposeShellFocusPolicy.Direction.DOWN,
-            ),
+                ComposeShellFocusPolicy.Direction.DOWN
+            )
         )
     }
 
