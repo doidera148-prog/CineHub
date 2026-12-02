@@ -21,7 +21,7 @@ internal object ComposeSessionBridge {
         val webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
         val sequence: AtomicLong = AtomicLong(0),
-        val pendingSnapshots: MutableMap<String, String> = linkedMapOf(),
+        val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots(),
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -53,8 +53,7 @@ internal object ComposeSessionBridge {
         val current = active?.takeIf { it.id == sessionId } ?: return false
         val webView = current.webView.get() ?: pendingWebView?.get() ?: return false
         current.activity = WeakReference(activity)
-        val queued = current.pendingSnapshots.toMap()
-        current.pendingSnapshots.clear()
+        val queued = current.pendingSnapshots.drain()
         if (queued.isNotEmpty()) {
             mainHandler.post {
                 val latest = active
@@ -74,7 +73,7 @@ internal object ComposeSessionBridge {
         val activity = current.activity?.get() as? CineHubComposeShellActivity
         if (activity == null) {
             // Bounded by the existing screen allowlist: latest state wins per screen.
-            current.pendingSnapshots[screen] = payload
+            current.pendingSnapshots.put(screen, payload)
             return true
         }
         mainHandler.post {
