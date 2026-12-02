@@ -51,15 +51,16 @@ internal object ComposeSessionBridge {
     fun attach(activity: Activity, sessionId: String): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
         val current = active?.takeIf { it.id == sessionId } ?: return false
+        val composeActivity = activity as? CineHubComposeShellActivity ?: return false
         if (current.webView.get() == null && pendingWebView?.get() == null) return false
-        current.activity = WeakReference(activity)
+        current.activity = WeakReference(composeActivity)
         val queued = current.pendingSnapshots.drain()
         if (queued.isNotEmpty()) {
             mainHandler.post {
                 val latest = active
-                if (latest?.id == sessionId && latest.activity?.get() === activity) {
+                if (latest?.id == sessionId && latest.activity?.get() === composeActivity) {
                     queued.forEach { (screen, payload) ->
-                        activity.updateComposeSnapshot(screen, payload)
+                        composeActivity.updateComposeSnapshot(screen, payload)
                     }
                 }
             }
