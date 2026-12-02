@@ -151,6 +151,57 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvDpadMovesThroughDetailEpisodesAndBack() {
+        org.junit.Assume.assumeTrue(composeRule.activity.isGoogleTvDevice)
+        composeRule.waitForIdle()
+        awaitRealWindowFocus()
+
+        val payload =
+            """
+            {
+                "id":"tt123",
+                "kind":"series",
+                "contentKind":"",
+                "name":"Série de teste",
+                "description":"Sinopse",
+                "releaseInfo":"2026",
+                "genres":["Drama"],
+                "videos":[
+                    {"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
+                    {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}
+                ]
+            }
+            """.trimIndent()
+        assertTrue(composeRule.activity.updateComposeSnapshot("details", payload))
+        composeRule.waitForIdle()
+
+        assertEventuallyFocused("compose-tv-root-back")
+        composeRule.onNodeWithTag("compose-tv-root-back").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-detail-episode-0")
+
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-detail-episode-1")
+
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-detail-episode-0")
+
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performKeyInput {
+            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
+        }
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-root-back")
+    }
+
+    @Test
     fun backKeyFinishesThePreviewActivity() {
         val activityBeforeBack = composeRule.activity
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
