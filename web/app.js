@@ -2702,6 +2702,24 @@ async function loadStreams(kind, id, label, meta) {
   }
   if (seq !== streamsSeq) return;
   const { subtitles = [], errors = [] } = result;
+  const skippedAddons = Array.isArray(result.skippedAddons) ? result.skippedAddons : [];
+  if (skippedAddons.length) {
+    logEvent('WARN', 'addons ignoraram fontes por incompatibilidade de tipo ou ID', {
+      source: 'addon_streams', component: 'addon_client', phase: 'stream_compatibility',
+      requestedKind: kind,
+      skippedAddons: skippedAddons.slice(0, 20).map((addon) => ({
+        addon: String(addon.addon || 'Addon').slice(0, 80),
+        reason: String(addon.reason || 'unsupported_kind_or_id').slice(0, 48),
+        idPrefix: String(addon.idPrefix || '').slice(0, 24),
+      })),
+    });
+  }
+  const torrentioSkipped = skippedAddons.some((addon) =>
+    String(addon.addon || '').toLowerCase().includes('torrentio')
+  );
+  const emptySourcesMessage = torrentioSkipped
+    ? 'O Torrentio não aceita o identificador deste episódio. O catálogo precisa fornecer um ID compatível (IMDb) para pesquisar torrents.'
+    : 'Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.';
   // Fontes que tocam vêm primeiro, depois as de maior resolução (e dublagem em português).
   const allStreams = Array.isArray(result.streams) ? result.streams : [];
   const streams = sortStreams(allStreams);
@@ -2714,6 +2732,7 @@ async function loadStreams(kind, id, label, meta) {
       title: String(label || 'Título').slice(0, 160),
       retryLabel: 'Buscar fontes novamente',
       errorCount: Math.min(errors.length, 100),
+      message: streams.length ? '' : emptySourcesMessage,
       options: streams.slice(0, 200).map((stream) => ({
         name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
         title: String(stream.title || '').slice(0, 180),
@@ -2753,6 +2772,7 @@ async function loadStreams(kind, id, label, meta) {
       title: String(label || 'Título').slice(0, 160),
       retryLabel: 'Buscar fontes novamente',
       errorCount: Math.min(errors.length, 100),
+      message: streams.length ? '' : emptySourcesMessage,
       options: streams.slice(0, 200).map((stream) => ({
         name: String(stream.name || stream.addonName || 'Fonte').slice(0, 120),
         title: String(stream.title || '').slice(0, 180),
@@ -2802,7 +2822,7 @@ async function loadStreams(kind, id, label, meta) {
   if (!streams.length) {
     const message = document.createElement('p');
     message.className = 'muted';
-    message.textContent = 'Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.';
+    message.textContent = emptySourcesMessage;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'chip';
