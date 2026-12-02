@@ -18,7 +18,8 @@ class CineHubComposeSettingsFlowTest {
     fun activitySemanticsConfirmsInitialBackButtonFocus() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
                 """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
@@ -58,7 +59,8 @@ class CineHubComposeSettingsFlowTest {
         // UiAutomator's By.focused(true) reports accessibility/input focus differently
         // from Compose's FocusState. The Compose semantics regression test below is
         // the source of truth for the actual focused composable.
-        val backButtonVisible = device.wait(Until.findObject(By.text("Voltar")), 5_000) != null
+        val backButtonVisible =
+            device.wait(Until.findObject(By.text("Voltar")), 5_000) != null
         var composeHostHasFocus = false
         var activityState = "<Activity indisponível>"
         scenario.onActivity { activity ->
@@ -69,7 +71,8 @@ class CineHubComposeSettingsFlowTest {
                 "decorHasFocus=${decor.hasFocus()} focusedView=${focusedView?.javaClass?.name ?: "<none>"}"
         }
         if (!backButtonVisible || !composeHostHasFocus) {
-            val hierarchyFile = java.io.File(
+            val hierarchyFile =
+                java.io.File(
                 InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
                 "compose-settings-initial-focus.xml",
             )
@@ -105,7 +108,9 @@ class CineHubComposeSettingsFlowTest {
             SystemClock.sleep(25)
         }
 
-        val hierarchyFile = java.io.File(
+        val hierarchyFile =
+
+            java.io.File(
             InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
             "compose-settings-focus.xml",
         )
@@ -124,7 +129,8 @@ class CineHubComposeSettingsFlowTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val payload = """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}"""
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -146,7 +152,8 @@ class CineHubComposeSettingsFlowTest {
             )
 
             device.pressDPadCenter()
-            val enabledConsent = device.wait(
+            val enabledConsent =
+                device.wait(
                 Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Ligado")),
                 5_000,
             )
@@ -160,7 +167,8 @@ class CineHubComposeSettingsFlowTest {
             // do UiAutomator, que diverge do FocusState do Compose.
             device.pressDPadCenter()
             device.waitForIdle()
-            val disabledAgain = device.wait(
+            val disabledAgain =
+                device.wait(
                 Until.findObject(By.textContains("Compartilhar diagnósticos técnicos: Desligado")),
                 5_000,
             )
@@ -182,10 +190,14 @@ class CineHubComposeSettingsFlowTest {
     fun advancedSettingsActionReturnsToCallerInsteadOfSavingSnapshot() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
-                """{"theme":"dark","subtitleLanguage":"en","skipSegments":false,"telemetryEnabled":true,"message":"Operação concluída na sessão Compose."}""",
+                """
+                    {"theme":"dark","subtitleLanguage":"en","skipSegments":false,"telemetryEnabled":true,
+                    "message":"Operação concluída na sessão Compose."}
+                    """.trimIndent(),
             )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -230,7 +242,8 @@ class CineHubComposeSettingsFlowTest {
             "updateAvailable":true,
             "updateNotes":"Correções e melhorias de estabilidade.\nA confirmação do Android continua obrigatória."
         }"""
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
@@ -296,7 +309,8 @@ class CineHubComposeSettingsFlowTest {
     fun saveActionClosesSettingsOnlyAfterUserConfirms() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(
                 CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD,
                 """{"theme":"system","subtitleLanguage":"pt","skipSegments":true,"telemetryEnabled":false}""",
