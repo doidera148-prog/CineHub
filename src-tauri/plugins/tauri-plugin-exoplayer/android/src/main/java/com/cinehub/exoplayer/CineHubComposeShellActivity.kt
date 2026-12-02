@@ -151,7 +151,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
         composeSessionId = incomingSessionId?.takeIf { ComposeSessionBridge.attach(this, it) }
         Log.i(
             "CineHubComposeInit",
-            "stage=activity_attach result=${if (composeSessionId != null) "accepted" else "rejected"}"
+            "stage=activity_attach result=" +
+                if (composeSessionId != null) "accepted" else "rejected"
         )
         lastFocusedNodeName = savedInstanceState
             ?.getString(STATE_LAST_FOCUSED_NODE)
@@ -179,7 +180,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
         if (composeSessionId != null) {
             val initial = parseComposeSessionSnapshot("home", initialSessionPayload.orEmpty())
             if (initial == null) {
-                Log.e("CineHubComposeInit", "stage=initial_snapshot result=rejected reason=parse_failed")
+                Log.e(
+                    "CineHubComposeInit",
+                    "stage=initial_snapshot result=rejected reason=parse_failed"
+                )
                 finish()
                 return
             }
@@ -321,7 +325,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
             Log.i("CineHubComposeInit", "stage=set_content returned")
             return
         }
-        Log.e("CineHubComposeInit", "stage=compose_session result=not_started reason=attach_failed_or_missing_id")
+        Log.e(
+            "CineHubComposeInit",
+            "stage=compose_session result=not_started " +
+                "reason=attach_failed_or_missing_id"
+        )
         val streamsPayload = intent.getStringExtra(EXTRA_STREAMS_PAYLOAD)
         val settingsPayload = intent.getStringExtra(EXTRA_SETTINGS_PAYLOAD)
         val addonsPayload = intent.getStringExtra(EXTRA_ADDONS_PAYLOAD)
