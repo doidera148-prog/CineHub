@@ -950,6 +950,40 @@ mod tests {
         assert_eq!(stream_kind_for_addon(&torrentio, "movie", "tt2298919"), Some("movie"));
     }
 
+    #[test]
+    fn current_torrentio_manifest_accepts_anime_and_kitsu_episode_ids() {
+        use crate::addon::{Manifest, Resource, ResourceDetail};
+
+        let torrentio = Installed {
+            transport_url: "https://torrentio.example/manifest.json".into(),
+            manifest: Manifest {
+                id: "com.stremio.torrentio.addon".into(),
+                version: "0.0.15".into(),
+                name: "Torrentio".into(),
+                description: None,
+                logo: None,
+                types: vec!["movie".into(), "series".into(), "anime".into()],
+                id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
+                resources: vec![Resource::Detailed(ResourceDetail {
+                    name: "stream".into(),
+                    types: Some(vec!["movie".into(), "series".into(), "anime".into()]),
+                    id_prefixes: None,
+                })],
+                catalogs: Vec::new(),
+            },
+        };
+
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "tt2298919:1:1"),
+            Some("anime")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "kitsu:12345:1:1"),
+            Some("anime")
+        );
+        assert_eq!(stream_kind_for_addon(&torrentio, "anime", "mal:12345:1:1"), None);
+    }
+
     #[tokio::test]
     async fn catalog_request_cancellation_drops_pending_operation() {
         use std::sync::atomic::{AtomicBool, Ordering};
