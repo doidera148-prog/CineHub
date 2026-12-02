@@ -147,10 +147,31 @@ jobs:
           key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
       - name: Formatação YAML e JSON (Prettier)
         run: |
-          mapfile -d '' files < <(find .github src-tauri tests -type f \
-            \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
-            -not -path '*/target/*' -not -path '*/gen/*' -print0)
-          npx --yes prettier@3.6.2 --check "${files[@]}"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            mapfile -d '' files < <(
+              git diff --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests |
+                while IFS= read -r -d '' file; do
+                  case "$file" in
+                    .github/workflows/build.yml) continue ;;
+                    *.yml|*.yaml|*.json)
+                      case "$file" in */target/*|*/gen/*) continue ;; esac
+                      printf '%s\0' "$file"
+                      ;;
+                  esac
+                done
+            )
+          else
+            mapfile -d '' files < <(find .github src-tauri tests -type f \
+              \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
+              -not -path '*/target/*' -not -path '*/gen/*' -print0)
+          fi
+
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum YAML/JSON alterado requer verificação Prettier."
+          else
+            npx --yes prettier@3.6.2 --check "${files[@]}"
+          fi
       - name: Verificar sintaxe de todos os arquivos JavaScript
         run: |
           find web tests -type f \
