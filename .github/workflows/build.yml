@@ -588,6 +588,22 @@ jobs:
           key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
+      - name: Configurar espelho Maven Central para Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/00-cinehub-maven-central-mirror.gradle" <<'GRADLE'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "MavenCentralGoogleMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
       - name: Definir versionCode crescente para atualização interna
         working-directory: src-tauri
         env:
