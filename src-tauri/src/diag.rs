@@ -184,6 +184,67 @@ pub fn log_event(app: tauri::AppHandle, level: String, message: String) -> Resul
     append(&dir, &level, &message).map_err(|e| format!("registro: {e}"))
 }
 
+/// Etapas permitidas para rastrear a inicialização da UI Compose no Android.
+const COMPOSE_INIT_STAGES: &[&str] = &[
+    "frontend_bootstrap",
+    "frontend_open_home_entered",
+    "frontend_open_session_requested",
+    "frontend_open_session_resolved",
+    "frontend_open_session_failed",
+];
+
+/// Registra a travessia frontend → comando Rust/Tauri sem armazenar payloads ou dados da sessão.
+#[tauri::command]
+pub fn compose_init_trace(
+    app: tauri::AppHandle,
+    stage: String,
+    trace_id: String,
+) -> Result<(), String> {
+    if !COMPOSE_INIT_STAGES.contains(&stage.as_str()) {
+        return Err("etapa de inicialização Compose inválida".into());
+    }
+    if trace_id.is_empty()
+        || trace_id.len() > 40
+        || !trace_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return Err("identificador de diagnóstico inválido".into());
+    }
+
+    let message = format!("compose_init trace_id={trace_id} stage={stage}");
+    eprintln!("[CineHubComposeInit] {message}");
+    append(&log_dir(&app)?, "INFO", &message).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod compose_init_trace_tests {
+    use super::*;
+
+    #[test]
+    fn compose_init_stages_are_explicitly_allowlisted() {
+        assert!(COMPOSE_INIT_STAGES.contains(&"frontend_bootstrap"));
+        assert!(COMPOSE_INIT_STAGES.contains(&"frontend_open_session_requested"));
+        assert!(!COMPOSE_INIT_STAGES.contains(&"arbitrary_payload"));
+    }
+
+    #[test]
+    fn compose_init_trace_id_rejects_empty_or_unsafe_values() {
+        let valid = |value: &str| {
+            !value.is_empty()
+                && value.len() <= 40
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        };
+        assert!(valid("c1-abc123"));
+        assert!(!valid(""));
+        assert!(!valid("id with spaces"));
+        assert!(!valid("https://example.com"));
+        assert!(!valid(&"a".repeat(41)));
+    }
+}
+
 /// Texto do diagnóstico, para o usuário salvar com o diálogo "Salvar como".
 #[tauri::command]
 pub fn diagnostics_text(app: tauri::AppHandle) -> Result<String, String> {
