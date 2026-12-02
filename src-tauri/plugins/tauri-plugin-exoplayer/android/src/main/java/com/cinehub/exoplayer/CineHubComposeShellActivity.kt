@@ -2716,12 +2716,12 @@ private fun CineHubPlatformSessionScreen(
         var query by remember(snapshot.screen) { mutableStateOf("") }
         var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
         val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
-        if (snapshot.screen == "home") {
-            filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
-        } else {
-            snapshot.catalogs
+            if (snapshot.screen == "home") {
+                filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
+            } else {
+                snapshot.catalogs
+            }
         }
-    }
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
