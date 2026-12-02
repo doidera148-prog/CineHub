@@ -25,6 +25,7 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // O modo web ainda não tem equivalência para os comandos nativos Rust/Tauri.
+console.info('[CineHubComposeInit] stage=web_app_bootstrap android=' + /Android/i.test(navigator.userAgent) + ' tauriInvoke=' + (typeof window.__TAURI__?.core?.invoke === 'function'));
 // Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
 const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
 const invoke = (cmd, args) => {
@@ -1292,8 +1293,28 @@ async function homePage(alive) {
 
   let composeSessionOpening = false;
   let latestComposeHomePayload = null;
+  const logComposeInit = (stage, fields = {}) => {
+    const details = Object.entries(fields)
+      .map(([key, value]) => key + '=' + String(value).replace(/[\\s\\r\\n]/g, '_').slice(0, 80))
+      .join(' ');
+    console.info('[CineHubComposeInit] stage=' + stage + (details ? ' ' + details : ''));
+  };
   const openNativeHome = async () => {
-    if (!/Android/i.test(navigator.userAgent) || !alive()) return;
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const isAlive = alive();
+    const nativeBridge = window.CineHubNative;
+    logComposeInit('web_open_native_home_entered', {
+      android: isAndroid,
+      alive: isAlive,
+      bridgeAvailable: Boolean(nativeBridge),
+      openSessionType: typeof nativeBridge?.openSession,
+      updateSessionType: typeof nativeBridge?.updateSession,
+      sessionPresent: Boolean(nativeBridge?.sessionId),
+    });
+    if (!isAndroid || !isAlive) {
+      logComposeInit('web_open_native_home_skipped', { reason: !isAndroid ? 'not_android' : 'app_not_alive' });
+      return;
+    }
     const snapshot = {
       rows: rows.slice(0, 18).map((row) => ({
         title: String(row.title || 'Catálogo').slice(0, 100),
@@ -1317,23 +1338,41 @@ async function homePage(alive) {
       showAndroidComposeUnavailable('Os dados iniciais excederam o limite seguro da interface nativa. Reinicie o aplicativo para tentar novamente.');
       return;
     }
-    if (composeSessionOpening) return;
+    if (composeSessionOpening) {
+      logComposeInit('web_open_native_home_skipped', { reason: 'session_opening' });
+      return;
+    }
     try {
-      if (!window.CineHubNative.sessionId) {
+      if (!nativeBridge?.sessionId) {
+        if (typeof nativeBridge?.openSession !== 'function') {
+          throw new Error('native_open_session_unavailable');
+        }
         composeSessionOpening = true;
+        logComposeInit('web_open_session_requested', { payloadChars: payload.length });
         try {
-          await window.CineHubNative.openSession(payload);
+          await nativeBridge.openSession(payload);
+          logComposeInit('web_open_session_resolved', { sessionPresent: Boolean(nativeBridge.sessionId) });
         } finally {
           composeSessionOpening = false;
         }
         if (latestComposeHomePayload && latestComposeHomePayload !== payload) {
-          await window.CineHubNative.updateSession('home', latestComposeHomePayload);
+          logComposeInit('web_update_home_after_open_requested');
+          await nativeBridge.updateSession('home', latestComposeHomePayload);
         }
       } else {
-        await window.CineHubNative.updateSession('home', payload);
+        logComposeInit('web_update_home_requested', { payloadChars: payload.length });
+        await nativeBridge.updateSession('home', payload);
+        logComposeInit('web_update_home_resolved');
       }
       markAndroidComposeActive();
+      logComposeInit('web_compose_home_activated');
     } catch (error) {
+      logComposeInit('web_compose_home_failed', {
+        errorName: error?.name || 'unknown',
+        errorMessage: error?.message || 'no_message',
+        bridgeAvailable: Boolean(nativeBridge),
+        openSessionType: typeof nativeBridge?.openSession,
+      });
       logEvent('WARN', 'interface nativa Compose não pôde ser iniciada', {
         source: 'native_ui', component: 'compose_home', phase: 'native_bridge_call',
         codeRef: 'web.app.compose_home.open',
