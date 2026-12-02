@@ -1330,6 +1330,7 @@ async function homePage(alive) {
       return;
     }
     const snapshot = {
+      _diagnosticId: composeInitTraceId,
       rows: rows.slice(0, 18).map((row) => ({
         title: String(row.title || 'Catálogo').slice(0, 100),
         metas: (row.metas || []).slice(0, 12).map((meta) => ({
@@ -1383,7 +1384,7 @@ async function homePage(alive) {
       markAndroidComposeActive();
       logComposeInit('web_compose_home_activated');
     } catch (error) {
-      await traceComposeInit('frontend_open_session_failed');
+      await traceComposeInit('frontend_open_home_failed');
       logComposeInit('web_compose_home_failed', {
         errorName: error?.name || 'unknown',
         errorMessage: error?.message === 'native_open_session_unavailable' ? 'native_open_session_unavailable' : 'rejected',
