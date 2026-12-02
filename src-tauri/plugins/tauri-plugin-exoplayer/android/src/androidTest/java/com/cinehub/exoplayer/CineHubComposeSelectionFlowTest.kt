@@ -15,9 +15,14 @@ import org.junit.Test
 class CineHubComposeSelectionFlowTest {
     @Test
     fun selectingAnimeEpisodeReturnsEpisodeIdAndAnimeContextToParent() {
-        val payload = """{"id":"tt123","kind":"series","contentKind":"anime","name":"Anime de teste","description":"Sinopse","releaseInfo":"2026","genres":["Ação"],"videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}"""
+        val payload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"anime","name":"Anime de teste","description":"Sinopse",
+            "releaseInfo":"2026","genres":["Ação"],"videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}
+            """.trimIndent()
         withDetailHost(payload) { scenario, device ->
-            val episode = requireNotNull(device.wait(Until.findObject(By.textContains("Piloto")), 10_000)) {
+            val episode =
+                requireNotNull(device.wait(Until.findObject(By.textContains("Piloto")), 10_000)) {
                 "O episódio precisa estar visível na tela Compose"
             }
             episode.click()
@@ -52,9 +57,14 @@ class CineHubComposeSelectionFlowTest {
 
     @Test
     fun movieSourcesActionReturnsMovieIdentifierToParent() {
-        val payload = """{"id":"tt456","kind":"movie","contentKind":"","name":"Filme de teste","description":"Sinopse","releaseInfo":"2026","genres":["Drama"],"videos":[]}"""
+        val payload =
+            """
+            {"id":"tt456","kind":"movie","contentKind":"","name":"Filme de teste","description":"Sinopse",
+            "releaseInfo":"2026","genres":["Drama"],"videos":[]}
+            """.trimIndent()
         withDetailHost(payload) { scenario, device ->
-            val sourcesButton = requireNotNull(
+            val sourcesButton =
+                requireNotNull(
                 device.wait(Until.findObject(By.text("Ver fontes disponíveis")), 10_000),
             ) { "O botão de fontes precisa estar visível para filmes" }
             sourcesButton.click()
@@ -87,12 +97,16 @@ class CineHubComposeSelectionFlowTest {
         }
     }
 
-
     @Test
     fun selectingStreamReturnsOnlyItsBoundedIndex() {
-        val payload = """{"title":"Filme de teste","options":[{"name":"Fonte 1080p","title":"H.264 · Português","addon":"Addon teste","note":"Direto","playable":true,"external":false}]}"""
+        val payload =
+            """
+            {"title":"Filme de teste","options":[{"name":"Fonte 1080p","title":"H.264 · Português",
+            "addon":"Addon teste","note":"Direto","playable":true,"external":false}]}
+            """.trimIndent()
         withStreamsHost(payload) { scenario, device ->
-            val stream = requireNotNull(device.wait(Until.findObject(By.text("Fonte 1080p")), 10_000)) {
+            val stream =
+                requireNotNull(device.wait(Until.findObject(By.text("Fonte 1080p")), 10_000)) {
                 "A fonte deve estar visível na tela Compose"
             }
             stream.click()
@@ -112,7 +126,12 @@ class CineHubComposeSelectionFlowTest {
 
     @Test
     fun torrentFileSelectionUsesCustomComposeHeadingWithoutRetryControl() {
-        val payload = """{"heading":"Escolha o arquivo","title":"Torrent de teste","retryLabel":"","options":[{"name":"Filme 1.mkv","title":"1.2 GB","note":"Português","playable":true},{"name":"Filme 2.mkv","title":"900 MB","note":"Inglês","playable":true}]}"""
+        val payload =
+            """
+            {"heading":"Escolha o arquivo","title":"Torrent de teste","retryLabel":"",
+            "options":[{"name":"Filme 1.mkv","title":"1.2 GB","note":"Português","playable":true},
+            {"name":"Filme 2.mkv","title":"900 MB","note":"Inglês","playable":true}]}
+            """.trimIndent()
         withStreamsHost(payload) { scenario, device ->
             assertNotNull(
                 "O título específico do seletor torrent deve ser exibido",
@@ -122,7 +141,8 @@ class CineHubComposeSelectionFlowTest {
                 "O seletor torrent não deve mostrar ação de nova busca de fontes",
                 device.wait(Until.gone(By.text("Buscar fontes novamente")), 1_000),
             )
-            val file = requireNotNull(device.wait(Until.findObject(By.text("Filme 2.mkv")), 10_000)) {
+            val file =
+                requireNotNull(device.wait(Until.findObject(By.text("Filme 2.mkv")), 10_000)) {
                 "O segundo arquivo torrent deve estar visível"
             }
             file.click()
@@ -140,7 +160,8 @@ class CineHubComposeSelectionFlowTest {
     fun retrySourcesReturnsRetryActionWithoutAStreamIndex() {
         val payload = """{"title":"Filme sem fontes","options":[],"errorCount":1}"""
         withStreamsHost(payload) { scenario, device ->
-            val retry = requireNotNull(device.wait(Until.findObject(By.text("Buscar fontes novamente")), 10_000)) {
+            val retry =
+                requireNotNull(device.wait(Until.findObject(By.text("Buscar fontes novamente")), 10_000)) {
                 "A ação de tentar novamente deve estar visível"
             }
             retry.click()
@@ -164,7 +185,8 @@ class CineHubComposeSelectionFlowTest {
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val testContext = instrumentation.targetContext
-        val intent = Intent(testContext, ComposeDetailResultHostActivity::class.java)
+        val intent =
+            Intent(testContext, ComposeDetailResultHostActivity::class.java)
             .putExtra(ComposeDetailResultHostActivity.EXTRA_STREAMS_PAYLOAD, payload)
         ActivityScenario.launch<ComposeDetailResultHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
@@ -179,7 +201,8 @@ class CineHubComposeSelectionFlowTest {
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val testContext = instrumentation.targetContext
-        val intent = Intent(testContext, ComposeDetailResultHostActivity::class.java)
+        val intent =
+            Intent(testContext, ComposeDetailResultHostActivity::class.java)
             .putExtra(ComposeDetailResultHostActivity.EXTRA_PAYLOAD, payload)
         ActivityScenario.launch<ComposeDetailResultHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
