@@ -27,7 +27,10 @@ class CineHubComposeTelemetryConsentTest {
             )
             assertNotNull(
                 "A explicação de privacidade deve mencionar retenção temporária",
-                device.wait(Until.findObject(By.textContains("Cloudflare KV por até 2 minutos")), 5_000),
+                device.wait(
+                    Until.findObject(By.textContains("Cloudflare KV por até 2 minutos")),
+                    5_000,
+                ),
             )
             val deny =
                 device.wait(Until.findObject(By.text("Não permitir")), 5_000)
@@ -73,7 +76,12 @@ class CineHubComposeTelemetryConsentTest {
             assertNotNull(
                 "A falha de persistência precisa ser explicada na própria UI Compose",
                 device.wait(
-                    Until.findObject(By.text("Não foi possível salvar sua escolha. O consentimento continua pendente.")),
+                    Until.findObject(
+                        By.text(
+                            "Não foi possível salvar sua escolha. " +
+                                "O consentimento continua pendente.",
+                        ),
+                    ),
                     10_000,
                 ),
             )
