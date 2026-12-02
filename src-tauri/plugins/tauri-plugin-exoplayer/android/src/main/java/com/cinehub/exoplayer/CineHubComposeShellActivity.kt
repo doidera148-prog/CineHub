@@ -2015,11 +2015,7 @@ private fun CineHubPlatformSessionScreen(
                 onStreamPick = onStreamPick,
                 onAddonAction = onAddonAction,
                 onAddonManualInstall = onAddonManualInstall,
-                onSettingsSave = onSettingsSave,
-                onUpdaterAction = onUpdaterAction,
                 onTelemetryConsent = onTelemetryConsent,
-                onDiagnosticsExport = onDiagnosticsExport,
-                onTorrentStatsRefresh = onTorrentStatsRefresh,
             )
         }
         return
@@ -2145,11 +2141,7 @@ private fun CineHubTvSessionScreen(
     onStreamPick: (Int, String) -> Unit,
     onAddonAction: (String, String) -> Unit,
     onAddonManualInstall: (String) -> Unit,
-    onSettingsSave: (String) -> Unit,
-    onUpdaterAction: (String, String) -> Unit,
     onTelemetryConsent: (Boolean) -> Unit,
-    onDiagnosticsExport: () -> Unit,
-    onTorrentStatsRefresh: () -> Unit,
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
