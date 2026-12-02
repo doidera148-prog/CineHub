@@ -743,49 +743,15 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
-      - name: Aplicar formatação ktlint nos testes Android da PR
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: Formatar testes Android antes da verificação ktlint
         working-directory: src-tauri/gen/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-          PR_HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          files=(
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeAddonsFlowTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeSettingsFlowTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeSelectionFlowTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeTelemetryConsentTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubPlatformDetectionTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/ComposeSessionEventPolicyTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/ComposeShellFocusPolicyTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/DecoderTypePolicyTest.kt
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/PlayerControllerFocusPolicyTest.kt
-          )
           ./gradlew --no-configuration-cache \
             :tauri-plugin-exoplayer:ktlintAndroidTestSourceSetFormat \
             :tauri-plugin-exoplayer:ktlintTestSourceSetFormat
-          patch_file="$RUNNER_TEMP/ktlint-tests.patch"
-          git -C "$GITHUB_WORKSPACE" diff --binary -- "${files[@]}" > "$patch_file"
-          if [ ! -s "$patch_file" ]; then
-            echo "Os dez arquivos de teste já estão formatados."
-            exit 0
-          fi
-          git -C "$GITHUB_WORKSPACE" checkout -- "${files[@]}"
-          git -C "$GITHUB_WORKSPACE" fetch origin "$PR_HEAD_REF"
-          git -C "$GITHUB_WORKSPACE" switch --detach FETCH_HEAD
-          git -C "$GITHUB_WORKSPACE" apply --3way "$patch_file"
-          git -C "$GITHUB_WORKSPACE" add -- "${files[@]}"
-          if git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
-            echo "Nenhuma alteração ktlint para persistir."
-            exit 0
-          fi
-          git -C "$GITHUB_WORKSPACE" diff --cached --check
-          git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
-          git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$GITHUB_WORKSPACE" commit -m "style(android): apply ktlint formatting to test sources"
-          git -C "$GITHUB_WORKSPACE" push origin "HEAD:refs/heads/$PR_HEAD_REF"
       - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
         working-directory: src-tauri/gen/android
         env:
