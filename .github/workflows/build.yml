@@ -728,10 +728,14 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          format_status=0
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat || format_status=$?
           mkdir -p "$RUNNER_TEMP/ktlint-formatted"
           cp -R ../../plugins/tauri-plugin-exoplayer/android/src "$RUNNER_TEMP/ktlint-formatted/"
           git -C "$GITHUB_WORKSPACE" checkout -- src-tauri/plugins/tauri-plugin-exoplayer/android/src
+          if [ "$format_status" -ne 0 ]; then
+            echo "::warning::ktlintFormat terminou com status $format_status; fontes parcialmente formatadas foram preservadas para revisão. O ktlintCheck continuará sendo a validação bloqueante."
+          fi
       - name: Enviar fontes formatadas para revisão
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
