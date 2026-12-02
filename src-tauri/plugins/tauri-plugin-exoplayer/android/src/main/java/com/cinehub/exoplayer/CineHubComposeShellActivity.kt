@@ -266,6 +266,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         } else if (settingsPayload != null) {
             setContent {
                 CineHubSettingsScreen(
+                    isGoogleTv = isGoogleTvDevice,
                     payload = settingsPayload,
                     onClose = ::finish,
                     onSave = ::saveSettings,
@@ -411,6 +412,7 @@ private fun CineHubComposeTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun CineHubSettingsScreen(
+    isGoogleTv: Boolean,
     payload: String,
     onClose: () -> Unit,
     onSave: (String) -> Unit,
@@ -419,7 +421,7 @@ private fun CineHubSettingsScreen(
     onTorrentStatsRefresh: () -> Unit,
     onUpdaterAction: (String, String) -> Unit = { _, _ -> },
 ) {
-    CineHubComposeTheme {
+    val settingsContent: @Composable () -> Unit = {
         CineHubComposeSettings(
             payload = payload,
             onClose = onClose,
@@ -429,6 +431,13 @@ private fun CineHubSettingsScreen(
             onTorrentStatsRefresh = onTorrentStatsRefresh,
             onUpdaterAction = onUpdaterAction,
         )
+    }
+    if (isGoogleTv) {
+        CineHubTvTheme {
+            CineHubComposeTheme(content = settingsContent)
+        }
+    } else {
+        CineHubComposeTheme(content = settingsContent)
     }
 }
 
@@ -1995,6 +2004,7 @@ private fun CineHubPlatformSessionScreen(
 ) {
     if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
         CineHubSettingsScreen(
+            isGoogleTv = isGoogleTv,
             payload = snapshot.settingsPayload,
             onClose = { onNavigate("back") },
             onSave = onSettingsSave,
