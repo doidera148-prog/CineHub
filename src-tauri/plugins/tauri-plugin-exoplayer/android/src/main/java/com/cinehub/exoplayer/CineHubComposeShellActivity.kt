@@ -1494,14 +1494,11 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
                 false
             } else {
                 when (event.key) {
-                    Key.DirectionUp -> up?.let { requester ->
-                        requester.requestFocus()
-                        true
-                    } ?: false
-                    Key.DirectionDown -> down?.let { requester ->
-                        requester.requestFocus()
-                        true
-                    } ?: false
+                    // Only consume a D-pad direction when its explicit target
+                    // actually accepts focus. If a conditional target is not
+                    // composed yet, Compose can still run its spatial fallback.
+                    Key.DirectionUp -> up?.requestFocus() ?: false
+                    Key.DirectionDown -> down?.requestFocus() ?: false
                     else -> false
                 }
             }
