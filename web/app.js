@@ -2702,7 +2702,21 @@ async function loadStreams(kind, id, label, meta) {
   }
   if (seq !== streamsSeq) return;
   const { subtitles = [], errors = [] } = result;
+  const attemptedAddons = Array.isArray(result.attemptedAddons) ? result.attemptedAddons : [];
   const skippedAddons = Array.isArray(result.skippedAddons) ? result.skippedAddons : [];
+  if (attemptedAddons.length || skippedAddons.length) {
+    logEvent('INFO', 'resultado da seleção de addons para busca de fontes', {
+      source: 'addon_streams', component: 'addon_client', phase: 'stream_dispatch',
+      requestedKind: kind,
+      attemptedAddons: attemptedAddons.slice(0, 20).map((addon) => ({
+        addon: String(addon.addon || 'Addon').slice(0, 80),
+        kind: String(addon.kind || '').slice(0, 16),
+        resultCount: Number.isInteger(addon.resultCount) ? addon.resultCount : 0,
+        failed: addon.failed === true,
+      })),
+      skippedCount: skippedAddons.length,
+    });
+  }
   if (skippedAddons.length) {
     logEvent('WARN', 'addons ignoraram fontes por incompatibilidade de tipo ou ID', {
       source: 'addon_streams', component: 'addon_client', phase: 'stream_compatibility',
@@ -2717,9 +2731,14 @@ async function loadStreams(kind, id, label, meta) {
   const torrentioSkipped = skippedAddons.some((addon) =>
     String(addon.addon || '').toLowerCase().includes('torrentio')
   );
+  const torrentioAttempt = attemptedAddons.find((addon) =>
+    String(addon.addon || '').toLowerCase().includes('torrentio')
+  );
   const emptySourcesMessage = torrentioSkipped
-    ? 'O Torrentio não aceita o identificador deste episódio. O catálogo precisa fornecer um ID compatível (IMDb) para pesquisar torrents.'
-    : 'Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.';
+    ? 'O Torrentio não aceita o identificador deste episódio. O catálogo precisa fornecer um ID compatível (IMDb ou Kitsu) para pesquisar torrents.'
+    : (torrentioAttempt && !torrentioAttempt.failed
+      ? 'O Torrentio foi consultado, mas não retornou fontes para este episódio. Outros provedores também podem não ter este título indexado.'
+      : 'Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente.');
   // Fontes que tocam vêm primeiro, depois as de maior resolução (e dublagem em português).
   const allStreams = Array.isArray(result.streams) ? result.streams : [];
   const streams = sortStreams(allStreams);
