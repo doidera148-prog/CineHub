@@ -706,6 +706,22 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
+      - name: Gerar fontes formatadas pelo ktlint para revisão
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -euo pipefail
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          mkdir -p "$RUNNER_TEMP/ktlint-formatted"
+          cp -R ../../plugins/tauri-plugin-exoplayer/android/src "$RUNNER_TEMP/ktlint-formatted/"
+          git -C "$GITHUB_WORKSPACE" checkout -- src-tauri/plugins/tauri-plugin-exoplayer/android/src
+      - name: Enviar fontes formatadas para revisão
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ktlint-formatted-android-sources
+          path: ${{ runner.temp }}/ktlint-formatted/src/
+          if-no-files-found: error
       - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
         working-directory: src-tauri/gen/android
         env:
