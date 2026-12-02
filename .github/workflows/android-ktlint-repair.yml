@@ -15,6 +15,7 @@ jobs:
     if: ${{ github.repository == 'doidera148-prog/CineHub' && github.ref == 'refs/heads/feat/android-compose-primary-foundation' }}
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Checkout da branch alvo
@@ -28,6 +29,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+
+      - name: Instalar Tauri CLI
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
+
+      - name: Preparar Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Gerar projeto Android Tauri
+        working-directory: src-tauri
+        run: cargo tauri android init
 
       - name: Baixar patch KtLint revisado da execução original
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
