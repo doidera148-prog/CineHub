@@ -21,6 +21,7 @@ internal object ComposeSessionBridge {
         val webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
         val sequence: AtomicLong = AtomicLong(0),
+        val pendingSnapshots: MutableMap<String, String> = linkedMapOf(),
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -33,23 +34,49 @@ internal object ComposeSessionBridge {
 
     fun newSessionId(): String = UUID.randomUUID().toString().replace("-", "")
 
+    /**
+     * Reserves the session before startActivity(). JavaScript may issue its first
+     * update as soon as the open command resolves, before Activity.onCreate()
+     * reaches attach(); keep only the newest snapshot for each screen meanwhile.
+     */
+    @Synchronized
+    fun beginSession(sessionId: String): Boolean {
+        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
+        val webView = pendingWebView?.get() ?: active?.webView?.get() ?: return false
+        active = Session(sessionId, WeakReference(webView), null)
+        return true
+    }
+
     @Synchronized
     fun attach(activity: Activity, sessionId: String): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
-        val webView = pendingWebView?.get() ?: active?.webView?.get() ?: return false
-        val current = active
-        if (current == null || current.id != sessionId) {
-            active = Session(sessionId, WeakReference(webView), WeakReference(activity))
-        } else {
-            current.activity = WeakReference(activity)
+        val current = active?.takeIf { it.id == sessionId } ?: return false
+        val webView = current.webView.get() ?: pendingWebView?.get() ?: return false
+        current.activity = WeakReference(activity)
+        val queued = current.pendingSnapshots.toMap()
+        current.pendingSnapshots.clear()
+        if (queued.isNotEmpty()) {
+            mainHandler.post {
+                val latest = active
+                if (latest?.id == sessionId && latest.activity?.get() === activity) {
+                    queued.forEach { (screen, payload) ->
+                        activity.updateComposeSnapshot(screen, payload)
+                    }
+                }
+            }
         }
         return true
     }
 
+    @Synchronized
     fun updateSnapshot(sessionId: String, screen: String, payload: String): Boolean {
-        val current = active ?: return false
-        if (current.id != sessionId) return false
-        val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return false
+        val current = active?.takeIf { it.id == sessionId } ?: return false
+        val activity = current.activity?.get() as? CineHubComposeShellActivity
+        if (activity == null) {
+            // Bounded by the existing screen allowlist: latest state wins per screen.
+            current.pendingSnapshots[screen] = payload
+            return true
+        }
         mainHandler.post {
             val latest = active
             if (latest?.id == sessionId && latest.activity?.get() === activity) {
@@ -57,6 +84,11 @@ internal object ComposeSessionBridge {
             }
         }
         return true
+    }
+
+    @Synchronized
+    fun cancelSession(sessionId: String) {
+        if (active?.id == sessionId && active?.activity?.get() == null) active = null
     }
 
     fun emit(sessionId: String, type: String, payload: Map<String, String> = emptyMap()): Boolean {
