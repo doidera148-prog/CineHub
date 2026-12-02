@@ -2831,9 +2831,17 @@ private fun CineHubPlatformSessionScreen(
                                     ) {
                                         Text(
                                             label,
-                                            color = if (selected) Color.White else Color(0xFFB7B0C8),
+                                            color = if (selected) {
+                                                Color.White
+                                            } else {
+                                                Color(0xFFB7B0C8)
+                                            },
                                             fontSize = 14.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            fontWeight = if (selected) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Medium
+                                            }
                                         )
                                     }
                                 }
@@ -2878,7 +2886,8 @@ private fun CineHubPlatformSessionScreen(
                                                 if (item.poster != null) {
                                                     AsyncImage(
                                                         model = item.poster,
-                                                        contentDescription = "Pôster de ${item.title}",
+                                                        contentDescription =
+                                                            "Pôster de ${item.title}",
                                                         modifier = Modifier.fillMaxSize(),
                                                         contentScale = ContentScale.Crop
                                                     )
@@ -2970,7 +2979,11 @@ private fun CineHubPlatformSessionScreen(
                                     color = if (selected) Color(0xFFE4D9FF) else Color(0xFF9691A2),
                                     fontSize = 9.sp,
                                     maxLines = 1,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (selected) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    }
                                 )
                                 if (selected) {
                                     Box(
@@ -3427,13 +3440,19 @@ private fun CineHubTvSessionScreen(
                                     TvButton(
                                         onClick = { selectedCategory = category },
                                         modifier = Modifier.testTag("compose-category-$category")
-                                    ) { TvText(if (selectedCategory == category) "✓ $label" else label) }
+                                    ) {
+                                        TvText(if (selectedCategory == category) "✓ $label" else label)
+                                    }
                                 }
                         }
                     }
                     if (visibleCatalogs.isEmpty()) {
                         TvText(
-                            if (snapshot.screen == "home") "Nenhum título disponível nesta categoria." else "Nenhum catálogo disponível."
+                            if (snapshot.screen == "home") {
+                                "Nenhum título disponível nesta categoria."
+                            } else {
+                                "Nenhum catálogo disponível."
+                            }
                         )
                     }
                     LazyColumn(
