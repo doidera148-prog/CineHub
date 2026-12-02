@@ -46,7 +46,7 @@ class CineHubComposeShellActivityTest {
             listOf("tt-anime"),
             filterPreviewCatalogs(catalogs, "anime").flatMap { row -> row.items }.map { it.id }
         )
-        assertTrue(filterPreviewCatalogs(catalogs, "all").single().items.size == 3)
+        assertEquals(3, filterPreviewCatalogs(catalogs, "all").single().items.size)
     }
 
     @Test
