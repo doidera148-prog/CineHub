@@ -1203,10 +1203,14 @@ internal fun CineHubComposeTelemetryConsent(
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.dpadFocusTrace(target: String): Modifier = onFocusChanged { state ->
-    if (state.isFocused) {
-        Log.i("CineHubDpadFocus", "focused target=$target")
-    }
+@Composable
+private fun Modifier.dpadFocusTrace(target: String): Modifier {
+    var isFocused by remember(target) { mutableStateOf(false) }
+    return this
+        .onFocusChanged { state -> isFocused = state.isFocused }
+        .semantics {
+            contentDescription = if (isFocused) "cinehub-focus:$target" else "cinehub-target:$target"
+        }
 }
 
 private fun Modifier.dpadRoute(
@@ -1431,8 +1435,8 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(consentFocusRequester)
                         .dpadRoute(up = skipFocusRequester, down = torrentFocusRequester)
-                        .dpadFocusTrace("consent")
                         .semantics { contentDescription = if (telemetryEnabled) "telemetry-consent-enabled" else "telemetry-consent-disabled" }
+                        .dpadFocusTrace("consent")
                         .testTag("compose-settings-telemetry-consent"),
                 ) {
                     Text("Compartilhar diagnósticos técnicos: " + if (telemetryEnabled) "Ligado" else "Desligado")
