@@ -12,7 +12,8 @@ class CineHubPlatformDetectionTest {
     fun activityDetectsLeanbackFeatureWithoutChangingMobileClassification() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val expected = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, """{"theme":"system"}""")
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
