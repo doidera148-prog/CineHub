@@ -751,6 +751,7 @@ jobs:
             echo "Os dez arquivos de teste já estão formatados."
             exit 0
           fi
+          git -C "$GITHUB_WORKSPACE" checkout -- "${files[@]}"
           git -C "$GITHUB_WORKSPACE" fetch origin "$PR_HEAD_REF"
           git -C "$GITHUB_WORKSPACE" switch --detach FETCH_HEAD
           git -C "$GITHUB_WORKSPACE" apply --3way "$patch_file"
