@@ -575,7 +575,7 @@ private fun CineHubSettingsScreen(
     }
 }
 
-private data class PreviewItem(
+internal data class PreviewItem(
     val id: String,
     val kind: String,
     val contentKind: String,
@@ -584,9 +584,9 @@ private data class PreviewItem(
     val poster: String? = null
 )
 
-private data class PreviewCatalog(val title: String, val items: List<PreviewItem>)
+internal data class PreviewCatalog(val title: String, val items: List<PreviewItem>)
 
-private fun filterPreviewCatalogs(
+internal fun filterPreviewCatalogs(
     catalogs: List<PreviewCatalog>,
     category: String
 ): List<PreviewCatalog> {
