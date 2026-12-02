@@ -23,12 +23,13 @@ class ComposeDetailResultHostActivity : ComponentActivity() {
     internal var selectionResultData: Intent? = null
         private set
 
-    private val detailLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result: ActivityResult ->
-        selectionResultCode = result.resultCode
-        selectionResultData = result.data
-    }
+    private val detailLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+        ) { result: ActivityResult ->
+            selectionResultCode = result.resultCode
+            selectionResultData = result.data
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,13 +38,16 @@ class ComposeDetailResultHostActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             val streamsPayload = intent.getStringExtra(EXTRA_STREAMS_PAYLOAD)
             val detailPayload = intent.getStringExtra(EXTRA_PAYLOAD)
-            val targetIntent = when {
-                !streamsPayload.isNullOrBlank() -> Intent(this, CineHubComposeShellActivity::class.java)
-                    .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, streamsPayload)
-                !detailPayload.isNullOrBlank() -> Intent(this, CineHubComposeShellActivity::class.java)
-                    .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, detailPayload)
-                else -> error("A detail or streams payload is required for this test host")
-            }
+            val targetIntent =
+                when {
+                    !streamsPayload.isNullOrBlank() ->
+                        Intent(this, CineHubComposeShellActivity::class.java)
+                            .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, streamsPayload)
+                    !detailPayload.isNullOrBlank() ->
+                        Intent(this, CineHubComposeShellActivity::class.java)
+                            .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, detailPayload)
+                    else -> error("A detail or streams payload is required for this test host")
+                }
             detailLauncher.launch(targetIntent)
         }
     }
