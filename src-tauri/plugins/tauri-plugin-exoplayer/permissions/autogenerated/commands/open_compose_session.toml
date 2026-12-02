@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-open-compose-session"
+description = "Enables the open_compose_session command."
+commands.allow = ["open_compose_session"]
+
+[[permission]]
+identifier = "deny-open-compose-session"
+description = "Denies the open_compose_session command."
+commands.deny = ["open_compose_session"]
