@@ -3,6 +3,7 @@ package com.cinehub.exoplayer
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.WebView
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -24,6 +25,8 @@ internal object ComposeSessionBridge {
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
 
+    private const val TAG = "CineHubComposeInit"
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile private var pendingWebView: WeakReference<WebView>? = null
@@ -32,6 +35,7 @@ internal object ComposeSessionBridge {
 
     fun registerWebView(webView: WebView) {
         pendingWebView = WeakReference(webView)
+        Log.i(TAG, "stage=webview_registered attached=true")
     }
 
     fun newSessionId(): String = UUID.randomUUID().toString().replace("-", "")
@@ -43,20 +47,43 @@ internal object ComposeSessionBridge {
      */
     @Synchronized
     fun beginSession(sessionId: String): Boolean {
-        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
-        val webView = pendingWebView?.get() ?: active?.webView?.get() ?: return false
+        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) {
+            Log.w(TAG, "stage=begin_session result=rejected reason=invalid_session_id")
+            return false
+        }
+        val webView = pendingWebView?.get() ?: active?.webView?.get()
+        if (webView == null) {
+            Log.e(TAG, "stage=begin_session result=rejected reason=webview_not_registered")
+            return false
+        }
         active = Session(sessionId, WeakReference(webView), null)
+        Log.i(TAG, "stage=begin_session result=accepted")
         return true
     }
 
     @Synchronized
     fun attach(activity: Activity, sessionId: String): Boolean {
-        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) return false
-        val current = active?.takeIf { it.id == sessionId } ?: return false
-        val composeActivity = activity as? CineHubComposeShellActivity ?: return false
-        if (current.webView.get() == null && pendingWebView?.get() == null) return false
+        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) {
+            Log.w(TAG, "stage=attach result=rejected reason=invalid_session_id")
+            return false
+        }
+        val current = active?.takeIf { it.id == sessionId }
+        if (current == null) {
+            Log.e(TAG, "stage=attach result=rejected reason=session_not_active")
+            return false
+        }
+        val composeActivity = activity as? CineHubComposeShellActivity
+        if (composeActivity == null) {
+            Log.e(TAG, "stage=attach result=rejected reason=unexpected_activity")
+            return false
+        }
+        if (current.webView.get() == null && pendingWebView?.get() == null) {
+            Log.e(TAG, "stage=attach result=rejected reason=webview_reference_lost")
+            return false
+        }
         current.activity = WeakReference(composeActivity)
         val queued = current.pendingSnapshots.drain()
+        Log.i(TAG, "stage=attach result=accepted pending_snapshots=${queued.size}")
         if (queued.isNotEmpty()) {
             mainHandler.post {
                 val latest = active
