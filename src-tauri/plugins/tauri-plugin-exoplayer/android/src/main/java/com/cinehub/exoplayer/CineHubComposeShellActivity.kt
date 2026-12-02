@@ -2052,18 +2052,6 @@ private fun CineHubPlatformSessionScreen(
         )
         return@CineHubComposeTheme
     }
-    if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
-        CineHubComposeSettings(
-            payload = snapshot.settingsPayload,
-            onClose = { onNavigate("back") },
-            onSave = onSettingsSave,
-            onOpenLibrary = { onNavigate("library") },
-            onExportDiagnostics = onDiagnosticsExport,
-            onTorrentStatsRefresh = onTorrentStatsRefresh,
-            onUpdaterAction = onUpdaterAction,
-        )
-        return@CineHubComposeTheme
-    }
     if (snapshot.screen == "details" && snapshot.detail != null) {
         CineHubComposeDetailScreen(
             detail = snapshot.detail,
