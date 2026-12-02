@@ -33,6 +33,19 @@ const invoke = (cmd, args) => {
   return window.__TAURI__.core.invoke(cmd, args);
 };
 
+// Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
+const composeInitTraceId = globalThis.crypto?.randomUUID?.() ||
+  Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const traceComposeInit = async (stage) => {
+  if (!IS_TAURI || !/Android/i.test(navigator.userAgent)) return;
+  try {
+    await invoke('compose_init_trace', { stage, traceId: composeInitTraceId });
+  } catch {
+    // Diagnóstico nunca pode bloquear ou alterar a inicialização da interface.
+  }
+};
+void traceComposeInit('frontend_bootstrap');
+
 /** Bounded bridge used by the Android-native Compose shell. */
 
 let nativeComposeEventQueue = Promise.resolve();
@@ -1301,6 +1314,7 @@ async function homePage(alive) {
   };
   const openNativeHome = async () => {
     const isAndroid = /Android/i.test(navigator.userAgent);
+    if (isAndroid) await traceComposeInit('frontend_open_home_entered');
     const isAlive = alive();
     const nativeBridge = window.CineHubNative;
     logComposeInit('web_open_native_home_entered', {
@@ -1349,8 +1363,10 @@ async function homePage(alive) {
         }
         composeSessionOpening = true;
         logComposeInit('web_open_session_requested', { payloadChars: payload.length });
+        await traceComposeInit('frontend_open_session_requested');
         try {
           await nativeBridge.openSession(payload);
+          await traceComposeInit('frontend_open_session_resolved');
           logComposeInit('web_open_session_resolved', { sessionPresent: Boolean(nativeBridge.sessionId) });
         } finally {
           composeSessionOpening = false;
@@ -1367,6 +1383,7 @@ async function homePage(alive) {
       markAndroidComposeActive();
       logComposeInit('web_compose_home_activated');
     } catch (error) {
+      await traceComposeInit('frontend_open_session_failed');
       logComposeInit('web_compose_home_failed', {
         errorName: error?.name || 'unknown',
         errorMessage: error?.message === 'native_open_session_unavailable' ? 'native_open_session_unavailable' : 'rejected',
