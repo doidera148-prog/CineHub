@@ -706,7 +706,28 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
-      - name: Formatação Kotlin e Jetpack Compose (ktlint)
+      - name: Formatar Kotlin e Jetpack Compose (ktlint — diagnóstico temporário)
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+      - name: Exportar diff do ktlint para correção versionada
+        if: always()
+        working-directory: .
+        run: |
+          git diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-android-tests.patch"
+          test -s "$RUNNER_TEMP/ktlint-android-tests.patch" || {
+            echo "::error::O ktlintFormat não produziu diff; verificar saída do Gradle."
+            exit 1
+          }
+      - name: Publicar patch formatado pelo ktlint
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ktlint-android-tests-patch
+          path: ${{ runner.temp }}/ktlint-android-tests.patch
+          if-no-files-found: error
+      - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
         working-directory: src-tauri/gen/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
