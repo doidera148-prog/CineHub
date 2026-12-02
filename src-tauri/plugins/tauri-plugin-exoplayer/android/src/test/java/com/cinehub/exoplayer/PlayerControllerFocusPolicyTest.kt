@@ -108,31 +108,59 @@ class PlayerControllerFocusPolicyTest {
     fun dpadConnectsPlaybackProgressAndAvailableTrackSelectors() {
         assertEquals(
             FocusNode.AUDIO,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.UP,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.UP, false),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.UP,
+                false,
+            ),
         )
         assertEquals(
             FocusNode.PROGRESS,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.DOWN,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.AUDIO, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.AUDIO,
+                FocusDirection.DOWN,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.PROGRESS,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.DOWN,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PROGRESS, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PROGRESS,
+                FocusDirection.UP,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PROGRESS, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PROGRESS,
+                FocusDirection.DOWN,
+                true,
+            ),
         )
     }
 
@@ -232,19 +260,35 @@ class PlayerControllerFocusPolicyTest {
     fun dpadReturnsFromTrackSelectorsAndSkipsUnavailableAudioSelector() {
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.UP, false),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.UP,
+                false,
+            ),
         )
         assertEquals(
             FocusNode.AUDIO,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.UP,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.AUDIO, FocusDirection.LEFT, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.AUDIO,
+                FocusDirection.LEFT,
+                true,
+            ),
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.LEFT, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                true,
+            ),
         )
     }
 }
