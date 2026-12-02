@@ -2897,10 +2897,10 @@ private fun CineHubPlatformSessionScreen(
                                 }
                             }
                     }
-                    if (snapshot.catalogs.isEmpty()) {
+                    if (visibleCatalogs.isEmpty()) {
                         item {
                             Text(
-                                "Nenhum título disponível neste catálogo.",
+                                "Nenhum título disponível nesta categoria.",
                                 color = Color(0xFF9CA3AF)
                             )
                         }
