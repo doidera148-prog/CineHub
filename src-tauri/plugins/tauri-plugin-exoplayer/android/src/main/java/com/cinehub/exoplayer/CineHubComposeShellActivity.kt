@@ -2806,16 +2806,37 @@ private fun CineHubPlatformSessionScreen(
                     Text(snapshot.message, color = Color.LightGray, maxLines = 2)
                 }
                 if (snapshot.screen == "home") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF14111F), RoundedCornerShape(18.dp))
+                            .padding(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
                             .forEach { (category, label) ->
-                                Button(
-                                    onClick = { selectedCategory = category },
-                                    modifier = Modifier.testTag("compose-mobile-category-$category"),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (selectedCategory == category) Color(0xFF5B46A8) else Color(0xFF252B3A)
-                                    )
-                                ) { Text(label) }
+                                val selected = selectedCategory == category
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("compose-mobile-category-$category")
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { selectedCategory = category },
+                                    color = if (selected) Color(0xFF7652D6) else Color.Transparent,
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            label,
+                                            color = if (selected) Color.White else Color(0xFFB7B0C8),
+                                            fontSize = 14.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
                             }
                     }
                 }
@@ -2839,7 +2860,7 @@ private fun CineHubPlatformSessionScreen(
                                     itemsIndexed(catalog.items) { _, item ->
                                         Column(
                                             modifier = Modifier
-                                                .width(116.dp)
+                                                .width(122.dp)
                                                 .clickable { onSelect(item) }
                                                 .focusable()
                                                 .testTag("compose-catalog-item-${item.id}"),
@@ -2848,7 +2869,7 @@ private fun CineHubPlatformSessionScreen(
                                             Card(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(164.dp),
+                                                    .height(174.dp),
                                                 shape = RoundedCornerShape(12.dp),
                                                 colors = CardDefaults.cardColors(
                                                     containerColor = Color(0xFF202033)
@@ -2907,45 +2928,63 @@ private fun CineHubPlatformSessionScreen(
                     }
                 }
                 Surface(
-                    color = Color(0xFF10131D), shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("compose-mobile-bottom-nav")
+                    color = Color(0xFF11101A),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("compose-mobile-bottom-nav")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = 7.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
-                            "home" to "Home",
-                            "search" to "Buscar",
-                            "library" to "Biblioteca",
-                            "addons" to "Addons",
-                            "settings" to "Ajustes"
-                        )
-                            .forEach { (route, label) ->
-                                val selected = snapshot.screen == route
-                                Button(
-                                    onClick = { onNavigate(route) },
-                                    modifier = Modifier.weight(1f).height(46.dp),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 2.dp,
-                                        vertical = 0.dp
-                                    ),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (selected) {
-                                            Color(0xFF8B5CF6)
-                                        } else {
-                                            Color(0xFF252B3A)
-                                        },
-                                        contentColor = if (selected) {
-                                            Color(0xFF21133D)
-                                        } else {
-                                            Color.White
-                                        }
+                            Triple("home", "⌂", "Home"),
+                            Triple("search", "⌕", "Buscar"),
+                            Triple("library", "▤", "Biblioteca"),
+                            Triple("addons", "⊞", "Addons"),
+                            Triple("settings", "⚙", "Ajustes")
+                        ).forEach { (route, symbol, label) ->
+                            val selected = snapshot.screen == route
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .clickable { onNavigate(route) }
+                                    .padding(vertical = 5.dp)
+                                    .testTag("compose-mobile-nav-$route"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    symbol,
+                                    color = if (selected) Color(0xFFB99AFF) else Color(0xFF858092),
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    label,
+                                    color = if (selected) Color(0xFFE4D9FF) else Color(0xFF9691A2),
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                                if (selected) {
+                                    Box(
+                                        Modifier
+                                            .width(18.dp)
+                                            .height(2.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color(0xFF9B75F5))
                                     )
-                                ) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                                } else {
+                                    Spacer(Modifier.height(2.dp))
+                                }
                             }
+                        }
                     }
                 }
             }
