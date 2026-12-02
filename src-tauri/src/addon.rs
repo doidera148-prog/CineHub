@@ -1018,12 +1018,21 @@ mod tests {
 
         let mut headers = HeaderMap::new();
         assert_eq!(
-            resource_cache_policy("https://addon.example/stream/anime/tt123:1:1.json", &headers),
+            resource_cache_policy(
+                "https://addon.example/stream/anime/tt123:1:1.json",
+                &headers
+            ),
             (Duration::ZERO, Duration::ZERO, Duration::ZERO)
         );
-        headers.insert(CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600"));
+        headers.insert(
+            CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=3600"),
+        );
         assert_eq!(
-            resource_cache_policy("https://addon.example/stream/series/tt123:1:1.json", &headers),
+            resource_cache_policy(
+                "https://addon.example/stream/series/tt123:1:1.json",
+                &headers
+            ),
             (Duration::ZERO, Duration::ZERO, Duration::ZERO)
         );
         assert_eq!(
