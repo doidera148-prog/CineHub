@@ -2659,10 +2659,10 @@ function streamFailureMessage(error) {
 function seriesEpisodeFallbackId(kind, id, meta) {
   if (!['series', 'anime'].includes(kind)) return '';
   const currentId = String(id || '').trim();
-  if (/^(?:tt\\d+|kitsu:\\d+):\\d+:\\d+$/.test(currentId)) return '';
+  if (/^(?:tt\d+|kitsu:\d+):\d+:\d+$/.test(currentId)) return '';
 
   const parentId = String(meta?.seriesId || meta?.id || '').trim();
-  if (!/^(?:tt\\d+|kitsu:\\d+)$/.test(parentId)) return '';
+  if (!/^(?:tt\d+|kitsu:\d+)$/.test(parentId)) return '';
 
   const episode = Array.isArray(meta?.videos)
     ? meta.videos.find((video) => String(video?.id || '').trim() === currentId)
