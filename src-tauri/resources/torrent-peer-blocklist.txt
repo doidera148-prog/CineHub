@@ -15,7 +15,7 @@ documentation-3:203.0.113.0-203.0.113.255
 multicast-and-reserved:224.0.0.0-255.255.255.254
 
 # IPv6 non-global, transition, documentation, local and special-purpose ranges.
-zero-space-and-mapped::: -::ffff:ffff:ffff:ffff
+zero-space-and-mapped:::-::ffff:ffff:ffff:ffff
 discard-only:100::-100:0:0:0:ffff:ffff:ffff:ffff
 dummy-prefix:100:0:0:1::-100:0:0:1:ffff:ffff:ffff:ffff
 nat64-local:64:ff9b:1::-64:ff9b:1:ffff:ffff:ffff:ffff
