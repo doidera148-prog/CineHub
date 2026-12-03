@@ -1562,6 +1562,17 @@ internal fun CineHubComposeSettings(
     var showTorrentStats by remember { mutableStateOf(initial.showTorrentStats) }
     var advancedExpanded by remember { mutableStateOf(false) }
     var showUpdateConfirmation by remember { mutableStateOf(false) }
+    var updateDialogWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(showUpdateConfirmation) {
+        if (showUpdateConfirmation) {
+            updateDialogWasOpen = true
+        } else if (updateDialogWasOpen) {
+            // AlertDialog remove o foco da árvore subjacente. Restaure o botão
+            // que abriu a confirmação antes de aceitar outro comando do D-pad.
+            runCatching { updaterCheckFocusRequester.requestFocus() }
+            updateDialogWasOpen = false
+        }
+    }
     val initialFocusRequester = remember { FocusRequester() }
     val themeFocusRequester = remember { FocusRequester() }
     val subtitleFocusRequester = remember { FocusRequester() }
