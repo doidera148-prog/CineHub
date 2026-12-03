@@ -8,9 +8,18 @@ import org.junit.Test
 class ComposeStreamsDataTest {
     @Test
     fun parsesTorrentBusyStateAndStatusMessage() {
-        val streams = parseComposeStreams(
-            """{"heading":"Fontes","title":"Episódio","isBusy":true,"message":"Preparando torrent…","options":[{"name":"Fonte 1","playable":true}]}"""
-        )
+        val snapshot = """
+            {
+                "heading": "Fontes",
+                "title": "Episódio",
+                "isBusy": true,
+                "message": "Preparando torrent…",
+                "options": [
+                    {"name": "Fonte 1", "playable": true}
+                ]
+            }
+        """.trimIndent()
+        val streams = parseComposeStreams(snapshot)
 
         assertTrue(streams.isBusy)
         assertEquals("Preparando torrent…", streams.message)
@@ -20,9 +29,16 @@ class ComposeStreamsDataTest {
 
     @Test
     fun defaultsBusyStateToFalseForExistingSnapshots() {
-        val streams = parseComposeStreams(
-            """{"heading":"Fontes","title":"Episódio","options":[{"name":"Fonte 1","playable":true}]}"""
-        )
+        val snapshot = """
+            {
+                "heading": "Fontes",
+                "title": "Episódio",
+                "options": [
+                    {"name": "Fonte 1", "playable": true}
+                ]
+            }
+        """.trimIndent()
+        val streams = parseComposeStreams(snapshot)
 
         assertFalse(streams.isBusy)
     }
