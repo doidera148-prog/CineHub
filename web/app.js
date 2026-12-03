@@ -53,7 +53,7 @@ async function proxyImageFields(value) {
     if (!node || typeof node !== 'object') return;
     for (const [key, child] of Object.entries(node)) {
       if (['poster', 'background', 'logo', 'imageUrl', 'thumbnail'].includes(key) &&
-          isExternalImageUrl(child)) urls.add(child);
+          isExternalImageUrl(child) && !isLocalImageProxyUrl(child)) urls.add(child);
       else if (child && typeof child === 'object') visit(child);
     }
   };
@@ -76,7 +76,8 @@ async function proxyImageFields(value) {
     const out = {};
     for (const [key, child] of Object.entries(node)) {
       if (['poster', 'background', 'logo', 'imageUrl', 'thumbnail'].includes(key) &&
-          typeof child === 'string' && isWebUrl(child)) out[key] = mapped[child] || '';
+          typeof child === 'string' && isExternalImageUrl(child) &&
+          !isLocalImageProxyUrl(child)) out[key] = mapped[child] || '';
       else out[key] = rewrite(child);
     }
     return out;
