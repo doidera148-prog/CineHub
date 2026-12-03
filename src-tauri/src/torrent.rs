@@ -465,7 +465,8 @@ impl TorrentEngine {
             return Err("link magnet inválido ou grande demais".into());
         }
         let sanitized_magnet = sanitize_magnet_trackers(magnet).await?;
-        self.open(AddTorrent::from_url(&sanitized_magnet), file_index).await
+        self.open(AddTorrent::from_url(&sanitized_magnet), file_index)
+            .await
     }
 
     pub async fn add_torrent_file(
@@ -2096,8 +2097,12 @@ mod tests {
         let parsed = Url::parse(&sanitized).unwrap();
         let pairs = parsed.query_pairs().collect::<Vec<_>>();
 
-        assert!(pairs.iter().any(|(key, value)| key == "xt" && value.starts_with("urn:btih:")));
-        assert!(pairs.iter().any(|(key, value)| key == "dn" && value == "fixture"));
+        assert!(pairs
+            .iter()
+            .any(|(key, value)| key == "xt" && value.starts_with("urn:btih:")));
+        assert!(pairs
+            .iter()
+            .any(|(key, value)| key == "dn" && value == "fixture"));
         let trackers = pairs
             .iter()
             .filter(|(key, _)| key == "tr")
