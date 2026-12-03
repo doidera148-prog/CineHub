@@ -35,6 +35,8 @@ const invoke = (cmd, args) => {
 
 // URLs de arte passam pelo proxy local: o addon nunca escolhe diretamente o destino
 // de rede carregado pelo WebView/Compose. O registro é feito em lote e com deduplicação.
+const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= 2048;
+
 async function proxyImageFields(value) {
   if (!IS_TAURI || !value || typeof value !== 'object') return value;
   const urls = new Set();
@@ -42,7 +44,7 @@ async function proxyImageFields(value) {
     if (!node || typeof node !== 'object') return;
     for (const [key, child] of Object.entries(node)) {
       if (['poster', 'background', 'logo', 'imageUrl'].includes(key) &&
-          typeof child === 'string' && isWebUrl(child)) urls.add(child);
+          isExternalImageUrl(child)) urls.add(child);
       else if (child && typeof child === 'object') visit(child);
     }
   };
@@ -74,14 +76,14 @@ function installImageProxyObserver() {
   const pending = new Set();
   let scheduled = false;
   const enqueue = (element, raw, apply) => {
-    if (!raw || !isWebUrl(raw) || /^https?:\/\/(127\.0\.0\.1|localhost):\d+\/image\//i.test(raw)) return;
+    if (!isExternalImageUrl(raw) || /^https?:\/\/(127\.0\.0\.1|localhost):\d+\/image\//i.test(raw)) return;
     pending.add({ element, raw, apply });
     if (scheduled) return;
     scheduled = true;
     queueMicrotask(async () => {
       scheduled = false;
-      const batch = [...pending].splice(0, 256);
-      pending.clear();
+      const batch = [...pending].slice(0, 256);
+      for (const item of batch) pending.delete(item);
       let mapped = {};
       try { mapped = await call('image_proxy_urls', { urls: [...new Set(batch.map(x => x.raw))] }); }
       catch (error) { console.warn('[CineHub] image proxy unavailable:', error); }
@@ -89,6 +91,18 @@ function installImageProxyObserver() {
         if (!item.element.isConnected) continue;
         const local = mapped[item.raw];
         item.apply(local || '');
+      }
+      if (pending.size) {
+        scheduled = true;
+        queueMicrotask(async () => {
+          scheduled = false;
+          const rest = [...pending].slice(0, 256);
+          for (const item of rest) pending.delete(item);
+          let next = {};
+          try { next = await call('image_proxy_urls', { urls: [...new Set(rest.map(x => x.raw))] }); } catch {}
+          for (const item of rest) if (item.element.isConnected) item.apply(next[item.raw] || '');
+          if (pending.size) scheduled = false;
+        });
       }
     });
   };
