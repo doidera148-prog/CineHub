@@ -140,7 +140,7 @@ function installImageProxyObserver() {
       });
     }
     const style = node.getAttribute('style') || '';
-    const match = style.match(/url\\(["']?(https?:\\/\\/[^"'\\)]+)["']?\\)/i);
+    const match = style.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
     if (match) {
       const raw = match[1];
       enqueue(node, raw, (local) => {
