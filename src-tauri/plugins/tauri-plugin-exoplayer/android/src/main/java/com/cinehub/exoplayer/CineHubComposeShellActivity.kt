@@ -603,7 +603,7 @@ private data class ComposeStreamOption(
     val external: Boolean
 )
 
-private data class ComposeStreamsData(
+internal data class ComposeStreamsData(
     val heading: String,
     val title: String,
     val retryLabel: String,
@@ -1073,14 +1073,14 @@ private fun PreviewTile(
     }
 }
 
-private data class ComposeDetailEpisode(
+internal data class ComposeDetailEpisode(
     val id: String,
     val title: String,
     val season: Int,
     val episode: Int
 )
 
-private data class ComposeDetailData(
+internal data class ComposeDetailData(
     val id: String,
     val kind: String,
     val contentKind: String,
@@ -2597,7 +2597,7 @@ internal data class ComposeSessionSnapshot(
     val message: String = ""
 )
 
-private fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
+internal fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
     if (screen !in
         setOf("home", "search", "details", "streams", "library", "addons", "settings")
     ) {
