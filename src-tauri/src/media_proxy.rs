@@ -173,9 +173,9 @@ impl MediaProxy {
 
         // Lock order matches register_child: sessions before child_tokens.
         let mut sessions = self.state.sessions.write().await;
-        sessions.retain(|_, target| target.scope != token);
+        sessions.retain(|_, target| target.scope.as_str() != token);
         let mut child_tokens = self.state.child_tokens.write().await;
-        child_tokens.retain(|(scope, _), _| scope != token);
+        child_tokens.retain(|(scope, _), _| scope.as_str() != token);
         Ok(())
     }
 }
