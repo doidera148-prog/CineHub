@@ -278,11 +278,6 @@ internal object PlayerFullscreenWindowPolicy {
 }
 
 @InvokeArg
-class ComposeHomeArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
 class ComposeSessionOpenArgs {
     var payload: String = ""
 }
@@ -411,69 +406,6 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         invoke.resolve(JSObject().apply { put("updated", true) })
-    }
-
-    /** Abre a Home Compose experimental com snapshot limitado da Home já carregada pelo Rust. */
-    @Command
-    fun openComposePreview(invoke: Invoke) {
-        val args = try {
-            invoke.parseArgs(ComposeHomeArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para a prévia nativa Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("dados da prévia nativa excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeHomeResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir a prévia nativa Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeHomeResult(invoke: Invoke, result: ActivityResult) {
-        if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(JSObject().apply { put("selected", false) })
-            return
-        }
-
-        val data = result.data
-        val navigationRoute = ComposeNavigationPolicy.normalize(
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_NAVIGATION_ROUTE)
-        )
-        if (navigationRoute != null) {
-            invoke.resolve(
-                JSObject().apply {
-                    put("selected", false)
-                    put("navigation", navigationRoute)
-                }
-            )
-            return
-        }
-
-        val selection = ComposeDetailSelectionPolicy.normalize(
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
-        )
-        if (selection == null) {
-            invoke.reject("seleção de catálogo inválida")
-            return
-        }
-
-        invoke.resolve(
-            JSObject().apply {
-                put("selected", true)
-                put("id", selection.id)
-                put("kind", selection.kind)
-                put("contentKind", selection.contentKind)
-            }
-        )
     }
 
     /** Abre a tela de pesquisa Compose; a consulta é executada pelo comando Rust existente. */
