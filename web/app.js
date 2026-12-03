@@ -2762,6 +2762,7 @@ function seriesEpisodeFallbackId(kind, id, meta) {
 let streamsSeq = 0;
 async function loadStreams(kind, id, label, meta) {
   const seq = ++streamsSeq;
+  const streamsStartedAt = Date.now();
   const composeSession = IS_ANDROID && IS_TAURI && Boolean(window.CineHubNative?.sessionId);
   const first = $('#streams') || $('#body');
   // A tela Compose não renderiza containers HTML de detalhe/fontes. Ainda assim,
@@ -2805,7 +2806,12 @@ async function loadStreams(kind, id, label, meta) {
       }
     }
   } catch (err) {
-    logEvent('WARN', `buscar fontes falhou: ${err.message}`, { telemetryReported: err?.telemetryReported === true });
+    logEvent('WARN', 'busca de fontes falhou', {
+      source: 'addon_streams', component: 'addon_client', phase: 'stream_lookup_failed',
+      durationMs: Math.max(0, Date.now() - streamsStartedAt),
+      errorType: String(err?.name || 'Error').slice(0, 48),
+      telemetryReported: err?.telemetryReported === true,
+    });
     if (seq === streamsSeq && /Android/i.test(navigator.userAgent) && window.CineHubNative.sessionId) {
       window.CineHubNative.pendingStreamSelection = {
         streams: [], subtitles: [], kind, id, label, meta,
@@ -2838,6 +2844,12 @@ async function loadStreams(kind, id, label, meta) {
     return;
   }
   if (seq !== streamsSeq) return;
+  logEvent('INFO', 'busca de fontes concluída', {
+    source: 'addon_streams', component: 'addon_client', phase: 'stream_lookup_completed',
+    durationMs: Math.max(0, Date.now() - streamsStartedAt),
+    streamCount: Array.isArray(result?.streams) ? Math.min(result.streams.length, 200) : 0,
+    addonErrorCount: Array.isArray(result?.errors) ? Math.min(result.errors.length, 100) : 0,
+  });
   const { subtitles = [], errors = [] } = result;
   const attemptedAddons = Array.isArray(result.attemptedAddons) ? result.attemptedAddons : [];
   const skippedAddons = Array.isArray(result.skippedAddons) ? result.skippedAddons : [];
