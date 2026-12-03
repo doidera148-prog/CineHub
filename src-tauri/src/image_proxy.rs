@@ -22,7 +22,7 @@ use tokio::{
 use uuid::Uuid;
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
-const CACHE_BYTES: usize = 12 * 1024 * 1024;
+const CACHE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_URLS: usize = 512;
 const MAX_REDIRECTS: usize = 3;
 const TTL: Duration = Duration::from_secs(900);
@@ -75,7 +75,7 @@ impl ImageProxy {
             urls: Arc::new(Mutex::new(HashMap::new())),
             cache: Arc::new(Mutex::new(HashMap::new())),
             cache_size: Arc::new(Mutex::new(0)),
-            permits: Arc::new(Semaphore::new(4)),
+            permits: Arc::new(Semaphore::new(2)),
         };
         let app = Router::new()
             .route("/image/{token}", get(serve_image))
