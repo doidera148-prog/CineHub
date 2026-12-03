@@ -1,6 +1,5 @@
 package com.cinehub.exoplayer
 
-import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -15,16 +14,21 @@ class CineHubComposeTelemetryConsentTest {
     @Test
     fun realGoogleTvLaunchAllowsConsentBeforeHomeNavigation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val launchIntent =
-            context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName)
-                ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
-                ?: throw AssertionError("O CineHub precisa expor uma Activity de inicialização")
-
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(launchIntent)
-
         val device = UiDevice.getInstance(instrumentation)
+
+        // O Android library test target não recebe necessariamente o launcher
+        // Intent da aplicação hospedeira. Use o mesmo launcher Leanback validado
+        // no smoke test do workflow, em vez de consultar o PackageManager do APK
+        // de instrumentação.
+        val launchOutput =
+            device.executeShellCommand(
+                "monkey -p com.cinehub.app " +
+                    "-c android.intent.category.LEANBACK_LAUNCHER 1"
+            )
+        assertTrue(
+            "O launcher Leanback do CineHub precisa iniciar a aplicação: $launchOutput",
+            launchOutput.contains("Events injected: 1")
+        )
         val consentTitle =
             device.wait(Until.findObject(By.text("Ajude a melhorar o CineHub")), 30_000)
         assertNotNull(
