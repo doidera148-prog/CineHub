@@ -2,7 +2,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -28,9 +28,11 @@ use tokio::{
     sync::{watch, OnceCell, RwLock},
 };
 use tokio_util::io::ReaderStream;
+use url::Url;
 use uuid::Uuid;
 
 const MAX_TORRENT_BYTES: usize = 8 * 1024 * 1024;
+const PEER_BLOCKLIST_FILE: &str = "torrent-peer-blocklist.txt";
 const MAX_MAGNET_BYTES: usize = 16 * 1024;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(90);
 /// Limita a espera por uma operação do player/torrent que ainda detém o estado ativo.
@@ -74,6 +76,7 @@ struct HttpState {
 pub struct TorrentEngine {
     session: OnceCell<Arc<Session>>,
     download_dir: PathBuf,
+    peer_blocklist_url: String,
     files: Arc<RwLock<HashMap<String, StreamFile>>>,
     active: tokio::sync::Mutex<Option<usize>>,
     listener: Mutex<Option<std::net::TcpListener>>,
@@ -165,6 +168,23 @@ fn torrent_storage_subfolder(add: &AddTorrent<'_>) -> Result<String, String> {
     Ok(key)
 }
 
+/// Grava a blocklist embarcada em disco local para que librqbit a carregue via file://
+/// sem depender de um serviço externo ou de rede durante a inicialização.
+fn prepare_peer_blocklist(download_dir: &Path) -> Result<String, String> {
+    let parent = download_dir.parent().unwrap_or(download_dir);
+    let parent = std::fs::canonicalize(parent)
+        .map_err(|error| format!("diretório da blocklist torrent: {error}"))?;
+    let path = parent.join(PEER_BLOCKLIST_FILE);
+    std::fs::write(
+        &path,
+        include_str!("../resources/torrent-peer-blocklist.txt"),
+    )
+    .map_err(|error| format!("não foi possível gravar a blocklist torrent: {error}"))?;
+    Url::from_file_path(&path)
+        .map(|url| url.to_string())
+        .map_err(|_| "não foi possível converter a blocklist torrent para file://".into())
+}
+
 /// A sobrescrita só é permitida dentro do diretório exclusivo do infohash.
 fn torrent_add_options(add: &AddTorrent<'_>) -> Result<AddTorrentOptions, String> {
     Ok(AddTorrentOptions {
@@ -174,8 +194,9 @@ fn torrent_add_options(add: &AddTorrent<'_>) -> Result<AddTorrentOptions, String
     })
 }
 
-fn torrent_session_options() -> SessionOptions {
+fn torrent_session_options(blocklist_url: String) -> SessionOptions {
     SessionOptions {
+        blocklist_url: Some(blocklist_url),
         disable_local_service_discovery: true,
         dht: Some(DhtSessionConfig {
             persistence: None,
@@ -201,6 +222,7 @@ impl TorrentEngine {
         // e pode conter arquivos que o usuário espera preservar após uma reinicialização.
         // Encerrar a sessão librqbit não é uma política de remoção dos arquivos baixados.
         std::fs::create_dir_all(&download_dir).map_err(|e| format!("pasta de torrents: {e}"))?;
+        let peer_blocklist_url = prepare_peer_blocklist(&download_dir)?;
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .map_err(|e| format!("não foi possível iniciar o servidor de mídia: {e}"))?;
         listener
@@ -214,6 +236,7 @@ impl TorrentEngine {
         Ok(Self {
             session: OnceCell::new(),
             download_dir,
+            peer_blocklist_url,
             files: Arc::new(RwLock::new(HashMap::new())),
             active: tokio::sync::Mutex::new(None),
             listener: Mutex::new(Some(listener)),
@@ -329,7 +352,7 @@ impl TorrentEngine {
     async fn session(&self) -> Result<Arc<Session>, String> {
         self.session
             .get_or_try_init(|| async {
-                let opts = torrent_session_options();
+                let opts = torrent_session_options(self.peer_blocklist_url.clone());
                 Session::new_with_opts(self.download_dir.clone(), opts)
                     .await
                     .map_err(|e| format!("[torrent_session_init_failed] não foi possível iniciar o motor torrent: {e:#}"))
@@ -1964,10 +1987,70 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    #[tokio::test]
+    async fn session_loads_embedded_blocklist_and_rejects_non_public_peer_ranges() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-peer-blocklist-{}-{}",
+            std::process::id(),
+            Uuid::new_v4().simple()
+        ));
+        let download_dir = root.join("torrents");
+        std::fs::create_dir_all(&download_dir).unwrap();
+        let blocklist_url = prepare_peer_blocklist(&download_dir).unwrap();
+
+        let session = Session::new_with_opts(
+            root.clone(),
+            SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                listen: None,
+                blocklist_url: Some(blocklist_url),
+                ..SessionOptions::default()
+            },
+        )
+        .await
+        .expect("a sessão deve carregar a blocklist local");
+
+        for raw in [
+            "0.0.0.0",
+            "10.1.2.3",
+            "100.64.0.1",
+            "127.0.0.1",
+            "169.254.1.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "224.0.0.1",
+            "::",
+            "::1",
+            "::ffff:192.168.1.1",
+            "fc00::1",
+            "fe80::1",
+            "fec0::1",
+            "ff02::1",
+            "2001:db8::1",
+        ] {
+            let ip = raw.parse().unwrap();
+            assert!(session.blocklist.has(ip), "{raw} must be blocked");
+        }
+
+        for raw in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
+            let ip = raw.parse().unwrap();
+            assert!(!session.blocklist.has(ip), "{raw} must remain reachable");
+        }
+
+        session.stop().await;
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn torrent_session_options_apply_low_resource_limits() {
-        let options = torrent_session_options();
+        let options = torrent_session_options("file:///tmp/cinehub-peer-blocklist.txt".into());
 
+        assert_eq!(
+            options.blocklist_url.as_deref(),
+            Some("file:///tmp/cinehub-peer-blocklist.txt")
+        );
         assert_eq!(options.peer_limit, Some(16));
         assert_eq!(options.concurrent_init_limit, Some(1));
         assert_eq!(options.runtime_worker_threads, Some(2));
