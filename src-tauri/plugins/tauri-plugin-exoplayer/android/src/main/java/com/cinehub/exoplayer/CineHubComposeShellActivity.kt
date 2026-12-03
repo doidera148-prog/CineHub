@@ -3444,14 +3444,18 @@ internal fun CineHubTvSessionScreen(
                                         onClick = { selectedCategory = category },
                                         modifier = Modifier
                                             .then(
-                                                if (category == "movie") {
+                                                if (category == selectedCategory) {
                                                     Modifier.focusRequester(categoryFocusRequester)
-                                                        .dpadRoute(
-                                                            up = firstFocusRequester,
-                                                            down = firstCatalogItemFocusRequester
-                                                        )
                                                 } else {
                                                     Modifier
+                                                }
+                                            )
+                                            .dpadRoute(
+                                                up = firstFocusRequester,
+                                                down = if (visibleCatalogs.isNotEmpty()) {
+                                                    firstCatalogItemFocusRequester
+                                                } else {
+                                                    null
                                                 }
                                             )
                                             .testTag("compose-category-$category")
