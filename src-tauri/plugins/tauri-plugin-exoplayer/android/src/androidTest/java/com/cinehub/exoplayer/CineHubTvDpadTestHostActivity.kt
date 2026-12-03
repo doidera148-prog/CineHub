@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 class CineHubTvDpadTestHostActivity : ComponentActivity() {
-    var snapshot by mutableStateOf(
+    internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
             screen = "home",
             catalogs = listOf(
@@ -26,7 +26,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     )
         private set
 
-    fun showSnapshot(value: ComposeSessionSnapshot) {
+    internal fun showSnapshot(value: ComposeSessionSnapshot) {
         snapshot = value
     }
 
