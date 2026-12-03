@@ -1111,7 +1111,18 @@ async function playOpenedTorrent(input, fallbackName) {
       mimeType: result.mimeType,
       torrentToken: openedToken,
     };
-    await play(fake, name, id, { id, label: name, name, type: 'movie' }, []);
+    const playback = await play(fake, name, id, { id, label: name, name, type: 'movie' }, []);
+    // No Android, play() retorna false quando o ExoPlayer falha. Diferente do
+    // fluxo de fontes Stremio, a abertura manual não tem fallback web: libere
+    // explicitamente o token para não deixar o torrent ativo até o shutdown.
+    if (playback === false) {
+      if (openedToken && activeTorrentToken === openedToken) {
+        await closeTorrentToken(openedToken);
+      }
+      toast('O ExoPlayer não conseguiu iniciar este torrent. Verifique o diagnóstico e tente outra fonte.');
+      return false;
+    }
+    return playback;
   } catch (err) {
     if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
     throw err;
