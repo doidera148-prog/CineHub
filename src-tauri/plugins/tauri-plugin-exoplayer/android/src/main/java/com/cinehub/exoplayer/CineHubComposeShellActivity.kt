@@ -1563,16 +1563,6 @@ internal fun CineHubComposeSettings(
     var advancedExpanded by remember { mutableStateOf(false) }
     var showUpdateConfirmation by remember { mutableStateOf(false) }
     var updateDialogWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(showUpdateConfirmation) {
-        if (showUpdateConfirmation) {
-            updateDialogWasOpen = true
-        } else if (updateDialogWasOpen) {
-            // AlertDialog remove o foco da árvore subjacente. Restaure o botão
-            // que abriu a confirmação antes de aceitar outro comando do D-pad.
-            runCatching { updaterCheckFocusRequester.requestFocus() }
-            updateDialogWasOpen = false
-        }
-    }
     val initialFocusRequester = remember { FocusRequester() }
     val themeFocusRequester = remember { FocusRequester() }
     val subtitleFocusRequester = remember { FocusRequester() }
@@ -1589,6 +1579,16 @@ internal fun CineHubComposeSettings(
     val updaterSignatureFocusRequester = remember { FocusRequester() }
     val updaterCopyFocusRequester = remember { FocusRequester() }
     val saveFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(showUpdateConfirmation) {
+        if (showUpdateConfirmation) {
+            updateDialogWasOpen = true
+        } else if (updateDialogWasOpen) {
+            // AlertDialog remove o foco da árvore subjacente. Restaure o botão
+            // que abriu a confirmação antes de aceitar outro comando do D-pad.
+            runCatching { updaterCheckFocusRequester.requestFocus() }
+            updateDialogWasOpen = false
+        }
+    }
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
