@@ -43,25 +43,30 @@ async function proxyImageFields(value) {
   const visit = (node) => {
     if (!node || typeof node !== 'object') return;
     for (const [key, child] of Object.entries(node)) {
-      if (['poster', 'background', 'logo', 'imageUrl'].includes(key) &&
+      if (['poster', 'background', 'logo', 'imageUrl', 'thumbnail'].includes(key) &&
           isExternalImageUrl(child)) urls.add(child);
       else if (child && typeof child === 'object') visit(child);
     }
   };
   visit(value);
   if (!urls.size) return value;
-  let mapped = {};
-  try {
-    mapped = await call('image_proxy_urls', { urls: [...urls].slice(0, 256) });
-  } catch (error) {
-    console.warn('[CineHub] image proxy registration failed:', error);
+  const mapped = {};
+  const allUrls = [...urls];
+  for (let offset = 0; offset < allUrls.length; offset += 256) {
+    try {
+      Object.assign(mapped, await call('image_proxy_urls', {
+        urls: allUrls.slice(offset, offset + 256),
+      }));
+    } catch (error) {
+      console.warn('[CineHub] image proxy registration failed:', error);
+    }
   }
   const rewrite = (node) => {
     if (Array.isArray(node)) return node.map(rewrite);
     if (!node || typeof node !== 'object') return node;
     const out = {};
     for (const [key, child] of Object.entries(node)) {
-      if (['poster', 'background', 'logo', 'imageUrl'].includes(key) &&
+      if (['poster', 'background', 'logo', 'imageUrl', 'thumbnail'].includes(key) &&
           typeof child === 'string' && isWebUrl(child)) out[key] = mapped[child] || '';
       else out[key] = rewrite(child);
     }
@@ -75,36 +80,36 @@ function installImageProxyObserver() {
   if (!IS_TAURI || !document.documentElement) return;
   const pending = new Set();
   let scheduled = false;
+  const drain = async () => {
+    try {
+      while (pending.size) {
+        const batch = [...pending].slice(0, 256);
+        for (const item of batch) pending.delete(item);
+        const mapped = {};
+        const urls = [...new Set(batch.map((item) => item.raw))];
+        try {
+          Object.assign(mapped, await call('image_proxy_urls', { urls }));
+        } catch (error) {
+          console.warn('[CineHub] image proxy unavailable:', error);
+        }
+        for (const item of batch) {
+          if (item.element.isConnected) item.apply(mapped[item.raw] || '');
+        }
+      }
+    } finally {
+      scheduled = false;
+      if (pending.size) {
+        scheduled = true;
+        queueMicrotask(drain);
+      }
+    }
+  };
   const enqueue = (element, raw, apply) => {
-    if (!isExternalImageUrl(raw) || /^https?:\/\/(127\.0\.0\.1|localhost):\d+\/image\//i.test(raw)) return;
+    if (!isExternalImageUrl(raw) || /^https?:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+\\/image\\//i.test(raw)) return;
     pending.add({ element, raw, apply });
     if (scheduled) return;
     scheduled = true;
-    queueMicrotask(async () => {
-      scheduled = false;
-      const batch = [...pending].slice(0, 256);
-      for (const item of batch) pending.delete(item);
-      let mapped = {};
-      try { mapped = await call('image_proxy_urls', { urls: [...new Set(batch.map(x => x.raw))] }); }
-      catch (error) { console.warn('[CineHub] image proxy unavailable:', error); }
-      for (const item of batch) {
-        if (!item.element.isConnected) continue;
-        const local = mapped[item.raw];
-        item.apply(local || '');
-      }
-      if (pending.size) {
-        scheduled = true;
-        queueMicrotask(async () => {
-          scheduled = false;
-          const rest = [...pending].slice(0, 256);
-          for (const item of rest) pending.delete(item);
-          let next = {};
-          try { next = await call('image_proxy_urls', { urls: [...new Set(rest.map(x => x.raw))] }); } catch {}
-          for (const item of rest) if (item.element.isConnected) item.apply(next[item.raw] || '');
-          if (pending.size) scheduled = false;
-        });
-      }
-    });
+    queueMicrotask(drain);
   };
   const inspect = (node) => {
     if (!(node instanceof Element)) return;
@@ -756,7 +761,14 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
-    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
+    let normalized = payload;
+    if (typeof normalized === 'string') {
+      try { normalized = JSON.parse(normalized); } catch { /* preserve non-JSON payloads */ }
+    }
+    if (normalized && typeof normalized === 'object') {
+      normalized = await proxyImageFields(normalized);
+    }
+    const serialized = typeof normalized === 'string' ? normalized : JSON.stringify(normalized ?? {});
     if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
     const result = await call('plugin:exoplayer|update_compose_session', {
       sessionId: this.sessionId, screen, payload: serialized,

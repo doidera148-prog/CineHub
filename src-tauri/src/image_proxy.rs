@@ -45,9 +45,7 @@ impl ImageProxy {
 
     pub async fn register_batch(&self, raw_urls: &[String]) -> Result<HashMap<String, String>, String> {
         if raw_urls.len() > 256 { return Err("lote de imagens excede 256 URLs".into()); }
-        let mut urls = self.state.urls.lock().await;
-        urls.retain(|_, item| item.expires > Instant::now());
-        let mut result = HashMap::new();
+        let mut safe_urls = Vec::new();
         let mut safe_hosts = HashMap::<String, bool>::new();
         for raw in raw_urls {
             if raw.len() > 2048 { continue; }
@@ -59,14 +57,21 @@ impl ImageProxy {
                 safe_hosts.insert(host, safe);
                 safe
             };
-            if !safe { continue; }
+            if safe { safe_urls.push((raw.clone(), url)); }
+        }
+
+        let now = Instant::now();
+        let mut urls = self.state.urls.lock().await;
+        urls.retain(|_, item| item.expires > now);
+        let mut result = HashMap::new();
+        for (raw, url) in safe_urls {
             let token = urls.iter().find_map(|(token, item)| (item.url == url).then(|| token.clone()))
                 .unwrap_or_else(|| Uuid::new_v4().simple().to_string());
             if !urls.contains_key(&token) {
                 if urls.len() >= MAX_URLS { continue; }
-                urls.insert(token.clone(), Registered { url: url.clone(), expires: Instant::now() + TTL });
-            } else if let Some(item) = urls.get_mut(&token) { item.expires = Instant::now() + TTL; }
-            result.insert(raw.clone(), format!("http://{}:{}/image/{token}", self.address.ip(), self.address.port()));
+                urls.insert(token.clone(), Registered { url, expires: now + TTL });
+            } else if let Some(item) = urls.get_mut(&token) { item.expires = now + TTL; }
+            result.insert(raw, format!("http://{}:{}/image/{token}", self.address.ip(), self.address.port()));
         }
         Ok(result)
     }
@@ -119,6 +124,9 @@ async fn serve_image(State(state): State<StateData>, Path(token): Path<String>) 
     }
     let body = bytes::Bytes::from(body);
     put_cached(&state, url.as_str(), body.clone(), mime).await;
+    if url != target.url {
+        put_cached(&state, target.url.as_str(), body.clone(), mime).await;
+    }
     respond(body, mime)
 }
 async fn get_cached(state: &StateData, url: &str) -> Option<(bytes::Bytes, &'static str)> {
