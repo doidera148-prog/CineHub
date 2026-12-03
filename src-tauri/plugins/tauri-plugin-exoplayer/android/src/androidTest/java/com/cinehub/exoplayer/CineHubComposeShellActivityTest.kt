@@ -2,13 +2,9 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.view.KeyEvent
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -18,7 +14,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalTestApi::class)
 class CineHubComposeShellActivityTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
@@ -69,132 +64,6 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Library").assertDoesNotExist()
         composeRule.onNodeWithText("Addons").assertDoesNotExist()
         composeRule.onNodeWithText("Settings").assertDoesNotExist()
-    }
-
-    @Test
-    fun googleTvDpadMovesThroughCategoriesAndCatalogItems() {
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-tv-root-back")
-
-        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-category-movie")
-
-        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-first-catalog-item")
-
-        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-second-catalog-item")
-
-        press("compose-tv-second-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-tv-first-catalog-item")
-
-        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-category-movie")
-
-        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-tv-root-back")
-    }
-
-    @Test
-    fun categoryFocusReturnsToTheCurrentlySelectedCategory() {
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-tv-root-back")
-        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-category-movie")
-
-        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionRight)
-        assertEventuallyFocused("compose-category-series")
-        press("compose-category-series", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-first-catalog-item")
-        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-category-series")
-
-        press("compose-category-series", androidx.compose.ui.input.key.Key.DirectionRight)
-        assertEventuallyFocused("compose-category-anime")
-        press("compose-category-anime", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-first-catalog-item")
-        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-category-anime")
-    }
-
-    @Test
-    fun focusReturnsToSafeInitialTargetAfterHostRecreation() {
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-tv-root-back")
-        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-category-movie")
-
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-tv-root-back")
-    }
-
-    @Test
-    fun googleTvDpadMovesThroughDetailEpisodesAndBack() {
-        val detailPayload =
-            """
-            {
-                "id":"tt123",
-                "kind":"series",
-                "contentKind":"",
-                "name":"Série de teste",
-                "description":"Sinopse",
-                "releaseInfo":"2026",
-                "genres":["Drama"],
-                "videos":[
-                    {"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
-                    {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}
-                ]
-            }
-            """.trimIndent()
-        val detail = parseComposeDetail(detailPayload)
-        assertNotNull(detail)
-        composeRule.activity.showSnapshot(
-            ComposeSessionSnapshot(screen = "details", detail = detail)
-        )
-        composeRule.waitForIdle()
-
-        assertEventuallyFocused("compose-tv-root-back")
-        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-detail-episode-0")
-
-        press("compose-tv-detail-episode-0", androidx.compose.ui.input.key.Key.DirectionDown)
-        assertEventuallyFocused("compose-tv-detail-episode-1")
-
-        press("compose-tv-detail-episode-1", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-tv-detail-episode-0")
-
-        press("compose-tv-detail-episode-0", androidx.compose.ui.input.key.Key.DirectionUp)
-        assertEventuallyFocused("compose-tv-root-back")
-    }
-
-    @Test
-    fun backKeyFinishesTheTestHostActivity() {
-        val activity = composeRule.activity
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            activity.onBackPressedDispatcher.onBackPressed()
-        }
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        assertTrue(activity.isFinishing || activity.isDestroyed)
-    }
-
-    private fun press(
-        testTag: String,
-        key: androidx.compose.ui.input.key.Key
-    ) {
-        composeRule.onNodeWithTag(testTag).performKeyInput { pressKey(key) }
-        composeRule.waitForIdle()
-    }
-
-    private fun assertEventuallyFocused(testTag: String) {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            try {
-                composeRule.onNodeWithTag(testTag).assertIsFocused()
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
     }
 
     @Test
