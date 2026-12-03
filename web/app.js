@@ -969,6 +969,12 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     openedToken = result.token;
     activeTorrentToken = result.token;
     const chosen = await pickTorrentVideo(result);
+    // Cancelar a seleção nativa não pode iniciar silenciosamente o primeiro arquivo.
+    // O token da sessão recém-aberta precisa ser fechado antes de retornar.
+    if (!chosen) {
+      if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
+      return false;
+    }
     // A seleção de episódio pode devolver um token novo para isolar leituras HTTP antigas.
     openedToken = chosen.token || result.token;
     activeTorrentToken = openedToken;
@@ -1019,7 +1025,8 @@ function pickTorrentVideo(result) {
         })),
       });
       const selection = await call('plugin:exoplayer|open_compose_streams', { payload });
-      if (!selection?.selected) return result;
+      // No Android, cancelar significa cancelar a abertura, não aceitar o arquivo padrão.
+      if (!selection?.selected) return null;
       const selectedIndex = Number(selection.index);
       if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= visibleVideos.length) {
         throw new Error('Seleção de arquivo torrent inválida.');
@@ -1100,6 +1107,10 @@ async function playOpenedTorrent(input, fallbackName) {
   activeTorrentToken = openedToken;
   try {
     const result = await pickTorrentVideo(input);
+    if (!result) {
+      if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
+      return false;
+    }
     openedToken = result.token || openedToken;
     activeTorrentToken = openedToken;
     const name = result.name || fallbackName;
