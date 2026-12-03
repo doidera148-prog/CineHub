@@ -36,6 +36,15 @@ const invoke = (cmd, args) => {
 // URLs de arte passam pelo proxy local: o addon nunca escolhe diretamente o destino
 // de rede carregado pelo WebView/Compose. O registro é feito em lote e com deduplicação.
 const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= 2048;
+const isLocalImageProxyUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
+      url.pathname.startsWith('/image/');
+  } catch {
+    return false;
+  }
+};
 
 async function proxyImageFields(value) {
   if (!IS_TAURI || !value || typeof value !== 'object') return value;
@@ -104,7 +113,7 @@ function installImageProxyObserver() {
       }
     }
   };
-  const enqueue = (element, raw, apply) => {
+    if (!isExternalImageUrl(raw) || isLocalImageProxyUrl(raw)) return;
     if (!isExternalImageUrl(raw) || /^https?:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+\\/image\\//i.test(raw)) return;
     pending.add({ element, raw, apply });
     if (scheduled) return;

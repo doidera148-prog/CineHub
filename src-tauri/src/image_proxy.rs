@@ -96,7 +96,8 @@ async fn serve_image(State(state): State<StateData>, Path(token): Path<String>) 
         urls.get(&token).cloned()
     }.ok_or((StatusCode::NOT_FOUND, "expired".into()))?;
     if let Some((body, mime)) = get_cached(&state, target.url.as_str()).await { return respond(body, mime); }
-    let mut url = target.url;
+    let original_url = target.url;
+    let mut url = original_url.clone();
     let mut final_response = None;
     for _ in 0..=MAX_REDIRECTS {
         if !valid_url(&url) || !crate::addon::is_safe_url(url.as_str()).await { return Err((StatusCode::FORBIDDEN, "blocked destination".into())); }
@@ -124,8 +125,8 @@ async fn serve_image(State(state): State<StateData>, Path(token): Path<String>) 
     }
     let body = bytes::Bytes::from(body);
     put_cached(&state, url.as_str(), body.clone(), mime).await;
-    if url != target.url {
-        put_cached(&state, target.url.as_str(), body.clone(), mime).await;
+    if url != original_url {
+        put_cached(&state, original_url.as_str(), body.clone(), mime).await;
     }
     respond(body, mime)
 }
