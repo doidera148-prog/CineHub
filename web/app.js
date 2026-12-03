@@ -946,6 +946,34 @@ async function closeActiveTorrent() {
   return closeTorrentToken(activeTorrentToken);
 }
 
+let torrentOpenInProgress = false;
+
+async function updateComposeTorrentStatus(isBusy, message = '', retryLabel = '') {
+  if (!IS_ANDROID || !IS_TAURI || !window.CineHubNative?.sessionId ||
+      window.CineHubNative.currentScreen !== 'streams') return;
+  let snapshot;
+  try {
+    snapshot = JSON.parse(window.CineHubNative.snapshots.streams || '{}');
+  } catch {
+    return;
+  }
+  if (!Array.isArray(snapshot.options)) return;
+  try {
+    await window.CineHubNative.updateSession('streams', {
+      ...snapshot,
+      isBusy,
+      message: String(message || '').slice(0, 240),
+      retryLabel: isBusy ? '' : (retryLabel || snapshot.retryLabel || 'Buscar fontes novamente'),
+    });
+  } catch {
+    // A falha de atualização visual não pode cancelar uma operação de torrent válida.
+    logEvent('WARN', 'não foi possível atualizar o status nativo do torrent', {
+      source: 'native_ui', component: 'compose_streams', phase: 'torrent_status',
+      codeRef: 'web.app.compose_streams.torrent_status',
+    });
+  }
+}
+
 async function openTorrentSource(stream, label, id, meta, subs) {
   let openedToken = null;
   const currentUrl = String(stream?.url ?? '').trim();
@@ -957,7 +985,17 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     return IS_ANDROID && IS_TAURI ? false : undefined;
   }
 
+  if (torrentOpenInProgress) return false;
+  torrentOpenInProgress = true;
+  const composeSnapshot = (() => {
+    try { return JSON.parse(window.CineHubNative?.snapshots?.streams || '{}'); }
+    catch { return {}; }
+  })();
+  const composeRetryLabel = String(composeSnapshot.retryLabel || 'Buscar fontes novamente').slice(0, 80);
+  const torrentOpenStartedAt = Date.now();
+
   try {
+    await updateComposeTorrentStatus(true, 'Preparando torrent e obtendo metadados…', composeRetryLabel);
     const result = await withBusy(
       TORRENT_BUSY,
       call('torrent_open', {
@@ -968,6 +1006,12 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     );
     openedToken = result.token;
     activeTorrentToken = result.token;
+    logEvent('INFO', 'metadados do torrent recebidos', {
+      source: 'torrent', component: 'torrent_engine', phase: 'metadata_ready',
+      durationMs: Math.max(0, Date.now() - torrentOpenStartedAt),
+      videoFileCount: Array.isArray(result?.videos) ? Math.min(result.videos.length, 200) : 0,
+    });
+    await updateComposeTorrentStatus(true, 'Torrent localizado. Preparando o arquivo para reprodução…', composeRetryLabel);
     const chosen = await pickTorrentVideo(result);
     // Cancelar a seleção nativa não pode iniciar silenciosamente o primeiro arquivo.
     // O token da sessão recém-aberta precisa ser fechado antes de retornar.
@@ -985,7 +1029,13 @@ async function openTorrentSource(stream, label, id, meta, subs) {
       name: chosen.name || stream?.name || label,
       torrentToken: openedToken,
     };
+    await updateComposeTorrentStatus(true, 'Arquivo preparado. Iniciando o player…', composeRetryLabel);
+    const playbackStartedAt = Date.now();
     const playback = await play(fixed, label, id, meta, subs);
+    logEvent(playback === false ? 'WARN' : 'INFO', 'resultado da inicialização do player torrent', {
+      source: 'torrent', component: 'player', phase: playback === false ? 'playback_failed' : 'playback_started',
+      durationMs: Math.max(0, Date.now() - playbackStartedAt),
+    });
     if (playback === false) {
       if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
       return false;
@@ -996,6 +1046,9 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     logEvent('WARN', `abrir torrent falhou: ${err.message || String(err)}`, { telemetryReported: err?.telemetryReported === true });
     toast(err.message || String(err));
     return IS_ANDROID && IS_TAURI ? false : undefined;
+  } finally {
+    await updateComposeTorrentStatus(false, '', composeRetryLabel);
+    torrentOpenInProgress = false;
   }
 }
 
