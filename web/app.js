@@ -33,6 +33,101 @@ const invoke = (cmd, args) => {
   return window.__TAURI__.core.invoke(cmd, args);
 };
 
+// URLs de arte passam pelo proxy local: o addon nunca escolhe diretamente o destino
+// de rede carregado pelo WebView/Compose. O registro é feito em lote e com deduplicação.
+async function proxyImageFields(value) {
+  if (!IS_TAURI || !value || typeof value !== 'object') return value;
+  const urls = new Set();
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    for (const [key, child] of Object.entries(node)) {
+      if (['poster', 'background', 'logo', 'imageUrl'].includes(key) &&
+          typeof child === 'string' && isWebUrl(child)) urls.add(child);
+      else if (child && typeof child === 'object') visit(child);
+    }
+  };
+  visit(value);
+  if (!urls.size) return value;
+  let mapped = {};
+  try {
+    mapped = await call('image_proxy_urls', { urls: [...urls].slice(0, 256) });
+  } catch (error) {
+    console.warn('[CineHub] image proxy registration failed:', error);
+  }
+  const rewrite = (node) => {
+    if (Array.isArray(node)) return node.map(rewrite);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [key, child] of Object.entries(node)) {
+      if (['poster', 'background', 'logo', 'imageUrl'].includes(key) &&
+          typeof child === 'string' && isWebUrl(child)) out[key] = mapped[child] || '';
+      else out[key] = rewrite(child);
+    }
+    return out;
+  };
+  return rewrite(value);
+}
+
+// WebView: cobre também imagens criadas por renderizadores e páginas posteriores.
+function installImageProxyObserver() {
+  if (!IS_TAURI || !document.documentElement) return;
+  const pending = new Set();
+  let scheduled = false;
+  const enqueue = (element, raw, apply) => {
+    if (!raw || !isWebUrl(raw) || /^https?:\/\/(127\.0\.0\.1|localhost):\d+\/image\//i.test(raw)) return;
+    pending.add({ element, raw, apply });
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(async () => {
+      scheduled = false;
+      const batch = [...pending].splice(0, 256);
+      pending.clear();
+      let mapped = {};
+      try { mapped = await call('image_proxy_urls', { urls: [...new Set(batch.map(x => x.raw))] }); }
+      catch (error) { console.warn('[CineHub] image proxy unavailable:', error); }
+      for (const item of batch) {
+        if (!item.element.isConnected) continue;
+        const local = mapped[item.raw];
+        item.apply(local || '');
+      }
+    });
+  };
+  const inspect = (node) => {
+    if (!(node instanceof Element)) return;
+    if (node instanceof HTMLImageElement && node.hasAttribute('src')) {
+      const raw = node.getAttribute('src');
+      enqueue(node, raw, (local) => {
+        if (node.getAttribute('src') === raw) {
+          if (local) node.setAttribute('src', local);
+          else node.removeAttribute('src');
+        }
+      });
+    }
+    const style = node.getAttribute('style') || '';
+    const match = style.match(/url\(["']?(https?:\/\/[^"'\)]+)["']?\)/i);
+    if (match) {
+      const raw = match[1];
+      enqueue(node, raw, (local) => {
+        if ((node.getAttribute('style') || '') === style) {
+          if (local) node.style.backgroundImage = `url("${local}")`;
+          else node.style.backgroundImage = 'none';
+        }
+      });
+    }
+    node.querySelectorAll?.('img[src], [style*="url("]').forEach(inspect);
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'childList') record.addedNodes.forEach(inspect);
+      else inspect(record.target);
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'style'] });
+  inspect(document.documentElement);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
+else installImageProxyObserver();
+
+
 // Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
 const composeInitTraceId = globalThis.crypto?.randomUUID?.() ||
   Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -175,7 +270,7 @@ async function loadComposeSettings(message = '') {
 
 async function handleNativeComposeEvent(event) {
   const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
-  const update = (screen, data) => window.CineHubNative.updateSession(screen, data);
+  const update = async (screen, data) => window.CineHubNative.updateSession(screen, await proxyImageFields(data));
   const buildRows = (rows) => ({
     rows: (Array.isArray(rows) ? rows : []).slice(0, 18).map((row) => ({
       title: String(row.title || row.name || 'Catálogo').slice(0, 100),
@@ -1367,6 +1462,7 @@ async function homePage(alive) {
       })),
       telemetryConsentRequired: window.CineHubTelemetry?.hasDecision() !== true,
     };
+    Object.assign(snapshot, await proxyImageFields(snapshot));
     const payload = JSON.stringify(snapshot);
     latestComposeHomePayload = payload;
     if (payload.length > 180_000) {
