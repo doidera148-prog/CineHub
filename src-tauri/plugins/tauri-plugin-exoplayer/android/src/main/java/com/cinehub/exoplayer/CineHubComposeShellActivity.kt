@@ -1566,18 +1566,8 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
                 when (event.key) {
                     // A missing explicit target must not consume the key;
                     // Compose can then run its normal spatial focus fallback.
-                    Key.DirectionUp -> if (up == null) {
-                        false
-                    } else {
-                        up.requestFocus()
-                        true
-                    }
-                    Key.DirectionDown -> if (down == null) {
-                        false
-                    } else {
-                        down.requestFocus()
-                        true
-                    }
+                    Key.DirectionUp -> up?.requestFocus() ?: false
+                    Key.DirectionDown -> down?.requestFocus() ?: false
                     else -> false
                 }
             }
@@ -3068,6 +3058,11 @@ private fun CineHubTvSessionScreen(
         }
     }
     val firstFocusRequester = remember { FocusRequester() }
+    val categoryFocusRequester = remember { FocusRequester() }
+    val firstCatalogItemFocusRequester = remember { FocusRequester() }
+    val secondCatalogItemFocusRequester = remember { FocusRequester() }
+    val firstEpisodeFocusRequester = remember { FocusRequester() }
+    val secondEpisodeFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     var firstFocusAcquired by remember(snapshot.screen) { mutableStateOf(false) }
@@ -3140,6 +3135,16 @@ private fun CineHubTvSessionScreen(
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged { firstFocusAcquired = it.isFocused }
                         .onGloballyPositioned { firstFocusReady = true }
+                        .dpadRoute(
+                            down = when {
+                                snapshot.screen == "home" &&
+                                    !snapshot.telemetryConsentRequired -> categoryFocusRequester
+                                snapshot.screen == "details" &&
+                                    snapshot.detail?.episodes?.isNotEmpty() == true ->
+                                    firstEpisodeFocusRequester
+                                else -> null
+                            }
+                        )
                         .testTag("compose-tv-root-back")
                 ) { TvText("Voltar") }
             }
@@ -3353,6 +3358,18 @@ private fun CineHubTvSessionScreen(
                                     CineHubComposeShellActivity.MAX_DETAIL_EPISODES
                                 )
                             ) { episodeIndex, episode ->
+                                val episodeFocusModifier = when (episodeIndex) {
+                                    0 -> Modifier
+                                        .focusRequester(firstEpisodeFocusRequester)
+                                        .dpadRoute(
+                                            up = firstFocusRequester,
+                                            down = secondEpisodeFocusRequester
+                                        )
+                                    1 -> Modifier
+                                        .focusRequester(secondEpisodeFocusRequester)
+                                        .dpadRoute(up = firstEpisodeFocusRequester)
+                                    else -> Modifier
+                                }
                                 TvButton(
                                     onClick = {
                                         val kind = ComposeDetailSelectionPolicy.episodeKind(
@@ -3368,6 +3385,7 @@ private fun CineHubTvSessionScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(episodeFocusModifier)
                                         .testTag("compose-tv-detail-episode-$episodeIndex")
                                 ) {
                                     TvText(
@@ -3444,7 +3462,19 @@ private fun CineHubTvSessionScreen(
                                 .forEach { (category, label) ->
                                     TvButton(
                                         onClick = { selectedCategory = category },
-                                        modifier = Modifier.testTag("compose-category-$category")
+                                        modifier = Modifier
+                                            .then(
+                                                if (category == "movie") {
+                                                    Modifier.focusRequester(categoryFocusRequester)
+                                                        .dpadRoute(
+                                                            up = firstFocusRequester,
+                                                            down = firstCatalogItemFocusRequester
+                                                        )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .testTag("compose-category-$category")
                                     ) {
                                         TvText(
                                             if (selectedCategory == category) "✓ $label" else label
@@ -3474,10 +3504,23 @@ private fun CineHubTvSessionScreen(
                                     color = Color(0xFFB69CFF)
                                 )
                                 catalog.items.forEachIndexed { itemIndex, item ->
+                                    val catalogFocusModifier = when (itemIndex) {
+                                        0 -> Modifier
+                                            .focusRequester(firstCatalogItemFocusRequester)
+                                            .dpadRoute(
+                                                up = categoryFocusRequester,
+                                                down = secondCatalogItemFocusRequester
+                                            )
+                                        1 -> Modifier
+                                            .focusRequester(secondCatalogItemFocusRequester)
+                                            .dpadRoute(up = firstCatalogItemFocusRequester)
+                                        else -> Modifier
+                                    }
                                     TvButton(
                                         onClick = { onSelect(item) },
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .then(catalogFocusModifier)
                                             .testTag(
                                                 when {
                                                     catalogIndex == 0 && itemIndex == 0 ->
