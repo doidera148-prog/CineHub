@@ -1579,18 +1579,30 @@ internal fun CineHubComposeSettings(
     val updaterSignatureFocusRequester = remember { FocusRequester() }
     val updaterCopyFocusRequester = remember { FocusRequester() }
     val saveFocusRequester = remember { FocusRequester() }
+    val inputModeManager = LocalInputModeManager.current
+    val composeHostView = LocalView.current
     LaunchedEffect(showUpdateConfirmation) {
         if (showUpdateConfirmation) {
             updateDialogWasOpen = true
         } else if (updateDialogWasOpen) {
-            // AlertDialog remove o foco da árvore subjacente. Restaure o botão
-            // que abriu a confirmação antes de aceitar outro comando do D-pad.
-            runCatching { updaterCheckFocusRequester.requestFocus() }
+            // Aguarde o AlertDialog sair da composição antes de devolver o foco.
+            composeHostView.post {
+                if (composeHostView.isAttachedToWindow) {
+                    val failure = runCatching {
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                        updaterCheckFocusRequester.requestFocus()
+                    }.exceptionOrNull()
+                    Log.i(
+                        "CineHubFocusDiag",
+                        "settings updater focus_restore requested=${failure == null} " +
+                            "windowFocus=${composeHostView.hasWindowFocus()} " +
+                            "error=${failure?.javaClass?.simpleName ?: "none"}"
+                    )
+                }
+            }
             updateDialogWasOpen = false
         }
     }
-    val inputModeManager = LocalInputModeManager.current
-    val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
     var initialFocusRequestSubmitted by remember { mutableStateOf(false) }
     var initialFocusObserved by remember { mutableStateOf(false) }
@@ -3026,6 +3038,64 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     )
 }
 
+@Composable
+private fun CineHubTvTelemetryConsent(
+    message: String,
+    onDecision: (Boolean) -> Unit
+) {
+    // A decisão inicial é uma barreira de primeira execução: a navegação
+    // principal nem sequer é composta enquanto a escolha estiver pendente.
+    Surface(
+        modifier = Modifier.fillMaxSize().testTag("compose-tv-telemetry-consent"),
+        color = Color(0xFF090B12)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            TvText(
+                "Ajude a melhorar o CineHub",
+                style = TvMaterialTheme.typography.headlineMedium,
+                color = Color.White
+            )
+            TvText(
+                "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
+                    "e melhorar o aplicativo?",
+                color = Color(0xFFE2E8F0)
+            )
+            TvText(
+                "A participação é opcional e fica desativada por padrão. São enviados somente " +
+                    "categorias técnicas de erros, versão do app quando disponível e plataforma. " +
+                    "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, " +
+                    "mensagens brutas ou seu endereço IP para o GitHub.",
+                color = Color(0xFFE2E8F0)
+            )
+            TvText(
+                "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula " +
+                    "um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. " +
+                    "A infraestrutura da Cloudflare também pode processar metadados de conexão. " +
+                    "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
+                    "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
+                color = Color(0xFFCBD5E1)
+            )
+            if (message.isNotBlank()) {
+                TvText(message.take(240), color = Color(0xFFFCA5A5))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TvButton(
+                    onClick = { onDecision(false) },
+                    modifier = Modifier.testTag("compose-tv-consent-deny")
+                ) { TvText("Não permitir") }
+                TvButton(
+                    onClick = { onDecision(true) },
+                    modifier = Modifier.testTag("compose-tv-consent-allow")
+                ) { TvText("Permitir") }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubTvSessionScreen(
@@ -3043,6 +3113,7 @@ internal fun CineHubTvSessionScreen(
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
     var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
+    var lastFocusedCategoryIndex by remember(snapshot.screen) { mutableStateOf(0) }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3051,7 +3122,8 @@ internal fun CineHubTvSessionScreen(
         }
     }
     val firstFocusRequester = remember { FocusRequester() }
-    val categoryFocusRequester = remember { FocusRequester() }
+    // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
+    val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
     val firstEpisodeFocusRequester = remember { FocusRequester() }
@@ -3059,12 +3131,6 @@ internal fun CineHubTvSessionScreen(
     val inputModeManager = LocalInputModeManager.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     var firstFocusAcquired by remember(snapshot.screen) { mutableStateOf(false) }
-    LaunchedEffect(firstFocusReady, firstFocusAcquired, snapshot.screen) {
-        if (firstFocusReady && !firstFocusAcquired) {
-            inputModeManager.requestInputMode(InputMode.Keyboard)
-            firstFocusRequester.requestFocus()
-        }
-    }
     val composeHostView = LocalView.current
     DisposableEffect(composeHostView, firstFocusReady, firstFocusAcquired, snapshot.screen) {
         if (!firstFocusReady || firstFocusAcquired) {
@@ -3075,25 +3141,36 @@ internal fun CineHubTvSessionScreen(
             // the window may gain focus after that loop has already expired.
             // Observe the actual window transition and request focus in Compose
             // only; never move focus to the host View itself.
-            fun requestInitialComposeFocus() {
+            fun requestInitialComposeFocus(trigger: String) {
                 composeHostView.post {
-                    if (
-                        composeHostView.isAttachedToWindow &&
-                        composeHostView.hasWindowFocus() &&
-                        !firstFocusAcquired
-                    ) {
-                        inputModeManager.requestInputMode(InputMode.Keyboard)
-                        firstFocusRequester.requestFocus()
+                    if (composeHostView.isAttachedToWindow && !firstFocusAcquired) {
+                        val failure = runCatching {
+                            inputModeManager.requestInputMode(InputMode.Keyboard)
+                            firstFocusRequester.requestFocus()
+                        }.exceptionOrNull()
+                        Log.i(
+                            "CineHubFocusDiag",
+                            "tv initial_focus trigger=$trigger requested=${failure == null} " +
+                                "windowFocus=${composeHostView.hasWindowFocus()} " +
+                                "attached=${composeHostView.isAttachedToWindow} " +
+                                "screen=${snapshot.screen} " +
+                                "error=${failure?.javaClass?.simpleName ?: "none"}"
+                        )
                     }
                 }
             }
 
             val observer = composeHostView.viewTreeObserver
             val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) requestInitialComposeFocus()
+                Log.i(
+                    "CineHubFocusDiag",
+                    "tv window_focus changed=$hasFocus screen=${snapshot.screen} " +
+                        "acquired=$firstFocusAcquired"
+                )
+                if (hasFocus) requestInitialComposeFocus("window_regained")
             }
             observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialComposeFocus()
+            requestInitialComposeFocus("layout_ready")
 
             onDispose {
                 if (observer.isAlive) {
@@ -3101,6 +3178,10 @@ internal fun CineHubTvSessionScreen(
                 }
             }
         }
+    }
+    if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
+        CineHubTvTelemetryConsent(message = snapshot.message, onDecision = onTelemetryConsent)
+        return
     }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")
@@ -3126,7 +3207,14 @@ internal fun CineHubTvSessionScreen(
                     onClick = { onNavigate("back") },
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
-                        .onFocusChanged { firstFocusAcquired = it.isFocused }
+                        .onFocusChanged {
+                            firstFocusAcquired = it.isFocused
+                            Log.i(
+                                "CineHubFocusDiag",
+                                "tv focus target=root_back focused=${it.isFocused} " +
+                                    "hasFocus=${it.hasFocus} screen=${snapshot.screen}"
+                            )
+                        }
                         .onGloballyPositioned { firstFocusReady = true }
                         .dpadRoute(
                             down = when {
@@ -3452,17 +3540,20 @@ internal fun CineHubTvSessionScreen(
                     if (snapshot.screen == "home") {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
-                                .forEach { (category, label) ->
+                                .forEachIndexed { index, (category, label) ->
                                     TvButton(
                                         onClick = { selectedCategory = category },
                                         modifier = Modifier
-                                            .then(
-                                                if (category == selectedCategory) {
-                                                    Modifier.focusRequester(categoryFocusRequester)
-                                                } else {
-                                                    Modifier
+                                            .focusRequester(categoryFocusRequesters[index])
+                                            .onFocusChanged { state ->
+                                                if (state.isFocused) {
+                                                    lastFocusedCategoryIndex = index
+                                                    Log.i(
+                                                        "CineHubFocusDiag",
+                                                        "tv focus target=category_$category focused=true"
+                                                    )
                                                 }
-                                            )
+                                            }
                                             .dpadRoute(
                                                 up = firstFocusRequester,
                                                 down = if (visibleCatalogs.isNotEmpty()) {
@@ -3505,7 +3596,9 @@ internal fun CineHubTvSessionScreen(
                                         catalogIndex == 0 && itemIndex == 0 -> Modifier
                                             .focusRequester(firstCatalogItemFocusRequester)
                                             .dpadRoute(
-                                                up = categoryFocusRequester,
+                                                up = categoryFocusRequesters[
+                                                    lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                ],
                                                 down = secondCatalogItemFocusRequester
                                             )
                                         catalogIndex == 0 && itemIndex == 1 -> Modifier
