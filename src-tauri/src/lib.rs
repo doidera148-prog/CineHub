@@ -205,13 +205,8 @@ pub fn run() {
             let store_path = data_dir.join("addons.json");
             let installed = store::load(&store_path);
             let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
-            let has_default_anime = installed
-                .iter()
-                .any(|a| a.transport_url == DEFAULT_ANIME_ADDON);
-            let has_legacy_anime = installed
-                .iter()
-                .any(|a| LEGACY_DEFAULT_ANIME_ADDONS.contains(&a.transport_url.as_str()));
-            let needs_anime = !has_default_anime || has_legacy_anime;
+            // O manifesto padrão de anime pode mudar sem alterar a versão publicada.
+            // Sempre o revalidamos em segundo plano; falhas de rede preservam a instalação local.
             let torrent_dir = data_dir.join("torrents");
             let (torrent, torrent_server) = match torrent::TorrentEngine::new(torrent_dir) {
                 Ok(engine) => {
@@ -249,15 +244,15 @@ pub fn run() {
                     &[],
                 ));
             }
-            if needs_anime {
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(install_default_addon(
-                    handle,
-                    DEFAULT_ANIME_ADDON,
-                    "Animes' season",
-                    LEGACY_DEFAULT_ANIME_ADDONS,
-                ));
-            }
+            // Atualiza o AnimeStream em toda inicialização, sem bloquear a Home.
+            // install_default_addon só remove URLs legadas após validar o novo manifesto.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(install_default_addon(
+                handle,
+                DEFAULT_ANIME_ADDON,
+                "AnimeStream",
+                LEGACY_DEFAULT_ANIME_ADDONS,
+            ));
             // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
             // A comparação integral evita manter types/idPrefixes/resources obsoletos.
             let handle = app.handle().clone();
