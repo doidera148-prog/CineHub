@@ -2732,11 +2732,17 @@ private fun CineHubPlatformSessionScreen(
                 message = snapshot.streams.message,
                 onClose = { onNavigate("back") },
                 onSelect = onStreamPick
+            )
+            return@CineHubComposeTheme
+        }
+        if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
             CineHubComposeAddons(
                 payload = snapshot.addonsPayload,
                 onClose = { onNavigate("back") },
                 onAction = onAddonAction,
                 onManualInstall = onAddonManualInstall
+            )
+            return@CineHubComposeTheme
         }
         if (snapshot.screen == "details" && snapshot.detail != null) {
             CineHubComposeDetailScreen(
