@@ -360,6 +360,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         retryLabel = streams.retryLabel,
                         options = streams.options,
                         errorCount = streams.errorCount,
+                        message = streams.message,
+                        isBusy = streams.isBusy,
                         onClose = ::finish,
                         onSelect = { index, action -> submitStreamSelection(index, action) }
                     )
