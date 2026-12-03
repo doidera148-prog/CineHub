@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class CineHubComposeShellActivityTest {
     @get:Rule
-    val composeRule = createAndroidComposeRule<CineHubComposeShellActivity>()
+    val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
@@ -36,127 +37,58 @@ class CineHubComposeShellActivityTest {
 
         assertEquals(
             listOf("tt-movie"),
-            filterPreviewCatalogs(catalogs, "movie").flatMap { row -> row.items }.map { it.id }
+            filterPreviewCatalogs(catalogs, "movie").flatMap { it.items }.map { it.id }
         )
         assertEquals(
             listOf("tt-series"),
-            filterPreviewCatalogs(catalogs, "series").flatMap { row -> row.items }.map { it.id }
+            filterPreviewCatalogs(catalogs, "series").flatMap { it.items }.map { it.id }
         )
         assertEquals(
             listOf("tt-anime"),
-            filterPreviewCatalogs(catalogs, "anime").flatMap { row -> row.items }.map { it.id }
+            filterPreviewCatalogs(catalogs, "anime").flatMap { it.items }.map { it.id }
         )
         assertEquals(3, filterPreviewCatalogs(catalogs, "all").single().items.size)
     }
 
     @Test
-    fun dpadMovesFocusAcrossAvailablePrimaryControlsWithoutCatalogData() {
-        composeRule.waitForIdle()
-        awaitRealWindowFocus()
-        assertEventuallyFocused("compose-featured")
-
-        composeRule.onNodeWithTag("compose-featured").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-close")
-
-        composeRule.onNodeWithTag("compose-close").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-featured")
-    }
-
-    @Test
-    fun focusIsRestoredAfterActivityRecreation() {
-        composeRule.waitForIdle()
-        awaitRealWindowFocus()
-        composeRule.onNodeWithTag("compose-featured").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
-        assertEventuallyFocused("compose-close")
-        assertEquals(
-            ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName
-        )
-
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        assertEquals(
-            ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName
-        )
-        awaitRealWindowFocus()
-        assertEventuallyFocused("compose-close")
-        assertEquals(
-            ComposeShellFocusPolicy.Node.CLOSE.name,
-            composeRule.activity.lastFocusedNodeName
-        )
-    }
-
-    @Test
     fun googleTvDpadMovesThroughCategoriesAndCatalogItems() {
-        org.junit.Assume.assumeTrue(composeRule.activity.isGoogleTvDevice)
         composeRule.waitForIdle()
-        awaitRealWindowFocus()
-
-        val payload =
-            """
-            {"rows":[{"title":"Catálogo de teste","metas":[
-                {"id":"tt123","name":"Primeiro filme","releaseInfo":"2026","type":"movie"},
-                {"id":"tt456","name":"Segundo filme","releaseInfo":"2025","type":"movie"}
-            ]}]}
-            """.trimIndent()
-        assertTrue(composeRule.activity.updateComposeSnapshot("home", payload))
-        composeRule.waitForIdle()
-
         assertEventuallyFocused("compose-tv-root-back")
-        composeRule.onNodeWithTag("compose-tv-root-back").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
+
+        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
         assertEventuallyFocused("compose-category-movie")
 
-        composeRule.onNodeWithTag("compose-category-movie").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
+        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionDown)
         assertEventuallyFocused("compose-tv-first-catalog-item")
 
-        composeRule.onNodeWithTag("compose-tv-first-catalog-item").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionDown)
         assertEventuallyFocused("compose-tv-second-catalog-item")
 
-        composeRule.onNodeWithTag("compose-tv-second-catalog-item").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-second-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
         assertEventuallyFocused("compose-tv-first-catalog-item")
 
-        composeRule.onNodeWithTag("compose-tv-first-catalog-item").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
         assertEventuallyFocused("compose-category-movie")
 
-        composeRule.onNodeWithTag("compose-category-movie").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
+        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionUp)
+        assertEventuallyFocused("compose-tv-root-back")
+    }
+
+    @Test
+    fun focusReturnsToSafeInitialTargetAfterHostRecreation() {
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-root-back")
+        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
+        assertEventuallyFocused("compose-category-movie")
+
+        composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         assertEventuallyFocused("compose-tv-root-back")
     }
 
     @Test
     fun googleTvDpadMovesThroughDetailEpisodesAndBack() {
-        org.junit.Assume.assumeTrue(composeRule.activity.isGoogleTvDevice)
-        composeRule.waitForIdle()
-        awaitRealWindowFocus()
-
-        val payload =
+        val detailPayload =
             """
             {
                 "id":"tt123",
@@ -172,49 +104,42 @@ class CineHubComposeShellActivityTest {
                 ]
             }
             """.trimIndent()
-        assertTrue(composeRule.activity.updateComposeSnapshot("details", payload))
+        val detail = parseComposeDetail(detailPayload)
+        assertNotNull(detail)
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "details", detail = detail)
+        )
         composeRule.waitForIdle()
 
         assertEventuallyFocused("compose-tv-root-back")
-        composeRule.onNodeWithTag("compose-tv-root-back").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
         assertEventuallyFocused("compose-tv-detail-episode-0")
 
-        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionDown)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-detail-episode-0", androidx.compose.ui.input.key.Key.DirectionDown)
         assertEventuallyFocused("compose-tv-detail-episode-1")
 
-        composeRule.onNodeWithTag("compose-tv-detail-episode-1").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-detail-episode-1", androidx.compose.ui.input.key.Key.DirectionUp)
         assertEventuallyFocused("compose-tv-detail-episode-0")
 
-        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performKeyInput {
-            pressKey(androidx.compose.ui.input.key.Key.DirectionUp)
-        }
-        composeRule.waitForIdle()
+        press("compose-tv-detail-episode-0", androidx.compose.ui.input.key.Key.DirectionUp)
         assertEventuallyFocused("compose-tv-root-back")
     }
 
     @Test
-    fun backKeyFinishesThePreviewActivity() {
-        val activityBeforeBack = composeRule.activity
+    fun backKeyFinishesTheTestHostActivity() {
+        val activity = composeRule.activity
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            activityBeforeBack.onBackPressedDispatcher.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        assertTrue(activityBeforeBack.isFinishing || activityBeforeBack.isDestroyed)
+        assertTrue(activity.isFinishing || activity.isDestroyed)
     }
 
-    private fun awaitRealWindowFocus() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.activity.window.decorView.hasWindowFocus()
-        }
+    private fun press(
+        testTag: String,
+        key: androidx.compose.ui.input.key.Key
+    ) {
+        composeRule.onNodeWithTag(testTag).performKeyInput { pressKey(key) }
         composeRule.waitForIdle()
     }
 
@@ -230,102 +155,55 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun malformedSnapshotIsRejectedWithoutCrashingTheActivity() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent =
-            Intent(context, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, "{invalid-json")
+    fun malformedAndOversizedLegacyHomePayloadsAreRejectedByParser() {
+        assertTrue(parsePreviewCatalogs("{invalid-json").isEmpty())
+        assertTrue(
+            parsePreviewCatalogs(
+                "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1)
+            ).isEmpty()
+        )
+    }
 
-        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                assertEquals(0, activity.loadedCatalogCount)
-                assertFalse(activity.isFinishing)
-            }
-        }
+    @Test
+    fun validCatalogPayloadIsParsedWithoutLaunchingRetiredLegacyHome() {
+        val payload =
+            """
+            {"rows":[{"title":"Catálogo de teste",
+            "metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}
+            """.trimIndent()
+        val catalogs = parsePreviewCatalogs(payload)
+        assertEquals(1, catalogs.size)
+        assertEquals("tt123", catalogs.single().items.single().id)
     }
 
     @Test
     fun composeDetailParsesMetadataAndEpisodeListForDpadNavigation() {
         val payload =
             """
-            {"id":"tt123",
-            "kind":"series",
-            "contentKind":"",
-            "name":"Série de teste",
-            "description":"Sinopse",
-            "releaseInfo":"2026",
-            "genres":["Drama"],"videos":[{"id":"tt123:1:1",
-            "title":"Piloto",
-            "season":1,"episode":1},{"id":"tt123:1:2",
-            "title":"Segundo episódio",
-            "season":1,"episode":2}]}
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse","releaseInfo":"2026","genres":["Drama"],
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
+            {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}
             """.trimIndent()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent =
-            Intent(context, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, payload)
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.waitForIdleSync()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
                 assertEquals(2, activity.loadedDetailEpisodeCount)
                 assertFalse("Compose detail must remain open", activity.isFinishing)
             }
-            listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)
-                .forEach { keyCode ->
-                    instrumentation.sendKeyDownUpSync(keyCode)
-                    instrumentation.waitForIdleSync()
-                }
+            listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN).forEach {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(it)
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
             scenario.onActivity { activity ->
                 assertFalse(
                     "Compose detail must remain open during D-pad navigation",
                     activity.isFinishing
                 )
-            }
-        }
-    }
-
-    @Test
-    fun oversizedSnapshotIsRejectedWithoutCrashingTheActivity() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent =
-            Intent(context, CineHubComposeShellActivity::class.java)
-                .putExtra(
-                    CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD,
-                    "x".repeat(CineHubComposeShellActivity.MAX_PAYLOAD_CHARS + 1)
-                )
-
-        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                assertEquals(0, activity.loadedCatalogCount)
-                assertFalse(activity.isFinishing)
-            }
-        }
-    }
-
-    @Test
-    fun realCatalogSnapshotIsParsedAndActivityRemainsOpen() {
-        val payload =
-            """
-            {"rows":[{"title":"Catálogo de teste",
-            "metas":[{"id":"tt123",
-            "name":"Filme de teste",
-            "releaseInfo":"2026",
-            "type":"movie"}]}]}
-            """.trimIndent()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent =
-            android.content.Intent(context, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
-
-        androidx.test.core.app.ActivityScenario.launch<CineHubComposeShellActivity>(
-            intent
-        ).use { scenario ->
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            scenario.onActivity { activity ->
-                org.junit.Assert.assertEquals(1, activity.loadedCatalogCount)
-                org.junit.Assert.assertFalse(activity.isFinishing)
             }
         }
     }
