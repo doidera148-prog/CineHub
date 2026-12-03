@@ -739,6 +739,18 @@ pub async fn media_proxy_url(
         .await
 }
 
+/// Revoga a URL local de mídia e todos os recursos HLS filhos da reprodução.
+#[tauri::command]
+pub async fn media_proxy_close(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<(), String> {
+    if let Some(Ok(proxy)) = state.media_proxy.get() {
+        proxy.unregister(&url).await?;
+    }
+    Ok(())
+}
+
 /// Retorna estatísticas do torrent ativo, sem iniciar uma sessão nova.
 #[tauri::command]
 pub async fn torrent_stats(
