@@ -146,6 +146,38 @@ impl MediaProxy {
             token
         ))
     }
+
+    /// Revoga uma reprodução e todos os recursos HLS filhos associados ao token raiz.
+    /// A operação é idempotente para permitir limpeza em múltiplos caminhos de encerramento.
+    pub async fn unregister(&self, raw_url: &str) -> Result<(), String> {
+        let url = Url::parse(raw_url).map_err(|_| "URL local do proxy inválida".to_string())?;
+        let expected_host = self.address.ip().to_string();
+        if url.scheme() != "http"
+            || url.host_str() != Some(expected_host.as_str())
+            || url.port() != Some(self.address.port())
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return Err("URL não pertence a esta instância do proxy".into());
+        }
+
+        let token = url
+            .path()
+            .strip_prefix("/media/")
+            .ok_or_else(|| "caminho de sessão inválido".to_string())?;
+        if token.len() != 32 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err("token de sessão inválido".into());
+        }
+
+        // Lock order matches register_child: sessions before child_tokens.
+        let mut sessions = self.state.sessions.write().await;
+        sessions.retain(|_, target| target.scope != token);
+        let mut child_tokens = self.state.child_tokens.write().await;
+        child_tokens.retain(|(scope, _), _| scope != token);
+        Ok(())
+    }
 }
 
 /// Apenas cabeçalhos de requisição explicitamente úteis; bloqueia framing e hop-by-hop.
@@ -625,6 +657,57 @@ mod tests {
             child_tokens: Arc::new(RwLock::new(HashMap::new())),
             allow_loopback_targets: true,
         }
+    }
+
+    #[tokio::test]
+    async fn unregister_root_revokes_only_its_own_hls_resources() {
+        let state = local_test_state();
+        let base = Url::parse("http://127.0.0.1:43127/live/index.m3u8").unwrap();
+        let first_scope = add_test_target(&state, base.clone(), true).await;
+        let second_scope = add_test_target(&state, base.clone(), true).await;
+        let headers = Vec::new();
+
+        register_child(&state, &first_scope, &base, "segment.ts", &headers)
+            .await
+            .unwrap();
+        register_child(&state, &second_scope, &base, "segment.ts", &headers)
+            .await
+            .unwrap();
+
+        let proxy = MediaProxy {
+            address: "127.0.0.1:43127".parse().unwrap(),
+            state: state.clone(),
+        };
+        let first_url = format!("http://127.0.0.1:43127/media/{first_scope}");
+        proxy.unregister(&first_url).await.unwrap();
+        proxy.unregister(&first_url).await.unwrap();
+
+        let sessions = state.sessions.read().await;
+        assert!(!sessions.contains_key(&first_scope));
+        assert!(!sessions.values().any(|target| target.scope == first_scope));
+        assert!(sessions.contains_key(&second_scope));
+        drop(sessions);
+
+        let child_tokens = state.child_tokens.read().await;
+        assert!(!child_tokens.keys().any(|(scope, _)| scope == &first_scope));
+        assert!(child_tokens.keys().any(|(scope, _)| scope == &second_scope));
+    }
+
+    #[tokio::test]
+    async fn unregister_rejects_urls_from_other_proxy_origins() {
+        let state = local_test_state();
+        let proxy = MediaProxy {
+            address: "127.0.0.1:43127".parse().unwrap(),
+            state,
+        };
+        assert!(proxy
+            .unregister("http://127.0.0.1:43128/media/0123456789abcdef0123456789abcdef")
+            .await
+            .is_err());
+        assert!(proxy
+            .unregister("https://127.0.0.1:43127/media/0123456789abcdef0123456789abcdef")
+            .await
+            .is_err());
     }
 
     #[test]
