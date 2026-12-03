@@ -6,8 +6,8 @@
 pub mod addon;
 pub mod commands;
 pub mod diag;
-pub mod kodi;
 pub mod image_proxy;
+pub mod kodi;
 pub mod media_proxy;
 pub mod player;
 pub mod skip;

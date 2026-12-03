@@ -114,7 +114,6 @@ function installImageProxyObserver() {
     }
   };
     if (!isExternalImageUrl(raw) || isLocalImageProxyUrl(raw)) return;
-    if (!isExternalImageUrl(raw) || /^https?:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+\\/image\\//i.test(raw)) return;
     pending.add({ element, raw, apply });
     if (scheduled) return;
     scheduled = true;
@@ -156,7 +155,7 @@ function installImageProxyObserver() {
       if (record.type === 'childList') record.addedNodes.forEach(inspect);
       else inspect(record.target);
     }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'style'] });
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'srcset', 'style'] });
   inspect(document.documentElement);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
