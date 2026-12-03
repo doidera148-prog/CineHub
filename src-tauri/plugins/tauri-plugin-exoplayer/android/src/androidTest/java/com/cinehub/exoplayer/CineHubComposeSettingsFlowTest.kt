@@ -102,39 +102,23 @@ class CineHubComposeSettingsFlowTest {
         )
     }
 
-    private fun focusTextWithDpad(
+    private fun focusRouteWithDpad(
         device: UiDevice,
-        phrase: String,
-        focusTarget: String,
-        maxAttempts: Int = 96
-    ): Boolean {
-        // Consulta a semântica publicada pelo próprio Compose. Isso evita
-        // depender do buffer/tag do logcat ou de AccessibilityNodeInfo.isFocused,
-        // ambos inconsistentes entre imagens do emulador Google TV.
-        val focusedDescription = "cinehub-focus:$focusTarget"
-        repeat(maxAttempts) {
+        route: List<String>
+    ) {
+        route.forEachIndexed { index, target ->
             device.pressDPadDown()
             device.waitForIdle()
-            if (device.wait(Until.findObject(By.desc(focusedDescription)), 100) != null) {
-                return true
-            }
-            SystemClock.sleep(25)
-        }
-
-        val hierarchyFile =
-
-            java.io.File(
-                InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
-                "compose-settings-focus.xml"
+            val focused = device.wait(
+                Until.findObject(By.desc("cinehub-focus:$target")),
+                1_000
             )
-        runCatching { device.dumpWindowHierarchy(hierarchyFile) }
-        val hierarchy = runCatching { hierarchyFile.readText().take(12_000) }
-            .getOrDefault("<hierarquia indisponível>")
-        System.err.println(
-            "CINEHUB_DPAD_DIAGNOSTIC target=$phrase focusTarget=$focusTarget " +
-                "expectedDescription=$focusedDescription hierarchy=$hierarchy"
-        )
-        return false
+            assertNotNull(
+                "D-pad DOWN #${index + 1} deveria focar '$target'; " +
+                    "rota percorrida: ${route.take(index + 1)}",
+                focused
+            )
+        }
     }
 
     @Test
@@ -161,7 +145,7 @@ class CineHubComposeSettingsFlowTest {
             // controles da lista em um único grupo de navegação/rolagem DPAD.
             assertTrue(
                 "O D-pad precisa alcançar o controle de consentimento",
-                focusTextWithDpad(device, "Compartilhar diagnósticos técnicos", "consent")
+                focusRouteWithDpad(device, listOf("theme", "subtitle", "skip", "consent"))
             )
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
@@ -238,7 +222,10 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
-                focusTextWithDpad(device, "Mais configurações", "advanced")
+                focusRouteWithDpad(
+                    device,
+                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced")
+                )
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -273,13 +260,17 @@ class CineHubComposeSettingsFlowTest {
     fun updaterDownloadRequiresNativeConfirmation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val payload = """{
-            "updateChannel":"stable",
-            "updateStatus":"Disponível: build-780 · versionCode 2000780",
-            "updateAvailable":true,
-            "updateNotes":"Correções e melhorias de estabilidade.\\n" +
-                "A confirmação do Android continua obrigatória."
-        }"""
+        val payload = org.json.JSONObject()
+            .put("updateChannel", "stable")
+            .put("updateStatus", "Disponível: build-780 · versionCode 2000780")
+            .put("updateAvailable", true)
+            .put(
+                "updateNotes",
+                "Correções e melhorias de estabilidade.\\n" +
+                    "A confirmação do Android continua obrigatória."
+            )
+            .toString()
+        org.json.JSONObject(payload)
         val intent =
             Intent(context, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
@@ -290,7 +281,10 @@ class CineHubComposeSettingsFlowTest {
             assertInitialBackFocus(scenario, device)
             assertTrue(
                 "O D-pad precisa alcançar a ação de atualização",
-                focusTextWithDpad(device, "Atualizar", "updater")
+                focusRouteWithDpad(
+                    device,
+                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "updater")
+                )
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -373,7 +367,10 @@ class CineHubComposeSettingsFlowTest {
 
             assertTrue(
                 "O D-pad precisa alcançar o botão Salvar depois da rolagem",
-                focusTextWithDpad(device, "Salvar configurações", "save")
+                focusRouteWithDpad(
+                    device,
+                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "save")
+                )
             )
             device.pressDPadCenter()
 
