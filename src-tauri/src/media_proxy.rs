@@ -39,7 +39,6 @@ struct Target {
     expires: Instant,
 }
 
-#[derive(Clone)]
 fn count_targets(sessions: &HashMap<String, Target>, is_child: bool) -> usize {
     sessions
         .values()
@@ -47,6 +46,7 @@ fn count_targets(sessions: &HashMap<String, Target>, is_child: bool) -> usize {
         .count()
 }
 
+#[derive(Clone)]
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
