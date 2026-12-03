@@ -249,10 +249,8 @@ async fn serve_image(
         body.extend_from_slice(&chunk);
     }
     let body = bytes::Bytes::from(body);
-    put_cached(&state, url.as_str(), body.clone(), mime).await;
-    if url != original_url {
-        put_cached(&state, original_url.as_str(), body.clone(), mime).await;
-    }
+    // Cache pela URL registrada: evita duplicar a mesma imagem após redirects.
+    put_cached(&state, original_url.as_str(), body, mime).await;
     respond(body, mime)
 }
 async fn get_cached(state: &StateData, url: &str) -> Option<(bytes::Bytes, &'static str)> {
