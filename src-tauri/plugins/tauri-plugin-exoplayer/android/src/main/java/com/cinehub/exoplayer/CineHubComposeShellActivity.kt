@@ -1842,13 +1842,9 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(consentFocusRequester)
                         .dpadRoute(up = skipFocusRequester, down = torrentFocusRequester)
-                        .semantics {
-                            contentDescription = if (telemetryEnabled) {
-                                "telemetry-consent-enabled"
-                            } else {
-                                "telemetry-consent-disabled"
-                            }
-                        }
+                        // O estado ligado/desligado já é exposto pelo texto do botão.
+                        // Não sobrescreva o contentDescription de dpadFocusTrace:
+                        // o teste e a acessibilidade precisam observar o foco real.
                         .dpadFocusTrace("consent")
                         .testTag("compose-settings-telemetry-consent")
                 ) {
