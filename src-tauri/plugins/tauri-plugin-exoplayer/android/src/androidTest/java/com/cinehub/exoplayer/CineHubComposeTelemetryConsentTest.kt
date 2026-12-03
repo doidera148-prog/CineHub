@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer
 
+import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
