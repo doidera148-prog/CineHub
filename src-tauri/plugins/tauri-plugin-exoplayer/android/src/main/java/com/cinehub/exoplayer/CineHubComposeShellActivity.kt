@@ -1535,9 +1535,9 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(
+private fun Modifier.dpadRoute(up: FocusRequester? = null,
     up: FocusRequester? = null,
-    down: FocusRequester? = null
+    down: FocusRequester? = null): Modifier = this.focusProperties {
 ): Modifier = this.focusProperties {
     up?.let { this.up = it }
     down?.let { this.down = it }
@@ -1830,7 +1830,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
-                                .dpadFocusTrace("skip")
+                        .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1878,7 +1878,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                                .dpadFocusTrace("torrent")
+                        .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
@@ -2251,7 +2251,7 @@ internal fun CineHubComposeSettings(
                     Text(
                         "O download e a preparação do APK só começam após sua confirmação. " +
                             "O instalador oficial do Android ainda poderá solicitar " +
-                                "confirmação final."
+                            "confirmação final."
                     )
                 }
             },
@@ -2726,19 +2726,19 @@ private fun CineHubPlatformSessionScreen(
         }
         if (snapshot.screen == "streams" && snapshot.streams != null) {
             CineHubComposeStreams(
-                heading = snapshot.streams.heading, title = snapshot.streams.title,
-                retryLabel = snapshot.streams.retryLabel, options = snapshot.streams.options,
-                errorCount = snapshot.streams.errorCount, message = snapshot.streams.message,
-                onClose = { onNavigate("back") }, onSelect = onStreamPick
-            )
-            return@CineHubComposeTheme
-        }
-        if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
+                heading = snapshot.streams.heading,
+                title = snapshot.streams.title,
+                retryLabel = snapshot.streams.retryLabel,
+                options = snapshot.streams.options,
+                errorCount = snapshot.streams.errorCount,
+                message = snapshot.streams.message,
+                onClose = { onNavigate("back") },
+                onSelect = onStreamPick
             CineHubComposeAddons(
-                payload = snapshot.addonsPayload, onClose = { onNavigate("back") },
-                onAction = onAddonAction, onManualInstall = onAddonManualInstall
-            )
-            return@CineHubComposeTheme
+                payload = snapshot.addonsPayload,
+                onClose = { onNavigate("back") },
+                onAction = onAddonAction,
+                onManualInstall = onAddonManualInstall
         }
         if (snapshot.screen == "details" && snapshot.detail != null) {
             CineHubComposeDetailScreen(
@@ -2786,7 +2786,8 @@ private fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = query, onValueChange = { query = it.take(200) },
+                            value = query,
+                            onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -2860,14 +2861,14 @@ private fun CineHubPlatformSessionScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     contentPadding = PaddingValues(end = 16.dp)
                                 ) {
-                                    itemsIndexed(catalog.items) { _, item ->
-                                        Column(
-                                            modifier = Modifier
-                                                .width(122.dp)
-                                                .clickable { onSelect(item) }
-                                                .focusable()
-                                                .testTag("compose-catalog-item-${item.id}"),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                            itemsIndexed(catalog.items) { _, item ->
+                            Column(
+                                modifier = Modifier
+                                    .width(122.dp)
+                                    .clickable { onSelect(item) }
+                                    .focusable()
+                                    .testTag("compose-catalog-item-${item.id}"),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Card(
                                                 modifier = Modifier
