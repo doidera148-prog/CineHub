@@ -16,7 +16,9 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     "Catálogo de teste",
                     listOf(
                         PreviewItem("tt123", "movie", "", "Primeiro filme", ""),
-                        PreviewItem("tt456", "movie", "", "Segundo filme", "")
+                        PreviewItem("tt456", "movie", "", "Segundo filme", ""),
+                        PreviewItem("tt789", "series", "", "Série de teste", ""),
+                        PreviewItem("anime-1", "series", "anime", "Anime de teste", "")
                     )
                 )
             )
