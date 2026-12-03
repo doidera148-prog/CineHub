@@ -118,7 +118,7 @@ internal object ComposeSessionBridge {
     /** Activity Compose atualmente anexada; usada como host visual do player nativo. */
     @Synchronized
     fun foregroundActivity(): CineHubComposeShellActivity? =
-        active?.activity?.get() as? CineHubComposeShellActivity
+        (active?.activity?.get() as? CineHubComposeShellActivity)
             ?.takeUnless { it.isFinishing || it.isDestroyed }
 
     @Synchronized
