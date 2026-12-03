@@ -1033,7 +1033,7 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     const playbackStartedAt = Date.now();
     const playback = await play(fixed, label, id, meta, subs);
     logEvent(playback === false ? 'WARN' : 'INFO', 'resultado da inicialização do player torrent', {
-      source: 'torrent', component: 'player', phase: playback === false ? 'playback_failed' : 'playback_started',
+      source: 'torrent', component: 'player', phase: playback === false ? 'playback_failed' : 'play_command_accepted',
       durationMs: Math.max(0, Date.now() - playbackStartedAt),
     });
     if (playback === false) {
@@ -1043,7 +1043,12 @@ async function openTorrentSource(stream, label, id, meta, subs) {
     return true;
   } catch (err) {
     if (openedToken && activeTorrentToken === openedToken) await closeTorrentToken(openedToken);
-    logEvent('WARN', `abrir torrent falhou: ${err.message || String(err)}`, { telemetryReported: err?.telemetryReported === true });
+    logEvent('WARN', 'abertura do torrent falhou', {
+      source: 'torrent', component: 'torrent_engine', phase: 'open_failed',
+      durationMs: Math.max(0, Date.now() - torrentOpenStartedAt),
+      errorType: String(err?.name || 'Error').slice(0, 48),
+      telemetryReported: err?.telemetryReported === true,
+    });
     toast(err.message || String(err));
     return IS_ANDROID && IS_TAURI ? false : undefined;
   } finally {
