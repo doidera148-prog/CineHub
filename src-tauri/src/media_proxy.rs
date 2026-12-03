@@ -373,14 +373,8 @@ async fn proxy_request(
         // Uma playlist alcançada por redirect cross-origin não pode herdar Authorization/Cookie
         // da origem inicial ao registrar segmentos e playlists filhas.
         let playlist_headers = headers_for_origin(&target.headers, url.origin() == original_origin);
-        let rewritten = rewrite_playlist(
-            &state,
-            &target.scope,
-            &url,
-            &playlist_headers,
-            &playlist,
-        )
-        .await?;
+        let rewritten =
+            rewrite_playlist(&state, &target.scope, &url, &playlist_headers, &playlist).await?;
         builder = builder.header(header::CONTENT_TYPE, "application/vnd.apple.mpegurl");
         builder = builder.header(header::CACHE_CONTROL, "no-store");
         builder = builder
@@ -599,9 +593,9 @@ async fn register_child(
             .is_some_and(|target| !target.is_child && target.expires > now);
         tokens.retain(|token| {
             owner_is_active
-                && sessions
-                    .get(token)
-                    .is_some_and(|target| target.is_child && target.scope.as_str() == owner.as_str())
+                && sessions.get(token).is_some_and(|target| {
+                    target.is_child && target.scope.as_str() == owner.as_str()
+                })
         });
         !tokens.is_empty()
     });
@@ -1002,26 +996,55 @@ mod tests {
         let first_scope = add_test_target(&state, base.clone(), false).await;
         let second_scope = add_test_target(&state, base.clone(), false).await;
 
-        let first =
-            register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
-                .await
-                .unwrap();
-        let repeated =
-            register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
-                .await
-                .unwrap();
-        let different_credentials =
-            register_child(&state, &first_scope, &base, "segment-001.ts", &second_headers)
-                .await
-                .unwrap();
-        let different_session =
-            register_child(&state, &second_scope, &base, "segment-001.ts", &first_headers)
-                .await
-                .unwrap();
+        let first = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let repeated = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let different_credentials = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &second_headers,
+        )
+        .await
+        .unwrap();
+        let different_session = register_child(
+            &state,
+            &second_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
 
-        assert_eq!(first, repeated, "refresh should reuse a token within one scope");
-        assert_ne!(first, different_credentials, "different credentials need different tokens");
-        assert_ne!(first, different_session, "different playback scopes need different tokens");
+        assert_eq!(
+            first, repeated,
+            "refresh should reuse a token within one scope"
+        );
+        assert_ne!(
+            first, different_credentials,
+            "different credentials need different tokens"
+        );
+        assert_ne!(
+            first, different_session,
+            "different playback scopes need different tokens"
+        );
 
         assert_eq!(state.sessions.read().await.len(), 5);
         let child_tokens = state.child_tokens.read().await;
