@@ -34,6 +34,7 @@ use uuid::Uuid;
 const MAX_TORRENT_BYTES: usize = 8 * 1024 * 1024;
 const PEER_BLOCKLIST_FILE: &str = "torrent-peer-blocklist.txt";
 const MAX_MAGNET_BYTES: usize = 16 * 1024;
+const MAX_MAGNET_TRACKERS: usize = 16;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(90);
 /// Limita a espera por uma operação do player/torrent que ainda detém o estado ativo.
 const SHUTDOWN_ACTIVE_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
@@ -166,6 +167,91 @@ fn torrent_storage_subfolder(add: &AddTorrent<'_>) -> Result<String, String> {
 
     // O valor é hexadecimal produzido pelo parser, nunca um caminho vindo do addon.
     Ok(key)
+}
+
+/// Remove trackers que possam alcançar redes privadas. Trackers UDP com hostname
+/// são resolvidos e fixados em um IP público para evitar uma segunda resolução vulnerável.
+async fn sanitize_tracker_url(raw: &str) -> Option<String> {
+    let mut url = Url::parse(raw).ok()?;
+    if !matches!(url.scheme(), "udp" | "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return None;
+    }
+
+    let host = url.host_str()?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let port = url.port_or_known_default()?;
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return crate::addon::ip_is_public(ip).then(|| url.to_string());
+    }
+
+    // HTTP(S) trackers would need the original Host/SNI while pinning DNS. librqbit's
+    // internal tracker client does not expose that mapping, so hostname-based HTTP(S)
+    // trackers are dropped rather than validated and then resolved again.
+    if url.scheme() != "udp" {
+        return None;
+    }
+
+    let resolved = tokio::time::timeout(
+        Duration::from_secs(2),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    .ok()?
+    .ok()?
+    .map(|address| address.ip())
+    .collect::<Vec<_>>();
+    if resolved.is_empty() || resolved.iter().any(|ip| !crate::addon::ip_is_public(*ip)) {
+        return None;
+    }
+
+    let pinned = resolved.first()?;
+    let pinned_host = match pinned {
+        std::net::IpAddr::V4(ip) => ip.to_string(),
+        std::net::IpAddr::V6(ip) => format!("[{ip}]"),
+    };
+    url.set_host(Some(&pinned_host)).ok()?;
+    Some(url.to_string())
+}
+
+/// Sanitiza apenas os parâmetros `tr`; os demais campos do magnet são preservados.
+async fn sanitize_magnet_trackers(raw: &str) -> Result<String, String> {
+    let mut magnet = Url::parse(raw).map_err(|_| "magnet inválido".to_string())?;
+    if magnet.scheme() != "magnet" {
+        return Err("esquema magnet inválido".into());
+    }
+
+    let pairs = magnet
+        .query_pairs()
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect::<Vec<_>>();
+    let mut sanitized = Vec::with_capacity(pairs.len());
+    let mut trackers_seen = 0usize;
+
+    for (key, value) in pairs {
+        if key != "tr" {
+            sanitized.push((key, value));
+            continue;
+        }
+        if trackers_seen >= MAX_MAGNET_TRACKERS {
+            continue;
+        }
+        trackers_seen += 1;
+        if let Some(tracker) = sanitize_tracker_url(&value).await {
+            sanitized.push((key, tracker));
+        }
+    }
+
+    let mut query = magnet.query_pairs_mut();
+    query.clear();
+    for (key, value) in sanitized {
+        query.append_pair(&key, &value);
+    }
+    drop(query);
+    Ok(magnet.to_string())
 }
 
 /// Grava a blocklist embarcada em disco local para que librqbit a carregue via file://
@@ -370,7 +456,8 @@ impl TorrentEngine {
         if !magnet.starts_with("magnet:?") || magnet.len() > MAX_MAGNET_BYTES {
             return Err("link magnet inválido ou grande demais".into());
         }
-        self.open(AddTorrent::from_url(magnet), file_index).await
+        let sanitized_magnet = sanitize_magnet_trackers(magnet).await?;
+        self.open(AddTorrent::from_url(&sanitized_magnet), file_index).await
     }
 
     pub async fn add_torrent_file(
@@ -1985,6 +2072,30 @@ mod tests {
         session.stop().await;
         drop(engine);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn magnet_tracker_sanitizer_removes_private_and_unpinned_http_hosts() {
+        let magnet = concat!(
+            "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
+            "&dn=fixture",
+            "&tr=udp%3A%2F%2F127.0.0.1%3A6969%2Fannounce",
+            "&tr=http%3A%2F%2F192.168.1.1%3A8080%2Fannounce",
+            "&tr=udp%3A%2F%2F8.8.8.8%3A6969%2Fannounce",
+            "&tr=https%3A%2F%2Ftracker.example%2Fannounce"
+        );
+        let sanitized = sanitize_magnet_trackers(magnet).await.unwrap();
+        let parsed = Url::parse(&sanitized).unwrap();
+        let pairs = parsed.query_pairs().collect::<Vec<_>>();
+
+        assert!(pairs.iter().any(|(key, value)| key == "xt" && value.starts_with("urn:btih:")));
+        assert!(pairs.iter().any(|(key, value)| key == "dn" && value == "fixture"));
+        let trackers = pairs
+            .iter()
+            .filter(|(key, _)| key == "tr")
+            .map(|(_, value)| value.as_ref())
+            .collect::<Vec<_>>();
+        assert_eq!(trackers, ["udp://8.8.8.8:6969/announce"]);
     }
 
     #[tokio::test]
