@@ -1566,8 +1566,14 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
                 when (event.key) {
                     // A missing explicit target must not consume the key;
                     // Compose can then run its normal spatial focus fallback.
-                    Key.DirectionUp -> up?.requestFocus() ?: false
-                    Key.DirectionDown -> down?.requestFocus() ?: false
+                    Key.DirectionUp -> up?.let { requester ->
+                        requester.requestFocus()
+                        true
+                    } ?: false
+                    Key.DirectionDown -> down?.let { requester ->
+                        requester.requestFocus()
+                        true
+                    } ?: false
                     else -> false
                 }
             }
