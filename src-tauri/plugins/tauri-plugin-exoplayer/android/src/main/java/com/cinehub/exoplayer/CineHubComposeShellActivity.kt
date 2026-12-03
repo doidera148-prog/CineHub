@@ -1573,7 +1573,6 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
             }
         }
 
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubComposeSettings(
@@ -3501,14 +3500,14 @@ private fun CineHubTvSessionScreen(
                                     color = Color(0xFFB69CFF)
                                 )
                                 catalog.items.forEachIndexed { itemIndex, item ->
-                                    val catalogFocusModifier = when (itemIndex) {
-                                        0 -> Modifier
+                                    val catalogFocusModifier = when {
+                                        catalogIndex == 0 && itemIndex == 0 -> Modifier
                                             .focusRequester(firstCatalogItemFocusRequester)
                                             .dpadRoute(
                                                 up = categoryFocusRequester,
                                                 down = secondCatalogItemFocusRequester
                                             )
-                                        1 -> Modifier
+                                        catalogIndex == 0 && itemIndex == 1 -> Modifier
                                             .focusRequester(secondCatalogItemFocusRequester)
                                             .dpadRoute(up = firstCatalogItemFocusRequester)
                                         else -> Modifier
