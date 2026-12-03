@@ -764,7 +764,18 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   pendingStreamSelection: null,
   addonUrls: Object.create(null),
   async openSession(payload) {
-    const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
+    let normalized = payload;
+    if (typeof normalized === 'string') {
+      try { normalized = JSON.parse(normalized); } catch { /* preserve non-JSON payloads */ }
+    }
+    if (normalized && typeof normalized === 'object') {
+      normalized = await proxyImageFields(normalized);
+    }
+    const serialized = typeof normalized === 'string'
+      ? normalized
+      : JSON.stringify(normalized ?? {});
+    if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
+    const result = await call('plugin:exoplayer|open_compose_session', { payload: serialized });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
       throw new Error('Identificador de sessão Compose inválido.');
     }
@@ -772,7 +783,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     this.lastSequence = 0;
     this.currentScreen = 'home';
     this.navigationStack = [];
-    this.snapshots.home = String(payload || '');
+    this.snapshots.home = serialized;
     return result.sessionId;
   },
   pushCurrentScreen(targetScreen) {
