@@ -975,7 +975,10 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     }
 
     private fun openPlayer(invoke: Invoke, args: PlayArgs) {
-        val renderers = DefaultRenderersFactory(act)
+        // A Compose shell is the visible Activity; host PlayerView/Dialog there rather than
+        // attaching a window to the hidden Tauri Activity underneath it.
+        val playerActivity = ComposeSessionBridge.foregroundActivity() ?: act
+        val renderers = DefaultRenderersFactory(playerActivity)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Torrents podem levar vários segundos para entregar o próximo bloco quando há
@@ -985,9 +988,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setConnectTimeoutMs(30_000)
             .setReadTimeoutMs(120_000)
             .setAllowCrossProtocolRedirects(true)
-        val dataSource = DefaultDataSource.Factory(act, httpDataSource)
-        val mediaSource = DefaultMediaSourceFactory(act).setDataSourceFactory(dataSource)
-        val activityManager = act.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val dataSource = DefaultDataSource.Factory(playerActivity, httpDataSource)
+        val mediaSource = DefaultMediaSourceFactory(playerActivity).setDataSourceFactory(dataSource)
+        val activityManager = playerActivity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val bufferConfig = PlayerBufferPolicy.forDevice(activityManager?.isLowRamDevice == true)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -1001,7 +1004,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setBackBuffer(0, false)
             .build()
         val player = try {
-            ExoPlayer.Builder(act, renderers)
+            ExoPlayer.Builder(playerActivity, renderers)
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(mediaSource)
                 .build()
@@ -1015,7 +1018,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("não foi possível inicializar o player Android")
             return
         }
-        val preferences = act.getSharedPreferences(
+        val preferences = playerActivity.getSharedPreferences(
             "cinehub_player_preferences",
             Context.MODE_PRIVATE
         )
@@ -1037,7 +1040,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             )
             .build()
 
-        val view = PlayerView(act).apply {
+        val view = PlayerView(playerActivity).apply {
             this.player = player
             useController = true
             controllerShowTimeoutMs = PlayerControllerFocusPolicy.AUTO_HIDE_TIMEOUT_MS
@@ -1048,12 +1051,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
-        val dialog = Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val dialog = Dialog(playerActivity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
 
         // Guarda a preferência pelo idioma da faixa, pois o ID muda entre arquivos.
         var availableAudioTracks: List<Pair<Tracks.Group, Int>> = emptyList()
         lateinit var audioButton: Button
-        audioButton = Button(act).apply {
+        audioButton = Button(playerActivity).apply {
             id = View.generateViewId()
             text = "Áudio"
             isAllCaps = false
@@ -1070,7 +1073,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                         ?: "Áudio ${index + 1}"
                 }
                 val selected = tracks.indexOfFirst { it.first.isTrackSelected(it.second) }
-                AlertDialog.Builder(act).setTitle("Faixa de áudio")
+                AlertDialog.Builder(playerActivity).setTitle("Faixa de áudio")
                     .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
                         val (group, trackIndex) = tracks[which]
                         player.trackSelectionParameters =
@@ -1102,7 +1105,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // Seletor de legendas: lista todas as faixas e oferece a opção Desativadas.
         var availableSubtitleTracks: List<Pair<Tracks.Group, Int>> = emptyList()
         lateinit var subtitleButton: Button
-        subtitleButton = Button(act).apply {
+        subtitleButton = Button(playerActivity).apply {
             id = View.generateViewId()
             text = "Legendas ▾"
             isAllCaps = false
@@ -1112,7 +1115,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             setOnClickListener {
                 val tracks = availableSubtitleTracks
                 if (tracks.isEmpty()) {
-                    AlertDialog.Builder(act).setTitle("Legendas")
+                    AlertDialog.Builder(playerActivity).setTitle("Legendas")
                         .setMessage("Nenhuma legenda disponível nesta fonte.")
                         .setPositiveButton("OK", null).show()
                 } else {
@@ -1140,7 +1143,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                             }
                         }
                     }
-                    AlertDialog.Builder(act).setTitle("Legendas")
+                    AlertDialog.Builder(playerActivity).setTitle("Legendas")
                         .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
                             val builder = player.trackSelectionParameters.buildUpon()
                                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
@@ -1182,8 +1185,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // O botão de pular trecho é criado antes do mapa de foco para participar
         // da navegação D-pad assim que um segmento ficar ativo.
         val handler = Handler(Looper.getMainLooper())
-        val density = act.resources.displayMetrics.density
-        val skipButton = Button(act).apply {
+        val density = playerActivity.resources.displayMetrics.density
+        val skipButton = Button(playerActivity).apply {
             id = View.generateViewId()
             visibility = View.GONE
             isAllCaps = false
@@ -1198,21 +1201,21 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         var nextEpisodeCountdownCancelled = false
         var autoNextRequested = false
         var countdownSecondsRemaining = NextEpisodeAutoPlayPolicy.COUNTDOWN_SECONDS
-        val nextEpisodeButton = Button(act).apply {
+        val nextEpisodeButton = Button(playerActivity).apply {
             id = View.generateViewId()
             text = "Reproduzir agora"
             isAllCaps = false
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        val cancelNextEpisodeButton = Button(act).apply {
+        val cancelNextEpisodeButton = Button(playerActivity).apply {
             id = View.generateViewId()
             text = "Cancelar"
             isAllCaps = false
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        val nextEpisodeStatus = TextView(act).apply {
+        val nextEpisodeStatus = TextView(playerActivity).apply {
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -1220,7 +1223,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             isFocusable = false
             isFocusableInTouchMode = false
         }
-        val nextEpisodeActions = LinearLayout(act).apply {
+        val nextEpisodeActions = LinearLayout(playerActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             isFocusable = false
@@ -1233,7 +1236,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 ).apply { leftMargin = (12 * density).toInt() }
             )
         }
-        val nextEpisodePanel = LinearLayout(act).apply {
+        val nextEpisodePanel = LinearLayout(playerActivity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             visibility = View.GONE
@@ -1608,7 +1611,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 }
             }
         })
-        val frame = FrameLayout(act)
+        val frame = FrameLayout(playerActivity)
         frame.addView(
             view,
             FrameLayout.LayoutParams(
@@ -1738,7 +1741,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 if (encoded.isBlank()) continue
                 val bytes = Base64.decode(encoded, Base64.DEFAULT)
                 if (bytes.isEmpty()) continue
-                val file = File.createTempFile("cinehub-subtitle-", ".vtt", act.cacheDir)
+                val file = File.createTempFile("cinehub-subtitle-", ".vtt", playerActivity.cacheDir)
                 file.writeBytes(bytes)
                 subtitleFiles.add(file)
                 val language =
