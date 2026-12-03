@@ -1536,9 +1536,10 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * input even when the target is not attached or cannot receive focus.
  */
 private fun Modifier.dpadRoute(up: FocusRequester? = null,
-    up: FocusRequester? = null,
     down: FocusRequester? = null): Modifier = this.focusProperties {
-): Modifier = this.focusProperties {
+    up?.let { this.up = it }
+    down?.let { this.down = it }
+}
     up?.let { this.up = it }
     down?.let { this.down = it }
 }
@@ -2851,24 +2852,24 @@ private fun CineHubPlatformSessionScreen(
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    catalog.title,
-                                    color = Color(0xFFD8CCFF),
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 16.dp)
-                                ) {
-                            itemsIndexed(catalog.items) { _, item ->
-                            Column(
-                                modifier = Modifier
-                                    .width(122.dp)
-                                    .clickable { onSelect(item) }
-                                    .focusable()
-                                    .testTag("compose-catalog-item-${item.id}"),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                        Text(
+                            catalog.title,
+                            color = Color(0xFFD8CCFF),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(end = 16.dp)
+                        ) {
+                    itemsIndexed(catalog.items) { _, item ->
+                Column(
+                    modifier = Modifier
+                        .width(122.dp)
+                        .clickable { onSelect(item) }
+                        .focusable()
+                        .testTag("compose-catalog-item-${item.id}"),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Card(
                                                 modifier = Modifier
