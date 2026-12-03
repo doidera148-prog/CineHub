@@ -57,11 +57,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -833,16 +828,6 @@ private fun CineHubComposeShell(
                                     )
                                 }
                             }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown &&
-                                    event.key == Key.DirectionDown
-                                ) {
-                                    featuredFocus.requestFocus()
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
                             .focusProperties {
                                 ComposeShellFocusPolicy.next(
                                     ComposeShellFocusPolicy.Node.CLOSE,
@@ -928,16 +913,6 @@ private fun CineHubComposeShell(
                                         reportFocusedNode(
                                             ComposeShellFocusPolicy.Node.FEATURED
                                         )
-                                    }
-                                }
-                                .onPreviewKeyEvent { event ->
-                                    if (event.type == KeyEventType.KeyDown &&
-                                        event.key == Key.DirectionUp
-                                    ) {
-                                        closeFocus.requestFocus()
-                                        true
-                                    } else {
-                                        false
                                     }
                                 }
                                 .focusProperties {
@@ -1557,27 +1532,23 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
         }
 }
 
-private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester? = null): Modifier =
-    this
-        .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) {
-                false
-            } else {
-                when (event.key) {
-                    // A missing explicit target must not consume the key;
-                    // Compose can then run its normal spatial focus fallback.
-                    Key.DirectionUp -> up?.let { requester ->
-                        requester.requestFocus()
-                        true
-                    } ?: false
-                    Key.DirectionDown -> down?.let { requester ->
-                        requester.requestFocus()
-                        true
-                    } ?: false
-                    else -> false
-                }
-            }
-        }
+/**
+ * Declares directional focus destinations without intercepting key events.
+ *
+ * Compose remains responsible for executing the focus move, scrolling lazy/
+ * scrollable containers into view, and falling back to spatial navigation
+ * whenever a direction has no explicit destination. In particular, do not
+ * call FocusRequester.requestFocus() from onPreviewKeyEvent and then consume
+ * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
+ * input even when the target is not attached or cannot receive focus.
+ */
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
+    down: FocusRequester? = null
+): Modifier = this.focusProperties {
+    up?.let { this.up = it }
+    down?.let { this.down = it }
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
