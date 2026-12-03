@@ -1603,7 +1603,12 @@ internal fun CineHubComposeSettings(
         }
     }
 
-    DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
+    DisposableEffect(
+        composeHostView,
+        initialFocusRequester,
+        initialFocusTargetReady,
+        initialFocusObserved
+    ) {
         if (!initialFocusTargetReady || initialFocusObserved) {
             onDispose {}
         } else {
