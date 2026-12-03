@@ -3219,7 +3219,9 @@ internal fun CineHubTvSessionScreen(
                         .dpadRoute(
                             down = when {
                                 snapshot.screen == "home" &&
-                                    !snapshot.telemetryConsentRequired -> categoryFocusRequester
+                                    !snapshot.telemetryConsentRequired -> categoryFocusRequesters[
+                                    lastFocusedCategoryIndex.coerceIn(0, 2)
+                                ]
                                 snapshot.screen == "details" &&
                                     snapshot.detail?.episodes?.isNotEmpty() == true ->
                                     firstEpisodeFocusRequester
