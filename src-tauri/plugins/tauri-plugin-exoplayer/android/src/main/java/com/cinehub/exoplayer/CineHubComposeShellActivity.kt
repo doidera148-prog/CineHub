@@ -2585,7 +2585,7 @@ private fun CineHubComposeDetailScreen(
     }
 }
 
-private data class ComposeSessionSnapshot(
+internal data class ComposeSessionSnapshot(
     val screen: String = "home",
     val title: String = "CineHub",
     val catalogs: List<PreviewCatalog> = emptyList(),
@@ -2976,7 +2976,7 @@ private fun CineHubPlatformSessionScreen(
 }
 
 @Composable
-private fun CineHubTvTheme(content: @Composable () -> Unit) {
+internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     TvMaterialTheme(
         colorScheme = TvColorScheme(
             primary = Color(0xFFB69CFF),
@@ -3015,7 +3015,7 @@ private fun CineHubTvTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun CineHubTvSessionScreen(
+internal fun CineHubTvSessionScreen(
     snapshot: ComposeSessionSnapshot,
     onNavigate: (String) -> Unit,
     onSearch: (String) -> Unit,
