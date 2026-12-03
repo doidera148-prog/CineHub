@@ -320,8 +320,10 @@ class CineHubComposeSettingsFlowTest {
             }
 
             // Cancelar deve devolver o foco ao botão que abriu o diálogo.
-            // Validamos a restauração acionando-o novamente sem uma nova sequência
-            // de DOWN que poderia deslocar o foco para outro controle.
+            assertNotNull(
+                "O foco deve retornar à ação Atualizar após fechar a confirmação",
+                device.wait(Until.findObject(By.desc("cinehub-focus:updater")), 5_000)
+            )
             device.pressDPadCenter()
             device.waitForIdle()
             assertNotNull(
