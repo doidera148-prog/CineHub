@@ -36,15 +36,17 @@ const invoke = (cmd, args) => {
 // URLs de arte passam pelo proxy local: o addon nunca escolhe diretamente o destino
 // de rede carregado pelo WebView/Compose. O registro é feito em lote e com deduplicação.
 const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value);
-const isLocalImageProxyUrl = (value) => {
-  try {
-    const url = new URL(value);
-    return (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
-      url.pathname.startsWith('/image/');
-  } catch {
-    return false;
+const registeredImageProxyUrls = new Set();
+const rememberImageProxyUrls = (mapped) => {
+  for (const value of Object.values(mapped || {})) {
+    if (typeof value !== 'string' || !value.startsWith('http://127.0.0.1:')) continue;
+    if (registeredImageProxyUrls.size >= 512) {
+      registeredImageProxyUrls.delete(registeredImageProxyUrls.values().next().value);
+    }
+    registeredImageProxyUrls.add(value);
   }
 };
+const isLocalImageProxyUrl = (value) => registeredImageProxyUrls.has(value);
 
 async function proxyImageFields(value) {
   if (!IS_TAURI || !value || typeof value !== 'object') return value;
@@ -63,9 +65,11 @@ async function proxyImageFields(value) {
   const allUrls = [...urls];
   for (let offset = 0; offset < allUrls.length; offset += 256) {
     try {
-      Object.assign(mapped, await call('image_proxy_urls', {
+      const batchMapped = await call('image_proxy_urls', {
         urls: allUrls.slice(offset, offset + 256),
-      }));
+      });
+      Object.assign(mapped, batchMapped);
+      rememberImageProxyUrls(batchMapped);
     } catch (error) {
       console.warn('[CineHub] image proxy registration failed:', error);
     }
@@ -100,6 +104,7 @@ function installImageProxyObserver() {
         let mapped = {};
         try {
           mapped = await call('image_proxy_urls', { urls });
+          rememberImageProxyUrls(mapped);
         } catch (error) {
           console.warn('[CineHub] image proxy unavailable:', error);
         }
