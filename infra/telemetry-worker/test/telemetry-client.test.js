@@ -711,3 +711,30 @@ test("builds IPC failure metadata without overwriting the updater-specific code 
     "web.app.native_call",
   );
 });
+
+
+test("preserves allowlisted torrent, addon and native UI diagnostic context", async () => {
+  const cases = [
+    ["torrent", "torrent_engine", "metadata_ready"],
+    ["addon_streams", "addon_client", "stream_lookup_completed"],
+    ["native_ui", "compose_streams", "torrent_status"],
+    ["torrent", "player", "play_command_accepted"],
+    ["torrent", "torrent_engine", "open_failed"],
+  ];
+  for (const [source, component, phase] of cases) {
+    const c = client({ consent: "true" });
+    await c.api.send("WARN", "diagnóstico técnico", {
+      source, operation: "torrent", component, phase,
+      codeRef: component === "compose_streams" ? "web.app.compose_streams.torrent_status" : "web.app.native_call",
+      durationMs: 1234,
+    });
+    const payload = JSON.parse(c.requests[0][1].body);
+    assert.equal(payload.diagnostic_source, source);
+    assert.equal(payload.component, component);
+    assert.equal(payload.phase, phase);
+    assert.equal(payload.duration_ms, 1234);
+    if (component === "compose_streams") {
+      assert.equal(payload.code_ref, "web.app.compose_streams.torrent_status");
+    }
+  }
+});
