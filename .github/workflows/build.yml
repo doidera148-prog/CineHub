@@ -1270,13 +1270,46 @@ jobs:
           # para um target não-debuggable. A evidência é coletada do logcat e do
           # framebuffer do emulador, sem habilitar debuggable no APK de produção.
           mkdir -p test-evidence/compose-focus
+          # Evidência é coletada também em falhas: o trap roda antes do upload-artifact.
+          # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
           trap '
-            adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > test-evidence/compose-focus/focus-logcat.txt 2>&1 || true
-            adb -s "$ADB_SERIAL" exec-out screencap -p > test-evidence/compose-focus/focus-screen.png 2>/dev/null || true
-            if [ -s test-evidence/compose-focus/focus-screen.png ] && ! file test-evidence/compose-focus/focus-screen.png | grep -Fq "PNG image data"; then
-              rm -f test-evidence/compose-focus/focus-screen.png
+            set +e
+            evidence="test-evidence/compose-focus"
+            mkdir -p "$evidence" test-evidence/android-test-results
+            adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
+            adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > "$evidence/focus-logcat.txt" 2>&1
+            adb -s "$ADB_SERIAL" exec-out screencap -p > "$evidence/focus-screen.png" 2>/dev/null
+            if [ -s "$evidence/focus-screen.png" ] && ! file "$evidence/focus-screen.png" | grep -Fq "PNG image data"; then
+              rm -f "$evidence/focus-screen.png"
             fi
-            find test-evidence/compose-focus -maxdepth 1 -type f -printf "%f %s bytes\n" || true
+            adb -s "$ADB_SERIAL" shell dumpsys activity activities > "$evidence/activity.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys window windows > "$evidence/windows.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys input > "$evidence/input.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys accessibility > "$evidence/accessibility.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
+            adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
+            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
+            if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
+              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/
+            fi
+            if [ -d "$RUNNER_TEMP/cinehub-android-test-reports" ]; then
+              mkdir -p test-evidence/android-test-reports
+              cp -R "$RUNNER_TEMP/cinehub-android-test-reports/." test-evidence/android-test-reports/
+            fi
+            {
+              echo "run_id=$GITHUB_RUN_ID"
+              echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+              echo "commit=$GITHUB_SHA"
+              echo "adb_serial=$ADB_SERIAL"
+              echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "test_command=connectedDebugAndroidTest"
+              echo "gradle_log_present=$([ -s "$RUNNER_TEMP/google-tv-instrumented-tests.log" ] && echo yes || echo no)"
+              find test-evidence -type f -printf "%p %s bytes\\n" | sort
+            } > "$evidence/diagnostics-manifest.txt"
+            find test-evidence -type f -printf "%p %s bytes\\n" | sort
           ' EXIT
           (
             cd src-tauri/gen/android
@@ -1330,7 +1363,7 @@ jobs:
             signed/*.apk
             signed/*.apk.idsig
             audit/*.txt
-            test-evidence/*
+            test-evidence/**
             memory-profile/
 
   release:
