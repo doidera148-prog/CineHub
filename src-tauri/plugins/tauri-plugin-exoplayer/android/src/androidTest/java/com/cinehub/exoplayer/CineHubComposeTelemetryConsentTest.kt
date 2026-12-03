@@ -8,9 +8,60 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CineHubComposeTelemetryConsentTest {
+    @Test
+    fun realGoogleTvLaunchAllowsConsentBeforeHomeNavigation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val launchIntent =
+            context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName)
+                ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: throw AssertionError("O CineHub precisa expor uma Activity de inicialização")
+
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(launchIntent)
+
+        val device = UiDevice.getInstance(instrumentation)
+        val consentTitle =
+            device.wait(Until.findObject(By.text("Ajude a melhorar o CineHub")), 30_000)
+        assertNotNull(
+            "A inicialização real da Google TV deve apresentar o consentimento antes da Home",
+            consentTitle
+        )
+
+        val allow = device.wait(Until.findObject(By.text("Permitir")), 10_000)
+        assertNotNull(
+            "O teste precisa localizar o botão Permitir na tela inicial do CineHub",
+            allow
+        )
+        allow.click()
+        device.waitForIdle()
+
+        assertTrue(
+            "A Home não pode ser testada enquanto o consentimento inicial continuar aberto",
+            device.wait(Until.gone(By.text("Ajude a melhorar o CineHub")), 15_000)
+        )
+        assertNotNull(
+            "Após permitir, a navegação principal do CineHub deve estar disponível",
+            device.wait(Until.findObject(By.text("Home")), 10_000)
+        )
+        assertNotNull(
+            "Após permitir, a navegação para Pesquisa deve estar disponível",
+            device.wait(Until.findObject(By.text("Search")), 5_000)
+        )
+
+        // Só envia D-pad depois de provar que o consentimento foi fechado.
+        device.pressDPadDown()
+        device.waitForIdle()
+        assertTrue(
+            "O consentimento não pode reaparecer após a primeira tecla D-pad",
+            device.wait(Until.gone(By.text("Ajude a melhorar o CineHub")), 3_000)
+        )
+    }
+
     @Test
     fun firstRunConsentExplainsDataAndAllowsExplicitDenial() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
