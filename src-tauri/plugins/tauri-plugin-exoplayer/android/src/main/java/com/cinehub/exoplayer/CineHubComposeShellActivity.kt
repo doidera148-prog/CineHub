@@ -594,7 +594,7 @@ internal fun filterPreviewCatalogs(
     }
 }
 
-private data class ComposeStreamOption(
+internal data class ComposeStreamOption(
     val name: String,
     val title: String,
     val addon: String,
@@ -1603,7 +1603,7 @@ internal fun CineHubComposeSettings(
         if (initialFocusTargetReady && !initialFocusObserved) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
             val granted = runCatching {
-                initialFocusRequester.requestFocus()
+                initialFocusRequester.requestFocus() == true
             }.getOrDefault(false)
             initialFocusGranted = granted
             Log.i(
@@ -1632,7 +1632,7 @@ internal fun CineHubComposeSettings(
                     ) {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         val granted = runCatching {
-                            initialFocusRequester.requestFocus()
+                            initialFocusRequester.requestFocus() == true
                         }.getOrDefault(false)
                         initialFocusGranted = granted
                         Log.i(
