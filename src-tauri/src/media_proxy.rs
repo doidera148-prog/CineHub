@@ -47,11 +47,13 @@ fn count_targets(sessions: &HashMap<String, Target>, is_child: bool) -> usize {
 }
 
 #[derive(Clone)]
+type SharedChildTokens = Arc<RwLock<HashMap<(String, String), Vec<String>>>>;
+
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
     // (root playback token, URL) -> resource tokens. Credentials remain in Target.
-    child_tokens: Arc<RwLock<HashMap<(String, String), Vec<String>>>>,
+    child_tokens: SharedChildTokens,
     #[cfg(test)]
     allow_loopback_targets: bool,
 }
