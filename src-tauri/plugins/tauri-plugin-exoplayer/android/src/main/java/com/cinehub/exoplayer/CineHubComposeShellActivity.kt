@@ -3066,8 +3066,9 @@ private fun CineHubTvTelemetryConsent(
             )
             TvText(
                 "A participação é opcional e fica desativada por padrão. São enviados somente " +
-                    "categorias técnicas de erros, versão do app quando disponível e plataforma. " +
-                    "Não enviamos títulos assistidos, histórico, addons, URLs, magnets, arquivos, " +
+                    "categorias técnicas de erros, versão do app quando disponível e " +
+                    "plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, " +
+                    "magnets, arquivos, " +
                     "mensagens brutas ou seu endereço IP para o GitHub.",
                 color = Color(0xFFE2E8F0)
             )
@@ -3552,7 +3553,8 @@ internal fun CineHubTvSessionScreen(
                                                     lastFocusedCategoryIndex = index
                                                     Log.i(
                                                         "CineHubFocusDiag",
-                                                        "tv focus target=category_$category focused=true"
+                                                        "tv focus target=category_$category " +
+                                                            "focused=true"
                                                     )
                                                 }
                                             }
