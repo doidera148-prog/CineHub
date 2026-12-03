@@ -3396,7 +3396,21 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(snapshot.streams.title, color = Color.LightGray)
-                    if (snapshot.streams.message.isNotBlank()) {
+                    if (snapshot.streams.isBusy) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.width(24.dp).height(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                            TvText(
+                                snapshot.streams.message.ifBlank { "Preparando torrent…" },
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    } else if (snapshot.streams.message.isNotBlank()) {
                         TvText(
                             snapshot.streams.message,
                             color = Color(0xFFFCA5A5)
@@ -3407,16 +3421,19 @@ internal fun CineHubTvSessionScreen(
                             "${snapshot.streams.errorCount} addons não responderam."
                         )
                     }
-                    TvButton(
-                        onClick = { onStreamPick(-1, "retry") }
-                    ) { TvText(snapshot.streams.retryLabel) }
+                    if (!snapshot.streams.isBusy && snapshot.streams.retryLabel.isNotBlank()) {
+                        TvButton(
+                            onClick = { onStreamPick(-1, "retry") }
+                        ) { TvText(snapshot.streams.retryLabel) }
+                    }
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(snapshot.streams.options) { index, option ->
                             TvButton(
-                                enabled = option.playable || option.external,
+                                enabled = !snapshot.streams.isBusy &&
+                                    (option.playable || option.external),
                                 onClick = {
                                     onStreamPick(
                                         index,
