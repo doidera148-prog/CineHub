@@ -653,7 +653,7 @@ private fun parseComposeStreams(payload: String): ComposeStreamsData {
     }
 }
 
-private fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
+internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
     if (payload.isNullOrBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
         return emptyList()
     }
