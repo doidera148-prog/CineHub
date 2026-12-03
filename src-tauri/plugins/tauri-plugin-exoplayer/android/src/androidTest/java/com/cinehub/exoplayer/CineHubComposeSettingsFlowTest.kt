@@ -34,6 +34,15 @@ class CineHubComposeSettingsFlowTest {
                 "A Activity real deve iniciar com foco Compose no botão Voltar",
                 device.wait(Until.findObject(By.desc("cinehub-focus:back")), 10_000)
             )
+
+            // O foco semântico só muda para cinehub-focus:* após onFocusChanged.
+            // Verifique também a primeira transição para garantir que o foco
+            // inicial não foi apenas anunciado como uma solicitação enviada.
+            device.pressDPadDown()
+            assertNotNull(
+                "O primeiro DOWN deve mover o foco real do Voltar para o tema",
+                device.wait(Until.findObject(By.desc("cinehub-focus:theme")), 5_000)
+            )
         }
     }
 
