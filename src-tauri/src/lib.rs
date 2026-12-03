@@ -203,7 +203,7 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let store_path = data_dir.join("addons.json");
-            let installed = store::load(&store_path);
+            let installed = store::load(&store_path)?;
             let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
             let has_default_anime = installed
                 .iter()

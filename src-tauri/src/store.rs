@@ -5,26 +5,35 @@ use std::path::Path;
 
 use crate::addon::Installed;
 
-/// Lê a lista salva. Se o arquivo existir mas não puder ser lido, ele é guardado como
-/// `addons.json.corrupt` (para não perder a lista sem aviso) e a lista começa vazia.
-pub fn load(path: &Path) -> Vec<Installed> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Vec::new();
+/// Lê a lista salva sem confundir falhas de I/O com um arquivo inexistente.
+/// Erros de leitura ou de backup são propagados para impedir que o estado vazio
+/// seja salvo por cima de dados que ainda podem ser recuperados.
+pub fn load(path: &Path) -> io::Result<Vec<Installed>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
     };
+
     match serde_json::from_str(&text) {
-        Ok(list) => list,
-        Err(e) => {
+        Ok(list) => Ok(list),
+        Err(parse_error) => {
             let backup = path.with_extension("json.corrupt");
-            match std::fs::rename(path, &backup) {
-                Ok(()) => eprintln!(
-                    "aviso: addons.json corrompido ({e}); cópia guardada em {}",
-                    backup.display()
-                ),
-                Err(err) => eprintln!(
-                    "aviso: addons.json corrompido ({e}) e não foi possível guardá-lo: {err}"
-                ),
+            if backup.exists() {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!(
+                        "addons.json está corrompido e o backup {} já existe; arquivo original preservado ({parse_error})",
+                        backup.display()
+                    ),
+                ));
             }
-            Vec::new()
+            std::fs::rename(path, &backup)?;
+            eprintln!(
+                "aviso: addons.json corrompido ({parse_error}); cópia guardada em {}",
+                backup.display()
+            );
+            Ok(Vec::new())
         }
     }
 }
@@ -49,6 +58,66 @@ pub fn save(path: &Path, list: &[Installed]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_store_file_is_the_only_read_case_that_defaults_to_empty() {
+        let dir = std::env::temp_dir().join(format!(
+            "cinehub-store-missing-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let path = dir.join("addons.json");
+        assert!(load(&path).unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_io_error_is_propagated_instead_of_becoming_empty_state() {
+        let dir = std::env::temp_dir().join(format!(
+            "cinehub-store-read-error-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("addons.json");
+        std::fs::create_dir(&path).unwrap();
+
+        let error = load(&path).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::IsADirectory);
+        assert!(path.is_dir(), "the unreadable original must be preserved");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn corrupt_store_is_preserved_when_backup_name_already_exists() {
+        let dir = std::env::temp_dir().join(format!(
+            "cinehub-store-backup-conflict-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("addons.json");
+        let backup = dir.join("addons.json.corrupt");
+        std::fs::write(&path, b"{ broken").unwrap();
+        std::fs::write(&backup, b"previous backup").unwrap();
+
+        let error = load(&path).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&path).unwrap(), b"{ broken");
+        assert_eq!(std::fs::read(&backup).unwrap(), b"previous backup");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn save_is_atomic_and_leaves_no_temp_file() {
