@@ -287,6 +287,7 @@ pub fn run() {
             commands::streams,
             commands::subtitle,
             commands::media_proxy_url,
+            commands::image_proxy_urls,
             commands::torrent_stats,
             commands::torrent_open,
             commands::torrent_select_file,
