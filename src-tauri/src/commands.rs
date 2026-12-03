@@ -741,10 +741,7 @@ pub async fn media_proxy_url(
 
 /// Revoga a URL local de mídia e todos os recursos HLS filhos da reprodução.
 #[tauri::command]
-pub async fn media_proxy_close(
-    state: State<'_, AppState>,
-    url: String,
-) -> Result<(), String> {
+pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
     if let Some(Ok(proxy)) = state.media_proxy.get() {
         proxy.unregister(&url).await?;
     }
