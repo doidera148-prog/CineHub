@@ -7,7 +7,7 @@ use tokio::{net::TcpListener, sync::{Mutex, Semaphore}};
 use uuid::Uuid;
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
-const CACHE_BYTES: usize = 16 * 1024 * 1024;
+const CACHE_BYTES: usize = 12 * 1024 * 1024;
 const MAX_URLS: usize = 512;
 const MAX_REDIRECTS: usize = 3;
 const TTL: Duration = Duration::from_secs(900);
@@ -36,7 +36,7 @@ impl ImageProxy {
         let state = StateData {
             client, urls: Arc::new(Mutex::new(HashMap::new())),
             cache: Arc::new(Mutex::new(HashMap::new())), cache_size: Arc::new(Mutex::new(0)),
-            permits: Arc::new(Semaphore::new(8)),
+            permits: Arc::new(Semaphore::new(4)),
         };
         let app = Router::new().route("/image/{token}", get(serve_image)).with_state(state.clone());
         tauri::async_runtime::spawn(async move { if let Err(e) = axum::serve(listener, app).await { eprintln!("image proxy: {e}"); } });
@@ -48,10 +48,18 @@ impl ImageProxy {
         let mut urls = self.state.urls.lock().await;
         urls.retain(|_, item| item.expires > Instant::now());
         let mut result = HashMap::new();
+        let mut safe_hosts = HashMap::<String, bool>::new();
         for raw in raw_urls {
             if raw.len() > 2048 { continue; }
             let Ok(url) = Url::parse(raw.trim()) else { continue };
-            if !valid_url(&url) || !crate::addon::is_safe_url(url.as_str()).await { continue; }
+            if !valid_url(&url) { continue; }
+            let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+            let safe = if let Some(safe) = safe_hosts.get(&host) { *safe } else {
+                let safe = crate::addon::is_safe_url(url.as_str()).await;
+                safe_hosts.insert(host, safe);
+                safe
+            };
+            if !safe { continue; }
             let token = urls.iter().find_map(|(token, item)| (item.url == url).then(|| token.clone()))
                 .unwrap_or_else(|| Uuid::new_v4().simple().to_string());
             if !urls.contains_key(&token) {
