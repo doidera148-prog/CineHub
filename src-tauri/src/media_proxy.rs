@@ -796,6 +796,8 @@ mod tests {
                     ),
                 ],
                 force_hls: true,
+                scope: token.clone(),
+                is_child: false,
                 expires: Instant::now() + SESSION_TTL,
             },
         );
@@ -917,12 +919,14 @@ mod tests {
         let first_scope = add_test_target(&state, base.clone(), false).await;
         let second_scope = add_test_target(&state, base.clone(), false).await;
 
-        let first = register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
-            .await
-            .unwrap();
-        let repeated = register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
-            .await
-            .unwrap();
+        let first =
+            register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
+                .await
+                .unwrap();
+        let repeated =
+            register_child(&state, &first_scope, &base, "segment-001.ts", &first_headers)
+                .await
+                .unwrap();
         let different_credentials =
             register_child(&state, &first_scope, &base, "segment-001.ts", &second_headers)
                 .await
@@ -941,12 +945,18 @@ mod tests {
         let resource_url = "http://127.0.0.1:43127/live/segment-001.ts".to_owned();
         assert_eq!(child_tokens.len(), 2);
         assert_eq!(
-            child_tokens.get(&(first_scope.clone(), resource_url.clone())).unwrap().len(),
+            child_tokens
+                .get(&(first_scope.clone(), resource_url.clone()))
+                .unwrap()
+                .len(),
             2,
             "one scope may retain separate tokens for distinct header contexts"
         );
         assert_eq!(
-            child_tokens.get(&(second_scope, resource_url)).unwrap().len(),
+            child_tokens
+                .get(&(second_scope, resource_url))
+                .unwrap()
+                .len(),
             1,
             "another playback scope must own a separate child token"
         );
