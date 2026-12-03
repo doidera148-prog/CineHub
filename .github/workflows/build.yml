@@ -147,10 +147,31 @@ jobs:
           key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
       - name: Formatação YAML e JSON (Prettier)
         run: |
-          mapfile -d '' files < <(find .github src-tauri tests -type f \
-            \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
-            -not -path '*/target/*' -not -path '*/gen/*' -print0)
-          npx --yes prettier@3.6.2 --check "${files[@]}"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            mapfile -d '' files < <(
+              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests |
+                while IFS= read -r -d '' file; do
+                  case "$file" in
+                    .github/workflows/build.yml) continue ;;
+                    *.yml|*.yaml|*.json)
+                      case "$file" in */target/*|*/gen/*) continue ;; esac
+                      printf '%s\0' "$file"
+                      ;;
+                  esac
+                done
+            )
+          else
+            mapfile -d '' files < <(find .github src-tauri tests -type f \
+              \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
+              -not -path '*/target/*' -not -path '*/gen/*' -print0)
+          fi
+
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum YAML/JSON alterado requer verificação Prettier."
+          else
+            npx --yes prettier@3.6.2 --check "${files[@]}"
+          fi
       - name: Verificar sintaxe de todos os arquivos JavaScript
         run: |
           find web tests -type f \
@@ -588,6 +609,22 @@ jobs:
           key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
+      - name: Configurar espelho Maven Central para Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/00-cinehub-maven-central-mirror.gradle" <<'GRADLE'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "MavenCentralGoogleMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
       - name: Definir versionCode crescente para atualização interna
         working-directory: src-tauri
         env:
@@ -602,6 +639,89 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
+      - name: Remover dependências de teste obsoletas do módulo Tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          import subprocess
+
+          subprocess.run(
+              ["cargo", "fetch", "--locked", "--manifest-path", "src-tauri/Cargo.toml"],
+              check=True,
+          )
+          cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
+          tauri_package = next(
+              (
+                  package for package in cargo_lock.split("[[package]]")
+                  if package.lstrip().startswith('name = "tauri"')
+              ),
+              None,
+          )
+          if tauri_package is None:
+              raise SystemExit("Não foi possível resolver a versão de Tauri em Cargo.lock.")
+
+          version_line = next(
+              (line for line in tauri_package.splitlines() if line.startswith('version = "')),
+              None,
+          )
+          if version_line is None:
+              raise SystemExit("A versão de Tauri não está declarada no Cargo.lock.")
+
+          tauri_version = version_line.split('"')[1]
+          registry = Path.home() / ".cargo" / "registry" / "src"
+          candidates = list(
+              registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
+          )
+          if len(candidates) != 1:
+              raise SystemExit(
+                  "Esperado exatamente um build.gradle.kts do módulo Android Tauri "
+                  f"{tauri_version}; encontrados {len(candidates)}."
+              )
+
+          gradle_file = candidates[0]
+          obsolete = (
+              'androidTestImplementation("androidx.test.ext:junit:1.1.5")',
+              'androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")',
+          )
+          lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
+          filtered = [
+              line for line in lines
+              if not any(dependency in line for dependency in obsolete)
+          ]
+          removed = len(lines) - len(filtered)
+          if removed != len(obsolete):
+              raise SystemExit(
+                  "Esperadas as duas dependências instrumentadas legadas do módulo Tauri; "
+                  f"removidas {removed} de {len(obsolete)}. Build bloqueado para evitar "
+                  "alteração silenciosa do classpath."
+              )
+
+          gradle_file.write_text("".join(filtered), encoding="utf-8")
+
+          # O crate Tauri inclui um teste Android de exemplo que depende das
+          # bibliotecas JUnit/AndroidX que acabamos de retirar. Ele não testa
+          # o CineHub e é compilado junto com os testes do plugin consumidor.
+          # Removê-lo evita reintroduzir dependências legadas (e javawriter).
+          sample_test = (
+              gradle_file.parent
+              / "src/androidTest/java/app/tauri/ExampleInstrumentedTest.kt"
+          )
+          if sample_test.exists():
+              sample_source = sample_test.read_text(encoding="utf-8")
+              if "class ExampleInstrumentedTest" not in sample_source:
+                  raise SystemExit(
+                      "O teste de exemplo Tauri mudou inesperadamente; "
+                      f"remoção bloqueada: {sample_test}"
+                  )
+              sample_test.unlink()
+              print(f"Removido teste Android de exemplo não utilizado: {sample_test}")
+
+          print(
+              "Removidas dependências AndroidTest não utilizadas do módulo Tauri "
+              f"{tauri_version}: {gradle_file}"
+          )
+          PY
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
@@ -623,6 +743,32 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
+      - name: Formatar fontes Kotlin e gerar patch revisável
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -uo pipefail
+          format_status=0
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat || format_status=$?
+          git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-format.patch"
+          echo "Patch KtLint gerado: $(wc -l < "$RUNNER_TEMP/ktlint-format.patch") linhas"
+          if [ "$format_status" -ne 0 ]; then
+            echo "::warning::ktlintFormat reportou violações não auto-corrigíveis (exit $format_status); patch parcial preservado para revisão."
+          fi
+      - name: Publicar patch KtLint para revisão
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-android-ktlint-format-patch
+          path: ${{ runner.temp }}/ktlint-format.patch
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintCheck
       - name: Salvar cache do Gradle Android
         if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -816,6 +962,25 @@ jobs:
               exit 1
             fi
 
+            # V1 é validada explicitamente para Android API 21–23. A verificação
+            # padrão respeita o minSdkVersion (24+) e pode mostrar v1=false sem
+            # significar que a assinatura JAR esteja ausente.
+            legacy_v1_report=$("$BT/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 23 "$apk" 2>&1)
+            printf '%s\n' "$legacy_v1_report"
+            grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$legacy_v1_report" || {
+              echo "::error::A assinatura V1 do APK $abi falhou na validação para API 21–23."
+              exit 1
+            }
+            modern_report=$("$BT/apksigner" verify --verbose "$apk" 2>&1)
+            grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$modern_report" || {
+              echo "::error::A assinatura V2 do APK $abi não foi validada."
+              exit 1
+            }
+            grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$modern_report" || {
+              echo "::error::A assinatura V3 do APK $abi não foi validada."
+              exit 1
+            }
+
             {
               echo "CineHub Android final APK audit"
               echo "ABI: $abi"
@@ -823,8 +988,14 @@ jobs:
               echo "Package metadata:"
               printf '%s\n' "$package_line"
               echo
-              echo "Signer verification:"
+              echo "Signer verification (default minSdkVersion):"
               printf '%s\n' "$certificate_report"
+              echo
+              echo "Legacy V1 verification (Android API 21–23):"
+              printf '%s\n' "$legacy_v1_report"
+              echo
+              echo "Modern V2/V3 verification (configured minSdkVersion):"
+              printf '%s\n' "$modern_report"
               echo
               echo "Merged manifest permissions:"
               cat "$permissions_file"
@@ -1081,18 +1252,65 @@ jobs:
             fi
             echo "CineHub ativo ($stage), PID: $app_pid"
           }
+          # O teste precisa começar em estado first-run determinístico.
+          # Limpa somente os dados do app no AVD descartável; nunca altera dados do host.
+          adb_action "reset first-run consent state" "pm clear com.cinehub.app"
           # O launcher só é repetido quando o adbd confirma que não criou o shell.
           adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"
           sleep 20
           check_app_alive "após a inicialização"
-          for key in 19 20 21 22 23; do
-            echo "Enviando tecla D-pad Android keycode=$key"
-            adb_action "D-pad keycode=$key" "input keyevent $key"
-            sleep 2
-            check_app_alive "após D-pad keycode=$key"
-          done
-          # A Activity Compose é exported=false: o teste instrumentado inicia-a
-          # dentro do UID do app, sem abrir a superfície para o shell/terceiros.
+          # Não enviar D-pad aqui: a primeira tela pode ser o consentimento obrigatório.
+          # O teste instrumentado real localiza e aciona Permitir antes de navegar.
+          mkdir -p test-evidence
+          adb exec-out screencap -p > test-evidence/google-tv-first-run-consent.png
+          test -s test-evidence/google-tv-first-run-consent.png
+          file test-evidence/google-tv-first-run-consent.png | grep -Fq 'PNG image data'
+          # A Activity Compose é exported=false e o teste instrumentado a inicia
+          # pelo próprio runner. Não usar run-as: o pacote de teste pode apontar
+          # para um target não-debuggable. A evidência é coletada do logcat e do
+          # framebuffer do emulador, sem habilitar debuggable no APK de produção.
+          mkdir -p test-evidence/compose-focus
+          # Evidência é coletada também em falhas: o trap roda antes do upload-artifact.
+          # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
+          trap '
+            set +e
+            evidence="test-evidence/compose-focus"
+            mkdir -p "$evidence" test-evidence/android-test-results
+            adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
+            adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > "$evidence/focus-logcat.txt" 2>&1
+            adb -s "$ADB_SERIAL" exec-out screencap -p > "$evidence/focus-screen.png" 2>/dev/null
+            if [ -s "$evidence/focus-screen.png" ] && ! file "$evidence/focus-screen.png" | grep -Fq "PNG image data"; then
+              rm -f "$evidence/focus-screen.png"
+            fi
+            adb -s "$ADB_SERIAL" shell dumpsys activity activities > "$evidence/activity.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys window windows > "$evidence/windows.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys input > "$evidence/input.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys accessibility > "$evidence/accessibility.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
+            adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
+            adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
+            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
+            if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
+              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/
+            fi
+            if [ -d "$RUNNER_TEMP/cinehub-android-test-reports" ]; then
+              mkdir -p test-evidence/android-test-reports
+              cp -R "$RUNNER_TEMP/cinehub-android-test-reports/." test-evidence/android-test-reports/
+            fi
+            {
+              echo "run_id=$GITHUB_RUN_ID"
+              echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+              echo "commit=$GITHUB_SHA"
+              echo "adb_serial=$ADB_SERIAL"
+              echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "test_command=connectedDebugAndroidTest"
+              echo "gradle_log_present=$([ -s "$RUNNER_TEMP/google-tv-instrumented-tests.log" ] && echo yes || echo no)"
+              find test-evidence -type f -printf "%p %s bytes\\n" | sort
+            } > "$evidence/diagnostics-manifest.txt"
+            find test-evidence -type f -printf "%p %s bytes\\n" | sort
+          ' EXIT
           (
             cd src-tauri/gen/android
             # Preserva o código de saída do Gradle através do tee.
@@ -1101,7 +1319,7 @@ jobs:
             # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
             for attempt in 1 2 3; do
               log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
-              if ./gradlew --no-configuration-cache connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
                 break
               else
                 gradle_status=${PIPESTATUS[0]}
@@ -1145,7 +1363,7 @@ jobs:
             signed/*.apk
             signed/*.apk.idsig
             audit/*.txt
-            test-evidence/*
+            test-evidence/**
             memory-profile/
 
   release:

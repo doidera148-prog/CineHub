@@ -17,6 +17,8 @@ const MAX_SUBTITLE: usize = 2 * 1024 * 1024;
 
 /// Tempo máximo geral para operações de addon que não têm política específica.
 const ADDON_TIMEOUT: Duration = Duration::from_secs(15);
+/// Scraping de fontes pode ser mais lento que catálogos; não cortar Torrentio aos 15 s.
+const STREAM_ADDON_TIMEOUT: Duration = Duration::from_secs(25);
 /// Primeira página de catálogo pode demorar mais em serviços compartilhados (ex.: Anime Catalogs).
 /// Mantém o limite abaixo do timeout HTTP do cliente, sem cancelar respostas válidas aos 8 segundos.
 const HOME_CATALOG_TIMEOUT: Duration = Duration::from_secs(25);
@@ -196,6 +198,7 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
                     "addonId": addon.manifest.id.clone(),
                     "transportUrl": addon.transport_url.clone(),
                     "type": catalog.kind.clone(),
+                    "contentKind": catalog_content_kind(addon, catalog),
                     "catalogId": catalog.id.clone(),
                     "pageable": catalog.supports_skip(),
                 }));
@@ -226,6 +229,15 @@ fn catalog_matches_kind(addon: &Installed, catalog: &CatalogDef, requested: &str
     }
 
     catalog.kind == requested && !is_anime
+}
+
+/// Preserva a classificação semântica do catálogo ao serializar resultados.
+fn catalog_content_kind<'a>(addon: &Installed, catalog: &'a CatalogDef) -> &'a str {
+    if catalog_matches_kind(addon, catalog, "anime") {
+        "anime"
+    } else {
+        catalog.kind.as_str()
+    }
 }
 
 /// Tamanho máximo do texto de busca, em caracteres.
@@ -296,6 +308,7 @@ async fn run_catalogs(
                 "addonId": a.manifest.id,
                 "transportUrl": a.transport_url,
                 "type": c.kind,
+                "contentKind": catalog_content_kind(&a, &c),
                 "catalogId": c.id,
                 "pageable": c.supports_skip(),
                 "metas": metas,
@@ -468,6 +481,28 @@ fn merge_missing(base: &mut Value, extra: &Value) {
     }
 }
 
+/// Tipo Stremio usado para consultar um addon de streams.
+/// "anime" é um contexto interno do CineHub; addons Stremio que só declaram "series"
+/// ainda podem resolver episódios de anime quando o ID realmente satisfaz seus prefixos.
+fn stream_kind_for_addon(
+    addon: &Installed,
+    requested_kind: &str,
+    id: &str,
+) -> Option<&'static str> {
+    if addon.supports("stream", requested_kind, id) {
+        return match requested_kind {
+            "movie" => Some("movie"),
+            "series" => Some("series"),
+            "anime" => Some("anime"),
+            _ => None,
+        };
+    }
+    if requested_kind == "anime" && addon.supports("stream", "series", id) {
+        return Some("series");
+    }
+    None
+}
+
 /// Fontes: junta as fontes de todos os addons com o recurso "stream", e as legendas
 /// de addons com o recurso "subtitles". Cada fonte recebe um aviso quando o app não consegue tocá-la.
 #[tauri::command]
@@ -478,36 +513,79 @@ pub async fn streams(
 ) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
 
+    let mut skipped_addons: Vec<Value> = Vec::new();
     let stream_jobs = addons
         .iter()
-        .filter(|a| a.supports("stream", &kind, &id))
-        .map(|a| {
+        .filter_map(|a| match stream_kind_for_addon(a, &kind, &id) {
+            Some(request_kind) => Some((a, request_kind)),
+            None => {
+                if a.manifest.resources.iter().any(|resource| match resource {
+                    addon::Resource::Name(name) => name == "stream",
+                    addon::Resource::Detailed(detail) => detail.name == "stream",
+                }) {
+                    skipped_addons.push(json!({
+                        "addon": a.manifest.name,
+                        "reason": "unsupported_kind_or_id",
+                        "requestedKind": kind,
+                        "idPrefix": id.split(':').next().unwrap_or("").chars().take(24).collect::<String>(),
+                    }));
+                }
+                None
+            }
+        })
+        .map(|(a, request_kind)| {
             let http = state.http.clone();
             let cache = state.cache.clone();
-            let (kind, id, a) = (kind.clone(), id.clone(), a.clone());
+            let (request_kind, id, a) = (request_kind.to_string(), id.clone(), a.clone());
             async move {
-                match bounded(addon::streams(&http, &cache, &a, &kind, &id)).await {
-                    Ok(list) => (
-                        list.into_iter()
-                            .map(|mut s| {
-                                annotate(&mut s, &a.manifest.name);
-                                s
+                match bounded_with_timeout(
+                    addon::streams(&http, &cache, &a, &request_kind, &id),
+                    STREAM_ADDON_TIMEOUT,
+                )
+                .await
+                {
+                    Ok(list) => {
+                        let result_count = list.len();
+                        let attempted = json!({
+                            "addon": a.manifest.name,
+                            "kind": request_kind,
+                            "resultCount": result_count,
+                        });
+                        let streams = list
+                            .into_iter()
+                            .map(|mut stream| {
+                                annotate(&mut stream, &a.manifest.name);
+                                stream
                             })
-                            .collect::<Vec<Value>>(),
-                        None,
-                    ),
-                    Err(e) => (
-                        Vec::new(),
-                        Some(json!({ "addon": a.manifest.name, "error": e })),
-                    ),
+                            .collect::<Vec<Value>>();
+                        (streams, None, Some(attempted))
+                    }
+                    Err(error) => {
+                        let attempted = json!({
+                            "addon": a.manifest.name,
+                            "kind": request_kind,
+                            "failed": true,
+                        });
+                        (
+                            Vec::new(),
+                            Some(json!({
+                                "addon": a.manifest.name,
+                                "kind": request_kind,
+                                "error": error,
+                            })),
+                            Some(attempted),
+                        )
+                    }
                 }
             }
         });
     let mut streams: Vec<Value> = Vec::new();
     let mut errors: Vec<Value> = Vec::new();
-    for (list, error) in join_all(stream_jobs).await {
+    let mut attempted_addons: Vec<Value> = Vec::new();
+    for (list, error, attempted) in join_all(stream_jobs).await {
         streams.extend(list);
         errors.extend(error);
+        attempted_addons.extend(attempted);
     }
 
     let sub_jobs = addons
@@ -530,7 +608,9 @@ pub async fn streams(
         .filter(|s| s.get("url").and_then(Value::as_str).is_some())
         .collect();
 
-    Ok(json!({ "streams": streams, "subtitles": subtitles, "errors": errors }))
+    Ok(
+        json!({ "streams": streams, "subtitles": subtitles, "errors": errors, "attemptedAddons": attempted_addons, "skippedAddons": skipped_addons }),
+    )
 }
 
 /// Marca o que o app consegue fazer com cada fonte e adiciona o nome do addon.
@@ -844,6 +924,100 @@ fn normalize_url(raw: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn anime_streams_fall_back_to_series_only_when_addon_manifest_accepts_episode_id() {
+        use crate::addon::{Manifest, Resource, ResourceDetail};
+
+        let torrentio = Installed {
+            transport_url: "https://torrentio.example/manifest.json".into(),
+            manifest: Manifest {
+                id: "torrentio".into(),
+                version: "1".into(),
+                name: "Torrentio".into(),
+                description: None,
+                logo: None,
+                types: vec!["movie".into(), "series".into()],
+                id_prefixes: Some(vec!["tt".into()]),
+                resources: vec![Resource::Detailed(ResourceDetail {
+                    name: "stream".into(),
+                    types: Some(vec!["movie".into(), "series".into()]),
+                    id_prefixes: None,
+                })],
+                catalogs: Vec::new(),
+            },
+        };
+
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "tt2298919:1:1"),
+            Some("series")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "kitsu:12345:1:1"),
+            None,
+            "não deve forçar um ID Kitsu em addon que só aceita IMDb"
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "tt2298919:1:1"),
+            Some("series")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "movie", "tt2298919"),
+            Some("movie")
+        );
+    }
+
+    #[test]
+    fn current_torrentio_manifest_accepts_anime_and_kitsu_episode_ids() {
+        use crate::addon::{Manifest, Resource, ResourceDetail};
+
+        let torrentio = Installed {
+            transport_url: "https://torrentio.example/manifest.json".into(),
+            manifest: Manifest {
+                id: "com.stremio.torrentio.addon".into(),
+                version: "0.0.15".into(),
+                name: "Torrentio".into(),
+                description: None,
+                logo: None,
+                types: vec![
+                    "movie".into(),
+                    "series".into(),
+                    "anime".into(),
+                    "other".into(),
+                ],
+                id_prefixes: None,
+                resources: vec![Resource::Detailed(ResourceDetail {
+                    name: "stream".into(),
+                    types: Some(vec!["movie".into(), "series".into(), "anime".into()]),
+                    id_prefixes: Some(vec!["tt".into(), "kitsu".into()]),
+                })],
+                catalogs: Vec::new(),
+            },
+        };
+
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "tt2298919:1:1"),
+            Some("anime")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "kitsu:12345:1:1"),
+            Some("anime")
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "anime", "mal:12345:1:1"),
+            None
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "tt10919486:1:1"),
+            Some("series"),
+            "Torrentio deve aceitar IDs IMDb de episódios no tipo series"
+        );
+        assert_eq!(
+            stream_kind_for_addon(&torrentio, "series", "mal:12345:1:1"),
+            None,
+            "o prefixo precisa respeitar os idPrefixes declarados no recurso stream"
+        );
+    }
+
     #[tokio::test]
     async fn catalog_request_cancellation_drops_pending_operation() {
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -1026,6 +1200,8 @@ mod tests {
 
         assert!(catalog_matches_kind(&addon, &seasons_series, "anime"));
         assert!(catalog_matches_kind(&addon, &seasons_movie, "anime"));
+        assert_eq!(catalog_content_kind(&addon, &seasons_series), "anime");
+        assert_eq!(catalog_content_kind(&addon, &seasons_movie), "anime");
         assert!(
             !catalog_matches_kind(&addon, &seasons_movie, "movie"),
             "catálogo identificado como anime não deve aparecer em Filmes"

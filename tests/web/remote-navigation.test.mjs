@@ -655,54 +655,46 @@ if (!(await page.locator('#player').evaluate((el) => el.classList.contains('hidd
 }
 
 // Fora de overlays e campos, Voltar retorna à rota anterior.
-// Cria entradas explícitas e aguarda cada hashchange antes de empilhar a próxima.
-await page.evaluate(() => new Promise((resolve) => {
-  window.addEventListener('hashchange', resolve, { once: true });
-  location.hash = '#/detail/movie/back-origin';
-}));
-await page.evaluate(() => new Promise((resolve) => {
-  window.addEventListener('hashchange', resolve, { once: true });
-  location.hash = '#/detail/movie/back-test';
-}));
-// O roteador pode atualizar o item ativo durante hashchange; limpe depois da navegação
-// para exercitar especificamente o caminho de histórico, não o retorno ao menu.
-await page.evaluate(() => {
-  document.querySelectorAll('#nav-main a').forEach((item) => {
-    item.classList.remove('active');
-    item.removeAttribute('aria-current');
-  });
-});
-await page.evaluate(() => {
+// Use uma página isolada: os cenários anteriores alteram o histórico e podem
+// deixar uma travessia assíncrona pendente no Chromium.
+const historyBackPage = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+historyBackPage.on('pageerror', (error) => failures.push('[history back] erro JS: ' + error.message));
+await historyBackPage.goto(`${base}/__remote-navigation-test-fixture`);
+await historyBackPage.setContent('<!doctype html><html><body><main id="main-content"><section id="view"><button id="route-back-focus">Controle de teste</button></section></main></body></html>');
+await historyBackPage.addScriptTag({ url: `${base}/remote-navigation.js` });
+await historyBackPage.evaluate(() => {
+  // A entrada inicial é a rota de origem; a segunda é a rota atual.
+  history.replaceState({ cinehubTestRoute: 'back-origin' }, '', '#/detail/movie/back-origin');
+  history.pushState({ cinehubTestRoute: 'back-test' }, '', '#/detail/movie/back-test');
+  if (
+    location.hash !== '#/detail/movie/back-test' ||
+    history.state?.cinehubTestRoute !== 'back-test'
+  ) {
+    throw new Error('Não foi possível preparar as entradas determinísticas do histórico');
+  }
   window.__backNavigationEvents = [];
   window.addEventListener('popstate', () => window.__backNavigationEvents.push('popstate'));
   window.addEventListener('hashchange', () => window.__backNavigationEvents.push('hashchange'));
 });
-// As mudanças de hash podem redesenhar #view. Crie um controle estável
-// após a navegação para garantir foco no conteúdo, fora do menu e de campos de texto.
-await page.evaluate(() => {
-  const target = document.createElement('button');
-  target.id = 'route-back-focus';
-  target.textContent = 'Controle de teste';
-  document.querySelector('#view').append(target);
-});
-await page.locator('#route-back-focus').focus();
-const routeBackHandled = await page.evaluate(() => window.__cinehubBack());
+await historyBackPage.locator('#route-back-focus').focus();
+const routeBackHandled = await historyBackPage.evaluate(() => window.__cinehubBack());
 if (routeBackHandled !== true) failures.push('[remote-navigation] Voltar nativo não tratou a rota');
 try {
-  await page.waitForFunction(() => location.hash === '#/detail/movie/back-origin', null, { timeout: 1500 });
+  await historyBackPage.waitForFunction(() =>
+    location.hash === '#/detail/movie/back-origin' &&
+    history.state?.cinehubTestRoute === 'back-origin', null, { timeout: 1500 });
 } catch {
-  const state = await page.evaluate(() => ({
+  const state = await historyBackPage.evaluate(() => ({
     hash: location.hash,
     historyLength: history.length,
+    historyState: history.state,
     activeElement: document.activeElement?.id || document.activeElement?.tagName,
-    selectedNavigation: [...document.querySelectorAll('#nav-main a')]
-      .filter((item) => item.matches('.active, [aria-current="page"]'))
-      .map((item) => item.id),
     events: window.__backNavigationEvents || [],
   }));
   failures.push('[remote-navigation] history.back não retornou à rota anterior: ' +
     JSON.stringify({ handled: routeBackHandled, ...state }));
 }
+await historyBackPage.close();
 
 // Em navegação lateral, Voltar no conteúdo devolve o foco ao destino ativo.
 await page.evaluate(() => {

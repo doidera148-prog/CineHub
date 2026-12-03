@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-open-compose-streams"
+description = "Enables the open_compose_streams command."
+commands.allow = ["open_compose_streams"]
+
+[[permission]]
+identifier = "deny-open-compose-streams"
+description = "Denies the open_compose_streams command."
+commands.deny = ["open_compose_streams"]

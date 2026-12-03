@@ -18,6 +18,10 @@
   <link rel="stylesheet" href="./cinematic-home.css">
 </head>
 <body>
+  <main id="android-compose-boot" role="status" aria-live="polite">
+    <div class="android-compose-boot-mark">CineHub</div>
+    <p>Iniciando interface nativa…</p>
+  </main>
   <button class="skip-link" type="button">Pular para o conteúdo</button>
   <aside class="sidebar">
     <div class="logo">CineHub</div>
@@ -103,6 +107,12 @@
   <script src="./native-updater-diagnostics.js"></script>
   <script src="./pwa.js"></script>
   <script src="./pwa-local.js"></script>
+  <script>
+    if (/Android/i.test(navigator.userAgent || '') &&
+        typeof window.__TAURI__?.core?.invoke === 'function') {
+      document.body.classList.add('android-compose-native-pending');
+    }
+  </script>
   <script src="./app.js"></script>
   <script src="./torrent-playback.js"></script>
   <script src="./kodi.js"></script>

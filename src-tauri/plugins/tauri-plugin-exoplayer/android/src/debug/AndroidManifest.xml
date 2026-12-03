@@ -3,5 +3,8 @@
         <activity
             android:name="com.cinehub.exoplayer.ComposeDetailResultHostActivity"
             android:exported="false" />
+        <activity
+            android:name="com.cinehub.exoplayer.ComposeTelemetryConsentHostActivity"
+            android:exported="false" />
     </application>
 </manifest>

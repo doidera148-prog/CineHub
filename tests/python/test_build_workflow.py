@@ -210,9 +210,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "adb install -r",
             'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
             'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
-            'adb_action "D-pad keycode=$key" "input keyevent $key"',
+            'adb_action "reset first-run consent state" "pm clear com.cinehub.app"',
+            "test-evidence/google-tv-first-run-consent.png",
+            "Não enviar D-pad aqui",
+            "connectedDebugAndroidTest",
             "check_app_alive",
-            "for key in 19 20 21 22 23",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, android)
@@ -425,7 +427,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "adb install -r",
             'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
             'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
-            'adb_action "D-pad keycode=$key" "input keyevent $key"',
+            'adb_action "reset first-run consent state" "pm clear com.cinehub.app"',
+            "google-tv-first-run-consent.png",
+            "Não enviar D-pad aqui",
+            "connectedDebugAndroidTest",
             "check_app_alive",
             "diagnose_app_exit",
             "reason=12 (DEPENDENCY DIED)",

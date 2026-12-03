@@ -1,11 +1,11 @@
 {
-  "name": "cinehub-web-tests",
-  "private": true,
-  "description": "Testes de fumaça da interface web do CineHub (rodam no navegador, com o backend simulado)",
-  "scripts": {
-    "test": "node smoke.mjs && node --test lib.test.mjs pwa.test.mjs telemetry.test.mjs"
-  },
-  "devDependencies": {
-    "playwright": "1.65.1"
-  }
+    "name": "cinehub-web-tests",
+    "private": true,
+    "description": "Testes de fumaça da interface web do CineHub (rodam no navegador, com o backend simulado)",
+    "scripts": {
+        "test": "node smoke.mjs && node --test lib.test.mjs pwa.test.mjs telemetry.test.mjs stream-episode-fallback.test.mjs"
+    },
+    "devDependencies": {
+        "playwright": "1.65.1"
+    }
 }

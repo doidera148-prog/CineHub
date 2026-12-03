@@ -10,7 +10,9 @@ class PlayerControllerFocusPolicyTest {
     fun focusedAudioSelectorMovesFocusToSubtitlesWhenItBecomesUnavailable() {
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioSelectorHasFocus = true),
+            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(
+                audioSelectorHasFocus = true
+            )
         )
     }
 
@@ -18,7 +20,9 @@ class PlayerControllerFocusPolicyTest {
     fun audioSelectorRemovalDoesNotStealFocusWhenItWasNotFocused() {
         assertEquals(
             null,
-            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(audioSelectorHasFocus = false),
+            PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(
+                audioSelectorHasFocus = false
+            )
         )
     }
 
@@ -33,11 +37,26 @@ class PlayerControllerFocusPolicyTest {
     @Test
     fun nextEpisodeCountdownStartsOnlyAfterExpiryAndNeverAfterCancellation() {
         val hasNext = true
-        assertEquals(false, NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = 1))
-        assertEquals(true, NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = 0))
-        assertEquals(true, NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = -1))
-        assertEquals(false, NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = true, secondsRemaining = 0))
-        assertEquals(false, NextEpisodeAutoPlayPolicy.shouldStart(false, cancelled = false, secondsRemaining = 0))
+        assertEquals(
+            false,
+            NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = 1)
+        )
+        assertEquals(
+            true,
+            NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = 0)
+        )
+        assertEquals(
+            true,
+            NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = false, secondsRemaining = -1)
+        )
+        assertEquals(
+            false,
+            NextEpisodeAutoPlayPolicy.shouldStart(hasNext, cancelled = true, secondsRemaining = 0)
+        )
+        assertEquals(
+            false,
+            NextEpisodeAutoPlayPolicy.shouldStart(false, cancelled = false, secondsRemaining = 0)
+        )
     }
 
     @Test
@@ -45,26 +64,30 @@ class PlayerControllerFocusPolicyTest {
         assertEquals(
             true,
             NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
-                panelVisible = true, countdownActive = true,
-            ),
+                panelVisible = true,
+                countdownActive = true
+            )
         )
         assertEquals(
             false,
             NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
-                panelVisible = false, countdownActive = true,
-            ),
+                panelVisible = false,
+                countdownActive = true
+            )
         )
         assertEquals(
             false,
             NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
-                panelVisible = true, countdownActive = false,
-            ),
+                panelVisible = true,
+                countdownActive = false
+            )
         )
         assertEquals(
             false,
             NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
-                panelVisible = false, countdownActive = false,
-            ),
+                panelVisible = false,
+                countdownActive = false
+            )
         )
     }
 
@@ -73,20 +96,23 @@ class PlayerControllerFocusPolicyTest {
         assertEquals(
             true,
             NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
-                playbackEnded = true, hasNextEpisode = false,
-            ),
+                playbackEnded = true,
+                hasNextEpisode = false
+            )
         )
         assertEquals(
             false,
             NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
-                playbackEnded = true, hasNextEpisode = true,
-            ),
+                playbackEnded = true,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             false,
             NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
-                playbackEnded = false, hasNextEpisode = false,
-            ),
+                playbackEnded = false,
+                hasNextEpisode = false
+            )
         )
     }
 
@@ -99,7 +125,7 @@ class PlayerControllerFocusPolicyTest {
     fun leavingTrackSelectorsRestoresNormalAutoHide() {
         assertEquals(
             PlayerControllerFocusPolicy.AUTO_HIDE_TIMEOUT_MS,
-            PlayerControllerFocusPolicy.timeoutMs(overlayControlHasFocus = false),
+            PlayerControllerFocusPolicy.timeoutMs(overlayControlHasFocus = false)
         )
         assertEquals(6_000, PlayerControllerFocusPolicy.AUTO_HIDE_TIMEOUT_MS)
     }
@@ -108,31 +134,59 @@ class PlayerControllerFocusPolicyTest {
     fun dpadConnectsPlaybackProgressAndAvailableTrackSelectors() {
         assertEquals(
             FocusNode.AUDIO,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.UP,
+                true
+            )
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.UP, false),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.UP,
+                false
+            )
         )
         assertEquals(
             FocusNode.PROGRESS,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PLAY_PAUSE, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PLAY_PAUSE,
+                FocusDirection.DOWN,
+                true
+            )
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.AUDIO, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.AUDIO,
+                FocusDirection.DOWN,
+                true
+            )
         )
         assertEquals(
             FocusNode.PROGRESS,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.DOWN,
+                true
+            )
         )
         assertEquals(
             FocusNode.SUBTITLES,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PROGRESS, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PROGRESS,
+                FocusDirection.UP,
+                true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.PROGRESS, FocusDirection.DOWN, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.PROGRESS,
+                FocusDirection.DOWN,
+                true
+            )
         )
     }
 
@@ -141,44 +195,65 @@ class PlayerControllerFocusPolicyTest {
         assertEquals(
             FocusNode.SKIP,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.AUDIO, FocusDirection.LEFT, true, hasSkipButton = true,
-            ),
+                FocusNode.AUDIO,
+                FocusDirection.LEFT,
+                true,
+                hasSkipButton = true
+            )
         )
         assertEquals(
             FocusNode.SKIP,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SUBTITLES, FocusDirection.LEFT, false, hasSkipButton = true,
-            ),
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                false,
+                hasSkipButton = true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.AUDIO, FocusDirection.LEFT, true, hasSkipButton = false,
-            ),
+                FocusNode.AUDIO,
+                FocusDirection.LEFT,
+                true,
+                hasSkipButton = false
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SUBTITLES, FocusDirection.LEFT, false, hasSkipButton = false,
-            ),
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                false,
+                hasSkipButton = false
+            )
         )
         assertEquals(
             FocusNode.AUDIO,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SKIP, FocusDirection.RIGHT, true, hasSkipButton = true,
-            ),
+                FocusNode.SKIP,
+                FocusDirection.RIGHT,
+                true,
+                hasSkipButton = true
+            )
         )
         assertEquals(
             FocusNode.SUBTITLES,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SKIP, FocusDirection.RIGHT, false, hasSkipButton = true,
-            ),
+                FocusNode.SKIP,
+                FocusDirection.RIGHT,
+                false,
+                hasSkipButton = true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SKIP, FocusDirection.DOWN, false, hasSkipButton = true,
-            ),
+                FocusNode.SKIP,
+                FocusDirection.DOWN,
+                false,
+                hasSkipButton = true
+            )
         )
     }
 
@@ -187,44 +262,65 @@ class PlayerControllerFocusPolicyTest {
         assertEquals(
             FocusNode.NEXT_EPISODE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SUBTITLES, FocusDirection.LEFT, false, hasNextEpisode = true,
-            ),
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.NEXT_CANCEL,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.NEXT_EPISODE, FocusDirection.RIGHT, false, hasNextEpisode = true,
-            ),
+                FocusNode.NEXT_EPISODE,
+                FocusDirection.RIGHT,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.NEXT_EPISODE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.NEXT_CANCEL, FocusDirection.LEFT, false, hasNextEpisode = true,
-            ),
+                FocusNode.NEXT_CANCEL,
+                FocusDirection.LEFT,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.SUBTITLES,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.NEXT_CANCEL, FocusDirection.UP, false, hasNextEpisode = true,
-            ),
+                FocusNode.NEXT_CANCEL,
+                FocusDirection.UP,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.NEXT_CANCEL, FocusDirection.DOWN, false, hasNextEpisode = true,
-            ),
+                FocusNode.NEXT_CANCEL,
+                FocusDirection.DOWN,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.NEXT_EPISODE, FocusDirection.DOWN, false, hasNextEpisode = true,
-            ),
+                FocusNode.NEXT_EPISODE,
+                FocusDirection.DOWN,
+                false,
+                hasNextEpisode = true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
             PlayerControllerFocusPolicy.nextFocusTarget(
-                FocusNode.SUBTITLES, FocusDirection.LEFT, false, hasNextEpisode = false,
-            ),
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                false,
+                hasNextEpisode = false
+            )
         )
     }
 
@@ -232,19 +328,35 @@ class PlayerControllerFocusPolicyTest {
     fun dpadReturnsFromTrackSelectorsAndSkipsUnavailableAudioSelector() {
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.UP, false),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.UP,
+                false
+            )
         )
         assertEquals(
             FocusNode.AUDIO,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.UP, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.UP,
+                true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.AUDIO, FocusDirection.LEFT, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.AUDIO,
+                FocusDirection.LEFT,
+                true
+            )
         )
         assertEquals(
             FocusNode.PLAY_PAUSE,
-            PlayerControllerFocusPolicy.nextFocusTarget(FocusNode.SUBTITLES, FocusDirection.LEFT, true),
+            PlayerControllerFocusPolicy.nextFocusTarget(
+                FocusNode.SUBTITLES,
+                FocusDirection.LEFT,
+                true
+            )
         )
     }
 }

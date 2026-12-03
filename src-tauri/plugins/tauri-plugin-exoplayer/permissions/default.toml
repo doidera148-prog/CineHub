@@ -1,3 +1,10 @@
 [default]
 description = "Permite abrir o player nativo do Android"
-permissions = ["allow-play", "allow-open-compose-preview", "allow-open-compose-detail"]
+permissions = [
+    "allow-play",
+    "allow-open-compose-preview",
+    "allow-open-compose-detail",
+    "allow-open-compose-streams",
+    "allow-open-compose-session",
+    "allow-update-compose-session",
+]

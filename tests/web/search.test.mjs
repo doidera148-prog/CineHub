@@ -30,11 +30,26 @@ window.__searchCalls = [];
 window.__metaCalls = [];
 window.__animeHomeRowsEnabled = window.location.search === '?animeHomeFixture=1';
 window.__androidUpdateCalls = [];
+window.__composeSnapshots = [];
+try { localStorage.setItem('androidUpdateLastCheckAt:stable', String(Date.now())); } catch {}
 window.__androidInstallArgs = [];
 window.__androidInstallPermission = false;
 window.__androidInstallFailure = null;
 window.__addonInstallUrls = [];
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
+  if (cmd === 'plugin:exoplayer|open_compose_session') {
+    return { sessionId: 'search_test_session_012345' };
+  }
+  if (cmd === 'plugin:exoplayer|update_compose_session') {
+    window.__composeSnapshots.push({
+      screen: args.screen,
+      payload: JSON.parse(args.payload || '{}')
+    });
+    return { updated: true };
+  }
+  if (cmd === 'plugin:android-updater|getSignatureDiagnostics') {
+    return { diagnostic: 'SHA-256: 00:11:22:33:44:55' };
+  }
   if (cmd === 'plugin:android-updater|checkUpdate') {
     window.__androidUpdateCalls.push('check');
     return {
@@ -217,6 +232,49 @@ const waitForQuery = (q, kind) => page.waitForFunction(
   ({ q, kind }) => window.__searchCalls.some(call => call.q === q && (call.kind || null) === kind),
   { q, kind }, { timeout: 3000 }
 );
+const openComposeSettings = async (targetPage, initScript = fixture) => {
+  await targetPage.addInitScript(initScript);
+  await targetPage.goto(`${base}/#/`);
+  await targetPage.waitForFunction(
+    () => window.CineHubNative?.sessionId === 'search_test_session_012345',
+    null,
+    { timeout: 15_000 },
+  );
+  const accepted = await targetPage.evaluate(() => window.CineHubNative.onEvent({
+    sessionId: 'search_test_session_012345',
+    sequence: 1,
+    type: 'navigate',
+    payload: { route: 'settings' },
+  }));
+  assert.equal(accepted, true, 'a ponte deve aceitar a navegação nativa para Configurações');
+  await targetPage.waitForFunction(
+    () => window.__composeSnapshots.some((snapshot) => snapshot.screen === 'settings'),
+    null,
+    { timeout: 8_000 },
+  );
+};
+const emitComposeUpdaterAction = async (targetPage, sequence, action) => {
+  const previousCount = await targetPage.evaluate(() => window.__composeSnapshots.length);
+  const accepted = await targetPage.evaluate(({ sequence, action }) => window.CineHubNative.onEvent({
+    sessionId: 'search_test_session_012345',
+    sequence,
+    type: 'updater_action',
+    payload: { action, value: 'none' },
+  }), { sequence, action });
+  assert.equal(accepted, true, `a ponte deve aceitar a ação nativa ${action}`);
+  await targetPage.waitForFunction(
+    (count) => {
+      const updates = window.__composeSnapshots.slice(count)
+        .filter((snapshot) => snapshot.screen === 'settings');
+      return updates.length > 0 && updates.at(-1)?.payload?.updateBusy !== true;
+    },
+    previousCount,
+    { timeout: 8_000 },
+  );
+  return targetPage.evaluate(() => window.__composeSnapshots.filter(
+    (snapshot) => snapshot.screen === 'settings',
+  ).at(-1)?.payload || {});
+};
 try {
   // Pesquisa pela rota: valor inicial, remoção de espaços e resultado.
   await page.goto(`${base}/#/search?q=inicial`);
@@ -607,69 +665,64 @@ try {
   assert.equal(await fallbackSeriesCard.locator('.seen').count(), 0,
     'um episódio concluído não deve marcar a série inteira como assistida enquanto houver outro episódio retomável');
 
-  // O atualizador aparece no Android/Google TV, confirma antes do download e preserva o resultado.
+  // O atualizador Android roda por eventos/snapshots da sessão Compose, nunca pela UI HTML oculta.
   const updaterPage = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Google TV) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
   });
   const updaterErrors = [];
   updaterPage.on('pageerror', (error) => updaterErrors.push(error.message));
-  await updaterPage.addInitScript(fixture);
-  await updaterPage.goto(`${base}/#/settings`);
-  await updaterPage.waitForSelector('#android-update-check');
-  await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
-  assert.match(await updaterPage.locator('#android-update-notes').textContent(), /Correções e melhorias de estabilidade/);
-  assert.equal(
-    await updaterPage.locator('#android-update-notes').evaluate((el) => getComputedStyle(el).whiteSpace),
-    'pre-line',
-    'as notas de atualização devem preservar parágrafos para facilitar a leitura'
+  await openComposeSettings(updaterPage);
+
+  const checkedUpdate = await emitComposeUpdaterAction(updaterPage, 2, 'check');
+  assert.equal(checkedUpdate.updateAvailable, true,
+    'a consulta manual deve publicar a atualização disponível no snapshot Compose');
+  assert.match(checkedUpdate.updateNotes, /Correções e melhorias de estabilidade/);
+  assert.equal(checkedUpdate.updateNotes.includes('\n'), true,
+    'as notas de atualização devem preservar quebras de linha no snapshot');
+  assert.deepEqual(
+    await updaterPage.evaluate(() => window.__androidUpdateCalls),
+    ['check'],
+    'consultar atualizações não pode iniciar download nem instalação',
   );
-  assert.equal(
-    await updaterPage.locator('#confirm-msg').evaluate((el) => getComputedStyle(el).whiteSpace),
-    'pre-line',
-    'a confirmação deve preservar as quebras das notas da versão'
-  );
-  await updaterPage.locator('#confirm-ok').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('O Android ainda não autorizou'));
-  assert.equal(await updaterPage.locator('#android-update-permission').isHidden(), false,
-    'a permissão só deve ser solicitada depois da confirmação do usuário');
-  await updaterPage.locator('#android-update-permission').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Conclua a permissão'));
-  await updaterPage.locator('#android-update-check').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#confirm')?.open);
-  await updaterPage.locator('#confirm-ok').click();
-  await updaterPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('instalador oficial'));
-  assert.match(await updaterPage.locator('#android-update-status').textContent(), /instalador oficial/,
-    'o resultado da preparação não deve ser substituído por uma mensagem genérica');
+  assert.deepEqual(await updaterPage.evaluate(() => window.__androidInstallArgs), []);
+
+  const permissionRequired = await emitComposeUpdaterAction(updaterPage, 3, 'install');
+  assert.equal(permissionRequired.updatePermissionRequired, true,
+    'a falta de permissão Android deve continuar explícita no snapshot nativo');
+  assert.match(permissionRequired.updateStatus, /O Android ainda não autorizou/);
+
+  const permissionRequested = await emitComposeUpdaterAction(updaterPage, 4, 'permission');
+  assert.match(permissionRequested.updateStatus, /Conclua a permissão nas configurações do Android/);
+  const recheckedUpdate = await emitComposeUpdaterAction(updaterPage, 5, 'check');
+  assert.equal(recheckedUpdate.updateAvailable, true);
+  const installed = await emitComposeUpdaterAction(updaterPage, 6, 'install');
+  assert.match(installed.updateStatus, /APK validado e enviado ao instalador oficial/);
+  assert.equal(installed.updateAvailable, false);
   const updaterCalls = await updaterPage.evaluate(() => window.__androidUpdateCalls);
-  assert.deepEqual(updaterCalls, ['check', 'check', 'install', 'permission', 'check', 'install']);
+  assert.deepEqual(updaterCalls, ['check', 'install', 'permission', 'check', 'install']);
   const updaterInstallArgs = await updaterPage.evaluate(() => window.__androidInstallArgs);
   assert.deepEqual(updaterInstallArgs, [
     { channel: 'stable', expectedTagName: 'build-780', expectedVersionCode: 2000780 },
     { channel: 'stable', expectedTagName: 'build-780', expectedVersionCode: 2000780 },
   ], 'o instalador nativo deve receber exatamente a versão confirmada');
-  assert.deepEqual(updaterErrors, [], 'a tela do atualizador Android não deve produzir erros JavaScript');
+  assert.deepEqual(updaterErrors, [], 'o fluxo de atualização Compose não deve produzir erros JavaScript');
   await updaterPage.close();
 
-  // Erros de plugins Tauri podem chegar como objetos; a interface deve preservar a mensagem.
+  // Erros estruturados do plugin devem chegar ao status Compose, sem [object Object].
   const updaterErrorPage = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Google TV) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
   });
-  await updaterErrorPage.addInitScript(
-    `${fixture}\nwindow.__androidInstallPermission = true;\nwindow.__androidInstallFailure = { code: 'INSTALL_SESSION_FAILED', message: 'Falha simulada ao criar sessão do PackageInstaller' };`
-  );
-  await updaterErrorPage.goto(`${base}/#/settings`);
-  await updaterErrorPage.waitForSelector('#android-update-check');
-  await updaterErrorPage.locator('#android-update-check').click();
-  await updaterErrorPage.waitForFunction(() => document.querySelector('#confirm')?.open);
-  await updaterErrorPage.locator('#confirm-ok').click();
-  await updaterErrorPage.waitForFunction(() => document.querySelector('#android-update-status')?.textContent.includes('Falha simulada ao criar sessão do PackageInstaller'));
-  const structuredErrorStatus = await updaterErrorPage.locator('#android-update-status').textContent();
-  assert.match(structuredErrorStatus, /Falha simulada ao criar sessão do PackageInstaller/);
-  assert.equal(structuredErrorStatus.includes('[object Object]'), false,
-    'a interface não deve converter erros estruturados em [object Object]');
+  const errorFixture = `${fixture}
+window.__androidInstallPermission = true;
+window.__androidInstallFailure = { code: 'INSTALL_SESSION_FAILED', message: 'Falha simulada ao criar sessão do PackageInstaller' };`;
+  await openComposeSettings(updaterErrorPage, errorFixture);
+  await emitComposeUpdaterAction(updaterErrorPage, 2, 'check');
+  const structuredError = await emitComposeUpdaterAction(updaterErrorPage, 3, 'install');
+  assert.match(structuredError.updateStatus, /Falha simulada ao criar sessão do PackageInstaller/);
+  assert.equal(structuredError.updateStatus.includes('[object Object]'), false,
+    'o status nativo não deve converter erros estruturados em [object Object]');
   await updaterErrorPage.close();
 
   assert.deepEqual(errors, [], 'a pesquisa não deve produzir erros JavaScript/console');
