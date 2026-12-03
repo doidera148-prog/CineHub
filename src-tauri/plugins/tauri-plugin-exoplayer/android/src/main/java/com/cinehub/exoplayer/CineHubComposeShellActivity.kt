@@ -1582,68 +1582,58 @@ internal fun CineHubComposeSettings(
     val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
     var initialFocusGranted by remember { mutableStateOf(false) }
+    var initialFocusObserved by remember { mutableStateOf(false) }
 
-    // Diagnóstico temporário: registra composição, janela e foco Compose separadamente.
-    // Solicita foco assim que o primeiro alvo existe. Não condicione a
-    // solicitação inicial a hasWindowFocus(): ActivityScenario/TV podem concluir
-    // o primeiro layout antes da janela receber foco. A janela será observada
-    // separadamente para restaurar o foco quando o Android o devolver.
+    // A solicitação inicial pode ocorrer antes de a janela receber foco. Depois
+    // que o primeiro controle realmente recebe foco, nunca o solicite novamente:
+    // callbacks de janela também acontecem ao voltar de diálogos/permissões e não
+    // podem roubar o foco que o usuário já moveu para outro controle.
     LaunchedEffect(initialFocusTargetReady) {
-        if (initialFocusTargetReady) {
+        if (initialFocusTargetReady && !initialFocusObserved) {
             inputModeManager.requestInputMode(InputMode.Keyboard)
             val granted = runCatching {
                 initialFocusRequester.requestFocus()
-                true
             }.getOrDefault(false)
             initialFocusGranted = granted
             Log.i(
                 "CineHubFocusDiag",
-                "settings LaunchedEffect targetReady=$initialFocusTargetReady " +
-                    "requestGranted=$granted attached=${composeHostView.isAttachedToWindow} " +
-                    "windowFocus=${composeHostView.hasWindowFocus()} " +
-                    "hostViewFocus=${composeHostView.hasFocus()}"
+                "settings initialFocus targetReady=$initialFocusTargetReady " +
+                    "requestGranted=$granted observed=$initialFocusObserved"
             )
         }
     }
 
     DisposableEffect(composeHostView, initialFocusRequester, initialFocusTargetReady) {
-        if (!initialFocusTargetReady) {
+        if (!initialFocusTargetReady || initialFocusObserved) {
             onDispose {}
         } else {
-            fun requestInitialFocus() {
+            fun requestInitialFocusIfNeeded() {
                 composeHostView.post {
-                    if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                        composeHostView.isFocusable = true
-                        composeHostView.isFocusableInTouchMode = true
-                        if (!composeHostView.hasFocus()) {
-                            composeHostView.requestFocus()
-                        }
+                    if (
+                        !initialFocusObserved &&
+                        composeHostView.isAttachedToWindow &&
+                        composeHostView.hasWindowFocus()
+                    ) {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         val granted = runCatching {
                             initialFocusRequester.requestFocus()
-                            true
                         }.getOrDefault(false)
                         initialFocusGranted = granted
                         Log.i(
                             "CineHubFocusDiag",
-                            "settings windowCallback hasFocus=true requestGranted=$granted " +
-                                "targetReady=$initialFocusTargetReady " +
-                                "attached=${composeHostView.isAttachedToWindow} " +
-                                "windowFocus=${composeHostView.hasWindowFocus()} " +
-                                "hostViewFocus=${composeHostView.hasFocus()}"
+                            "settings windowFocusRestore requestGranted=$granted " +
+                                "observed=$initialFocusObserved"
                         )
-                    } else {
-                        Log.i("CineHubFocusDiag", "settings windowCallback hasFocus=false")
                     }
                 }
             }
 
             val observer = composeHostView.viewTreeObserver
             val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) requestInitialFocus()
+                if (hasFocus) requestInitialFocusIfNeeded()
             }
             observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialFocus()
+            requestInitialFocusIfNeeded()
 
             onDispose {
                 if (observer.isAlive) {
@@ -1688,12 +1678,14 @@ internal fun CineHubComposeSettings(
                             .focusRequester(initialFocusRequester)
                             .dpadFocusTrace("back")
                             .onFocusChanged { state ->
+                                if (state.isFocused) initialFocusObserved = true
                                 Log.i(
                                     "CineHubFocusDiag",
                                     "settings back onFocusChanged isFocused=${state.isFocused} " +
                                         "hasFocus=${state.hasFocus} " +
                                         "targetReady=$initialFocusTargetReady " +
-                                        "requestGranted=$initialFocusGranted"
+                                        "requestGranted=$initialFocusGranted " +
+                                        "initialFocusObserved=$initialFocusObserved"
                                 )
                             }
                             .dpadRoute(down = themeFocusRequester)
@@ -1748,6 +1740,7 @@ internal fun CineHubComposeSettings(
                                     }
                                 )
                                 .dpadRoute(down = subtitleFocusRequester)
+                                .dpadFocusTrace("theme")
                         ) { Text((if (theme == option.first) "✓ " else "") + option.second) }
                     }
                 }
@@ -1778,6 +1771,7 @@ internal fun CineHubComposeSettings(
                                     }
                                 )
                                 .dpadRoute(up = themeFocusRequester, down = skipFocusRequester)
+                                .dpadFocusTrace("subtitle")
                         ) {
                             Text(
                                 (if (subtitleLanguage == option.first) "✓ " else "") + option.second
@@ -1791,6 +1785,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
+                                .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1842,6 +1837,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
+                                .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
@@ -1984,6 +1980,7 @@ internal fun CineHubComposeSettings(
                             onClick = onOpenLibrary,
                             modifier = Modifier
                                 .focusRequester(libraryFocusRequester)
+                                .dpadFocusTrace("library")
                                 .dpadRoute(up = advancedFocusRequester, down = exportFocusRequester)
                                 .testTag("compose-settings-open-library")
                         ) {
@@ -1993,6 +1990,7 @@ internal fun CineHubComposeSettings(
                             onClick = onExportDiagnostics,
                             modifier = Modifier
                                 .focusRequester(exportFocusRequester)
+                                .dpadFocusTrace("export")
                                 .dpadRoute(
                                     up = libraryFocusRequester,
                                     down = if (updater?.has("updateChannel") == true &&
