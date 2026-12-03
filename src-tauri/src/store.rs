@@ -135,11 +135,11 @@ mod tests {
             !dir.join("addons.json.tmp").exists(),
             "arquivo temporário não foi removido"
         );
-        assert!(load(&path).is_empty());
+        assert!(load(&path).unwrap().is_empty());
 
         // Um arquivo corrompido não derruba o app: a lista volta vazia e o conteúdo é guardado.
         std::fs::write(&path, b"{ isso nao e json").unwrap();
-        assert!(load(&path).is_empty());
+        assert!(load(&path).unwrap().is_empty());
         assert!(
             !path.exists(),
             "o arquivo corrompido deveria ter sido movido"
