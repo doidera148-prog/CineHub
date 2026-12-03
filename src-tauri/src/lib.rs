@@ -7,6 +7,7 @@ pub mod addon;
 pub mod commands;
 pub mod diag;
 pub mod kodi;
+pub mod image_proxy;
 pub mod media_proxy;
 pub mod player;
 pub mod skip;
@@ -39,6 +40,8 @@ pub struct AppState {
     pub save_lock: tokio::sync::Mutex<()>,
     /// Proxy HTTP progressivo, iniciado sob demanda e restrito ao loopback.
     pub media_proxy: tokio::sync::OnceCell<Result<Arc<media_proxy::MediaProxy>, String>>,
+    /// Proxy de imagens independente do ciclo de vida do player.
+    pub image_proxy: tokio::sync::OnceCell<Result<Arc<image_proxy::ImageProxy>, String>>,
 }
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
@@ -238,6 +241,7 @@ pub fn run() {
                 torrent_server,
                 save_lock: tokio::sync::Mutex::new(()),
                 media_proxy: tokio::sync::OnceCell::new(),
+                image_proxy: tokio::sync::OnceCell::new(),
             });
 
             if needs_cinemeta {
