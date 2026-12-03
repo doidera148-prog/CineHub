@@ -1592,28 +1592,16 @@ internal fun CineHubComposeSettings(
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
     var initialFocusTargetReady by remember { mutableStateOf(false) }
-    var initialFocusGranted by remember { mutableStateOf(false) }
+    var initialFocusRequestSubmitted by remember { mutableStateOf(false) }
     var initialFocusObserved by remember { mutableStateOf(false) }
 
-    // A solicitação inicial pode ocorrer antes de a janela receber foco. Depois
-    // que o primeiro controle realmente recebe foco, nunca o solicite novamente:
-    // callbacks de janela também acontecem ao voltar de diálogos/permissões e não
-    // podem roubar o foco que o usuário já moveu para outro controle.
-    LaunchedEffect(initialFocusTargetReady) {
-        if (initialFocusTargetReady && !initialFocusObserved) {
-            inputModeManager.requestInputMode(InputMode.Keyboard)
-            val granted = runCatching {
-                initialFocusRequester.requestFocus() == true
-            }.getOrDefault(false)
-            initialFocusGranted = granted
-            Log.i(
-                "CineHubFocusDiag",
-                "settings initialFocus targetReady=$initialFocusTargetReady " +
-                    "requestGranted=$granted observed=$initialFocusObserved"
-            )
-        }
-    }
-
+    // O FocusRequester.requestFocus() retorna Unit: a conclusão da chamada
+    // confirma somente que a solicitação foi enviada. A aquisição real é
+    // confirmada exclusivamente pelo onFocusChanged do botão Voltar.
+    //
+    // Um único listener coordena a tentativa inicial e a recuperação da janela.
+    // Isso evita duas solicitações concorrentes (LaunchedEffect + listener) e
+    // impede que o callback de janela roube o foco após a primeira aquisição.
     DisposableEffect(
         composeHostView,
         initialFocusRequester,
@@ -1623,21 +1611,39 @@ internal fun CineHubComposeSettings(
         if (!initialFocusTargetReady || initialFocusObserved) {
             onDispose {}
         } else {
-            fun requestInitialFocusIfNeeded() {
+            fun requestInitialFocusIfNeeded(trigger: String) {
                 composeHostView.post {
                     if (
-                        !initialFocusObserved &&
-                        composeHostView.isAttachedToWindow &&
-                        composeHostView.hasWindowFocus()
+                        initialFocusObserved ||
+                        initialFocusRequestSubmitted ||
+                        !initialFocusTargetReady ||
+                        !composeHostView.isAttachedToWindow ||
+                        !composeHostView.hasWindowFocus()
                     ) {
+                        return@post
+                    }
+
+                    // Marque antes de solicitar para que callbacks já enfileirados
+                    // não disparem uma segunda solicitação no mesmo ciclo da janela.
+                    initialFocusRequestSubmitted = true
+                    val requestFailure = runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
-                        val granted = runCatching {
-                            initialFocusRequester.requestFocus() == true
-                        }.getOrDefault(false)
-                        initialFocusGranted = granted
+                        initialFocusRequester.requestFocus()
+                    }.exceptionOrNull()
+
+                    if (requestFailure != null) {
+                        initialFocusRequestSubmitted = false
+                        Log.w(
+                            "CineHubFocusDiag",
+                            "settings initialFocus requestSubmitted=false trigger=$trigger " +
+                                "observed=$initialFocusObserved " +
+                                "error=\${requestFailure.javaClass.simpleName}",
+                            requestFailure
+                        )
+                    } else {
                         Log.i(
                             "CineHubFocusDiag",
-                            "settings windowFocusRestore requestGranted=$granted " +
+                            "settings initialFocus requestSubmitted=true trigger=$trigger " +
                                 "observed=$initialFocusObserved"
                         )
                     }
@@ -1646,10 +1652,16 @@ internal fun CineHubComposeSettings(
 
             val observer = composeHostView.viewTreeObserver
             val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) requestInitialFocusIfNeeded()
+                if (hasFocus) {
+                    requestInitialFocusIfNeeded("window_regained")
+                } else if (!initialFocusObserved) {
+                    // Se a janela perder foco antes da aquisição, permita uma
+                    // nova tentativa quando o usuário retornar ao aplicativo.
+                    initialFocusRequestSubmitted = false
+                }
             }
             observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialFocusIfNeeded()
+            requestInitialFocusIfNeeded("layout_ready")
 
             onDispose {
                 if (observer.isAlive) {
@@ -1694,14 +1706,17 @@ internal fun CineHubComposeSettings(
                             .focusRequester(initialFocusRequester)
                             .dpadFocusTrace("back")
                             .onFocusChanged { state ->
-                                if (state.isFocused) initialFocusObserved = true
+                                if (state.isFocused) {
+                                    initialFocusObserved = true
+                                    initialFocusRequestSubmitted = false
+                                }
                                 Log.i(
                                     "CineHubFocusDiag",
-                                    "settings back onFocusChanged isFocused=${state.isFocused} " +
-                                        "hasFocus=${state.hasFocus} " +
+                                    "settings back onFocusChanged isFocused=\${state.isFocused} " +
+                                        "hasFocus=\${state.hasFocus} " +
                                         "targetReady=$initialFocusTargetReady " +
-                                        "requestGranted=$initialFocusGranted " +
-                                        "initialFocusObserved=$initialFocusObserved"
+                                        "requestSubmitted=$initialFocusRequestSubmitted " +
+                                        "focusObserved=$initialFocusObserved"
                                 )
                             }
                             .dpadRoute(down = themeFocusRequester)
@@ -1713,7 +1728,9 @@ internal fun CineHubComposeSettings(
                                         "size=${it.size.width}x${it.size.height} " +
                                         "attached=${composeHostView.isAttachedToWindow} " +
                                         "windowFocus=${composeHostView.hasWindowFocus()} " +
-                                        "hostViewFocus=${composeHostView.hasFocus()}"
+                                        "hostViewFocus=${composeHostView.hasFocus()} " +
+                                        "requestSubmitted=$initialFocusRequestSubmitted " +
+                                        "focusObserved=$initialFocusObserved"
                                 )
                             }
                     ) { Text("Voltar") }
