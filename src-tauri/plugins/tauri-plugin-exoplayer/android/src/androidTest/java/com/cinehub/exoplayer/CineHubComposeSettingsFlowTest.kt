@@ -119,9 +119,11 @@ class CineHubComposeSettingsFlowTest {
         route.forEachIndexed { index, target ->
             device.pressDPadDown()
             device.waitForIdle()
+            // A rolagem automática de um alvo distante pode terminar depois
+            // do primeiro idle do UiAutomator em emuladores Google TV lentos.
             val focused = device.wait(
                 Until.findObject(By.desc("cinehub-focus:$target")),
-                1_000
+                5_000
             )
             assertNotNull(
                 "$routeDescription: D-pad DOWN #${index + 1} deveria focar '$target'; " +
@@ -182,24 +184,28 @@ class CineHubComposeSettingsFlowTest {
             // A segunda tecla central deve revogar o consentimento no mesmo controle.
             // Isso valida a preservação do foco sem consultar o foco de acessibilidade
             // do UiAutomator, que diverge do FocusState do Compose.
+            assertNotNull(
+                "O foco deve permanecer no consentimento após habilitá-lo",
+                device.findObject(By.desc("cinehub-focus:consent"))
+            )
             device.pressDPadCenter()
-            device.waitForIdle()
-            val disabledAgain =
+            assertNotNull(
+                "O consentimento deve voltar ao estado Desligado",
                 device.wait(
                     Until.findObject(
                         By.textContains("Compartilhar diagnósticos técnicos: Desligado")
                     ),
                     5_000
                 )
-            assertNotNull(
-                "O consentimento deve poder ser revogado antes de salvar",
-                disabledAgain
             )
             assertTrue(
                 "O estado Ligado deve desaparecer após revogar o consentimento",
-                device.findObject(
-                    By.textContains("Compartilhar diagnósticos técnicos: Ligado")
-                ) == null
+                device.wait(
+                    Until.gone(
+                        By.textContains("Compartilhar diagnósticos técnicos: Ligado")
+                    ),
+                    5_000
+                )
             )
             scenario.onActivity { activity ->
                 assertFalse(
