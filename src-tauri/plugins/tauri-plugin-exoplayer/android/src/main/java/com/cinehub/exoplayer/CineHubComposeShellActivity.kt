@@ -2862,65 +2862,65 @@ private fun CineHubPlatformSessionScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(end = 16.dp)
                         ) {
-                    itemsIndexed(catalog.items) { _, item ->
-                Column(
-                    modifier = Modifier
-                        .width(122.dp)
-                        .clickable { onSelect(item) }
-                        .focusable()
-                        .testTag("compose-catalog-item-${item.id}"),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            Card(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(174.dp),
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = Color(0xFF202033)
-                                                )
-                                            ) {
-                                                if (item.poster != null) {
-                                                    AsyncImage(
-                                                        model = item.poster,
-                                                        contentDescription =
-                                                            "Pôster de ${item.title}",
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentScale = ContentScale.Crop
-                                                    )
-                                                } else {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .background(Color(0xFF29243D)),
-                                                        contentAlignment = Alignment.Center
+                            itemsIndexed(catalog.items) { _, item ->
+                            Column(
+                                modifier = Modifier
+                                    .width(122.dp)
+                                    .clickable { onSelect(item) }
+                                    .focusable()
+                                    .testTag("compose-catalog-item-${item.id}"),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                                                     ) {
+                                                        Card(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(174.dp),
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            colors = CardDefaults.cardColors(
+                                                                containerColor = Color(0xFF202033)
+                                                            )
+                                                        ) {
+                                                            if (item.poster != null) {
+                                                                AsyncImage(
+                                                                    model = item.poster,
+                                                                    contentDescription =
+                                                                        "Pôster de ${item.title}",
+                                                                    modifier = Modifier.fillMaxSize(),
+                                                                    contentScale = ContentScale.Crop
+                                                                )
+                                                            } else {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .background(Color(0xFF29243D)),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Text(
+                                                                        "CineHub",
+                                                                        color = Color(0xFFB8A6FF),
+                                                                        fontSize = 12.sp,
+                                                                        fontWeight = FontWeight.Bold
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
                                                         Text(
-                                                            "CineHub",
-                                                            color = Color(0xFFB8A6FF),
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.Bold
+                                                            item.title,
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontSize = 13.sp,
+                                                            maxLines = 2
                                                         )
+                                                        if (item.subtitle.isNotBlank()) {
+                                                            Text(
+                                                                item.subtitle,
+                                                                color = Color(0xFF9CA3AF),
+                                                                fontSize = 11.sp,
+                                                                maxLines = 1
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                            }
-                                            Text(
-                                                item.title,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.sp,
-                                                maxLines = 2
-                                            )
-                                            if (item.subtitle.isNotBlank()) {
-                                                Text(
-                                                    item.subtitle,
-                                                    color = Color(0xFF9CA3AF),
-                                                    fontSize = 11.sp,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
                     }
