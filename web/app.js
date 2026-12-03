@@ -35,7 +35,7 @@ const invoke = (cmd, args) => {
 
 // URLs de arte passam pelo proxy local: o addon nunca escolhe diretamente o destino
 // de rede carregado pelo WebView/Compose. O registro é feito em lote e com deduplicação.
-const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= 2048;
+const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value);
 const isLocalImageProxyUrl = (value) => {
   try {
     const url = new URL(value);
@@ -122,6 +122,13 @@ function installImageProxyObserver() {
   };
   const inspect = (node) => {
     if (!(node instanceof Element)) return;
+    if (node instanceof HTMLImageElement && node.hasAttribute('srcset')) {
+      // srcset pode contornar o proxy mesmo quando src já foi reescrito.
+      node.removeAttribute('srcset');
+    }
+    if (node instanceof HTMLSourceElement && node.hasAttribute('srcset')) {
+      node.removeAttribute('srcset');
+    }
     if (node instanceof HTMLImageElement && node.hasAttribute('src')) {
       const raw = node.getAttribute('src');
       enqueue(node, raw, (local) => {
@@ -142,7 +149,7 @@ function installImageProxyObserver() {
         }
       });
     }
-    node.querySelectorAll?.('img[src], [style*="url("]').forEach(inspect);
+    node.querySelectorAll?.('img[src], img[srcset], source[srcset], [style*="url("]').forEach(inspect);
   };
   new MutationObserver((records) => {
     for (const record of records) {
