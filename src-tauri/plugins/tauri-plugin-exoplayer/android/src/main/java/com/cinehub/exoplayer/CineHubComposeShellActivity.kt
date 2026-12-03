@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -359,6 +360,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         retryLabel = streams.retryLabel,
                         options = streams.options,
                         errorCount = streams.errorCount,
+                        message = streams.message,
+                        isBusy = streams.isBusy,
                         onClose = ::finish,
                         onSelect = { index, action -> submitStreamSelection(index, action) }
                     )
@@ -609,10 +612,11 @@ internal data class ComposeStreamsData(
     val retryLabel: String,
     val options: List<ComposeStreamOption>,
     val errorCount: Int,
-    val message: String = ""
+    val message: String = "",
+    val isBusy: Boolean = false
 )
 
-private fun parseComposeStreams(payload: String): ComposeStreamsData {
+internal fun parseComposeStreams(payload: String): ComposeStreamsData {
     if (payload.isBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
         return ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
     }
@@ -646,7 +650,8 @@ private fun parseComposeStreams(payload: String): ComposeStreamsData {
             retryLabel,
             options,
             errors,
-            root.optString("message", "").trim().take(240)
+            root.optString("message", "").trim().take(240),
+            root.optBoolean("isBusy", false)
         )
     } catch (_: Exception) {
         ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
@@ -2353,6 +2358,7 @@ private fun CineHubComposeStreams(
     options: List<ComposeStreamOption>,
     errorCount: Int,
     message: String = "",
+    isBusy: Boolean = false,
     onClose: () -> Unit,
     onSelect: (Int, String) -> Unit
 ) {
@@ -2376,11 +2382,31 @@ private fun CineHubComposeStreams(
                     Button(onClick = onClose) { Text("Voltar") }
                 }
             }
+            if (isBusy) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.width(22.dp).height(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            message.ifBlank { "Preparando torrent…" },
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
             if (retryLabel.isNotBlank() || errorCount > 0) {
                 item {
                     if (retryLabel.isNotBlank()) {
                         Button(
                             onClick = { onSelect(-1, "retry") },
+                            enabled = !isBusy,
                             modifier = Modifier.fillMaxWidth().testTag("compose-streams-retry")
                         ) { Text(retryLabel) }
                     }
@@ -2394,7 +2420,7 @@ private fun CineHubComposeStreams(
                     }
                 }
             }
-            if (message.isNotBlank()) {
+            if (message.isNotBlank() && !isBusy) {
                 item { Text(message, color = Color(0xFFFCA5A5), fontSize = 14.sp) }
             }
             if (options.isEmpty()) {
@@ -2418,7 +2444,7 @@ private fun CineHubComposeStreams(
                                 )
                             }
                         },
-                        enabled = enabled,
+                        enabled = enabled && !isBusy,
                         modifier = Modifier.fillMaxWidth().testTag("compose-stream-option-$index"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF1B2231),
@@ -2729,6 +2755,7 @@ private fun CineHubPlatformSessionScreen(
                 heading = snapshot.streams.heading, title = snapshot.streams.title,
                 retryLabel = snapshot.streams.retryLabel, options = snapshot.streams.options,
                 errorCount = snapshot.streams.errorCount, message = snapshot.streams.message,
+                isBusy = snapshot.streams.isBusy,
                 onClose = { onNavigate("back") }, onSelect = onStreamPick
             )
             return@CineHubComposeTheme
@@ -3371,7 +3398,21 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(snapshot.streams.title, color = Color.LightGray)
-                    if (snapshot.streams.message.isNotBlank()) {
+                    if (snapshot.streams.isBusy) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.width(24.dp).height(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                            TvText(
+                                snapshot.streams.message.ifBlank { "Preparando torrent…" },
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    } else if (snapshot.streams.message.isNotBlank()) {
                         TvText(
                             snapshot.streams.message,
                             color = Color(0xFFFCA5A5)
@@ -3382,16 +3423,19 @@ internal fun CineHubTvSessionScreen(
                             "${snapshot.streams.errorCount} addons não responderam."
                         )
                     }
-                    TvButton(
-                        onClick = { onStreamPick(-1, "retry") }
-                    ) { TvText(snapshot.streams.retryLabel) }
+                    if (!snapshot.streams.isBusy && snapshot.streams.retryLabel.isNotBlank()) {
+                        TvButton(
+                            onClick = { onStreamPick(-1, "retry") }
+                        ) { TvText(snapshot.streams.retryLabel) }
+                    }
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(snapshot.streams.options) { index, option ->
                             TvButton(
-                                enabled = option.playable || option.external,
+                                enabled = !snapshot.streams.isBusy &&
+                                    (option.playable || option.external),
                                 onClick = {
                                     onStreamPick(
                                         index,

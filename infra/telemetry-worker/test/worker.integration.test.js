@@ -983,3 +983,29 @@ test("native Android updater IPC helper safely falls back for invalid or unavail
   assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "playback"), null);
   assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "updater", new Error("O atualizador já está em execução.")), null);
 });
+
+
+test("accepts PR 260 torrent, addon lookup and Compose diagnostic enums", async () => {
+  const f = fixture();
+  try {
+    const cases = [
+      ["torrent", "torrent_engine", "metadata_ready", "web.app.native_call"],
+      ["addon_streams", "addon_client", "stream_lookup_completed", "web.app.native_call"],
+      ["native_ui", "compose_streams", "torrent_status", "web.app.compose_streams.torrent_status"],
+      ["torrent", "player", "play_command_accepted", "web.app.native_call"],
+      ["torrent", "torrent_engine", "open_failed", "web.app.native_call"],
+    ];
+    for (const [diagnosticSource, component, phase, codeRef] of cases) {
+      const response = await f.send({
+        event: "playback.error", subsystem: "torrent", failure: "torrent_session",
+        severity: "warning", diagnostic_source: diagnosticSource, operation: "torrent",
+        component, phase, code_ref: codeRef, duration_ms: 1234,
+      });
+      assert.equal(response.status, 201, phase);
+      const body = f.createdIssues.at(-1).body;
+      assert.match(body, new RegExp("Origem diagnóstica:\\*\\* " + diagnosticSource));
+      assert.match(body, new RegExp("Componente:\\*\\* " + component));
+      assert.match(body, new RegExp("Etapa:\\*\\* " + phase));
+    }
+  } finally { f.restore(); }
+});

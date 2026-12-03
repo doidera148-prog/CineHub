@@ -175,6 +175,27 @@ class CineHubComposeSelectionFlowTest {
     }
 
     @Test
+    fun torrentBusySnapshotShowsProgressAndHidesRetryAction() {
+        val payload =
+            """{"heading":"Fontes","title":"Episódio","retryLabel":"","isBusy":true,
+            "message":"Preparando torrent…","options":[{"name":"Fonte 1080p","playable":true}]}"""
+        withStreamsHost(payload) { _, device ->
+            assertNotNull(
+                "O estado de preparação do torrent deve ficar visível",
+                device.wait(Until.findObject(By.text("Preparando torrent…")), 10_000)
+            )
+            assertTrue(
+                "A ação de nova busca não deve aparecer durante a abertura do torrent",
+                device.wait(Until.gone(By.text("Buscar fontes novamente")), 1_000)
+            )
+            assertNotNull(
+                "A fonte selecionada deve continuar listada durante a preparação",
+                device.wait(Until.findObject(By.text("Fonte 1080p")), 10_000)
+            )
+        }
+    }
+
+    @Test
     fun retrySourcesReturnsRetryActionWithoutAStreamIndex() {
         val payload = """{"title":"Filme sem fontes","options":[],"errorCount":1}"""
         withStreamsHost(payload) { scenario, device ->
