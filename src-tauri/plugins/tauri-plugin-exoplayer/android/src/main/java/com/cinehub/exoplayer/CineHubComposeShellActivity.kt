@@ -1540,9 +1540,6 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null,
     up?.let { this.up = it }
     down?.let { this.down = it }
 }
-    up?.let { this.up = it }
-    down?.let { this.down = it }
-}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
