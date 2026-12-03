@@ -17,6 +17,16 @@ class CineHubComposeTelemetryConsentTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
 
+        // Este teste é executado depois de outros cenários instrumentados. Não
+        // dependa do estado de consentimento deixado por um processo anterior:
+        // o AVD é descartável e deve reproduzir sempre uma primeira inicialização.
+        device.pressHome()
+        val clearOutput = device.executeShellCommand("pm clear com.cinehub.app")
+        assertTrue(
+            "O estado first-run do app precisa ser restaurado antes do launcher: $clearOutput",
+            clearOutput.contains("Success")
+        )
+
         // O Android library test target não recebe necessariamente o launcher
         // Intent da aplicação hospedeira. Use o mesmo launcher Leanback validado
         // no smoke test do workflow, em vez de consultar o PackageManager do APK
