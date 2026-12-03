@@ -89,15 +89,16 @@ function installImageProxyObserver() {
   if (!IS_TAURI || !document.documentElement) return;
   const pending = new Set();
   let scheduled = false;
+
   const drain = async () => {
     try {
       while (pending.size) {
         const batch = [...pending].slice(0, 256);
         for (const item of batch) pending.delete(item);
-        const mapped = {};
         const urls = [...new Set(batch.map((item) => item.raw))];
+        let mapped = {};
         try {
-          Object.assign(mapped, await call('image_proxy_urls', { urls }));
+          mapped = await call('image_proxy_urls', { urls });
         } catch (error) {
           console.warn('[CineHub] image proxy unavailable:', error);
         }
@@ -113,19 +114,20 @@ function installImageProxyObserver() {
       }
     }
   };
+
+  const enqueue = (element, raw, apply) => {
     if (!isExternalImageUrl(raw) || isLocalImageProxyUrl(raw)) return;
     pending.add({ element, raw, apply });
     if (scheduled) return;
     scheduled = true;
     queueMicrotask(drain);
   };
+
   const inspect = (node) => {
     if (!(node instanceof Element)) return;
-    if (node instanceof HTMLImageElement && node.hasAttribute('srcset')) {
-      // srcset pode contornar o proxy mesmo quando src já foi reescrito.
-      node.removeAttribute('srcset');
-    }
-    if (node instanceof HTMLSourceElement && node.hasAttribute('srcset')) {
+    // srcset/source pode carregar diretamente uma URL remota fora do proxy.
+    if ((node instanceof HTMLImageElement || node instanceof HTMLSourceElement) &&
+        node.hasAttribute('srcset')) {
       node.removeAttribute('srcset');
     }
     if (node instanceof HTMLImageElement && node.hasAttribute('src')) {
@@ -138,7 +140,7 @@ function installImageProxyObserver() {
       });
     }
     const style = node.getAttribute('style') || '';
-    const match = style.match(/url\(["']?(https?:\/\/[^"'\)]+)["']?\)/i);
+    const match = style.match(/url\\(["']?(https?:\\/\\/[^"'\\)]+)["']?\\)/i);
     if (match) {
       const raw = match[1];
       enqueue(node, raw, (local) => {
@@ -150,16 +152,25 @@ function installImageProxyObserver() {
     }
     node.querySelectorAll?.('img[src], img[srcset], source[srcset], [style*="url("]').forEach(inspect);
   };
+
   new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(inspect);
       else inspect(record.target);
     }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'srcset', 'style'] });
+  }).observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['src', 'srcset', 'style'],
+  });
   inspect(document.documentElement);
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
-else installImageProxyObserver();
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
+} else {
+  installImageProxyObserver();
+}
 
 
 // Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
