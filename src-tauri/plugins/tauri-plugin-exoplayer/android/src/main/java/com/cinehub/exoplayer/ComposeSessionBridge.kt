@@ -151,7 +151,12 @@ internal object ComposeSessionBridge {
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
         if (current.id != sessionId || current.activity?.get() !== activity) return
-        if (activity.isChangingConfigurations) {
+        // A non-finishing Activity can be recreated by Android (configuration
+        // change or process-level UI restoration). Keep the process-local session
+        // and its bounded latest snapshots so the replacement Activity can attach.
+        // A deliberate finish still invalidates the session; the WebView is the
+        // owner of the runtime and clearWebView() remains the final cleanup point.
+        if (activity.isChangingConfigurations || !activity.isFinishing) {
             current.activity = null
         } else {
             active = null
