@@ -416,20 +416,13 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         } else {
-            val catalogs = parsePreviewCatalogs(intent.getStringExtra(EXTRA_HOME_PAYLOAD))
-            loadedCatalogCount = catalogs.size
-            setContent {
-                CineHubComposeTheme {
-                    CineHubComposeShell(
-                        catalogs = catalogs,
-                        lastFocusedNode = lastFocusedNodeName,
-                        onFocusNodeChanged = ::updateLastFocusedNode,
-                        onClose = ::finish,
-                        onSelect = ::selectItem,
-                        onNavigate = ::navigate
-                    )
-                }
-            }
+            // The legacy standalone Home Activity has been retired. Production Home
+            // must be opened through the persistent WebView-backed Compose session.
+            Log.e(
+                "CineHubComposeInit",
+                "stage=legacy_screen_rejected reason=missing_supported_payload"
+            )
+            finish()
         }
     }
 
