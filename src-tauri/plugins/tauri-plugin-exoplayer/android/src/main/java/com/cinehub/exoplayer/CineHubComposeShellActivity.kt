@@ -1637,7 +1637,7 @@ internal fun CineHubComposeSettings(
                             "CineHubFocusDiag",
                             "settings initialFocus requestSubmitted=false trigger=$trigger " +
                                 "observed=$initialFocusObserved " +
-                                "error=\${requestFailure.javaClass.simpleName}",
+                                "error=${requestFailure.javaClass.simpleName}",
                             requestFailure
                         )
                     } else {
@@ -1712,8 +1712,8 @@ internal fun CineHubComposeSettings(
                                 }
                                 Log.i(
                                     "CineHubFocusDiag",
-                                    "settings back onFocusChanged isFocused=\${state.isFocused} " +
-                                        "hasFocus=\${state.hasFocus} " +
+                                    "settings back onFocusChanged isFocused=${state.isFocused} " +
+                                        "hasFocus=${state.hasFocus} " +
                                         "targetReady=$initialFocusTargetReady " +
                                         "requestSubmitted=$initialFocusRequestSubmitted " +
                                         "focusObserved=$initialFocusObserved"
