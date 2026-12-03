@@ -1572,10 +1572,7 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
                 }
             }
         }
-        .focusProperties {
-            if (up != null) this.up = up
-            if (down != null) this.down = down
-        }
+
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
