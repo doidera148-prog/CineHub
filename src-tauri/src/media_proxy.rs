@@ -46,9 +46,9 @@ fn count_targets(sessions: &HashMap<String, Target>, is_child: bool) -> usize {
         .count()
 }
 
-#[derive(Clone)]
 type SharedChildTokens = Arc<RwLock<HashMap<(String, String), Vec<String>>>>;
 
+#[derive(Clone)]
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
