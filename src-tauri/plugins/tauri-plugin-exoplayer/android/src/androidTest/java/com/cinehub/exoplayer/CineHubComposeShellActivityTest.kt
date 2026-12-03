@@ -75,6 +75,28 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun categoryFocusReturnsToTheCurrentlySelectedCategory() {
+        composeRule.waitForIdle()
+        assertEventuallyFocused("compose-tv-root-back")
+        press("compose-tv-root-back", androidx.compose.ui.input.key.Key.DirectionDown)
+        assertEventuallyFocused("compose-category-movie")
+
+        press("compose-category-movie", androidx.compose.ui.input.key.Key.DirectionRight)
+        assertEventuallyFocused("compose-category-series")
+        press("compose-category-series", androidx.compose.ui.input.key.Key.DirectionDown)
+        assertEventuallyFocused("compose-tv-first-catalog-item")
+        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
+        assertEventuallyFocused("compose-category-series")
+
+        press("compose-category-series", androidx.compose.ui.input.key.Key.DirectionRight)
+        assertEventuallyFocused("compose-category-anime")
+        press("compose-category-anime", androidx.compose.ui.input.key.Key.DirectionDown)
+        assertEventuallyFocused("compose-tv-first-catalog-item")
+        press("compose-tv-first-catalog-item", androidx.compose.ui.input.key.Key.DirectionUp)
+        assertEventuallyFocused("compose-category-anime")
+    }
+
+    @Test
     fun focusReturnsToSafeInitialTargetAfterHostRecreation() {
         composeRule.waitForIdle()
         assertEventuallyFocused("compose-tv-root-back")
