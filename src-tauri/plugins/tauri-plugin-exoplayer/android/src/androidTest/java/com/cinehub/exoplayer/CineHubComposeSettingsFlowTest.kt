@@ -113,7 +113,8 @@ class CineHubComposeSettingsFlowTest {
 
     private fun focusRouteWithDpad(
         device: UiDevice,
-        route: List<String>
+        route: List<String>,
+        routeDescription: String
     ) {
         route.forEachIndexed { index, target ->
             device.pressDPadDown()
@@ -123,7 +124,7 @@ class CineHubComposeSettingsFlowTest {
                 1_000
             )
             assertNotNull(
-                "D-pad DOWN #${index + 1} deveria focar '$target'; " +
+                "$routeDescription: D-pad DOWN #${index + 1} deveria focar '$target'; " +
                     "rota percorrida: ${route.take(index + 1)}",
                 focused
             )
@@ -152,9 +153,10 @@ class CineHubComposeSettingsFlowTest {
             // por foco o trouxer para a viewport.
             // A tela define foco inicial no primeiro controle e mantém todos os
             // controles da lista em um único grupo de navegação/rolagem DPAD.
-            assertTrue(
-                "O D-pad precisa alcançar o controle de consentimento",
-                focusRouteWithDpad(device, listOf("theme", "subtitle", "skip", "consent"))
+            focusRouteWithDpad(
+                device,
+                listOf("theme", "subtitle", "skip", "consent"),
+                "O D-pad precisa alcançar o controle de consentimento"
             )
             assertNotNull(
                 "O controle de consentimento deve ficar acessível após receber foco",
@@ -229,12 +231,10 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             awaitSettingsWindowFocus(scenario, device)
             assertInitialBackFocus(scenario, device)
-            assertTrue(
-                "O D-pad precisa alcançar as opções avançadas depois de rolar a lista",
-                focusRouteWithDpad(
-                    device,
-                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced")
-                )
+            focusRouteWithDpad(
+                device,
+                listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced"),
+                "O D-pad precisa alcançar as opções avançadas depois de rolar a lista"
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -288,12 +288,10 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             awaitSettingsWindowFocus(scenario, device)
             assertInitialBackFocus(scenario, device)
-            assertTrue(
-                "O D-pad precisa alcançar a ação de atualização",
-                focusRouteWithDpad(
-                    device,
-                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "updater")
-                )
+            focusRouteWithDpad(
+                device,
+                listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "updater"),
+                "O D-pad precisa alcançar a ação de atualização"
             )
             device.pressDPadCenter()
             device.waitForIdle()
@@ -376,12 +374,10 @@ class CineHubComposeSettingsFlowTest {
             assertFalse("A tela não pode fechar sem confirmação", launchedActivity.isFinishing)
             assertInitialBackFocus(scenario, device)
 
-            assertTrue(
-                "O D-pad precisa alcançar o botão Salvar depois da rolagem",
-                focusRouteWithDpad(
-                    device,
-                    listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "save")
-                )
+            focusRouteWithDpad(
+                device,
+                listOf("theme", "subtitle", "skip", "consent", "torrent", "advanced", "save"),
+                "O D-pad precisa alcançar o botão Salvar depois da rolagem"
             )
             device.pressDPadCenter()
 
