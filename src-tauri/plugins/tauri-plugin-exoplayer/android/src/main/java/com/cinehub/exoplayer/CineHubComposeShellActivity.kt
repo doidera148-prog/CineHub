@@ -1091,7 +1091,7 @@ internal data class ComposeDetailData(
     val episodes: List<ComposeDetailEpisode>
 )
 
-private fun parseComposeDetail(payload: String?): ComposeDetailData? {
+internal fun parseComposeDetail(payload: String?): ComposeDetailData? {
     if (payload.isNullOrBlank() ||
         payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS
     ) {
