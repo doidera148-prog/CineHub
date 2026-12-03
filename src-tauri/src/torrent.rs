@@ -229,21 +229,29 @@ async fn sanitize_magnet_trackers(raw: &str) -> Result<String, String> {
         .map(|(key, value)| (key.into_owned(), value.into_owned()))
         .collect::<Vec<_>>();
     let mut sanitized = Vec::with_capacity(pairs.len());
-    let mut trackers_seen = 0usize;
+    let mut tracker_checks = Vec::new();
 
     for (key, value) in pairs {
         if key != "tr" {
             sanitized.push((key, value));
             continue;
         }
-        if trackers_seen >= MAX_MAGNET_TRACKERS {
+        if tracker_checks.len() >= MAX_MAGNET_TRACKERS {
             continue;
         }
-        trackers_seen += 1;
-        if let Some(tracker) = sanitize_tracker_url(&value).await {
-            sanitized.push((key, tracker));
-        }
+        tracker_checks.push(async move {
+            sanitize_tracker_url(&value)
+                .await
+                .map(|tracker| (key, tracker))
+        });
     }
+
+    sanitized.extend(
+        futures::future::join_all(tracker_checks)
+            .await
+            .into_iter()
+            .flatten(),
+    );
 
     let mut query = magnet.query_pairs_mut();
     query.clear();
