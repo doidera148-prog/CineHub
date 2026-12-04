@@ -43,6 +43,50 @@ async function reportWith(errorType) {
   return payload;
 }
 
+test('classifica falha de início Android com metadados estruturados e sanitizados', async () => {
+  let payload;
+  const storage = new Map([['cinehubTelemetryConsent', 'true']]);
+  const context = {
+    window: {},
+    navigator: { onLine: true, userAgent: 'Android TV' },
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+    fetch: async (_url, request) => {
+      payload = JSON.parse(request.body);
+      return { ok: true, status: 200, headers: { get: () => null } };
+    },
+    Date, Promise, Set, String, Number, Math, JSON, setTimeout,
+  };
+  runInNewContext(telemetrySource, context);
+  await context.window.CineHubTelemetry.send(
+    'WARN',
+    'player nativo indisponível: erro privado com URL https://example.invalid/stream',
+    {
+      source: 'ipc',
+      operation: 'video',
+      component: 'android_exoplayer',
+      phase: 'native_bridge_call',
+      codeRef: 'web.app.native_call',
+      errorType: 'IllegalStateException',
+      durationMs: 1250,
+    },
+  );
+
+  assert.equal(payload.event, 'playback.start_failure');
+  assert.equal(payload.failure, 'start_failed');
+  assert.equal(payload.diagnostic_source, 'ipc');
+  assert.equal(payload.operation, 'video');
+  assert.equal(payload.component, 'android_exoplayer');
+  assert.equal(payload.phase, 'native_bridge_call');
+  assert.equal(payload.code_ref, 'web.app.native_call');
+  assert.equal(payload.error_type, 'IllegalStateException');
+  assert.equal(payload.duration_ms, 1250);
+  assert.equal(JSON.stringify(payload).includes('example.invalid'), false);
+  assert.equal(JSON.stringify(payload).includes('erro privado'), false);
+});
+
 test('preserva categoria segura para rejeições IPC em string', async () => {
   const payload = await reportWith('NativeCommandError');
   assert.equal(payload.error_type, 'NativeCommandError');
