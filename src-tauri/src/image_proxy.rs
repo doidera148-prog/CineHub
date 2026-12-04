@@ -7,14 +7,14 @@ use axum::{
     routing::get,
     Router,
 };
+use futures::StreamExt;
+use reqwest::{Client, Url};
 use std::{
     collections::HashMap,
     net::SocketAddr,
     sync::Arc,
     time::{Duration, Instant},
 };
-use futures::StreamExt;
-use reqwest::{Client, Url};
 use tokio::{
     net::TcpListener,
     sync::{Mutex, Semaphore},
