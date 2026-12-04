@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -359,6 +360,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         retryLabel = streams.retryLabel,
                         options = streams.options,
                         errorCount = streams.errorCount,
+                        message = streams.message,
+                        isBusy = streams.isBusy,
                         onClose = ::finish,
                         onSelect = { index, action -> submitStreamSelection(index, action) }
                     )
@@ -609,10 +612,11 @@ internal data class ComposeStreamsData(
     val retryLabel: String,
     val options: List<ComposeStreamOption>,
     val errorCount: Int,
-    val message: String = ""
+    val message: String = "",
+    val isBusy: Boolean = false
 )
 
-private fun parseComposeStreams(payload: String): ComposeStreamsData {
+internal fun parseComposeStreams(payload: String): ComposeStreamsData {
     if (payload.isBlank() || payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
         return ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
     }
@@ -646,7 +650,8 @@ private fun parseComposeStreams(payload: String): ComposeStreamsData {
             retryLabel,
             options,
             errors,
-            root.optString("message", "").trim().take(240)
+            root.optString("message", "").trim().take(240),
+            root.optBoolean("isBusy", false)
         )
     } catch (_: Exception) {
         ComposeStreamsData("Fontes", "", "Buscar fontes novamente", emptyList(), 0)
@@ -1535,8 +1540,10 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(up: FocusRequester? = null,
-    down: FocusRequester? = null): Modifier = this.focusProperties {
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
+    down: FocusRequester? = null
+): Modifier = this.focusProperties {
     up?.let { this.up = it }
     down?.let { this.down = it }
 }
@@ -1828,7 +1835,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
-                        .dpadFocusTrace("skip")
+                                .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1876,7 +1883,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                        .dpadFocusTrace("torrent")
+                                .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
@@ -2249,7 +2256,7 @@ internal fun CineHubComposeSettings(
                     Text(
                         "O download e a preparação do APK só começam após sua confirmação. " +
                             "O instalador oficial do Android ainda poderá solicitar " +
-                            "confirmação final."
+                                "confirmação final."
                     )
                 }
             },
@@ -2351,6 +2358,7 @@ private fun CineHubComposeStreams(
     options: List<ComposeStreamOption>,
     errorCount: Int,
     message: String = "",
+    isBusy: Boolean = false,
     onClose: () -> Unit,
     onSelect: (Int, String) -> Unit
 ) {
@@ -2374,11 +2382,31 @@ private fun CineHubComposeStreams(
                     Button(onClick = onClose) { Text("Voltar") }
                 }
             }
+            if (isBusy) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.width(22.dp).height(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            message.ifBlank { "Preparando torrent…" },
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
             if (retryLabel.isNotBlank() || errorCount > 0) {
                 item {
                     if (retryLabel.isNotBlank()) {
                         Button(
                             onClick = { onSelect(-1, "retry") },
+                            enabled = !isBusy,
                             modifier = Modifier.fillMaxWidth().testTag("compose-streams-retry")
                         ) { Text(retryLabel) }
                     }
@@ -2392,7 +2420,7 @@ private fun CineHubComposeStreams(
                     }
                 }
             }
-            if (message.isNotBlank()) {
+            if (message.isNotBlank() && !isBusy) {
                 item { Text(message, color = Color(0xFFFCA5A5), fontSize = 14.sp) }
             }
             if (options.isEmpty()) {
@@ -2416,7 +2444,7 @@ private fun CineHubComposeStreams(
                                 )
                             }
                         },
-                        enabled = enabled,
+                        enabled = enabled && !isBusy,
                         modifier = Modifier.fillMaxWidth().testTag("compose-stream-option-$index"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF1B2231),
@@ -2724,23 +2752,18 @@ private fun CineHubPlatformSessionScreen(
         }
         if (snapshot.screen == "streams" && snapshot.streams != null) {
             CineHubComposeStreams(
-                heading = snapshot.streams.heading,
-                title = snapshot.streams.title,
-                retryLabel = snapshot.streams.retryLabel,
-                options = snapshot.streams.options,
-                errorCount = snapshot.streams.errorCount,
-                message = snapshot.streams.message,
-                onClose = { onNavigate("back") },
-                onSelect = onStreamPick
+                heading = snapshot.streams.heading, title = snapshot.streams.title,
+                retryLabel = snapshot.streams.retryLabel, options = snapshot.streams.options,
+                errorCount = snapshot.streams.errorCount, message = snapshot.streams.message,
+                isBusy = snapshot.streams.isBusy,
+                onClose = { onNavigate("back") }, onSelect = onStreamPick
             )
             return@CineHubComposeTheme
         }
         if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
             CineHubComposeAddons(
-                payload = snapshot.addonsPayload,
-                onClose = { onNavigate("back") },
-                onAction = onAddonAction,
-                onManualInstall = onAddonManualInstall
+                payload = snapshot.addonsPayload, onClose = { onNavigate("back") },
+                onAction = onAddonAction, onManualInstall = onAddonManualInstall
             )
             return@CineHubComposeTheme
         }
@@ -2790,8 +2813,7 @@ private fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it.take(200) },
+                            value = query, onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -2855,75 +2877,75 @@ private fun CineHubPlatformSessionScreen(
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            catalog.title,
-                            color = Color(0xFFD8CCFF),
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(end = 16.dp)
-                        ) {
-                            itemsIndexed(catalog.items) { _, item ->
-                            Column(
-                                modifier = Modifier
-                                    .width(122.dp)
-                                    .clickable { onSelect(item) }
-                                    .focusable()
-                                    .testTag("compose-catalog-item-${item.id}"),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(174.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = Color(0xFF202033)
-                                    )
+                                Text(
+                                    catalog.title,
+                                    color = Color(0xFFD8CCFF),
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(end = 16.dp)
                                 ) {
-                                    if (item.poster != null) {
-                                        AsyncImage(
-                                            model = item.poster,
-                                            contentDescription =
-                                                "Pôster de ${item.title}",
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        Box(
+                                    itemsIndexed(catalog.items) { _, item ->
+                                        Column(
                                             modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(Color(0xFF29243D)),
-                                            contentAlignment = Alignment.Center
+                                                .width(122.dp)
+                                                .clickable { onSelect(item) }
+                                                .focusable()
+                                                .testTag("compose-catalog-item-${item.id}"),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
+                                            Card(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(174.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color(0xFF202033)
+                                                )
+                                            ) {
+                                                if (item.poster != null) {
+                                                    AsyncImage(
+                                                        model = item.poster,
+                                                        contentDescription =
+                                                            "Pôster de ${item.title}",
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(Color(0xFF29243D)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            "CineHub",
+                                                            color = Color(0xFFB8A6FF),
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             Text(
-                                                "CineHub",
-                                                color = Color(0xFFB8A6FF),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold
+                                                item.title,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 13.sp,
+                                                maxLines = 2
                                             )
+                                            if (item.subtitle.isNotBlank()) {
+                                                Text(
+                                                    item.subtitle,
+                                                    color = Color(0xFF9CA3AF),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                Text(
-                                    item.title,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    maxLines = 2
-                                )
-                                if (item.subtitle.isNotBlank()) {
-                                    Text(
-                                        item.subtitle,
-                                        color = Color(0xFF9CA3AF),
-                                        fontSize = 11.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
                                 }
                             }
                     }
@@ -3376,7 +3398,21 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(snapshot.streams.title, color = Color.LightGray)
-                    if (snapshot.streams.message.isNotBlank()) {
+                    if (snapshot.streams.isBusy) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.width(24.dp).height(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                            TvText(
+                                snapshot.streams.message.ifBlank { "Preparando torrent…" },
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    } else if (snapshot.streams.message.isNotBlank()) {
                         TvText(
                             snapshot.streams.message,
                             color = Color(0xFFFCA5A5)
@@ -3387,16 +3423,19 @@ internal fun CineHubTvSessionScreen(
                             "${snapshot.streams.errorCount} addons não responderam."
                         )
                     }
-                    TvButton(
-                        onClick = { onStreamPick(-1, "retry") }
-                    ) { TvText(snapshot.streams.retryLabel) }
+                    if (!snapshot.streams.isBusy && snapshot.streams.retryLabel.isNotBlank()) {
+                        TvButton(
+                            onClick = { onStreamPick(-1, "retry") }
+                        ) { TvText(snapshot.streams.retryLabel) }
+                    }
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(snapshot.streams.options) { index, option ->
                             TvButton(
-                                enabled = option.playable || option.external,
+                                enabled = !snapshot.streams.isBusy &&
+                                    (option.playable || option.external),
                                 onClick = {
                                     onStreamPick(
                                         index,
