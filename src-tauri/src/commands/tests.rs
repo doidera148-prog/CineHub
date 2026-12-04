@@ -230,8 +230,7 @@ fn install_snapshot_replaces_same_url_and_rejects_duplicate_ids_without_mutation
 #[test]
 fn animes_season_catalogs_are_classified_as_anime_and_required_year_filter_is_excluded() {
     let addon = Installed {
-        transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json"
-            .into(),
+        transport_url: "https://victorgveloso.github.io/animes-season-addon/manifest.json".into(),
         manifest: addon::Manifest {
             id: "animes-season-addon".into(),
             version: "1.20.1".into(),
@@ -505,4 +504,3 @@ fn merge_fills_only_empty_fields() {
     assert_eq!(base["poster"], "p.jpg");
     assert_eq!(base["genres"][0], "x");
 }
-
