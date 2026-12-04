@@ -16,51 +16,51 @@ internal object PlaybackErrorPolicy {
     )
 
     fun classify(errorCode: Int): Classification = when (errorCode) {
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                Classification(
-                    "timeout rede android",
-                    "network_request",
-                    "android.exoplayer.network.timeout"
-                )
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+            Classification(
+                "timeout rede android",
+                "network_request",
+                "android.exoplayer.network.timeout"
+            )
 
-            PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
-                Classification(
-                    "falha rede android",
-                    "network_request",
-                    "android.exoplayer.network.request_error"
-                )
+        PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+            Classification(
+                "falha rede android",
+                "network_request",
+                "android.exoplayer.network.request_error"
+            )
 
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
-                Classification(
-                    "formato midia invalido",
-                    "media_parsing",
-                    "android.exoplayer.media.parse_error"
-                )
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
+            Classification(
+                "formato midia invalido",
+                "media_parsing",
+                "android.exoplayer.media.parse_error"
+            )
 
-            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ->
-                Classification(
-                    "falha decoder android",
-                    "decoder_initialization",
-                    "android.exoplayer.decoder.initialize"
-                )
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ->
+            Classification(
+                "falha decoder android",
+                "decoder_initialization",
+                "android.exoplayer.decoder.initialize"
+            )
 
-            PlaybackException.ERROR_CODE_DECODING_FAILED,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
-                Classification(
-                    "falha decoder android",
-                    "decoder_decoding",
-                    "android.exoplayer.decoder.decode"
-                )
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
+            Classification(
+                "falha decoder android",
+                "decoder_decoding",
+                "android.exoplayer.decoder.decode"
+            )
 
-            else ->
-                Classification(
-                    "falha player android",
-                    "playback_runtime",
-                    "android.exoplayer.playback.listener_error"
-                )
+        else ->
+            Classification(
+                "falha player android",
+                "playback_runtime",
+                "android.exoplayer.playback.listener_error"
+            )
         }
 }
