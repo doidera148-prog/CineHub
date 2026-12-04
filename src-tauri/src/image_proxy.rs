@@ -171,7 +171,7 @@ fn redirect_target(current: &Url, location: &str) -> Result<Url, (StatusCode, St
     let target = current
         .join(location)
         .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid redirect".into()))?;
-    if !valid_url(&target) {
+    if !valid_url(&target) || !crate::addon::literal_host_is_public(target.as_str()) {
         return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
     }
     Ok(target)
