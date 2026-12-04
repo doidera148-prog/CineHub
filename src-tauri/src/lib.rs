@@ -203,7 +203,7 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let store_path = data_dir.join("addons.json");
-            let installed = store::load(&store_path);
+            let installed = store::load(&store_path)?;
             let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
             // O manifesto padrão de anime pode mudar sem alterar a versão publicada.
             // Sempre o revalidamos em segundo plano; falhas de rede preservam a instalação local.
@@ -278,7 +278,6 @@ pub fn run() {
             commands::streams,
             commands::subtitle,
             commands::media_proxy_url,
-            commands::media_proxy_close,
             commands::torrent_stats,
             commands::torrent_open,
             commands::torrent_select_file,
