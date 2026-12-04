@@ -1540,13 +1540,11 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(
-    up: FocusRequester? = null,
-    down: FocusRequester? = null
-): Modifier = this.focusProperties {
-    up?.let { this.up = it }
-    down?.let { this.down = it }
-}
+private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester? = null): Modifier =
+    this.focusProperties {
+        up?.let { this.up = it }
+        down?.let { this.down = it }
+    }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1835,7 +1833,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
-                                .dpadFocusTrace("skip")
+                        .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1883,7 +1881,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                                .dpadFocusTrace("torrent")
+                        .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
@@ -2256,7 +2254,7 @@ internal fun CineHubComposeSettings(
                     Text(
                         "O download e a preparação do APK só começam após sua confirmação. " +
                             "O instalador oficial do Android ainda poderá solicitar " +
-                                "confirmação final."
+                            "confirmação final."
                     )
                 }
             },
@@ -2756,14 +2754,17 @@ private fun CineHubPlatformSessionScreen(
                 retryLabel = snapshot.streams.retryLabel, options = snapshot.streams.options,
                 errorCount = snapshot.streams.errorCount, message = snapshot.streams.message,
                 isBusy = snapshot.streams.isBusy,
-                onClose = { onNavigate("back") }, onSelect = onStreamPick
+                onClose = { onNavigate("back") },
+                onSelect = onStreamPick
             )
             return@CineHubComposeTheme
         }
         if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
             CineHubComposeAddons(
-                payload = snapshot.addonsPayload, onClose = { onNavigate("back") },
-                onAction = onAddonAction, onManualInstall = onAddonManualInstall
+                payload = snapshot.addonsPayload,
+                onClose = { onNavigate("back") },
+                onAction = onAddonAction,
+                onManualInstall = onAddonManualInstall
             )
             return@CineHubComposeTheme
         }
@@ -2813,7 +2814,8 @@ private fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = query, onValueChange = { query = it.take(200) },
+                            value = query,
+                            onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -2877,16 +2879,16 @@ private fun CineHubPlatformSessionScreen(
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    catalog.title,
-                                    color = Color(0xFFD8CCFF),
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 16.dp)
-                                ) {
+                            Text(
+                                catalog.title,
+                                color = Color(0xFFD8CCFF),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(end = 16.dp)
+                            ) {
                                     itemsIndexed(catalog.items) { _, item ->
                                         Column(
                                             modifier = Modifier
