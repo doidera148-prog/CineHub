@@ -66,9 +66,14 @@
     return TRUSTED_ANIME_CATALOG_PROVIDERS.has(prefix) ? prefix : '';
   }
 
-  function classifyAnimeCatalogMeta(meta, catalogId) {
+  function classifyAnimeCatalogMeta(meta, catalogId, contentKind = '') {
     if (!meta || typeof meta !== 'object') return meta;
     if (meta.type === 'anime') return { ...meta, catalogKind: 'anime' };
+    // A classificação do catálogo vem do backend, que validou addon + manifesto.
+    // Não dependa do ID do provedor (ex.: community.animestream) para propagar o tipo.
+    if (contentKind === 'anime') {
+      return { ...meta, catalogKind: 'anime', catalogProvider: 'anime-route' };
+    }
     const provider = animeCatalogProvider(catalogId);
     return provider ? { ...meta, catalogKind: 'anime', catalogProvider: provider } : meta;
   }

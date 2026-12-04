@@ -521,6 +521,23 @@ test('classifica como anime apenas tipos anime ou catálogos de provedores dedic
     'custom_catalog',
   );
   assert.equal(L.catalogKindOf(explicitlyTypedAnime), 'anime');
+
+  const animeStream = L.classifyAnimeCatalogMeta(
+    { id: 'community.animestream:123', type: 'series', name: 'Frieren' },
+    'community.animestream',
+    'anime',
+  );
+  assert.equal(animeStream.catalogKind, 'anime');
+  assert.equal(animeStream.catalogProvider, 'anime-route');
+  assert.equal(L.catalogKindOf(animeStream), 'anime');
+
+  const unrelatedSeries = L.classifyAnimeCatalogMeta(
+    { id: 'series:123', type: 'series', name: 'Drama comum' },
+    'community.series',
+    'series',
+  );
+  assert.equal(unrelatedSeries.catalogKind, undefined);
+  assert.equal(L.catalogKindOf(unrelatedSeries), 'series');
 });
 
 test('não aceita registros legados de filmes promovidos só pelo contexto da aba anime', () => {
