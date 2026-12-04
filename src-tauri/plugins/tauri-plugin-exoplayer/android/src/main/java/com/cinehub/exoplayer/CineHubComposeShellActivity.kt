@@ -1547,7 +1547,7 @@ private fun Modifier.dpadRoute(
     this.focusProperties {
         up?.let { this.up = it }
         down?.let { this.down = it }
-    }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubComposeSettings(
@@ -3072,7 +3072,7 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 private fun CineHubTvTelemetryConsent(
     message: String,
     onDecision: (Boolean) -> Unit
-) {
+    // A decisão inicial é uma barreira de primeira execução: a navegação
     // principal nem sequer é composta enquanto a escolha estiver pendente.
     Surface(
         modifier = Modifier.fillMaxSize().testTag("compose-tv-telemetry-consent"),
