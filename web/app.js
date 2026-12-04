@@ -942,6 +942,43 @@ async function closeTorrentToken(token) {
   }
 }
 
+const closingMediaProxyUrls = new Map();
+
+async function closeMediaProxy(url) {
+  const normalized = String(url || '').trim();
+  if (!normalized) return false;
+  const existing = closingMediaProxyUrls.get(normalized);
+  if (existing) return existing;
+
+  const closing = (async () => {
+    let lastError = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await call('media_proxy_close', { url: normalized });
+        return true;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+      }
+    }
+    logEvent('WARN', 'encerrar sessão do proxy de mídia falhou', {
+      source: 'application_log',
+      operation: 'media_proxy',
+      component: 'session_cleanup',
+      phase: 'close',
+      telemetryReported: lastError?.telemetryReported === true,
+    });
+    return false;
+  })();
+
+  closingMediaProxyUrls.set(normalized, closing);
+  try {
+    return await closing;
+  } finally {
+    if (closingMediaProxyUrls.get(normalized) === closing) closingMediaProxyUrls.delete(normalized);
+  }
+}
+
 async function closeActiveTorrent() {
   return closeTorrentToken(activeTorrentToken);
 }
@@ -3842,7 +3879,14 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     $('#native-mute').textContent = 'Silenciar';
     await listenNativePlayerState();
   }
-  current = { id, label, meta, src: stream.url, mime: '' };
+  current = {
+    id,
+    label,
+    meta,
+    src: stream.url,
+    mime: '',
+    mediaProxyUrl: stream.mediaProxyUrl || null,
+  };
   document.title = `${label} · CineHub`;
   try {
     const command = IS_ANDROID ? 'plugin:exoplayer|play' : 'player_play';
@@ -3955,7 +3999,9 @@ async function play(stream, label, id, meta, subs) {
           behaviorHints: stream.behaviorHints || null,
           mimeType: stream.mimeType || null,
         }),
+        mediaProxyUrl: null,
       };
+      stream.mediaProxyUrl = stream.url;
     } catch (e) {
       toast(`Fonte não pode ser reproduzida com segurança: ${describeError(e)}`);
       return IS_ANDROID && IS_TAURI ? false : undefined;
@@ -3981,19 +4027,32 @@ async function play(stream, label, id, meta, subs) {
   }
   const nativePlayback = await playNative(stream, label, id, meta, subs, segments);
   if (nativePlayback) {
+    if (stream.mediaProxyUrl) await closeMediaProxy(stream.mediaProxyUrl);
     if (nativePlayback.ended) markWatched(id);
     if (nativePlayback.autoNext) await playNextEpisodeFor(meta, id);
     return;
   }
   // Android/Google TV não deve abrir o Video.js escondido na WebView:
   // Media3/ExoPlayer é o player oficial e a falha retorna à seleção Compose.
-  if (IS_ANDROID && IS_TAURI) return false;
+  if (IS_ANDROID && IS_TAURI) {
+    if (stream.mediaProxyUrl) await closeMediaProxy(stream.mediaProxyUrl);
+    return false;
+  }
 
   saveProgress(true);
   const seq = ++playSeq;
   skipSegs = segments;
   hideSkip();
-  current = { id, label, meta, src: stream.url, mime: stream.mimeType || '', stream: retryStream, subs: Array.isArray(subs) ? subs : [] };
+  current = {
+    id,
+    label,
+    meta,
+    src: stream.url,
+    mime: stream.mimeType || '',
+    stream: retryStream,
+    mediaProxyUrl: stream.mediaProxyUrl || null,
+    subs: Array.isArray(subs) ? subs : [],
+  };
 
   const src = { src: stream.url };
   if (stream.mimeType === 'application/x-mpegURL' || /\.m3u8(\?|$)/i.test(stream.url)) src.type = 'application/x-mpegURL';
@@ -4404,6 +4463,8 @@ vjsPlayer.on('error', () => {
 
 function closePlayer(fromHistory = false, save = true, preserveHistory = false, preserveTorrent = false) {
   if (player.classList.contains('hidden')) return;
+  const mediaProxyUrl = current?.mediaProxyUrl;
+  if (mediaProxyUrl) void closeMediaProxy(mediaProxyUrl);
   // Voltar do histórico também precisa encerrar a janela nativa, não apenas esconder a WebView.
   if (nativePlayerActive) {
     void call('player_close').catch((error) => logEvent('WARN', `fechar player nativo falhou: ${describeError(error)}`, { telemetryReported: error?.telemetryReported === true }));
