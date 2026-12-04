@@ -325,6 +325,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     private companion object {
         const val COMPOSE_INIT_TAG = "CineHubComposeInit"
     }
+
     /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
     @Command
     fun openComposeSession(invoke: Invoke) {
@@ -930,7 +931,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             .setAllowCrossProtocolRedirects(true)
         val dataSource = DefaultDataSource.Factory(playerActivity, httpDataSource)
         val mediaSource = DefaultMediaSourceFactory(playerActivity).setDataSourceFactory(dataSource)
-        val activityManager = playerActivity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val activityManager = playerActivity.getSystemService(
+            Context.ACTIVITY_SERVICE
+        ) as? ActivityManager
         val bufferConfig = PlayerBufferPolicy.forDevice(activityManager?.isLowRamDevice == true)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
