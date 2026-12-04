@@ -1833,7 +1833,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
-                         .dpadFocusTrace("skip")
+                        .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1881,7 +1881,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                         .dpadFocusTrace("torrent")
+                        .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
