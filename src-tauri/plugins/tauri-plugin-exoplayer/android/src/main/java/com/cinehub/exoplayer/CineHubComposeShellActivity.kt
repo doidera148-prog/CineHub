@@ -1540,14 +1540,14 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(up: FocusRequester? = null,
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
     down: FocusRequester? = null
 ): Modifier =
     this.focusProperties {
-    up?.let { this.up = it }
-    down?.let { this.down = it }
-}
-
+        up?.let { this.up = it }
+        down?.let { this.down = it }
+    }
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubComposeSettings(
@@ -2879,7 +2879,7 @@ private fun CineHubPlatformSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 catalog.title,
                                 color = Color(0xFFD8CCFF),
@@ -2912,7 +2912,7 @@ private fun CineHubPlatformSessionScreen(
                                                 AsyncImage(
                                                     model = item.poster,
                                                     contentDescription =
-                                                        "Pôster de ${item.title}",
+                                                    "Pôster de ${item.title}",
                                                     modifier = Modifier.fillMaxSize(),
                                                     contentScale = ContentScale.Crop
                                                 )
@@ -2951,7 +2951,7 @@ private fun CineHubPlatformSessionScreen(
                                 }
                             }
                         }
-                }
+                    }
                     if (visibleCatalogs.isEmpty()) {
                         item {
                             Text(
@@ -3069,10 +3069,10 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CineHubTvTelemetryConsent(message: String,
+private fun CineHubTvTelemetryConsent(
+    message: String,
     onDecision: (Boolean) -> Unit
 ) {
-    // A decisão inicial é uma barreira de primeira execução: a navegação
     // principal nem sequer é composta enquanto a escolha estiver pendente.
     Surface(
         modifier = Modifier.fillMaxSize().testTag("compose-tv-telemetry-consent"),
@@ -3491,13 +3491,13 @@ internal fun CineHubTvSessionScreen(
                                 val episodeFocusModifier = when (episodeIndex) {
                                     0 ->
                                         Modifier.focusRequester(firstEpisodeFocusRequester)
-                                        .dpadRoute(
-                                            up = firstFocusRequester,
-                                            down = secondEpisodeFocusRequester
-                                        )
+                                            .dpadRoute(
+                                                up = firstFocusRequester,
+                                                down = secondEpisodeFocusRequester
+                                            )
                                     1 ->
                                         Modifier.focusRequester(secondEpisodeFocusRequester)
-                                        .dpadRoute(up = firstEpisodeFocusRequester)
+                                            .dpadRoute(up = firstEpisodeFocusRequester)
                                     else -> Modifier
                                 }
                                 TvButton(
@@ -3645,15 +3645,15 @@ internal fun CineHubTvSessionScreen(
                                     val catalogFocusModifier = when {
                                         catalogIndex == 0 && itemIndex == 0 ->
                                             Modifier.focusRequester(firstCatalogItemFocusRequester)
-                                            .dpadRoute(
-                                                up = categoryFocusRequesters[
-                                                    lastFocusedCategoryIndex.coerceIn(0, 2)
-                                                ],
-                                                down = secondCatalogItemFocusRequester
-                                            )
+                                                .dpadRoute(
+                                                    up = categoryFocusRequesters[
+                                                        lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                    ],
+                                                    down = secondCatalogItemFocusRequester
+                                                )
                                         catalogIndex == 0 && itemIndex == 1 ->
                                             Modifier.focusRequester(secondCatalogItemFocusRequester)
-                                            .dpadRoute(up = firstCatalogItemFocusRequester)
+                                                .dpadRoute(up = firstCatalogItemFocusRequester)
                                         else -> Modifier
                                     }
                                     TvButton(
