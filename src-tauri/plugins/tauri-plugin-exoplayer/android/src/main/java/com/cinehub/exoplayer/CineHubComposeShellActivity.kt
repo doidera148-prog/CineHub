@@ -1546,8 +1546,6 @@ private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester?
         down?.let { this.down = it }
     }
 
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubComposeSettings(
@@ -2763,9 +2761,10 @@ private fun CineHubPlatformSessionScreen(
         }
         if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
             CineHubComposeAddons(
+                payload = snapshot.addonsPayload,
+                onClose = { onNavigate("back") },
                 onAction = onAddonAction,
                 onManualInstall = onAddonManualInstall
-                onAction = onAddonAction, onManualInstall = onAddonManualInstall
             )
             return@CineHubComposeTheme
         }
@@ -2814,8 +2813,9 @@ private fun CineHubPlatformSessionScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        OutlinedTextField(
+                            value = query,
                             onValueChange = { query = it.take(200) },
-                            value = query, onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -2877,18 +2877,18 @@ private fun CineHubPlatformSessionScreen(
                     contentPadding = PaddingValues(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                            Text(
+                    itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    catalog.title,
-                                    color = Color(0xFFD8CCFF),
-                                    fontSize = 19.sp,
+                            Text(
+                                catalog.title,
+                                color = Color(0xFFD8CCFF),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                             LazyRow(
-                                )
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 16.dp)
-                                ) {
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(end = 16.dp)
+                            ) {
                                     itemsIndexed(catalog.items) { _, item ->
                                         Column(
                                             modifier = Modifier
