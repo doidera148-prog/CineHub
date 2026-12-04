@@ -1659,7 +1659,7 @@ async function catalogPage(kind, title, alive) {
       if (!alive() || seq !== catalogSearchSeq) return;
       const rows = Array.isArray(result?.rows) ? result.rows.map((row) => isAnime
         ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) =>
-          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId)) }
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId, row.contentKind || 'anime')) }
         : row) : [];
       renderRows(rows, `Nenhum resultado encontrado em ${title.toLocaleLowerCase()}.`, {
         pageable: false,
