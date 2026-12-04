@@ -13,6 +13,7 @@ benchmarking:198.18.0.0-198.19.255.255
 documentation-2:198.51.100.0-198.51.100.255
 documentation-3:203.0.113.0-203.0.113.255
 multicast-and-reserved:224.0.0.0-255.255.255.254
+limited-broadcast:255.255.255.255-255.255.255.255
 
 # IPv6 non-global, transition, documentation, local and special-purpose ranges.
 zero-space-and-mapped:::-::ffff:ffff:ffff:ffff
