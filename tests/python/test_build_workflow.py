@@ -120,7 +120,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(command, lint)
         self.assertRegex(
             lint,
-            r"(?m)^\\s*uses: EmbarkStudios/cargo-deny-action@[0-9a-f]{40}\\s+# v2$",
+            r"(?m)^\s*uses: EmbarkStudios/cargo-deny-action@[0-9a-f]{40}\s+# v2$",
         )
         self.assertEqual(
             lint.count("python3 -m unittest discover -s tests/python -v"),
