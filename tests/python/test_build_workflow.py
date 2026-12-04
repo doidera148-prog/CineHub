@@ -113,11 +113,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
             "python3 -m unittest discover -s tests/python -v",
             "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
-            "cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd",
+            "uses: EmbarkStudios/cargo-deny-action@",
         )
         for command in checks:
             with self.subTest(command=command):
                 self.assertIn(command, lint)
+        self.assertRegex(
+            lint,
+            r"(?m)^\s*uses: EmbarkStudios/cargo-deny-action@[0-9a-f]{40}\s+# v2$",
+        )
         self.assertEqual(
             lint.count("python3 -m unittest discover -s tests/python -v"),
             1,
