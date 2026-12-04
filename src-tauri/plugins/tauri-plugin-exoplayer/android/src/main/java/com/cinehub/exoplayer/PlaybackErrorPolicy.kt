@@ -15,8 +15,7 @@ internal object PlaybackErrorPolicy {
         val codeRef: String
     )
 
-    fun classify(errorCode: Int): Classification =
-        when (errorCode) {
+    fun classify(errorCode: Int): Classification = when (errorCode) {
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
                 Classification(
                     "timeout rede android",
