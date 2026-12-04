@@ -182,7 +182,7 @@ async function handleNativeComposeEvent(event) {
       metas: (Array.isArray(row.metas) ? row.metas : []).slice(0, 12).map((meta) => ({
         id: String(meta.id || '').slice(0, 256),
         type: String(meta.type || row.type || '').slice(0, 20),
-        catalogKind: meta.catalogKind === 'anime' || row.catalogKind === 'anime' ? 'anime' : '',
+        catalogKind: meta.catalogKind === 'anime' || row.catalogKind === 'anime' || row.contentKind === 'anime' ? 'anime' : '',
         name: String(meta.name || '').slice(0, 120),
         releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
         poster: isWebUrl(meta.poster) ? String(meta.poster).slice(0, 2048) : '',
@@ -1290,7 +1290,9 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
         onRow({
           ...descriptor,
           metas: descriptor._kind === 'anime'
-            ? metas.map((meta) => window.CineHubLib.classifyAnimeCatalogMeta(meta, descriptor.addonId || descriptor.catalogId))
+            ? metas.map((meta) => window.CineHubLib.classifyAnimeCatalogMeta(
+              meta, descriptor.addonId || descriptor.catalogId, descriptor.contentKind,
+            ))
             : metas,
         });
       } catch (error) {
@@ -1417,7 +1419,7 @@ async function homePage(alive) {
         metas: (row.metas || []).slice(0, 12).map((meta) => ({
           id: String(meta.id || '').slice(0, 256),
           type: String(meta.type || '').slice(0, 20),
-          catalogKind: meta.catalogKind === 'anime' ? 'anime' : '',
+          catalogKind: meta.catalogKind === 'anime' || row.contentKind === 'anime' ? 'anime' : '',
           name: String(meta.name || '').slice(0, 120),
           releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
           poster: isWebUrl(meta.poster) ? String(meta.poster).slice(0, 2048) : '',
@@ -1657,7 +1659,7 @@ async function catalogPage(kind, title, alive) {
       if (!alive() || seq !== catalogSearchSeq) return;
       const rows = Array.isArray(result?.rows) ? result.rows.map((row) => isAnime
         ? { ...row, contentKind: 'anime', metas: (row.metas || []).map((meta) =>
-          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId)) }
+          window.CineHubLib.classifyAnimeCatalogMeta(meta, row.addonId || row.catalogId, row.contentKind || 'anime')) }
         : row) : [];
       renderRows(rows, `Nenhum resultado encontrado em ${title.toLocaleLowerCase()}.`, {
         pageable: false,
