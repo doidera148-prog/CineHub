@@ -62,5 +62,5 @@ internal object PlaybackErrorPolicy {
                 "playback_runtime",
                 "android.exoplayer.playback.listener_error"
             )
-        }
+    }
 }
