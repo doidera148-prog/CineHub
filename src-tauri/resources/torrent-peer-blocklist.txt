@@ -1,0 +1,35 @@
+# IPv4 special-use, private, local, documentation and non-routable ranges.
+this-network:0.0.0.0-0.255.255.255
+private-10:10.0.0.0-10.255.255.255
+shared-cgnat:100.64.0.0-100.127.255.255
+loopback:127.0.0.0-127.255.255.255
+link-local:169.254.0.0-169.254.255.255
+private-172:172.16.0.0-172.31.255.255
+ietf-special:192.0.0.0-192.0.0.255
+documentation-1:192.0.2.0-192.0.2.255
+deprecated-6to4-relay:192.88.99.0-192.88.99.255
+private-192:192.168.0.0-192.168.255.255
+benchmarking:198.18.0.0-198.19.255.255
+documentation-2:198.51.100.0-198.51.100.255
+documentation-3:203.0.113.0-203.0.113.255
+multicast-and-reserved:224.0.0.0-255.255.255.254
+
+# IPv6 non-global, transition, documentation, local and special-purpose ranges.
+zero-space-and-mapped:::-::ffff:ffff:ffff:ffff
+discard-only:100::-100:0:0:0:ffff:ffff:ffff:ffff
+dummy-prefix:100:0:0:1::-100:0:0:1:ffff:ffff:ffff:ffff
+nat64-local:64:ff9b:1::-64:ff9b:1:ffff:ffff:ffff:ffff
+teredo:2001::-2001:0:ffff:ffff:ffff:ffff:ffff:ffff
+benchmarking-v6:2001:2::-2001:2:0:ffff:ffff:ffff:ffff:ffff
+lisp-eid:2001:5::-2001:5:ffff:ffff:ffff:ffff:ffff:ffff
+orchid-deprecated:2001:10::-2001:1f:ffff:ffff:ffff:ffff:ffff:ffff
+orchid-v2:2001:20::-2001:2f:ffff:ffff:ffff:ffff:ffff:ffff
+drone-id:2001:30::-2001:3f:ffff:ffff:ffff:ffff:ffff:ffff
+documentation-v6:2001:db8::-2001:db8:ffff:ffff:ffff:ffff:ffff:ffff
+six-to-four:2002::-2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+documentation-3fff:3fff::-3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff
+srv6-sids:5f00::-5fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+unique-local:fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+link-local-v6:fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+site-local-deprecated:fec0::-feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+multicast-v6:ff00::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
