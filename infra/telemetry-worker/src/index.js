@@ -75,6 +75,38 @@ export function cleanText(value, max = MAX_MESSAGE_CHARS) {
     .slice(0, max);
 }
 
+
+async function readBoundedBody(request, maxBytes) {
+  const reader = request.body?.getReader();
+  if (!reader) return { text: "" };
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      totalBytes += chunk.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel("payload_too_large"); } catch { /* stream already closed */ }
+        return { tooLarge: true };
+      }
+      chunks.push(chunk);
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+  } catch {
+    return { invalid: true };
+  } finally {
+    try { reader.releaseLock(); } catch { /* canceled or already released */ }
+  }
+}
+
 function base64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -319,6 +351,12 @@ export default {
     if (!originAllowed) return reply({ error: "origin_not_allowed" }, 403);
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
+    // Content-Length pode estar ausente ou mentir. Ler em streaming e cancelar assim
+    // que o limite for excedido evita materializar corpos arbitrariamente grandes.
+    const boundedBody = await readBoundedBody(request, MAX_BODY_BYTES);
+    if (boundedBody.tooLarge) return reply({ error: "payload_too_large" }, 413);
+    if (boundedBody.invalid) return reply({ error: "invalid_body" }, 400);
+    const raw = boundedBody.text;
     // O endereço de rede é usado somente em memória para derivar uma chave pseudônima.
     // O KV recebe apenas o hash, com expiração curta; o IP não é enviado ao GitHub.
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -333,9 +371,6 @@ export default {
     }
     await env.TELEMETRY_KV.put(rateKey, String(count + 1), { expirationTtl: 120 });
 
-    let raw;
-    try { raw = await request.text(); } catch { return reply({ error: "invalid_body" }, 400); }
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return reply({ error: "payload_too_large" }, 413);
     let input;
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_json" }, 400); }
     if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.message !== "string" || typeof input.version !== "string") return reply({ error: "invalid_payload" }, 400);
