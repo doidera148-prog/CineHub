@@ -377,7 +377,7 @@ test("rejects chunked bodies over the limit without Content-Length and cancels t
   try {
     const stream = new ReadableStream({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode("{\\"event\\":\\"frontend.error\\",\\"message\\":\\""));
+        controller.enqueue(new TextEncoder().encode("{\"event\":\"frontend.error\",\"message\":\""));
         controller.enqueue(new Uint8Array(9 * 1024));
       },
       cancel() { canceled = true; },
