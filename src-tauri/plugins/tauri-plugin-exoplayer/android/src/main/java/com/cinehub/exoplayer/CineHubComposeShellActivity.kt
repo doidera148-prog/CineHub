@@ -1540,10 +1540,7 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(
-    up: FocusRequester? = null,
-    down: FocusRequester? = null
-): Modifier =
+private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester? = null): Modifier =
     this.focusProperties {
         up?.let { this.up = it }
         down?.let { this.down = it }
@@ -3070,10 +3067,7 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CineHubTvTelemetryConsent(
-    message: String,
-    onDecision: (Boolean) -> Unit
-) {
+private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> Unit) {
     // A decisão inicial é uma barreira de primeira execução: a navegação
     // principal nem sequer é composta enquanto a escolha estiver pendente.
     Surface(
