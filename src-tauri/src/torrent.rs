@@ -2,7 +2,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -28,10 +28,13 @@ use tokio::{
     sync::{watch, OnceCell, RwLock},
 };
 use tokio_util::io::ReaderStream;
+use url::Url;
 use uuid::Uuid;
 
 const MAX_TORRENT_BYTES: usize = 8 * 1024 * 1024;
+const PEER_BLOCKLIST_FILE: &str = "torrent-peer-blocklist.txt";
 const MAX_MAGNET_BYTES: usize = 16 * 1024;
+const MAX_MAGNET_TRACKERS: usize = 16;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(90);
 /// Limita a espera por uma operação do player/torrent que ainda detém o estado ativo.
 const SHUTDOWN_ACTIVE_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
@@ -74,6 +77,7 @@ struct HttpState {
 pub struct TorrentEngine {
     session: OnceCell<Arc<Session>>,
     download_dir: PathBuf,
+    peer_blocklist_url: String,
     files: Arc<RwLock<HashMap<String, StreamFile>>>,
     active: tokio::sync::Mutex<Option<usize>>,
     listener: Mutex<Option<std::net::TcpListener>>,
@@ -165,6 +169,116 @@ fn torrent_storage_subfolder(add: &AddTorrent<'_>) -> Result<String, String> {
     Ok(key)
 }
 
+/// Remove trackers que possam alcançar redes privadas. Trackers UDP com hostname
+/// são resolvidos e fixados em um IP público para evitar uma segunda resolução vulnerável.
+async fn sanitize_tracker_url(raw: &str) -> Option<String> {
+    let mut url = Url::parse(raw).ok()?;
+    if !matches!(url.scheme(), "udp" | "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return None;
+    }
+
+    let host = url.host_str()?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let port = url.port_or_known_default()?;
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return crate::addon::ip_is_public(ip).then(|| url.to_string());
+    }
+
+    // HTTP(S) trackers would need the original Host/SNI while pinning DNS. librqbit's
+    // internal tracker client does not expose that mapping, so hostname-based HTTP(S)
+    // trackers are dropped rather than validated and then resolved again.
+    if url.scheme() != "udp" {
+        return None;
+    }
+
+    let resolved = tokio::time::timeout(
+        Duration::from_secs(2),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    .ok()?
+    .ok()?
+    .map(|address| address.ip())
+    .collect::<Vec<_>>();
+    if resolved.is_empty() || resolved.iter().any(|ip| !crate::addon::ip_is_public(*ip)) {
+        return None;
+    }
+
+    let pinned = resolved.first()?;
+    let pinned_host = match pinned {
+        std::net::IpAddr::V4(ip) => ip.to_string(),
+        std::net::IpAddr::V6(ip) => format!("[{ip}]"),
+    };
+    url.set_host(Some(&pinned_host)).ok()?;
+    Some(url.to_string())
+}
+
+/// Sanitiza apenas os parâmetros `tr`; os demais campos do magnet são preservados.
+async fn sanitize_magnet_trackers(raw: &str) -> Result<String, String> {
+    let mut magnet = Url::parse(raw).map_err(|_| "magnet inválido".to_string())?;
+    if magnet.scheme() != "magnet" {
+        return Err("esquema magnet inválido".into());
+    }
+
+    let pairs = magnet
+        .query_pairs()
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect::<Vec<_>>();
+    let mut sanitized = Vec::with_capacity(pairs.len());
+    let mut tracker_checks = Vec::new();
+
+    for (key, value) in pairs {
+        if key != "tr" {
+            sanitized.push((key, value));
+            continue;
+        }
+        if tracker_checks.len() >= MAX_MAGNET_TRACKERS {
+            continue;
+        }
+        tracker_checks.push(async move {
+            sanitize_tracker_url(&value)
+                .await
+                .map(|tracker| (key, tracker))
+        });
+    }
+
+    sanitized.extend(
+        futures::future::join_all(tracker_checks)
+            .await
+            .into_iter()
+            .flatten(),
+    );
+
+    let mut query = magnet.query_pairs_mut();
+    query.clear();
+    for (key, value) in sanitized {
+        query.append_pair(&key, &value);
+    }
+    drop(query);
+    Ok(magnet.to_string())
+}
+
+/// Grava a blocklist embarcada em disco local para que librqbit a carregue via file://
+/// sem depender de um serviço externo ou de rede durante a inicialização.
+fn prepare_peer_blocklist(download_dir: &Path) -> Result<String, String> {
+    let parent = download_dir.parent().unwrap_or(download_dir);
+    let parent = std::fs::canonicalize(parent)
+        .map_err(|error| format!("diretório da blocklist torrent: {error}"))?;
+    let path = parent.join(PEER_BLOCKLIST_FILE);
+    std::fs::write(
+        &path,
+        include_str!("../resources/torrent-peer-blocklist.txt"),
+    )
+    .map_err(|error| format!("não foi possível gravar a blocklist torrent: {error}"))?;
+    Url::from_file_path(&path)
+        .map(|url| url.to_string())
+        .map_err(|_| "não foi possível converter a blocklist torrent para file://".into())
+}
+
 /// A sobrescrita só é permitida dentro do diretório exclusivo do infohash.
 fn torrent_add_options(add: &AddTorrent<'_>) -> Result<AddTorrentOptions, String> {
     Ok(AddTorrentOptions {
@@ -174,8 +288,9 @@ fn torrent_add_options(add: &AddTorrent<'_>) -> Result<AddTorrentOptions, String
     })
 }
 
-fn torrent_session_options() -> SessionOptions {
+fn torrent_session_options(blocklist_url: String) -> SessionOptions {
     SessionOptions {
+        blocklist_url: Some(blocklist_url),
         disable_local_service_discovery: true,
         dht: Some(DhtSessionConfig {
             persistence: None,
@@ -201,6 +316,7 @@ impl TorrentEngine {
         // e pode conter arquivos que o usuário espera preservar após uma reinicialização.
         // Encerrar a sessão librqbit não é uma política de remoção dos arquivos baixados.
         std::fs::create_dir_all(&download_dir).map_err(|e| format!("pasta de torrents: {e}"))?;
+        let peer_blocklist_url = prepare_peer_blocklist(&download_dir)?;
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .map_err(|e| format!("não foi possível iniciar o servidor de mídia: {e}"))?;
         listener
@@ -214,6 +330,7 @@ impl TorrentEngine {
         Ok(Self {
             session: OnceCell::new(),
             download_dir,
+            peer_blocklist_url,
             files: Arc::new(RwLock::new(HashMap::new())),
             active: tokio::sync::Mutex::new(None),
             listener: Mutex::new(Some(listener)),
@@ -329,7 +446,7 @@ impl TorrentEngine {
     async fn session(&self) -> Result<Arc<Session>, String> {
         self.session
             .get_or_try_init(|| async {
-                let opts = torrent_session_options();
+                let opts = torrent_session_options(self.peer_blocklist_url.clone());
                 Session::new_with_opts(self.download_dir.clone(), opts)
                     .await
                     .map_err(|e| format!("[torrent_session_init_failed] não foi possível iniciar o motor torrent: {e:#}"))
@@ -347,7 +464,9 @@ impl TorrentEngine {
         if !magnet.starts_with("magnet:?") || magnet.len() > MAX_MAGNET_BYTES {
             return Err("link magnet inválido ou grande demais".into());
         }
-        self.open(AddTorrent::from_url(magnet), file_index).await
+        let sanitized_magnet = sanitize_magnet_trackers(magnet).await?;
+        self.open(AddTorrent::from_url(&sanitized_magnet), file_index)
+            .await
     }
 
     pub async fn add_torrent_file(
@@ -1964,10 +2083,99 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    #[tokio::test]
+    async fn magnet_tracker_sanitizer_removes_private_and_unpinned_http_hosts() {
+        let magnet = concat!(
+            "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
+            "&dn=fixture",
+            "&tr=udp%3A%2F%2F127.0.0.1%3A6969%2Fannounce",
+            "&tr=http%3A%2F%2F192.168.1.1%3A8080%2Fannounce",
+            "&tr=udp%3A%2F%2F8.8.8.8%3A6969%2Fannounce",
+            "&tr=https%3A%2F%2Ftracker.example%2Fannounce"
+        );
+        let sanitized = sanitize_magnet_trackers(magnet).await.unwrap();
+        let parsed = Url::parse(&sanitized).unwrap();
+        let pairs = parsed.query_pairs().collect::<Vec<_>>();
+
+        assert!(pairs
+            .iter()
+            .any(|(key, value)| key == "xt" && value.starts_with("urn:btih:")));
+        assert!(pairs
+            .iter()
+            .any(|(key, value)| key == "dn" && value == "fixture"));
+        let trackers = pairs
+            .iter()
+            .filter(|(key, _)| key == "tr")
+            .map(|(_, value)| value.as_ref())
+            .collect::<Vec<_>>();
+        assert_eq!(trackers, ["udp://8.8.8.8:6969/announce"]);
+    }
+
+    #[tokio::test]
+    async fn session_loads_embedded_blocklist_and_rejects_non_public_peer_ranges() {
+        let root = std::env::temp_dir().join(format!(
+            "cinehub-peer-blocklist-{}-{}",
+            std::process::id(),
+            Uuid::new_v4().simple()
+        ));
+        let download_dir = root.join("torrents");
+        std::fs::create_dir_all(&download_dir).unwrap();
+        let blocklist_url = prepare_peer_blocklist(&download_dir).unwrap();
+
+        let session = Session::new_with_opts(
+            root.clone(),
+            SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                listen: None,
+                blocklist_url: Some(blocklist_url),
+                ..SessionOptions::default()
+            },
+        )
+        .await
+        .expect("a sessão deve carregar a blocklist local");
+
+        for raw in [
+            "0.0.0.0",
+            "10.1.2.3",
+            "100.64.0.1",
+            "127.0.0.1",
+            "169.254.1.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::",
+            "::1",
+            "::ffff:192.168.1.1",
+            "fc00::1",
+            "fe80::1",
+            "fec0::1",
+            "ff02::1",
+            "2001:db8::1",
+        ] {
+            let ip = raw.parse().unwrap();
+            assert!(session.blocklist.has(ip), "{raw} must be blocked");
+        }
+
+        for raw in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
+            let ip = raw.parse().unwrap();
+            assert!(!session.blocklist.has(ip), "{raw} must remain reachable");
+        }
+
+        session.stop().await;
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn torrent_session_options_apply_low_resource_limits() {
-        let options = torrent_session_options();
+        let options = torrent_session_options("file:///tmp/cinehub-peer-blocklist.txt".into());
 
+        assert_eq!(
+            options.blocklist_url.as_deref(),
+            Some("file:///tmp/cinehub-peer-blocklist.txt")
+        );
         assert_eq!(options.peer_limit, Some(16));
         assert_eq!(options.concurrent_init_limit, Some(1));
         assert_eq!(options.runtime_worker_threads, Some(2));
