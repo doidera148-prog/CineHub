@@ -24,6 +24,8 @@ use tokio::{net::TcpListener, sync::RwLock};
 use uuid::Uuid;
 
 const MAX_REDIRECTS: usize = 3;
+const MAX_PARENT_SESSIONS: usize = 128;
+const MAX_CHILD_RESOURCES: usize = 4096;
 const SESSION_TTL: Duration = Duration::from_secs(4 * 60 * 60);
 
 #[derive(Clone)]
@@ -31,16 +33,27 @@ struct Target {
     url: Url,
     headers: Vec<(header::HeaderName, HeaderValue)>,
     force_hls: bool,
+    // Every child resource belongs to one root playback token.
+    scope: String,
+    is_child: bool,
     expires: Instant,
 }
+
+fn count_targets(sessions: &HashMap<String, Target>, is_child: bool) -> usize {
+    sessions
+        .values()
+        .filter(|target| target.is_child == is_child)
+        .count()
+}
+
+type SharedChildTokens = Arc<RwLock<HashMap<(String, String), Vec<String>>>>;
 
 #[derive(Clone)]
 struct ProxyState {
     client: Client,
     sessions: Arc<RwLock<HashMap<String, Target>>>,
-    // URL -> possible session tokens. The session remains the source of header identity,
-    // avoiding another copy of Authorization/Cookie values in this index.
-    child_tokens: Arc<RwLock<HashMap<String, Vec<String>>>>,
+    // (root playback token, URL) -> resource tokens. Credentials remain in Target.
+    child_tokens: SharedChildTokens,
     #[cfg(test)]
     allow_loopback_targets: bool,
 }
@@ -111,7 +124,8 @@ impl MediaProxy {
         let token = Uuid::new_v4().simple().to_string();
         let mut sessions = self.state.sessions.write().await;
         sessions.retain(|_, v| v.expires > Instant::now());
-        if sessions.len() >= 128 {
+        let parent_count = count_targets(&sessions, false);
+        if parent_count >= MAX_PARENT_SESSIONS {
             return Err("limite de sessões do proxy atingido".into());
         }
         let force_hls = mime_type.is_some_and(|m| m.to_ascii_lowercase().contains("mpegurl"))
@@ -122,6 +136,8 @@ impl MediaProxy {
                 url,
                 headers,
                 force_hls,
+                scope: token.clone(),
+                is_child: false,
                 expires: Instant::now() + SESSION_TTL,
             },
         );
@@ -131,6 +147,38 @@ impl MediaProxy {
             self.address.port(),
             token
         ))
+    }
+
+    /// Revoga uma reprodução e todos os recursos HLS filhos associados ao token raiz.
+    /// A operação é idempotente para permitir limpeza em múltiplos caminhos de encerramento.
+    pub async fn unregister(&self, raw_url: &str) -> Result<(), String> {
+        let url = Url::parse(raw_url).map_err(|_| "URL local do proxy inválida".to_string())?;
+        let expected_host = self.address.ip().to_string();
+        if url.scheme() != "http"
+            || url.host_str() != Some(expected_host.as_str())
+            || url.port() != Some(self.address.port())
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return Err("URL não pertence a esta instância do proxy".into());
+        }
+
+        let token = url
+            .path()
+            .strip_prefix("/media/")
+            .ok_or_else(|| "caminho de sessão inválido".to_string())?;
+        if token.len() != 32 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err("token de sessão inválido".into());
+        }
+
+        // Lock order matches register_child: sessions before child_tokens.
+        let mut sessions = self.state.sessions.write().await;
+        sessions.retain(|_, target| target.scope.as_str() != token);
+        let mut child_tokens = self.state.child_tokens.write().await;
+        child_tokens.retain(|(scope, _), _| scope.as_str() != token);
+        Ok(())
     }
 }
 
@@ -191,8 +239,20 @@ async fn proxy_request(
     }
     let target = {
         let mut sessions = state.sessions.write().await;
-        sessions.retain(|_, v| v.expires > Instant::now());
-        sessions.get(&token).cloned()
+        let now = Instant::now();
+        sessions.retain(|_, v| v.expires > now);
+        let refreshed = sessions.get_mut(&token).map(|target| {
+            target.expires = now + SESSION_TTL;
+            (target.clone(), target.scope.clone(), target.is_child)
+        });
+        refreshed.map(|(target, scope, is_child)| {
+            if is_child {
+                if let Some(root) = sessions.get_mut(&scope) {
+                    root.expires = now + SESSION_TTL;
+                }
+            }
+            target
+        })
     }
     .ok_or((StatusCode::NOT_FOUND, "sessão expirada".into()))?;
 
@@ -315,7 +375,8 @@ async fn proxy_request(
         // Uma playlist alcançada por redirect cross-origin não pode herdar Authorization/Cookie
         // da origem inicial ao registrar segmentos e playlists filhas.
         let playlist_headers = headers_for_origin(&target.headers, url.origin() == original_origin);
-        let rewritten = rewrite_playlist(&state, &url, &playlist_headers, &playlist).await?;
+        let rewritten =
+            rewrite_playlist(&state, &target.scope, &url, &playlist_headers, &playlist).await?;
         builder = builder.header(header::CONTENT_TYPE, "application/vnd.apple.mpegurl");
         builder = builder.header(header::CACHE_CONTROL, "no-store");
         builder = builder
@@ -445,6 +506,7 @@ fn playlist_line_references(line: &str) -> Result<Vec<(std::ops::Range<usize>, S
 
 async fn rewrite_playlist(
     state: &ProxyState,
+    scope: &str,
     base: &Url,
     headers: &[(header::HeaderName, HeaderValue)],
     playlist: &str,
@@ -461,7 +523,7 @@ async fn rewrite_playlist(
         let mut rewritten = line.to_string();
         // Substitui do fim para o início para preservar os offsets originais.
         for (range, original) in references.into_iter().rev() {
-            let local = register_child(state, base, &original, headers).await?;
+            let local = register_child(state, scope, base, &original, headers).await?;
             rewritten.replace_range(range, &local);
         }
         output.push(rewritten);
@@ -487,6 +549,7 @@ fn resolve_playlist_reference(base: &Url, reference: &str) -> Result<Url, String
 
 async fn register_child(
     state: &ProxyState,
+    scope: &str,
     base: &Url,
     reference: &str,
     headers: &[(header::HeaderName, HeaderValue)],
@@ -518,16 +581,24 @@ async fn register_child(
             .cloned()
             .collect()
     };
-    let key = url.as_str().to_owned();
+    let key = (scope.to_owned(), url.as_str().to_owned());
 
-    // Keep lock ordering stable (sessions, then child_tokens) so live playlist refreshes
-    // cannot race and mint duplicate credentials for the same URL/header context.
+    // Lock order is stable (sessions, then child_tokens). Tokens are reusable only
+    // inside the same root playback scope and with identical request headers.
     let now = Instant::now();
     let mut sessions = state.sessions.write().await;
     sessions.retain(|_, target| target.expires > now);
     let mut child_tokens = state.child_tokens.write().await;
-    child_tokens.retain(|_, tokens| {
-        tokens.retain(|token| sessions.contains_key(token));
+    child_tokens.retain(|(owner, _), tokens| {
+        let owner_is_active = sessions
+            .get(owner)
+            .is_some_and(|target| !target.is_child && target.expires > now);
+        tokens.retain(|token| {
+            owner_is_active
+                && sessions.get(token).is_some_and(|target| {
+                    target.is_child && target.scope.as_str() == owner.as_str()
+                })
+        });
         !tokens.is_empty()
     });
 
@@ -542,7 +613,8 @@ async fn register_child(
         }
     }
 
-    if sessions.len() >= 4096 {
+    let child_count = count_targets(&sessions, true);
+    if child_count >= MAX_CHILD_RESOURCES {
         return Err((
             StatusCode::TOO_MANY_REQUESTS,
             "limite de recursos HLS atingido".into(),
@@ -558,6 +630,8 @@ async fn register_child(
             url,
             headers: child_headers,
             force_hls,
+            scope: scope.to_owned(),
+            is_child: true,
             expires,
         },
     );
@@ -581,6 +655,78 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn unregister_root_revokes_only_its_own_hls_resources() {
+        let state = local_test_state();
+        let base = Url::parse("http://127.0.0.1:43127/live/index.m3u8").unwrap();
+        let first_scope = add_test_target(&state, base.clone(), true).await;
+        let second_scope = add_test_target(&state, base.clone(), true).await;
+        let headers = Vec::new();
+
+        register_child(&state, &first_scope, &base, "segment.ts", &headers)
+            .await
+            .unwrap();
+        register_child(&state, &second_scope, &base, "segment.ts", &headers)
+            .await
+            .unwrap();
+
+        let proxy = MediaProxy {
+            address: "127.0.0.1:43127".parse().unwrap(),
+            state: state.clone(),
+        };
+        let first_url = format!("http://127.0.0.1:43127/media/{first_scope}");
+        proxy.unregister(&first_url).await.unwrap();
+        proxy.unregister(&first_url).await.unwrap();
+
+        let sessions = state.sessions.read().await;
+        assert!(!sessions.contains_key(&first_scope));
+        assert!(!sessions.values().any(|target| target.scope == first_scope));
+        assert!(sessions.contains_key(&second_scope));
+        drop(sessions);
+
+        let child_tokens = state.child_tokens.read().await;
+        assert!(!child_tokens.keys().any(|(scope, _)| scope == &first_scope));
+        assert!(child_tokens.keys().any(|(scope, _)| scope == &second_scope));
+    }
+
+    #[tokio::test]
+    async fn unregister_rejects_urls_from_other_proxy_origins() {
+        let state = local_test_state();
+        let proxy = MediaProxy {
+            address: "127.0.0.1:43127".parse().unwrap(),
+            state,
+        };
+        assert!(proxy
+            .unregister("http://127.0.0.1:43128/media/0123456789abcdef0123456789abcdef")
+            .await
+            .is_err());
+        assert!(proxy
+            .unregister("https://127.0.0.1:43127/media/0123456789abcdef0123456789abcdef")
+            .await
+            .is_err());
+    }
+
+    #[test]
+    fn child_resource_quota_is_independent_from_parent_session_quota() {
+        let mut sessions = HashMap::new();
+        for index in 0..130 {
+            let token = format!("{index:032x}");
+            sessions.insert(
+                token,
+                Target {
+                    url: Url::parse("https://cdn.example/segment.ts").unwrap(),
+                    headers: Vec::new(),
+                    force_hls: false,
+                    scope: "root".to_owned(),
+                    is_child: true,
+                    expires: Instant::now() + SESSION_TTL,
+                },
+            );
+        }
+        assert_eq!(count_targets(&sessions, false), 0);
+        assert_eq!(count_targets(&sessions, true), 130);
+    }
+
     async fn start_test_server(app: Router) -> SocketAddr {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -598,6 +744,8 @@ mod tests {
                 url,
                 headers: Vec::new(),
                 force_hls,
+                scope: token.clone(),
+                is_child: false,
                 expires: Instant::now() + SESSION_TTL,
             },
         );
@@ -727,6 +875,8 @@ mod tests {
                     ),
                 ],
                 force_hls: true,
+                scope: token.clone(),
+                is_child: false,
                 expires: Instant::now() + SESSION_TTL,
             },
         );
@@ -845,37 +995,78 @@ mod tests {
             HeaderValue::from_static("Bearer second-account"),
         )];
 
-        let first = register_child(&state, &base, "segment-001.ts", &first_headers)
-            .await
-            .unwrap();
-        let repeated = register_child(&state, &base, "segment-001.ts", &first_headers)
-            .await
-            .unwrap();
-        let different_credentials =
-            register_child(&state, &base, "segment-001.ts", &second_headers)
-                .await
-                .unwrap();
+        let first_scope = add_test_target(&state, base.clone(), false).await;
+        let second_scope = add_test_target(&state, base.clone(), false).await;
+
+        let first = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let repeated = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
+        let different_credentials = register_child(
+            &state,
+            &first_scope,
+            &base,
+            "segment-001.ts",
+            &second_headers,
+        )
+        .await
+        .unwrap();
+        let different_session = register_child(
+            &state,
+            &second_scope,
+            &base,
+            "segment-001.ts",
+            &first_headers,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(
             first, repeated,
-            "playlist refresh should reuse the same token"
+            "refresh should reuse a token within one scope"
         );
         assert_ne!(
             first, different_credentials,
-            "different authorization contexts must never share a child token"
+            "different credentials need different tokens"
         );
-        assert_eq!(state.sessions.read().await.len(), 2);
-        assert_eq!(state.child_tokens.read().await.len(), 1);
+        assert_ne!(
+            first, different_session,
+            "different playback scopes need different tokens"
+        );
+
+        assert_eq!(state.sessions.read().await.len(), 5);
+        let child_tokens = state.child_tokens.read().await;
+        let resource_url = "http://127.0.0.1:43127/live/segment-001.ts".to_owned();
+        assert_eq!(child_tokens.len(), 2);
         assert_eq!(
-            state
-                .child_tokens
-                .read()
-                .await
-                .get("http://127.0.0.1:43127/live/segment-001.ts")
+            child_tokens
+                .get(&(first_scope.clone(), resource_url.clone()))
                 .unwrap()
                 .len(),
             2,
-            "one URL can retain separate tokens for distinct authorization contexts"
+            "one scope may retain separate tokens for distinct header contexts"
+        );
+        assert_eq!(
+            child_tokens
+                .get(&(second_scope, resource_url))
+                .unwrap()
+                .len(),
+            1,
+            "another playback scope must own a separate child token"
         );
     }
 
