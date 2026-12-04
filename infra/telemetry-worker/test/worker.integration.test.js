@@ -371,6 +371,35 @@ test("rejects unsupported platform, missing fields and oversized declared bodies
   } finally { f.restore(); }
 });
 
+test("rejects chunked bodies over the limit without Content-Length and cancels the stream", async () => {
+  const f = fixture();
+  let canceled = false;
+  try {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{\\"event\\":\\"frontend.error\\",\\"message\\":\\""));
+        controller.enqueue(new Uint8Array(9 * 1024));
+      },
+      cancel() { canceled = true; },
+    });
+    const response = await worker.fetch(new Request("https://worker.test/v1/events", {
+      method: "POST",
+      headers: {
+        origin: "tauri://localhost",
+        "content-type": "application/json",
+        "CF-Connecting-IP": "203.0.113.42",
+      },
+      body: stream,
+      duplex: "half",
+    }), f.env);
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: "payload_too_large" });
+    assert.equal(canceled, true);
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.values.size, 0, "oversized bodies must be rejected before rate-limit writes");
+  } finally { f.restore(); }
+});
+
 test("sanitizes URLs, magnets, IP addresses, hashes and credential-like values before creating an Issue", async () => {
   const f = fixture();
   try {
