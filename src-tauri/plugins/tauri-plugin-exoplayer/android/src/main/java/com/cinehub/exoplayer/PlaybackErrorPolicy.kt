@@ -26,8 +26,7 @@ internal object PlaybackErrorPolicy {
 
             PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
                 Classification(
                     "falha rede android",
                     "network_request",
