@@ -3818,6 +3818,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
   nativeFailure = null;
   const torrentToken = stream?.torrentToken || null;
   let completed = false;
+  const nativePlaybackStartedAt = Date.now();
   const saved = store.get('progress', {})[id];
   const startMs = resumePosition(saved) * 1000;
   const compositionMode = IS_WINDOWS
@@ -3891,9 +3892,22 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     return { ended: res?.ended === true, autoNext: res?.autoNext === true };
   } catch (e) {
     console.warn('player nativo indisponível, usando o do navegador:', e);
-    // Guarda o motivo: o aviso do player web (ex.: "não toca MKV") o mostra junto.
+    // Guarda o motivo localmente para a interface; a telemetria recebe somente enums fixos.
     nativeFailure = describeError(e).slice(0, 300);
-    logEvent('WARN', `player nativo indisponível: ${nativeFailure}`, { telemetryReported: e?.telemetryReported === true });
+    const failureDurationMs = Math.max(0, Date.now() - nativePlaybackStartedAt);
+    const failureDiagnostics = IS_ANDROID ? {
+      source: 'ipc',
+      operation: 'video',
+      component: 'android_exoplayer',
+      phase: 'native_bridge_call',
+      codeRef: 'web.app.native_call',
+      errorType: e?.name,
+      durationMs: failureDurationMs,
+    } : {};
+    logEvent('WARN', `player nativo indisponível: ${nativeFailure}`, {
+      ...failureDiagnostics,
+      telemetryReported: e?.telemetryReported === true,
+    });
     return false;
   } finally {
     if (nativePlayerCompositionActive && nativeFullscreen) {
