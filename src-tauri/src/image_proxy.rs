@@ -167,6 +167,34 @@ fn valid_url(url: &Url) -> bool {
                 || h.to_ascii_lowercase().ends_with(".localhost")
         })
 }
+fn redirect_target(current: &Url, location: &str) -> Result<Url, (StatusCode, String)> {
+    let target = current
+        .join(location)
+        .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid redirect".into()))?;
+    if !valid_url(&target) {
+        return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
+    }
+    Ok(target)
+}
+
+async fn read_limited<S, E>(
+    mut stream: S,
+    max_bytes: usize,
+) -> Result<bytes::Bytes, StatusCode>
+where
+    S: futures::Stream<Item = Result<bytes::Bytes, E>> + Unpin,
+{
+    let mut body = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        if body.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(bytes::Bytes::from(body))
+}
+
 fn image_mime(value: &str) -> Option<&'static str> {
     let mime = value.split(';').next()?.trim().to_ascii_lowercase();
     MIME.iter().copied().find(|allowed| *allowed == mime)
@@ -212,9 +240,7 @@ async fn serve_image(
                 .get(header::LOCATION)
                 .and_then(|v| v.to_str().ok())
                 .ok_or((StatusCode::BAD_GATEWAY, "invalid redirect".into()))?;
-            url = url
-                .join(location)
-                .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid redirect".into()))?;
+            url = redirect_target(&url, location)?;
             continue;
         }
         if !response.status().is_success() {
@@ -239,16 +265,15 @@ async fn serve_image(
     {
         return Err((StatusCode::PAYLOAD_TOO_LARGE, "image exceeds 8 MiB".into()));
     }
-    let mut stream = response.bytes_stream();
-    let mut body = Vec::new();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|_| (StatusCode::BAD_GATEWAY, "incomplete image".into()))?;
-        if body.len().saturating_add(chunk.len()) > MAX_BYTES {
-            return Err((StatusCode::PAYLOAD_TOO_LARGE, "image exceeds 8 MiB".into()));
-        }
-        body.extend_from_slice(&chunk);
-    }
-    let body = bytes::Bytes::from(body);
+    let body = read_limited(response.bytes_stream(), MAX_BYTES)
+        .await
+        .map_err(|status| {
+            if status == StatusCode::PAYLOAD_TOO_LARGE {
+                (status, "image exceeds 8 MiB".into())
+            } else {
+                (status, "incomplete image".into())
+            }
+        })?;
     // Cache pela URL registrada: evita duplicar a mesma imagem após redirects.
     put_cached(&state, original_url.as_str(), body.clone(), mime).await;
     respond(body, mime)
@@ -318,6 +343,67 @@ mod tests {
             assert_eq!(image_mime(mime), Some(*mime));
         }
     }
+    #[test]
+    fn redirects_resolve_relative_paths_and_reject_unsafe_schemes_or_hosts() {
+        let base = Url::parse("https://cdn.example.org/images/poster.jpg").unwrap();
+        assert_eq!(
+            redirect_target(&base, "../cover.webp").unwrap().as_str(),
+            "https://cdn.example.org/cover.webp"
+        );
+        for location in [
+            "file:///etc/passwd",
+            "http://localhost/private.png",
+            "https://host.local/private.png",
+            "https://user:pass@cdn.example.org/private.png",
+        ] {
+            assert_eq!(
+                redirect_target(&base, location).unwrap_err().0,
+                StatusCode::FORBIDDEN,
+                "{location}"
+            );
+        }
+        assert_eq!(
+            redirect_target(&base, "http://[::1]/private.png")
+                .unwrap_err()
+                .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[tokio::test]
+    async fn streamed_body_limit_accepts_exact_limit_without_content_length() {
+        let stream = futures::stream::iter(vec![
+            Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"1234")),
+            Ok(bytes::Bytes::from_static(b"5678")),
+        ]);
+        let body = read_limited(stream, 8).await.unwrap();
+        assert_eq!(body, bytes::Bytes::from_static(b"12345678"));
+    }
+
+    #[tokio::test]
+    async fn streamed_body_limit_rejects_oversized_payload_without_content_length() {
+        let stream = futures::stream::iter(vec![
+            Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"1234")),
+            Ok(bytes::Bytes::from_static(b"5678")),
+        ]);
+        assert_eq!(
+            read_limited(stream, 7).await.unwrap_err(),
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+    }
+
+    #[tokio::test]
+    async fn streamed_body_limit_rejects_incomplete_upstream_stream() {
+        let stream = futures::stream::iter(vec![
+            Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"1234")),
+            Err(std::io::ErrorKind::BrokenPipe.into()),
+        ]);
+        assert_eq!(
+            read_limited(stream, 8).await.unwrap_err(),
+            StatusCode::BAD_GATEWAY
+        );
+    }
+
     #[test]
     fn rejects_local_and_credential_urls() {
         for raw in [
