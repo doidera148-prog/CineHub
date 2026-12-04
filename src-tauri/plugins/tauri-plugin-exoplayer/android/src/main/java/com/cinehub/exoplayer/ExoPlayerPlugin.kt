@@ -763,7 +763,10 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 "falha player android",
                 "falha codec video",
                 "falha codec audio",
-                "anomalia quadros descartados"
+                "anomalia quadros descartados",
+                "timeout rede android",
+                "falha rede android",
+                "formato midia invalido"
             )
         val allowedPhases =
             setOf(
@@ -777,7 +780,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 "decoder_initialization",
                 "decoder_decoding",
                 "decoder_runtime",
-                "playback_runtime"
+                "playback_runtime",
+                "network_request",
+                "media_parsing"
             )
         val allowedCodeRefs =
             setOf(
@@ -791,6 +796,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 "android.exoplayer.decoder.initialize",
                 "android.exoplayer.decoder.decode",
                 "android.exoplayer.playback.listener_error",
+                "android.exoplayer.network.timeout",
+                "android.exoplayer.network.request_error",
+                "android.exoplayer.media.parse_error",
                 "android.exoplayer.analytics.audio_codec_error",
                 "android.exoplayer.analytics.video_codec_error",
                 "android.exoplayer.analytics.dropped_frames"
@@ -1617,42 +1625,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val decoderFailure =
-                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
-                        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
-                        error.errorCode ==
-                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
-                        error.errorCode ==
-                        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
-                if (decoderFailure) {
-                    val phase = if (error.errorCode ==
-                        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-                    ) {
-                        "decoder_initialization"
-                    } else {
-                        "decoder_decoding"
-                    }
-                    val codeRef = if (phase ==
-                        "decoder_initialization"
-                    ) {
-                        "android.exoplayer.decoder.initialize"
-                    } else {
-                        "android.exoplayer.decoder.decode"
-                    }
-                    reportTelemetry(
-                        "falha decoder $activeVideoDecoderType",
-                        phase,
-                        codeRef,
-                        "PlaybackException"
-                    )
-                } else {
-                    reportTelemetry(
-                        "falha player android",
-                        "playback_runtime",
-                        "android.exoplayer.playback.listener_error",
-                        "PlaybackException"
-                    )
-                }
+                val classification = PlaybackErrorPolicy.classify(error.errorCode)
+                reportTelemetry(
+                    classification.message,
+                    classification.phase,
+                    classification.codeRef,
+                    "PlaybackException"
+                )
                 errorMessage = friendlyMessage(error)
                 dialog.dismiss()
             }
