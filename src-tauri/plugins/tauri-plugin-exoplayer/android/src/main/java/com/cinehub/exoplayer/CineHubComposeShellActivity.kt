@@ -567,15 +567,19 @@ private fun CineHubSettingsScreen(
 }
 
 internal fun isAllowedPosterUrl(raw: String): Boolean = runCatching {
-    val uri = android.net.Uri.parse(raw.trim())
-    when (uri.scheme?.lowercase()) {
-        "https" -> !uri.host.isNullOrBlank() && uri.userInfo == null
-        "http" -> uri.host == "127.0.0.1" &&
-            uri.port in 1..65_535 &&
-            uri.userInfo == null &&
-            uri.query == null &&
-            uri.fragment == null &&
-            Regex("^/image/[a-fA-F0-9]{32}$").matches(uri.path.orEmpty())
+    val uri = java.net.URI(raw.trim())
+    val scheme = uri.scheme ?: return@runCatching false
+    val portIsValid = uri.port == -1 || uri.port in 1..65_535
+    when {
+        scheme.equals("https", ignoreCase = true) ->
+            !uri.host.isNullOrBlank() && uri.userInfo == null && portIsValid
+        scheme.equals("http", ignoreCase = true) ->
+            uri.host == "127.0.0.1" &&
+                uri.port in 1..65_535 &&
+                uri.userInfo == null &&
+                uri.query == null &&
+                uri.fragment == null &&
+                Regex("^/image/[a-fA-F0-9]{32}$").matches(uri.path.orEmpty())
         else -> false
     }
 }.getOrDefault(false)
