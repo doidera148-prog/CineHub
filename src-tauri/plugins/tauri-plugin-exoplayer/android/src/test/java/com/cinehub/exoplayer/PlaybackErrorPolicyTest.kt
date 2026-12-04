@@ -21,8 +21,7 @@ class PlaybackErrorPolicyTest {
         val codes = listOf(
             PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
         )
 
         codes.forEach { code ->
@@ -31,6 +30,17 @@ class PlaybackErrorPolicyTest {
             assertEquals("network_request", result.phase)
             assertEquals("android.exoplayer.network.request_error", result.codeRef)
         }
+    }
+
+    @Test
+    fun missingMediaFallsBackToGenericPlaybackRuntime() {
+        val result = PlaybackErrorPolicy.classify(
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+        )
+
+        assertEquals("falha player android", result.message)
+        assertEquals("playback_runtime", result.phase)
+        assertEquals("android.exoplayer.playback.listener_error", result.codeRef)
     }
 
     @Test
