@@ -1540,10 +1540,10 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(
-    up: FocusRequester? = null,
+private fun Modifier.dpadRoute(up: FocusRequester? = null,
     down: FocusRequester? = null
-): Modifier = this.focusProperties {
+): Modifier =
+    this.focusProperties {
     up?.let { this.up = it }
     down?.let { this.down = it }
 }
@@ -1835,7 +1835,7 @@ internal fun CineHubComposeSettings(
                         .fillMaxWidth()
                         .focusRequester(skipFocusRequester)
                         .dpadRoute(up = subtitleFocusRequester, down = consentFocusRequester)
-                                .dpadFocusTrace("skip")
+                        .dpadFocusTrace("skip")
                 ) {
                     Text(
                         "Pular abertura e créditos: " + if (skipSegments) "Ligado" else "Desligado"
@@ -1883,7 +1883,7 @@ internal fun CineHubComposeSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(torrentFocusRequester)
-                                .dpadFocusTrace("torrent")
+                        .dpadFocusTrace("torrent")
                         .dpadRoute(
                             up = consentFocusRequester,
                             down = if (showTorrentStats) {
@@ -2256,7 +2256,7 @@ internal fun CineHubComposeSettings(
                     Text(
                         "O download e a preparação do APK só começam após sua confirmação. " +
                             "O instalador oficial do Android ainda poderá solicitar " +
-                                "confirmação final."
+                            "confirmação final."
                     )
                 }
             },
@@ -2762,8 +2762,10 @@ private fun CineHubPlatformSessionScreen(
         }
         if (snapshot.screen == "addons" && snapshot.addonsPayload != null) {
             CineHubComposeAddons(
-                payload = snapshot.addonsPayload, onClose = { onNavigate("back") },
-                onAction = onAddonAction, onManualInstall = onAddonManualInstall
+                payload = snapshot.addonsPayload,
+                onClose = { onNavigate("back") },
+                onAction = onAddonAction,
+                onManualInstall = onAddonManualInstall
             )
             return@CineHubComposeTheme
         }
@@ -2813,7 +2815,8 @@ private fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = query, onValueChange = { query = it.take(200) },
+                            value = query,
+                            onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
                             modifier = Modifier.weight(1f),
                             singleLine = true
@@ -2876,79 +2879,79 @@ private fun CineHubPlatformSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    catalog.title,
-                                    color = Color(0xFFD8CCFF),
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 16.dp)
-                                ) {
-                                    itemsIndexed(catalog.items) { _, item ->
-                                        Column(
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                catalog.title,
+                                color = Color(0xFFD8CCFF),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(end = 16.dp)
+                            ) {
+                                itemsIndexed(catalog.items) { _, item ->
+                                    Column(
+                                        modifier = Modifier
+                                            .width(122.dp)
+                                            .clickable { onSelect(item) }
+                                            .focusable()
+                                            .testTag("compose-catalog-item-${item.id}"),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Card(
                                             modifier = Modifier
-                                                .width(122.dp)
-                                                .clickable { onSelect(item) }
-                                                .focusable()
-                                                .testTag("compose-catalog-item-${item.id}"),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                                .fillMaxWidth()
+                                                .height(174.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(0xFF202033)
+                                            )
                                         ) {
-                                            Card(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(174.dp),
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = Color(0xFF202033)
+                                            if (item.poster != null) {
+                                                AsyncImage(
+                                                    model = item.poster,
+                                                    contentDescription =
+                                                        "Pôster de ${item.title}",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
                                                 )
-                                            ) {
-                                                if (item.poster != null) {
-                                                    AsyncImage(
-                                                        model = item.poster,
-                                                        contentDescription =
-                                                            "Pôster de ${item.title}",
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentScale = ContentScale.Crop
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(Color(0xFF29243D)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        "CineHub",
+                                                        color = Color(0xFFB8A6FF),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
                                                     )
-                                                } else {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .background(Color(0xFF29243D)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            "CineHub",
-                                                            color = Color(0xFFB8A6FF),
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.Bold
-                                                        )
-                                                    }
                                                 }
                                             }
+                                        }
+                                        Text(
+                                            item.title,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            maxLines = 2
+                                        )
+                                        if (item.subtitle.isNotBlank()) {
                                             Text(
-                                                item.title,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.sp,
-                                                maxLines = 2
+                                                item.subtitle,
+                                                color = Color(0xFF9CA3AF),
+                                                fontSize = 11.sp,
+                                                maxLines = 1
                                             )
-                                            if (item.subtitle.isNotBlank()) {
-                                                Text(
-                                                    item.subtitle,
-                                                    color = Color(0xFF9CA3AF),
-                                                    fontSize = 11.sp,
-                                                    maxLines = 1
-                                                )
-                                            }
                                         }
                                     }
                                 }
                             }
-                    }
+                        }
+                }
                     if (visibleCatalogs.isEmpty()) {
                         item {
                             Text(
@@ -3066,8 +3069,7 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CineHubTvTelemetryConsent(
-    message: String,
+private fun CineHubTvTelemetryConsent(message: String,
     onDecision: (Boolean) -> Unit
 ) {
     // A decisão inicial é uma barreira de primeira execução: a navegação
@@ -3487,14 +3489,14 @@ internal fun CineHubTvSessionScreen(
                                 )
                             ) { episodeIndex, episode ->
                                 val episodeFocusModifier = when (episodeIndex) {
-                                    0 -> Modifier
-                                        .focusRequester(firstEpisodeFocusRequester)
+                                    0 ->
+                                        Modifier.focusRequester(firstEpisodeFocusRequester)
                                         .dpadRoute(
                                             up = firstFocusRequester,
                                             down = secondEpisodeFocusRequester
                                         )
-                                    1 -> Modifier
-                                        .focusRequester(secondEpisodeFocusRequester)
+                                    1 ->
+                                        Modifier.focusRequester(secondEpisodeFocusRequester)
                                         .dpadRoute(up = firstEpisodeFocusRequester)
                                     else -> Modifier
                                 }
@@ -3641,16 +3643,16 @@ internal fun CineHubTvSessionScreen(
                                 )
                                 catalog.items.forEachIndexed { itemIndex, item ->
                                     val catalogFocusModifier = when {
-                                        catalogIndex == 0 && itemIndex == 0 -> Modifier
-                                            .focusRequester(firstCatalogItemFocusRequester)
+                                        catalogIndex == 0 && itemIndex == 0 ->
+                                            Modifier.focusRequester(firstCatalogItemFocusRequester)
                                             .dpadRoute(
                                                 up = categoryFocusRequesters[
                                                     lastFocusedCategoryIndex.coerceIn(0, 2)
                                                 ],
                                                 down = secondCatalogItemFocusRequester
                                             )
-                                        catalogIndex == 0 && itemIndex == 1 -> Modifier
-                                            .focusRequester(secondCatalogItemFocusRequester)
+                                        catalogIndex == 0 && itemIndex == 1 ->
+                                            Modifier.focusRequester(secondCatalogItemFocusRequester)
                                             .dpadRoute(up = firstCatalogItemFocusRequester)
                                         else -> Modifier
                                     }
