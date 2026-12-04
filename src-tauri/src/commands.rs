@@ -1,6 +1,6 @@
 //! Comandos chamados pela interface web com `invoke`.
 
-use std::{future::Future, time::Duration};
+use std::{collections::HashMap, future::Future, time::Duration};
 
 use futures::future::join_all;
 use futures::stream::{self, StreamExt};
@@ -739,13 +739,19 @@ pub async fn media_proxy_url(
         .await
 }
 
-/// Revoga a URL local de mídia e todos os recursos HLS filhos da reprodução.
+/// Registra posters e backgrounds em lote no proxy de imagens seguro.
 #[tauri::command]
-pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
-    if let Some(Ok(proxy)) = state.media_proxy.get() {
-        proxy.unregister(&url).await?;
-    }
-    Ok(())
+pub async fn image_proxy_urls(
+    state: State<'_, AppState>,
+    urls: Vec<String>,
+) -> Result<HashMap<String, String>, String> {
+    let proxy = state
+        .image_proxy
+        .get_or_init(|| async { crate::image_proxy::ImageProxy::start().await })
+        .await
+        .as_ref()
+        .map_err(Clone::clone)?;
+    proxy.register_batch(&urls).await
 }
 
 /// Retorna estatísticas do torrent ativo, sem iniciar uma sessão nova.
