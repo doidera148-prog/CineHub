@@ -575,8 +575,8 @@ jobs:
 
           packages=(
             "platform-tools"
-            "platforms;android-34"
-            "build-tools;34.0.0"
+            "platforms;android-36"
+            "build-tools;36.0.0"
             "ndk;27.0.12077973"
             "emulator"
           )
@@ -600,8 +600,8 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/emulator/emulator"
-          test -d "$ANDROID_HOME/platforms/android-34"
-          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Extensão FFmpeg do Media3 (opcional, artefato SHA-256 fixado)
@@ -704,6 +704,31 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
+      - name: Fixar compileSdk e targetSdk em API 36
+        working-directory: src-tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("gen/android/app/build.gradle.kts")
+          content = gradle.read_text(encoding="utf-8")
+
+          for setting in ("compileSdk", "targetSdk"):
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              content, count = pattern.subn(r"\g<1>36\g<2>", content)
+              if count != 1:
+                  raise SystemExit(
+                      f"Esperada exatamente uma definição de {setting} no template Tauri; "
+                      f"encontradas {count}. Build bloqueado."
+                  )
+
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
+              raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
+
+          gradle.write_text(content, encoding="utf-8")
+          print("Android app configurado: compileSdk=36, targetSdk=36, minSdk=24")
+          PY
       - name: Remover dependências de teste obsoletas do módulo Tauri
         run: |
           python3 - <<'PY'
@@ -797,12 +822,17 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: cargo tauri android build --apk --split-per-abi
-      - name: Verificar scripts Gradle gerados pelo Tauri
+      - name: Verificar scripts Gradle e SDK Android efetivo
         run: |
+          set -euo pipefail
           test -f src-tauri/gen/android/tauri.settings.gradle || {
             echo "::error::O build do Tauri não gerou gen/android/tauri.settings.gradle."
             exit 1
           }
+          APP_GRADLE=src-tauri/gen/android/app/build.gradle.kts
+          grep -Eq '^[[:space:]]*compileSdk = 36[[:space:]]*$' "$APP_GRADLE"
+          grep -Eq '^[[:space:]]*targetSdk = 36[[:space:]]*$' "$APP_GRADLE"
+          grep -Eq '^[[:space:]]*minSdk = 24[[:space:]]*$' "$APP_GRADLE"
       - name: Testes unitários do plugin ExoPlayer
         working-directory: src-tauri/gen/android
         env:
@@ -885,14 +915,23 @@ jobs:
       - name: Verificar versionCode crescente nos APKs
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
           test -x "$BT/aapt" || {
-            echo "::error::aapt não está disponível em Android build-tools 34.0.0."
+            echo "::error::aapt não está disponível em Android build-tools 36.0.0."
             exit 1
           }
           apk_root=src-tauri/gen/android/app/build/outputs/apk
           for abi in arm arm64 x86 x86_64; do
             apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
+            badging=$("$BT/aapt" dump badging "$apk")
+            if ! grep -Fq "targetSdkVersion:'36'" <<< "$badging"; then
+              echo "::error::APK $abi não declara targetSdkVersion 36."
+              exit 1
+            fi
+            if ! grep -Fq "sdkVersion:'24'" <<< "$badging"; then
+              echo "::error::APK $abi não preservou minSdk 24."
+              exit 1
+            fi
             actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
             if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
               echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
@@ -909,7 +948,7 @@ jobs:
           KEY_PASS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             # PRs usam uma chave descartável para validar a instalação no emulador.
             keytool -genkeypair -keystore release.jks -storepass android -keypass android \
@@ -995,7 +1034,7 @@ jobs:
       - name: Auditar permissões e certificados dos APKs assinados
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p audit
           reference_signers=""
           # SHA-256 do certificado permanente das releases de produção build-756/build-808.
