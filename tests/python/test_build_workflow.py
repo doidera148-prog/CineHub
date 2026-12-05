@@ -107,7 +107,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         lint = job_block(self.workflow, "lint")
         checks = (
             "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check",
-            "prettier@3.6.2 --check",
+            "prettier@3.6.2",
             "node --check",
             "eslint@10.15.0",
             "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
@@ -127,8 +127,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             1,
             "A suíte Python deve ser executada uma única vez",
         )
-        self.assertIn("find .github src-tauri tests", lint)
-        self.assertLess(lint.find("actions/setup-node@"), lint.find("npx --yes prettier"))
+        self.assertIn("git diff --name-only -z \"$FORMAT_BASE\"...HEAD", lint)
+        self.assertLess(lint.find("actions/setup-node@"), lint.find("npm install --prefix"))
+        self.assertIn("node_modules/.bin/prettier", lint)
+        self.assertIn("--check \"${files[@]}\"", lint)
         self.assertLess(lint.find("actions/setup-node@"), lint.find("node --check"))
         self.assertIn("cargo install cargo-machete --version 0.8.0 --locked", lint)
         self.assertIn("cargo-machete-0.8.0-", lint)
