@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -147,6 +148,16 @@ class CineHubComposeShellActivity : ComponentActivity() {
         )
         isGoogleTvDevice =
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        val displayMetrics = resources.displayMetrics
+        Log.i(
+            "CineHubDisplay",
+            "widthDp=${resources.configuration.screenWidthDp} " +
+                "heightDp=${resources.configuration.screenHeightDp} " +
+                "density=${displayMetrics.density} " +
+                "densityDpi=${displayMetrics.densityDpi} " +
+                "fontScale=${resources.configuration.fontScale} " +
+                "leanback=$isGoogleTvDevice"
+        )
         val incomingSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
         Log.i(
             "CineHubComposeInit",
@@ -2731,6 +2742,9 @@ private fun CineHubPlatformSessionScreen(
         }
         return
     }
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
         var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
@@ -2780,8 +2794,11 @@ private fun CineHubPlatformSessionScreen(
             color = Color(0xFF090B12)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxSize().padding(
+                    horizontal = displayProfile.contentPaddingDp.dp,
+                    vertical = displayProfile.verticalPaddingDp.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2792,7 +2809,7 @@ private fun CineHubPlatformSessionScreen(
                         Text(
                             "CineHub",
                             color = Color.White,
-                            fontSize = 29.sp,
+                            fontSize = displayProfile.headerTitleSp.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         if (snapshot.screen == "home") {
@@ -2881,26 +2898,32 @@ private fun CineHubPlatformSessionScreen(
                             Text(
                                 catalog.title,
                                 color = Color(0xFFD8CCFF),
-                                fontSize = 19.sp,
+                                fontSize = displayProfile.catalogTitleSp.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(end = 16.dp)
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    displayProfile.posterSpacingDp.dp
+                                ),
+                                contentPadding = PaddingValues(
+                                    end = displayProfile.contentPaddingDp.dp
+                                )
                             ) {
                                 itemsIndexed(catalog.items) { _, item ->
                                     Column(
                                         modifier = Modifier
-                                            .width(122.dp)
+                                            .width(displayProfile.posterWidthDp.dp)
                                             .clickable { onSelect(item) }
                                             .focusable()
                                             .testTag("compose-catalog-item-${item.id}"),
-                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            displayProfile.posterTextSpacingDp.dp
+                                        )
                                     ) {
                                         Card(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(174.dp),
+                                                .height(displayProfile.posterHeightDp.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = CardDefaults.cardColors(
                                                 containerColor = Color(0xFF202033)
@@ -2934,14 +2957,14 @@ private fun CineHubPlatformSessionScreen(
                                             item.title,
                                             color = Color.White,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
+                                            fontSize = displayProfile.posterTitleSp.sp,
                                             maxLines = 2
                                         )
                                         if (item.subtitle.isNotBlank()) {
                                             Text(
                                                 item.subtitle,
                                                 color = Color(0xFF9CA3AF),
-                                                fontSize = 11.sp,
+                                                fontSize = displayProfile.posterSubtitleSp.sp,
                                                 maxLines = 1
                                             )
                                         }
