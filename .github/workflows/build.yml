@@ -122,6 +122,22 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Definir base para verificações incrementais
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ -n "$PR_BASE_SHA" ]]; then
+            echo "FORMAT_BASE=$PR_BASE_SHA" >> "$GITHUB_ENV"
+          elif [[ -n "$PUSH_BASE_SHA" && "$PUSH_BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            echo "FORMAT_BASE=$PUSH_BASE_SHA" >> "$GITHUB_ENV"
+          else
+            echo "FORMAT_BASE=$(git rev-parse HEAD^)" >> "$GITHUB_ENV"
+          fi
+
       - name: Configurar Node.js para verificações JavaScript
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -149,18 +165,17 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -d '' files < <(
-            git ls-files -z |
+            git diff --name-only -z "$FORMAT_BASE"...HEAD -- \
+              '*.js' '*.mjs' '*.cjs' '*.css' '*.html' '*.json' '*.jsonc' '*.json5' '*.yml' '*.yaml' '*.md' '*.mdx' '*.xml' '*.svg' |
               while IFS= read -r -d '' file; do
                 case "$file" in
                   .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
-                  *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.jsonc|*.json5|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
-                    printf '%s\0' "$file"
-                    ;;
                 esac
+                [[ -f "$file" ]] && printf '%s\\0' "$file"
               done
           )
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum arquivo compatível com Prettier requer verificação."
+            echo "Nenhum arquivo compatível com Prettier foi alterado."
           else
             npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
             "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
@@ -170,9 +185,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check ruff==0.14.10
-          mapfile -d '' files < <(git ls-files -z -- '*.py')
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.py' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum arquivo Python rastreado."
+            echo "Nenhum arquivo Python foi alterado."
           else
             ruff format --check "${files[@]}"
           fi
@@ -180,19 +195,19 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
-          mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.sh' '*.bash' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum script shell rastreado."
+            echo "Nenhum script shell foi alterado."
           else
             shfmt -d -i 2 -ci "${files[@]}"
           fi
       - name: Formatação TOML (Taplo)
         run: |
           set -euo pipefail
-          cargo install taplo-cli --version 0.9.3 --locked --force
-          mapfile -d '' files < <(git ls-files -z -- '*.toml')
+          cargo install taplo-cli --version 0.9.3 --locked
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.toml' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum arquivo TOML rastreado."
+            echo "Nenhum arquivo TOML foi alterado."
           else
             taplo fmt --check "${files[@]}"
           fi
