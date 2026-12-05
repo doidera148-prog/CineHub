@@ -33,6 +33,181 @@ const invoke = (cmd, args) => {
   return window.__TAURI__.core.invoke(cmd, args);
 };
 
+// Proxy de imagens: destinos remotos só são carregados após registro e validação no Rust.
+const imageProxyFields = new Set(['poster', 'background', 'logo', 'imageUrl', 'thumbnail']);
+const registeredImageProxyUrls = new Map();
+const rememberImageProxyUrl = (raw, local) => {
+  registeredImageProxyUrls.delete(raw);
+  registeredImageProxyUrls.set(raw, { url: local, expiresAt: Date.now() + 14 * 60 * 1000 });
+  while (registeredImageProxyUrls.size > 512) {
+    registeredImageProxyUrls.delete(registeredImageProxyUrls.keys().next().value);
+  }
+};
+const getRegisteredImageProxyUrl = (raw) => {
+  const entry = registeredImageProxyUrls.get(raw);
+  if (!entry) return '';
+  if (entry.expiresAt <= Date.now()) {
+    registeredImageProxyUrls.delete(raw);
+    return '';
+  }
+  registeredImageProxyUrls.delete(raw);
+  registeredImageProxyUrls.set(raw, entry);
+  return entry.url;
+};
+const isRegisteredImageProxyUrl = (value) => {
+  if (typeof value !== 'string') return false;
+  const now = Date.now();
+  for (const entry of registeredImageProxyUrls.values()) {
+    if (entry.expiresAt > now && entry.url === value) return true;
+  }
+  return false;
+};
+const getOriginalImageProxyUrl = (local) => {
+  for (const [raw, entry] of registeredImageProxyUrls) {
+    if (entry.url === local) return raw;
+  }
+  return '';
+};
+const isExternalImageUrl = (value) => typeof value === 'string' &&
+  /^https?:\/\//i.test(value) && !isRegisteredImageProxyUrl(value);
+async function proxyImageFields(value) {
+  if (!IS_TAURI || !value || typeof value !== 'object') return value;
+  const urls = new Set();
+  const seen = new WeakSet();
+  const collect = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    for (const [key, child] of Object.entries(node)) {
+      const original = imageProxyFields.has(key) && typeof child === 'string'
+        ? getOriginalImageProxyUrl(child) || child
+        : child;
+      if (imageProxyFields.has(key) && isExternalImageUrl(original) && !getRegisteredImageProxyUrl(original)) urls.add(original);
+      else if (child && typeof child === 'object') collect(child);
+    }
+  };
+  collect(value);
+  const mapped = Object.create(null);
+  const list = [...urls];
+  for (let i = 0; i < list.length; i += 64) {
+    const batch = list.slice(i, i + 64);
+    try {
+      const result = await call('image_proxy_urls', { urls: batch });
+      for (const [raw, local] of Object.entries(result || {})) {
+        if (typeof local === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/i.test(local)) {
+          mapped[raw] = local;
+          rememberImageProxyUrl(raw, local);
+        }
+      }
+    } catch (error) {
+      console.warn('[CineHub] image proxy registration failed:', error);
+    }
+  }
+  const rewrite = (node) => {
+    if (Array.isArray(node)) return node.map(rewrite);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [key, child] of Object.entries(node)) {
+      if (imageProxyFields.has(key) && typeof child === 'string') {
+        const original = getOriginalImageProxyUrl(child) || child;
+        out[key] = isExternalImageUrl(original)
+          ? mapped[original] || getRegisteredImageProxyUrl(original) || ''
+          : child;
+      } else out[key] = rewrite(child);
+    }
+    return out;
+  };
+  return rewrite(value);
+}
+function installImageProxyObserver() {
+  if (!IS_TAURI || !document.documentElement) return;
+  const pending = new Map();
+  let scheduled = false;
+  const drain = async () => {
+    try {
+      while (pending.size) {
+        const batch = [...pending.entries()].slice(0, 64);
+        batch.forEach(([element]) => pending.delete(element));
+        const urls = [...new Set(batch.map(([, item]) => item.raw))];
+        let mapped = {};
+        try {
+          mapped = await call('image_proxy_urls', { urls });
+          for (const [raw, local] of Object.entries(mapped || {})) {
+            if (typeof local === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/i.test(local)) {
+              rememberImageProxyUrl(raw, local);
+            }
+          }
+        } catch (error) {
+          console.warn('[CineHub] image proxy unavailable:', error);
+        }
+        for (const [element, item] of batch) {
+          const local = mapped?.[item.raw] || '';
+          if (element.isConnected) item.apply(local);
+        }
+      }
+    } finally {
+      scheduled = false;
+      if (pending.size) {
+        scheduled = true;
+        queueMicrotask(drain);
+      }
+    }
+  };
+  const enqueue = (element, raw, apply) => {
+    if (!isExternalImageUrl(raw)) return;
+    const original = getOriginalImageProxyUrl(raw) || raw;
+    const cached = getRegisteredImageProxyUrl(original);
+    if (cached) {
+      apply(cached);
+      return;
+    }
+    pending.set(element, { raw: original, apply });
+    if (!scheduled) {
+      scheduled = true;
+      queueMicrotask(drain);
+    }
+  };
+  const inspectElement = (node) => {
+    if (!(node instanceof Element)) return;
+    if ((node instanceof HTMLImageElement || node instanceof HTMLSourceElement) && node.hasAttribute('srcset')) {
+      node.removeAttribute('srcset');
+    }
+    if (node instanceof HTMLImageElement && node.hasAttribute('src')) {
+      const raw = node.getAttribute('src');
+      if (isExternalImageUrl(raw)) {
+        node.removeAttribute('src');
+        enqueue(node, raw, (local) => { if (local) node.setAttribute('src', local); });
+      }
+    }
+    const style = node.getAttribute('style') || '';
+    const match = style.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
+    if (match && isExternalImageUrl(match[1])) {
+      const raw = match[1];
+      node.style.backgroundImage = 'none';
+      enqueue(node, raw, (local) => { node.style.backgroundImage = local ? 'url("' + local + '")' : 'none'; });
+    }
+  };
+  const inspect = (node) => {
+    if (!(node instanceof Element)) return;
+    inspectElement(node);
+    node.querySelectorAll?.('img[src], img[srcset], source[srcset], [style*="url("]').forEach(inspectElement);
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'childList') record.addedNodes.forEach(inspect);
+      else inspectElement(record.target);
+    }
+  }).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['src', 'srcset', 'style'],
+  });
+  inspect(document.documentElement);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
+} else {
+  installImageProxyObserver();
+}
+
 // Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
 const composeInitTraceId = globalThis.crypto?.randomUUID?.() ||
   Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -624,7 +799,11 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   pendingStreamSelection: null,
   addonUrls: Object.create(null),
   async openSession(payload) {
-    const result = await call('plugin:exoplayer|open_compose_session', { payload: String(payload || '') });
+    let normalized = payload;
+    if (typeof normalized === 'string') { try { normalized = JSON.parse(normalized); } catch { /* mantém payload legado */ } }
+    if (normalized && typeof normalized === 'object') normalized = await proxyImageFields(normalized);
+    const serialized = typeof normalized === 'string' ? normalized : JSON.stringify(normalized ?? {});
+    const result = await call('plugin:exoplayer|open_compose_session', { payload: serialized });
     if (!result?.sessionId || !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)) {
       throw new Error('Identificador de sessão Compose inválido.');
     }
@@ -632,7 +811,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     this.lastSequence = 0;
     this.currentScreen = 'home';
     this.navigationStack = [];
-    this.snapshots.home = String(payload || '');
+    this.snapshots.home = serialized;
     return result.sessionId;
   },
   pushCurrentScreen(targetScreen) {
@@ -647,7 +826,10 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
-    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
+    let normalized = payload;
+    if (typeof normalized === 'string') { try { normalized = JSON.parse(normalized); } catch { /* mantém payload legado */ } }
+    if (normalized && typeof normalized === 'object') normalized = await proxyImageFields(normalized);
+    const serialized = typeof normalized === 'string' ? normalized : JSON.stringify(normalized ?? {});
     if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
     const result = await call('plugin:exoplayer|update_compose_session', {
       sessionId: this.sessionId, screen, payload: serialized,
