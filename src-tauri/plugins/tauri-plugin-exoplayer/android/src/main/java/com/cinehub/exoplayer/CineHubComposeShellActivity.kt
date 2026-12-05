@@ -321,7 +321,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                         "settings_save",
                                         mapOf(
                                             "theme" to values.optString("theme"),
-                                            "subtitleLanguage" to values.optString("subtitleLanguage"),
+                                            "subtitleLanguage" to values.optString(
+                                                "subtitleLanguage"
+                                            ),
                                             "skipSegments" to
                                                 values.optBoolean("skipSegments").toString(),
                                             "telemetryEnabled" to
