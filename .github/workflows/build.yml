@@ -715,15 +715,15 @@ jobs:
           content = gradle.read_text(encoding="utf-8")
 
           for setting in ("compileSdk", "targetSdk"):
-              pattern = re.compile(rf"(?m)^([ \\t]*{setting}[ \\t]*=[ \\t]*)\\d+([ \\t]*)$")
-              content, count = pattern.subn(r"\\g<1>36\\g<2>", content)
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              content, count = pattern.subn(r"\g<1>36\g<2>", content)
               if count != 1:
                   raise SystemExit(
                       f"Esperada exatamente uma definição de {setting} no template Tauri; "
                       f"encontradas {count}. Build bloqueado."
                   )
 
-          if not re.search(r"(?m)^[ \\t]*minSdk[ \\t]*=[ \\t]*24[ \\t]*$", content):
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
               raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
 
           gradle.write_text(content, encoding="utf-8")
