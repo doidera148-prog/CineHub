@@ -110,7 +110,11 @@ function installImageProxyObserver() {
         let mapped = {};
         try {
           mapped = await call('image_proxy_urls', { urls });
-          for (const [raw, local] of Object.entries(mapped || {})) registeredImageProxyUrls.set(raw, local);
+          for (const [raw, local] of Object.entries(mapped || {})) {
+            if (typeof local === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/i.test(local)) {
+              rememberImageProxyUrl(raw, local);
+            }
+          }
         } catch (error) {
           console.warn('[CineHub] image proxy unavailable:', error);
         }
