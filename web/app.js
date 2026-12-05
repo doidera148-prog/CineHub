@@ -35,7 +35,7 @@ const invoke = (cmd, args) => {
 
 // Proxy de imagens: destinos remotos só são carregados após registro e validação no Rust.
 const imageProxyFields = new Set(['poster', 'background', 'logo', 'imageUrl', 'thumbnail']);
-const registeredImageProxyUrls = new Set();
+const registeredImageProxyUrls = new Map();
 const isExternalImageUrl = (value) => typeof value === 'string' &&
   /^https?:\/\//i.test(value) && !/^http:\/\/127\.0\.0\.1:/i.test(value);
 async function proxyImageFields(value) {
@@ -60,7 +60,7 @@ async function proxyImageFields(value) {
       for (const [raw, local] of Object.entries(result || {})) {
         if (typeof local === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/i.test(local)) {
           mapped[raw] = local;
-          registeredImageProxyUrls.add(raw);
+          registeredImageProxyUrls.set(raw, local);
         }
       }
     } catch (error) {
@@ -72,7 +72,7 @@ async function proxyImageFields(value) {
     if (!node || typeof node !== 'object') return node;
     const out = {};
     for (const [key, child] of Object.entries(node)) {
-      if (imageProxyFields.has(key) && isExternalImageUrl(child)) out[key] = mapped[child] || '';
+      if (imageProxyFields.has(key) && isExternalImageUrl(child)) out[key] = mapped[child] || registeredImageProxyUrls.get(child) || '';
       else out[key] = rewrite(child);
     }
     return out;
@@ -92,7 +92,7 @@ function installImageProxyObserver() {
         let mapped = {};
         try {
           mapped = await call('image_proxy_urls', { urls });
-          for (const raw of Object.keys(mapped || {})) registeredImageProxyUrls.add(raw);
+          for (const [raw, local] of Object.entries(mapped || {})) registeredImageProxyUrls.set(raw, local);
         } catch (error) {
           console.warn('[CineHub] image proxy unavailable:', error);
         }
