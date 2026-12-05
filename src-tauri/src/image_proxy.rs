@@ -266,7 +266,16 @@ async fn serve_image(
     let mut url = original_url.clone();
     let mut final_response = None;
     for _ in 0..=MAX_REDIRECTS {
-        if !valid_url(&url) || !crate::addon::is_safe_url(url.as_str()).await {
+        if !valid_url(&url) {
+            return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
+        }
+        let safe = tokio::time::timeout(
+            DNS_LOOKUP_TIMEOUT,
+            crate::addon::is_safe_url(url.as_str()),
+        )
+        .await
+        .unwrap_or(false);
+        if !safe {
             return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
         }
         let response = state
