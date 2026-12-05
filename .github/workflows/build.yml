@@ -169,6 +169,7 @@ jobs:
               '*.js' '*.mjs' '*.cjs' '*.css' '*.html' '*.json' '*.jsonc' '*.json5' '*.yml' '*.yaml' '*.md' '*.mdx' '*.xml' '*.svg' |
               while IFS= read -r -d '' file; do
                 case "$file" in
+                # web/app.js is a legacy monolith; avoid an unrelated whole-file reformat.
                   .github/workflows/build.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
                 esac
                 [[ -f "$file" ]] && printf '%s\0' "$file"
@@ -181,13 +182,6 @@ jobs:
             "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
               --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
           fi
-      - name: Diagnosticar saída Prettier do manifesto Android
-        if: failure()
-        run: |
-          "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
-            --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" \
-            --write src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/AndroidManifest.xml
-          git diff --no-ext-diff -- src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/AndroidManifest.xml
       - name: Formatação Python (Ruff)
         run: |
           set -euo pipefail
