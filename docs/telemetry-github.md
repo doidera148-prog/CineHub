@@ -46,7 +46,6 @@ O agente deve investigar, testar e propor uma Pull Request. Nenhuma automação 
 - Não enviar arquivos de diagnóstico completos automaticamente.
 - O usuário deve poder desativar a telemetria; falha no envio nunca pode bloquear o uso do CineHub.
 
-
 ## Contexto técnico adicional (sem dados sensíveis)
 
 As Issues automáticas incluem origem do diagnóstico, tipo de erro JavaScript em lista fechada, grupo de operação em lista fechada e duração em milissegundos quando aplicável. O cliente nunca envia stack trace, nome de arquivo, URL, caminho local, argumentos de comandos ou mensagem original. O Worker valida os campos e rejeita valores fora das listas ou durações fora de 0 a 600000 ms.
