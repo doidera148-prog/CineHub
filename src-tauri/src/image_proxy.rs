@@ -25,6 +25,10 @@ const MAX_BYTES: usize = 8 * 1024 * 1024;
 const CACHE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_URLS: usize = 512;
 const MAX_REDIRECTS: usize = 3;
+const DNS_CONCURRENCY: usize = 4;
+const MAX_DNS_HOSTS_PER_BATCH: usize = 64;
+const DNS_LOOKUP_TIMEOUT: Duration = Duration::from_secs(3);
+const DNS_BATCH_TIMEOUT: Duration = Duration::from_secs(8);
 const TTL: Duration = Duration::from_secs(900);
 const MIME: &[&str] = &[
     "image/jpeg",
@@ -51,6 +55,7 @@ struct StateData {
     cache: Arc<Mutex<HashMap<String, Cached>>>,
     cache_size: Arc<Mutex<usize>>,
     permits: Arc<Semaphore>,
+    dns_permits: Arc<Semaphore>,
 }
 pub struct ImageProxy {
     address: SocketAddr,
@@ -76,6 +81,7 @@ impl ImageProxy {
             cache: Arc::new(Mutex::new(HashMap::new())),
             cache_size: Arc::new(Mutex::new(0)),
             permits: Arc::new(Semaphore::new(1)),
+            dns_permits: Arc::new(Semaphore::new(DNS_CONCURRENCY)),
         };
         let app = Router::new()
             .route("/image/{token}", get(serve_image))
@@ -95,8 +101,8 @@ impl ImageProxy {
         if raw_urls.len() > 256 {
             return Err("lote de imagens excede 256 URLs".into());
         }
-        let mut safe_urls = Vec::new();
-        let mut safe_hosts = HashMap::<String, bool>::new();
+        let mut candidates = Vec::new();
+        let mut probes = HashMap::<String, String>::new();
         for raw in raw_urls {
             if raw.len() > 2048 {
                 continue;
@@ -107,18 +113,45 @@ impl ImageProxy {
             if !valid_url(&url) {
                 continue;
             }
-            let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-            let safe = if let Some(safe) = safe_hosts.get(&host) {
-                *safe
-            } else {
-                let safe = crate::addon::is_safe_url(url.as_str()).await;
-                safe_hosts.insert(host, safe);
-                safe
-            };
-            if safe {
-                safe_urls.push((raw.clone(), url));
-            }
+            let key = dns_cache_key(&url);
+            probes.entry(key.clone()).or_insert_with(|| url.to_string());
+            candidates.push((raw.clone(), url, key));
         }
+        if probes.len() > MAX_DNS_HOSTS_PER_BATCH {
+            return Err("lote de imagens contém hosts demais para validação DNS".into());
+        }
+
+        // A semáforo é compartilhado por todos os lotes: mesmo chamadas IPC concorrentes
+        // nunca iniciam mais de quatro verificações DNS simultâneas nesta instância.
+        let dns_permits = Arc::clone(&self.state.dns_permits);
+        let checks = futures::stream::iter(probes.into_iter().map(|(key, probe)| {
+            let dns_permits = Arc::clone(&dns_permits);
+            async move {
+                let Ok(_permit) = dns_permits.acquire_owned().await else {
+                    return (key, false);
+                };
+                let safe = tokio::time::timeout(
+                    DNS_LOOKUP_TIMEOUT,
+                    crate::addon::is_safe_url(&probe),
+                )
+                .await
+                .unwrap_or(false);
+                (key, safe)
+            }
+        }))
+        .buffer_unordered(DNS_CONCURRENCY)
+        .collect::<Vec<_>>();
+        let safe_hosts: HashMap<String, bool> = tokio::time::timeout(DNS_BATCH_TIMEOUT, checks)
+            .await
+            .map_err(|_| "tempo limite ao validar hosts de imagens".to_string())?
+            .into_iter()
+            .collect();
+        let safe_urls: Vec<(String, Url)> = candidates
+            .into_iter()
+            .filter_map(|(raw, url, key)| {
+                safe_hosts.get(&key).copied().unwrap_or(false).then_some((raw, url))
+            })
+            .collect();
 
         let now = Instant::now();
         let mut urls = self.state.urls.lock().await;
@@ -154,6 +187,15 @@ impl ImageProxy {
         }
         Ok(result)
     }
+}
+
+fn dns_cache_key(url: &Url) -> String {
+    format!(
+        "{}://{}:{}",
+        url.scheme(),
+        url.host_str().unwrap_or_default().to_ascii_lowercase(),
+        url.port_or_known_default().unwrap_or_default()
+    )
 }
 
 fn valid_url(url: &Url) -> bool {
@@ -334,6 +376,16 @@ fn respond(body: bytes::Bytes, mime: &'static str) -> Result<Response, (StatusCo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dns_cache_key_keeps_scheme_and_effective_port_distinct() {
+        let https = Url::parse("https://cdn.example.org/poster.jpg").unwrap();
+        let http = Url::parse("http://cdn.example.org/poster.jpg").unwrap();
+        let custom_port = Url::parse("https://cdn.example.org:8443/poster.jpg").unwrap();
+
+        assert_ne!(dns_cache_key(&https), dns_cache_key(&http));
+        assert_ne!(dns_cache_key(&https), dns_cache_key(&custom_port));
+    }
+
     #[test]
     fn rejects_svg_and_non_images() {
         assert_eq!(image_mime("image/svg+xml"), None);
