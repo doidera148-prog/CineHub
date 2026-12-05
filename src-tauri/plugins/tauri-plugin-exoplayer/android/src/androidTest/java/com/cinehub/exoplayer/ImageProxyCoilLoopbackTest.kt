@@ -53,10 +53,10 @@ class ImageProxyCoilLoopbackTest {
                         output.toByteArray()
                     }
                     val headers = (
-                        "HTTP/1.1 200 OK\\r\\n" +
-                            "Content-Type: image/png\\r\\n" +
-                            "Content-Length: ${image.size}\\r\\n" +
-                            "Connection: close\\r\\n\\r\\n"
+                        "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: image/png\r\n" +
+                            "Content-Length: ${image.size}\r\n" +
+                            "Connection: close\r\n\r\n"
                         ).toByteArray(StandardCharsets.US_ASCII)
                     socket.getOutputStream().apply {
                         write(headers)
