@@ -185,7 +185,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check ruff==0.14.10
-          mapfile -d '' files < <(git ls-files -z -- '*.py')
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.py')
+          else
+            mapfile -d '' files < <(git ls-files -z -- '*.py')
+          fi
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo Python rastreado."
           else
@@ -195,7 +200,12 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
-          mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.sh' '*.bash')
+          else
+            mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
+          fi
           if (("${#files[@]}" == 0)); then
             echo "Nenhum script shell rastreado."
           else
@@ -205,7 +215,12 @@ jobs:
         run: |
           set -euo pipefail
           cargo install taplo-cli --version 0.9.3 --locked --force
-          mapfile -d '' files < <(git ls-files -z -- '*.toml')
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.toml')
+          else
+            mapfile -d '' files < <(git ls-files -z -- '*.toml')
+          fi
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo TOML rastreado."
           else
