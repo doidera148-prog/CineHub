@@ -156,7 +156,7 @@ jobs:
                   case "$file" in
                     .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
                     *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
-                      printf '%s\\0' "$file"
+                      printf '%s\0' "$file"
                       ;;
                   esac
                 done
@@ -168,7 +168,7 @@ jobs:
                   case "$file" in
                     .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
                     *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
-                      printf '%s\\0' "$file"
+                      printf '%s\0' "$file"
                       ;;
                   esac
                 done
