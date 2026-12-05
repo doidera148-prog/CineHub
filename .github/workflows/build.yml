@@ -151,7 +151,7 @@ jobs:
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
             mapfile -d '' files < <(
-              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests web infra |
+              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" |
                 while IFS= read -r -d '' file; do
                   case "$file" in
                     .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
@@ -163,7 +163,7 @@ jobs:
             )
           else
             mapfile -d '' files < <(
-              git ls-files -z -- .github src-tauri tests web infra |
+              git ls-files -z |
                 while IFS= read -r -d '' file; do
                   case "$file" in
                     .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
