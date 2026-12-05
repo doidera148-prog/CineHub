@@ -247,11 +247,26 @@ async fn serve_image(
     if token.len() != 32 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err((StatusCode::NOT_FOUND, "not found".into()));
     }
+    // Valida o token e atende cache hits antes de consumir o único slot de fetch.
+    // Assim, tokens inválidos/cache hits não ficam presos atrás de uma transferência lenta.
+    let target = {
+        let mut urls = state.urls.lock().await;
+        urls.retain(|_, v| v.expires > Instant::now());
+        urls.get(&token).cloned()
+    }
+    .ok_or((StatusCode::NOT_FOUND, "expired".into()))?;
+    if let Some((body, mime)) = get_cached(&state, target.url.as_str()).await {
+        return respond(body, mime);
+    }
+
     let _permit = state
         .permits
         .acquire()
         .await
         .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "busy".into()))?;
+
+    // Outro request pode ter preenchido o cache enquanto este aguardava o slot.
+    // Revalida também o token para respeitar expiração durante a espera.
     let target = {
         let mut urls = state.urls.lock().await;
         urls.retain(|_, v| v.expires > Instant::now());
