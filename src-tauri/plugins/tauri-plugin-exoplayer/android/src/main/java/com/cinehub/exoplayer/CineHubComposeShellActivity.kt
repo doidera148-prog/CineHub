@@ -2903,8 +2903,12 @@ private fun CineHubPlatformSessionScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(displayProfile.posterSpacingDp.dp),
-                                contentPadding = PaddingValues(end = displayProfile.contentPaddingDp.dp)
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    displayProfile.posterSpacingDp.dp
+                                ),
+                                contentPadding = PaddingValues(
+                                    end = displayProfile.contentPaddingDp.dp
+                                )
                             ) {
                                 itemsIndexed(catalog.items) { _, item ->
                                     Column(
@@ -2913,7 +2917,9 @@ private fun CineHubPlatformSessionScreen(
                                             .clickable { onSelect(item) }
                                             .focusable()
                                             .testTag("compose-catalog-item-${item.id}"),
-                                        verticalArrangement = Arrangement.spacedBy(displayProfile.posterTextSpacingDp.dp)
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            displayProfile.posterTextSpacingDp.dp
+                                        )
                                     ) {
                                         Card(
                                             modifier = Modifier
