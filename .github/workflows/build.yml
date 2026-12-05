@@ -932,6 +932,15 @@ jobs:
               echo "::error::APK $abi não preservou minSdk 24."
               exit 1
             fi
+            badging=$("$BT/aapt" dump badging "$apk")
+            if ! grep -Fq "targetSdkVersion:'36'" <<< "$badging"; then
+              echo "::error::APK $abi não declara targetSdkVersion 36."
+              exit 1
+            fi
+            if ! grep -Fq "sdkVersion:'24'" <<< "$badging"; then
+              echo "::error::APK $abi não preservou minSdk 24."
+              exit 1
+            fi
             actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
             if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
               echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
