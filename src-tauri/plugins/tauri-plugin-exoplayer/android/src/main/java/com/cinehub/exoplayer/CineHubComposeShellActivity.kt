@@ -708,7 +708,10 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                     release,
                                     selection.kind
                                 ).filter { it.isNotBlank() }.joinToString(" · "),
-                                poster = meta.optString("poster").trim().take(2_048).takeIf(::isAllowedPosterUrl)
+                                poster = meta.optString("poster")
+                                    .trim()
+                                    .take(2_048)
+                                    .takeIf(::isAllowedPosterUrl)
                             )
                         )
                     }
