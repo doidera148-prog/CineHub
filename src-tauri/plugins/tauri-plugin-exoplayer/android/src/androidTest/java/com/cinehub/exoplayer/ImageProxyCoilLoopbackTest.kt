@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.graphics.Bitmap
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil.compose.AsyncImage
@@ -70,18 +71,24 @@ class ImageProxyCoilLoopbackTest {
         val completed = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>()
         try {
-            composeRule.setContent {
-                AsyncImage(
-                    model = "http://127.0.0.1:${server.localPort}/image/$token",
-                    contentDescription = "Imagem local do proxy",
-                    onState = { state ->
-                        when (state) {
-                            is AsyncImagePainter.State.Success -> completed.countDown()
-                            is AsyncImagePainter.State.Error -> {
-                                failure.set(state.result.throwable)
-                                completed.countDown()
-                            }
-                            else -> Unit
+            composeRule.activity.runOnUiThread {
+                composeRule.activity.setContentView(
+                    ComposeView(composeRule.activity).apply {
+                        setContent {
+                            AsyncImage(
+                                model = "http://127.0.0.1:${server.localPort}/image/$token",
+                                contentDescription = "Imagem local do proxy",
+                                onState = { state ->
+                                    when (state) {
+                                        is AsyncImagePainter.State.Success -> completed.countDown()
+                                        is AsyncImagePainter.State.Error -> {
+                                            failure.set(state.result.throwable)
+                                            completed.countDown()
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                            )
                         }
                     }
                 )
