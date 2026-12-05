@@ -497,6 +497,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_LIBRARY_REMOVE_ID, safeId))
         finish()
     }
+
     private fun submitSearch(rawQuery: String) {
         val query = ComposeSearchPolicy.normalizeQuery(rawQuery) ?: return
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SEARCH_QUERY, query))
