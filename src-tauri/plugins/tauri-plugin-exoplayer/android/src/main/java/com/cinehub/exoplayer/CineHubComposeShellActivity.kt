@@ -2713,10 +2713,6 @@ private fun CineHubPlatformSessionScreen(
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp,
-        isGoogleTv = isGoogleTv
-    )
     if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
         CineHubSettingsScreen(
             isGoogleTv = isGoogleTv,
@@ -2746,6 +2742,9 @@ private fun CineHubPlatformSessionScreen(
         }
         return
     }
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
         var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
