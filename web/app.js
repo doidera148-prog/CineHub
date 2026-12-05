@@ -54,8 +54,16 @@ const getRegisteredImageProxyUrl = (raw) => {
   registeredImageProxyUrls.set(raw, entry);
   return entry.url;
 };
+const isRegisteredImageProxyUrl = (value) => {
+  if (typeof value !== 'string') return false;
+  const now = Date.now();
+  for (const entry of registeredImageProxyUrls.values()) {
+    if (entry.expiresAt > now && entry.url === value) return true;
+  }
+  return false;
+};
 const isExternalImageUrl = (value) => typeof value === 'string' &&
-  /^https?:\/\//i.test(value) && !/^http:\/\/127\.0\.0\.1:/i.test(value);
+  /^https?:\/\//i.test(value) && !isRegisteredImageProxyUrl(value);
 async function proxyImageFields(value) {
   if (!IS_TAURI || !value || typeof value !== 'object') return value;
   const urls = new Set();
