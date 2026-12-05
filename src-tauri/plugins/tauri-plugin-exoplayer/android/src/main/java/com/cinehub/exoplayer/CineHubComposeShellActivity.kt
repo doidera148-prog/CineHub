@@ -2387,9 +2387,9 @@ private fun CineHubComposeStreams(
     onClose: () -> Unit,
     onSelect: (Int, String) -> Unit
 ) {
-        val displayProfile = resolveCineHubDisplayProfile(
-            widthDp = LocalConfiguration.current.screenWidthDp
-        )
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
