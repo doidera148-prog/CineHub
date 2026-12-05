@@ -133,6 +133,11 @@ function installImageProxyObserver() {
   };
   const enqueue = (element, raw, apply) => {
     if (!isExternalImageUrl(raw)) return;
+    const cached = getRegisteredImageProxyUrl(raw);
+    if (cached) {
+      apply(cached);
+      return;
+    }
     pending.set(element, { raw, apply });
     if (!scheduled) {
       scheduled = true;
