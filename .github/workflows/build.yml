@@ -122,6 +122,22 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Definir base para verificações incrementais
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ -n "$PR_BASE_SHA" ]]; then
+            echo "FORMAT_BASE=$PR_BASE_SHA" >> "$GITHUB_ENV"
+          elif [[ -n "$PUSH_BASE_SHA" && "$PUSH_BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            echo "FORMAT_BASE=$PUSH_BASE_SHA" >> "$GITHUB_ENV"
+          else
+            echo "FORMAT_BASE=$(git rev-parse HEAD^)" >> "$GITHUB_ENV"
+          fi
+
       - name: Configurar Node.js para verificações JavaScript
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -145,32 +161,55 @@ jobs:
         with:
           path: ~/.npm/_cacache
           key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
-      - name: Formatação YAML e JSON (Prettier)
+      - name: Formatação de JavaScript, CSS, HTML, JSON, YAML, Markdown e XML (Prettier)
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-            mapfile -d '' files < <(
-              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests |
-                while IFS= read -r -d '' file; do
-                  case "$file" in
-                    .github/workflows/build.yml) continue ;;
-                    *.yml|*.yaml|*.json)
-                      case "$file" in */target/*|*/gen/*) continue ;; esac
-                      printf '%s\0' "$file"
-                      ;;
-                  esac
-                done
-            )
-          else
-            mapfile -d '' files < <(find .github src-tauri tests -type f \
-              \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
-              -not -path '*/target/*' -not -path '*/gen/*' -print0)
-          fi
-
+          set -euo pipefail
+          mapfile -d '' files < <(
+            git diff --name-only -z "$FORMAT_BASE"...HEAD -- \
+              '*.js' '*.mjs' '*.cjs' '*.css' '*.html' '*.json' '*.jsonc' '*.json5' '*.yml' '*.yaml' '*.md' '*.mdx' '*.xml' '*.svg' |
+              while IFS= read -r -d '' file; do
+                case "$file" in
+                  .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                esac
+                [[ -f "$file" ]] && printf '%s\0' "$file"
+              done
+          )
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum YAML/JSON alterado requer verificação Prettier."
+            echo "Nenhum arquivo compatível com Prettier foi alterado."
           else
-            npx --yes prettier@3.6.2 --check "${files[@]}"
+            npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
+            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
+              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
+          fi
+      - name: Formatação Python (Ruff)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check ruff==0.14.10
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.py' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum arquivo Python foi alterado."
+          else
+            ruff format --check "${files[@]}"
+          fi
+      - name: Formatação de scripts shell (shfmt)
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.sh' '*.bash' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum script shell foi alterado."
+          else
+            shfmt -d -i 2 -ci "${files[@]}"
+          fi
+      - name: Formatação TOML (Taplo)
+        run: |
+          set -euo pipefail
+          cargo install taplo-cli --version 0.9.3 --locked
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.toml' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum arquivo TOML foi alterado."
+          else
+            taplo fmt --check "${files[@]}"
           fi
       - name: Verificar sintaxe de todos os arquivos JavaScript
         run: |
@@ -279,6 +318,30 @@ jobs:
     continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.platform == 'windows-latest' && '0' || '1' }}
+      - name: Verificar formatação PowerShell (PSScriptAnalyzer)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+          $files = @(git diff --name-only $env:FORMAT_BASE $env:GITHUB_SHA -- '*.ps1' '*.psm1' '*.psd1')
+          foreach ($file in $files) {
+            $original = [System.IO.File]::ReadAllText($file)
+            $formatted = Invoke-Formatter -ScriptDefinition $original
+            $normalize = { param([string]$value) $value -replace "`r`n?", "`n" }
+            if ((& $normalize $formatted) -cne (& $normalize $original)) {
+              Write-Error "Formatação PowerShell divergente: $file. Execute Invoke-Formatter para corrigir."
+            }
+          }
+          if ($files.Count -eq 0) {
+            Write-Host 'Nenhum arquivo PowerShell foi alterado neste commit/PR.'
+          }
       - name: Aplicar versão resolvida antes de compilar os pacotes desktop
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -491,6 +554,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Aplicar versão resolvida para o APK
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -769,6 +834,33 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintCheck
+      - name: Detectar arquivos Kotlin alterados do atualizador
+        id: updater-kotlin
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$PR_BASE_SHA"
+          if [[ -z "$base" || "$base" == "0000000000000000000000000000000000000000" ]]; then
+            base="$PUSH_BASE_SHA"
+          fi
+          if [[ -z "$base" || "$base" == "0000000000000000000000000000000000000000" ]]; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          if git diff --name-only "$base"...HEAD -- src-tauri/plugins/tauri-plugin-android-updater/android/src | grep -qE '\.kt$'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhum fonte Kotlin do atualizador foi alterado; KtLint não precisa revalidar arquivos legados."
+          fi
+      - name: Verificar formatação Kotlin do atualizador Android (ktlint)
+        if: steps.updater-kotlin.outputs.changed == 'true'
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintCheck
       - name: Salvar cache do Gradle Android
         if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
