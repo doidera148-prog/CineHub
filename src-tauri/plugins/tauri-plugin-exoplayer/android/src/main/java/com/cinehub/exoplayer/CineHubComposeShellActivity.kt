@@ -1528,7 +1528,11 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                     "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
                     "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
                 color = Color(0xFF9CA3AF),
-                fontSize = if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 12.sp else 13.sp
+                fontSize = if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {
+                    12.sp
+                } else {
+                    13.sp
+                }
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(
