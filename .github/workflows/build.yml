@@ -189,6 +189,7 @@ jobs:
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo Python foi alterado."
           else
+            ruff format --diff "${files[@]}" || true
             ruff format --check "${files[@]}"
           fi
       - name: Formatação de scripts shell (shfmt)
