@@ -152,7 +152,7 @@ function installImageProxyObserver() {
       queueMicrotask(drain);
     }
   };
-  const inspect = (node) => {
+  const inspectElement = (node) => {
     if (!(node instanceof Element)) return;
     if ((node instanceof HTMLImageElement || node instanceof HTMLSourceElement) && node.hasAttribute('srcset')) {
       node.removeAttribute('srcset');
@@ -165,18 +165,22 @@ function installImageProxyObserver() {
       }
     }
     const style = node.getAttribute('style') || '';
-    const match = style.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
+    const match = style.match(/url\\(["']?(https?:\\/\\/[^"')]+)["']?\\)/i);
     if (match && isExternalImageUrl(match[1])) {
       const raw = match[1];
       node.style.backgroundImage = 'none';
       enqueue(node, raw, (local) => { node.style.backgroundImage = local ? 'url("' + local + '")' : 'none'; });
     }
-    node.querySelectorAll?.('img[src], img[srcset], source[srcset], [style*="url("]').forEach(inspect);
+  };
+  const inspect = (node) => {
+    if (!(node instanceof Element)) return;
+    inspectElement(node);
+    node.querySelectorAll?.('img[src], img[srcset], source[srcset], [style*="url("]').forEach(inspectElement);
   };
   new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(inspect);
-      else inspect(record.target);
+      else inspectElement(record.target);
     }
   }).observe(document.documentElement, {
     subtree: true, childList: true, attributes: true,
