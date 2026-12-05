@@ -566,6 +566,21 @@ private fun CineHubSettingsScreen(
     }
 }
 
+internal fun isAllowedPosterUrl(raw: String): Boolean = runCatching {
+    val uri = java.net.URI(raw.trim())
+    val scheme = uri.scheme ?: return@runCatching false
+    val portIsValid = uri.port == -1 || uri.port in 1..65_535
+    when {
+        scheme.equals("https", ignoreCase = true) ->
+            !uri.host.isNullOrBlank() && uri.userInfo == null && portIsValid
+        scheme.equals("http", ignoreCase = true) ->
+            uri.host == "127.0.0.1" && uri.port in 1..65_535 && uri.userInfo == null &&
+                uri.query == null && uri.fragment == null &&
+                Regex("^/image/[a-fA-F0-9]{32}$").matches(uri.path.orEmpty())
+        else -> false
+    }
+}.getOrDefault(false)
+
 internal data class PreviewItem(
     val id: String,
     val kind: String,
@@ -693,10 +708,7 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                     release,
                                     selection.kind
                                 ).filter { it.isNotBlank() }.joinToString(" · "),
-                                poster = meta.optString("poster").trim().take(2_048).takeIf {
-                                    it.startsWith("https://") &&
-                                        android.net.Uri.parse(it).host?.isNotBlank() == true
-                                }
+                                poster = meta.optString("poster").trim().take(2_048).takeIf(::isAllowedPosterUrl)
                             )
                         )
                     }
