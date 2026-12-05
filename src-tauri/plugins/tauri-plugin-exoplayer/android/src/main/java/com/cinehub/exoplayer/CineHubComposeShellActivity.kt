@@ -219,144 +219,144 @@ class CineHubComposeShellActivity : ComponentActivity() {
             )
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                // Android 15 enforces edge-to-edge for apps targeting SDK 35.
-                // Keep every mobile Compose route inside system bars and display cutouts.
-                Box(modifier = Modifier.fillMaxSize()) {
-                    CineHubPlatformSessionScreen(
-                        isGoogleTv = isGoogleTvDevice,
-                        snapshot = sessionSnapshot,
-                        onNavigate = { route ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route))
-                            }
-                        },
-                        onSearch = { query ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "search_submit",
-                                    mapOf("query" to query.take(256))
-                                )
-                            }
-                        },
-                        onSelect = { item ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "detail_open",
-                                    mapOf(
-                                        "id" to item.id.take(256),
-                                        "kind" to item.kind,
-                                        "contentKind" to item.contentKind
-                                    )
-                                )
-                            }
-                        },
-                        onStreamSelect = { action, id, kind, contentKind ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "stream_select",
-                                    mapOf(
-                                        "action" to action,
-                                        "id" to id.take(256),
-                                        "kind" to kind,
-                                        "contentKind" to contentKind
-                                    )
-                                )
-                            }
-                        },
-                        onStreamPick = { index, action ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "stream_pick",
-                                    mapOf("index" to index.toString(), "action" to action)
-                                )
-                            }
-                        },
-                        onAddonAction = { action, addonId ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "addon_action",
-                                    mapOf("action" to action, "addonId" to addonId)
-                                )
-                            }
-                        },
-                        onAddonManualInstall = { url ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "addon_manual_install",
-                                    mapOf("url" to url.take(2_048))
-                                )
-                            }
-                        },
-                        onUpdaterAction = { action, value ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "updater_action",
-                                    mapOf("action" to action, "value" to value)
-                                )
-                            }
-                        },
-                        onSettingsSave = { settings ->
-                            runCatching {
-                                org.json.JSONObject(
-                                    settings
-                                )
-                            }.getOrNull()?.let { values ->
+                    // Android 15 enforces edge-to-edge for apps targeting SDK 35.
+                    // Keep every mobile Compose route inside system bars and display cutouts.
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CineHubPlatformSessionScreen(
+                            isGoogleTv = isGoogleTvDevice,
+                            snapshot = sessionSnapshot,
+                            onNavigate = { route ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route))
+                                }
+                            },
+                            onSearch = { query ->
                                 composeSessionId?.let {
                                     ComposeSessionBridge.emit(
                                         it,
-                                        "settings_save",
+                                        "search_submit",
+                                        mapOf("query" to query.take(256))
+                                    )
+                                }
+                            },
+                            onSelect = { item ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "detail_open",
                                         mapOf(
-                                            "theme" to values.optString("theme"),
-                                            "subtitleLanguage" to values.optString(
-                                                "subtitleLanguage"
-                                            ),
-                                            "skipSegments" to
-                                                values.optBoolean("skipSegments").toString(),
-                                            "telemetryEnabled" to
-                                                values.optBoolean("telemetryEnabled").toString(),
-                                            "showTorrentStats" to
-                                                values.optBoolean("showTorrentStats").toString()
+                                            "id" to item.id.take(256),
+                                            "kind" to item.kind,
+                                            "contentKind" to item.contentKind
                                         )
                                     )
                                 }
+                            },
+                            onStreamSelect = { action, id, kind, contentKind ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "stream_select",
+                                        mapOf(
+                                            "action" to action,
+                                            "id" to id.take(256),
+                                            "kind" to kind,
+                                            "contentKind" to contentKind
+                                        )
+                                    )
+                                }
+                            },
+                            onStreamPick = { index, action ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "stream_pick",
+                                        mapOf("index" to index.toString(), "action" to action)
+                                    )
+                                }
+                            },
+                            onAddonAction = { action, addonId ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "addon_action",
+                                        mapOf("action" to action, "addonId" to addonId)
+                                    )
+                                }
+                            },
+                            onAddonManualInstall = { url ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "addon_manual_install",
+                                        mapOf("url" to url.take(2_048))
+                                    )
+                                }
+                            },
+                            onUpdaterAction = { action, value ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "updater_action",
+                                        mapOf("action" to action, "value" to value)
+                                    )
+                                }
+                            },
+                            onSettingsSave = { settings ->
+                                runCatching {
+                                    org.json.JSONObject(
+                                        settings
+                                    )
+                                }.getOrNull()?.let { values ->
+                                    composeSessionId?.let {
+                                        ComposeSessionBridge.emit(
+                                            it,
+                                            "settings_save",
+                                            mapOf(
+                                                "theme" to values.optString("theme"),
+                                                "subtitleLanguage" to values.optString(
+                                                    "subtitleLanguage"
+                                                ),
+                                                "skipSegments" to
+                                                    values.optBoolean("skipSegments").toString(),
+                                                "telemetryEnabled" to
+                                                    values.optBoolean("telemetryEnabled").toString(),
+                                                "showTorrentStats" to
+                                                    values.optBoolean("showTorrentStats").toString()
+                                            )
+                                        )
+                                    }
+                                }
+                            },
+                            onTelemetryConsent = { allowed ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "telemetry_consent",
+                                        mapOf("allowed" to allowed.toString())
+                                    )
+                                }
+                            },
+                            onDiagnosticsExport = {
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "diagnostics_export"
+                                    )
+                                }
+                            },
+                            onTorrentStatsRefresh = {
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "torrent_stats_refresh"
+                                    )
+                                }
                             }
-                        },
-                        onTelemetryConsent = { allowed ->
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "telemetry_consent",
-                                    mapOf("allowed" to allowed.toString())
-                                )
-                            }
-                        },
-                        onDiagnosticsExport = {
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "diagnostics_export"
-                                )
-                            }
-                        },
-                        onTorrentStatsRefresh = {
-                            composeSessionId?.let {
-                                ComposeSessionBridge.emit(
-                                    it,
-                                    "torrent_stats_refresh"
-                                )
-                            }
-                        }
-                    )
-                }
-            
-            }}
+                        )
+                    }
+                
+                }}
             Log.i("CineHubComposeInit", "stage=set_content returned")
             return
         }
@@ -376,84 +376,84 @@ class CineHubComposeShellActivity : ComponentActivity() {
             val streams = parseComposeStreams(streamsPayload)
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeStreams(
-                        heading = streams.heading,
-                        title = streams.title,
-                        retryLabel = streams.retryLabel,
-                        options = streams.options,
-                        errorCount = streams.errorCount,
-                        message = streams.message,
-                        isBusy = streams.isBusy,
-                        onClose = ::finish,
-                        onSelect = { index, action -> submitStreamSelection(index, action) }
-                    )
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeStreams(
+                            heading = streams.heading,
+                            title = streams.title,
+                            retryLabel = streams.retryLabel,
+                            options = streams.options,
+                            errorCount = streams.errorCount,
+                            message = streams.message,
+                            isBusy = streams.isBusy,
+                            onClose = ::finish,
+                            onSelect = { index, action -> submitStreamSelection(index, action) }
+                        )
+                    }
+                
+                }}
         } else if (addonsPayload != null) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeAddons(
-                        addonsPayload,
-                        ::finish,
-                        ::submitAddonAction
-                    )
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeAddons(
+                            addonsPayload,
+                            ::finish,
+                            ::submitAddonAction
+                        )
+                    }
+                
+                }}
         } else if (settingsPayload != null) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubSettingsScreen(
-                    isGoogleTv = isGoogleTvDevice,
-                    payload = settingsPayload,
-                    onClose = ::finish,
-                    onSave = ::saveSettings,
-                    onOpenLibrary = { returnSettingsAction("library") },
-                    onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
-                    onTorrentStatsRefresh = {}
-                )
-            
-            }}
+                    CineHubSettingsScreen(
+                        isGoogleTv = isGoogleTvDevice,
+                        payload = settingsPayload,
+                        onClose = ::finish,
+                        onSave = ::saveSettings,
+                        onOpenLibrary = { returnSettingsAction("library") },
+                        onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
+                        onTorrentStatsRefresh = {}
+                    )
+                
+                }}
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
+                    }
+                
+                }}
         } else if (searchResultsPayload != null) {
             val catalogs = parsePreviewCatalogs(searchResultsPayload)
             loadedCatalogCount = catalogs.size
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
+                    }
+                
+                }}
         } else if (searchMode) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeSearchScreen(::submitSearch, ::finish)
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeSearchScreen(::submitSearch, ::finish)
+                    }
+                
+                }}
         } else if (detail != null) {
             loadedDetailEpisodeCount = detail.episodes.size
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
-                CineHubComposeTheme {
-                    CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
-                }
-            
-            }}
+                    CineHubComposeTheme {
+                        CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
+                    }
+                
+                }}
         } else {
             // The legacy standalone Home Activity has been retired. Production Home
             // must be opened through the persistent WebView-backed Compose session.
