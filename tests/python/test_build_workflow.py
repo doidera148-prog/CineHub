@@ -128,7 +128,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "A suíte Python deve ser executada uma única vez",
         )
         self.assertIn("git diff --name-only -z \"$FORMAT_BASE\"...HEAD", lint)
-        self.assertLess(lint.find("actions/setup-node@"), lint.find("npm install --prefix"))
+        self.assertLess(
+            lint.find("actions/setup-node@"),
+            lint.find("npm install --prefix"),
+        )
         self.assertIn("node_modules/.bin/prettier", lint)
         self.assertIn("--check \"${files[@]}\"", lint)
         self.assertLess(lint.find("actions/setup-node@"), lint.find("node --check"))
