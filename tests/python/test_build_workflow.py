@@ -13,7 +13,9 @@ UPDATER_MANIFEST_SPEC = importlib.util.spec_from_file_location(
     "cinehub_updater_manifest", UPDATER_MANIFEST_PATH
 )
 if UPDATER_MANIFEST_SPEC is None or UPDATER_MANIFEST_SPEC.loader is None:
-    raise RuntimeError("Não foi possível carregar o gerador do manifesto do atualizador")
+    raise RuntimeError(
+        "Não foi possível carregar o gerador do manifesto do atualizador"
+    )
 UPDATER_MANIFEST = importlib.util.module_from_spec(UPDATER_MANIFEST_SPEC)
 UPDATER_MANIFEST_SPEC.loader.exec_module(UPDATER_MANIFEST)
 
@@ -34,21 +36,44 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
     def test_workflow_has_expected_triggers_and_cancels_obsolete_builds(self):
-        for trigger in ("push:", "pull_request:", "workflow_dispatch:", "repository_dispatch:"):
+        for trigger in (
+            "push:",
+            "pull_request:",
+            "workflow_dispatch:",
+            "repository_dispatch:",
+        ):
             with self.subTest(trigger=trigger):
                 self.assertIn(trigger, self.workflow)
-        self.assertIn("cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'repository_dispatch' }}", self.workflow)
-        self.assertIn("group: build-" + "$" + "{{ github.ref }}-" + "$" + "{{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}", self.workflow)
+        self.assertIn(
+            "cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'repository_dispatch' }}",
+            self.workflow,
+        )
+        self.assertIn(
+            "group: build-"
+            + "$"
+            + "{{ github.ref }}-"
+            + "$"
+            + "{{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'stable' || github.event_name }}",
+            self.workflow,
+        )
         self.assertIn("types: [stable-watchdog]", self.workflow)
-        self.assertIn("fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}", job_block(self.workflow, "prepare-release"))
+        self.assertIn(
+            "fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && '0' || '1' }}",
+            job_block(self.workflow, "prepare-release"),
+        )
 
     def test_desktop_matrix_runs_on_pull_requests_for_required_platform_checks(self):
         desktop = job_block(self.workflow, "desktop")
-        self.assertIn("if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop)
+        self.assertIn(
+            "if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop
+        )
         self.assertIn("platform: ${{ fromJSON(", desktop)
         self.assertIn('["ubuntu-22.04", "windows-latest", "macos-latest"]', desktop)
         self.assertIn('["windows-latest"]', desktop)
-        self.assertNotIn("github.event_name == 'pull_request'", desktop.split("platform:", 1)[1].splitlines()[0])
+        self.assertNotIn(
+            "github.event_name == 'pull_request'",
+            desktop.split("platform:", 1)[1].splitlines()[0],
+        )
         android = job_block(self.workflow, "android")
         self.assertIn(
             "github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater'",
@@ -68,7 +93,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         for name in expected:
             with self.subTest(job=name):
                 self.assertIn(name, declared, f"Job obrigatório ausente: {name}")
-        self.assertEqual(len(declared), len(set(declared)), "Há nomes de jobs duplicados")
+        self.assertEqual(
+            len(declared), len(set(declared)), "Há nomes de jobs duplicados"
+        )
 
     def test_linux_jobs_select_mirror_before_apt_and_keep_retries(self):
         for name in ("test", "lint", "desktop"):
@@ -79,7 +106,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                     match.start()
                     for match in re.finditer(r"(?m)^\s+sudo apt-get\b", block)
                 ]
-                self.assertGreaterEqual(selection, 0, "Job não seleciona espelho Ubuntu")
+                self.assertGreaterEqual(
+                    selection, 0, "Job não seleciona espelho Ubuntu"
+                )
                 self.assertTrue(apt_commands, "Job não contém operações APT")
                 self.assertLess(selection, min(apt_commands))
                 for option in (
@@ -127,17 +156,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             1,
             "A suíte Python deve ser executada uma única vez",
         )
-        self.assertIn("git diff --name-only -z \"$FORMAT_BASE\"...HEAD", lint)
+        self.assertIn('git diff --name-only -z "$FORMAT_BASE"...HEAD', lint)
         self.assertLess(
             lint.find("actions/setup-node@"),
             lint.find("npm install --prefix"),
         )
         self.assertIn("node_modules/.bin/prettier", lint)
-        self.assertIn("--check \"${files[@]}\"", lint)
+        self.assertIn('--check "${files[@]}"', lint)
         self.assertLess(lint.find("actions/setup-node@"), lint.find("node --check"))
         self.assertIn("cargo install cargo-machete --version 0.8.0 --locked", lint)
         self.assertIn("cargo-machete-0.8.0-", lint)
-        self.assertIn("if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint)
+        self.assertIn(
+            "if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint
+        )
 
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
@@ -166,7 +197,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "cargo test --release --features mpv --all-targets --locked",
             desktop,
         )
-        self.assertIn("cargo test --release --features mpv --all-targets --locked", desktop)
+        self.assertIn(
+            "cargo test --release --features mpv --all-targets --locked", desktop
+        )
         self.assertLess(
             desktop.find("cargo test --release --features mpv"),
             desktop.find("cargo tauri build --config tauri.windows.conf.json"),
@@ -174,15 +207,23 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("actions/upload-artifact@", desktop)
         self.assertIn("cinehub-" + "$" + "{{ matrix.platform }}", desktop)
 
-    def test_build_caches_avoid_invalidations_from_generated_version_and_cache_browser_downloads(self):
+    def test_build_caches_avoid_invalidations_from_generated_version_and_cache_browser_downloads(
+        self,
+    ):
         android = job_block(self.workflow, "android")
         web = job_block(self.workflow, "web-smoke")
-        gradle_keys = [line for line in android.splitlines() if "key: gradle-android-" in line]
+        gradle_keys = [
+            line for line in android.splitlines() if "key: gradle-android-" in line
+        ]
         self.assertEqual(len(gradle_keys), 2)
         self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
         self.assertTrue(all("Cargo.lock" not in line for line in gradle_keys))
-        self.assertIn("if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android)
-        self.assertIn("GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true", android)
+        self.assertIn(
+            "if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android
+        )
+        self.assertIn(
+            "GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true", android
+        )
         self.assertIn("cache: npm", web)
         self.assertIn("cache-dependency-path: tests/web/package-lock.json", web)
         self.assertIn("path: ~/.cache/ms-playwright", web)
@@ -204,7 +245,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(target, target_line)
         for required in (
             "for abi in arm arm64 x86 x86_64; do",
-            'app-$abi-release-unsigned.apk',
+            "app-$abi-release-unsigned.apk",
             "zipalign",
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
@@ -308,8 +349,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             with self.subTest(secret=secret):
                 self.assertIn(f"secrets.{secret}", android)
-        self.assertIn('find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk"', android)
-        self.assertIn('while read -r apk; do', android)
+        self.assertIn(
+            'find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk"',
+            android,
+        )
+        self.assertIn("while read -r apk; do", android)
         self.assertIn('"$BT/apksigner" sign', android)
         self.assertIn('"$BT/apksigner" verify --verbose "$out"', android)
         artifact_upload = android.split("      - uses: actions/upload-artifact@", 1)[1]
@@ -318,15 +362,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("audit/*.txt", artifact_upload)
         for audit_check in (
             "expected_release_signer",
-            "aapt\" dump permissions",
+            'aapt" dump permissions',
             "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.BIND_ACCESSIBILITY_SERVICE",
-            "apksigner\" verify --verbose --print-certs",
+            'apksigner" verify --verbose --print-certs',
         ):
             with self.subTest(audit_check=audit_check):
                 self.assertIn(audit_check, android)
 
-    def test_android_updater_passes_transparent_source_and_requires_user_confirmation(self):
+    def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
+        self,
+    ):
         updater = (
             ROOT
             / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdaterPlugin.kt"
@@ -352,14 +398,21 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", manifest)
         self.assertIn("android.permission.POST_NOTIFICATIONS", manifest)
-        self.assertIn("androidx.work:work-runtime-ktx:2.10.1", (
-            ROOT / "src-tauri/plugins/tauri-plugin-android-updater/android/build.gradle.kts"
-        ).read_text(encoding="utf-8"))
+        self.assertIn(
+            "androidx.work:work-runtime-ktx:2.10.1",
+            (
+                ROOT
+                / "src-tauri/plugins/tauri-plugin-android-updater/android/build.gradle.kts"
+            ).read_text(encoding="utf-8"),
+        )
         notification_worker = (
             ROOT
             / "src-tauri/plugins/tauri-plugin-android-updater/android/src/main/java/com/cinehub/updater/AndroidUpdateNotifications.kt"
         ).read_text(encoding="utf-8")
-        self.assertIn("PeriodicWorkRequestBuilder<AndroidUpdateNotificationWorker>", notification_worker)
+        self.assertIn(
+            "PeriodicWorkRequestBuilder<AndroidUpdateNotificationWorker>",
+            notification_worker,
+        )
         self.assertIn("CHECK_INTERVAL_HOURS = 24L", notification_worker)
         self.assertIn("NetworkType.CONNECTED", notification_worker)
         self.assertIn("notificationKey(channel)", notification_worker)
@@ -375,7 +428,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
         self.assertIn("const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
-        self.assertIn("function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})", app_js)
+        self.assertIn(
+            "function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})",
+            app_js,
+        )
         self.assertIn("store.get(androidUpdateLastCheckKey(channel), 0)", app_js)
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
         self.assertIn('id="android-update-channel"', app_js)
@@ -385,19 +441,20 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("fun selectLatestBetaRelease(releases: JSONArray)", updater)
         self.assertIn("AndroidUpdatePolicy.isTagForChannel(tagName, channel)", updater)
         self.assertIn("void checkAndroidUpdate().catch", app_js)
-        self.assertRegex(app_js, r"pendingAndroidUpdate\s*\?\s*'Atualizar'\s*:\s*'Atualizações'")
+        self.assertRegex(
+            app_js, r"pendingAndroidUpdate\s*\?\s*'Atualizar'\s*:\s*'Atualizações'"
+        )
         self.assertIn("await askConfirm(", app_js)
         self.assertIn("Baixando e verificando atualização…", app_js)
         self.assertNotIn("android-update-install", app_js)
 
         self.assertIn("fun getSignatureDiagnostics(invoke: Invoke)", updater)
-        self.assertIn("details + \"\\nResultado:", updater)
+        self.assertIn('details + "\\nResultado:', updater)
         self.assertIn("DIAGNOSTICS_PREFS", updater)
         self.assertIn('id="android-signature-diagnostic"', app_js)
         self.assertIn('id="android-signature-copy"', app_js)
         self.assertIn("plugin:android-updater|getSignatureDiagnostics", app_js)
         self.assertIn("navigator.clipboard?.writeText", app_js)
-
 
     def test_android_updater_failure_releases_lock_and_deduplicates_ipc_telemetry(self):
         updater = (
@@ -410,7 +467,6 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("updaterDiagnosticPending", updater)
         self.assertIn("reportedError.telemetryReported = true", app_js)
         self.assertIn("if (error?.telemetryReported) return;", app_js)
-
 
     def test_native_ipc_failures_are_not_reported_twice_by_application_catches(self):
         app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
@@ -426,9 +482,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
-        emulator = android.split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)
-        self.assertEqual(len(emulator), 2, "Etapa do emulador Google TV ausente ou duplicada")
-        emulator_step = emulator[1].split("      - uses: actions/upload-artifact@", 1)[0]
+        emulator = android.split(
+            "      - name: Instalar e iniciar CineHub em emulador Google TV", 1
+        )
+        self.assertEqual(
+            len(emulator), 2, "Etapa do emulador Google TV ausente ou duplicada"
+        )
+        emulator_step = emulator[1].split("      - uses: actions/upload-artifact@", 1)[
+            0
+        ]
         self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 18$")
         for check in (
             "sys.boot_completed",
@@ -453,9 +515,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android = job_block(self.workflow, "android")
         cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)
-        self.assertEqual(len(cache), 2, "Cache do emulador Google TV ausente ou duplicado")
-        cache_step = cache[1].split("      - name: Instalar e iniciar CineHub em emulador Google TV", 1)[0]
-        self.assertIn("/usr/local/lib/android/sdk/system-images/android-34/google-tv/x86", cache_step)
+        self.assertEqual(
+            len(cache), 2, "Cache do emulador Google TV ausente ou duplicado"
+        )
+        cache_step = cache[1].split(
+            "      - name: Instalar e iniciar CineHub em emulador Google TV", 1
+        )[0]
+        self.assertIn(
+            "/usr/local/lib/android/sdk/system-images/android-34/google-tv/x86",
+            cache_step,
+        )
         self.assertIn("google-tv-api34-x86-system-image-v2", cache_step)
         self.assertNotIn("~/.android/avd/", cache_step)
         self.assertIn("userdata-qemu.img.qcow2", cache_step)
@@ -478,12 +547,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("github.event_name == 'schedule'", release)
         self.assertIn("github.event_name == 'repository_dispatch'", release)
         self.assertIn("cancel-in-progress: false", release)
-        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", release)
+        self.assertIn(
+            "github.event_name == 'push' && github.ref == 'refs/heads/main'", release
+        )
         self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
         self.assertIn("always()", release)
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
-        self.assertIn("needs: [prepare-release, test, lint, web-smoke, desktop, android]", release)
+        self.assertIn(
+            "needs: [prepare-release, test, lint, web-smoke, desktop, android]", release
+        )
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
 
@@ -500,7 +573,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertGreater(publish, download)
         self.assertGreater(cleanup, publish)
         self.assertIn("body_path: release-notes.md", release)
-        self.assertIn("softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4", release)
+        self.assertIn(
+            "softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4",
+            release,
+        )
         self.assertIn("releases/generate-notes", release)
         self.assertIn("format('CineHub {0} Beta (build {1})'", release)
         self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
@@ -509,7 +585,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
         self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
-        cleanup_script = (ROOT / ".github" / "scripts" / "prune_release_tags.py").read_text(encoding="utf-8")
+        cleanup_script = (
+            ROOT / ".github" / "scripts" / "prune_release_tags.py"
+        ).read_text(encoding="utf-8")
         self.assertIn('prefix = "build-"', cleanup_script)
         self.assertIn('prefix = "beta-build-"', cleanup_script)
         self.assertIn("return tags[keep:]", cleanup_script)
@@ -536,8 +614,14 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             changelog.write_text(changelog_text, encoding="utf-8")
             result = subprocess.run(
                 [
-                    "python3", str(script), "--changelog", str(changelog),
-                    "--version", "0.2.2", "--output", str(output),
+                    "python3",
+                    str(script),
+                    "--changelog",
+                    str(changelog),
+                    "--version",
+                    "0.2.2",
+                    "--output",
+                    str(output),
                 ],
                 capture_output=True,
                 text=True,
@@ -550,8 +634,14 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
             missing = subprocess.run(
                 [
-                    "python3", str(script), "--changelog", str(changelog),
-                    "--version", "9.9.9", "--output", str(output),
+                    "python3",
+                    str(script),
+                    "--changelog",
+                    str(changelog),
+                    "--version",
+                    "9.9.9",
+                    "--output",
+                    str(output),
                 ],
                 capture_output=True,
                 text=True,
@@ -590,12 +680,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("None => Self::create_controller(", wry)
         self.assertIn("host.shutdown();", wry)
         self.assertIn("CreateCoreWebView2CompositionController", composition)
-        self.assertIn("CreateCoreWebView2CompositionControllerCompletedHandler", composition)
+        self.assertIn(
+            "CreateCoreWebView2CompositionControllerCompletedHandler", composition
+        )
         self.assertIn(
             "let result: webview2_com::Result<ICoreWebView2CompositionController>",
             composition,
         )
-        self.assertIn("DCompositionCreateDevice2::<_, IDCompositionDesktopDevice>", composition)
+        self.assertIn(
+            "DCompositionCreateDevice2::<_, IDCompositionDesktopDevice>", composition
+        )
         self.assertIn(
             "let composition_controller = webview2_com::wait_with_pump(rx)??;",
             composition,
@@ -605,7 +699,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         registration = composition.split(
             "if let Err(error) = register_composition_surface(parent, &surface)", 1
         )
-        self.assertEqual(len(registration), 2, "Falha de registro precisa de rollback explícito")
+        self.assertEqual(
+            len(registration), 2, "Falha de registro precisa de rollback explícito"
+        )
         registration_cleanup = registration[1].split(
             "let mut input_state = Box::new", 1
         )[0]
@@ -621,16 +717,31 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             composition.index("let mut input_state = Box::new"),
             "A superfície deve ser registrada antes de publicar o estado do callback",
         )
-        self.assertIn("let input_state_ptr = (&mut *input_state) as *mut CompositionInputState;", composition)
+        self.assertIn(
+            "let input_state_ptr = (&mut *input_state) as *mut CompositionInputState;",
+            composition,
+        )
         self.assertIn("let input_state = Box::into_raw(input_state);", composition)
         self.assertIn("unregister_composition_surface(parent.0 as isize);", composition)
-        self.assertIn("Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass}", composition)
+        self.assertIn(
+            "Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass}",
+            composition,
+        )
         self.assertIn("KeyboardAndMouse::{", composition)
         self.assertIn("Pointer::{", composition)
-        self.assertIn('"Win32_UI_Input_Pointer"', (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"))
-        self.assertIn("GetPointerDeviceRects, GetPointerInfo, GetPointerPenInfo, GetPointerTouchInfo", composition)
+        self.assertIn(
+            '"Win32_UI_Input_Pointer"',
+            (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "GetPointerDeviceRects, GetPointerInfo, GetPointerPenInfo, GetPointerTouchInfo",
+            composition,
+        )
         self.assertIn("POINTER_INFO, POINTER_PEN_INFO, POINTER_TOUCH_INFO", composition)
-        self.assertIn("WM_POINTERDOWN | WM_POINTERUPDATE | WM_POINTERUP | WM_POINTERENTER | WM_POINTERLEAVE", composition)
+        self.assertIn(
+            "WM_POINTERDOWN | WM_POINTERUPDATE | WM_POINTERUP | WM_POINTERENTER | WM_POINTERLEAVE",
+            composition,
+        )
         self.assertIn("SendPointerInput(event_kind, &pointer_info)", composition)
         self.assertIn("SetPointerKind(native_info.pointerType.0 as u32)", composition)
         self.assertIn("SetTouchContact(contact)", composition)
@@ -640,23 +751,37 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("to_client_himetric_rect", composition)
         self.assertIn("SetPointerDeviceRect(pointer_device_rect_client)", composition)
         self.assertIn("screen_rect_to_client", composition)
-        self.assertIn("native_info.pointerType != PT_TOUCH && native_info.pointerType != PT_PEN", composition)
-        self.assertIn("GetCapture, ReleaseCapture, SetCapture, TrackMouseEvent", composition)
+        self.assertIn(
+            "native_info.pointerType != PT_TOUCH && native_info.pointerType != PT_PEN",
+            composition,
+        )
+        self.assertIn(
+            "GetCapture, ReleaseCapture, SetCapture, TrackMouseEvent", composition
+        )
         self.assertIn("Gdi::{ClientToScreen, ScreenToClient}", composition)
         self.assertIn("SetCursor(Some(cursor))", composition)
-        self.assertIn("WM_SETCURSOR if (lparam.0 as u16) == HTCLIENT as u16", composition)
+        self.assertIn(
+            "WM_SETCURSOR if (lparam.0 as u16) == HTCLIENT as u16", composition
+        )
         self.assertIn("state.composition_controller.Cursor(&mut cursor)", composition)
         self.assertIn("return windows::Win32::Foundation::LRESULT(1);", composition)
         self.assertIn("SetWindowSubclass(", composition)
         self.assertIn(".as_bool()", composition)
         self.assertIn("const WM_MOUSELEAVE: u32 = 0x02A3;", composition)
-        self.assertNotIn("WM_MOUSELEAVE,", composition.split("WindowsAndMessaging::{", 1)[1].split("}", 1)[0])
-        self.assertIn("Error::new(E_FAIL, \"SetWindowSubclass failed\")", composition)
+        self.assertNotIn(
+            "WM_MOUSELEAVE,",
+            composition.split("WindowsAndMessaging::{", 1)[1].split("}", 1)[0],
+        )
+        self.assertIn('Error::new(E_FAIL, "SetWindowSubclass failed")', composition)
         self.assertNotIn("Error::from_win32()", composition)
-        self.assertIn("composition_controller: ICoreWebView2CompositionController", composition)
+        self.assertIn(
+            "composition_controller: ICoreWebView2CompositionController", composition
+        )
         self.assertIn("controller: ICoreWebView2Controller", composition)
         self.assertIn(".composition_controller\n        .SendMouseInput(", composition)
-        self.assertNotIn("state\n        .controller\n        .SendMouseInput(", composition)
+        self.assertNotIn(
+            "state\n        .controller\n        .SendMouseInput(", composition
+        )
         self.assertIn("SendMouseInput", composition)
         for message in (
             "WM_MOUSEMOVE",
@@ -676,7 +801,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(message, composition)
         self.assertIn("CursorChangedEventHandler", composition)
         self.assertIn("add_CursorChanged", composition)
-        self.assertIn("MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)", composition)
+        self.assertIn(
+            "MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)", composition
+        )
         self.assertIn("controller.SetBounds(bounds)", composition)
         self.assertIn("TrackMouseEvent", composition)
         self.assertIn("SetCapture(hwnd)", composition)
@@ -686,7 +813,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         d3d11 = (ROOT / "src-tauri/src/player/d3d11.rs").read_text(encoding="utf-8")
         self.assertEqual(d3d11.count("pub(super) fn abi_layout_is_valid"), 1)
-        self.assertIn("MPV_RENDER_API_TYPE_D3D11 == b\"d3d11\\0\"", d3d11)
+        self.assertIn('MPV_RENDER_API_TYPE_D3D11 == b"d3d11\\0"', d3d11)
         self.assertIn("ID3D11Device, ID3D11Texture2D", d3d11)
         self.assertIn("MPV_RENDER_PARAM_D3D11_INIT_PARAMS: u32 = 21", d3d11)
         self.assertIn("MPV_RENDER_PARAM_D3D11_FBO: u32 = 22", d3d11)
@@ -711,7 +838,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "Win32_Graphics_Dxgi_Common",
         ):
             with self.subTest(windows_feature=feature):
-                self.assertIn(f'"{feature}"', (ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
+                self.assertIn(
+                    f'"{feature}"',
+                    (ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8"),
+                )
 
         for required in (
             "create_smoke_swap_chain",
@@ -728,9 +858,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             with self.subTest(d3d11_runtime=required):
                 self.assertIn(required, d3d11)
-        smoke_imports = d3d11.split(
-            "pub(super) fn create_smoke_swap_chain", 1
-        )[1].split("let flags", 1)[0]
+        smoke_imports = d3d11.split("pub(super) fn create_smoke_swap_chain", 1)[
+            1
+        ].split("let flags", 1)[0]
         for imported in (
             "DXGI_ALPHA_MODE_PREMULTIPLIED",
             "DXGI_FORMAT_B8G8R8A8_UNORM",
@@ -746,9 +876,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn(
             "let _ = unsafe { multithread.SetMultithreadProtected(true) };", d3d11
         )
-        self.assertIn(
-            "let _ = multithread.SetMultithreadProtected(true);", composition
-        )
+        self.assertIn("let _ = multithread.SetMultithreadProtected(true);", composition)
 
         for required in (
             "D3D11CreateDevice",
@@ -787,10 +915,18 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("SetDefaultBackgroundColor(COREWEBVIEW2_COLOR", composition)
         self.assertIn("A: 0", composition)
 
-        wry_mod = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(encoding="utf-8")
+        wry_mod = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("CompositionHost::new(parent, hwnd, &env)", wry_mod)
-        self.assertIn('"Win32_Graphics_Dxgi"', (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"))
-        self.assertIn('"Win32_Graphics_Direct3D"', (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"))
+        self.assertIn(
+            '"Win32_Graphics_Dxgi"',
+            (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            '"Win32_Graphics_Direct3D"',
+            (ROOT / "src-tauri/vendor/wry/Cargo.toml").read_text(encoding="utf-8"),
+        )
         for required in (
             "cinehub_wry_composition_get_device",
             "cinehub_wry_composition_get_backbuffer",
@@ -812,9 +948,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             app_start,
             "O modo WebView2 Composition precisa ser ativado antes de Tauri criar o WebView",
         )
-        self.assertIn(
-            '#[cfg(all(windows, feature = "mpv"))]', main_rs
-        )
+        self.assertIn('#[cfg(all(windows, feature = "mpv"))]', main_rs)
         self.assertIn(
             'std::env::var_os("CINEHUB_DISABLE_WEBVIEW2_COMPOSITION")', main_rs
         )
@@ -824,16 +958,26 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         player = (ROOT / "src-tauri/src/player.rs").read_text(encoding="utf-8")
         self.assertIn("pub fn player_composition_enabled() -> bool", player)
-        self.assertIn("player::player_composition_enabled", (ROOT / "src-tauri/src/lib.rs").read_text(encoding="utf-8"))
-        self.assertIn('init.set_option("vo", if composition_mode { "libmpv" } else { "gpu" })?', player)
-        self.assertIn("super::mpv_d3d11::D3d11RenderContext::new(&mpv, &device)", player)
+        self.assertIn(
+            "player::player_composition_enabled",
+            (ROOT / "src-tauri/src/lib.rs").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            'init.set_option("vo", if composition_mode { "libmpv" } else { "gpu" })?',
+            player,
+        )
+        self.assertIn(
+            "super::mpv_d3d11::D3d11RenderContext::new(&mpv, &device)", player
+        )
         self.assertIn("super::mpv_d3d11::render_to_host(parent, renderer)", player)
         self.assertIn("device_recovery_attempts == 0", player)
         self.assertIn("super::mpv_d3d11::recreate_host_device(parent)", player)
         self.assertIn("drop(render_context.take())", player)
         self.assertIn('init.set_option("vo", "libmpv")?', player)
-        self.assertIn('command("loadfile", &[frame_path_string.as_str(), "replace"])', player)
-        self.assertIn('.render_to_smoke_swap_chain(&swap_chain)', player)
+        self.assertIn(
+            'command("loadfile", &[frame_path_string.as_str(), "replace"])', player
+        )
+        self.assertIn(".render_to_smoke_swap_chain(&swap_chain)", player)
         self.assertIn("rendered_frame", player)
         self.assertEqual(
             job_block(self.workflow, "desktop").count(
@@ -849,55 +993,95 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("call('player_composition_enabled')", app_js)
         self.assertIn("native-composition-mode", app_js)
         css = (ROOT / "web/style.css").read_text(encoding="utf-8")
-        self.assertIn("body.native-composition-mode { background: transparent !important; }", css)
+        self.assertIn(
+            "body.native-composition-mode { background: transparent !important; }", css
+        )
         self.assertIn("body.native-composition-mode #player .video-js", css)
 
-    def test_optional_ffmpeg_asset_is_hash_verified_and_tampering_fails_the_android_job(self):
+    def test_optional_ffmpeg_asset_is_hash_verified_and_tampering_fails_the_android_job(
+        self,
+    ):
         android = job_block(self.workflow, "android")
-        ffmpeg = android.split(
-            "      - name: Extensão FFmpeg do Media3", 1
-        )[1].split("      - uses: dtolnay/rust-toolchain@", 1)[0]
-        approved_release = re.search(r"(?m)^          FFMPEG_RELEASE_TAG='([^']+)'$", ffmpeg)
-        self.assertIsNotNone(approved_release, "O build Android precisa declarar o release FFmpeg aprovado")
+        ffmpeg = android.split("      - name: Extensão FFmpeg do Media3", 1)[1].split(
+            "      - uses: dtolnay/rust-toolchain@", 1
+        )[0]
+        approved_release = re.search(
+            r"(?m)^          FFMPEG_RELEASE_TAG='([^']+)'$", ffmpeg
+        )
+        self.assertIsNotNone(
+            approved_release,
+            "O build Android precisa declarar o release FFmpeg aprovado",
+        )
         self.assertEqual(approved_release.group(1), "ffmpeg-ext-1.4.1")
         self.assertIn('gh release download "$FFMPEG_RELEASE_TAG"', ffmpeg)
-        self.assertIn("8d7cc27e1fbae9673437909032d955cb16fd8993bc9b9e52b54a2ec34900b4cf", ffmpeg)
+        self.assertIn(
+            "8d7cc27e1fbae9673437909032d955cb16fd8993bc9b9e52b54a2ec34900b4cf", ffmpeg
+        )
         self.assertIn("sha256sum --check --status", ffmpeg)
         self.assertIn('rm -f "$AAR"', ffmpeg)
         self.assertIn("::error::SHA-256 do AAR FFmpeg", ffmpeg)
         self.assertIn("::warning::Extensão FFmpeg aprovada ausente no PR", ffmpeg)
         self.assertNotIn("continue-on-error: true", ffmpeg)
 
-        extension_workflow = (ROOT / ".github/workflows/ffmpeg-extension.yml").read_text(encoding="utf-8")
-        candidate_release = re.search(r'(?m)^  RELEASE_TAG: "([^"]+)"$', extension_workflow)
-        self.assertIsNotNone(candidate_release, "O workflow de extensão precisa declarar a tag candidata")
+        extension_workflow = (
+            ROOT / ".github/workflows/ffmpeg-extension.yml"
+        ).read_text(encoding="utf-8")
+        candidate_release = re.search(
+            r'(?m)^  RELEASE_TAG: "([^"]+)"$', extension_workflow
+        )
+        self.assertIsNotNone(
+            candidate_release, "O workflow de extensão precisa declarar a tag candidata"
+        )
         self.assertEqual(candidate_release.group(1), "ffmpeg-ext-1.4.1-r2")
         self.assertNotEqual(
             candidate_release.group(1),
             approved_release.group(1),
             "Um AAR candidato não pode ser consumido pelo Android antes da validação e promoção do SHA-256",
         )
-        self.assertIn("só então atualize FFMPEG_RELEASE_TAG e EXPECTED_SHA256", extension_workflow)
+        self.assertIn(
+            "só então atualize FFMPEG_RELEASE_TAG e EXPECTED_SHA256", extension_workflow
+        )
 
     def test_windows_mpv_archive_is_hash_verified_and_cache_key_includes_digest(self):
         desktop = job_block(self.workflow, "desktop")
-        expected_sha256 = "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994"
+        expected_sha256 = (
+            "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994"
+        )
         self.assertIn(expected_sha256, desktop)
         self.assertIn("Get-FileHash -Path $archive -Algorithm SHA256", desktop)
-        self.assertIn("libmpv-dev-x86_64-20261108-git-55d3feb45c-sha256-7c147cb7ceab", desktop)
+        self.assertIn(
+            "libmpv-dev-x86_64-20261108-git-55d3feb45c-sha256-7c147cb7ceab", desktop
+        )
 
     def test_manual_libmpv_preparation_uses_the_same_pinned_checksum(self):
-        script = (ROOT / ".github/scripts/prepare-libmpv.ps1").read_text(encoding="utf-8")
-        self.assertIn("7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994", script)
+        script = (ROOT / ".github/scripts/prepare-libmpv.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994", script
+        )
         self.assertIn("Get-FileHash -Path $archivePath -Algorithm SHA256", script)
-        self.assertIn("https://sourceforge.net/projects/mpv-player-windows/files/libmpv/", script)
+        self.assertIn(
+            "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/", script
+        )
         self.assertNotIn("releases?per_page=10", script)
 
-    def test_ffmpeg_extension_workflow_pins_source_commits_and_never_overwrites_release_assets(self):
-        workflow = (ROOT / ".github/workflows/ffmpeg-extension.yml").read_text(encoding="utf-8")
-        self.assertIn('MEDIA3_COMMIT: "c35a9d62baec57118ea898e271ac66819399649b"', workflow)
-        self.assertIn('FFMPEG_COMMIT: "573f2b81ebd97da81def2ba762e81b0328547004"', workflow)
-        self.assertIn('git -C "$RUNNER_TEMP/ffmpeg" fetch --depth 1 origin "$FFMPEG_COMMIT"', workflow)
+    def test_ffmpeg_extension_workflow_pins_source_commits_and_never_overwrites_release_assets(
+        self,
+    ):
+        workflow = (ROOT / ".github/workflows/ffmpeg-extension.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'MEDIA3_COMMIT: "c35a9d62baec57118ea898e271ac66819399649b"', workflow
+        )
+        self.assertIn(
+            'FFMPEG_COMMIT: "573f2b81ebd97da81def2ba762e81b0328547004"', workflow
+        )
+        self.assertIn(
+            'git -C "$RUNNER_TEMP/ffmpeg" fetch --depth 1 origin "$FFMPEG_COMMIT"',
+            workflow,
+        )
         self.assertIn('sha256sum "$AAR"', workflow)
         self.assertNotIn("--clobber", workflow)
 
@@ -943,20 +1127,26 @@ inspect_node(root)
         dependencies = {}
         for name in declared:
             block = job_block(self.workflow, name)
-            match = re.search(r"(?m)^    needs:\\s*(?:\\[([^\\]]*)\\]|([a-zA-Z0-9_-]+))", block)
+            match = re.search(
+                r"(?m)^    needs:\\s*(?:\\[([^\\]]*)\\]|([a-zA-Z0-9_-]+))", block
+            )
             values = []
             if match:
                 raw = match.group(1) if match.group(1) is not None else match.group(2)
                 values = re.findall(r"[a-zA-Z0-9_-]+", raw)
             missing = set(values) - declared
-            self.assertFalse(missing, f"Job {name} depende de jobs inexistentes: {sorted(missing)}")
+            self.assertFalse(
+                missing, f"Job {name} depende de jobs inexistentes: {sorted(missing)}"
+            )
             dependencies[name] = values
 
         visiting = set()
         visited = set()
 
         def visit(name):
-            self.assertNotIn(name, visiting, f"Ciclo de dependências envolvendo o job {name}")
+            self.assertNotIn(
+                name, visiting, f"Ciclo de dependências envolvendo o job {name}"
+            )
             if name in visited:
                 return
             visiting.add(name)
@@ -972,7 +1162,9 @@ inspect_node(root)
         for name in re.findall(r"(?m)^  ([a-zA-Z0-9_-]+):\\s*$", self.workflow):
             block = job_block(self.workflow, name)
             ids = re.findall(r"(?m)^        id: ([a-zA-Z0-9_-]+)\\s*$", block)
-            self.assertEqual(len(ids), len(set(ids)), f"IDs de steps duplicados no job {name}")
+            self.assertEqual(
+                len(ids), len(set(ids)), f"IDs de steps duplicados no job {name}"
+            )
             referenced = set(re.findall(r"steps\\.([a-zA-Z0-9_-]+)\\.", block))
             missing = referenced - set(ids)
             self.assertFalse(
@@ -991,7 +1183,9 @@ inspect_node(root)
     def test_each_job_has_steps_and_each_step_has_one_execution_or_action(self):
         for name in re.findall(r"(?m)^  ([a-zA-Z0-9_-]+):\\s*$", self.workflow):
             block = job_block(self.workflow, name)
-            self.assertRegex(block, r"(?m)^    steps:\\s*$", f"Job {name} não declara steps")
+            self.assertRegex(
+                block, r"(?m)^    steps:\\s*$", f"Job {name} não declara steps"
+            )
             steps = re.findall(r"(?m)^      - (?:name:|uses:)", block)
             self.assertTrue(steps, f"Job {name} não contém etapas executáveis")
             self.assertEqual(
@@ -1000,8 +1194,9 @@ inspect_node(root)
                 f"Há etapa sem name/uses no job {name}",
             )
 
-
-    def test_vendored_wry_webview2_source_is_complete_and_keeps_windows_version_use(self):
+    def test_vendored_wry_webview2_source_is_complete_and_keeps_windows_version_use(
+        self,
+    ):
         wry_root = ROOT / "src-tauri/vendor/wry"
         webview2 = (wry_root / "src/webview2/mod.rs").read_text(encoding="utf-8")
         manifest = (wry_root / "Cargo.toml").read_text(encoding="utf-8")
@@ -1014,7 +1209,10 @@ inspect_node(root)
         self.assertIn("windows_version::OsVersion::current()", webview2)
         self.assertIn('windows-version = "0.1"', manifest)
         self.assertTrue(webview2.rstrip().endswith("}"))
-    def test_desktop_updater_homologation_is_marker_gated_and_keeps_stable_separate(self):
+
+    def test_desktop_updater_homologation_is_marker_gated_and_keeps_stable_separate(
+        self,
+    ):
         self.assertIn("branches: [main, feat/windows-auto-updater]", self.workflow)
         self.assertIn("IS_UPDATER_HOMOLOGATION", self.workflow)
         self.assertIn(
@@ -1047,28 +1245,30 @@ inspect_node(root)
             release,
         )
         self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
-        manifest = (
-            ROOT / ".github/scripts/generate-updater-manifest.py"
-        ).read_text(encoding="utf-8")
+        manifest = (ROOT / ".github/scripts/generate-updater-manifest.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('"minisign"', manifest)
         self.assertIn("Assinatura minisign inválida", manifest)
         self.assertIn("signature from tauri secret key", manifest)
-
 
     def test_desktop_updater_exposes_independent_stable_and_beta_manifests(self):
         release = job_block(self.workflow, "release")
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("Atualizar manifesto do canal Beta", release)
         self.assertIn("gh release upload beta latest.json", release)
-        self.assertIn("releases/download/beta/latest.json", (
-            ROOT / "src-tauri/src/updater_commands.rs"
-        ).read_text(encoding="utf-8"))
+        self.assertIn(
+            "releases/download/beta/latest.json",
+            (ROOT / "src-tauri/src/updater_commands.rs").read_text(encoding="utf-8"),
+        )
         updater = (ROOT / "web/app.js").read_text(encoding="utf-8")
         self.assertIn("desktop-update-channel", updater)
         self.assertIn("DESKTOP_UPDATE_CHANNEL_KEY", updater)
         self.assertIn("check_desktop_update', { channel }", updater)
 
-    def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(self):
+    def test_updater_manifest_uses_native_tauri_targets_and_only_auto_update_packages(
+        self,
+    ):
         updater_target = UPDATER_MANIFEST.updater_target
         self.assertEqual(updater_target("CineHub-setup.exe"), "windows-x86_64")
         self.assertEqual(updater_target("CineHub_aarch64.app.tar.gz"), "darwin-aarch64")
@@ -1119,7 +1319,7 @@ inspect_node(root)
         release = job_block(self.workflow, "release")
         self.assertIn("fromJSON(github.event_name == 'push'", desktop)
         self.assertIn("'[\"windows-latest\"]'", desktop)
-        self.assertIn("'[\"ubuntu-22.04\", \"windows-latest\", \"macos-latest\"]'", desktop)
+        self.assertIn('\'["ubuntu-22.04", "windows-latest", "macos-latest"]\'', desktop)
         self.assertIn("'[updater-homologation]'", desktop)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
@@ -1193,7 +1393,9 @@ inspect_node(root)
         self.assertIn('"$install_dir/minisign" | sha256sum --check', step_text)
         self.assertIn("printf '%s  %s\\n' \\", step_text)
         self.assertNotIn("printf '%s  %s\\\\n' \\", step_text)
-        self.assertNotIn("tar -xzf \"$archive\" -C \"$install_dir\" --strip-components=2\\n", step_text)
+        self.assertNotIn(
+            'tar -xzf "$archive" -C "$install_dir" --strip-components=2\\n', step_text
+        )
         self.assertNotIn("apt-get install -y minisign", step_text)
 
     def test_updater_homologation_steps_use_bash_on_windows(self):
@@ -1213,7 +1415,6 @@ inspect_node(root)
                         break
                     step.append(line)
                 self.assertIn("        shell: bash", step)
-
 
     def test_android_workmanager_reflection_classes_are_kept_by_r8(self):
         plugin = ROOT / "src-tauri/plugins/tauri-plugin-android-updater/android"
