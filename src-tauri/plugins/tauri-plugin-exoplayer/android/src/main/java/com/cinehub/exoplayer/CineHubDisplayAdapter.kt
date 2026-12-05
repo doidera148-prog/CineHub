@@ -27,9 +27,7 @@ internal data class CineHubDisplayProfile(
     val posterSubtitleSp: Int
 )
 
-internal fun resolveCineHubDisplayProfile(
-    widthDp: Int
-): CineHubDisplayProfile {
+internal fun resolveCineHubDisplayProfile(widthDp: Int): CineHubDisplayProfile {
     return when {
         widthDp < 360 -> CineHubDisplayProfile(
             widthClass = CineHubWidthClass.COMPACT,
