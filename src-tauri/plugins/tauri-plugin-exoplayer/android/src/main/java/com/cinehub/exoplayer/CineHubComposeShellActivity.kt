@@ -227,7 +227,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             snapshot = sessionSnapshot,
                             onNavigate = { route ->
                                 composeSessionId?.let {
-                                    ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route))
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "navigate",
+                                        mapOf("route" to route)
+                                    )
                                 }
                             },
                             onSearch = { query ->
@@ -320,7 +324,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                                 "skipSegments" to
                                                     values.optBoolean("skipSegments").toString(),
                                                 "telemetryEnabled" to
-                                                    values.optBoolean("telemetryEnabled").toString(),
+                                                    values.optBoolean(
+                                                        "telemetryEnabled"
+                                                    ).toString(),
                                                 "showTorrentStats" to
                                                     values.optBoolean("showTorrentStats").toString()
                                             )
@@ -572,19 +578,29 @@ private fun CineHubSystemBarsContent(
     content: @Composable () -> Unit
 ) {
     Box(
-        modifier = if (isGoogleTv) {
-            Modifier.fillMaxSize()
-        } else {
-            Modifier.fillMaxSize()
-                .background(Color(0xFF090B12))
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-        }
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (isGoogleTv) {
+                    Modifier
+                } else {
+                    Modifier.background(Color(0xFF090B12))
+                }
+            )
     ) {
-        content()
+        Box(
+            modifier = if (isGoogleTv) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            }
+        ) {
+            content()
+        }
     }
 }
-
-
 
 @Composable
 private fun CineHubComposeTheme(content: @Composable () -> Unit) {
