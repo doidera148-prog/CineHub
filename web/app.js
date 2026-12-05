@@ -36,7 +36,8 @@ const invoke = (cmd, args) => {
 // Proxy de imagens: destinos remotos só são carregados após registro e validação no Rust.
 const imageProxyFields = new Set(['poster', 'background', 'logo', 'imageUrl', 'thumbnail']);
 const registeredImageProxyUrls = new Set();
-const isExternalImageUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value);
+const isExternalImageUrl = (value) => typeof value === 'string' &&
+  /^https?:\/\//i.test(value) && !/^http:\/\/127\.0\.0\.1:/i.test(value);
 async function proxyImageFields(value) {
   if (!IS_TAURI || !value || typeof value !== 'object') return value;
   const urls = new Set();
@@ -82,34 +83,39 @@ function installImageProxyObserver() {
   if (!IS_TAURI || !document.documentElement) return;
   const pending = new Map();
   let scheduled = false;
+  const drain = async () => {
+    try {
+      while (pending.size) {
+        const batch = [...pending.entries()].slice(0, 64);
+        batch.forEach(([element]) => pending.delete(element));
+        const urls = [...new Set(batch.map(([, item]) => item.raw))];
+        let mapped = {};
+        try {
+          mapped = await call('image_proxy_urls', { urls });
+          for (const raw of Object.keys(mapped || {})) registeredImageProxyUrls.add(raw);
+        } catch (error) {
+          console.warn('[CineHub] image proxy unavailable:', error);
+        }
+        for (const [element, item] of batch) {
+          const local = mapped?.[item.raw] || '';
+          if (element.isConnected) item.apply(local);
+        }
+      }
+    } finally {
+      scheduled = false;
+      if (pending.size) {
+        scheduled = true;
+        queueMicrotask(drain);
+      }
+    }
+  };
   const enqueue = (element, raw, apply) => {
     if (!isExternalImageUrl(raw)) return;
     pending.set(element, { raw, apply });
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(async () => {
-      try {
-        while (pending.size) {
-          const batch = [...pending.entries()].slice(0, 64);
-          batch.forEach(([element]) => pending.delete(element));
-          const urls = [...new Set(batch.map(([, item]) => item.raw))];
-          let mapped = {};
-          try { mapped = await call('image_proxy_urls', { urls }); }
-          catch (error) { console.warn('[CineHub] image proxy unavailable:', error); }
-          for (const [element, item] of batch) {
-            const local = mapped?.[item.raw] || '';
-            if (local) registeredImageProxyUrls.add(item.raw);
-            if (element.isConnected) item.apply(local);
-          }
-        }
-      } finally {
-        scheduled = false;
-        if (pending.size) {
-          scheduled = true;
-          queueMicrotask(() => { scheduled = false; installImageProxyObserverDrain?.(); });
-        }
-      }
-    });
+    if (!scheduled) {
+      scheduled = true;
+      queueMicrotask(drain);
+    }
   };
   const inspect = (node) => {
     if (!(node instanceof Element)) return;
@@ -125,7 +131,7 @@ function installImageProxyObserver() {
     }
     const style = node.getAttribute('style') || '';
     const match = style.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
-    if (match) {
+    if (match && isExternalImageUrl(match[1])) {
       const raw = match[1];
       node.style.backgroundImage = 'none';
       enqueue(node, raw, (local) => { node.style.backgroundImage = local ? 'url("' + local + '")' : 'none'; });
@@ -137,12 +143,17 @@ function installImageProxyObserver() {
       if (record.type === 'childList') record.addedNodes.forEach(inspect);
       else inspect(record.target);
     }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'srcset', 'style'] });
+  }).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['src', 'srcset', 'style'],
+  });
   inspect(document.documentElement);
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
-else installImageProxyObserver();
-
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', installImageProxyObserver, { once: true });
+} else {
+  installImageProxyObserver();
+}
 
 // Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
 const composeInitTraceId = globalThis.crypto?.randomUUID?.() ||
