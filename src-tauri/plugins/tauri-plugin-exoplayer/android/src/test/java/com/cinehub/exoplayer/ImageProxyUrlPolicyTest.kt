@@ -41,7 +41,8 @@ class ImageProxyUrlPolicyTest {
         assertFalse(isAllowedPosterUrl("http://127.0.0.1:43127/image/not-a-token"))
         assertFalse(
             isAllowedPosterUrl(
-                "http://127.0.0.1:43127/image/0123456789abcdef0123456789abcdef?next=https://evil.example"
+                "http://127.0.0.1:43127/image/0123456789abcdef0123456789abcdef?" +
+                    "next=https://evil.example"
             )
         )
         assertFalse(isAllowedPosterUrl("file:///etc/passwd"))
