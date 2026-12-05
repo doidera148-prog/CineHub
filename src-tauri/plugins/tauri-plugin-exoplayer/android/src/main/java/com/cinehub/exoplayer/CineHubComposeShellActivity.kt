@@ -2722,21 +2722,32 @@ private fun CineHubComposeDetailScreen(
                             fontSize = displayProfile.catalogTitleSp.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            seasons.forEach { season ->
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().focusGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(end = 8.dp)
+                        ) {
+                            itemsIndexed(seasons) { _, season ->
+                                val isSelected = season == selectedSeason
                                 Button(
                                     onClick = { selectedSeason = season },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (season == selectedSeason) {
-                                            Color(
-                                                0xFF6D28D9
-                                            )
+                                        containerColor = if (isSelected) {
+                                            Color(0xFF6D28D9)
                                         } else {
-                                            Color(0xFF252B3A)
-                                        }
+                                            Color(0xFF30394B)
+                                        },
+                                        contentColor = Color.White
                                     )
                                 ) {
-                                    Text(if (season == 0) "Especiais" else "Temporada $season")
+                                    Text(
+                                        text = if (season == 0) {
+                                            "Especiais"
+                                        } else {
+                                            "Temporada $season"
+                                        },
+                                        color = Color.White
+                                    )
                                 }
                             }
                         }
