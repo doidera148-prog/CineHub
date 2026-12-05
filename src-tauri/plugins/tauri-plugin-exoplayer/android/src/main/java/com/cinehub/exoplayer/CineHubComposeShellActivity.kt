@@ -1285,6 +1285,9 @@ private fun CineHubComposeAddons(
     onAction: (String, String) -> Unit,
     onManualInstall: (String) -> Unit = { url -> onAction("install", url) }
 ) {
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
@@ -1308,15 +1311,20 @@ private fun CineHubComposeAddons(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(
+                start = displayProfile.contentPaddingDp.dp,
+                end = displayProfile.contentPaddingDp.dp,
+                top = displayProfile.verticalPaddingDp.dp,
+                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Addons",
                         color = Color.White,
-                        fontSize = 28.sp,
+                        fontSize = displayProfile.headerTitleSp.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
@@ -2295,19 +2303,27 @@ private fun CineHubComposeLibrary(
     onSelect: (PreviewItem) -> Unit,
     onRemove: (String) -> Unit
 ) {
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(
+                start = displayProfile.contentPaddingDp.dp,
+                end = displayProfile.contentPaddingDp.dp,
+                top = displayProfile.verticalPaddingDp.dp,
+                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Biblioteca",
                         color = Color.White,
-                        fontSize = 28.sp,
+                        fontSize = displayProfile.headerTitleSp.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
@@ -2371,11 +2387,19 @@ private fun CineHubComposeStreams(
     onClose: () -> Unit,
     onSelect: (Int, String) -> Unit
 ) {
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(
+                start = displayProfile.contentPaddingDp.dp,
+                end = displayProfile.contentPaddingDp.dp,
+                top = displayProfile.verticalPaddingDp.dp,
+                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2383,7 +2407,7 @@ private fun CineHubComposeStreams(
                         Text(
                             heading,
                             color = Color.White,
-                            fontSize = 28.sp,
+                            fontSize = displayProfile.headerTitleSp.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(title, color = Color(0xFFCBD5E1), fontSize = 14.sp)
@@ -2497,6 +2521,9 @@ private fun CineHubComposeDetailScreen(
     onClose: () -> Unit,
     onSelect: (String, String, String, String) -> Unit
 ) {
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
         mutableStateOf(seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 0)
@@ -2507,15 +2534,20 @@ private fun CineHubComposeDetailScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(
+                start = displayProfile.contentPaddingDp.dp,
+                end = displayProfile.contentPaddingDp.dp,
+                top = displayProfile.verticalPaddingDp.dp,
+                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "CineHub",
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = displayProfile.catalogTitleSp.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
@@ -2526,13 +2558,13 @@ private fun CineHubComposeDetailScreen(
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .background(Color(0xFF20283A), RoundedCornerShape(20.dp))
-                        .padding(24.dp),
+                        .padding(displayProfile.contentPaddingDp.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         detail.name,
                         color = Color.White,
-                        fontSize = 30.sp,
+                        fontSize = displayProfile.headerTitleSp.sp,
                         fontWeight = FontWeight.Bold
                     )
                     if (detail.subtitle.isNotBlank()) {
@@ -2584,7 +2616,7 @@ private fun CineHubComposeDetailScreen(
                         Text(
                             "Temporadas",
                             color = Color.White,
-                            fontSize = 20.sp,
+                            fontSize = displayProfile.catalogTitleSp.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
