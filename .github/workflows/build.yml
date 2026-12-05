@@ -303,6 +303,23 @@ jobs:
     continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verificar formatação PowerShell (PSScriptAnalyzer)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+          $files = @(git ls-files -- '*.ps1' '*.psm1' '*.psd1')
+          foreach ($file in $files) {
+            $original = [System.IO.File]::ReadAllText($file)
+            $formatted = Invoke-Formatter -ScriptDefinition $original
+            $normalize = { param([string]$value) $value -replace "`r`n?", "`n" }
+            if ((& $normalize $formatted) -cne (& $normalize $original)) {
+              Write-Error "Formatação PowerShell divergente: $file. Execute Invoke-Formatter para corrigir."
+            }
+          }
       - name: Aplicar versão resolvida antes de compilar os pacotes desktop
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
