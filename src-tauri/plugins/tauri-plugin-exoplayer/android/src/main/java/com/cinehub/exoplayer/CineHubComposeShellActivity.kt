@@ -559,6 +559,7 @@ private fun CineHubSettingsScreen(
 ) {
     val settingsContent: @Composable () -> Unit = {
         CineHubComposeSettings(
+            isGoogleTv = isGoogleTv,
             payload = payload,
             onClose = onClose,
             onSave = onSave,
@@ -1480,23 +1481,29 @@ private fun CineHubComposeAddons(
 
 @Composable
 internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, message: String = "") {
+    val displayProfile = resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = displayProfile.contentPaddingDp.dp,
+                    vertical = displayProfile.verticalPaddingDp.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp),
             horizontalAlignment = Alignment.Start
         ) {
             Text(
                 "Ajude a melhorar o CineHub",
                 color = Color.White,
-                fontSize = 30.sp,
+                fontSize = displayProfile.headerTitleSp.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
                     "e melhorar o aplicativo?",
                 color = Color(0xFFCBD5E1),
-                fontSize = 18.sp
+                fontSize = displayProfile.catalogTitleSp.sp
             )
             if (message.isNotBlank()) {
                 Text(
@@ -1521,9 +1528,17 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                     "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
                     "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
                 color = Color(0xFF9CA3AF),
-                fontSize = 13.sp
+                fontSize = if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {
+                    12.sp
+                } else {
+                    13.sp
+                }
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 8.dp else 16.dp
+                )
+            ) {
                 Button(
                     onClick = { onDecision(false) },
                     modifier = Modifier.testTag("compose-telemetry-consent-deny")
@@ -1574,8 +1589,14 @@ internal fun CineHubComposeSettings(
     onOpenLibrary: () -> Unit,
     onExportDiagnostics: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
-    onUpdaterAction: (String, String) -> Unit = { _, _ -> }
+    onUpdaterAction: (String, String) -> Unit = { _, _ -> },
+    isGoogleTv: Boolean = false
 ) {
+    val displayProfile = if (isGoogleTv) {
+        null
+    } else {
+        resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
+    }
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
     var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
@@ -1720,16 +1741,25 @@ internal fun CineHubComposeSettings(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp))
+                .padding(
+                    PaddingValues(
+                        start = displayProfile?.contentPaddingDp?.dp ?: 32.dp,
+                        end = displayProfile?.contentPaddingDp?.dp ?: 32.dp,
+                        top = displayProfile?.verticalPaddingDp?.dp ?: 24.dp,
+                        bottom = displayProfile?.verticalPaddingDp?.dp ?: 36.dp
+                    )
+                )
                 .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(
+                displayProfile?.sectionSpacingDp?.dp ?: 14.dp
+            )
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Configurações",
                         color = Color.White,
-                        fontSize = 28.sp,
+                        fontSize = (displayProfile?.headerTitleSp ?: 28).sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
@@ -1785,7 +1815,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Aparência · Tema",
                     color = Color(0xFF8B5CF6),
-                    fontSize = 18.sp,
+                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1816,7 +1846,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Reprodução · Idioma das legendas",
                     color = Color(0xFF8B5CF6),
-                    fontSize = 18.sp,
+                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1863,7 +1893,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Dados e privacidade",
                     color = Color(0xFF8B5CF6),
-                    fontSize = 18.sp,
+                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1892,7 +1922,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Rede e torrent",
                     color = Color(0xFF8B5CF6),
-                    fontSize = 18.sp,
+                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
                 Button(
