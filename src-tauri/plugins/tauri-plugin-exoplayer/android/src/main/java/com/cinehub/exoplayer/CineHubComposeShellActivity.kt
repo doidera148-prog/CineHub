@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -215,7 +218,18 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 "stage=set_content trace_id=$diagnosticTraceId requested"
             )
             setContent {
-                CineHubPlatformSessionScreen(
+                // Android 15 enforces edge-to-edge for apps targeting SDK 35.
+                // Keep every mobile Compose route inside system bars and display cutouts.
+                Box(
+                    modifier = if (isGoogleTvDevice) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.fillMaxSize()
+                            .background(Color(0xFF090B12))
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                    }
+                ) {
+                    CineHubPlatformSessionScreen(
                     isGoogleTv = isGoogleTvDevice,
                     snapshot = sessionSnapshot,
                     onNavigate = { route ->
@@ -344,7 +358,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             )
                         }
                     }
-                )
+                    )
+                }
             }
             Log.i("CineHubComposeInit", "stage=set_content returned")
             return
