@@ -375,7 +375,6 @@ fn respond(body: bytes::Bytes, mime: &'static str) -> Result<Response, (StatusCo
         .header(header::CONTENT_TYPE, mime)
         .header("x-content-type-options", "nosniff")
         .header(header::CACHE_CONTROL, "private, max-age=300")
-        .header("access-control-allow-origin", "*")
         .body(Body::from(body))
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "response error".into()))
 }
