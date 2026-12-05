@@ -497,6 +497,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_LIBRARY_REMOVE_ID, safeId))
         finish()
     }
+
     private fun submitSearch(rawQuery: String) {
         val query = ComposeSearchPolicy.normalizeQuery(rawQuery) ?: return
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SEARCH_QUERY, query))
@@ -1486,9 +1487,9 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                horizontal = displayProfile.contentPaddingDp.dp,
-                vertical = displayProfile.verticalPaddingDp.dp
-            ),
+                    horizontal = displayProfile.contentPaddingDp.dp,
+                    vertical = displayProfile.verticalPaddingDp.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp),
             horizontalAlignment = Alignment.Start
         ) {
@@ -1529,9 +1530,11 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                 color = Color(0xFF9CA3AF),
                 fontSize = if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 12.sp else 13.sp
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(
-                if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 8.dp else 16.dp
-            )) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 8.dp else 16.dp
+                )
+            ) {
                 Button(
                     onClick = { onDecision(false) },
                     modifier = Modifier.testTag("compose-telemetry-consent-deny")
