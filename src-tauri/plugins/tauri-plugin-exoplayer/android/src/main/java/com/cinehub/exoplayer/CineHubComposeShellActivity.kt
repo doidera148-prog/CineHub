@@ -218,17 +218,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 "stage=set_content trace_id=$diagnosticTraceId requested"
             )
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 // Android 15 enforces edge-to-edge for apps targeting SDK 35.
                 // Keep every mobile Compose route inside system bars and display cutouts.
-                Box(
-                    modifier = if (isGoogleTvDevice) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier.fillMaxSize()
-                            .background(Color(0xFF090B12))
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                    }
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     CineHubPlatformSessionScreen(
                         isGoogleTv = isGoogleTvDevice,
                         snapshot = sessionSnapshot,
@@ -362,7 +355,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         }
                     )
                 }
-            }
+            
+            }}
             Log.i("CineHubComposeInit", "stage=set_content returned")
             return
         }
@@ -381,6 +375,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         if (streamsPayload != null) {
             val streams = parseComposeStreams(streamsPayload)
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeStreams(
                         heading = streams.heading,
@@ -394,9 +389,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         onSelect = { index, action -> submitStreamSelection(index, action) }
                     )
                 }
-            }
+            
+            }}
         } else if (addonsPayload != null) {
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeAddons(
                         addonsPayload,
@@ -404,9 +401,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         ::submitAddonAction
                     )
                 }
-            }
+            
+            }}
         } else if (settingsPayload != null) {
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubSettingsScreen(
                     isGoogleTv = isGoogleTvDevice,
                     payload = settingsPayload,
@@ -416,36 +415,45 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
                     onTorrentStatsRefresh = {}
                 )
-            }
+            
+            }}
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
                 }
-            }
+            
+            }}
         } else if (searchResultsPayload != null) {
             val catalogs = parsePreviewCatalogs(searchResultsPayload)
             loadedCatalogCount = catalogs.size
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
                 }
-            }
+            
+            }}
         } else if (searchMode) {
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeSearchScreen(::submitSearch, ::finish)
                 }
-            }
+            
+            }}
         } else if (detail != null) {
             loadedDetailEpisodeCount = detail.episodes.size
             setContent {
+                CineHubSystemBarsContent(isGoogleTvDevice) {
                 CineHubComposeTheme {
                     CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
                 }
-            }
+            
+            }}
         } else {
             // The legacy standalone Home Activity has been retired. Production Home
             // must be opened through the persistent WebView-backed Compose session.
@@ -549,6 +557,26 @@ class CineHubComposeShellActivity : ComponentActivity() {
         finish()
     }
 }
+
+@Composable
+private fun CineHubSystemBarsContent(
+    isGoogleTv: Boolean,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = if (isGoogleTv) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier.fillMaxSize()
+                .background(Color(0xFF090B12))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        }
+    ) {
+        content()
+    }
+}
+
+
 
 @Composable
 private fun CineHubComposeTheme(content: @Composable () -> Unit) {
