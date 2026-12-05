@@ -2521,9 +2521,9 @@ private fun CineHubComposeDetailScreen(
     onClose: () -> Unit,
     onSelect: (String, String, String, String) -> Unit
 ) {
-        val displayProfile = resolveCineHubDisplayProfile(
-            widthDp = LocalConfiguration.current.screenWidthDp
-        )
+    val displayProfile = resolveCineHubDisplayProfile(
+        widthDp = LocalConfiguration.current.screenWidthDp
+    )
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
         mutableStateOf(seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 0)
