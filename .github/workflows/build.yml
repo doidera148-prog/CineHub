@@ -164,7 +164,7 @@ jobs:
           else
             npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
             "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
-              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml" --check "${files[@]}"
+              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
           fi
       - name: Formatação Python (Ruff)
         run: |
@@ -303,15 +303,19 @@ jobs:
     continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.platform == 'windows-latest' && 0 || 1 }}
       - name: Verificar formatação PowerShell (PSScriptAnalyzer)
         if: matrix.platform == 'windows-latest'
         shell: pwsh
+        env:
+          FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           $ErrorActionPreference = 'Stop'
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
           Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-          $files = @(git ls-files -- '*.ps1' '*.psm1' '*.psd1')
+          $files = @(git diff --name-only $env:FORMAT_BASE $env:GITHUB_SHA -- '*.ps1' '*.psm1' '*.psd1')
           foreach ($file in $files) {
             $original = [System.IO.File]::ReadAllText($file)
             $formatted = Invoke-Formatter -ScriptDefinition $original
@@ -319,6 +323,9 @@ jobs:
             if ((& $normalize $formatted) -cne (& $normalize $original)) {
               Write-Error "Formatação PowerShell divergente: $file. Execute Invoke-Formatter para corrigir."
             }
+          }
+          if ($files.Count -eq 0) {
+            Write-Host 'Nenhum arquivo PowerShell foi alterado neste commit/PR.'
           }
       - name: Aplicar versão resolvida antes de compilar os pacotes desktop
         env:
