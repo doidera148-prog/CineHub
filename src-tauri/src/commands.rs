@@ -748,6 +748,21 @@ pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Resul
     Ok(())
 }
 
+/// Registra posters e backgrounds em lote no proxy de imagens seguro.
+#[tauri::command]
+pub async fn image_proxy_urls(
+    state: State<'_, AppState>,
+    urls: Vec<String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let proxy = state
+        .image_proxy
+        .get_or_init(|| async { crate::image_proxy::ImageProxy::start().await })
+        .await
+        .as_ref()
+        .map_err(Clone::clone)?;
+    proxy.register_batch(&urls).await
+}
+
 /// Retorna estatísticas do torrent ativo, sem iniciar uma sessão nova.
 #[tauri::command]
 pub async fn torrent_stats(
