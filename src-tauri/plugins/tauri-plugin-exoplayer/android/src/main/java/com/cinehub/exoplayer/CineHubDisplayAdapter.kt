@@ -9,8 +9,7 @@ package com.cinehub.exoplayer
 internal enum class CineHubWidthClass {
     COMPACT,
     MEDIUM,
-    EXPANDED,
-    TV
+    EXPANDED
 }
 
 internal data class CineHubDisplayProfile(
@@ -29,26 +28,8 @@ internal data class CineHubDisplayProfile(
 )
 
 internal fun resolveCineHubDisplayProfile(
-    widthDp: Int,
-    isGoogleTv: Boolean
+    widthDp: Int
 ): CineHubDisplayProfile {
-    if (isGoogleTv) {
-        return CineHubDisplayProfile(
-            widthClass = CineHubWidthClass.TV,
-            contentPaddingDp = 48,
-            verticalPaddingDp = 24,
-            sectionSpacingDp = 20,
-            posterSpacingDp = 20,
-            posterWidthDp = 180,
-            posterHeightDp = 256,
-            posterTextSpacingDp = 8,
-            headerTitleSp = 32,
-            catalogTitleSp = 24,
-            posterTitleSp = 16,
-            posterSubtitleSp = 13
-        )
-    }
-
     return when {
         widthDp < 360 -> CineHubDisplayProfile(
             widthClass = CineHubWidthClass.COMPACT,
