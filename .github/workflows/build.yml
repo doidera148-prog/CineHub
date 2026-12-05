@@ -824,6 +824,11 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintCheck
+      - name: Verificar formatação Kotlin do atualizador Android (ktlint)
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintCheck
       - name: Salvar cache do Gradle Android
         if: success() && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
