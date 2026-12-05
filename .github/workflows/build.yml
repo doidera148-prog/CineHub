@@ -185,32 +185,32 @@ jobs:
       - name: Formatação Python (Ruff)
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check ruff==0.14.10
           mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.py' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum arquivo Python foi alterado."
+            echo "Nenhum arquivo Python foi alterado; Ruff não precisa ser instalado."
           else
+            python3 -m pip install --disable-pip-version-check ruff==0.14.10
             ruff format --check "${files[@]}"
           fi
       - name: Formatação de scripts shell (shfmt)
         run: |
           set -euo pipefail
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
           mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.sh' '*.bash' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum script shell foi alterado."
+            echo "Nenhum script shell foi alterado; shfmt não precisa ser instalado."
           else
+            sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
             shfmt -d -i 2 -ci "${files[@]}"
           fi
       - name: Formatação TOML (Taplo)
         # Cargo.toml é um manifesto legado ainda não normalizado; não reformatar toda a árvore por uma alteração pontual.
         run: |
           set -euo pipefail
-          cargo install taplo-cli --version 0.9.3 --locked
           mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.toml' | while IFS= read -r -d '' file; do [[ -f "$file" && "$file" != "src-tauri/Cargo.toml" ]] && printf '%s\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum arquivo TOML foi alterado."
+            echo "Nenhum arquivo TOML foi alterado; Taplo não precisa ser instalado."
           else
+            cargo install taplo-cli --version 0.9.3 --locked
             taplo fmt --check "${files[@]}"
           fi
       - name: Verificar sintaxe de todos os arquivos JavaScript
@@ -673,7 +673,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*', 'src-tauri/plugins/**/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/**/gradle/libs.versions.toml', 'src-tauri/gen/android/**/build.gradle*', 'src-tauri/gen/android/**/settings.gradle*', 'src-tauri/gen/android/**/gradle.properties') }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
       - name: Configurar espelho Maven Central para Gradle
