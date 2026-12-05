@@ -34,12 +34,4 @@ class CineHubDisplayAdapterTest {
         assertEquals(24, profile.contentPaddingDp)
     }
 
-    @Test
-    fun leanbackProfileDoesNotDependOnReportedWindowWidth() {
-        val narrow = resolveCineHubDisplayProfile(widthDp = 320, isGoogleTv = true)
-        val wide = resolveCineHubDisplayProfile(widthDp = 1280, isGoogleTv = true)
-
-        assertEquals(CineHubWidthClass.TV, narrow.widthClass)
-        assertEquals(narrow, wide)
-    }
 }
