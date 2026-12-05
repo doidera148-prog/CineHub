@@ -748,7 +748,6 @@ pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Resul
     Ok(())
 }
 
-
 /// Registra posters e backgrounds em lote no proxy de imagens seguro.
 #[tauri::command]
 pub async fn image_proxy_urls(
