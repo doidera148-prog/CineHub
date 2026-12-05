@@ -148,33 +148,17 @@ jobs:
       - name: Formatação de JavaScript, CSS, HTML, JSON, YAML, Markdown e XML (Prettier)
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-            mapfile -d '' files < <(
-              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" |
-                while IFS= read -r -d '' file; do
-                  case "$file" in
-                    .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
-                    *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.jsonc|*.json5|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
-                      printf '%s\0' "$file"
-                      ;;
-                  esac
-                done
-            )
-          else
-            mapfile -d '' files < <(
-              git ls-files -z |
-                while IFS= read -r -d '' file; do
-                  case "$file" in
-                    .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
-                    *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.jsonc|*.json5|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
-                      printf '%s\0' "$file"
-                      ;;
-                  esac
-                done
-            )
-          fi
-
+          mapfile -d '' files < <(
+            git ls-files -z |
+              while IFS= read -r -d '' file; do
+                case "$file" in
+                  .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                  *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.jsonc|*.json5|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
+                    printf '%s\\0' "$file"
+                    ;;
+                esac
+              done
+          )
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo compatível com Prettier requer verificação."
           else
@@ -186,12 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check ruff==0.14.10
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.py')
-          else
-            mapfile -d '' files < <(git ls-files -z -- '*.py')
-          fi
+          mapfile -d '' files < <(git ls-files -z -- '*.py')
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo Python rastreado."
           else
@@ -201,12 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.sh' '*.bash')
-          else
-            mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
-          fi
+          mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
           if (("${#files[@]}" == 0)); then
             echo "Nenhum script shell rastreado."
           else
@@ -216,12 +190,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo install taplo-cli --version 0.9.3 --locked --force
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-            mapfile -d '' files < <(git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- '*.toml')
-          else
-            mapfile -d '' files < <(git ls-files -z -- '*.toml')
-          fi
+          mapfile -d '' files < <(git ls-files -z -- '*.toml')
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo TOML rastreado."
           else
