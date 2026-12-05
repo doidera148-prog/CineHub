@@ -130,12 +130,10 @@ impl ImageProxy {
                 let Ok(_permit) = dns_permits.acquire_owned().await else {
                     return (key, false);
                 };
-                let safe = tokio::time::timeout(
-                    DNS_LOOKUP_TIMEOUT,
-                    crate::addon::is_safe_url(&probe),
-                )
-                .await
-                .unwrap_or(false);
+                let safe =
+                    tokio::time::timeout(DNS_LOOKUP_TIMEOUT, crate::addon::is_safe_url(&probe))
+                        .await
+                        .unwrap_or(false);
                 (key, safe)
             }
         }))
@@ -149,7 +147,11 @@ impl ImageProxy {
         let safe_urls: Vec<(String, Url)> = candidates
             .into_iter()
             .filter_map(|(raw, url, key)| {
-                safe_hosts.get(&key).copied().unwrap_or(false).then_some((raw, url))
+                safe_hosts
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(false)
+                    .then_some((raw, url))
             })
             .collect();
 
@@ -219,10 +221,7 @@ fn redirect_target(current: &Url, location: &str) -> Result<Url, (StatusCode, St
     Ok(target)
 }
 
-async fn read_limited<S, E>(
-    mut stream: S,
-    max_bytes: usize,
-) -> Result<bytes::Bytes, StatusCode>
+async fn read_limited<S, E>(mut stream: S, max_bytes: usize) -> Result<bytes::Bytes, StatusCode>
 where
     S: futures::Stream<Item = Result<bytes::Bytes, E>> + Unpin,
 {
@@ -269,12 +268,10 @@ async fn serve_image(
         if !valid_url(&url) {
             return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
         }
-        let safe = tokio::time::timeout(
-            DNS_LOOKUP_TIMEOUT,
-            crate::addon::is_safe_url(url.as_str()),
-        )
-        .await
-        .unwrap_or(false);
+        let safe =
+            tokio::time::timeout(DNS_LOOKUP_TIMEOUT, crate::addon::is_safe_url(url.as_str()))
+                .await
+                .unwrap_or(false);
         if !safe {
             return Err((StatusCode::FORBIDDEN, "blocked destination".into()));
         }
