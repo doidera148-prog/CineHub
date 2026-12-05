@@ -361,7 +361,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             }
                         )
                     }
-
                 }
             }
             Log.i("CineHubComposeInit", "stage=set_content returned")
@@ -396,7 +395,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             onSelect = { index, action -> submitStreamSelection(index, action) }
                         )
                     }
-
                 }
             }
         } else if (addonsPayload != null) {
@@ -409,7 +407,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             ::submitAddonAction
                         )
                     }
-
                 }
             }
         } else if (settingsPayload != null) {
@@ -424,7 +421,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
                         onTorrentStatsRefresh = {}
                     )
-
                 }
             }
         } else if (libraryPayload != null) {
@@ -435,7 +431,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
                     }
-
                 }
             }
         } else if (searchResultsPayload != null) {
@@ -446,7 +441,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
                     }
-
                 }
             }
         } else if (searchMode) {
@@ -455,7 +449,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeSearchScreen(::submitSearch, ::finish)
                     }
-
                 }
             }
         } else if (detail != null) {
@@ -465,7 +458,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
                     }
-
                 }
             }
         } else {
@@ -573,10 +565,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CineHubSystemBarsContent(
-    isGoogleTv: Boolean,
-    content: @Composable () -> Unit
-) {
+private fun CineHubSystemBarsContent(isGoogleTv: Boolean, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
