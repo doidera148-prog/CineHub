@@ -145,32 +145,71 @@ jobs:
         with:
           path: ~/.npm/_cacache
           key: npm-lint-node24-prettier3.6.2-eslint10.15.0-v1
-      - name: Formatação YAML e JSON (Prettier)
+      - name: Formatação de JavaScript, CSS, HTML, JSON, YAML, Markdown e XML (Prettier)
         run: |
+          set -euo pipefail
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
             mapfile -d '' files < <(
-              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests |
+              git diff --diff-filter=ACMRT --name-only -z "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA" -- .github src-tauri tests web infra |
                 while IFS= read -r -d '' file; do
                   case "$file" in
-                    .github/workflows/build.yml) continue ;;
-                    *.yml|*.yaml|*.json)
-                      case "$file" in */target/*|*/gen/*) continue ;; esac
-                      printf '%s\0' "$file"
+                    .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                    *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
+                      printf '%s\\0' "$file"
                       ;;
                   esac
                 done
             )
           else
-            mapfile -d '' files < <(find .github src-tauri tests -type f \
-              \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
-              -not -path '*/target/*' -not -path '*/gen/*' -print0)
+            mapfile -d '' files < <(
+              git ls-files -z -- .github src-tauri tests web infra |
+                while IFS= read -r -d '' file; do
+                  case "$file" in
+                    .github/workflows/build.yml|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                    *.js|*.mjs|*.cjs|*.css|*.html|*.json|*.yml|*.yaml|*.md|*.mdx|*.xml|*.svg)
+                      printf '%s\\0' "$file"
+                      ;;
+                  esac
+                done
+            )
           fi
 
           if (("${#files[@]}" == 0)); then
-            echo "Nenhum YAML/JSON alterado requer verificação Prettier."
+            echo "Nenhum arquivo compatível com Prettier requer verificação."
           else
-            npx --yes prettier@3.6.2 --check "${files[@]}"
+            npx --yes --package prettier@3.6.2 --package @prettier/plugin-xml@3.4.2 prettier \\
+              --plugin @prettier/plugin-xml --check "${files[@]}"
+          fi
+      - name: Formatação Python (Ruff)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check ruff==0.14.10
+          mapfile -d '' files < <(git ls-files -z -- '*.py')
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum arquivo Python rastreado."
+          else
+            ruff format --check "${files[@]}"
+          fi
+      - name: Formatação de scripts shell (shfmt)
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
+          mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash')
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum script shell rastreado."
+          else
+            shfmt -d -i 2 -ci "${files[@]}"
+          fi
+      - name: Formatação TOML (Taplo)
+        run: |
+          set -euo pipefail
+          cargo install taplo-cli --version 0.9.3 --locked --force
+          mapfile -d '' files < <(git ls-files -z -- '*.toml')
+          if (("${#files[@]}" == 0)); then
+            echo "Nenhum arquivo TOML rastreado."
+          else
+            taplo fmt --check "${files[@]}"
           fi
       - name: Verificar sintaxe de todos os arquivos JavaScript
         run: |
