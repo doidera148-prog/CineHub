@@ -62,6 +62,12 @@ const isRegisteredImageProxyUrl = (value) => {
   }
   return false;
 };
+const getOriginalImageProxyUrl = (local) => {
+  for (const [raw, entry] of registeredImageProxyUrls) {
+    if (entry.url === local) return raw;
+  }
+  return '';
+};
 const isExternalImageUrl = (value) => typeof value === 'string' &&
   /^https?:\/\//i.test(value) && !isRegisteredImageProxyUrl(value);
 async function proxyImageFields(value) {
@@ -72,7 +78,10 @@ async function proxyImageFields(value) {
     if (!node || typeof node !== 'object' || seen.has(node)) return;
     seen.add(node);
     for (const [key, child] of Object.entries(node)) {
-      if (imageProxyFields.has(key) && isExternalImageUrl(child) && !getRegisteredImageProxyUrl(child)) urls.add(child);
+      const original = imageProxyFields.has(key) && typeof child === 'string'
+        ? getOriginalImageProxyUrl(child) || child
+        : child;
+      if (imageProxyFields.has(key) && isExternalImageUrl(original) && !getRegisteredImageProxyUrl(original)) urls.add(original);
       else if (child && typeof child === 'object') collect(child);
     }
   };
@@ -98,8 +107,12 @@ async function proxyImageFields(value) {
     if (!node || typeof node !== 'object') return node;
     const out = {};
     for (const [key, child] of Object.entries(node)) {
-      if (imageProxyFields.has(key) && isExternalImageUrl(child)) out[key] = mapped[child] || getRegisteredImageProxyUrl(child) || '';
-      else out[key] = rewrite(child);
+      if (imageProxyFields.has(key) && typeof child === 'string') {
+        const original = getOriginalImageProxyUrl(child) || child;
+        out[key] = isExternalImageUrl(original)
+          ? mapped[original] || getRegisteredImageProxyUrl(original) || ''
+          : child;
+      } else out[key] = rewrite(child);
     }
     return out;
   };
@@ -141,12 +154,13 @@ function installImageProxyObserver() {
   };
   const enqueue = (element, raw, apply) => {
     if (!isExternalImageUrl(raw)) return;
-    const cached = getRegisteredImageProxyUrl(raw);
+    const original = getOriginalImageProxyUrl(raw) || raw;
+    const cached = getRegisteredImageProxyUrl(original);
     if (cached) {
       apply(cached);
       return;
     }
-    pending.set(element, { raw, apply });
+    pending.set(element, { raw: original, apply });
     if (!scheduled) {
       scheduled = true;
       queueMicrotask(drain);
