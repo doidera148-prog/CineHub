@@ -355,8 +355,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             }
                         )
                     }
-                
-                }}
+
+                }
+            }
             Log.i("CineHubComposeInit", "stage=set_content returned")
             return
         }
@@ -389,8 +390,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             onSelect = { index, action -> submitStreamSelection(index, action) }
                         )
                     }
-                
-                }}
+
+                }
+            }
         } else if (addonsPayload != null) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
@@ -401,8 +403,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                             ::submitAddonAction
                         )
                     }
-                
-                }}
+
+                }
+            }
         } else if (settingsPayload != null) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
@@ -415,8 +418,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         onExportDiagnostics = { returnSettingsAction("export_diagnostics") },
                         onTorrentStatsRefresh = {}
                     )
-                
-                }}
+
+                }
+            }
         } else if (libraryPayload != null) {
             val catalogs = parsePreviewCatalogs(libraryPayload)
             loadedCatalogCount = catalogs.size
@@ -425,8 +429,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
                     }
-                
-                }}
+
+                }
+            }
         } else if (searchResultsPayload != null) {
             val catalogs = parsePreviewCatalogs(searchResultsPayload)
             loadedCatalogCount = catalogs.size
@@ -435,16 +440,18 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeSearchResults(catalogs, ::finish, ::selectItem)
                     }
-                
-                }}
+
+                }
+            }
         } else if (searchMode) {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
                     CineHubComposeTheme {
                         CineHubComposeSearchScreen(::submitSearch, ::finish)
                     }
-                
-                }}
+
+                }
+            }
         } else if (detail != null) {
             loadedDetailEpisodeCount = detail.episodes.size
             setContent {
@@ -452,8 +459,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     CineHubComposeTheme {
                         CineHubComposeDetailScreen(detail, ::finish, ::selectDetailAction)
                     }
-                
-                }}
+
+                }
+            }
         } else {
             // The legacy standalone Home Activity has been retired. Production Home
             // must be opened through the persistent WebView-backed Compose session.
