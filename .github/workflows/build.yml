@@ -178,8 +178,9 @@ jobs:
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo compatível com Prettier requer verificação."
           else
-            npx --yes --package prettier@3.6.2 --package @prettier/plugin-xml@3.4.2 prettier \\
-              --plugin @prettier/plugin-xml --check "${files[@]}"
+            npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
+            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
+              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml" --check "${files[@]}"
           fi
       - name: Formatação Python (Ruff)
         run: |
