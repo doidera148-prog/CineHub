@@ -358,7 +358,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                 )
                             }
                         }
-                        )
+                    )
                 }
             }
             Log.i("CineHubComposeInit", "stage=set_content returned")
