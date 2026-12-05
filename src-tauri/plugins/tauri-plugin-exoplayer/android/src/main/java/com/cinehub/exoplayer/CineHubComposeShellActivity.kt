@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -230,135 +230,135 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     }
                 ) {
                     CineHubPlatformSessionScreen(
-                    isGoogleTv = isGoogleTvDevice,
-                    snapshot = sessionSnapshot,
-                    onNavigate = { route ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route))
-                        }
-                    },
-                    onSearch = { query ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "search_submit",
-                                mapOf("query" to query.take(256))
-                            )
-                        }
-                    },
-                    onSelect = { item ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "detail_open",
-                                mapOf(
-                                    "id" to item.id.take(256),
-                                    "kind" to item.kind,
-                                    "contentKind" to item.contentKind
-                                )
-                            )
-                        }
-                    },
-                    onStreamSelect = { action, id, kind, contentKind ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "stream_select",
-                                mapOf(
-                                    "action" to action,
-                                    "id" to id.take(256),
-                                    "kind" to kind,
-                                    "contentKind" to contentKind
-                                )
-                            )
-                        }
-                    },
-                    onStreamPick = { index, action ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "stream_pick",
-                                mapOf("index" to index.toString(), "action" to action)
-                            )
-                        }
-                    },
-                    onAddonAction = { action, addonId ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "addon_action",
-                                mapOf("action" to action, "addonId" to addonId)
-                            )
-                        }
-                    },
-                    onAddonManualInstall = { url ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "addon_manual_install",
-                                mapOf("url" to url.take(2_048))
-                            )
-                        }
-                    },
-                    onUpdaterAction = { action, value ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "updater_action",
-                                mapOf("action" to action, "value" to value)
-                            )
-                        }
-                    },
-                    onSettingsSave = { settings ->
-                        runCatching {
-                            org.json.JSONObject(
-                                settings
-                            )
-                        }.getOrNull()?.let { values ->
+                        isGoogleTv = isGoogleTvDevice,
+                        snapshot = sessionSnapshot,
+                        onNavigate = { route ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(it, "navigate", mapOf("route" to route))
+                            }
+                        },
+                        onSearch = { query ->
                             composeSessionId?.let {
                                 ComposeSessionBridge.emit(
                                     it,
-                                    "settings_save",
+                                    "search_submit",
+                                    mapOf("query" to query.take(256))
+                                )
+                            }
+                        },
+                        onSelect = { item ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "detail_open",
                                     mapOf(
-                                        "theme" to values.optString("theme"),
-                                        "subtitleLanguage" to values.optString("subtitleLanguage"),
-                                        "skipSegments" to
-                                            values.optBoolean("skipSegments").toString(),
-                                        "telemetryEnabled" to
-                                            values.optBoolean("telemetryEnabled").toString(),
-                                        "showTorrentStats" to
-                                            values.optBoolean("showTorrentStats").toString()
+                                        "id" to item.id.take(256),
+                                        "kind" to item.kind,
+                                        "contentKind" to item.contentKind
                                     )
                                 )
                             }
+                        },
+                        onStreamSelect = { action, id, kind, contentKind ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "stream_select",
+                                    mapOf(
+                                        "action" to action,
+                                        "id" to id.take(256),
+                                        "kind" to kind,
+                                        "contentKind" to contentKind
+                                    )
+                                )
+                            }
+                        },
+                        onStreamPick = { index, action ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "stream_pick",
+                                    mapOf("index" to index.toString(), "action" to action)
+                                )
+                            }
+                        },
+                        onAddonAction = { action, addonId ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "addon_action",
+                                    mapOf("action" to action, "addonId" to addonId)
+                                )
+                            }
+                        },
+                        onAddonManualInstall = { url ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "addon_manual_install",
+                                    mapOf("url" to url.take(2_048))
+                                )
+                            }
+                        },
+                        onUpdaterAction = { action, value ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "updater_action",
+                                    mapOf("action" to action, "value" to value)
+                                )
+                            }
+                        },
+                        onSettingsSave = { settings ->
+                            runCatching {
+                                org.json.JSONObject(
+                                    settings
+                                )
+                            }.getOrNull()?.let { values ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "settings_save",
+                                        mapOf(
+                                            "theme" to values.optString("theme"),
+                                            "subtitleLanguage" to values.optString("subtitleLanguage"),
+                                            "skipSegments" to
+                                                values.optBoolean("skipSegments").toString(),
+                                            "telemetryEnabled" to
+                                                values.optBoolean("telemetryEnabled").toString(),
+                                            "showTorrentStats" to
+                                                values.optBoolean("showTorrentStats").toString()
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                        onTelemetryConsent = { allowed ->
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "telemetry_consent",
+                                    mapOf("allowed" to allowed.toString())
+                                )
+                            }
+                        },
+                        onDiagnosticsExport = {
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "diagnostics_export"
+                                )
+                            }
+                        },
+                        onTorrentStatsRefresh = {
+                            composeSessionId?.let {
+                                ComposeSessionBridge.emit(
+                                    it,
+                                    "torrent_stats_refresh"
+                                )
+                            }
                         }
-                    },
-                    onTelemetryConsent = { allowed ->
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "telemetry_consent",
-                                mapOf("allowed" to allowed.toString())
-                            )
-                        }
-                    },
-                    onDiagnosticsExport = {
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "diagnostics_export"
-                            )
-                        }
-                    },
-                    onTorrentStatsRefresh = {
-                        composeSessionId?.let {
-                            ComposeSessionBridge.emit(
-                                it,
-                                "torrent_stats_refresh"
-                            )
-                        }
-                    }
-                    )
+                        )
                 }
             }
             Log.i("CineHubComposeInit", "stage=set_content returned")
