@@ -165,7 +165,7 @@ function installImageProxyObserver() {
       }
     }
     const style = node.getAttribute('style') || '';
-    const match = style.match(/url\\(["']?(https?:\\/\\/[^"')]+)["']?\\)/i);
+    const match = style.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
     if (match && isExternalImageUrl(match[1])) {
       const raw = match[1];
       node.style.backgroundImage = 'none';
