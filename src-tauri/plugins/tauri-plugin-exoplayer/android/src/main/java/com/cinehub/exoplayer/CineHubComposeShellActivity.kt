@@ -497,7 +497,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_LIBRARY_REMOVE_ID, safeId))
         finish()
     }
-
     private fun submitSearch(rawQuery: String) {
         val query = ComposeSearchPolicy.normalizeQuery(rawQuery) ?: return
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_SEARCH_QUERY, query))
@@ -1484,7 +1483,9 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
     val displayProfile = resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
                 horizontal = displayProfile.contentPaddingDp.dp,
                 vertical = displayProfile.verticalPaddingDp.dp
             ),
@@ -1526,9 +1527,11 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
                     "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
                     "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
                 color = Color(0xFF9CA3AF),
-                fontSize = 13.sp
+                fontSize = if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 12.sp else 13.sp
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(
+                if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 8.dp else 16.dp
+            )) {
                 Button(
                     onClick = { onDecision(false) },
                     modifier = Modifier.testTag("compose-telemetry-consent-deny")
