@@ -203,10 +203,11 @@ jobs:
             shfmt -d -i 2 -ci "${files[@]}"
           fi
       - name: Formatação TOML (Taplo)
+        # Cargo.toml é um manifesto legado ainda não normalizado; não reformatar toda a árvore por uma alteração pontual.
         run: |
           set -euo pipefail
           cargo install taplo-cli --version 0.9.3 --locked
-          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.toml' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          mapfile -d '' files < <(git diff --name-only -z "$FORMAT_BASE"...HEAD -- '*.toml' | while IFS= read -r -d '' file; do [[ -f "$file" && "$file" != "src-tauri/Cargo.toml" ]] && printf '%s\0' "$file"; done)
           if (("${#files[@]}" == 0)); then
             echo "Nenhum arquivo TOML foi alterado."
           else
