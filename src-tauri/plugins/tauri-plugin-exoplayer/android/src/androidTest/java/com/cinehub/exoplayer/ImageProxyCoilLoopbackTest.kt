@@ -37,8 +37,10 @@ class ImageProxyCoilLoopbackTest {
             runCatching {
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
-                    val reader = InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII)
-                        .buffered()
+                    val reader = InputStreamReader(
+                        socket.getInputStream(),
+                        StandardCharsets.US_ASCII
+                    ).buffered()
                     requestedLine.set(reader.readLine())
                     while (reader.readLine()?.isNotEmpty() == true) {
                         // Consume request headers before writing the response.
