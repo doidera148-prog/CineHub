@@ -84,3 +84,4 @@ jobs:
           git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js
           git commit -m "style: format PR 299 web files"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+# Trigger inicial do autofix
