@@ -2,9 +2,11 @@
 // Celulares Android e navegadores desktop mantêm a interface original.
 (() => {
   // Android Tauri uses the native Compose surface; do not activate the legacy WebView TV UI.
-  if (window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true ||
-      document.body?.classList.contains('android-compose-native-pending') ||
-      document.body?.classList.contains('android-compose-native-active')) return;
+  if (
+    window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true ||
+    document.body?.classList.contains('android-compose-native-pending') ||
+    document.body?.classList.contains('android-compose-native-active')
+  ) return;
 
   const ua = navigator.userAgent || '';
   const android = /Android/i.test(ua);
