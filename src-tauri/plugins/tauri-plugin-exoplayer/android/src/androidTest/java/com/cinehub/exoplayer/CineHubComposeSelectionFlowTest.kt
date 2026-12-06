@@ -158,6 +158,10 @@ class CineHubComposeSelectionFlowTest {
                     "O segundo arquivo torrent deve estar visível"
                 }
             file.click()
+            assertTrue(
+                "A tela de seleção deve fechar após escolher o arquivo torrent",
+                device.wait(Until.gone(By.text("Filme 2.mkv")), 10_000)
+            )
             scenario.onActivity { host ->
                 assertEquals(Activity.RESULT_OK, host.selectionResultCode)
                 val result = host.selectionResultData
