@@ -1030,7 +1030,7 @@ function withBusy(text, promise) {
     }
   });
 }
-const TORRENT_BUSY = 'Preparando torrent (pode levar até 1 minuto)';
+const TORRENT_BUSY = 'Preparando torrent (pode levar até 90 segundos)';
 
 // Quem abre um diálogo recebe o foco de volta quando ele fecha (o controle remoto não se perde).
 function focusReturner() {
@@ -1268,7 +1268,7 @@ async function openTorrentSource(stream, label, id, meta, subs) {
       errorType: String(err?.name || 'Error').slice(0, 48),
       telemetryReported: err?.telemetryReported === true,
     });
-    toast(err.message || String(err));
+    toast(window.CineHubLib.torrentOpenErrorMessage(err));
     return IS_ANDROID && IS_TAURI ? false : undefined;
   } finally {
     await updateComposeTorrentStatus(false, '', composeRetryLabel);
