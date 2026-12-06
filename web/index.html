@@ -12,10 +12,24 @@
   <link rel="icon" type="image/svg+xml" href="./icons/Cinehub.svg">
   <link rel="stylesheet" href="./vendor/video-js.min.css">
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./accessibility.css">
-  <link rel="stylesheet" href="./remote-navigation.css">
-  <link rel="stylesheet" href="./google-tv.css">
-  <link rel="stylesheet" href="./cinematic-home.css">
+  <script>
+    window.__CINEHUB_NATIVE_COMPOSE_HOST__ =
+      /Android/i.test(navigator.userAgent || '') &&
+      typeof window.__TAURI__?.core?.invoke === 'function';
+    if (!window.__CINEHUB_NATIVE_COMPOSE_HOST__) {
+      for (const stylesheet of [
+        'accessibility.css',
+        'remote-navigation.css',
+        'google-tv.css',
+        'cinematic-home.css',
+      ]) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = './' + stylesheet;
+        document.head.append(link);
+      }
+    }
+  </script>
 </head>
 <body>
   <main id="android-compose-boot" role="status" aria-live="polite">
@@ -108,9 +122,7 @@
   <script src="./pwa.js"></script>
   <script src="./pwa-local.js"></script>
   <script>
-    if (/Android/i.test(navigator.userAgent || '') &&
-        typeof window.__TAURI__?.core?.invoke === 'function') {
-      window.__CINEHUB_NATIVE_COMPOSE_HOST__ = true;
+    if (window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true) {
       document.body.classList.add('android-compose-native-pending');
     }
   </script>
@@ -120,7 +132,7 @@
   <script type="module">
     // Android/Tauri renders the product UI in Compose; avoid downloading and parsing
     // the legacy WebView TV/D-pad/accessibility controllers on that path.
-    if (!document.body.classList.contains('android-compose-native-pending')) {
+    if (!window.__CINEHUB_NATIVE_COMPOSE_HOST__) {
       await import('./tv-mode.js');
       await import('./remote-navigation.js');
       await import('./accessibility.js');
