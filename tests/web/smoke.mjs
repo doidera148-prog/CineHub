@@ -1093,11 +1093,15 @@ async function checkAndroidComposeNavigationStack() {
     legacyAssetsFetched: performance.getEntriesByType('resource').some((entry) =>
       /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(entry.name),
     ),
+    legacyStylesheetsFetched: performance.getEntriesByType('resource').some((entry) =>
+      /\/(?:accessibility|remote-navigation|google-tv|cinematic-home)\.css(?:\?|$)/.test(entry.name),
+    ),
   }));
   if (!surfaceState.nativeActive || !surfaceState.nativeHostMarker || surfaceState.legacyHomeDomRendered ||
       !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden ||
       surfaceState.legacyFocusControllerInstalled || surfaceState.legacyBackControllerInstalled ||
-      surfaceState.legacyTvModeEnabled || surfaceState.legacyAssetsFetched) {
+      surfaceState.legacyTvModeEnabled || surfaceState.legacyAssetsFetched ||
+      surfaceState.legacyStylesheetsFetched) {
     failures.push('[android-compose] superfície WebView legada permaneceu ativa: ' + JSON.stringify(surfaceState));
   }
 
