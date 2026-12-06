@@ -1648,10 +1648,17 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester? = null): Modifier =
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+    left: FocusRequester? = null,
+    right: FocusRequester? = null
+): Modifier =
     this.focusProperties {
         up?.let { this.up = it }
         down?.let { this.down = it }
+        left?.let { this.left = it }
+        right?.let { this.right = it }
     }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -2201,7 +2208,11 @@ internal fun CineHubComposeSettings(
                             modifier = Modifier
                                 .focusRequester(stableChannelFocusRequester)
                                 .dpadFocusTrace("update-channel-stable")
-                                .focusProperties { right = betaChannelFocusRequester }
+                                .dpadRoute(
+                                    up = if (advancedExpanded) exportFocusRequester else advancedFocusRequester,
+                                    down = updaterCheckFocusRequester,
+                                    right = betaChannelFocusRequester
+                                )
                                 .testTag("compose-update-channel-stable")
                         ) {
                             TvText((if (updateChannel == "stable") "✓ " else "") + "Estável")
@@ -2212,8 +2223,7 @@ internal fun CineHubComposeSettings(
                             modifier = Modifier
                                 .focusRequester(betaChannelFocusRequester)
                                 .dpadFocusTrace("update-channel-beta")
-                                .focusProperties { left = stableChannelFocusRequester }
-                                .dpadRoute(down = updaterCheckFocusRequester)
+                                .dpadRoute(left = stableChannelFocusRequester, down = updaterCheckFocusRequester)
                                 .testTag("compose-update-channel-beta")
                         ) {
                             TvText((if (updateChannel == "beta") "✓ " else "") + "Beta")
