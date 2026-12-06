@@ -605,7 +605,7 @@ test('traduz erros conhecidos de abertura torrent sem expor detalhes internos', 
   );
   assert.equal(
     L.torrentOpenErrorMessage('falha inesperada sem código'),
-    'falha inesperada sem código',
+    'Não foi possível abrir esta fonte torrent.',
   );
   assert.equal(
     L.torrentOpenErrorMessage(null),
