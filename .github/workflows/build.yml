@@ -180,23 +180,8 @@ jobs:
           else
             npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
             "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
-              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --write "${files[@]}"
-            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \\
               --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
           fi
-      - name: Publicar arquivos formatados pelo Prettier para revisão
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cinehub-prettier-formatted
-          if-no-files-found: error
-          path: |
-            README.md
-            tests/web/smoke.mjs
-            web/index.html
-            web/remote-navigation.js
-            web/tv-mode.js
-
       - name: Formatação Python (Ruff)
         run: |
           set -euo pipefail
