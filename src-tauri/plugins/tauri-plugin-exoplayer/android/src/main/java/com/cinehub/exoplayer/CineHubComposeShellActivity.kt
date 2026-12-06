@@ -1557,7 +1557,7 @@ private fun CineHubComposeAddons(
 @Composable
 internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, message: String = "") {
     val displayProfile = resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF030305)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -2940,7 +2940,7 @@ private fun CineHubPlatformSessionScreen(
                 snapshot.catalogs
             }
         }
-        val featuredItem = visibleCatalogs.firstOrNull()?.items?.firstOrNull()
+        val featuredItem = visibleCatalogs.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
@@ -3000,7 +3000,7 @@ private fun CineHubPlatformSessionScreen(
                         )
                         if (snapshot.screen == "home") {
                             Text(
-                                "Seu universo de entretenimento",
+                                "Seu próximo filme começa aqui",
                                 color = Color(0xFFAAA3BC),
                                 fontSize = 12.sp
                             )
@@ -3273,7 +3273,7 @@ private fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
-                            Triple("home", "⌂", "Home"),
+                            Triple("home", "⌂", "Início"),
                             Triple("search", "⌕", "Buscar"),
                             Triple("library", "▤", "Biblioteca"),
                             Triple("addons", "⊞", "Addons"),
