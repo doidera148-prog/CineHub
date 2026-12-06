@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const root = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
 const prefix = '/CineHub';
@@ -39,9 +39,20 @@ const server = createServer(async (request, response) => {
 
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const base = `http://127.0.0.1:${server.address().port}${prefix}/`;
-const browser = await chromium.launch();
+const browserType = process.env.PWA_BROWSER === 'webkit' ? webkit : chromium;
+const browser = await browserType.launch();
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext(
+    process.env.PWA_BROWSER === 'webkit'
+      ? {
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 3,
+          isMobile: true,
+          hasTouch: true,
+        }
+      : {},
+  );
+  const page = await context.newPage();
   const failedLocalRequests = [];
   page.on('requestfailed', (request) => {
     if (request.url().startsWith(base)) failedLocalRequests.push(request.url());
@@ -56,6 +67,17 @@ try {
     await consentTitle.waitFor({ state: 'detached' });
   }
   await page.locator('.pwa-app').waitFor({ state: 'visible' });
+  if (process.env.PWA_BROWSER === 'webkit') {
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'iPhone-sized WebKit viewport has no horizontal overflow',
+    );
+    assert.equal(
+      await page.locator('.sidebar').evaluate((element) => getComputedStyle(element).display),
+      'none',
+      'native navigation is hidden in the PWA preview',
+    );
+  }
   assert.match(await page.locator('.pwa-header h1').textContent(), /sua lista/i);
   await page.locator('#pwa-title').fill('Interestelar');
   await page.locator('#pwa-type').selectOption('Filme');

@@ -277,7 +277,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
+          key: playwright-browsers-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
       - name: Instalar dependências do teste
         working-directory: tests/web
         run: npm ci
@@ -294,9 +294,17 @@ jobs:
       - name: Instalar Chromium do Playwright
         working-directory: tests/web
         run: npx playwright install --with-deps chromium
+      - name: Instalar WebKit do Playwright para compatibilidade iOS
+        working-directory: tests/web
+        run: npx playwright install --with-deps webkit
       - name: Teste de fumaça da interface
         working-directory: tests/web
         run: npm test
+      - name: Teste PWA em WebKit com viewport de iPhone
+        working-directory: tests/web
+        env:
+          PWA_BROWSER: webkit
+        run: node pwa.test.mjs
       - name: Testes de navegação por controle remoto (D-pad)
         working-directory: tests/web
         run: node remote-navigation.test.mjs
