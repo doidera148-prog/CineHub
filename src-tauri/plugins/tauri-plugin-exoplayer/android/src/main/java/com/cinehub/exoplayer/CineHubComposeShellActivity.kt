@@ -3546,7 +3546,7 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.titleLarge
                     )
                     LazyColumn(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).focusRestorer(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed((0 until installed.length()).toList()) { _, index ->
@@ -3660,7 +3660,7 @@ internal fun CineHubTvSessionScreen(
                         ) { TvText(snapshot.streams.retryLabel) }
                     }
                     LazyColumn(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).focusRestorer(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(snapshot.streams.options) { index, option ->
