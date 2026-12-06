@@ -227,7 +227,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("cache: npm", web)
         self.assertIn("cache-dependency-path: tests/web/package-lock.json", web)
         self.assertIn("path: ~/.cache/ms-playwright", web)
-        self.assertIn("key: playwright-chromium-", web)
+        self.assertIn("key: playwright-browsers-", web)
 
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
