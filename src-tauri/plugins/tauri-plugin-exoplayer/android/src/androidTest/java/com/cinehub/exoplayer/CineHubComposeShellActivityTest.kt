@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,7 +49,7 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun updateChannelCanBeFocusedAndSelectedWithTvRemote() {
+    fun updateChannelCanBeFocusedWithTvRemote() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val payload = org.json.JSONObject().put("updateChannel", "stable").toString()
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
@@ -62,13 +63,13 @@ class CineHubComposeShellActivityTest {
             }
             assertTrue(
                 "Stable channel must be reachable from the advanced settings control",
-                device.findObject(By.desc("cinehub-focus:update-channel-stable")).waitForExists(3_000)
+                device.wait(Until.hasObject(By.desc("cinehub-focus:update-channel-stable")), 3_000)
             )
             device.pressDPadRight()
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             assertTrue(
                 "Right must move focus to the Beta channel",
-                device.findObject(By.desc("cinehub-focus:update-channel-beta")).waitForExists(3_000)
+                device.wait(Until.hasObject(By.desc("cinehub-focus:update-channel-beta")), 3_000)
             )
             device.pressDPadLeft()
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
