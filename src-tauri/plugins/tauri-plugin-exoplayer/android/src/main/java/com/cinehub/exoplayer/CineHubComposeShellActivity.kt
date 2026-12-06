@@ -2940,7 +2940,8 @@ private fun CineHubPlatformSessionScreen(
                 snapshot.catalogs
             }
         }
-        val featuredItem = visibleCatalogs.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
+        val featuredItem =
+            visibleCatalogs.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
