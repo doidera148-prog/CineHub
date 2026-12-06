@@ -80,6 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
+          npx playwright install --with-deps chromium
           npm test
 
       - name: Commitar somente se houver alterações
