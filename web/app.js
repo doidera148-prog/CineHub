@@ -1530,7 +1530,10 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
 }
 
 async function homePage(alive) {
-  setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  const nativeCompose = IS_ANDROID && IS_TAURI;
+  if (!nativeCompose) {
+    setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  }
 
   let rows = [];
   let pending = 0;
@@ -1539,7 +1542,7 @@ async function homePage(alive) {
   const failedCatalogs = new Map();
   let catalogDiscoveryComplete = false;
   const retryingKinds = new Set();
-  const catalogHealth = $('#catalog-health');
+  const catalogHealth = nativeCompose ? null : $('#catalog-health');
   const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
 
   const refreshCatalogHealth = () => {
@@ -1711,7 +1714,7 @@ async function homePage(alive) {
     }));
     const cont = continueWatchingRow();
     rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
-    if (pending === 0 || rows.length > 0) {
+    if (!nativeCompose && (pending === 0 || rows.length > 0)) {
       renderRows(rows, pending === 0
         ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
         : 'Carregando os outros catálogos…');
