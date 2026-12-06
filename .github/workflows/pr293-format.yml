@@ -1,0 +1,32 @@
+name: Temporary PR 293 formatter
+on:
+  push:
+    branches:
+      - fix/android-media3-telemetry-classification
+    paths:
+      - .github/workflows/pr293-format.yml
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/android-media3-telemetry-classification
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Format Worker integration test
+        run: |
+          npx --yes prettier@3.6.2 --write infra/telemetry-worker/test/worker.integration.test.js
+          if git diff --quiet; then
+            echo "No formatting changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add infra/telemetry-worker/test/worker.integration.test.js
+          git commit -m "style(telemetry): format Worker integration test"
+          git push origin HEAD:fix/android-media3-telemetry-classification
