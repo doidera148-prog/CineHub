@@ -3409,7 +3409,6 @@ internal fun CineHubTvSessionScreen(
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
-                            if (it.isFocused) firstFocusObserved = true
                             Log.i(
                                 "CineHubFocusDiag",
                                 "tv focus target=root_back focused=${it.isFocused} " +
