@@ -43,7 +43,6 @@ jobs:
           prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
           plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
           files=(
-            .github/workflows/prettier-autofix.yml
             README.md
             tests/web/smoke.mjs
             web/index.html
@@ -89,13 +88,13 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- .github/workflows/prettier-autofix.yml README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js; then
+          if git diff --quiet -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js; then
             echo "Os cinco arquivos já estão formatados; nenhum commit necessário."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- .github/workflows/prettier-autofix.yml README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js
+          git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js
           git commit -m "style: format PR 299 web files"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 # Trigger inicial do autofix
