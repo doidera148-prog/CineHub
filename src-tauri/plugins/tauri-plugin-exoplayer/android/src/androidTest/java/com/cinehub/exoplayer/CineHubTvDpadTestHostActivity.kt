@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 class CineHubTvDpadTestHostActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_SETTINGS_TEST = "com.cinehub.exoplayer.SETTINGS_TEST"
+    }
+
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
             screen = "home",
@@ -30,21 +34,43 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
         snapshot = value
     }
 
+    internal var updateChannel by mutableStateOf("stable")
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CineHubTvTheme {
-                CineHubTvSessionScreen(
-                    snapshot = snapshot,
-                    onNavigate = {},
-                    onSearch = {},
-                    onSelect = {},
-                    onStreamSelect = { _, _, _, _ -> },
-                    onStreamPick = { _, _ -> },
-                    onAddonAction = { _, _ -> },
-                    onAddonManualInstall = {},
-                    onTelemetryConsent = {}
-                )
+                if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
+                    CineHubComposeSettings(
+                        payload = org.json.JSONObject()
+                            .put("updateChannel", updateChannel)
+                            .toString(),
+                        onClose = {},
+                        onSave = {},
+                        onOpenLibrary = {},
+                        onExportDiagnostics = {},
+                        onTorrentStatsRefresh = {},
+                        onUpdaterAction = { action, value ->
+                            if (action == "channel" && value in setOf("stable", "beta")) {
+                                updateChannel = value
+                            }
+                        },
+                        isGoogleTv = true
+                    )
+                } else {
+                    CineHubTvSessionScreen(
+                        snapshot = snapshot,
+                        onNavigate = {},
+                        onSearch = {},
+                        onSelect = {},
+                        onStreamSelect = { _, _, _, _ -> },
+                        onStreamPick = { _, _ -> },
+                        onAddonAction = { _, _ -> },
+                        onAddonManualInstall = {},
+                        onTelemetryConsent = {}
+                    )
+                }
             }
         }
     }
