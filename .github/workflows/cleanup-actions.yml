@@ -29,6 +29,7 @@ jobs:
   cleanup:
     name: Remover execuções antigas
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Limpar histórico antigo
         env:
@@ -51,9 +52,22 @@ jobs:
           echo "Execuções ativas (queued/in_progress) nunca são removidas."
           echo "Modo simulação: $DRY_RUN"
 
-          # --slurp guarda todas as páginas em um JSON. A falha de gh api
-          # propaga para set -e antes de qualquer exclusão.
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > "$runs_file"
+          # Retry limitado na leitura paginada; erros fatais continuam falhando.
+          fetched=false
+          for attempt in 1 2 3 4 5; do
+            if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > "$runs_file"; then
+              fetched=true
+              break
+            fi
+            if (( attempt == 5 )); then
+              echo "::error::Não foi possível listar as execuções após 5 tentativas."
+              exit 1
+            fi
+            delay=$((2 ** (attempt - 1)))
+            echo "::warning::Falha ao listar execuções; nova tentativa em ${delay}s."
+            sleep "$delay"
+          done
+
           args=(--runs-json "$runs_file" --retention-days "$RETENTION_DAYS")
           if [[ "$DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
