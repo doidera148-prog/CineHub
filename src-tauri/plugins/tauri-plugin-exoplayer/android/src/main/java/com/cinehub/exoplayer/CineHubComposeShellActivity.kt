@@ -1754,8 +1754,7 @@ internal fun CineHubComposeSettings(
                         initialFocusObserved ||
                         initialFocusRequestSubmitted ||
                         !initialFocusTargetReady ||
-                        !composeHostView.isAttachedToWindow ||
-                        !composeHostView.hasWindowFocus()
+                        !composeHostView.isAttachedToWindow
                     ) {
                         return@post
                     }
@@ -1790,6 +1789,11 @@ internal fun CineHubComposeSettings(
             val observer = composeHostView.viewTreeObserver
             val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
                 if (hasFocus) {
+                    if (!initialFocusObserved) {
+                        // Uma tentativa feita durante o layout pode ter ocorrido
+                        // antes de a janela ganhar foco. Reenvie ao retornar.
+                        initialFocusRequestSubmitted = false
+                    }
                     requestInitialFocusIfNeeded("window_regained")
                 } else if (!initialFocusObserved) {
                     // Se a janela perder foco antes da aquisição, permita uma
