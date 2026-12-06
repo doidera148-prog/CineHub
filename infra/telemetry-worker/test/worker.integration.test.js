@@ -338,7 +338,10 @@ test("accepts Media3 network, missing-resource and parsing classifications", asy
         const cases = [
             ["request_start", "android.exoplayer.network.timeout"],
             ["request_start", "android.exoplayer.network.request_error"],
-            ["resource_loading", "android.exoplayer.network.resource_not_found"],
+            [
+                "resource_loading",
+                "android.exoplayer.network.resource_not_found",
+            ],
             ["data_parsing", "android.exoplayer.media.parse_error"],
         ];
 
@@ -365,8 +368,14 @@ test("accepts Media3 network, missing-resource and parsing classifications", asy
             .map((request) => JSON.parse(request.options.body).body);
         assert.equal(issueBodies.length, cases.length);
         for (const [phase, codeRef] of cases) {
-            assert.ok(issueBodies.some((body) => body.includes(`Etapa:** ${phase}`)));
-            assert.ok(issueBodies.some((body) => body.includes(`Referência de código:** ${codeRef}`)));
+            assert.ok(
+                issueBodies.some((body) => body.includes(`Etapa:** ${phase}`)),
+            );
+            assert.ok(
+                issueBodies.some((body) =>
+                    body.includes(`Referência de código:** ${codeRef}`),
+                ),
+            );
         }
     } finally {
         f.restore();
