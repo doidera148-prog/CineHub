@@ -159,3 +159,39 @@ test('falha de armazenamento nunca concede consentimento por engano', async () =
   assert.equal(telemetry.setEnabled(true), false);
   assert.equal(telemetry.isEnabled(), false);
 });
+
+
+test('classifica lentidão de startup e rebuffering como performance sem expor mídia', async () => {
+  let payload;
+  const storage = new Map([['cinehubTelemetryConsent', 'true']]);
+  const context = {
+    window: {},
+    navigator: { onLine: true, userAgent: 'Android TV' },
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+    fetch: async (_url, request) => {
+      payload = JSON.parse(request.body);
+      return { ok: true, status: 200, headers: { get: () => null } };
+    },
+    Date, Promise, Set, String, Number, Math, JSON, setTimeout,
+  };
+  runInNewContext(telemetrySource, context);
+
+  await context.window.CineHubTelemetry.send('WARN', 'anomalia player lento', {
+    source: 'slow_operation',
+    operation: 'playback',
+    component: 'android_exoplayer',
+    phase: 'playback_runtime',
+    codeRef: 'android.exoplayer.analytics.rebuffering',
+    durationMs: 2450,
+  });
+
+  assert.equal(payload.event, 'performance.slow_operation');
+  assert.equal(payload.subsystem, 'playback');
+  assert.equal(payload.failure, 'operation_timeout');
+  assert.equal(payload.duration_ms, 2450);
+  assert.equal(payload.code_ref, 'android.exoplayer.analytics.rebuffering');
+  assert.equal(JSON.stringify(payload).includes('http'), false);
+});

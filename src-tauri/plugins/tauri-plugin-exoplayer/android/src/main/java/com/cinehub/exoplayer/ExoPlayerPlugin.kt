@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
@@ -148,6 +149,60 @@ internal object ExoPlayerUrlValidator {
             !uri.host.isNullOrBlank()
     } catch (_: Exception) {
         false
+    }
+}
+
+/**
+ * Detecta somente lentidão real de reprodução. Usa relógio monotônico e estado escalar,
+ * sem polling, buffers adicionais ou dependência de um player real nos testes.
+ */
+internal class PlaybackTelemetryPolicy(startedAtMs: Long) {
+    companion object {
+        const val SLOW_STARTUP_THRESHOLD_MS = 10_000L
+        const val SLOW_REBUFFER_THRESHOLD_MS = 1_500L
+    }
+
+    private var playbackStartedAtMs = startedAtMs
+    private var firstFrameRendered = false
+    private var rebufferStartedAtMs: Long? = null
+
+    fun onRenderedFirstFrame(nowMs: Long): Long? {
+        if (firstFrameRendered) return null
+        firstFrameRendered = true
+        val duration = (nowMs - playbackStartedAtMs).coerceAtLeast(0L)
+        return duration.takeIf { it >= SLOW_STARTUP_THRESHOLD_MS }
+    }
+
+    fun onPlaybackStateChanged(state: Int, playWhenReady: Boolean, nowMs: Long): Long? {
+        if (!firstFrameRendered) return null
+
+        if (state == Player.STATE_BUFFERING) {
+            if (playWhenReady && rebufferStartedAtMs == null) {
+                rebufferStartedAtMs = nowMs
+            } else if (!playWhenReady) {
+                rebufferStartedAtMs = null
+            }
+            return null
+        }
+
+        if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
+            val startedAt = rebufferStartedAtMs
+            rebufferStartedAtMs = null
+            val duration = startedAt?.let { (nowMs - it).coerceAtLeast(0L) } ?: return null
+            return duration.takeIf { it >= SLOW_REBUFFER_THRESHOLD_MS }
+        }
+
+        return null
+    }
+
+    fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
+        if (!playWhenReady) rebufferStartedAtMs = null
+    }
+
+    fun resetForMediaItem(nowMs: Long) {
+        playbackStartedAtMs = nowMs
+        firstFrameRendered = false
+        rebufferStartedAtMs = null
     }
 }
 
@@ -752,7 +807,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         phase: String,
         codeRef: String,
         errorType: String = "unknown",
-        level: String = "ERROR"
+        level: String = "ERROR",
+        durationMs: Long? = null,
+        source: String = "application_log"
     ) {
         // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
         // argumentos do player, nomes de arquivos ou caminhos locais.
@@ -765,6 +822,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 "falha codec video",
                 "falha codec audio",
                 "anomalia quadros descartados",
+                "anomalia player lento",
                 "timeout rede android",
                 "falha rede android",
                 "formato midia invalido"
@@ -802,11 +860,14 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 "android.exoplayer.media.parse_error",
                 "android.exoplayer.analytics.audio_codec_error",
                 "android.exoplayer.analytics.video_codec_error",
-                "android.exoplayer.analytics.dropped_frames"
+                "android.exoplayer.analytics.dropped_frames",
+                "android.exoplayer.analytics.startup_latency",
+                "android.exoplayer.analytics.rebuffering"
             )
         if (message !in allowedMessages ||
             phase !in allowedPhases ||
-            codeRef !in allowedCodeRefs
+            codeRef !in allowedCodeRefs ||
+            source !in setOf("application_log", "slow_operation")
         ) {
             return
         }
@@ -831,12 +892,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             )
         val safeType = if (errorType in safeTypes) errorType else "unknown"
         val safeLevel = if (level == "WARN") "WARN" else "ERROR"
+        val durationDetail = durationMs?.coerceAtLeast(0L)?.let { ", durationMs:$it" } ?: ""
         diagnosticWebView?.post {
             val script =
                 "window.CineHubTelemetry?.send('$safeLevel', '$message', " +
-                    "{source:'application_log', operation:'playback', " +
+                    "{source:'$source', operation:'playback', " +
                     "component:'android_exoplayer', phase:'$phase', " +
-                    "codeRef:'$codeRef', errorType:'$safeType'})"
+                    "codeRef:'$codeRef', errorType:'$safeType'$durationDetail})"
             diagnosticWebView?.evaluateJavascript(script, null)
         }
     }
@@ -1286,7 +1348,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             updatePlayerFocusNavigation()
         }
         var activeVideoDecoderType = DecoderTypePolicy.UNKNOWN
+        val playbackTelemetry = PlaybackTelemetryPolicy(SystemClock.elapsedRealtime())
         player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onRenderedFirstFrame(
+                eventTime: AnalyticsListener.EventTime,
+                output: Any,
+                renderTimeMs: Long
+            ) {
+                playbackTelemetry.onRenderedFirstFrame(SystemClock.elapsedRealtime())?.let { duration ->
+                    reportSlowPlayback("android.exoplayer.analytics.startup_latency", duration)
+                }
+            }
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
                 decoderName: String,
@@ -1537,7 +1609,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         }
         player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                playbackTelemetry.resetForMediaItem(SystemClock.elapsedRealtime())
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                playbackTelemetry.onPlayWhenReadyChanged(playWhenReady)
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
+                playbackTelemetry.onPlaybackStateChanged(
+                    playbackState,
+                    player.playWhenReady,
+                    SystemClock.elapsedRealtime()
+                )?.let { duration ->
+                    reportSlowPlayback("android.exoplayer.analytics.rebuffering", duration)
+                }
                 if (playbackState == Player.STATE_ENDED) {
                     playbackEnded = true
                     if (NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
@@ -1739,6 +1826,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         player.playWhenReady = true
+    }
+
+    private fun reportSlowPlayback(codeRef: String, durationMs: Long) {
+        reportTelemetry(
+            "anomalia player lento",
+            "playback_runtime",
+            codeRef,
+            level = "WARN",
+            durationMs = durationMs,
+            source = "slow_operation"
+        )
     }
 
     private fun parseSkips(json: String?): List<Skip> {
