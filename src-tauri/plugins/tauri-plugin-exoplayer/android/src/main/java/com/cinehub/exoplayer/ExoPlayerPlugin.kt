@@ -759,62 +759,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     ) {
         // Somente enums fechados atravessam a ponte. Nunca enviamos URLs, mensagens,
         // argumentos do player, nomes de arquivos ou caminhos locais.
-        val allowedMessages =
-            setOf(
-                "falha decoder hardware",
-                "falha decoder software",
-                "falha decoder desconhecido",
-                "falha player android",
-                "falha codec video",
-                "falha codec audio",
-                "anomalia quadros descartados",
-                "anomalia player lento",
-                "timeout rede android",
-                "falha rede android",
-                "formato midia invalido"
-            )
-        val allowedPhases =
-            setOf(
-                "argument_validation",
-                "media_validation",
-                "player_initialization",
-                "subtitle_configuration",
-                "media_item_setup",
-                "seek",
-                "prepare",
-                "decoder_initialization",
-                "decoder_decoding",
-                "decoder_runtime",
-                "playback_runtime",
-                "network_request",
-                "media_parsing"
-            )
-        val allowedCodeRefs =
-            setOf(
-                "android.exoplayer.play.validate_args",
-                "android.exoplayer.play.validate_media",
-                "android.exoplayer.player.build",
-                "android.exoplayer.subtitles.configure",
-                "android.exoplayer.media_item.set",
-                "android.exoplayer.player.seek",
-                "android.exoplayer.player.prepare",
-                "android.exoplayer.decoder.initialize",
-                "android.exoplayer.decoder.decode",
-                "android.exoplayer.playback.listener_error",
-                "android.exoplayer.network.timeout",
-                "android.exoplayer.network.request_error",
-                "android.exoplayer.media.parse_error",
-                "android.exoplayer.analytics.audio_codec_error",
-                "android.exoplayer.analytics.video_codec_error",
-                "android.exoplayer.analytics.dropped_frames",
-                "android.exoplayer.analytics.startup_latency",
-                "android.exoplayer.analytics.rebuffering"
-            )
-        if (message !in allowedMessages ||
-            phase !in allowedPhases ||
-            codeRef !in allowedCodeRefs ||
-            source !in setOf("application_log", "slow_operation")
-        ) {
+        if (!PlaybackTelemetryPayloadPolicy.isAllowed(message, phase, codeRef, source)) {
             return
         }
         val safeTypes =
