@@ -1739,9 +1739,10 @@ internal fun CineHubComposeSettings(
     // confirmar a aquisição, para nunca roubar foco durante navegação D-pad.
     LaunchedEffect(initialFocusTargetReady) {
         if (initialFocusTargetReady) {
-            repeat(8) { attempt ->
+            for (attempt in 0 until 8) {
                 withFrameNanos { }
-                if (!initialFocusObserved && composeHostView.isAttachedToWindow) {
+                if (initialFocusObserved) break
+                if (composeHostView.isAttachedToWindow) {
                     runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         initialFocusRequestSubmitted = true
