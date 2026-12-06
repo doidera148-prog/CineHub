@@ -110,6 +110,7 @@
   <script>
     if (/Android/i.test(navigator.userAgent || '') &&
         typeof window.__TAURI__?.core?.invoke === 'function') {
+      window.__CINEHUB_NATIVE_COMPOSE_HOST__ = true;
       document.body.classList.add('android-compose-native-pending');
     }
   </script>
