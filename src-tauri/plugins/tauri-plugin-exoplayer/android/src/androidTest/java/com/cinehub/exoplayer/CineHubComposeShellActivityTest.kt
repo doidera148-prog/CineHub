@@ -113,7 +113,7 @@ class CineHubComposeShellActivityTest {
                 "Selecting Beta must update the selected channel indicator",
                 device.wait(Until.hasObject(By.text("✓ Beta")), 3_000)
             )
-            assertEquals("beta", it.onActivity { activity -> activity.updateChannel })
+            it.onActivity { activity -> assertEquals("beta", activity.updateChannel) }
         }
     }
 
