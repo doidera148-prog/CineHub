@@ -3325,10 +3325,10 @@ internal fun CineHubTvSessionScreen(
     val secondEpisodeFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
-    var firstFocusAcquired by remember(snapshot.screen) { mutableStateOf(false) }
+    var firstFocusObserved by remember(snapshot.screen) { mutableStateOf(false) }
     val composeHostView = LocalView.current
-    DisposableEffect(composeHostView, firstFocusReady, firstFocusAcquired, snapshot.screen) {
-        if (!firstFocusReady || firstFocusAcquired) {
+    DisposableEffect(composeHostView, firstFocusReady, firstFocusObserved, snapshot.screen) {
+        if (!firstFocusReady || firstFocusObserved) {
             onDispose {}
         } else {
             // The Compose tree can be laid out before Android grants window focus.
@@ -3338,7 +3338,7 @@ internal fun CineHubTvSessionScreen(
             // only; never move focus to the host View itself.
             fun requestInitialComposeFocus(trigger: String) {
                 composeHostView.post {
-                    if (composeHostView.isAttachedToWindow && !firstFocusAcquired) {
+                    if (composeHostView.isAttachedToWindow && !firstFocusObserved) {
                         val failure = runCatching {
                             inputModeManager.requestInputMode(InputMode.Keyboard)
                             firstFocusRequester.requestFocus()
@@ -3360,7 +3360,7 @@ internal fun CineHubTvSessionScreen(
                 Log.i(
                     "CineHubFocusDiag",
                     "tv window_focus changed=$hasFocus screen=${snapshot.screen} " +
-                        "acquired=$firstFocusAcquired"
+                        "observed=$firstFocusObserved"
                 )
                 if (hasFocus) requestInitialComposeFocus("window_regained")
             }
@@ -3403,7 +3403,7 @@ internal fun CineHubTvSessionScreen(
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
-                            firstFocusAcquired = it.isFocused
+                            if (it.isFocused) firstFocusObserved = true
                             Log.i(
                                 "CineHubFocusDiag",
                                 "tv focus target=root_back focused=${it.isFocused} " +
