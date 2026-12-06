@@ -160,7 +160,6 @@ test('falha de armazenamento nunca concede consentimento por engano', async () =
   assert.equal(telemetry.isEnabled(), false);
 });
 
-
 test('classifica lentidão de startup e rebuffering como performance sem expor mídia', async () => {
   let payload;
   const storage = new Map([['cinehubTelemetryConsent', 'true']]);

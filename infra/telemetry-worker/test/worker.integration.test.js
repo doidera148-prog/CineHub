@@ -279,7 +279,6 @@ test("rejects oversized and invalid event payloads before upstream calls", async
   } finally { f.restore(); }
 });
 
-
 test("health endpoint is public and reports the telemetry service", async () => {
   const f = fixture();
   try {
@@ -464,7 +463,6 @@ test("accepts requests without an Origin header for native clients", async () =>
   } finally { f.restore(); }
 });
 
-
 test("preflight advertises only the required method and content-type header", async () => {
   const f = fixture();
   try {
@@ -517,7 +515,6 @@ test("does not advance deduplication state when updating an existing Issue fails
     assert.equal(await f.env.TELEMETRY_KV.get(key), before);
   } finally { f.restore(); }
 });
-
 
 test("rate limits are isolated by client network fingerprint", async () => {
   const f = fixture();
@@ -620,7 +617,6 @@ test("does not leak upstream error details in the response body", async () => {
   } finally { f.restore(); }
 });
 
-
 test("stores structured diagnostic taxonomy in the GitHub Issue", async () => {
   const f = fixture();
   try {
@@ -672,7 +668,6 @@ test("keeps backward compatibility with older clients that omit diagnostic taxon
     assert.match(body, /\*\*Tipo de falha:\*\* uncategorized/);
   } finally { f.restore(); }
 });
-
 
 test("accepts and stores allowlisted native command and decoder failure categories", async () => {
   const f = fixture();
@@ -748,7 +743,6 @@ test("does not split deduplication fingerprints when slow-operation duration cha
   } finally { f.restore(); }
 });
 
-
 test("accepts global non-player component and operation metadata in Issues", async () => {
   const f = fixture();
   try {
@@ -782,7 +776,6 @@ test("accepts global non-player component and operation metadata in Issues", asy
     }
   } finally { f.restore(); }
 });
-
 
 test("stores operation-specific torrent diagnostics and maps code references to call sites", async () => {
   const f = fixture();
@@ -824,7 +817,6 @@ test("stores recoverable Media3 codec and dropped-frame anomaly references", asy
     }
   } finally { f.restore(); }
 });
-
 
 test("accepts native Android updater stage diagnostics", async () => {
   const fixtureState = fixture();
@@ -870,7 +862,6 @@ test("rejects unrecognized native updater stages", async () => {
     assert.equal(fixtureState.requests.length, 0);
   } finally { fixtureState.restore(); }
 });
-
 
 test("accepts every native Android updater phase with typed failure metadata", async () => {
   const fixtureState = fixture();
@@ -946,7 +937,6 @@ test("rejects native updater durations outside the bounded integer range", async
   } finally { fixtureState.restore(); }
 });
 
-
 test("native Android updater IPC diagnostic reaches Worker with allowlisted metadata", async () => {
   const fixtureState = fixture();
   try {
@@ -1013,7 +1003,6 @@ test("native Android updater IPC helper safely falls back for invalid or unavail
   assert.equal(await read(async () => ({ available: true }), "plugin:android-updater|downloadAndInstall", "updater", new Error("O atualizador já está em execução.")), null);
 });
 
-
 test("accepts PR 260 torrent, addon lookup and Compose diagnostic enums", async () => {
   const f = fixture();
   try {
@@ -1038,7 +1027,6 @@ test("accepts PR 260 torrent, addon lookup and Compose diagnostic enums", async 
     }
   } finally { f.restore(); }
 });
-
 
 test("accepts slow Android ExoPlayer startup and rebuffering diagnostics", async () => {
   const f = fixture();
