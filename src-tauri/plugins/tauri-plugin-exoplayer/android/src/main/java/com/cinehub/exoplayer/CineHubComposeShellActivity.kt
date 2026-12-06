@@ -2230,7 +2230,7 @@ internal fun CineHubComposeSettings(
                         fontSize = 12.sp
                     )
                     Row(
-                        modifier = Modifier.focusGroup().focusRestorer(),
+                        modifier = Modifier.focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TvButton(
