@@ -1085,8 +1085,11 @@ async function checkAndroidComposeNavigationStack() {
     nativeActive: document.body.classList.contains('android-compose-native-active'),
     legacyNavigationHidden: getComputedStyle(document.querySelector('.sidebar')).display === 'none',
     mainHidden: getComputedStyle(document.querySelector('#main-content')).display === 'none',
+    legacyFocusControllerInstalled: typeof window.CineHubFocus?.isVisible === 'function',
+    legacyBackControllerInstalled: typeof window.__cinehubBack === 'function',
   }));
-  if (!surfaceState.nativeActive || !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden) {
+  if (!surfaceState.nativeActive || !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden ||
+      surfaceState.legacyFocusControllerInstalled || surfaceState.legacyBackControllerInstalled) {
     failures.push('[android-compose] a WebView permaneceu visível como superfície de produto');
   }
 
