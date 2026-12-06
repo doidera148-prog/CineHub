@@ -1687,6 +1687,7 @@ private fun CineHubSettingsButton(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubComposeSettings(
     payload: String,
