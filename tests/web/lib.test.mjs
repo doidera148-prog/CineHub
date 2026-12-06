@@ -583,3 +583,32 @@ test('não confia em marcador de provedor desconhecido em dados locais', () => {
     type: 'movie', catalogKind: 'anime', catalogProvider: 'cinemeta',
   }).catalogProvider, undefined);
 });
+
+test('traduz erros conhecidos de abertura torrent sem expor detalhes internos', () => {
+  assert.equal(
+    L.torrentOpenErrorMessage(
+      new Error('[torrent_add_timeout] magnet:?xt=urn:btih:SECRET'),
+    ),
+    'Não foi possível obter fontes e metadados do torrent em até 90 segundos. Verifique a conexão ou tente outra fonte.',
+  );
+  assert.equal(
+    L.torrentOpenErrorMessage(
+      '[torrent_metadata_timeout] private tracker failure',
+    ),
+    'O torrent não forneceu os metadados em até 90 segundos. A fonte pode estar indisponível.',
+  );
+  assert.equal(
+    L.torrentOpenErrorMessage(
+      '[torrent_prepare_failed] caminho interno privado',
+    ),
+    'Não foi possível preparar um arquivo de vídeo reproduzível neste torrent.',
+  );
+  assert.equal(
+    L.torrentOpenErrorMessage('falha inesperada sem código'),
+    'Não foi possível abrir esta fonte torrent.',
+  );
+  assert.equal(
+    L.torrentOpenErrorMessage(null),
+    'Não foi possível abrir esta fonte torrent.',
+  );
+});

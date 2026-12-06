@@ -2203,7 +2203,8 @@ mod tests {
             "cinehub-torrent-session-stop-{}",
             Uuid::new_v4().simple()
         ));
-        let engine = Arc::new(TorrentEngine::new(directory.clone()).unwrap());
+        // Keep the blocklist under this test's unique parent instead of the shared /tmp path.
+        let engine = Arc::new(TorrentEngine::new(directory.join("torrents")).unwrap());
         let session = engine.session().await.expect("sessão deve inicializar");
         assert!(
             !session.cancellation_token().is_cancelled(),
