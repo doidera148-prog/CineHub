@@ -1,3 +1,7 @@
+package com.cinehub.exoplayer
+
+import androidx.media3.common.Player
+
 /**
  * Detecta somente lentidão real de reprodução. Usa relógio monotônico e estado escalar,
  * sem polling, buffers adicionais ou dependência de um player real nos testes.
