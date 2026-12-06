@@ -42,6 +42,7 @@ const base = `http://127.0.0.1:${server.address().port}${prefix}/`;
 const browserType = process.env.PWA_BROWSER === 'webkit' ? webkit : chromium;
 const browser = await browserType.launch();
 try {
+  // prettier-ignore
   const context = await browser.newContext(
     process.env.PWA_BROWSER === 'webkit'
       ? {
