@@ -1691,6 +1691,8 @@ internal fun CineHubComposeSettings(
     val libraryFocusRequester = remember { FocusRequester() }
     val exportFocusRequester = remember { FocusRequester() }
     val updaterCheckFocusRequester = remember { FocusRequester() }
+    val stableChannelFocusRequester = remember { FocusRequester() }
+    val betaChannelFocusRequester = remember { FocusRequester() }
     val updaterNotificationsFocusRequester = remember { FocusRequester() }
     val updaterPermissionFocusRequester = remember { FocusRequester() }
     val updaterSignatureFocusRequester = remember { FocusRequester() }
@@ -2106,7 +2108,7 @@ internal fun CineHubComposeSettings(
                             down = if (advancedExpanded) {
                                 libraryFocusRequester
                             } else if (updater?.has("updateChannel") == true && !updateBusy) {
-                                updaterCheckFocusRequester
+                                stableChannelFocusRequester
                             } else {
                                 saveFocusRequester
                             }
@@ -2163,7 +2165,7 @@ internal fun CineHubComposeSettings(
                                     down = if (updater?.has("updateChannel") == true &&
                                         !updateBusy
                                     ) {
-                                        updaterCheckFocusRequester
+                                        stableChannelFocusRequester
                                     } else {
                                         saveFocusRequester
                                     }
@@ -2189,8 +2191,6 @@ internal fun CineHubComposeSettings(
                         color = Color(0xFFCBD5E1),
                         fontSize = 12.sp
                     )
-                    val stableChannelFocusRequester = remember { FocusRequester() }
-                    val betaChannelFocusRequester = remember { FocusRequester() }
                     Row(
                         modifier = Modifier.focusGroup().focusRestorer(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2213,6 +2213,7 @@ internal fun CineHubComposeSettings(
                                 .focusRequester(betaChannelFocusRequester)
                                 .dpadFocusTrace("update-channel-beta")
                                 .focusProperties { left = stableChannelFocusRequester }
+                                .dpadRoute(down = updaterCheckFocusRequester)
                                 .testTag("compose-update-channel-beta")
                         ) {
                             TvText((if (updateChannel == "beta") "✓ " else "") + "Beta")
@@ -2245,7 +2246,7 @@ internal fun CineHubComposeSettings(
                                     up = if (advancedExpanded) {
                                         exportFocusRequester
                                     } else {
-                                        advancedFocusRequester
+                                        betaChannelFocusRequester
                                     },
                                     down = updaterNotificationsFocusRequester
                                 )
