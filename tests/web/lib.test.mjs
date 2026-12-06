@@ -584,10 +584,11 @@ test('não confia em marcador de provedor desconhecido em dados locais', () => {
   }).catalogProvider, undefined);
 });
 
-
 test('traduz erros conhecidos de abertura torrent sem expor detalhes internos', () => {
   assert.equal(
-    L.torrentOpenErrorMessage(new Error('[torrent_add_timeout] magnet:?xt=urn:btih:SECRET')),
+    L.torrentOpenErrorMessage(
+      new Error('[torrent_add_timeout] magnet:?xt=urn:btih:SECRET'),
+    ),
     'Não foi possível obter fontes e metadados do torrent em até 90 segundos. Verifique a conexão ou tente outra fonte.',
   );
   assert.equal(
