@@ -1091,10 +1091,12 @@ async function checkAndroidComposeNavigationStack() {
     legacyBackControllerInstalled: typeof window.__cinehubBack === 'function',
     legacyTvModeEnabled: document.body.classList.contains('tv-mode'),
     legacyAssetsFetched: performance.getEntriesByType('resource').some((entry) =>
-      /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(entry.name),
+      /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(entry.name) ||
+      /\/vendor\/video\.min\.js(?:\?|$)/.test(entry.name),
     ),
     legacyStylesheetsFetched: performance.getEntriesByType('resource').some((entry) =>
-      /\/(?:accessibility|remote-navigation|google-tv|cinematic-home)\.css(?:\?|$)/.test(entry.name),
+      /\/(?:accessibility|remote-navigation|google-tv|cinematic-home)\.css(?:\?|$)/.test(entry.name) ||
+      /\/vendor\/video-js\.min\.css(?:\?|$)/.test(entry.name),
     ),
   }));
   if (!surfaceState.nativeActive || !surfaceState.nativeHostMarker || surfaceState.legacyHomeDomRendered ||
