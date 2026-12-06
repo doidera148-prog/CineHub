@@ -3008,7 +3008,21 @@ private fun CineHubPlatformSessionScreen(
                             Text(snapshot.title, color = Color(0xFFAAA3BC), fontSize = 12.sp)
                         }
                     }
-                    Text("◉", color = Color(0xFFB69CFF), fontSize = 25.sp)
+                    Surface(
+                        modifier = Modifier
+                            .testTag("compose-mobile-search-action")
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onNavigate("search") },
+                        color = Color(0xFF1B1D24),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            "⌕",
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
+                            color = Color(0xFFA88BFA),
+                            fontSize = 23.sp
+                        )
+                    }
                 }
                 if (snapshot.screen == "search") {
                     Row(
