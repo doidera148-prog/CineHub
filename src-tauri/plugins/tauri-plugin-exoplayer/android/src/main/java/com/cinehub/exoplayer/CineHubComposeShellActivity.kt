@@ -1882,9 +1882,9 @@ internal fun CineHubComposeSettings(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     PaddingValues(
-                        start = displayProfile?.contentPaddingDp?.dp ?: 32.dp,
-                        end = displayProfile?.contentPaddingDp?.dp ?: 32.dp,
-                        top = displayProfile?.verticalPaddingDp?.dp ?: 24.dp,
+                        start = displayProfile?.contentPaddingDp?.dp ?: 48.dp,
+                        end = displayProfile?.contentPaddingDp?.dp ?: 48.dp,
+                        top = displayProfile?.verticalPaddingDp?.dp ?: 27.dp,
                         bottom = displayProfile?.verticalPaddingDp?.dp ?: 36.dp
                     )
                 )
