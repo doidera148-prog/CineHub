@@ -57,6 +57,21 @@ class PlaybackTelemetryPolicyTest {
     }
 
     @Test
+    fun restartsRebufferTimingWhenPlaybackResumesWhileStillBuffering() {
+        val policy = PlaybackTelemetryPolicy(0L)
+        policy.onRenderedFirstFrame(100L)
+
+        assertNull(policy.onPlaybackStateChanged(Player.STATE_BUFFERING, true, 1_000L))
+        policy.onPlayWhenReadyChanged(false, Player.STATE_BUFFERING, 1_500L)
+        policy.onPlayWhenReadyChanged(true, Player.STATE_BUFFERING, 5_000L)
+
+        assertEquals(
+            2_000L,
+            policy.onPlaybackStateChanged(Player.STATE_READY, true, 7_000L)
+        )
+    }
+
+    @Test
     fun resetsStartupAndRebufferStateForNewMediaItem() {
         val policy = PlaybackTelemetryPolicy(0L)
         policy.onRenderedFirstFrame(500L)

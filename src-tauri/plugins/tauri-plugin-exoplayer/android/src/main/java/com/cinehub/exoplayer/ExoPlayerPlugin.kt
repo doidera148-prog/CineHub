@@ -1560,7 +1560,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                playbackTelemetry.onPlayWhenReadyChanged(playWhenReady)
+                playbackTelemetry.onPlayWhenReadyChanged(
+                    playWhenReady,
+                    player.playbackState,
+                    SystemClock.elapsedRealtime()
+                )
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {

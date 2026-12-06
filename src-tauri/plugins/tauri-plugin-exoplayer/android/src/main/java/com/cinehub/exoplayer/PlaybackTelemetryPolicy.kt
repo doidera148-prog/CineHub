@@ -45,8 +45,14 @@ internal class PlaybackTelemetryPolicy(startedAtMs: Long) {
         return null
     }
 
-    fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
-        if (!playWhenReady) rebufferStartedAtMs = null
+    fun onPlayWhenReadyChanged(playWhenReady: Boolean, playbackState: Int, nowMs: Long) {
+        if (!firstFrameRendered) return
+
+        if (!playWhenReady) {
+            rebufferStartedAtMs = null
+        } else if (playbackState == Player.STATE_BUFFERING && rebufferStartedAtMs == null) {
+            rebufferStartedAtMs = nowMs
+        }
     }
 
     fun resetForMediaItem(nowMs: Long) {
