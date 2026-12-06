@@ -80,6 +80,44 @@ class CineHubComposeShellActivityTest {
         }
     }
     @Test
+    fun updateChannelSelectionChangesToBetaAfterDpadCenter() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubTvDpadTestHostActivity::class.java)
+            .putExtra(CineHubTvDpadTestHostActivity.EXTRA_SETTINGS_TEST, true)
+        ActivityScenario.launch<CineHubTvDpadTestHostActivity>(intent).use {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            repeat(7) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable before selection",
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-stable")),
+                    3_000
+                )
+            )
+            device.pressDPadRight()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Beta channel must receive focus before selection",
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-beta")),
+                    3_000
+                )
+            )
+            device.pressDPadCenter()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Selecting Beta must update the selected channel indicator",
+                device.wait(Until.hasObject(By.text("✓ Beta")), 3_000)
+            )
+            assertEquals("beta", it.onActivity { activity -> activity.updateChannel })
+        }
+    }
+
+    @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
             PreviewCatalog(
