@@ -4,9 +4,11 @@
 
   // Compose owns D-pad focus while the Android native surface is active.
   // Keep this controller only for browser/WebView platforms that still render the legacy DOM.
-  if (window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true ||
-      document.body?.classList.contains('android-compose-native-pending') ||
-      document.body?.classList.contains('android-compose-native-active')) return;
+  if (
+    window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true ||
+    document.body?.classList.contains('android-compose-native-pending') ||
+    document.body?.classList.contains('android-compose-native-active')
+  ) return;
 
   const FOCUSABLE = [
     'a[href]', 'button:not(:disabled)', 'input:not(:disabled)', 'select:not(:disabled)',
