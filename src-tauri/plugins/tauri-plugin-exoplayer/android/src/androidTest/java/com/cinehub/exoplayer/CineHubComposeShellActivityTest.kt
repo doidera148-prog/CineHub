@@ -2,10 +2,13 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.view.KeyEvent
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +18,26 @@ import org.junit.Test
 class CineHubComposeShellActivityTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
+
+    @Test
+    fun initialBackFocusDoesNotStealDpadFocusAfterNavigation() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        // Moving away from Back must not re-arm the initial-focus request.
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+    }
 
     @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
