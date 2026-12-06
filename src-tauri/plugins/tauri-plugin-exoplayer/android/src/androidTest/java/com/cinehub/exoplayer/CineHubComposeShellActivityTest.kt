@@ -62,7 +62,17 @@ class CineHubComposeShellActivityTest {
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             }
             assertTrue(
-                "Stable channel must be reachable from the advanced settings control",
+                "Advanced settings must receive focus before expansion",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:advanced")), 3_000)
+            )
+            device.pressDPadCenter()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            repeat(3) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable after expanding advanced settings",
                 device.wait(Until.hasObject(By.desc("cinehub-focus:update-channel-stable")), 3_000)
             )
             device.pressDPadRight()
@@ -95,7 +105,17 @@ class CineHubComposeShellActivityTest {
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             }
             assertTrue(
-                "Stable channel must be reachable before selection",
+                "Advanced settings must receive focus before expansion",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:advanced")), 3_000)
+            )
+            device.pressDPadCenter()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            repeat(3) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable after expanding advanced settings",
                 device.wait(
                     Until.hasObject(By.desc("cinehub-focus:update-channel-stable")),
                     3_000
