@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -1732,6 +1733,33 @@ internal fun CineHubComposeSettings(
     var initialFocusRequestSubmitted by remember { mutableStateOf(false) }
     var initialFocusObserved by remember { mutableStateOf(false) }
 
+    // onGloballyPositioned informa que o botão foi medido, mas não garante que
+    // a árvore de foco já esteja pronta para receber a solicitação. Faça poucas
+    // tentativas em frames consecutivos; pare imediatamente quando onFocusChanged
+    // confirmar a aquisição, para nunca roubar foco durante navegação D-pad.
+    LaunchedEffect(initialFocusTargetReady) {
+        if (initialFocusTargetReady) {
+            repeat(8) { attempt ->
+                withFrameNanos { }
+                if (!initialFocusObserved && composeHostView.isAttachedToWindow) {
+                    runCatching {
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                        initialFocusRequestSubmitted = true
+                        initialFocusRequester.requestFocus()
+                    }.onFailure { error ->
+                        initialFocusRequestSubmitted = false
+                        Log.w(
+                            "CineHubFocusDiag",
+                            "settings initialFocus retry failed attempt=${attempt + 1} " +
+                                "error=${error.javaClass.simpleName}",
+                            error
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // O FocusRequester.requestFocus() retorna Unit: a conclusão da chamada
     // confirma somente que a solicitação foi enviada. A aquisição real é
     // confirmada exclusivamente pelo onFocusChanged do botão Voltar.
@@ -1802,7 +1830,6 @@ internal fun CineHubComposeSettings(
                 }
             }
             observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialFocusIfNeeded("layout_ready")
 
             onDispose {
                 if (observer.isAlive) {
