@@ -8,7 +8,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,23 +22,102 @@ class CineHubComposeShellActivityTest {
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     @Test
-    fun initialBackFocusDoesNotStealDpadFocusAfterNavigation() {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
-
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.pressDPadDown()
+    fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
-
-        // Moving away from Back must not re-arm the initial-focus request.
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadUp()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
-
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        repeat(3) {
+            device.pressDPadRight()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+            device.pressDPadLeft()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        }
+    }
+
+    @Test
+    fun updateChannelCanBeFocusedWithTvRemote() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val payload = org.json.JSONObject().put("updateChannel", "stable").toString()
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            repeat(7) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable from the advanced settings control",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:update-channel-stable")), 3_000)
+            )
+            device.pressDPadRight()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Right must move focus to the Beta channel",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:update-channel-beta")), 3_000)
+            )
+            device.pressDPadLeft()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Left must return focus to the Stable channel",
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-stable")),
+                    3_000
+                )
+            )
+        }
+    }
+    @Test
+    fun updateChannelSelectionChangesToBetaAfterDpadCenter() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, CineHubTvDpadTestHostActivity::class.java)
+            .putExtra(CineHubTvDpadTestHostActivity.EXTRA_SETTINGS_TEST, true)
+        ActivityScenario.launch<CineHubTvDpadTestHostActivity>(intent).use {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            repeat(7) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable before selection",
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-stable")),
+                    3_000
+                )
+            )
+            device.pressDPadRight()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Beta channel must receive focus before selection",
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-beta")),
+                    3_000
+                )
+            )
+            device.pressDPadCenter()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Selecting Beta must update the selected channel indicator",
+                device.wait(Until.hasObject(By.text("✓ Beta")), 3_000)
+            )
+            it.onActivity { activity -> assertEquals("beta", activity.updateChannel) }
+        }
     }
 
     @Test

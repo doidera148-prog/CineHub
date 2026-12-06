@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
@@ -1647,10 +1648,16 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-private fun Modifier.dpadRoute(up: FocusRequester? = null, down: FocusRequester? = null): Modifier =
-    this.focusProperties {
+private fun Modifier.dpadRoute(
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+    left: FocusRequester? = null,
+    right: FocusRequester? = null
+): Modifier = this.focusProperties {
         up?.let { this.up = it }
         down?.let { this.down = it }
+        left?.let { this.left = it }
+        right?.let { this.right = it }
     }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -1690,6 +1697,8 @@ internal fun CineHubComposeSettings(
     val libraryFocusRequester = remember { FocusRequester() }
     val exportFocusRequester = remember { FocusRequester() }
     val updaterCheckFocusRequester = remember { FocusRequester() }
+    val stableChannelFocusRequester = remember { FocusRequester() }
+    val betaChannelFocusRequester = remember { FocusRequester() }
     val updaterNotificationsFocusRequester = remember { FocusRequester() }
     val updaterPermissionFocusRequester = remember { FocusRequester() }
     val updaterSignatureFocusRequester = remember { FocusRequester() }
@@ -2105,7 +2114,7 @@ internal fun CineHubComposeSettings(
                             down = if (advancedExpanded) {
                                 libraryFocusRequester
                             } else if (updater?.has("updateChannel") == true && !updateBusy) {
-                                updaterCheckFocusRequester
+                                stableChannelFocusRequester
                             } else {
                                 saveFocusRequester
                             }
@@ -2162,7 +2171,7 @@ internal fun CineHubComposeSettings(
                                     down = if (updater?.has("updateChannel") == true &&
                                         !updateBusy
                                     ) {
-                                        updaterCheckFocusRequester
+                                        stableChannelFocusRequester
                                     } else {
                                         saveFocusRequester
                                     }
@@ -2188,17 +2197,42 @@ internal fun CineHubComposeSettings(
                         color = Color(0xFFCBD5E1),
                         fontSize = 12.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("stable" to "Estável", "beta" to "Beta").forEach { option ->
-                            Button(
-                                onClick = { onUpdaterAction("channel", option.first) },
-                                enabled = !updateBusy
-                            ) {
-                                Text(
-                                    (if (updateChannel == option.first) "✓ " else "") +
-                                        option.second
+                    Row(
+                        modifier = Modifier.focusGroup().focusRestorer(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TvButton(
+                            onClick = { onUpdaterAction("channel", "stable") },
+                            enabled = !updateBusy,
+                            modifier = Modifier
+                                .focusRequester(stableChannelFocusRequester)
+                                .dpadFocusTrace("update-channel-stable")
+                                .dpadRoute(
+                                    up = if (advancedExpanded) {
+                                        exportFocusRequester
+                                    } else {
+                                        advancedFocusRequester
+                                    },
+                                    down = updaterCheckFocusRequester,
+                                    right = betaChannelFocusRequester
                                 )
-                            }
+                                .testTag("compose-update-channel-stable")
+                        ) {
+                            TvText((if (updateChannel == "stable") "✓ " else "") + "Estável")
+                        }
+                        TvButton(
+                            onClick = { onUpdaterAction("channel", "beta") },
+                            enabled = !updateBusy,
+                            modifier = Modifier
+                                .focusRequester(betaChannelFocusRequester)
+                                .dpadFocusTrace("update-channel-beta")
+                                .dpadRoute(
+                                    left = stableChannelFocusRequester,
+                                    down = updaterCheckFocusRequester
+                                )
+                                .testTag("compose-update-channel-beta")
+                        ) {
+                            TvText((if (updateChannel == "beta") "✓ " else "") + "Beta")
                         }
                     }
                     Text(
@@ -2228,7 +2262,7 @@ internal fun CineHubComposeSettings(
                                     up = if (advancedExpanded) {
                                         exportFocusRequester
                                     } else {
-                                        advancedFocusRequester
+                                        betaChannelFocusRequester
                                     },
                                     down = updaterNotificationsFocusRequester
                                 )
@@ -3324,53 +3358,20 @@ internal fun CineHubTvSessionScreen(
     val firstEpisodeFocusRequester = remember { FocusRequester() }
     val secondEpisodeFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    var firstFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
-    var firstFocusObserved by remember(snapshot.screen) { mutableStateOf(false) }
-    val composeHostView = LocalView.current
-    DisposableEffect(composeHostView, firstFocusReady, firstFocusObserved, snapshot.screen) {
-        if (!firstFocusReady || firstFocusObserved) {
-            onDispose {}
-        } else {
-            // The Compose tree can be laid out before Android grants window focus.
-            // A short retry loop is not sufficient on TV launchers/emulators:
-            // the window may gain focus after that loop has already expired.
-            // Observe the actual window transition and request focus in Compose
-            // only; never move focus to the host View itself.
-            fun requestInitialComposeFocus(trigger: String) {
-                composeHostView.post {
-                    if (composeHostView.isAttachedToWindow && !firstFocusObserved) {
-                        val failure = runCatching {
-                            inputModeManager.requestInputMode(InputMode.Keyboard)
-                            firstFocusRequester.requestFocus()
-                        }.exceptionOrNull()
-                        Log.i(
-                            "CineHubFocusDiag",
-                            "tv initial_focus trigger=$trigger requested=${failure == null} " +
-                                "windowFocus=${composeHostView.hasWindowFocus()} " +
-                                "attached=${composeHostView.isAttachedToWindow} " +
-                                "screen=${snapshot.screen} " +
-                                "error=${failure?.javaClass?.simpleName ?: "none"}"
-                        )
-                    }
-                }
-            }
-
-            val observer = composeHostView.viewTreeObserver
-            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                Log.i(
+    var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
+    val initialFocusRequester =
+        if (snapshot.screen == "home") categoryFocusRequesters[0] else firstFocusRequester
+    // Request entry focus once; regaining window focus must never override D-pad navigation.
+    LaunchedEffect(snapshot.screen, initialFocusReady) {
+        if (initialFocusReady) {
+            runCatching {
+                inputModeManager.requestInputMode(InputMode.Keyboard)
+                initialFocusRequester.requestFocus()
+            }.onFailure { error ->
+                Log.w(
                     "CineHubFocusDiag",
-                    "tv window_focus changed=$hasFocus screen=${snapshot.screen} " +
-                        "observed=$firstFocusObserved"
+                    "tv initial focus failed: ${error.javaClass.simpleName}"
                 )
-                if (hasFocus) requestInitialComposeFocus("window_regained")
-            }
-            observer.addOnWindowFocusChangeListener(focusListener)
-            requestInitialComposeFocus("layout_ready")
-
-            onDispose {
-                if (observer.isAlive) {
-                    observer.removeOnWindowFocusChangeListener(focusListener)
-                }
             }
         }
     }
@@ -3382,7 +3383,11 @@ internal fun CineHubTvSessionScreen(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 56.dp, vertical = 32.dp)
+                .focusGroup()
+                .focusRestorer(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3403,14 +3408,15 @@ internal fun CineHubTvSessionScreen(
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
-                            if (it.isFocused) firstFocusObserved = true
                             Log.i(
                                 "CineHubFocusDiag",
                                 "tv focus target=root_back focused=${it.isFocused} " +
                                     "hasFocus=${it.hasFocus} screen=${snapshot.screen}"
                             )
                         }
-                        .onGloballyPositioned { firstFocusReady = true }
+                        .onGloballyPositioned {
+                            if (!initialFocusReady) initialFocusReady = true
+                        }
                         .dpadRoute(
                             down = when {
                                 snapshot.screen == "home" &&
