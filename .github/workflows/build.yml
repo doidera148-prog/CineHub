@@ -118,12 +118,11 @@ jobs:
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
     runs-on: ubuntu-22.04
     permissions:
-      contents: write
+      contents: read
       checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.head_ref }}
           fetch-depth: 0
       - name: Definir base para verificações incrementais
         shell: bash
@@ -180,24 +179,9 @@ jobs:
             echo "Nenhum arquivo compatível com Prettier foi alterado."
           else
             npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
-            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \\
-              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --write "${files[@]}"
-            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \\
+            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
               --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
           fi
-      - name: Commit temporário da formatação Prettier
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/google-tv-compose-focus-and-update-channel' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js
-          if git diff --cached --quiet; then
-            echo "Nenhuma alteração de formatação para commitar."
-            exit 0
-          fi
-          git commit -m "style: apply official Prettier formatting"
-          git push origin "HEAD:refs/heads/fix/google-tv-compose-focus-and-update-channel"
       - name: Formatação Python (Ruff)
         run: |
           set -euo pipefail
