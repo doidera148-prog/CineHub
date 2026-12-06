@@ -19,7 +19,36 @@ const ALLOWED_ERROR_TYPES = new Set(["Error","TypeError","ReferenceError","Range
 const ALLOWED_OPERATIONS = new Set(["catalog","addons","playback","torrent","updater","storage","diagnostics","search","other","script","stylesheet","image","video","audio","network","permissions","configuration","backend","unknown"]);
 const ALLOWED_COMPONENTS = new Set(["android_exoplayer","android_updater","web_player","torrent_engine","native_bridge","web_runtime","resource_loader","catalog","storage","native_catalog","addon_manager","native_playback","native_torrent","native_updater","native_storage","native_search","native_diagnostics","native_backend","compose_streams","addon_client","player","web_catalog","web_addons","web_search","web_storage","web_updater","web_network","network","permissions","configuration","unknown"]);
 const ALLOWED_PHASES = new Set(["argument_validation","media_validation","player_initialization","subtitle_configuration","media_item_setup","seek","prepare","decoder_initialization","decoder_decoding","decoder_runtime","playback_runtime","native_bridge_call","torrent_open","torrent_select_file","torrent_close","torrent_stats","torrent_status","metadata_ready","playback_failed","play_command_accepted","open_failed","stream_lookup_failed","stream_lookup_completed","updater_check_release","updater_download_install","updater_permission","updater_release_fetch","updater_apk_download","updater_digest_verify","updater_signature_verify","updater_package_install","updater_unknown","script_execution","resource_loading","request_start","response_validation","data_parsing","state_persistence","permission_check","initialization","shutdown","unknown"]);
-const ALLOWED_CODE_REFS = new Set(["android.exoplayer.play.validate_args","android.exoplayer.play.validate_media","android.exoplayer.player.build","android.exoplayer.subtitles.configure","android.exoplayer.media_item.set","android.exoplayer.player.seek","android.exoplayer.player.prepare","android.exoplayer.decoder.initialize","android.exoplayer.decoder.decode","android.exoplayer.playback.listener_error","android.exoplayer.analytics.audio_codec_error","android.exoplayer.analytics.video_codec_error","android.exoplayer.analytics.dropped_frames","web.app.native_call","web.app.compose_streams.torrent_status","web.app.torrent.open","web.app.torrent.select_file","web.app.torrent.close","web.app.torrent.stats","web.app.updater.check_update","web.app.updater.download_install","web.app.updater.request_install_permission","web.app.unhandled_rejection","web.app.window_error","web.app.resource_load","unknown"]);
+const ALLOWED_CODE_REFS = new Set([
+  "android.exoplayer.play.validate_args",
+  "android.exoplayer.play.validate_media",
+  "android.exoplayer.player.build",
+  "android.exoplayer.subtitles.configure",
+  "android.exoplayer.media_item.set",
+  "android.exoplayer.player.seek",
+  "android.exoplayer.player.prepare",
+  "android.exoplayer.decoder.initialize",
+  "android.exoplayer.decoder.decode",
+  "android.exoplayer.playback.listener_error",
+  "android.exoplayer.analytics.audio_codec_error",
+  "android.exoplayer.analytics.video_codec_error",
+  "android.exoplayer.analytics.dropped_frames",
+  "android.exoplayer.analytics.startup_latency",
+  "android.exoplayer.analytics.rebuffering",
+  "web.app.native_call",
+  "web.app.compose_streams.torrent_status",
+  "web.app.torrent.open",
+  "web.app.torrent.select_file",
+  "web.app.torrent.close",
+  "web.app.torrent.stats",
+  "web.app.updater.check_update",
+  "web.app.updater.download_install",
+  "web.app.updater.request_install_permission",
+  "web.app.unhandled_rejection",
+  "web.app.window_error",
+  "web.app.resource_load",
+  "unknown",
+]);
 const CODE_REF_LOCATIONS = {
   "android.exoplayer.play.validate_args": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
   "android.exoplayer.play.validate_media": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#play",
@@ -34,6 +63,8 @@ const CODE_REF_LOCATIONS = {
   "android.exoplayer.analytics.audio_codec_error": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (AnalyticsListener.onAudioCodecError)",
   "android.exoplayer.analytics.video_codec_error": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (AnalyticsListener.onVideoCodecError)",
   "android.exoplayer.analytics.dropped_frames": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (AnalyticsListener.onDroppedVideoFrames)",
+  "android.exoplayer.analytics.startup_latency": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (AnalyticsListener.onRenderedFirstFrame)",
+  "android.exoplayer.analytics.rebuffering": "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlaybackStateChanged)",
   "web.app.native_call": "web/app.js#call",
   "web.app.compose_streams.torrent_status": "web/app.js#updateComposeTorrentStatus",
   "web.app.torrent.open": "web/app.js#openTorrentSource (torrent_open)",
