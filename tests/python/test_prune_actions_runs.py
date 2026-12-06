@@ -6,7 +6,9 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / ".github/scripts/prune_actions_runs.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[2] / ".github/scripts/prune_actions_runs.py"
+)
 SPEC = importlib.util.spec_from_file_location("prune_actions_runs", SCRIPT)
 pruner = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
