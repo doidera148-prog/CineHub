@@ -5298,15 +5298,17 @@ const NAV = {
 };
 
 let routeSeq = 0;
+let androidComposeBootstrapStarted = false;
 async function route() {
-  if (IS_ANDROID && IS_TAURI && window.CineHubNative?.sessionId) {
+  if (IS_ANDROID && IS_TAURI) {
     // Mesmo eventos de hash externos/legados não podem reativar uma rota Web.
     if (sectionOf() !== 'home') history.replaceState(null, '', '#/');
-    return;
-  }
-  if (IS_ANDROID && IS_TAURI && document.body.classList.contains('android-compose-unavailable')) return;
-  if (IS_ANDROID && IS_TAURI && sectionOf() !== 'home') {
-    history.replaceState(null, '', '#/');
+    if (window.CineHubNative?.sessionId ||
+        document.body.classList.contains('android-compose-unavailable') ||
+        androidComposeBootstrapStarted) return;
+    // A Home nativa só pode iniciar uma vez; um hashchange durante o carregamento
+    // não deve disparar uma segunda descoberta/download dos mesmos catálogos.
+    androidComposeBootstrapStarted = true;
   }
   if (!IS_TAURI) {
     document.body.classList.add('pwa-preview');
