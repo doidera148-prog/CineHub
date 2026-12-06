@@ -334,13 +334,30 @@ jobs:
         if: matrix.platform == 'windows-latest'
         shell: pwsh
         env:
-          FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $formatBase = $env:PR_BASE_SHA
+          if ([string]::IsNullOrWhiteSpace($formatBase) -and
+              -not [string]::IsNullOrWhiteSpace($env:PUSH_BASE_SHA) -and
+              $env:PUSH_BASE_SHA -ne '0000000000000000000000000000000000000000') {
+            $formatBase = $env:PUSH_BASE_SHA
+          }
+          if ([string]::IsNullOrWhiteSpace($formatBase)) {
+            $formatBase = (git rev-parse HEAD^).Trim()
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($formatBase)) {
+              throw 'Não foi possível determinar a base para a verificação PowerShell.'
+            }
+          }
+          Write-Host "Base da verificação PowerShell: $formatBase"
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
           Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-          $files = @(git diff --name-only $env:FORMAT_BASE $env:GITHUB_SHA -- '*.ps1' '*.psm1' '*.psd1')
+          $files = @(git diff --name-only $formatBase $env:GITHUB_SHA -- '*.ps1' '*.psm1' '*.psd1')
+          if ($LASTEXITCODE -ne 0) {
+            throw "git diff falhou ao comparar $formatBase com $env:GITHUB_SHA."
+          }
           foreach ($file in $files) {
             $original = [System.IO.File]::ReadAllText($file)
             $formatted = Invoke-Formatter -ScriptDefinition $original
