@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +47,37 @@ class CineHubComposeShellActivityTest {
         }
     }
 
+    @Test
+    fun updateChannelCanBeFocusedAndSelectedWithTvRemote() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val payload = org.json.JSONObject().put("updateChannel", "stable").toString()
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, payload)
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            repeat(7) {
+                device.pressDPadDown()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+            assertTrue(
+                "Stable channel must be reachable from the advanced settings control",
+                device.findObject(By.desc("cinehub-focus:update-channel-stable")).waitForExists(3_000)
+            )
+            device.pressDPadRight()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Right must move focus to the Beta channel",
+                device.findObject(By.desc("cinehub-focus:update-channel-beta")).waitForExists(3_000)
+            )
+            device.pressDPadLeft()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertTrue(
+                "Left must return focus to the Stable channel",
+                device.findObject(By.desc("cinehub-focus:update-channel-stable")).waitForExists(3_000)
+            )
+        }
+    }
     @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
