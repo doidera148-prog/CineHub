@@ -3562,7 +3562,26 @@ function describePlaybackError(err, src, mime) {
   return 'Não foi possível tocar esta fonte. Tente outra.';
 }
 
-const vjsPlayer = videojs(video, { controls: true, fluid: true, preload: 'auto', playsinline: true, playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] });
+// Android/Tauri usa exclusivamente Media3/ExoPlayer. O app.js ainda declara helpers
+// compartilhados com o player web, então o host Compose recebe um adapter inerte
+// em vez de instanciar Video.js (que nem sequer é baixado nesse caminho).
+const vjsPlayer = window.__CINEHUB_NATIVE_COMPOSE_HOST__
+  ? {
+    on() {},
+    off() {},
+    one() {},
+    src() {},
+    play: () => Promise.resolve(),
+    textTracks: () => [],
+    removeRemoteTextTrack() {},
+    addRemoteTextTrack() {},
+    currentTime: () => 0,
+    duration: () => 0,
+    pause() {},
+    paused: () => true,
+    error: () => null,
+  }
+  : videojs(video, { controls: true, fluid: true, preload: 'auto', playsinline: true, playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] });
 let current = null; // { id, label, meta, stream, subs } da fonte em reprodução
 let activeTorrentToken = null; // sessão torrent vinculada à reprodução atual
 let playSeq = 0; // muda a cada fonte; legendas de fontes antigas são descartadas
