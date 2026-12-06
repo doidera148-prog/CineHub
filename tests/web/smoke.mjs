@@ -1083,6 +1083,8 @@ async function checkAndroidComposeNavigationStack() {
   );
   const surfaceState = await page.evaluate(() => ({
     nativeActive: document.body.classList.contains('android-compose-native-active'),
+    nativeHostMarker: window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true,
+    legacyHomeDomRendered: Boolean(document.querySelector('#billboard, #rows, #catalog-health')),
     legacyNavigationHidden: getComputedStyle(document.querySelector('.sidebar')).display === 'none',
     mainHidden: getComputedStyle(document.querySelector('#main-content')).display === 'none',
     legacyFocusControllerInstalled: typeof window.CineHubFocus?.isVisible === 'function',
@@ -1092,10 +1094,11 @@ async function checkAndroidComposeNavigationStack() {
       /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(entry.name),
     ),
   }));
-  if (!surfaceState.nativeActive || !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden ||
+  if (!surfaceState.nativeActive || !surfaceState.nativeHostMarker || surfaceState.legacyHomeDomRendered ||
+      !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden ||
       surfaceState.legacyFocusControllerInstalled || surfaceState.legacyBackControllerInstalled ||
       surfaceState.legacyTvModeEnabled || surfaceState.legacyAssetsFetched) {
-    failures.push('[android-compose] a WebView permaneceu visível como superfície de produto');
+    failures.push('[android-compose] superfície WebView legada permaneceu ativa: ' + JSON.stringify(surfaceState));
   }
 
   const emit = (sequence, route) => page.evaluate(({ sequence, route }) => (
