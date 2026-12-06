@@ -75,7 +75,10 @@ class CineHubComposeShellActivityTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             assertTrue(
                 "Left must return focus to the Stable channel",
-                device.findObject(By.desc("cinehub-focus:update-channel-stable")).waitForExists(3_000)
+                device.wait(
+                    Until.hasObject(By.desc("cinehub-focus:update-channel-stable")),
+                    3_000
+                )
             )
         }
     }
