@@ -42,12 +42,24 @@ jobs:
           set -euo pipefail
           prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
           plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
-          "$prettier" --plugin "$plugin" --write \
-            README.md \
-            tests/web/smoke.mjs \
-            web/index.html \
-            web/remote-navigation.js \
+          files=(
+            README.md
+            tests/web/smoke.mjs
+            web/index.html
+            web/remote-navigation.js
             web/tv-mode.js
+          )
+          # Arquivos com templates JS embutidos podem precisar de mais de uma
+          # passagem para estabilizar a formatação. Limita a três para evitar loop.
+          for attempt in 1 2 3; do
+            "$prettier" --plugin "$plugin" --write "${files[@]}"
+            if "$prettier" --plugin "$plugin" --check "${files[@]}"; then
+              exit 0
+            fi
+          done
+          echo "::error::Prettier não estabilizou após três passagens."
+          "$prettier" --plugin "$plugin" tests/web/smoke.mjs | diff -u tests/web/smoke.mjs - || true
+          exit 1
 
       - name: Validar formatação e integridade do diff
         run: |
