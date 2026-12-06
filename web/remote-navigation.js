@@ -2,6 +2,11 @@
 (() => {
   'use strict';
 
+  // Compose owns D-pad focus while the Android native surface is active.
+  // Keep this controller only for browser/WebView platforms that still render the legacy DOM.
+  if (document.body?.classList.contains('android-compose-native-pending') ||
+      document.body?.classList.contains('android-compose-native-active')) return;
+
   const FOCUSABLE = [
     'a[href]', 'button:not(:disabled)', 'input:not(:disabled)', 'select:not(:disabled)',
     'textarea:not(:disabled)', 'summary', '[role="button"]', '[role="tab"]', '[tabindex]:not([tabindex="-1"])',
