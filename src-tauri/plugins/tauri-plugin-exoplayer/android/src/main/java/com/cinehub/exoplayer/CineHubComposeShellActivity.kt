@@ -3709,7 +3709,7 @@ internal fun CineHubTvSessionScreen(
                         }) { TvText("Ver fontes disponíveis") }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).focusRestorer(),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(
