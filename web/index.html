@@ -116,8 +116,14 @@
   <script src="./app.js"></script>
   <script src="./torrent-playback.js"></script>
   <script src="./kodi.js"></script>
-  <script src="./tv-mode.js"></script>
-  <script src="./remote-navigation.js"></script>
-  <script src="./accessibility.js"></script>
+  <script type="module">
+    // Android/Tauri renders the product UI in Compose; avoid downloading and parsing
+    // the legacy WebView TV/D-pad/accessibility controllers on that path.
+    if (!document.body.classList.contains('android-compose-native-pending')) {
+      await import('./tv-mode.js');
+      await import('./remote-navigation.js');
+      await import('./accessibility.js');
+    }
+  </script>
 </body>
 </html>
