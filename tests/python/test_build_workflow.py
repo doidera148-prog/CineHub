@@ -184,17 +184,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             step.append(line)
         step_text = "\n".join(step)
 
-        self.assertIn(
-            "PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}", step_text
+        expected_values = (
+            "PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+            "PUSH_BASE_SHA: ${{ github.event.before }}",
+            "git rev-parse HEAD^",
+            "git diff --name-only $formatBase $env:GITHUB_SHA",
+            "if ($LASTEXITCODE -ne 0)",
         )
-        self.assertIn("PUSH_BASE_SHA: ${{ github.event.before }}", step_text)
-        self.assertIn("git rev-parse HEAD^", step_text)
-        self.assertIn("git diff --name-only $formatBase $env:GITHUB_SHA", step_text)
-        self.assertIn("if ($LASTEXITCODE -ne 0)", step_text)
-        self.assertNotIn(
-            "FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}",
-            step_text,
-        )
+        for expected in expected_values:
+            self.assertIn(expected, step_text)
+        self.assertNotIn("FORMAT_BASE:", step_text)
 
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
