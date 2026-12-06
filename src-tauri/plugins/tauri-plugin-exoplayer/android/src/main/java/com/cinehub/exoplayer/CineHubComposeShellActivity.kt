@@ -2242,8 +2242,14 @@ internal fun CineHubComposeSettings(
                                     false
                                 } else {
                                     when (event.key) {
-                                        Key.DirectionRight -> betaChannelFocusRequester.requestFocus()
-                                        Key.DirectionLeft -> stableChannelFocusRequester.requestFocus()
+                                        Key.DirectionRight -> {
+                                            betaChannelFocusRequester.requestFocus()
+                                            true
+                                        }
+                                        Key.DirectionLeft -> {
+                                            stableChannelFocusRequester.requestFocus()
+                                            true
+                                        }
                                         else -> false
                                     }
                                 }
