@@ -2977,7 +2977,7 @@ private fun CineHubPlatformSessionScreen(
         }
         Surface(
             modifier = Modifier.fillMaxSize().testTag("compose-mobile-root"),
-            color = Color(0xFF090B12)
+            color = Color(0xFF030305)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(
@@ -3049,7 +3049,7 @@ private fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF14111F), RoundedCornerShape(18.dp))
+                            .background(Color(0xFF121318), RoundedCornerShape(18.dp))
                             .padding(5.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -3062,7 +3062,7 @@ private fun CineHubPlatformSessionScreen(
                                         .testTag("compose-mobile-category-$category")
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { selectedCategory = category },
-                                    color = if (selected) Color(0xFF7652D6) else Color.Transparent,
+                                    color = if (selected) Color(0xFFA88BFA) else Color.Transparent,
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Box(
@@ -3074,7 +3074,7 @@ private fun CineHubPlatformSessionScreen(
                                             color = if (selected) {
                                                 Color.White
                                             } else {
-                                                Color(0xFFB7B0C8)
+                                                Color(0xFFAAAAB5)
                                             },
                                             fontSize = 14.sp,
                                             fontWeight = if (selected) {
@@ -3173,7 +3173,7 @@ private fun CineHubPlatformSessionScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 catalog.title,
-                                color = Color(0xFFD8CCFF),
+                                color = Color(0xFFE9E1F7),
                                 fontSize = displayProfile.catalogTitleSp.sp,
                                 fontWeight = FontWeight.Bold
                             )
