@@ -57,7 +57,11 @@ class CineHubComposeShellActivityTest {
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            repeat(7) {
+            assertTrue(
+                "Settings must initially focus the Back button",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 3_000)
+            )
+            repeat(6) {
                 device.pressDPadDown()
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             }
@@ -100,7 +104,11 @@ class CineHubComposeShellActivityTest {
         ActivityScenario.launch<CineHubTvDpadTestHostActivity>(intent).use {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            repeat(7) {
+            assertTrue(
+                "Settings must initially focus the Back button",
+                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 3_000)
+            )
+            repeat(6) {
                 device.pressDPadDown()
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             }
