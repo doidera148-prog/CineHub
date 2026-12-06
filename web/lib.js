@@ -11,11 +11,14 @@
     const messages = {
       torrent_add_timeout:
         'Não foi possível obter fontes e metadados do torrent em até 90 segundos. Verifique a conexão ou tente outra fonte.',
-      torrent_add_failed: 'Não foi possível adicionar o torrent. A fonte pode estar indisponível.',
-      torrent_metadata_init_failed: 'Não foi possível ler os metadados deste torrent. Tente outra fonte.',
+      torrent_add_failed:
+        'Não foi possível adicionar o torrent. A fonte pode estar indisponível.',
+      torrent_metadata_init_failed:
+        'Não foi possível ler os metadados deste torrent. Tente outra fonte.',
       torrent_metadata_timeout:
         'O torrent não forneceu os metadados em até 90 segundos. A fonte pode estar indisponível.',
-      torrent_prepare_failed: 'Não foi possível preparar um arquivo de vídeo reproduzível neste torrent.',
+      torrent_prepare_failed:
+        'Não foi possível preparar um arquivo de vídeo reproduzível neste torrent.',
     };
     return messages[stage] || message || 'Não foi possível abrir esta fonte torrent.';
   }
