@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,6 +63,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1649,17 +1651,56 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
+/**
+ * Handles D-pad directions using the Streampose pattern: callbacks run on ACTION_UP.
+ *
+ * Only directions with an explicit callback are consumed. Unmapped directions remain
+ * available to Compose's spatial focus search and lazy-container scrolling.
+ */
+private fun Modifier.handleDPadKeyEvents(
+    onLeft: (() -> Unit)? = null,
+    onRight: (() -> Unit)? = null,
+    onUp: (() -> Unit)? = null,
+    onDown: (() -> Unit)? = null,
+    onEnter: (() -> Unit)? = null
+): Modifier = onKeyEvent { event ->
+    val nativeEvent = event.nativeKeyEvent
+    if (nativeEvent.action != KeyEvent.ACTION_UP) {
+        return@onKeyEvent false
+    }
+
+    val callback = when (nativeEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> onLeft
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> onRight
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> onUp
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> onDown
+        KeyEvent.KEYCODE_DPAD_CENTER,
+        KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER -> onEnter
+        else -> null
+    }
+
+    callback?.let {
+        it()
+        true
+    } ?: false
+}
+
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = this.focusProperties {
-        up?.let { this.up = it }
-        down?.let { this.down = it }
-        left?.let { this.left = it }
-        right?.let { this.right = it }
-    }
+): Modifier = handleDPadKeyEvents(
+    onUp = up?.let { requester -> { requester.requestFocus() } },
+    onDown = down?.let { requester -> { requester.requestFocus() } },
+    onLeft = left?.let { requester -> { requester.requestFocus() } },
+    onRight = right?.let { requester -> { requester.requestFocus() } }
+)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
