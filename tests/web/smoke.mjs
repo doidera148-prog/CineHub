@@ -1126,6 +1126,7 @@ async function checkAndroidComposeNavigationStack() {
     legacyFocusControllerInstalled: typeof window.CineHubFocus?.isVisible === 'function',
     legacyBackControllerInstalled: typeof window.__cinehubBack === 'function',
     legacyTvModeEnabled: document.body.classList.contains('tv-mode'),
+    videoJsGlobalAvailable: typeof window.videojs === 'function',
     legacyAssetsFetched: performance.getEntriesByType('resource').some((entry) =>
       /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(entry.name) ||
       /\/vendor\/video\.min\.js(?:\?|$)/.test(entry.name),
@@ -1144,6 +1145,7 @@ async function checkAndroidComposeNavigationStack() {
     surfaceState.legacyFocusControllerInstalled ||
     surfaceState.legacyBackControllerInstalled ||
     surfaceState.legacyTvModeEnabled ||
+    surfaceState.videoJsGlobalAvailable ||
     surfaceState.legacyAssetsFetched ||
     surfaceState.legacyStylesheetsFetched
   ) {
