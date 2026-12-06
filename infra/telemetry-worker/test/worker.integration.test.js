@@ -1038,3 +1038,41 @@ test("accepts PR 260 torrent, addon lookup and Compose diagnostic enums", async 
     }
   } finally { f.restore(); }
 });
+
+
+test("accepts slow Android ExoPlayer startup and rebuffering diagnostics", async () => {
+  const f = fixture();
+  try {
+    for (const [codeRef, duration] of [
+      ["android.exoplayer.analytics.startup_latency", 12_500],
+      ["android.exoplayer.analytics.rebuffering", 2_400],
+    ]) {
+      const response = await f.send({
+        event: "performance.slow_operation",
+        subsystem: "playback",
+        failure: "operation_timeout",
+        severity: "warning",
+        diagnostic_source: "slow_operation",
+        error_type: "unknown",
+        operation: "playback",
+        component: "android_exoplayer",
+        phase: "playback_runtime",
+        code_ref: codeRef,
+        duration_ms: duration,
+      });
+      assert.equal(response.status, 201, codeRef);
+    }
+
+    const bodies = f.createdIssues.map(issue => issue.body);
+    for (const codeRef of [
+      "android.exoplayer.analytics.startup_latency",
+      "android.exoplayer.analytics.rebuffering",
+    ]) {
+      assert.ok(bodies.some(body => body.includes("**Referência de código:** " + codeRef)), codeRef);
+    }
+    assert.ok(bodies.some(body => body.includes("**Duração:** 12500 ms")));
+    assert.ok(bodies.some(body => body.includes("**Duração:** 2400 ms")));
+    assert.ok(bodies.some(body => body.includes("AnalyticsListener.onRenderedFirstFrame")));
+    assert.ok(bodies.some(body => body.includes("Player.Listener.onPlaybackStateChanged")));
+  } finally { f.restore(); }
+});
