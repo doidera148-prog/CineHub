@@ -1301,7 +1301,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 output: Any,
                 renderTimeMs: Long
             ) {
-                playbackTelemetry.onRenderedFirstFrame(SystemClock.elapsedRealtime())?.let { duration ->
+                playbackTelemetry
+                    .onRenderedFirstFrame(SystemClock.elapsedRealtime())
+                    ?.let { duration ->
                     reportSlowPlayback("android.exoplayer.analytics.startup_latency", duration)
                 }
             }
