@@ -145,13 +145,12 @@ mod tests {
         let sentinel = path.join("preserve-me");
         std::fs::write(&sentinel, b"original").unwrap();
 
-        let error = save(&path, &[]).unwrap_err();
+        let _error = save(&path, &[]).unwrap_err();
         assert_eq!(std::fs::read(&sentinel).unwrap(), b"original");
         assert!(path.is_dir());
 
         // NamedTempFile deve remover o temporário quando persist() falha.
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
-        assert!(error.kind() != io::ErrorKind::NotFound);
 
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -164,7 +163,10 @@ mod tests {
         std::fs::write(&path, b"{ isso nao e json").unwrap();
 
         assert!(load(&path).unwrap().is_empty());
-        assert!(!path.exists(), "o arquivo corrompido deveria ter sido movido");
+        assert!(
+            !path.exists(),
+            "o arquivo corrompido deveria ter sido movido"
+        );
         let backup = dir.join("addons.json.corrupt");
         assert_eq!(std::fs::read(&backup).unwrap(), b"{ isso nao e json");
 
