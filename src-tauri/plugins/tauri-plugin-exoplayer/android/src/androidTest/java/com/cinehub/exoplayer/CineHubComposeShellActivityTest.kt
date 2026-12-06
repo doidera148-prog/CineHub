@@ -49,6 +49,29 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun catalogCardsRemainNavigableAfterLazyComposition() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+    }
+
+    @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
             PreviewCatalog(
