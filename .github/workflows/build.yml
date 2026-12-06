@@ -170,7 +170,7 @@ jobs:
               while IFS= read -r -d '' file; do
                 case "$file" in
                 # web/app.js is a legacy monolith; avoid an unrelated whole-file reformat.
-                  .github/workflows/build.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                  .github/workflows/build.yml|.github/workflows/prettier-autofix.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
                 esac
                 [[ -f "$file" ]] && printf '%s\0' "$file"
               done
