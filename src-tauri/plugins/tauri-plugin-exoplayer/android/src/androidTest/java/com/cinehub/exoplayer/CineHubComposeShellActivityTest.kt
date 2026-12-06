@@ -20,23 +20,30 @@ class CineHubComposeShellActivityTest {
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     @Test
-    fun initialBackFocusDoesNotStealDpadFocusAfterNavigation() {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
-
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.pressDPadDown()
+    fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
-
-        // Moving away from Back must not re-arm the initial-focus request.
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadUp()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
-
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        repeat(3) {
+            device.pressDPadRight()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+            device.pressDPadLeft()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        }
     }
 
     @Test
