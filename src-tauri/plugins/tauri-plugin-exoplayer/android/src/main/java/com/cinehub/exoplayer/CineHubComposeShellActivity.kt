@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
@@ -1556,7 +1557,7 @@ private fun CineHubComposeAddons(
 @Composable
 internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, message: String = "") {
     val displayProfile = resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF030305)) {
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -2939,6 +2940,7 @@ private fun CineHubPlatformSessionScreen(
                 snapshot.catalogs
             }
         }
+        val featuredItem = visibleCatalogs.firstOrNull()?.items?.firstOrNull()
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
@@ -3075,8 +3077,84 @@ private fun CineHubPlatformSessionScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
                     contentPadding = PaddingValues(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
+                    if (snapshot.screen == "home" && featuredItem != null) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "EM DESTAQUE",
+                                    color = Color(0xFFA88BFA),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.8.sp
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(310.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(Color(0xFF1B1D24))
+                                        .testTag("compose-mobile-featured")
+                                ) {
+                                    featuredItem.poster?.let { poster ->
+                                        AsyncImage(
+                                            model = poster,
+                                            contentDescription = "Imagem de " + featuredItem.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        Color(0xCC030305),
+                                                        Color(0xFF030305)
+                                                    )
+                                                )
+                                            )
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            featuredItem.title,
+                                            color = Color.White,
+                                            fontSize = 25.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2
+                                        )
+                                        if (featuredItem.subtitle.isNotBlank()) {
+                                            Text(
+                                                featuredItem.subtitle,
+                                                color = Color(0xFFD0CDD7),
+                                                fontSize = 12.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { onSelect(featuredItem) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color.White,
+                                                contentColor = Color(0xFF17131F)
+                                            ),
+                                            modifier = Modifier.testTag("compose-mobile-featured-action")
+                                        ) {
+                                            Text("Ver detalhes", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
@@ -3110,7 +3188,7 @@ private fun CineHubPlatformSessionScreen(
                                                 .height(displayProfile.posterHeightDp.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFF202033)
+                                                containerColor = Color(0xFF1B1D24)
                                             )
                                         ) {
                                             if (item.poster != null) {
@@ -3125,12 +3203,12 @@ private fun CineHubPlatformSessionScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
-                                                        .background(Color(0xFF29243D)),
+                                                        .background(Color(0xFF252832)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         "CineHub",
-                                                        color = Color(0xFFB8A6FF),
+                                                        color = Color(0xFFA88BFA),
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -3167,7 +3245,7 @@ private fun CineHubPlatformSessionScreen(
                     }
                 }
                 Surface(
-                    color = Color(0xFF11101A),
+                    color = Color(0xFF121318),
                     shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3200,13 +3278,13 @@ private fun CineHubPlatformSessionScreen(
                             ) {
                                 Text(
                                     symbol,
-                                    color = if (selected) Color(0xFFB99AFF) else Color(0xFF858092),
+                                    color = if (selected) Color(0xFFA88BFA) else Color(0xFF858092),
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     label,
-                                    color = if (selected) Color(0xFFE4D9FF) else Color(0xFF9691A2),
+                                    color = if (selected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
                                     fontSize = 9.sp,
                                     maxLines = 1,
                                     fontWeight = if (selected) {
@@ -3221,7 +3299,7 @@ private fun CineHubPlatformSessionScreen(
                                             .width(18.dp)
                                             .height(2.dp)
                                             .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF9B75F5))
+                                            .background(Color(0xFFA88BFA))
                                     )
                                 } else {
                                     Spacer(Modifier.height(2.dp))
