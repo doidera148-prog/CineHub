@@ -170,6 +170,31 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint
         )
 
+    def test_powershell_format_base_supports_scheduled_and_repository_dispatch_releases(
+        self,
+    ):
+        desktop = job_block(self.workflow, "desktop")
+        marker = "      - name: Verificar formatação PowerShell (PSScriptAnalyzer)"
+        self.assertEqual(desktop.count(marker), 1)
+        step_lines = desktop.split(marker, 1)[1].splitlines()
+        step = []
+        for line in step_lines[1:]:
+            if line.startswith("      - "):
+                break
+            step.append(line)
+        step_text = "\n".join(step)
+
+        expected_values = (
+            "PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+            "PUSH_BASE_SHA: ${{ github.event.before }}",
+            "git rev-parse HEAD^",
+            "git diff --name-only $formatBase $env:GITHUB_SHA",
+            "if ($LASTEXITCODE -ne 0)",
+        )
+        for expected in expected_values:
+            self.assertIn(expected, step_text)
+        self.assertNotIn("FORMAT_BASE:", step_text)
+
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
         for command in (
