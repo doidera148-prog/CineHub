@@ -6,9 +6,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCRIPT = (
-    Path(__file__).resolve().parents[2] / ".github/scripts/prune_actions_runs.py"
-)
+SCRIPT = Path(__file__).resolve().parents[2] / ".github/scripts/prune_actions_runs.py"
 SPEC = importlib.util.spec_from_file_location("prune_actions_runs", SCRIPT)
 pruner = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
@@ -26,7 +24,13 @@ def run(run_id, status="completed", created_at=OLD):
 class CleanupSelectionTests(unittest.TestCase):
     def test_only_old_completed_runs_are_selected_and_duplicates_are_removed(self):
         payload = [
-            {"workflow_runs": [run(1), run(2, "in_progress"), run(3, created_at=RECENT)]},
+            {
+                "workflow_runs": [
+                    run(1),
+                    run(2, "in_progress"),
+                    run(3, created_at=RECENT),
+                ]
+            },
             {"workflow_runs": [run(1), run(4, "queued")]},
         ]
         self.assertEqual(pruner.expired_completed_run_ids(payload, 30, NOW), [1])
@@ -95,7 +99,9 @@ class CleanupDeleteTests(unittest.TestCase):
     def test_secondary_rate_limit_403_is_retried(self):
         results = iter(
             [
-                subprocess.CompletedProcess([], 1, "", "HTTP 403: secondary rate limit"),
+                subprocess.CompletedProcess(
+                    [], 1, "", "HTTP 403: secondary rate limit"
+                ),
                 subprocess.CompletedProcess([], 0, "", ""),
             ]
         )
@@ -131,7 +137,9 @@ class CleanupDeleteTests(unittest.TestCase):
     def test_permanent_failure_does_not_prevent_later_deletions(self):
         results = iter(
             [
-                subprocess.CompletedProcess([], 1, "", "HTTP 403: Resource not accessible"),
+                subprocess.CompletedProcess(
+                    [], 1, "", "HTTP 403: Resource not accessible"
+                ),
                 subprocess.CompletedProcess([], 0, "", ""),
             ]
         )
