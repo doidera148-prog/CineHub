@@ -6,10 +6,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
+import re
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable
+
+MAX_DELETIONS_PER_RUN = 200
+MAX_DELETE_ATTEMPTS = 5
+RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 
 
 def _parse_timestamp(value: str) -> datetime:
@@ -61,6 +69,84 @@ def expired_completed_run_ids(
     return [run_id for _, run_id in expired]
 
 
+def _response_status(output: str) -> int | None:
+    matches = re.findall(r"HTTP(?:/\d(?:\.\d)?)?\s+(\d{3})", output, re.IGNORECASE)
+    return int(matches[-1]) if matches else None
+
+
+def _retry_delay(output: str, attempt: int, now: float) -> float:
+    retry_after = re.search(r"(?im)^retry-after:\s*(\S+)\s*$", output)
+    if retry_after:
+        value = retry_after.group(1)
+        try:
+            return max(0.0, min(300.0, float(value)))
+        except ValueError:
+            try:
+                retry_at = parsedate_to_datetime(value)
+                return max(0.0, min(300.0, retry_at.timestamp() - now))
+            except (TypeError, ValueError, OverflowError):
+                pass
+
+    reset = re.search(r"(?im)^x-ratelimit-reset:\s*(\d+)\s*$", output)
+    if reset:
+        return max(1.0, min(300.0, float(reset.group(1)) - now))
+
+    return min(60.0, 2.0 ** (attempt - 1)) + random.uniform(0.0, 0.5)
+
+
+def _is_retryable(status: int | None, output: str) -> bool:
+    if status in RETRYABLE_STATUSES:
+        return True
+    return status == 403 and bool(
+        re.search(r"rate.?limit|secondary rate", output, re.IGNORECASE)
+    )
+
+
+def _delete_run(
+    run_id: int,
+    repository: str,
+    runner: Callable[..., Any],
+    sleeper: Callable[[float], None],
+    clock: Callable[[], float],
+) -> str:
+    command = [
+        "gh",
+        "api",
+        "--include",
+        "--method",
+        "DELETE",
+        f"repos/{repository}/actions/runs/{run_id}",
+    ]
+    for attempt in range(1, MAX_DELETE_ATTEMPTS + 1):
+        result = runner(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        output = (result.stdout or "") + "\n" + (result.stderr or "")
+        if result.returncode == 0:
+            return "deleted"
+
+        status = _response_status(output)
+        if status in {404, 410}:
+            return "already_gone"
+        if not _is_retryable(status, output) or attempt == MAX_DELETE_ATTEMPTS:
+            raise RuntimeError(
+                f"HTTP {status or 'desconhecido'}: {output.strip() or 'erro sem detalhes'}"
+            )
+
+        delay = _retry_delay(output, attempt, clock())
+        print(
+            f"Falha temporária ao remover execução {run_id} "
+            f"(HTTP {status}); tentativa {attempt}/{MAX_DELETE_ATTEMPTS}. "
+            f"Nova tentativa em {delay:.1f}s."
+        )
+        sleeper(delay)
+
+    raise AssertionError("loop de retry terminou inesperadamente")
+
+
 def prune_runs(
     payload: Any,
     retention_days: int,
@@ -68,39 +154,53 @@ def prune_runs(
     dry_run: bool = False,
     now: datetime | None = None,
     runner: Callable[..., Any] = subprocess.run,
+    sleeper: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.time,
+    max_deletions: int = MAX_DELETIONS_PER_RUN,
 ) -> list[int]:
-    run_ids = expired_completed_run_ids(payload, retention_days, now)
+    if max_deletions < 1:
+        raise ValueError("max_deletions precisa ser maior que zero.")
+
+    eligible_ids = expired_completed_run_ids(payload, retention_days, now)
+    run_ids = eligible_ids[:max_deletions]
+    deferred = len(eligible_ids) - len(run_ids)
     deleted: list[int] = []
+    already_gone = 0
+    failures: list[str] = []
+
+    print(
+        f"Elegíveis: {len(eligible_ids)}; limite desta execução: "
+        f"{max_deletions}; adiadas: {deferred}; simulação: {dry_run}."
+    )
 
     for run_id in run_ids:
         print(f"Execução antiga: id={run_id}")
         if dry_run:
             continue
-        result = runner(
-            [
-                "gh",
-                "api",
-                "--silent",
-                "--method",
-                "DELETE",
-                f"repos/{repository}/actions/runs/{run_id}",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            error = (result.stderr or "") + (result.stdout or "")
-            if "HTTP 404" in error or "HTTP 410" in error:
+        try:
+            outcome = _delete_run(run_id, repository, runner, sleeper, clock)
+            if outcome == "deleted":
+                deleted.append(run_id)
+                print(f"Removida: {run_id}")
+            else:
+                already_gone += 1
                 print(f"Execução {run_id} já removida; ignorando.")
-                continue
-            raise RuntimeError(f"Falha ao remover execução {run_id}: {error.strip()}")
-        deleted.append(run_id)
-        print(f"Removida: {run_id}")
+        except RuntimeError as error:
+            failures.append(f"{run_id}: {error}")
+            print(f"::warning::Falha ao remover execução {run_id}: {error}")
 
-    print(f"Total de execuções elegíveis: {len(run_ids)}")
+    print(
+        f"Resumo: removidas={len(deleted)}, já ausentes={already_gone}, "
+        f"falhas={len(failures)}, adiadas_por_limite={deferred}, "
+        f"elegíveis={len(eligible_ids)}."
+    )
     if dry_run:
         print("Simulação concluída; nada foi apagado.")
+    if failures:
+        raise RuntimeError(
+            "A limpeza terminou com falhas após tentar todas as execuções: "
+            + "; ".join(failures)
+        )
     return deleted
 
 
