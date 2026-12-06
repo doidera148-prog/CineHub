@@ -107,7 +107,10 @@ test("preflight allows configured Tauri origins and rejects unknown origins", as
 
 test("deduplicates an event while tracking first, last and occurrence count", async () => {
   const f = fixture();
+  const originalNow = Date.now;
   try {
+    // Keep both deliveries in the same rate-limit window even on a slow CI runner.
+    Date.now = () => 1_800_000_000_000;
     const first = await f.send();
     assert.equal(first.status, 201);
     assert.deepEqual(await first.json(), { ok: true, deduplicated: false, issue: 321, occurrences: 1 });
@@ -128,7 +131,10 @@ test("deduplicates an event while tracking first, last and occurrence count", as
     const rateKeys = [...f.values.keys()].filter(key => key.startsWith("rate:"));
     assert.equal(rateKeys.length, 1);
     assert.equal(rateKeys[0].includes("203.0.113.42"), false);
-  } finally { f.restore(); }
+  } finally {
+    Date.now = originalNow;
+    f.restore();
+  }
 });
 
 test("serializes concurrent identical deliveries through one Durable Object and creates only one Issue", async () => {
