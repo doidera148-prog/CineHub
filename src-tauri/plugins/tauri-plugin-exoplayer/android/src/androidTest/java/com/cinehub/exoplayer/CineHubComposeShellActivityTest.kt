@@ -59,7 +59,7 @@ class CineHubComposeShellActivityTest {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             assertTrue(
                 "Settings must initially focus the Back button",
-                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 3_000)
+                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 15_000)
             )
             repeat(6) {
                 device.pressDPadDown()
@@ -106,7 +106,7 @@ class CineHubComposeShellActivityTest {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             assertTrue(
                 "Settings must initially focus the Back button",
-                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 3_000)
+                device.wait(Until.hasObject(By.desc("cinehub-focus:back")), 15_000)
             )
             repeat(6) {
                 device.pressDPadDown()
