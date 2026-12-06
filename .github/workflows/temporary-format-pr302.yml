@@ -1,0 +1,29 @@
+name: Temporary format PR 302
+
+on:
+  push:
+    branches:
+      - fix/android-torrent-open-diagnostics
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+      - name: Format only the two files rejected by Prettier
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-prettier" --no-save --no-audit --no-fund prettier@3.6.2
+          "$RUNNER_TEMP/cinehub-prettier/node_modules/.bin/prettier" --write web/lib.js tests/web/lib.test.mjs
+          rm .github/workflows/temporary-format-pr302.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/lib.js tests/web/lib.test.mjs .github/workflows/temporary-format-pr302.yml
+          git commit -m "style: apply Prettier to torrent diagnostics"
+          git push origin "HEAD:$GITHUB_REF_NAME"
