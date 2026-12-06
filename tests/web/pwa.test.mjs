@@ -99,8 +99,14 @@ try {
   await page.locator('#pwa-search').fill('interestelar');
   assert.equal(await page.locator('.pwa-item').count(), 1);
   await page.locator('[href="#/install"]').click();
-  await page.locator('#view').getByRole('heading', { name: 'Adicionar o CineHub à Tela de Início' }).waitFor({ state: 'visible' });
-  assert.match(await page.locator('#view').innerText(), /Adicionar o CineHub à Tela de Início/);
+  await page
+    .locator('#view')
+    .getByRole('heading', { name: 'Adicionar o CineHub à Tela de Início' })
+    .waitFor({ state: 'visible' });
+  assert.match(
+    await page.locator('#view').innerText(),
+    /Adicionar o CineHub à Tela de Início/,
+  );
   await page.locator('[href="#/about"]').click();
   await page.locator('#view').getByRole('heading', { name: 'O que funciona' }).waitFor({ state: 'visible' });
   assert.match(await page.locator('#view').innerText(), /O que ainda não funciona/);
