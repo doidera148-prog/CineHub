@@ -6,7 +6,9 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ## Plataformas
 
-- **Android e Google TV:** APK único, com interface nativa Compose for TV e player Media3/ExoPlayer. A navegação D-pad e o foco são controlados pelo Compose; a navegação legada do WebView fica desativada enquanto a superfície nativa está ativa.
+- **Android e Google TV:** APK único, com interface nativa Compose for TV e player Media3/ExoPlayer.
+  A navegação D-pad e o foco são controlados pelo Compose; a navegação legada do WebView fica
+  desativada enquanto a superfície nativa está ativa.
 - **Windows:** o build de release inclui libmpv/FFmpeg e usa WebView2 com DirectComposition para compor a interface e a superfície de vídeo na mesma janela. O build com a feature `mpv` ativa esse caminho por padrão; `CINEHUB_DISABLE_WEBVIEW2_COMPOSITION=1` força o host HWND convencional para diagnóstico. Builds locais sem a feature `mpv` usam o player do WebView.
 - **Linux e macOS:** pacotes desktop Tauri; reprodução pelo player disponível no WebView quando o player nativo não está habilitado.
 - **iOS:** não é alvo de build nem de teste.
