@@ -38,37 +38,49 @@ pub fn load(path: &Path) -> io::Result<Vec<Installed>> {
     }
 }
 
+/// Persiste um snapshot completo sem expor um arquivo parcialmente gravado.
+///
+/// NamedTempFile cria o temporário no mesmo diretório do destino, condição necessária
+/// para que persist() faça a substituição por rename atômico no mesmo volume. Ao contrário
+/// de std::fs::rename no Windows, persist() substitui um destino existente.
 pub fn save(path: &Path, list: &[Installed]) -> io::Result<()> {
     use std::io::Write;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
+
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+
     let bytes = serde_json::to_vec_pretty(list).map_err(io::Error::other)?;
-    // Grava em um arquivo temporário, força a gravação no disco e troca de uma vez:
-    // uma falha no meio (inclusive queda de energia) não corrompe a lista.
-    let tmp = path.with_extension("json.tmp");
-    {
-        let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-    }
-    std::fs::rename(&tmp, path)
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(&bytes)?;
+    temporary.as_file().sync_all()?;
+
+    temporary
+        .persist(path)
+        .map(|_| ())
+        .map_err(|error| error.error)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn test_dir(label: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "cinehub-store-{label}-{}-{nanos}",
+            std::process::id()
+        ))
+    }
+
     #[test]
     fn missing_store_file_is_the_only_read_case_that_defaults_to_empty() {
-        let dir = std::env::temp_dir().join(format!(
-            "cinehub-store-missing-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let dir = test_dir("missing");
         let path = dir.join("addons.json");
         assert!(load(&path).unwrap().is_empty());
     }
@@ -76,14 +88,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn read_io_error_is_propagated_instead_of_becoming_empty_state() {
-        let dir = std::env::temp_dir().join(format!(
-            "cinehub-store-read-error-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let dir = test_dir("read-error");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("addons.json");
         std::fs::create_dir(&path).unwrap();
@@ -97,14 +102,7 @@ mod tests {
 
     #[test]
     fn corrupt_store_is_preserved_when_backup_name_already_exists() {
-        let dir = std::env::temp_dir().join(format!(
-            "cinehub-store-backup-conflict-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let dir = test_dir("backup-conflict");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("addons.json");
         let backup = dir.join("addons.json.corrupt");
@@ -120,25 +118,50 @@ mod tests {
     }
 
     #[test]
-    fn save_is_atomic_and_leaves_no_temp_file() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("cinehub-store-{}-{nanos}", std::process::id()));
+    fn save_atomically_replaces_an_existing_store() {
+        let dir = test_dir("replace");
+        std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("addons.json");
 
-        save(&path, &[]).expect("grava a lista");
-        assert!(path.exists());
-        assert!(
-            !dir.join("addons.json.tmp").exists(),
-            "arquivo temporário não foi removido"
-        );
+        std::fs::write(&path, b"old invalid contents").unwrap();
+        save(&path, &[]).expect("substitui o arquivo existente");
         assert!(load(&path).unwrap().is_empty());
 
-        // Um arquivo corrompido não derruba o app: a lista volta vazia e o conteúdo é guardado.
+        // A segunda gravação também deve substituir o destino no Windows.
+        save(&path, &[]).expect("substitui o arquivo pela segunda vez");
+        assert!(load(&path).unwrap().is_empty());
+
+        let entries = std::fs::read_dir(&dir).unwrap().count();
+        assert_eq!(entries, 1, "temporários não devem permanecer no diretório");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failed_replace_preserves_the_original_destination() {
+        let dir = test_dir("failed-replace");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("addons.json");
+        std::fs::create_dir(&path).unwrap();
+        let sentinel = path.join("preserve-me");
+        std::fs::write(&sentinel, b"original").unwrap();
+
+        let _error = save(&path, &[]).unwrap_err();
+        assert_eq!(std::fs::read(&sentinel).unwrap(), b"original");
+        assert!(path.is_dir());
+
+        // NamedTempFile deve remover o temporário quando persist() falha.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn corrupt_store_is_moved_to_backup_after_a_successful_read_attempt() {
+        let dir = test_dir("corrupt");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("addons.json");
         std::fs::write(&path, b"{ isso nao e json").unwrap();
+
         assert!(load(&path).unwrap().is_empty());
         assert!(
             !path.exists(),
@@ -147,6 +170,6 @@ mod tests {
         let backup = dir.join("addons.json.corrupt");
         assert_eq!(std::fs::read(&backup).unwrap(), b"{ isso nao e json");
 
-        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
