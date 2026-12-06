@@ -221,6 +221,10 @@ const ALLOWED_CODE_REFS = new Set([
     "android.exoplayer.media_item.set",
     "android.exoplayer.player.seek",
     "android.exoplayer.player.prepare",
+        "android.exoplayer.network.timeout",
+        "android.exoplayer.network.request_error",
+        "android.exoplayer.network.resource_not_found",
+        "android.exoplayer.media.parse_error",
     "android.exoplayer.decoder.initialize",
     "android.exoplayer.decoder.decode",
     "android.exoplayer.playback.listener_error",
@@ -258,6 +262,14 @@ const CODE_REF_LOCATIONS = {
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
     "android.exoplayer.player.prepare":
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer",
+    "android.exoplayer.network.timeout":
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+    "android.exoplayer.network.request_error":
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+    "android.exoplayer.network.resource_not_found":
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
+    "android.exoplayer.media.parse_error":
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
     "android.exoplayer.decoder.initialize":
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlayerError)",
     "android.exoplayer.decoder.decode":
