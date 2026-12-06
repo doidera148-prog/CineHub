@@ -1135,11 +1135,18 @@ async function checkAndroidComposeNavigationStack() {
       /\/vendor\/video-js\.min\.css(?:\?|$)/.test(entry.name),
     ),
   }));
-  if (!surfaceState.nativeActive || !surfaceState.nativeHostMarker || surfaceState.legacyHomeDomRendered ||
-      !surfaceState.legacyNavigationHidden || !surfaceState.mainHidden ||
-      surfaceState.legacyFocusControllerInstalled || surfaceState.legacyBackControllerInstalled ||
-      surfaceState.legacyTvModeEnabled || surfaceState.legacyAssetsFetched ||
-      surfaceState.legacyStylesheetsFetched) {
+  if (
+    !surfaceState.nativeActive ||
+    !surfaceState.nativeHostMarker ||
+    surfaceState.legacyHomeDomRendered ||
+    !surfaceState.legacyNavigationHidden ||
+    !surfaceState.mainHidden ||
+    surfaceState.legacyFocusControllerInstalled ||
+    surfaceState.legacyBackControllerInstalled ||
+    surfaceState.legacyTvModeEnabled ||
+    surfaceState.legacyAssetsFetched ||
+    surfaceState.legacyStylesheetsFetched
+  ) {
     failures.push('[android-compose] superfície WebView legada permaneceu ativa: ' + JSON.stringify(surfaceState));
   }
 
