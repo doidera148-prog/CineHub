@@ -20,7 +20,7 @@
       torrent_prepare_failed:
         'Não foi possível preparar um arquivo de vídeo reproduzível neste torrent.',
     };
-    return messages[stage] || message || 'Não foi possível abrir esta fonte torrent.';
+    return messages[stage] || 'Não foi possível abrir esta fonte torrent.';
   }
 
   // Grava várias chaves como uma operação: se alguma falhar, tenta restaurar o estado anterior.
