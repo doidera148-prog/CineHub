@@ -6,18 +6,18 @@ import org.junit.Test
 
 class PlaybackErrorPolicyTest {
     @Test
-    fun networkTimeoutHasDedicatedClassification() {
+    fun networkTimeoutUsesAnAllowedDedicatedClassification() {
         val result = PlaybackErrorPolicy.classify(
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
         )
 
         assertEquals("timeout rede android", result.message)
-        assertEquals("network_request", result.phase)
+        assertEquals("request_start", result.phase)
         assertEquals("android.exoplayer.network.timeout", result.codeRef)
     }
 
     @Test
-    fun networkAndHttpFailuresAreClassifiedWithoutServerDetails() {
+    fun networkAndHttpFailuresUseAnAllowedRequestClassification() {
         val codes = listOf(
             PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -27,24 +27,24 @@ class PlaybackErrorPolicyTest {
         codes.forEach { code ->
             val result = PlaybackErrorPolicy.classify(code)
             assertEquals("falha rede android", result.message)
-            assertEquals("network_request", result.phase)
+            assertEquals("request_start", result.phase)
             assertEquals("android.exoplayer.network.request_error", result.codeRef)
         }
     }
 
     @Test
-    fun missingMediaFallsBackToGenericPlaybackRuntime() {
+    fun missingMediaHasItsOwnResourceLoadingClassification() {
         val result = PlaybackErrorPolicy.classify(
             PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
         )
 
-        assertEquals("falha player android", result.message)
-        assertEquals("playback_runtime", result.phase)
-        assertEquals("android.exoplayer.playback.listener_error", result.codeRef)
+        assertEquals("midia nao encontrada", result.message)
+        assertEquals("resource_loading", result.phase)
+        assertEquals("android.exoplayer.network.resource_not_found", result.codeRef)
     }
 
     @Test
-    fun malformedAndUnsupportedContainersAreClassifiedAsMediaParsing() {
+    fun malformedAndUnsupportedContainersUseAllowedParsingClassification() {
         val codes = listOf(
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
@@ -53,7 +53,7 @@ class PlaybackErrorPolicyTest {
         codes.forEach { code ->
             val result = PlaybackErrorPolicy.classify(code)
             assertEquals("formato midia invalido", result.message)
-            assertEquals("media_parsing", result.phase)
+            assertEquals("data_parsing", result.phase)
             assertEquals("android.exoplayer.media.parse_error", result.codeRef)
         }
     }
@@ -96,7 +96,7 @@ class PlaybackErrorPolicyTest {
         assertEquals(
             PlaybackErrorPolicy.Classification(
                 message = "falha rede android",
-                phase = "network_request",
+                phase = "request_start",
                 codeRef = "android.exoplayer.network.request_error"
             ),
             result

@@ -61,4 +61,3 @@ internal class PlaybackTelemetryPolicy(startedAtMs: Long) {
         rebufferStartedAtMs = null
     }
 }
-

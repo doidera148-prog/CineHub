@@ -19,7 +19,7 @@ internal object PlaybackErrorPolicy {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
             Classification(
                 "timeout rede android",
-                "network_request",
+                "request_start",
                 "android.exoplayer.network.timeout"
             )
 
@@ -28,15 +28,22 @@ internal object PlaybackErrorPolicy {
         PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
             Classification(
                 "falha rede android",
-                "network_request",
+                "request_start",
                 "android.exoplayer.network.request_error"
+            )
+
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
+            Classification(
+                "midia nao encontrada",
+                "resource_loading",
+                "android.exoplayer.network.resource_not_found"
             )
 
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
             Classification(
                 "formato midia invalido",
-                "media_parsing",
+                "data_parsing",
                 "android.exoplayer.media.parse_error"
             )
 

@@ -332,6 +332,56 @@ test("stores allowlisted Android ExoPlayer component, phase and code reference i
     }
 });
 
+test("accepts Media3 network, missing-resource and parsing classifications", async () => {
+    const f = fixture();
+    try {
+        const cases = [
+            ["request_start", "android.exoplayer.network.timeout"],
+            ["request_start", "android.exoplayer.network.request_error"],
+            [
+                "resource_loading",
+                "android.exoplayer.network.resource_not_found",
+            ],
+            ["data_parsing", "android.exoplayer.media.parse_error"],
+        ];
+
+        for (const [phase, codeRef] of cases) {
+            const response = await f.send({
+                event: "playback.error",
+                subsystem: "playback",
+                failure: "playback_pipeline",
+                diagnostic_source: "application_log",
+                error_type: "PlaybackException",
+                operation: "playback",
+                component: "android_exoplayer",
+                phase,
+                code_ref: codeRef,
+            });
+            assert.ok(
+                response.status === 200 || response.status === 201,
+                `expected allowlisted metadata to be accepted: ${phase} ${codeRef}`,
+            );
+        }
+
+        const issueBodies = f.requests
+            .filter((request) => request.url.endsWith("/issues"))
+            .map((request) => JSON.parse(request.options.body).body);
+        assert.equal(issueBodies.length, cases.length);
+        for (const [phase, codeRef] of cases) {
+            assert.ok(
+                issueBodies.some((body) => body.includes(`Etapa:** ${phase}`)),
+            );
+            assert.ok(
+                issueBodies.some((body) =>
+                    body.includes(`Referência de código:** ${codeRef}`),
+                ),
+            );
+        }
+    } finally {
+        f.restore();
+    }
+});
+
 test("rejects arbitrary file paths and code references from clients", async () => {
     const f = fixture();
     try {
