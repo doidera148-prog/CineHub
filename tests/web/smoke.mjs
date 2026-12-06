@@ -1064,6 +1064,42 @@ async function checkAndroidComposeConsent() {
   await storageFailurePage.close();
 }
 
+async function checkAndroidComposeBootstrapIsSingleFlight() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+  });
+  await page.addInitScript(`${fixturesWithConsent}
+(() => {
+  const originalInvoke = window.__TAURI__.core.invoke;
+  window.__homeCatalogCalls = 0;
+  let releaseCatalogs;
+  const catalogGate = new Promise((resolve) => { releaseCatalogs = resolve; });
+  window.__releaseHomeCatalogs = releaseCatalogs;
+  window.__TAURI__.core.invoke = async (command, args) => {
+    if (command === 'home_catalogs') {
+      window.__homeCatalogCalls += 1;
+      await catalogGate;
+    }
+    return originalInvoke(command, args);
+  };
+})();
+`);
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(() => window.__homeCatalogCalls === 3, null, { timeout: 8_000 });
+  await page.evaluate(() => { location.hash = '#/movies'; });
+  await page.waitForTimeout(100);
+  const state = await page.evaluate(() => ({
+    homeCatalogCalls: window.__homeCatalogCalls,
+    hash: location.hash,
+  }));
+  if (state.homeCatalogCalls !== 3 || state.hash !== '#/') {
+    failures.push('[android-compose] hashchange durante bootstrap iniciou carga duplicada ou manteve rota Web: ' + JSON.stringify(state));
+  }
+  await page.evaluate(() => window.__releaseHomeCatalogs?.());
+  await page.close();
+}
+
 async function checkAndroidComposeNavigationStack() {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
@@ -1308,7 +1344,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   await page.close();
 }
 
-try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); await checkAndroidComposeDataErrors(); await checkAndroidComposeStartupFailure(); }
+try { await checkBillboardAndSeriesFocus(); await checkAndroidComposeConsent(); await checkAndroidComposeBootstrapIsSingleFlight(); await checkAndroidComposeNavigationStack(); await checkAddonAccessibilityAndOnboarding(); await checkWatchButtonNavigatesToStreamOptions(); await checkTelemetryConsent(); await check({ width: 360, height: 800 }, 'celular'); await check({ width: 1280, height: 800 }, 'desktop'); await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto'); await checkTv({ width: 1280, height: 720 }, 'Google TV 720p'); await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p'); await checkTv({ width: 960, height: 540 }, 'Google TV 4K com escala lógica', 4); await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo'); await checkBackupImport(); await checkUntrustedMetadataEscaping(); await checkWindowsPlayer(); await checkWindowsNativeOverlayClose(); await checkWindowsNativePlayerSerialization(); await checkWindowsOverlayFailureKeepsPlayback(); await checkWindowsPlayerFailure(); await checkAndroidPlayer(); await checkAndroidPlayerFallback(); await checkAndroidComposeDataErrors(); await checkAndroidComposeStartupFailure(); }
 finally { await browser.close(); server.close(); }
 if (failures.length) { console.error('Falhas:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.');
