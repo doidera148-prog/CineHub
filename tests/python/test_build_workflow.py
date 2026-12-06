@@ -189,9 +189,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertIn("PUSH_BASE_SHA: ${{ github.event.before }}", step_text)
         self.assertIn("git rev-parse HEAD^", step_text)
-        self.assertIn(
-            "git diff --name-only $formatBase $env:GITHUB_SHA", step_text
-        )
+        self.assertIn("git diff --name-only $formatBase $env:GITHUB_SHA", step_text)
         self.assertIn("if ($LASTEXITCODE -ne 0)", step_text)
         self.assertNotIn(
             "FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}",
