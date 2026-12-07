@@ -1,15 +1,15 @@
 package com.cinehub.updater
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidUpdatePolicyTest {
@@ -25,8 +25,10 @@ class AndroidUpdatePolicyTest {
     @Test
     fun createsMonotonicVersionCodesAboveLegacySemverCode() {
         assertEquals(2_000_780L, AndroidUpdatePolicy.versionCodeFromTag("build-780"))
-        assertTrue(AndroidUpdatePolicy.versionCodeFromTag("build-781")!! >
-            AndroidUpdatePolicy.versionCodeFromTag("build-780")!!)
+        assertTrue(
+            AndroidUpdatePolicy.versionCodeFromTag("build-781")!! >
+                AndroidUpdatePolicy.versionCodeFromTag("build-780")!!
+        )
         assertNull(AndroidUpdatePolicy.versionCodeForBuildNumber(Long.MAX_VALUE))
     }
 
@@ -43,7 +45,9 @@ class AndroidUpdatePolicyTest {
     fun choosesFirstSupportedAbiInDevicePreferenceOrder() {
         assertEquals(
             "app-arm64-release.apk",
-            AndroidUpdatePolicy.apkNameForSupportedAbis(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+            AndroidUpdatePolicy.apkNameForSupportedAbis(
+                listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            )
         )
         assertEquals(
             "app-x86_64-release.apk",
@@ -114,37 +118,85 @@ class AndroidUpdatePolicyTest {
 
     @Test
     fun classifiesUpdaterNetworkFailuresWithoutLeakingMessages() {
-        assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(SocketTimeoutException("private host")))
-        assertEquals("ConnectTimeoutException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterNetworkTimeoutException("ConnectTimeoutException", SocketTimeoutException("private host"))
-        ))
-        assertEquals("ResponseTimeoutException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterNetworkTimeoutException("ResponseTimeoutException", SocketTimeoutException("private host"))
-        ))
-        assertEquals("ReadTimeoutException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterNetworkTimeoutException("ReadTimeoutException", SocketTimeoutException("private host"))
-        ))
-        assertEquals("UnknownHostException", AndroidUpdatePolicy.updaterErrorType(UnknownHostException("private host")))
-        assertEquals("ConnectException", AndroidUpdatePolicy.updaterErrorType(ConnectException("private host")))
-        assertEquals("SSLException", AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail")))
-        assertEquals("IOException", AndroidUpdatePolicy.updaterErrorType(IOException("generic failure")))
-        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterHttpException(403, true)
-        ))
-        assertEquals("GitHubRateLimitException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterHttpException(429, true)
-        ))
-        assertEquals("Http4xxException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterHttpException(404, false)
-        ))
-        assertEquals("Http5xxException", AndroidUpdatePolicy.updaterErrorType(
-            UpdaterHttpException(503, false)
-        ))
-        assertEquals("InvalidReleaseResponseException", AndroidUpdatePolicy.updaterErrorType(
-            InvalidReleaseResponseException(org.json.JSONException("private response body"))
-        ))
-        assertEquals("SocketTimeoutException", AndroidUpdatePolicy.updaterErrorType(IOException("wrapper", SocketTimeoutException("private host"))))
-        assertEquals("IllegalStateException", AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected")))
+        assertEquals(
+            "SocketTimeoutException",
+            AndroidUpdatePolicy.updaterErrorType(SocketTimeoutException("private host"))
+        )
+        assertEquals(
+            "ConnectTimeoutException",
+            AndroidUpdatePolicy.updaterErrorType(
+                UpdaterNetworkTimeoutException(
+                    "ConnectTimeoutException",
+                    SocketTimeoutException("private host")
+                )
+            )
+        )
+        assertEquals(
+            "ResponseTimeoutException",
+            AndroidUpdatePolicy.updaterErrorType(
+                UpdaterNetworkTimeoutException(
+                    "ResponseTimeoutException",
+                    SocketTimeoutException("private host")
+                )
+            )
+        )
+        assertEquals(
+            "ReadTimeoutException",
+            AndroidUpdatePolicy.updaterErrorType(
+                UpdaterNetworkTimeoutException(
+                    "ReadTimeoutException",
+                    SocketTimeoutException("private host")
+                )
+            )
+        )
+        assertEquals(
+            "UnknownHostException",
+            AndroidUpdatePolicy.updaterErrorType(UnknownHostException("private host"))
+        )
+        assertEquals(
+            "ConnectException",
+            AndroidUpdatePolicy.updaterErrorType(ConnectException("private host"))
+        )
+        assertEquals(
+            "SSLException",
+            AndroidUpdatePolicy.updaterErrorType(SSLException("certificate detail"))
+        )
+        assertEquals(
+            "IOException",
+            AndroidUpdatePolicy.updaterErrorType(IOException("generic failure"))
+        )
+        assertEquals(
+            "GitHubRateLimitException",
+            AndroidUpdatePolicy.updaterErrorType(UpdaterHttpException(403, true))
+        )
+        assertEquals(
+            "GitHubRateLimitException",
+            AndroidUpdatePolicy.updaterErrorType(UpdaterHttpException(429, true))
+        )
+        assertEquals(
+            "Http4xxException",
+            AndroidUpdatePolicy.updaterErrorType(UpdaterHttpException(404, false))
+        )
+        assertEquals(
+            "Http5xxException",
+            AndroidUpdatePolicy.updaterErrorType(UpdaterHttpException(503, false))
+        )
+        assertEquals(
+            "InvalidReleaseResponseException",
+            AndroidUpdatePolicy.updaterErrorType(
+                InvalidReleaseResponseException(org.json.JSONException("private response body"))
+            )
+        )
+        assertEquals(
+            "SocketTimeoutException",
+            AndroidUpdatePolicy.updaterErrorType(
+                IOException("wrapper", SocketTimeoutException("private host"))
+            )
+        )
+        assertEquals(
+            "IllegalStateException",
+            AndroidUpdatePolicy.updaterErrorType(IllegalStateException("unexpected"))
+        )
     }
 
     @Test
@@ -153,7 +205,10 @@ class AndroidUpdatePolicyTest {
         assertEquals(3_000L, AndroidUpdatePolicy.retryDelayMs(ConnectException(), 2))
         assertEquals(1_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(503, false), 1))
         assertEquals(5_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(429, true), 1))
-        assertEquals(8_000L, AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(403, true, 8_000L), 1))
+        assertEquals(
+            8_000L,
+            AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(403, true, 8_000L), 1)
+        )
         assertNull(AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(403, true, 45_000L), 1))
         assertNull(AndroidUpdatePolicy.retryDelayMs(UpdaterHttpException(404, false), 1))
         assertNull(AndroidUpdatePolicy.retryDelayMs(SSLException("certificate"), 1))
@@ -165,7 +220,10 @@ class AndroidUpdatePolicyTest {
         assertEquals(5_000L, AndroidUpdatePolicy.retryAfterDelayMs("5", null, 100L))
         assertEquals(10_000L, AndroidUpdatePolicy.retryAfterDelayMs(null, "110", 100L))
         assertEquals(0L, AndroidUpdatePolicy.retryAfterDelayMs(null, "90", 100L))
-        assertEquals(86_400_000L, AndroidUpdatePolicy.retryAfterDelayMs("999999999999999999", null, 100L))
+        assertEquals(
+            86_400_000L,
+            AndroidUpdatePolicy.retryAfterDelayMs("999999999999999999", null, 100L)
+        )
         assertNull(AndroidUpdatePolicy.retryAfterDelayMs(null, null, 100L))
         assertNull(AndroidUpdatePolicy.retryAfterDelayMs("invalid", "invalid", 100L))
     }
