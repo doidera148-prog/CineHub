@@ -230,11 +230,11 @@ jobs:
         run: cargo metadata --manifest-path src-tauri/Cargo.toml --locked --format-version 1 --no-deps > /dev/null
       - name: Verificar correção da dependência ringbuf vulnerável
         run: |
-          if cargo tree --manifest-path src-tauri/Cargo.toml --locked --format '{p}' | grep -Fxq 'ringbuf v0.4.8'; then
+          if cargo tree --manifest-path src-tauri/Cargo.toml --locked --target all --format '{p}' | grep -Fxq 'ringbuf v0.4.8'; then
             echo "::error::ringbuf 0.4.8 vulnerável ainda está presente na árvore de dependências."
             exit 1
           fi
-          cargo tree --manifest-path src-tauri/Cargo.toml --locked -i ringbuf@0.5.3 | grep -q 'librqbit-utp'
+          cargo tree --manifest-path src-tauri/Cargo.toml --locked --target all -i ringbuf@0.5.3 | grep -q 'librqbit-utp'
       - name: Restaurar cache do cargo-machete
         id: machete-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
