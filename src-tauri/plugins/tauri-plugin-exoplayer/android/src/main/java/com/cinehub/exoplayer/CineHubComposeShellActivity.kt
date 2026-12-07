@@ -3850,12 +3850,15 @@ internal fun CineHubTvSessionScreen(
                     }
 
                     // Keep Compose's spatial focus search as fallback when routed focus fails.
+                    val previousFocusedDpadTarget = focusedDpadTarget
                     val routed: Boolean = if (target == null) {
                         false
                     } else {
                         try {
-                            val focusRequested: Boolean = target.requestFocus()
-                            focusRequested
+                            // requestFocus() returns Unit. Confirm the actual transfer through
+                            // the target's onFocusChanged callback before consuming the D-pad key.
+                            target.requestFocus()
+                            focusedDpadTarget != previousFocusedDpadTarget
                         } catch (error: Exception) {
                             Log.w(
                                 "CineHubFocusDiag",
@@ -3864,6 +3867,13 @@ internal fun CineHubTvSessionScreen(
                             )
                             false
                         }
+                    }
+                    if (target != null && !routed) {
+                        Log.d(
+                            "CineHubFocusDiag",
+                            "tv dpad focus transfer not observed; allowing spatial fallback " +
+                                "from=$previousFocusedDpadTarget"
+                        )
                     }
                     if (routed) pendingDpadKey = keyCode
                     routed
