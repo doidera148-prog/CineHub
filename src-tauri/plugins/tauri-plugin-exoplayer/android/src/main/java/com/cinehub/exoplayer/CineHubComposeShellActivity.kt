@@ -15,10 +15,14 @@
  */
 
 /*
- * CineHub adaptation: only the two D-pad modifier implementations are carried
- * over from Streampose's ModifierUtils.kt. Other utility functions from that
- * file are intentionally not imported into CineHub.
- * Source: https://github.com/Dinesh2510/Streampose-Jetpack-Compose-Android-TV-Streaming-App
+ * CineHub adaptation: the two D-pad modifier implementations are ported from
+ * Streampose's ModifierUtils.kt. The TV session also follows its focus-restoration
+ * interaction pattern from Top10MoviesList.kt (focusRestorer + saveFocusedChild),
+ * adapted to CineHub's snapshot-driven screens and existing explicit D-pad routes.
+ * Unused utility functions and unrelated UI are intentionally not imported.
+ * Sources:
+ * https://github.com/Dinesh2510/Streampose-Jetpack-Compose-Android-TV-Streaming-App
+ * app/src/main/java/com/pixeldev/composetv/screens/home/Top10MoviesList.kt
  */
 
 package com.cinehub.exoplayer
