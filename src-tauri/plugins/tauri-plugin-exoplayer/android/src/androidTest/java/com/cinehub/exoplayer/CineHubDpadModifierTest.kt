@@ -56,7 +56,19 @@ class CineHubDpadModifierTest {
 
         composeRule.onNodeWithTag("dpad-target").performKeyInput {
             keyDown(Key.DirectionLeft)
+        }
+        composeRule.runOnIdle {
+            assertEquals("Callback must not run on ACTION_DOWN", 0, leftCalls.intValue)
+            assertEquals("Preview handler consumes ACTION_DOWN", 0, parentEvents.intValue)
+        }
+        composeRule.onNodeWithTag("dpad-target").performKeyInput {
             keyUp(Key.DirectionLeft)
+        }
+        composeRule.runOnIdle {
+            assertEquals("Callback runs on ACTION_UP", 1, leftCalls.intValue)
+            assertEquals("Preview handler consumes ACTION_UP", 0, parentEvents.intValue)
+        }
+        composeRule.onNodeWithTag("dpad-target").performKeyInput {
             keyDown(Key.DirectionRight)
             keyUp(Key.DirectionRight)
             keyDown(Key.Enter)
@@ -136,6 +148,12 @@ class CineHubDpadModifierTest {
 
         composeRule.onNodeWithTag("dpad-target").performKeyInput {
             keyDown(Key.DirectionLeft)
+        }
+        composeRule.runOnIdle {
+            assertEquals("Five-direction callback waits for ACTION_UP", 0, calls.intValue)
+            assertEquals("ACTION_DOWN propagates", 1, parentEvents.intValue)
+        }
+        composeRule.onNodeWithTag("dpad-target").performKeyInput {
             keyUp(Key.DirectionLeft)
             keyDown(Key.DirectionRight)
             keyUp(Key.DirectionRight)
