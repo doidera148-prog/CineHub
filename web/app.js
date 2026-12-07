@@ -810,10 +810,21 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     this.sessionId = result.sessionId;
     this.lastSequence = 0;
-    this.updateRevision = 0;
+    this.updateRevision = Number.isSafeInteger(result.revision) && result.revision >= 0
+      ? result.revision
+      : 0;
     this.currentScreen = 'home';
     this.navigationStack = [];
-    this.snapshots.home = serialized;
+    this.snapshots = Object.create(null);
+    const recoveredScreen = ['home', 'search', 'details', 'streams', 'library', 'addons', 'settings']
+      .includes(result.screen) ? result.screen : 'home';
+    const recoveredSnapshot = typeof result.snapshot === 'string' ? result.snapshot : '';
+    if (result.resumed === true && recoveredSnapshot) {
+      this.currentScreen = recoveredScreen;
+      this.snapshots[recoveredScreen] = recoveredSnapshot;
+    } else {
+      this.snapshots.home = serialized;
+    }
     return result.sessionId;
   },
   pushCurrentScreen(targetScreen) {
