@@ -167,6 +167,48 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun lastFocusedCatalogItemIsRestoredAfterOpeningAndLeavingDetails() {
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+
+        val detailPayload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", detailPayload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de teste",
+                        listOf(
+                            PreviewItem("tt123", "movie", "", "Primeiro filme", ""),
+                            PreviewItem("tt456", "movie", "", "Segundo filme", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+    }
+
+    @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
             PreviewCatalog(
