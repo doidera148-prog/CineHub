@@ -3816,11 +3816,23 @@ internal fun CineHubTvSessionScreen(
                                     else -> null
                                 }
                             }
-                            "catalog" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> categoryFocusRequesters[
-                                    lastFocusedCategoryIndex.coerceIn(0, 2)
-                                ]
-                                else -> null
+                            else -> if (focusedDpadTarget.startsWith("catalog:")) {
+                                val parts = focusedDpadTarget.split(':')
+                                val catalogIndex = parts.getOrNull(1)?.toIntOrNull()
+                                val itemIndex = parts.getOrNull(2)?.toIntOrNull()
+                                if (
+                                    direction == KeyEvent.KEYCODE_DPAD_UP &&
+                                    catalogIndex == firstVisibleCatalogIndexForFocus &&
+                                    itemIndex == 0
+                                ) {
+                                    categoryFocusRequesters[
+                                        lastFocusedCategoryIndex.coerceIn(0, 2)
+                                    ]
+                                } else {
+                                    null
+                                }
+                            } else {
+                                null
                             }
                             "episode:0" -> when (direction) {
                                 KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
@@ -4532,7 +4544,7 @@ internal fun CineHubTvSessionScreen(
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
                                                         if (state.isFocused) {
-                                                            focusedDpadTarget = "catalog"
+                                                            focusedDpadTarget = "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
                                                         }
