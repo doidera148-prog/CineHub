@@ -4028,7 +4028,10 @@ internal fun CineHubTvSessionScreen(
                     val firstVisibleCatalogIndex =
                         visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     if (snapshot.screen == "home") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.focusGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
                                 .forEachIndexed { index, (category, label) ->
                                     TvButton(
@@ -4161,7 +4164,10 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 listOf("home", "search", "library", "addons", "settings").forEach { route ->
                     TvButton(
                         onClick = {
