@@ -124,6 +124,49 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun selectedCategoryAndFocusAreRestoredAfterReturningFromDetails() {
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+
+        val detailPayload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", detailPayload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de teste",
+                        listOf(
+                            PreviewItem("tt-series", "series", "", "Série de teste", ""),
+                            PreviewItem("tt-anime", "series", "anime", "Anime de teste", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        composeRule.onNodeWithText("✓ Séries").assertExists()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+    }
+
+    @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
             PreviewCatalog(
