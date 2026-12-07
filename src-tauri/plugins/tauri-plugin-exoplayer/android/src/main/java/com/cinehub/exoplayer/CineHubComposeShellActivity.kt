@@ -4021,6 +4021,8 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 else -> {
+                    val firstVisibleCatalogIndex =
+                        visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     if (snapshot.screen == "home") {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
@@ -4056,8 +4058,6 @@ internal fun CineHubTvSessionScreen(
                                 }
                         }
                     }
-                    val firstVisibleCatalogIndex =
-                        visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     if (visibleCatalogs.isEmpty()) {
                         TvText(
                             if (snapshot.screen == "home") {
