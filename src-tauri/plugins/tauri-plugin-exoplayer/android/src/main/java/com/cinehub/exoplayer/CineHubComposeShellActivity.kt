@@ -3726,15 +3726,14 @@ internal fun CineHubTvSessionScreen(
                     runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                     }
-                    val accepted = runCatching { target.requestFocus() }.getOrDefault(false)
-                    initialFocusRequestSubmitted = accepted
+                    val requestSucceeded = runCatching { target.requestFocus() }.isSuccess
+                    initialFocusRequestSubmitted = requestSucceeded
                     Log.i(
                         "CineHubFocusDiag",
-                        "tv initial focus attempt=${attempt + 1} accepted=$accepted " +
+                        "tv initial focus attempt=${attempt + 1} requestSucceeded=$requestSucceeded " +
                             "windowFocus=${composeHostView.hasWindowFocus()} " +
                             "targetReady=true"
                     )
-                    if (accepted) return@LaunchedEffect
                 }
             }
         }
@@ -3767,11 +3766,11 @@ internal fun CineHubTvSessionScreen(
                         runCatching {
                             inputModeManager.requestInputMode(InputMode.Keyboard)
                         }
-                        val accepted = runCatching { target.requestFocus() }.getOrDefault(false)
-                        initialFocusRequestSubmitted = accepted
+                        val requestSucceeded = runCatching { target.requestFocus() }.isSuccess
+                        initialFocusRequestSubmitted = requestSucceeded
                         Log.i(
                             "CineHubFocusDiag",
-                            "tv initial focus window_retry accepted=$accepted"
+                            "tv initial focus window_retry requestSucceeded=$requestSucceeded"
                         )
                     }
                 }
