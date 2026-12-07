@@ -343,6 +343,7 @@ async function loadComposeSettings(message = '') {
     updateAvailable: release?.updateAvailable === true,
     updatePermissionRequired: androidUpdatePermissionRequired,
     updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
+    updateDownloading: androidUpdateInstallInProgress,
     updateProgress: androidUpdateProgress,
     updateDiagnostic,
     message: String(message || '').slice(0, 240),
