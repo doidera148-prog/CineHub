@@ -343,6 +343,7 @@ async function loadComposeSettings(message = '') {
     updateAvailable: release?.updateAvailable === true,
     updatePermissionRequired: androidUpdatePermissionRequired,
     updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
+    updateProgress: androidUpdateProgress,
     updateDiagnostic,
     message: String(message || '').slice(0, 240),
   });
@@ -658,6 +659,7 @@ async function handleNativeComposeEvent(event) {
             return;
           }
           androidUpdateInstallInProgress = true;
+          androidUpdateProgress = { downloadedBytes: 0, totalBytes: 0, percent: null, assetName: '', phase: 'download' };
           await loadComposeSettings();
           try {
             const result = await withBusy(
@@ -686,6 +688,8 @@ async function handleNativeComposeEvent(event) {
             });
           } finally {
             androidUpdateInstallInProgress = false;
+            androidUpdateProgress = null;
+            await loadComposeSettings();
           }
         } else if (action === 'permission') {
           const result = await call('plugin:android-updater|requestInstallPermission');
@@ -3638,6 +3642,9 @@ let selectedAndroidUpdateChannel = getAndroidUpdateChannel();
 let pendingAndroidUpdate = store.get(androidUpdatePendingKey(selectedAndroidUpdateChannel), null);
 if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) pendingAndroidUpdate = null;
 let androidUpdateInstallInProgress = false;
+let androidUpdateProgress = null;
+let androidUpdateProgressUnlisten = null;
+let androidUpdateProgressRefreshAt = 0;
 let androidUpdateStatusOverride = '';
 let androidUpdatePermissionRequired = false;
 let lastAndroidUpdateResult = null;
@@ -3649,6 +3656,40 @@ let refreshAndroidUpdateUi = null;
 // Segue o EditalRadar: verifica silenciosamente na inicialização e limita a
 // consulta automática a uma vez por janela de seis horas. A verificação manual
 // sempre ignora o intervalo. Nunca baixa ou instala sem ação do usuário.
+async function listenAndroidUpdaterProgress() {
+  const listen = window.__TAURI__?.event?.listen;
+  if (typeof listen !== 'function' || androidUpdateProgressUnlisten) return;
+  try {
+    androidUpdateProgressUnlisten = await listen('plugin:android-updater|download-progress', (event) => {
+      const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
+      const downloadedBytes = Math.max(0, Number(payload.downloadedBytes) || 0);
+      const totalBytes = Math.max(0, Number(payload.totalBytes) || 0);
+      const percent = totalBytes > 0
+        ? Math.max(0, Math.min(100, Math.floor(downloadedBytes * 100 / totalBytes)))
+        : null;
+      androidUpdateProgress = {
+        downloadedBytes,
+        totalBytes,
+        percent,
+        assetName: String(payload.assetName || '').slice(0, 120),
+        phase: ['download', 'verify', 'ready'].includes(payload.phase) ? payload.phase : 'download',
+      };
+      const now = Date.now();
+      if (now - androidUpdateProgressRefreshAt >= 180 || percent === 100) {
+        androidUpdateProgressRefreshAt = now;
+        void loadComposeSettings();
+      }
+    });
+  } catch (error) {
+    logEvent('WARN', 'não foi possível acompanhar o progresso do atualizador Android', {
+      source: 'application_log', operation: 'updater', component: 'android_updater',
+      phase: 'progress_listener', codeRef: 'web.app.compose_updater.progress_listener',
+      errorType: error?.name,
+    });
+  }
+}
+void listenAndroidUpdaterProgress();
+
 async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {}) {
   if (!IS_ANDROID) return null;
   if (channel !== 'stable' && channel !== 'beta') throw new Error('Canal de atualização inválido.');
