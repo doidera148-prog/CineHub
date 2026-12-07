@@ -3773,7 +3773,7 @@ internal fun CineHubTvSessionScreen(
                             KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
                             else -> KeyEvent.KEYCODE_DPAD_RIGHT
                         }
-                        val target = when (focusedDpadTarget) {
+                        val target: FocusRequester? = when (focusedDpadTarget) {
                             "root_back" -> when (direction) {
                                 KeyEvent.KEYCODE_DPAD_DOWN -> when {
                                     snapshot.screen == "details" &&
