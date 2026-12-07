@@ -78,7 +78,10 @@ internal object ComposeSessionBridge {
         if (existing != null) {
             if (existing.id == sessionId) return true
             val existingActivity = existing.activity?.get()
-            if (existingActivity == null || !existingActivity.isFinishing && !existingActivity.isDestroyed) {
+            if (
+                existingActivity == null ||
+                !existingActivity.isFinishing && !existingActivity.isDestroyed
+            ) {
                 Log.w(TAG, "stage=begin_session result=rejected reason=session_already_active")
                 return false
             }
