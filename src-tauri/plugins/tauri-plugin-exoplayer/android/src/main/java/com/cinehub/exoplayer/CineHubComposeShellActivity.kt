@@ -3552,10 +3552,13 @@ internal fun CineHubTvSessionScreen(
         ?.take(CineHubComposeShellActivity.MAX_DETAIL_EPISODES)
         .orEmpty()
     val episodePositionToRestore = remember(visibleEpisodesToRestore, lastFocusedEpisodeKey) {
-        visibleEpisodesToRestore.indexOfFirst { episode ->
-            "episode-${episode.id}-${visibleEpisodesToRestore.indexOf(episode)}" ==
-                lastFocusedEpisodeKey
-        }.takeIf { it >= 0 }
+        var targetIndex: Int? = null
+        visibleEpisodesToRestore.forEachIndexed { index, episode ->
+            if ("episode-${episode.id}-$index" == lastFocusedEpisodeKey) {
+                targetIndex = index
+            }
+        }
+        targetIndex
     }
     val catalogItemPositionToRestore = remember(visibleCatalogs, lastFocusedCatalogItemKey) {
         var lazyItemIndex = 0
