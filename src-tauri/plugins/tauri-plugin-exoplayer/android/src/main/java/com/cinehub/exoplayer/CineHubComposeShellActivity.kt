@@ -3499,6 +3499,7 @@ private fun CineHubTvFeaturedHero(
     focusRequester: FocusRequester,
     onFocusUp: FocusRequester,
     onFocusDown: FocusRequester,
+    onFocused: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
     TvButton(
@@ -3508,6 +3509,7 @@ private fun CineHubTvFeaturedHero(
             .height(260.dp)
             .focusRequester(focusRequester)
             .dpadRoute(up = onFocusUp, down = onFocusDown)
+            .onFocusChanged { state -> if (state.isFocused) onFocused() }
             .testTag("compose-tv-featured-hero")
     ) {
         Box(
@@ -3590,6 +3592,7 @@ internal fun CineHubTvSessionScreen(
     // Preserve the selected category and its focus across snapshot-driven route changes.
     var selectedCategory by remember { mutableStateOf("movie") }
     var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
+    var categoryWasFocused by remember { mutableStateOf(false) }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3624,7 +3627,9 @@ internal fun CineHubTvSessionScreen(
     val inputModeManager = LocalInputModeManager.current
     var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     val initialFocusRequester =
-        if (snapshot.screen == "home" && featuredItem != null) {
+        if (snapshot.screen == "home" && categoryWasFocused) {
+            categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
+        } else if (snapshot.screen == "home" && featuredItem != null) {
             featuredFocusRequester
         } else if (snapshot.screen == "home") {
             categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
@@ -3767,6 +3772,7 @@ internal fun CineHubTvSessionScreen(
                     onFocusDown = categoryFocusRequesters[
                         lastFocusedCategoryIndex.coerceIn(0, 2)
                     ],
+                    onFocused = { categoryWasFocused = false },
                     onSelect = onSelect
                 )
             }
@@ -4218,6 +4224,7 @@ internal fun CineHubTvSessionScreen(
                                             .focusRequester(categoryFocusRequesters[index])
                                             .onFocusChanged { state ->
                                                 if (state.isFocused) {
+                                                    categoryWasFocused = true
                                                     lastFocusedCategoryIndex = index
                                                     Log.i(
                                                         "CineHubFocusDiag",
