@@ -28,6 +28,18 @@ class ComposeSessionPendingSnapshotsTest {
     }
 
     @Test
+    fun currentSnapshotExposesRevisionAndPayloadForWebViewRecovery() {
+        val pending = ComposeSessionPendingSnapshots()
+
+        pending.put(7, "details", """{"episode":7}""")
+
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(7, "details", """{"episode":7}"""),
+            pending.current()
+        )
+    }
+
+    @Test
     fun latestSnapshotSurvivesActivityReattachmentUntilExplicitlyDrained() {
         val pending = ComposeSessionPendingSnapshots()
 
