@@ -3700,13 +3700,16 @@ internal fun CineHubTvSessionScreen(
                 lastFocusedEpisodeKey != null &&
                 episodePositionToRestore != null
         if (initialFocusReady && !restoringCatalogItem && !restoringEpisode) {
+            // D-pad/remote input switches Compose to keyboard mode itself. Do not
+            // force an input-mode transition here: on some TV/test hosts that
+            // transition throws and prevents the initial FocusRequester request.
             runCatching {
-                inputModeManager.requestInputMode(InputMode.Keyboard)
                 initialFocusRequester.requestFocus()
             }.onFailure { error ->
                 Log.w(
                     "CineHubFocusDiag",
-                    "tv initial focus failed: ${error.javaClass.simpleName}"
+                    "tv initial focus failed",
+                    error
                 )
             }
         }
