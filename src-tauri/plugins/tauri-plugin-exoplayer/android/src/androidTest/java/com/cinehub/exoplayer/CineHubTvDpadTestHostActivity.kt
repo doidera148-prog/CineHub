@@ -12,6 +12,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
         const val EXTRA_SETTINGS_TEST = "com.cinehub.exoplayer.SETTINGS_TEST"
     }
 
+    internal var selectedItemId by mutableStateOf<String?>(null)
+
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
             screen = "home",
@@ -63,7 +65,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                         snapshot = snapshot,
                         onNavigate = {},
                         onSearch = {},
-                        onSelect = {},
+                        onSelect = { selectedItemId = it.id },
                         onStreamSelect = { _, _, _, _ -> },
                         onStreamPick = { _, _ -> },
                         onAddonAction = { _, _ -> },
