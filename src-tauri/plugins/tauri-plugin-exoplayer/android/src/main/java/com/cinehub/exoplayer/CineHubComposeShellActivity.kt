@@ -1748,7 +1748,6 @@ fun Modifier.handleDPadKeyEvents(
  * Routes D-pad focus changes using the same key-event semantics as Streampose:
  * callbacks execute on ACTION_UP; the five-direction listener consumes mapped
  * ACTION_UP events while ACTION_DOWN continues through Compose.
- */
  *
  * Compose remains responsible for executing the focus move, scrolling lazy/
  * scrollable containers into view, and falling back to spatial navigation
