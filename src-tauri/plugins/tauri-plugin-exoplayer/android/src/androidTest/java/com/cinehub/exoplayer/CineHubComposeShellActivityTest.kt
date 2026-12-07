@@ -130,6 +130,8 @@ class CineHubComposeShellActivityTest {
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
 
         val detailPayload =
             """
