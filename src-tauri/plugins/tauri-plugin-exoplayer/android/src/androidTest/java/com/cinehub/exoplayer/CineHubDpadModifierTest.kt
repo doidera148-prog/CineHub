@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +56,7 @@ class CineHubDpadModifierTest {
                             onRight = { rightCalls.intValue++ },
                             onEnter = { enterCalls.intValue++ }
                         )
+                        .size(100.dp)
                         .focusable()
                         .testTag("dpad-target")
                 )
@@ -107,6 +110,7 @@ class CineHubDpadModifierTest {
                     Modifier
                         .focusRequester(requester)
                         .handleHorizontalDpadKeyEventsForTest()
+                        .size(100.dp)
                         .focusable()
                         .testTag("dpad-target")
                 )
@@ -147,6 +151,7 @@ class CineHubDpadModifierTest {
                             onDown = { calls.intValue++ },
                             onEnter = { calls.intValue++ }
                         )
+                        .size(100.dp)
                         .focusable()
                         .testTag("dpad-target")
                 )
@@ -199,6 +204,7 @@ class CineHubDpadModifierTest {
                     Modifier
                         .focusRequester(requester)
                         .handleDPadKeyEvents(onUp = {})
+                        .size(100.dp)
                         .focusable()
                         .testTag("dpad-target")
                 )
@@ -232,6 +238,7 @@ class CineHubDpadModifierTest {
                     Modifier
                         .focusRequester(requester)
                         .handleDPadKeyEvents(onUp = {})
+                        .size(100.dp)
                         .focusable()
                         .testTag("dpad-target")
                 )
