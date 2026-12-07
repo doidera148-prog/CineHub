@@ -198,7 +198,7 @@ class CineHubDpadModifierTest {
                 Box(
                     Modifier
                         .focusRequester(requester)
-                        .handleDPadKeyEvents()
+                        .handleDPadKeyEvents(onUp = {})
                         .focusable()
                         .testTag("dpad-target")
                 )
@@ -231,7 +231,7 @@ class CineHubDpadModifierTest {
                 Box(
                     Modifier
                         .focusRequester(requester)
-                        .handleDPadKeyEvents()
+                        .handleDPadKeyEvents(onUp = {})
                         .focusable()
                         .testTag("dpad-target")
                 )
