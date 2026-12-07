@@ -3500,6 +3500,7 @@ private fun CineHubTvFeaturedHero(
     onFocusUp: FocusRequester,
     onFocusDown: FocusRequester,
     onFocused: () -> Unit,
+    onTargetPositioned: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
     TvButton(
@@ -3508,6 +3509,7 @@ private fun CineHubTvFeaturedHero(
             .fillMaxWidth()
             .height(260.dp)
             .focusRequester(focusRequester)
+            .onGloballyPositioned { onTargetPositioned() }
             .dpadRoute(up = onFocusUp, down = onFocusDown)
             .onFocusChanged { state -> if (state.isFocused) onFocused() }
             .testTag("compose-tv-featured-hero")
@@ -3760,7 +3762,10 @@ internal fun CineHubTvSessionScreen(
                             )
                         }
                         .onGloballyPositioned {
-                            if (!initialFocusReady) initialFocusReady = true
+                            // Home waits for its actual entry target; other screens enter at Back.
+                            if (!initialFocusReady && snapshot.screen != "home") {
+                                initialFocusReady = true
+                            }
                         }
                         .dpadRoute(
                             down = when {
@@ -3788,6 +3793,11 @@ internal fun CineHubTvSessionScreen(
                         lastFocusedCategoryIndex.coerceIn(0, 2)
                     ],
                     onFocused = { lastFocusedHomeTarget = "featured" },
+                    onTargetPositioned = {
+                        if (!initialFocusReady && lastFocusedHomeTarget != "category") {
+                            initialFocusReady = true
+                        }
+                    },
                     onSelect = onSelect
                 )
             }
@@ -4237,6 +4247,16 @@ internal fun CineHubTvSessionScreen(
                                         onClick = { selectedCategory = category },
                                         modifier = Modifier
                                             .focusRequester(categoryFocusRequesters[index])
+                                            .onGloballyPositioned {
+                                                if (
+                                                    !initialFocusReady &&
+                                                    (featuredItem == null ||
+                                                        lastFocusedHomeTarget == "category") &&
+                                                    index == lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                ) {
+                                                    initialFocusReady = true
+                                                }
+                                            }
                                             .onFocusChanged { state ->
                                                 if (state.isFocused) {
                                                     lastFocusedHomeTarget = "category"
