@@ -792,6 +792,7 @@ async function handleNativeComposeEvent(event) {
 window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   sessionId: null,
   lastSequence: 0,
+  updateRevision: 0,
   snapshots: Object.create(null),
   currentScreen: 'home',
   navigationStack: [],
@@ -809,6 +810,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     this.sessionId = result.sessionId;
     this.lastSequence = 0;
+    this.updateRevision = 0;
     this.currentScreen = 'home';
     this.navigationStack = [];
     this.snapshots.home = serialized;
@@ -826,14 +828,24 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
+    const sessionId = this.sessionId;
+    const revision = ++this.updateRevision;
     let normalized = payload;
     if (typeof normalized === 'string') { try { normalized = JSON.parse(normalized); } catch { /* mantém payload legado */ } }
     if (normalized && typeof normalized === 'object') normalized = await proxyImageFields(normalized);
+    // Image proxying is asynchronous. A newer screen may have superseded this update
+    // while it was waiting; never send the older snapshot to the native Activity.
+    if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+      return { updated: false, superseded: true };
+    }
     const serialized = typeof normalized === 'string' ? normalized : JSON.stringify(normalized ?? {});
     if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
     const result = await call('plugin:exoplayer|update_compose_session', {
-      sessionId: this.sessionId, screen, payload: serialized,
+      sessionId, revision, screen, payload: serialized,
     });
+    if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+      return { updated: false, superseded: true };
+    }
     this.snapshots[screen] = serialized;
     this.currentScreen = screen;
     return result;
