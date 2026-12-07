@@ -3608,6 +3608,7 @@ internal fun CineHubTvSessionScreen(
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
     val catalogListState = rememberLazyListState()
+    val catalogRowStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
     val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastFocusedCatalogItemKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
@@ -3649,25 +3650,29 @@ internal fun CineHubTvSessionScreen(
         targetIndex
     }
     val catalogItemPositionToRestore = remember(visibleCatalogs, lastFocusedCatalogItemKey) {
-        var lazyItemIndex = 0
-        var targetIndex: Int? = null
+        var target: Pair<Int, Int>? = null
         visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
-            lazyItemIndex += 1 // Catalog heading.
             catalog.items.forEachIndexed { itemIndex, item ->
                 val itemKey = "catalog-item-$catalogIndex-${item.id}-$itemIndex"
-                if (itemKey == lastFocusedCatalogItemKey) targetIndex = lazyItemIndex
-                lazyItemIndex += 1
+                if (itemKey == lastFocusedCatalogItemKey) target = catalogIndex to itemIndex
             }
         }
-        targetIndex
+        target
     }
     LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
         val itemKey = lastFocusedCatalogItemKey
-        val targetIndex = catalogItemPositionToRestore
-        if (snapshot.screen == "home" && itemKey != null && targetIndex != null) {
-            catalogListState.scrollToItem(targetIndex)
-            withFrameNanos { }
-            catalogItemFocusRequesters[itemKey]?.requestFocus()
+        val target = catalogItemPositionToRestore
+        if (snapshot.screen == "home" && itemKey != null && target != null) {
+            val (catalogIndex, itemIndex) = target
+            val catalog = visibleCatalogs.getOrNull(catalogIndex)
+            if (catalog != null) {
+                val rowKey = "catalog-section-$catalogIndex-${catalog.title}"
+                catalogListState.scrollToItem(catalogIndex)
+                withFrameNanos { }
+                catalogRowStates[rowKey]?.scrollToItem(itemIndex)
+                withFrameNanos { }
+                catalogItemFocusRequesters[itemKey]?.requestFocus()
+            }
         }
     }
     LaunchedEffect(snapshot.screen, lastFocusedEpisodeKey, episodePositionToRestore) {
@@ -4274,97 +4279,166 @@ internal fun CineHubTvSessionScreen(
                                     Modifier.focusRestorer()
                                 }
                             ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
-                            item(key = "catalog-header-$catalogIndex-${catalog.title}") {
+                        itemsIndexed(
+                            visibleCatalogs,
+                            key = { catalogIndex, catalog ->
+                                "catalog-section-$catalogIndex-${catalog.title}"
+                            }
+                        ) { catalogIndex, catalog ->
+                            val rowKey = "catalog-section-$catalogIndex-${catalog.title}"
+                            val rowState = rememberLazyListState()
+                            DisposableEffect(rowKey, rowState) {
+                                catalogRowStates[rowKey] = rowState
+                                onDispose {
+                                    if (catalogRowStates[rowKey] === rowState) {
+                                        catalogRowStates.remove(rowKey)
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 TvText(
                                     catalog.title,
                                     style = TvMaterialTheme.typography.titleLarge,
                                     color = Color(0xFFB69CFF)
                                 )
-                            }
-                            itemsIndexed(
-                                catalog.items,
-                                key = { itemIndex, item ->
-                                    "catalog-item-$catalogIndex-${item.id}-$itemIndex"
-                                }
-                            ) { itemIndex, item ->
-                                val itemKey = "catalog-item-$catalogIndex-${item.id}-$itemIndex"
-                                val itemFocusRequester = when {
-                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
-                                        firstCatalogItemFocusRequester
-                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 1 ->
-                                        secondCatalogItemFocusRequester
-                                    else -> remember(itemKey) { FocusRequester() }
-                                }
-                                catalogItemFocusRequesters[itemKey] = itemFocusRequester
-                                DisposableEffect(itemKey, itemFocusRequester) {
-                                    onDispose {
-                                        if (catalogItemFocusRequesters[itemKey] === itemFocusRequester) {
-                                            catalogItemFocusRequesters.remove(itemKey)
-                                        }
-                                    }
-                                }
-                                val catalogFocusModifier = when {
-                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
-                                        Modifier.dpadRoute(
-                                            up = categoryFocusRequesters[
-                                                lastFocusedCategoryIndex.coerceIn(0, 2)
-                                            ],
-                                            down = secondCatalogItemFocusRequester
-                                        )
-                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 1 ->
-                                        Modifier.dpadRoute(up = firstCatalogItemFocusRequester)
-                                    else -> Modifier
-                                }
-                                TvButton(
-                                    onClick = {
-                                        catalogListFocusRequester.saveFocusedChild()
-                                        rootFocusRequester.saveFocusedChild()
-                                        onSelect(item)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(itemFocusRequester)
-                                        .then(catalogFocusModifier)
-                                        .onFocusChanged { state ->
-                                            if (state.isFocused) {
-                                                lastFocusedCatalogItemKey = itemKey
+                                if (catalog.items.isEmpty()) {
+                                    TvText(
+                                        "Nenhum título disponível nesta seção.",
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                } else {
+                                    LazyRow(
+                                        state = rowState,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusGroup()
+                                            .then(
+                                                if (catalogIndex == firstVisibleCatalogIndex) {
+                                                    Modifier.focusRestorer {
+                                                        firstCatalogItemFocusRequester
+                                                    }
+                                                } else {
+                                                    Modifier.focusRestorer()
+                                                }
+                                            ),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        itemsIndexed(
+                                            catalog.items,
+                                            key = { itemIndex, item ->
+                                                "catalog-item-$catalogIndex-${item.id}-$itemIndex"
                                             }
-                                        }
-                                        .testTag(
-                                            when {
+                                        ) { itemIndex, item ->
+                                            val itemKey =
+                                                "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                                            val itemFocusRequester = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
-                                                    "compose-tv-first-catalog-item"
+                                                    firstCatalogItemFocusRequester
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 1 ->
-                                                    "compose-tv-second-catalog-item"
-                                                else -> "compose-tv-catalog-item-${item.id}"
+                                                    secondCatalogItemFocusRequester
+                                                else -> remember(itemKey) { FocusRequester() }
                                             }
-                                        )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (item.poster != null) {
-                                            AsyncImage(
-                                                model = item.poster,
-                                                contentDescription = "Pôster de ${item.title}",
+                                            catalogItemFocusRequesters[itemKey] = itemFocusRequester
+                                            DisposableEffect(itemKey, itemFocusRequester) {
+                                                onDispose {
+                                                    if (
+                                                        catalogItemFocusRequesters[itemKey] ===
+                                                        itemFocusRequester
+                                                    ) {
+                                                        catalogItemFocusRequesters.remove(itemKey)
+                                                    }
+                                                }
+                                            }
+                                            val catalogFocusModifier = when {
+                                                catalogIndex == firstVisibleCatalogIndex &&
+                                                    itemIndex == 0 ->
+                                                    Modifier.dpadRoute(
+                                                        up = categoryFocusRequesters[
+                                                            lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                        ]
+                                                    )
+                                                catalogIndex == firstVisibleCatalogIndex &&
+                                                    itemIndex == 1 ->
+                                                    Modifier.dpadRoute(
+                                                        left = firstCatalogItemFocusRequester
+                                                    )
+                                                else -> Modifier
+                                            }
+                                            TvButton(
+                                                onClick = {
+                                                    catalogListFocusRequester.saveFocusedChild()
+                                                    rootFocusRequester.saveFocusedChild()
+                                                    onSelect(item)
+                                                },
                                                 modifier = Modifier
-                                                    .width(76.dp)
-                                                    .height(108.dp)
-                                                    .clip(RoundedCornerShape(8.dp)),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        }
-                                        Column(Modifier.weight(1f)) {
-                                            TvText(item.title)
-                                            if (item.subtitle.isNotBlank()) {
-                                                TvText(item.subtitle, color = Color.LightGray)
+                                                    .width(184.dp)
+                                                    .height(250.dp)
+                                                    .focusRequester(itemFocusRequester)
+                                                    .then(catalogFocusModifier)
+                                                    .onFocusChanged { state ->
+                                                        if (state.isFocused) {
+                                                            lastFocusedCatalogItemKey = itemKey
+                                                        }
+                                                    }
+                                                    .testTag(
+                                                        when {
+                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                                itemIndex == 0 ->
+                                                                "compose-tv-first-catalog-item"
+                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                                itemIndex == 1 ->
+                                                                "compose-tv-second-catalog-item"
+                                                            else -> "compose-tv-catalog-item-${item.id}"
+                                                        }
+                                                    )
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                    horizontalAlignment = Alignment.Start
+                                                ) {
+                                                    if (!item.poster.isNullOrBlank()) {
+                                                        AsyncImage(
+                                                            model = item.poster,
+                                                            contentDescription = "Pôster de ${item.title}",
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(176.dp)
+                                                                .clip(RoundedCornerShape(10.dp)),
+                                                            contentScale = ContentScale.Crop
+                                                        )
+                                                    } else {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(176.dp)
+                                                                .clip(RoundedCornerShape(10.dp))
+                                                                .background(Color(0xFF252B3A)),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            TvText(
+                                                                item.title.take(2).uppercase(),
+                                                                color = Color(0xFFCBD5E1)
+                                                            )
+                                                        }
+                                                    }
+                                                    TvText(
+                                                        item.title,
+                                                        color = Color.White,
+                                                        style = TvMaterialTheme.typography.titleMedium
+                                                    )
+                                                    if (item.subtitle.isNotBlank()) {
+                                                        TvText(
+                                                            item.subtitle,
+                                                            color = Color.LightGray,
+                                                            style = TvMaterialTheme.typography.bodySmall
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
