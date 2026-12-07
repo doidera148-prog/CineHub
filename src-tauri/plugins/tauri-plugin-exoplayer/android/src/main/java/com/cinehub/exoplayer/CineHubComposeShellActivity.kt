@@ -3626,6 +3626,9 @@ internal fun CineHubTvSessionScreen(
     val addonsListFocusRequester = remember { FocusRequester() }
     val firstAddonFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
+    val composeHostView = LocalView.current
+    var initialFocusObserved by remember(snapshot.screen) { mutableStateOf(false) }
+    var initialFocusRequestSubmitted by remember(snapshot.screen) { mutableStateOf(false) }
     var initialFocusTarget by remember(
         snapshot.screen,
         featuredItem?.id,
@@ -3696,30 +3699,98 @@ internal fun CineHubTvSessionScreen(
             episodeItemFocusRequesters[episodeKey]?.requestFocus()
         }
     }
-    // Request entry focus once; regaining window focus must never override D-pad navigation.
-    LaunchedEffect(snapshot.screen, initialFocusTarget) {
-        val restoringCatalogItem =
-            snapshot.screen == "home" &&
-                lastFocusedHomeTarget == "catalog" &&
-                lastFocusedCatalogItemKey != null &&
-                catalogItemPositionToRestore != null
-        val restoringEpisode =
-            snapshot.screen == "details" &&
-                lastFocusedEpisodeKey != null &&
-                episodePositionToRestore != null
+    val restoringCatalogItem =
+        snapshot.screen == "home" &&
+            lastFocusedHomeTarget == "catalog" &&
+            lastFocusedCatalogItemKey != null &&
+            catalogItemPositionToRestore != null
+    val restoringEpisode =
+        snapshot.screen == "details" &&
+            lastFocusedEpisodeKey != null &&
+            episodePositionToRestore != null
+
+    // The initial request can run before Android grants window focus. Retry only
+    // until Compose confirms real focus; never request again after D-pad navigation.
+    LaunchedEffect(initialFocusTarget, initialFocusObserved, restoringCatalogItem, restoringEpisode) {
         val target = initialFocusTarget
-        if (target != null && !restoringCatalogItem && !restoringEpisode) {
-            // D-pad/remote input switches Compose to keyboard mode itself. Do not
-            // force an input-mode transition here: on some TV/test hosts that
-            // transition throws and prevents the initial FocusRequester request.
-            runCatching {
-                target.requestFocus()
-            }.onFailure { error ->
-                Log.w(
-                    "CineHubFocusDiag",
-                    "tv initial focus failed",
-                    error
-                )
+        if (
+            target != null &&
+            !initialFocusObserved &&
+            !restoringCatalogItem &&
+            !restoringEpisode
+        ) {
+            repeat(12) { attempt ->
+                withFrameNanos { }
+                if (initialFocusObserved) return@LaunchedEffect
+                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
+                    runCatching {
+                        inputModeManager.requestInputMode(InputMode.Keyboard)
+                    }
+                    val accepted = runCatching { target.requestFocus() }.getOrDefault(false)
+                    initialFocusRequestSubmitted = accepted
+                    Log.i(
+                        "CineHubFocusDiag",
+                        "tv initial focus attempt=${attempt + 1} accepted=$accepted " +
+                            "windowFocus=${composeHostView.hasWindowFocus()} " +
+                            "targetReady=true"
+                    )
+                    if (accepted) return@LaunchedEffect
+                }
+            }
+        }
+    }
+
+    DisposableEffect(
+        composeHostView,
+        initialFocusTarget,
+        initialFocusObserved,
+        restoringCatalogItem,
+        restoringEpisode
+    ) {
+        val target = initialFocusTarget
+        if (
+            target == null ||
+            initialFocusObserved ||
+            restoringCatalogItem ||
+            restoringEpisode
+        ) {
+            onDispose {}
+        } else {
+            fun retryAfterWindowFocus() {
+                composeHostView.post {
+                    if (
+                        !initialFocusObserved &&
+                        !initialFocusRequestSubmitted &&
+                        composeHostView.isAttachedToWindow &&
+                        composeHostView.hasWindowFocus()
+                    ) {
+                        runCatching {
+                            inputModeManager.requestInputMode(InputMode.Keyboard)
+                        }
+                        val accepted = runCatching { target.requestFocus() }.getOrDefault(false)
+                        initialFocusRequestSubmitted = accepted
+                        Log.i(
+                            "CineHubFocusDiag",
+                            "tv initial focus window_retry accepted=$accepted"
+                        )
+                    }
+                }
+            }
+
+            val observer = composeHostView.viewTreeObserver
+            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus && !initialFocusObserved) {
+                    initialFocusRequestSubmitted = false
+                    retryAfterWindowFocus()
+                } else if (!hasFocus && !initialFocusObserved) {
+                    initialFocusRequestSubmitted = false
+                }
+            }
+            observer.addOnWindowFocusChangeListener(focusListener)
+            retryAfterWindowFocus()
+
+            onDispose {
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
             }
         }
     }
@@ -3760,7 +3831,11 @@ internal fun CineHubTvSessionScreen(
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
-                            if (it.isFocused) focusedDpadTarget = "root_back"
+                            if (it.isFocused) {
+                                initialFocusObserved = true
+                                initialFocusRequestSubmitted = false
+                                focusedDpadTarget = "root_back"
+                            }
                             Log.i(
                                 "CineHubFocusDiag",
                                 "tv focus target=root_back focused=${it.isFocused} " +
@@ -3799,6 +3874,8 @@ internal fun CineHubTvSessionScreen(
                         lastFocusedCategoryIndex.coerceIn(0, 2)
                     ],
                     onFocused = {
+                        initialFocusObserved = true
+                        initialFocusRequestSubmitted = false
                         lastFocusedHomeTarget = "featured"
                         focusedDpadTarget = "featured"
                     },
@@ -4271,6 +4348,8 @@ internal fun CineHubTvSessionScreen(
                                             }
                                             .onFocusChanged { state ->
                                                 if (state.isFocused) {
+                                                    initialFocusObserved = true
+                                                    initialFocusRequestSubmitted = false
                                                     focusedDpadTarget = "category:$index"
                                                     lastFocusedHomeTarget = "category"
                                                     lastFocusedCategoryIndex = index
