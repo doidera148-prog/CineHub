@@ -1763,12 +1763,25 @@ private fun Modifier.dpadRoute(
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = handleDPadKeyEvents(
-    onUp = up?.let { requester -> { requester.requestFocus() } },
-    onDown = down?.let { requester -> { requester.requestFocus() } },
-    onLeft = left?.let { requester -> { requester.requestFocus() } },
-    onRight = right?.let { requester -> { requester.requestFocus() } }
-)
+): Modifier = onPreviewKeyEvent { event ->
+    if (event.nativeKeyEvent.action != KeyEvent.ACTION_UP) {
+        return@onPreviewKeyEvent false
+    }
+
+    val target = when (event.nativeKeyEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
+        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
+        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
+        else -> null
+    }
+
+    // Only consume an explicitly routed direction after focus actually moves.
+    // If a lazy target is not attached yet, Compose can still use spatial navigation.
+    target?.let { requester ->
+        runCatching { requester.requestFocus() }.getOrDefault(false)
+    } ?: false
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
