@@ -4258,7 +4258,8 @@ internal fun CineHubTvSessionScreen(
                                                         lastFocusedHomeTarget == "category") &&
                                                     index == lastFocusedCategoryIndex.coerceIn(0, 2)
                                                 ) {
-                                                    initialFocusTarget = categoryFocusRequesters[index]
+                                                    initialFocusTarget =
+                                                        categoryFocusRequesters[index]
                                                 }
                                             }
                                             .onFocusChanged { state ->
