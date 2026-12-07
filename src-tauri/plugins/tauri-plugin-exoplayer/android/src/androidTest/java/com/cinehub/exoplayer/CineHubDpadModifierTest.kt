@@ -18,6 +18,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
+
+private fun Modifier.handleHorizontalDpadKeyEventsForTest(): Modifier {
+    val horizontalHandler:
+        (Modifier, (() -> Unit)?, (() -> Unit)?, (() -> Unit)?) -> Modifier =
+        Modifier::handleDPadKeyEvents
+    return horizontalHandler(this, null, null, null)
+}
+
 @OptIn(ExperimentalTestApi::class)
 class CineHubDpadModifierTest {
     @get:Rule
@@ -98,7 +106,7 @@ class CineHubDpadModifierTest {
                 Box(
                     Modifier
                         .focusRequester(requester)
-                        .handleDPadKeyEvents()
+                        .handleHorizontalDpadKeyEventsForTest()
                         .focusable()
                         .testTag("dpad-target")
                 )
