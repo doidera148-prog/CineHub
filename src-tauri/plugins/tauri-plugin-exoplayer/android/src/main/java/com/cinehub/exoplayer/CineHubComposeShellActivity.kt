@@ -85,7 +85,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -99,7 +98,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -3591,7 +3589,6 @@ internal fun CineHubTvSessionScreen(
     var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
     var lastFocusedHomeTarget by remember { mutableStateOf("featured") }
     var focusedDpadTarget by remember { mutableStateOf("root_back") }
-    var pendingDpadKey by remember { mutableStateOf<Int?>(null) }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3628,7 +3625,6 @@ internal fun CineHubTvSessionScreen(
     val firstSearchItemFocusRequester = remember { FocusRequester() }
     val addonsListFocusRequester = remember { FocusRequester() }
     val firstAddonFocusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     val inputModeManager = LocalInputModeManager.current
     var initialFocusTarget by remember(
         snapshot.screen,
@@ -3740,54 +3736,7 @@ internal fun CineHubTvSessionScreen(
                 .padding(horizontal = 56.dp, vertical = 32.dp)
                 .focusRequester(rootFocusRequester)
                 .focusGroup()
-                .focusRestorer { initialFocusRequester }
-                .onPreviewKeyEvent { event ->
-                    val keyCode = event.nativeKeyEvent.keyCode
-                    val isDpadKey = when (keyCode) {
-                        KeyEvent.KEYCODE_DPAD_UP,
-                        KeyEvent.KEYCODE_DPAD_DOWN,
-                        KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.KEYCODE_DPAD_RIGHT,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> true
-                        else -> false
-                    }
-                    if (!isDpadKey) return@onPreviewKeyEvent false
-
-                    val action = event.nativeKeyEvent.action
-                    if (action == KeyEvent.ACTION_UP) {
-                        if (pendingDpadKey == keyCode) {
-                            pendingDpadKey = null
-                            return@onPreviewKeyEvent true
-                        }
-                        return@onPreviewKeyEvent false
-                    }
-                    if (action != KeyEvent.ACTION_DOWN) {
-                        return@onPreviewKeyEvent false
-                    }
-                    if (pendingDpadKey == keyCode) {
-                        return@onPreviewKeyEvent true
-                    }
-
-                    val direction = when (keyCode) {
-                        KeyEvent.KEYCODE_DPAD_UP,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> FocusDirection.Up
-                        KeyEvent.KEYCODE_DPAD_DOWN,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> FocusDirection.Down
-                        KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> FocusDirection.Left
-                        else -> FocusDirection.Right
-                    }
-
-                    // FocusManager follows Compose focusProperties/dpadRoute and reports
-                    // whether focus actually moved. Do not infer success from callbacks,
-                    // which may update Compose state after this key event returns.
-                    val moved = focusManager.moveFocus(direction)
-                    if (moved) pendingDpadKey = keyCode
-                    moved
-                },
+                .focusRestorer { initialFocusRequester },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
