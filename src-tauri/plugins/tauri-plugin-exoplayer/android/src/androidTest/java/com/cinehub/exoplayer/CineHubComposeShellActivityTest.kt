@@ -72,6 +72,58 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun dpadEntrySkipsEmptyCatalogsAndFocusesTheFirstAvailableItem() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog("Catálogo vazio", emptyList()),
+                    PreviewCatalog(
+                        "Catálogo preenchido",
+                        listOf(PreviewItem("tt-empty-skip", "movie", "", "Filme", ""))
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+    }
+
+    @Test
+    fun detailEpisodeListUsesTheFirstEpisodeAsItsDpadEntryTarget() {
+        val payload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
+            {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", payload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+    }
+
+    @Test
     fun categoryFiltersKeepMoviesSeriesAndAnimeSeparate() {
         val catalogs = listOf(
             PreviewCatalog(
