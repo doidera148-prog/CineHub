@@ -1753,10 +1753,9 @@ fun Modifier.handleDPadKeyEvents(
  *
  * Compose remains responsible for executing the focus move, scrolling lazy/
  * scrollable containers into view, and falling back to spatial navigation
- * whenever a direction has no explicit destination. In particular, do not
- * call FocusRequester.requestFocus() from onPreviewKeyEvent and then consume
- * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
- * input even when the target is not attached or cannot receive focus.
+ * whenever a direction has no explicit destination. FocusRequester.requestFocus()
+ * returns whether focus was successfully moved; only consume the key when it
+ * returns true so an unavailable target can fall back to Compose spatial focus.
  */
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
@@ -1776,13 +1775,10 @@ private fun Modifier.dpadRoute(
         else -> null
     }
 
-    // Only consume an explicitly routed direction after focus actually moves.
-    // If a lazy target is not attached yet, Compose can still use spatial navigation.
+    // requestFocus() returns false when the target cannot take focus. In that
+    // case leave the event unconsumed so Compose can try spatial navigation.
     target?.let { requester ->
-        runCatching {
-            requester.requestFocus()
-            true
-        }.getOrDefault(false)
+        runCatching { requester.requestFocus() }.getOrDefault(false)
     } ?: false
 }
 
