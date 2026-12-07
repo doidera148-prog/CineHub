@@ -206,7 +206,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val release = releaseForInstall(channel, expectedTagName, expectedVersionCode)
             if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
                 throw IOException(
-                    "A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar."
+                    "A versão publicada mudou desde a confirmação. " +
+                        "Verifique novamente antes de instalar."
                 )
             }
             val current = currentPackageInfo()
@@ -224,7 +225,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }) {
                 Log.w(
                     TAG,
-                    "Não foi possível remover o APK temporário após preparar a sessão do instalador."
+                    "Não foi possível remover o APK temporário após preparar a sessão " +
+                        "do instalador."
                 )
             }
             JSObject().apply {
@@ -416,7 +418,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             validateReleaseAssetUrl(downloadUrl)
             val digest = AndroidUpdatePolicy.normalizeSha256(selected.optString("digest", ""))
                 ?: throw IOException(
-                    "A release não publicou um SHA-256 válido para o APK. A instalação foi bloqueada."
+                    "A release não publicou um SHA-256 válido para o APK. " +
+                        "A instalação foi bloqueada."
                 )
             ReleaseAsset(preferredName, size, downloadUrl, digest)
         } else {
@@ -583,7 +586,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val details = buildString {
                 appendLine("Diagnóstico da atualização CineHub")
                 appendLine(
-                    "Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(java.util.Date())}"
+                    "Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)" +
+                        ".format(java.util.Date())}"
                 )
                 appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("Pacote: ${activity.packageName}")
@@ -592,11 +596,13 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 appendLine("APK: ${asset.name}")
                 appendLine("Certificados instalados: ${installedSigners.size}")
                 appendLine(
-                    "SHA-256 instalado: ${installedFingerprints.joinToString().ifBlank { "indisponível" }}"
+                    "SHA-256 instalado: " +
+                        installedFingerprints.joinToString().ifBlank { "indisponível" }
                 )
                 appendLine("Certificados no APK: ${downloadedSigners.size}")
                 appendLine(
-                    "SHA-256 do APK: ${downloadedFingerprints.joinToString().ifBlank { "indisponível" }}"
+                    "SHA-256 do APK: " +
+                        downloadedFingerprints.joinToString().ifBlank { "indisponível" }
                 )
             }
             Log.i(TAG, details)
@@ -628,14 +634,16 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             )
             temporary.delete()
             throw IOException(
-                "Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.",
+                "Não foi possível verificar a assinatura digital do APK. " +
+                    "A instalação foi bloqueada.",
                 error
             )
         }
         if (!signerCertificatesMatch) {
             temporary.delete()
             throw IOException(
-                "A assinatura digital do APK não corresponde à assinatura instalada do CineHub. A instalação foi bloqueada."
+                "A assinatura digital do APK não corresponde à assinatura instalada " +
+                    "do CineHub. A instalação foi bloqueada."
             )
         }
 
