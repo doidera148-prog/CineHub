@@ -3740,7 +3740,7 @@ internal fun CineHubTvSessionScreen(
                 .focusRestorer { initialFocusRequester }
                 .onPreviewKeyEvent { event ->
                     val keyCode = event.nativeKeyEvent.keyCode
-                    val isDpadKey = keyCode in setOf(
+                    val isDpadKey = when (keyCode) {
                         KeyEvent.KEYCODE_DPAD_UP,
                         KeyEvent.KEYCODE_DPAD_DOWN,
                         KeyEvent.KEYCODE_DPAD_LEFT,
@@ -3748,8 +3748,9 @@ internal fun CineHubTvSessionScreen(
                         KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP,
                         KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN,
                         KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT
-                    )
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> true
+                        else -> false
+                    }
                     if (!isDpadKey) {
                         false
                     } else if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
@@ -3760,7 +3761,10 @@ internal fun CineHubTvSessionScreen(
                             false
                         }
                     } else if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                        val direction = when (keyCode) {
+                        if (pendingDpadKey == keyCode) {
+                            true
+                        } else {
+                            val direction = when (keyCode) {
                             KeyEvent.KEYCODE_DPAD_UP,
                             KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
                             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -3832,10 +3836,11 @@ internal fun CineHubTvSessionScreen(
                         val routed = target?.let {
                             runCatching { it.requestFocus() }.getOrDefault(false)
                         } ?: false
-                        if (routed) {
-                            pendingDpadKey = keyCode
+                            if (routed) {
+                                pendingDpadKey = keyCode
+                            }
+                            routed
                         }
-                        routed
                     } else {
                         false
                     }
