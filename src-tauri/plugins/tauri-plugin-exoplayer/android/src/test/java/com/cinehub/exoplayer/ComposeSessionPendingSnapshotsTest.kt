@@ -6,32 +6,35 @@ import org.junit.Test
 
 class ComposeSessionPendingSnapshotsTest {
     @Test
-    fun latestSnapshotPerScreenWinsUntilActivityAttaches() {
+    fun newestSnapshotWinsAcrossDifferentScreens() {
         val pending = ComposeSessionPendingSnapshots()
 
         pending.put("home", """{"revision":1}""")
-        pending.put("settings", """{"revision":2}""")
+        pending.put("details", """{"revision":2}""")
         pending.put("home", """{"revision":3}""")
 
-        assertEquals(
-            mapOf(
-                "home" to """{"revision":3}""",
-                "settings" to """{"revision":2}"""
-            ),
-            pending.drain()
-        )
-        assertTrue(pending.drain().isEmpty())
+        assertEquals(mapOf("home" to """{"revision":3}"""), pending.latest())
     }
 
     @Test
-    fun queuedSnapshotsAreIndependentAcrossScreens() {
+    fun latestSnapshotSurvivesActivityReattachmentUntilExplicitlyDrained() {
+        val pending = ComposeSessionPendingSnapshots()
+
+        pending.put("details", """{"episode":1}""")
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.latest())
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.latest())
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.drain())
+        assertTrue(pending.latest().isEmpty())
+    }
+
+    @Test
+    fun newestSnapshotReplacesPreviousScreenState() {
         val pending = ComposeSessionPendingSnapshots()
 
         pending.put("home", """{"rows":[]}""")
-        val firstDrain = pending.drain()
-        pending.put("home", """{"rows":[1]}""")
+        pending.put("details", """{"episode":2}""")
 
-        assertEquals("""{"rows":[]}""", firstDrain["home"])
-        assertEquals("""{"rows":[1]}""", pending.drain()["home"])
+        assertEquals(mapOf("details" to """{"episode":2}"""), pending.drain())
+        assertTrue(pending.drain().isEmpty())
     }
 }
