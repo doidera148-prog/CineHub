@@ -3768,9 +3768,11 @@ internal fun CineHubTvSessionScreen(
                                 KeyEvent.KEYCODE_DPAD_UP,
                                 KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
                                 KeyEvent.KEYCODE_DPAD_DOWN,
-                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN ->
+                                    KeyEvent.KEYCODE_DPAD_DOWN
                                 KeyEvent.KEYCODE_DPAD_LEFT,
-                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT ->
+                                    KeyEvent.KEYCODE_DPAD_LEFT
                                 else -> KeyEvent.KEYCODE_DPAD_RIGHT
                             }
                             val target: FocusRequester? = when (focusedDpadTarget) {
@@ -4546,7 +4548,8 @@ internal fun CineHubTvSessionScreen(
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
                                                         if (state.isFocused) {
-                                                            focusedDpadTarget = "catalog:$catalogIndex:$itemIndex"
+                                                            focusedDpadTarget =
+                                                                "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
                                                         }
