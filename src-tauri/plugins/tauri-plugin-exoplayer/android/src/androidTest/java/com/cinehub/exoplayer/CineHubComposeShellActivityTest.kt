@@ -64,6 +64,9 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Primeiro filme").assertExists()
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         composeRule.onNodeWithTag("compose-tv-featured-hero").performClick()
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
     }
 
     @Test
