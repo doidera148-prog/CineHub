@@ -171,6 +171,17 @@ class AndroidUpdatePolicyTest {
     }
 
     @Test
+    fun downloadProgressIsBoundedAndRequiresKnownTotalSize() {
+        assertNull(AndroidUpdatePolicy.downloadProgressPercent(0L, 0L))
+        assertNull(AndroidUpdatePolicy.downloadProgressPercent(100L, -1L))
+        assertEquals(0, AndroidUpdatePolicy.downloadProgressPercent(0L, 1_000L))
+        assertEquals(25, AndroidUpdatePolicy.downloadProgressPercent(250L, 1_000L))
+        assertEquals(100, AndroidUpdatePolicy.downloadProgressPercent(1_000L, 1_000L))
+        assertEquals(100, AndroidUpdatePolicy.downloadProgressPercent(2_000L, 1_000L))
+        assertEquals(0, AndroidUpdatePolicy.downloadProgressPercent(-100L, 1_000L))
+    }
+
+    @Test
     fun onlyOffersStrictlyNewerBuilds() {
         assertTrue(AndroidUpdatePolicy.isUpdateAvailable(2_000_779L, 2_000_780L))
         assertFalse(AndroidUpdatePolicy.isUpdateAvailable(2_000_780L, 2_000_780L))
