@@ -1652,10 +1652,53 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * input even when the target is not attached or cannot receive focus.
  */
 /**
- * Handles D-pad directions using the Streampose pattern: callbacks run on ACTION_UP.
+ * Handles horizontal (Left & Right) D-Pad Keys and consumes the event(s) so that the focus doesn't
+ * accidentally move to another element.
+ */
+private fun Modifier.handleDPadKeyEvents(
+    onLeft: (() -> Unit)? = null,
+    onRight: (() -> Unit)? = null,
+    onEnter: (() -> Unit)? = null
+): Modifier = androidx.compose.ui.input.key.onPreviewKeyEvent(this) { event ->
+    fun onActionUp(block: () -> Unit) {
+        if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) block()
+    }
+
+    when (event.nativeKeyEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> {
+            onLeft?.apply {
+                onActionUp(::invoke)
+                return@onPreviewKeyEvent true
+            }
+        }
+
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> {
+            onRight?.apply {
+                onActionUp(::invoke)
+                return@onPreviewKeyEvent true
+            }
+        }
+
+        KeyEvent.KEYCODE_DPAD_CENTER,
+        KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+            onEnter?.apply {
+                onActionUp(::invoke)
+                return@onPreviewKeyEvent true
+            }
+        }
+    }
+
+    false
+}
+
+/**
+ * Handles all D-Pad Keys.
  *
- * Only directions with an explicit callback are consumed. Unmapped directions remain
- * available to Compose's spatial focus search and lazy-container scrolling.
+ * This follows Streampose's five-direction implementation: callbacks run on ACTION_UP,
+ * and mapped keys are consumed on ACTION_UP even when their callback is null.
  */
 private fun Modifier.handleDPadKeyEvents(
     onLeft: (() -> Unit)? = null,
@@ -1664,32 +1707,36 @@ private fun Modifier.handleDPadKeyEvents(
     onDown: (() -> Unit)? = null,
     onEnter: (() -> Unit)? = null
 ): Modifier = onKeyEvent { event ->
-    val nativeEvent = event.nativeKeyEvent
-    val callback = when (nativeEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> onLeft
-        KeyEvent.KEYCODE_DPAD_RIGHT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> onRight
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> onUp
-        KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> onDown
-        KeyEvent.KEYCODE_DPAD_CENTER,
-        KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_NUMPAD_ENTER -> onEnter
-        else -> null
-    } ?: return@onKeyEvent false
+    if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
+        when (event.nativeKeyEvent.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> {
+                onLeft?.invoke().also { return@onKeyEvent true }
+            }
 
-    when (nativeEvent.action) {
-        // Keep focus on the source node until ACTION_UP so Compose's default
-        // spatial search cannot move focus before the explicit callback runs.
-        KeyEvent.ACTION_DOWN -> true
-        KeyEvent.ACTION_UP -> {
-            callback()
-            true
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> {
+                onRight?.invoke().also { return@onKeyEvent true }
+            }
+
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> {
+                onUp?.invoke().also { return@onKeyEvent true }
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> {
+                onDown?.invoke().also { return@onKeyEvent true }
+            }
+
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                onEnter?.invoke().also { return@onKeyEvent true }
+            }
         }
-        else -> false
     }
+    false
 }
 
 private fun Modifier.dpadRoute(
