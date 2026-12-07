@@ -455,7 +455,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
                     while (true) {
-                                    val count = try {
+                        val count = try {
                             input.read(buffer)
                         } catch (error: SocketTimeoutException) {
                             throw UpdaterNetworkTimeoutException("ReadTimeoutException", error)
@@ -582,13 +582,16 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         if (totalBytes <= 0L) return
         val downloaded = downloadedBytes.coerceIn(0L, totalBytes)
         val percent = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
-        trigger("download-progress", JSObject().apply {
+        val payload = JSObject().apply {
             put("downloadedBytes", downloaded)
             put("totalBytes", totalBytes)
             put("percent", percent)
             put("assetName", assetName.take(120))
             put("phase", phase)
-        })
+        }
+        activity.runOnUiThread {
+            trigger("download-progress", payload)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -803,6 +806,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         const val MAX_APK_BYTES = 512L * 1024L * 1024L
         const val MIN_FREE_SPACE_BYTES = 16L * 1024L * 1024L
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
+        const val UPDATE_PROGRESS_INTERVAL_MS = 200L
         const val INSTALL_STATUS_ACTION = "com.cinehub.updater.INSTALL_STATUS"
         val ALLOWED_HTTPS_HOSTS = setOf(
             "api.github.com",
