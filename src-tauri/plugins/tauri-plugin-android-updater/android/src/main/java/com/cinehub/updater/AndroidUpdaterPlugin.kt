@@ -76,7 +76,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         activity.runOnUiThread {
             try {
-                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+                activity.requestPermissions(
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST
+                )
                 invoke.resolve(JSObject().apply {
                     put("granted", false)
                     put("requested", true)
@@ -99,7 +102,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             put("errorType", errorType)
             if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
         })
-        prefs.edit().remove(FAILURE_PHASE_KEY).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
+        prefs.edit().remove(
+            FAILURE_PHASE_KEY
+        ).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
     }
 
     @Command
@@ -126,7 +131,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val release = fetchLatestRelease(channel).also { cacheRelease(channel, it) }
             val current = currentPackageInfo()
             JSObject().apply {
-                put("updateAvailable", AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode))
+                put(
+                    "updateAvailable",
+                    AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)
+                )
                 put("currentVersionCode", current.versionCode)
                 put("currentVersionName", current.versionName)
                 put("latestVersionCode", release.versionCode)
@@ -161,7 +169,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     put("alreadyAllowed", false)
                 })
             } catch (error: Exception) {
-                invoke.reject("Não foi possível abrir a permissão de instalação do Android: ${error.message}")
+                invoke.reject(
+                    "Não foi possível abrir a permissão de instalação do Android: ${error.message}"
+                )
             }
         }
     }
@@ -195,20 +205,27 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             setUpdaterFailurePhase("updater_release_fetch")
             val release = releaseForInstall(channel, expectedTagName, expectedVersionCode)
             if (release.tagName != expectedTagName || release.versionCode != expectedVersionCode) {
-                throw IOException("A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar.")
+                throw IOException(
+                    "A versão publicada mudou desde a confirmação. Verifique novamente antes de instalar."
+                )
             }
             val current = currentPackageInfo()
             if (!AndroidUpdatePolicy.isUpdateAvailable(current.versionCode, release.versionCode)) {
                 throw IOException("O CineHub já está na versão mais recente.")
             }
-            val asset = release.asset ?: throw IOException("Não há APK publicado para a arquitetura deste aparelho.")
+            val asset = release.asset ?: throw IOException(
+                "Não há APK publicado para a arquitetura deste aparelho."
+            )
             setUpdaterFailurePhase("updater_apk_download")
             val apk = downloadAndVerify(asset, release)
             withStagedApk(apk, { stagedApk ->
                 setUpdaterFailurePhase("updater_package_install")
                 startPackageInstaller(stagedApk, asset.downloadUrl)
             }) {
-                Log.w(TAG, "Não foi possível remover o APK temporário após preparar a sessão do instalador.")
+                Log.w(
+                    TAG,
+                    "Não foi possível remover o APK temporário após preparar a sessão do instalador."
+                )
             }
             JSObject().apply {
                 put("started", true)
@@ -230,7 +247,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             try {
                 invoke.resolve(action())
             } catch (error: Exception) {
-                val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(
+                    0L
+                )
                 saveFailureDiagnostics(
                     updaterFailurePhase.get() ?: "updater_unknown",
                     safeUpdaterErrorType(error),
@@ -294,7 +313,11 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         cachedRelease = CachedRelease(channel, release, android.os.SystemClock.elapsedRealtime())
     }
 
-    private fun releaseForInstall(channel: String, tagName: String, versionCode: Long): UpdateRelease {
+    private fun releaseForInstall(
+        channel: String,
+        tagName: String,
+        versionCode: Long
+    ): UpdateRelease {
         val cached = cachedRelease
         val ageMs = cached?.let { android.os.SystemClock.elapsedRealtime() - it.cachedAtElapsedMs }
         if (cached != null && cached.channel == channel &&
@@ -321,7 +344,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             activity.packageManager.canRequestPackageInstalls()
 
-    private fun normalizeChannel(raw: String?): String = when (raw?.trim()?.lowercase(Locale.ROOT)) {
+    private fun normalizeChannel(raw: String?): String = when (
+        raw?.trim()?.lowercase(Locale.ROOT)
+    ) {
         null, "", "stable" -> CHANNEL_STABLE
         "beta" -> CHANNEL_BETA
         else -> throw IOException("Canal de atualização desconhecido.")
@@ -334,14 +359,18 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val json = if (channel == CHANNEL_STABLE) {
             val connection = openHttpsConnection(STABLE_RELEASE_API, "application/vnd.github+json")
             try {
-                parseReleaseObject(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseObject(
+                    connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) }
+                )
             } finally {
                 connection.disconnect()
             }
         } else {
             val connection = openHttpsConnection(BETA_RELEASES_API, "application/vnd.github+json")
             val releases = try {
-                parseReleaseArray(connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) })
+                parseReleaseArray(
+                    connection.inputStream.use { readBounded(it, MAX_RELEASE_JSON_BYTES) }
+                )
             } finally {
                 connection.disconnect()
             }
@@ -350,9 +379,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
         val tagName = json.optString("tag_name", "")
         if (!AndroidUpdatePolicy.isTagForChannel(tagName, channel)) {
-            throw IOException("O GitHub retornou uma release que não pertence ao canal selecionado.")
+            throw IOException(
+                "O GitHub retornou uma release que não pertence ao canal selecionado."
+            )
         }
-        val releaseName = json.optString("name", "").trim().takeUnless { it.isEmpty() || it == "null" }
+        val releaseName = json.optString("name", "").trim()
+            .takeUnless { it.isEmpty() || it == "null" }
             ?: "Nova versão"
         val latestVersionCode = AndroidUpdatePolicy.versionCodeFromTag(tagName)
             ?: throw IOException("A última release do GitHub não tem um tag build válido.")
@@ -360,7 +392,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val available = AndroidUpdatePolicy.isUpdateAvailable(currentCode, latestVersionCode)
         val notes = json.optString("body", "").takeUnless { it == "null" }.orEmpty()
         val asset = if (available) {
-            val preferredName = AndroidUpdatePolicy.apkNameForSupportedAbis(Build.SUPPORTED_ABIS.toList())
+            val preferredName = AndroidUpdatePolicy.apkNameForSupportedAbis(
+                Build.SUPPORTED_ABIS.toList()
+            )
                 ?: throw IOException("A arquitetura deste aparelho não possui APK publicado.")
             val assets = json.optJSONArray("assets") ?: JSONArray()
             var match: JSONObject? = null
@@ -374,12 +408,16 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val selected = match ?: throw IOException("A última release não contém $preferredName.")
             val size = selected.optLong("size", -1L)
             if (size <= 0L || size > MAX_APK_BYTES) {
-                throw IOException("O tamanho do APK publicado é inválido ou excede o limite permitido.")
+                throw IOException(
+                    "O tamanho do APK publicado é inválido ou excede o limite permitido."
+                )
             }
             val downloadUrl = selected.optString("browser_download_url", "")
             validateReleaseAssetUrl(downloadUrl)
             val digest = AndroidUpdatePolicy.normalizeSha256(selected.optString("digest", ""))
-                ?: throw IOException("A release não publicou um SHA-256 válido para o APK. A instalação foi bloqueada.")
+                ?: throw IOException(
+                    "A release não publicou um SHA-256 válido para o APK. A instalação foi bloqueada."
+                )
             ReleaseAsset(preferredName, size, downloadUrl, digest)
         } else {
             null
@@ -402,7 +440,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 selectedVersionCode = versionCode
             }
         }
-        return selected ?: throw IOException("Ainda não há uma versão Beta publicada para este canal.")
+        return selected ?: throw IOException(
+            "Ainda não há uma versão Beta publicada para este canal."
+        )
     }
 
     private fun validateReleaseAssetUrl(raw: String) {
@@ -449,7 +489,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             val responseLength = connection.contentLengthLong
             if (responseLength > 0L && responseLength != asset.size) {
-                throw IOException("O tamanho informado pelo servidor não corresponde ao APK publicado.")
+                throw IOException(
+                    "O tamanho informado pelo servidor não corresponde ao APK publicado."
+                )
             }
             BufferedInputStream(connection.inputStream).use { input ->
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
@@ -514,9 +556,14 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             @Suppress("DEPRECATION")
             archive.versionCode.toLong()
         }
-        if (archive.packageName != activity.packageName || archiveVersionCode != release.versionCode) {
+        if (
+            archive.packageName != activity.packageName ||
+                archiveVersionCode != release.versionCode
+        ) {
             temporary.delete()
-            throw IOException("O APK não corresponde ao pacote ou à versão publicados para o CineHub.")
+            throw IOException(
+                "O APK não corresponde ao pacote ou à versão publicados para o CineHub."
+            )
         }
 
         setUpdaterFailurePhase("updater_signature_verify")
@@ -527,32 +574,50 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             )
             val installedSigners = signerCertificates(installedPackage)
             val downloadedSigners = signerCertificates(archive)
-            val installedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(installedSigners)
-            val downloadedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(downloadedSigners)
+            val installedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(
+                installedSigners
+            )
+            val downloadedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(
+                downloadedSigners
+            )
             val details = buildString {
                 appendLine("Diagnóstico da atualização CineHub")
-                appendLine("Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(java.util.Date())}")
+                appendLine(
+                    "Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(java.util.Date())}"
+                )
                 appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("Pacote: ${activity.packageName}")
                 appendLine("Versão instalada: ${currentPackageInfo().versionName}")
                 appendLine("Versão pretendida: ${release.name} (${release.tagName})")
                 appendLine("APK: ${asset.name}")
                 appendLine("Certificados instalados: ${installedSigners.size}")
-                appendLine("SHA-256 instalado: ${installedFingerprints.joinToString().ifBlank { "indisponível" }}")
+                appendLine(
+                    "SHA-256 instalado: ${installedFingerprints.joinToString().ifBlank { "indisponível" }}"
+                )
                 appendLine("Certificados no APK: ${downloadedSigners.size}")
-                appendLine("SHA-256 do APK: ${downloadedFingerprints.joinToString().ifBlank { "indisponível" }}")
+                appendLine(
+                    "SHA-256 do APK: ${downloadedFingerprints.joinToString().ifBlank { "indisponível" }}"
+                )
             }
             Log.i(TAG, details)
             if (installedSigners.isEmpty() || downloadedSigners.isEmpty()) {
                 saveSignatureDiagnostics(
-                    details + "\nResultado: metadados de assinatura indisponíveis. Instalação bloqueada."
+                    details +
+                        "\nResultado: metadados de assinatura indisponíveis. Instalação bloqueada."
                 )
                 false
             } else {
-                AndroidUpdatePolicy.hasSameSignerCertificates(installedSigners, downloadedSigners).also { matches ->
+                AndroidUpdatePolicy.hasSameSignerCertificates(
+                    installedSigners,
+                    downloadedSigners
+                ).also { matches ->
                     saveSignatureDiagnostics(
                         details + "\nResultado: " +
-                            if (matches) "assinaturas correspondem." else "assinaturas divergentes. Instalação bloqueada."
+                            if (matches) {
+                                "assinaturas correspondem."
+                            } else {
+                                "assinaturas divergentes. Instalação bloqueada."
+                            }
                     )
                 }
             }
@@ -562,11 +627,16 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     "Detalhe: ${error.message ?: error.javaClass.simpleName}. Instalação bloqueada."
             )
             temporary.delete()
-            throw IOException("Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.", error)
+            throw IOException(
+                "Não foi possível verificar a assinatura digital do APK. A instalação foi bloqueada.",
+                error
+            )
         }
         if (!signerCertificatesMatch) {
             temporary.delete()
-            throw IOException("A assinatura digital do APK não corresponde à assinatura instalada do CineHub. A instalação foi bloqueada.")
+            throw IOException(
+                "A assinatura digital do APK não corresponde à assinatura instalada do CineHub. A instalação foi bloqueada."
+            )
         }
 
         destination.delete()
@@ -578,7 +648,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         return destination
     }
 
-    private fun emitDownloadProgress(downloadedBytes: Long, totalBytes: Long, assetName: String, phase: String) {
+    private fun emitDownloadProgress(
+        downloadedBytes: Long,
+        totalBytes: Long,
+        assetName: String,
+        phase: String
+    ) {
         if (totalBytes <= 0L) return
         val downloaded = downloadedBytes.coerceIn(0L, totalBytes)
         val percent = AndroidUpdatePolicy.downloadProgressPercent(downloaded, totalBytes) ?: return
@@ -626,7 +701,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun startPackageInstaller(apk: File, downloadUrl: String) {
         val installer = activity.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val params = PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL
+        )
         params.setSize(apk.length())
         params.setAppPackageName(activity.packageName)
         params.setAppLabel(APP_LABEL)
@@ -654,7 +731,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                         session.fsync(output)
                     }
                 }
-                val callbackIntent = Intent(activity, AndroidUpdateInstallReceiver::class.java).apply {
+                val callbackIntent = Intent(
+                    activity,
+                    AndroidUpdateInstallReceiver::class.java
+                ).apply {
                     action = INSTALL_STATUS_ACTION
                 }
                 val pendingIntent = PendingIntent.getBroadcast(
@@ -681,7 +761,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 host == null || host !in ALLOWED_HTTPS_HOSTS ||
                 target.userInfo != null
             ) {
-                throw IOException("O servidor de atualização redirecionou para um domínio não permitido.")
+                throw IOException(
+                    "O servidor de atualização redirecionou para um domínio não permitido."
+                )
             }
             val connection = target.toURL().openConnection() as? HttpsURLConnection
                 ?: throw IOException("O servidor de atualização não usa HTTPS.")
@@ -707,7 +789,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             if (status in 300..399) {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
-                if (location.isNullOrBlank()) throw IOException("Redirecionamento sem destino no servidor de atualização.")
+                if (location.isNullOrBlank()) {
+                    throw IOException("Redirecionamento sem destino no servidor de atualização.")
+                }
                 target = target.resolve(location)
                 continue
             }
@@ -739,12 +823,17 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 val delayMs = AndroidUpdatePolicy.retryDelayMs(error, retryNumber + 1)
                     ?: throw error
                 retryNumber += 1
-                Log.w(TAG, "Falha transitória na operação de $operation; nova tentativa $retryNumber.")
+                Log.w(
+                    TAG,
+                    "Falha transitória na operação de $operation; nova tentativa $retryNumber."
+                )
                 try {
                     Thread.sleep(delayMs)
                 } catch (interrupted: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    throw java.io.InterruptedIOException("Operação de atualização interrompida.").apply {
+                    throw java.io.InterruptedIOException(
+                        "Operação de atualização interrompida."
+                    ).apply {
                         initCause(interrupted)
                     }
                 }
@@ -772,7 +861,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            if (total > maxBytes) throw IOException("A resposta de atualização excedeu o tamanho permitido.")
+            if (total > maxBytes) {
+                throw IOException("A resposta de atualização excedeu o tamanho permitido.")
+            }
             output.write(buffer, 0, count)
         }
         return output.toString(Charsets.UTF_8.name())
@@ -791,8 +882,10 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         const val MAX_DIAGNOSTICS_CHARS = 8_000
         const val CHANNEL_STABLE = "stable"
         const val CHANNEL_BETA = "beta"
-        const val STABLE_RELEASE_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
-        const val BETA_RELEASES_API = "https://api.github.com/repos/doidera148-prog/CineHub/releases?per_page=100"
+        const val STABLE_RELEASE_API =
+            "https://api.github.com/repos/doidera148-prog/CineHub/releases/latest"
+        const val BETA_RELEASES_API =
+            "https://api.github.com/repos/doidera148-prog/CineHub/releases?per_page=100"
         const val RELEASES_PAGE_URL = "https://github.com/doidera148-prog/CineHub/releases"
         const val APP_LABEL = "CineHub"
         const val RELEASE_ASSET_PATH = "/doidera148-prog/CineHub/releases/download/"
