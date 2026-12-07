@@ -24,8 +24,11 @@ class CineHubComposeShellActivityTest {
     @Test
     fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
@@ -34,7 +37,13 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadUp()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        device.pressDPadUp()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
@@ -49,11 +58,23 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        composeRule.onNodeWithText("Primeiro filme").assertExists()
+        composeRule.onNodeWithText("Ver detalhes").assertExists()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").performClick()
+    }
+
+    @Test
     fun catalogCardsRemainNavigableAfterLazyComposition() {
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
@@ -69,6 +90,10 @@ class CineHubComposeShellActivityTest {
         device.pressDPadUp()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
     }
 
     @Test
@@ -127,6 +152,9 @@ class CineHubComposeShellActivityTest {
     fun selectedCategoryAndFocusAreRestoredAfterReturningFromDetails() {
         composeRule.waitForIdle()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
@@ -172,6 +200,9 @@ class CineHubComposeShellActivityTest {
     fun lastFocusedCatalogItemIsRestoredAfterOpeningAndLeavingDetails() {
         composeRule.waitForIdle()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
