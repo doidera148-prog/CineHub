@@ -290,7 +290,7 @@ async function loadComposeAddons(message = '') {
   });
 }
 
-async function loadComposeSettings(message = '') {
+async function loadComposeSettings(message = '', { refreshDiagnostics = true, refreshTorrentStats = true } = {}) {
   const release = pendingAndroidUpdate;
   let updateStatus = '';
   if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
@@ -299,35 +299,46 @@ async function loadComposeSettings(message = '') {
   else if (androidUpdateCheckError) updateStatus = 'Falha na consulta: ' + androidUpdateCheckError;
   else if (release?.updateAvailable) updateStatus = 'Disponível: ' + String(release.releaseName || release.tagName || 'Nova versão') + ' · versionCode ' + String(release.latestVersionCode || '');
   else if (lastAndroidUpdateResult && !lastAndroidUpdateResult.updateAvailable) updateStatus = 'O CineHub está atualizado (' + String(lastAndroidUpdateResult.currentVersionName || 'versão atual') + ').';
-  let updateDiagnostic = '';
-  try {
-    const result = await call('plugin:android-updater|getSignatureDiagnostics');
-    updateDiagnostic = String(result?.diagnostic || '')
-      .replace(/https?:\/\/\S+/gi, '[url omitida]')
-      .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
-      .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
-      .slice(0, 1_800);
-  } catch {
-    updateDiagnostic = 'Diagnóstico indisponível no momento.';
-  }
-  let torrentStats = null;
-  if (store.get('showTorrentStats', false) === true) {
+  let updateDiagnostic = composeUpdateDiagnosticCache;
+  if (refreshDiagnostics || !composeUpdateDiagnosticCached) {
     try {
-      const stats = await call('torrent_stats');
-      torrentStats = {
-        active: stats?.active === true,
-        download: formatRate(stats?.downloadSpeedBytes),
-        upload: formatRate(stats?.uploadSpeedBytes),
-        peers: Math.max(0, Number(stats?.peers) || 0),
-        peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
-        downloaded: formatBytes(stats?.downloadedBytes),
-        total: formatBytes(stats?.totalBytes),
-        state: String(stats?.state || '').slice(0, 64),
-        error: String(stats?.error || '').slice(0, 160),
-      };
+      const result = await call('plugin:android-updater|getSignatureDiagnostics');
+      updateDiagnostic = String(result?.diagnostic || '')
+        .replace(/https?:\/\/\S+/gi, '[url omitida]')
+        .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
+        .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
+        .slice(0, 1_800);
     } catch {
-      torrentStats = { active: false, error: 'Não foi possível consultar as estatísticas neste momento.' };
+      updateDiagnostic = 'Diagnóstico indisponível no momento.';
     }
+    composeUpdateDiagnosticCache = updateDiagnostic;
+    composeUpdateDiagnosticCached = true;
+  }
+
+  const showTorrentStats = store.get('showTorrentStats', false) === true;
+  let torrentStats = null;
+  if (showTorrentStats) {
+    if (refreshTorrentStats || composeTorrentStatsCache === null) {
+      try {
+        const stats = await call('torrent_stats');
+        composeTorrentStatsCache = {
+          active: stats?.active === true,
+          download: formatRate(stats?.downloadSpeedBytes),
+          upload: formatRate(stats?.uploadSpeedBytes),
+          peers: Math.max(0, Number(stats?.peers) || 0),
+          peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
+          downloaded: formatBytes(stats?.downloadedBytes),
+          total: formatBytes(stats?.totalBytes),
+          state: String(stats?.state || '').slice(0, 64),
+          error: String(stats?.error || '').slice(0, 160),
+        };
+      } catch {
+        composeTorrentStatsCache = { active: false, error: 'Não foi possível consultar as estatísticas neste momento.' };
+      }
+    }
+    torrentStats = composeTorrentStatsCache;
+  } else {
+    composeTorrentStatsCache = null;
   }
   await window.CineHubNative.updateSession('settings', {
     title: 'Configurações',
@@ -335,7 +346,7 @@ async function loadComposeSettings(message = '') {
     subtitleLanguage: subPref(),
     skipSegments: skipPref(),
     telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
-    showTorrentStats: store.get('showTorrentStats', false) === true,
+    showTorrentStats,
     torrentStats,
     updateChannel: selectedAndroidUpdateChannel,
     updateStatus: String(updateStatus || 'Toque em Verificar para consultar atualizações.').slice(0, 320),
@@ -3646,6 +3657,9 @@ let androidUpdateInstallInProgress = false;
 let androidUpdateProgress = null;
 let androidUpdateProgressUnlisten = null;
 let androidUpdateProgressRefreshAt = 0;
+let composeUpdateDiagnosticCache = '';
+let composeUpdateDiagnosticCached = false;
+let composeTorrentStatsCache = null;
 let androidUpdateStatusOverride = '';
 let androidUpdatePermissionRequired = false;
 let lastAndroidUpdateResult = null;
@@ -3681,7 +3695,7 @@ async function listenAndroidUpdaterProgress() {
         (now - androidUpdateProgressRefreshAt >= 180 || percent === 100)
       ) {
         androidUpdateProgressRefreshAt = now;
-        void loadComposeSettings();
+        void loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false });
       }
     });
   } catch (error) {
