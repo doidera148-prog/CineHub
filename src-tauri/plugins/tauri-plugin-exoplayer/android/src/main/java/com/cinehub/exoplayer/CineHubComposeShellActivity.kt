@@ -86,8 +86,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1675,97 +1673,6 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * the event: requestFocus() returns Unit, so that pattern can swallow D-pad
  * input even when the target is not attached or cannot receive focus.
  */
-/**
- * Derived from Google LLC's Apache-2.0 licensed Streampose ModifierUtils.kt (2023).
- * Source: https://github.com/Dinesh2510/Streampose-Jetpack-Compose-Android-TV-Streaming-App
- *
- * Handles horizontal (Left & Right) D-Pad Keys and consumes the event(s) so that the focus doesn't
- * accidentally move to another element.
- */
-private fun Modifier.handleDPadKeyEvents(
-    onLeft: (() -> Unit)? = null,
-    onRight: (() -> Unit)? = null,
-    onEnter: (() -> Unit)? = null
-): Modifier = this.onPreviewKeyEvent { event ->
-    fun onActionUp(block: () -> Unit) {
-        if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) block()
-    }
-
-    when (event.nativeKeyEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> {
-            onLeft?.apply {
-                onActionUp(::invoke)
-                return@onPreviewKeyEvent true
-            }
-        }
-
-        KeyEvent.KEYCODE_DPAD_RIGHT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> {
-            onRight?.apply {
-                onActionUp(::invoke)
-                return@onPreviewKeyEvent true
-            }
-        }
-
-        KeyEvent.KEYCODE_DPAD_CENTER,
-        KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-            onEnter?.apply {
-                onActionUp(::invoke)
-                return@onPreviewKeyEvent true
-            }
-        }
-    }
-
-    false
-}
-
-/**
- * Handles all D-Pad Keys.
- *
- * This follows Streampose's five-direction implementation: callbacks run on ACTION_UP,
- * and mapped keys are consumed on ACTION_UP even when their callback is null.
- */
-private fun Modifier.handleDPadKeyEvents(
-    onLeft: (() -> Unit)? = null,
-    onRight: (() -> Unit)? = null,
-    onUp: (() -> Unit)? = null,
-    onDown: (() -> Unit)? = null,
-    onEnter: (() -> Unit)? = null
-): Modifier = onKeyEvent { event ->
-    if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-        when (event.nativeKeyEvent.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> {
-                onLeft?.invoke().also { return@onKeyEvent true }
-            }
-
-            KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> {
-                onRight?.invoke().also { return@onKeyEvent true }
-            }
-
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> {
-                onUp?.invoke().also { return@onKeyEvent true }
-            }
-
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> {
-                onDown?.invoke().also { return@onKeyEvent true }
-            }
-
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                onEnter?.invoke().also { return@onKeyEvent true }
-            }
-        }
-    }
-    false
-}
-
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
