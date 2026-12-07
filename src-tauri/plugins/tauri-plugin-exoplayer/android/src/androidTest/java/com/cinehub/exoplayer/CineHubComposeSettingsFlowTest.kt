@@ -152,5 +152,4 @@ class CineHubComposeSettingsFlowTest {
             scenario.onActivity { activity -> assertEquals("beta", activity.updateChannel) }
         }
     }
-
 }
