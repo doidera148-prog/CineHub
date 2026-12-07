@@ -3574,7 +3574,11 @@ internal fun CineHubTvSessionScreen(
     }
     // Request entry focus once; regaining window focus must never override D-pad navigation.
     LaunchedEffect(snapshot.screen, initialFocusReady) {
-        if (initialFocusReady) {
+        val restoringCatalogItem =
+            snapshot.screen == "home" &&
+                lastFocusedCatalogItemKey != null &&
+                catalogItemPositionToRestore != null
+        if (initialFocusReady && !restoringCatalogItem) {
             runCatching {
                 inputModeManager.requestInputMode(InputMode.Keyboard)
                 initialFocusRequester.requestFocus()
