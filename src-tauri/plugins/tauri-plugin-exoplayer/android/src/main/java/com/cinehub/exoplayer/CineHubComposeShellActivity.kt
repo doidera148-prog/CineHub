@@ -1874,7 +1874,7 @@ internal fun CineHubComposeSettings(
                     runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         initialFocusRequestSubmitted = true
-                        initialFocusRequester.requestFocus()
+                        target.requestFocus()
                     }.onFailure { error ->
                         initialFocusRequestSubmitted = false
                         Log.w(
@@ -3625,7 +3625,13 @@ internal fun CineHubTvSessionScreen(
     val addonsListFocusRequester = remember { FocusRequester() }
     val firstAddonFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
-    var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
+    var initialFocusTarget by remember(
+        snapshot.screen,
+        featuredItem?.id,
+        visibleCatalogs.size,
+        snapshot.detail?.id,
+        snapshot.telemetryConsentRequired
+    ) { mutableStateOf<FocusRequester?>(null) }
     val initialFocusRequester =
         if (snapshot.screen == "home" && lastFocusedHomeTarget == "category") {
             categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
@@ -3689,7 +3695,7 @@ internal fun CineHubTvSessionScreen(
         }
     }
     // Request entry focus once; regaining window focus must never override D-pad navigation.
-    LaunchedEffect(snapshot.screen, initialFocusReady) {
+    LaunchedEffect(snapshot.screen, initialFocusTarget) {
         val restoringCatalogItem =
             snapshot.screen == "home" &&
                 lastFocusedHomeTarget == "catalog" &&
@@ -3699,7 +3705,8 @@ internal fun CineHubTvSessionScreen(
             snapshot.screen == "details" &&
                 lastFocusedEpisodeKey != null &&
                 episodePositionToRestore != null
-        if (initialFocusReady && !restoringCatalogItem && !restoringEpisode) {
+        val target = initialFocusTarget
+        if (target != null && !restoringCatalogItem && !restoringEpisode) {
             // D-pad/remote input switches Compose to keyboard mode itself. Do not
             // force an input-mode transition here: on some TV/test hosts that
             // transition throws and prevents the initial FocusRequester request.
@@ -3759,8 +3766,8 @@ internal fun CineHubTvSessionScreen(
                         }
                         .onGloballyPositioned {
                             // Home waits for its actual entry target; other screens enter at Back.
-                            if (!initialFocusReady && snapshot.screen != "home") {
-                                initialFocusReady = true
+                            if (snapshot.screen != "home") {
+                                initialFocusTarget = firstFocusRequester
                             }
                         }
                         .dpadRoute(
@@ -3790,8 +3797,10 @@ internal fun CineHubTvSessionScreen(
                     ],
                     onFocused = { lastFocusedHomeTarget = "featured" },
                     onTargetPositioned = {
-                        if (!initialFocusReady && lastFocusedHomeTarget != "category") {
-                            initialFocusReady = true
+                        if (lastFocusedHomeTarget != "category" &&
+                            lastFocusedHomeTarget != "catalog"
+                        ) {
+                            initialFocusTarget = featuredFocusRequester
                         }
                     },
                     onSelect = onSelect
@@ -4245,12 +4254,11 @@ internal fun CineHubTvSessionScreen(
                                             .focusRequester(categoryFocusRequesters[index])
                                             .onGloballyPositioned {
                                                 if (
-                                                    !initialFocusReady &&
                                                     (featuredItem == null ||
                                                         lastFocusedHomeTarget == "category") &&
                                                     index == lastFocusedCategoryIndex.coerceIn(0, 2)
                                                 ) {
-                                                    initialFocusReady = true
+                                                    initialFocusTarget = categoryFocusRequesters[index]
                                                 }
                                             }
                                             .onFocusChanged { state ->
