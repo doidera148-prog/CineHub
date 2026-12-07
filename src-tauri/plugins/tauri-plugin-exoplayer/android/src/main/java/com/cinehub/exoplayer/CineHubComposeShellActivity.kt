@@ -85,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -98,6 +99,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -3626,6 +3628,7 @@ internal fun CineHubTvSessionScreen(
     val firstSearchItemFocusRequester = remember { FocusRequester() }
     val addonsListFocusRequester = remember { FocusRequester() }
     val firstAddonFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val inputModeManager = LocalInputModeManager.current
     var initialFocusTarget by remember(
         snapshot.screen,
@@ -3770,113 +3773,20 @@ internal fun CineHubTvSessionScreen(
 
                     val direction = when (keyCode) {
                         KeyEvent.KEYCODE_DPAD_UP,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> FocusDirection.Up
                         KeyEvent.KEYCODE_DPAD_DOWN,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> FocusDirection.Down
                         KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
-                        else -> KeyEvent.KEYCODE_DPAD_RIGHT
-                    }
-                    val target: FocusRequester? = when (focusedDpadTarget) {
-                        "root_back" -> when (direction) {
-                            KeyEvent.KEYCODE_DPAD_DOWN -> when {
-                                snapshot.screen == "details" &&
-                                    visibleEpisodesToRestore.isNotEmpty() ->
-                                    firstEpisodeFocusRequester
-                                snapshot.screen == "home" && featuredItem != null ->
-                                    featuredFocusRequester
-                                snapshot.screen == "home" ->
-                                    categoryFocusRequesters[
-                                        lastFocusedCategoryIndex.coerceIn(0, 2)
-                                    ]
-                                else -> null
-                            }
-                            else -> null
-                        }
-                        "featured" -> when (direction) {
-                            KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
-                            KeyEvent.KEYCODE_DPAD_DOWN ->
-                                categoryFocusRequesters[
-                                    lastFocusedCategoryIndex.coerceIn(0, 2)
-                                ]
-                            else -> null
-                        }
-                        "category:0", "category:1", "category:2" -> {
-                            val index = focusedDpadTarget.substringAfter(':').toInt()
-                            when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> if (featuredItem != null) {
-                                    featuredFocusRequester
-                                } else {
-                                    firstFocusRequester
-                                }
-                                KeyEvent.KEYCODE_DPAD_DOWN ->
-                                    firstCatalogItemFocusRequester.takeIf {
-                                        firstVisibleCatalogIndexForFocus >= 0
-                                    }
-                                KeyEvent.KEYCODE_DPAD_LEFT ->
-                                    categoryFocusRequesters.getOrNull(index - 1)
-                                KeyEvent.KEYCODE_DPAD_RIGHT ->
-                                    categoryFocusRequesters.getOrNull(index + 1)
-                                else -> null
-                            }
-                        }
-                        "episode:0" -> when (direction) {
-                            KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
-                            KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
-                            else -> null
-                        }
-                        "episode:1" -> when (direction) {
-                            KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
-                            else -> null
-                        }
-                        else -> if (focusedDpadTarget.startsWith("catalog:")) {
-                            val parts = focusedDpadTarget.split(':')
-                            val catalogIndex = parts.getOrNull(1)?.toIntOrNull()
-                            val itemIndex = parts.getOrNull(2)?.toIntOrNull()
-                            if (
-                                direction == KeyEvent.KEYCODE_DPAD_UP &&
-                                catalogIndex == firstVisibleCatalogIndexForFocus &&
-                                itemIndex == 0
-                            ) {
-                                categoryFocusRequesters[
-                                    lastFocusedCategoryIndex.coerceIn(0, 2)
-                                ]
-                            } else {
-                                null
-                            }
-                        } else {
-                            null
-                        }
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> FocusDirection.Left
+                        else -> FocusDirection.Right
                     }
 
-                    // Keep Compose's spatial focus search as fallback when routed focus fails.
-                    val previousFocusedDpadTarget = focusedDpadTarget
-                    val routed: Boolean = if (target == null) {
-                        false
-                    } else {
-                        try {
-                            // requestFocus() returns Unit. Confirm the actual transfer through
-                            // the target's onFocusChanged callback before consuming the D-pad key.
-                            target.requestFocus()
-                            focusedDpadTarget != previousFocusedDpadTarget
-                        } catch (error: Exception) {
-                            Log.w(
-                                "CineHubFocusDiag",
-                                "tv dpad focus request failed target=$focusedDpadTarget",
-                                error
-                            )
-                            false
-                        }
-                    }
-                    if (target != null && !routed) {
-                        Log.d(
-                            "CineHubFocusDiag",
-                            "tv dpad focus transfer not observed; allowing spatial fallback " +
-                                "from=$previousFocusedDpadTarget"
-                        )
-                    }
-                    if (routed) pendingDpadKey = keyCode
-                    routed
+                    // FocusManager follows Compose focusProperties/dpadRoute and reports
+                    // whether focus actually moved. Do not infer success from callbacks,
+                    // which may update Compose state after this key event returns.
+                    val moved = focusManager.moveFocus(direction)
+                    if (moved) pendingDpadKey = keyCode
+                    moved
                 },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
