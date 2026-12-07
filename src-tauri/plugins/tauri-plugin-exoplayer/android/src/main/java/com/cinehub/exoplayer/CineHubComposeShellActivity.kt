@@ -1779,7 +1779,10 @@ private fun Modifier.dpadRoute(
     // Only consume an explicitly routed direction after focus actually moves.
     // If a lazy target is not attached yet, Compose can still use spatial navigation.
     target?.let { requester ->
-        runCatching { requester.requestFocus() }.getOrDefault(false)
+        runCatching {
+            requester.requestFocus()
+            true
+        }.getOrDefault(false)
     } ?: false
 }
 
