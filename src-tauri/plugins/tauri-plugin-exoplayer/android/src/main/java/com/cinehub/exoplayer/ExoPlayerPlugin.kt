@@ -361,6 +361,25 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("snapshot inicial Compose excede o limite permitido")
             return
         }
+        // A WebView reload creates a fresh JS bridge. Reattach it to the existing
+        // native session instead of opening a second Activity or losing the current screen.
+        val recovery = ComposeSessionBridge.recoveryState()
+        if (recovery != null) {
+            Log.i(
+                COMPOSE_INIT_TAG,
+                "stage=session_recovered result=accepted revision=${recovery.revision}"
+            )
+            invoke.resolve(
+                JSObject().apply {
+                    put("sessionId", recovery.sessionId)
+                    put("revision", recovery.revision)
+                    put("screen", recovery.screen)
+                    put("snapshot", recovery.payload)
+                    put("resumed", true)
+                }
+            )
+            return
+        }
         val sessionId = ComposeSessionBridge.newSessionId()
         if (!ComposeSessionBridge.beginSession(sessionId)) {
             Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected trace_id=$traceId")
@@ -375,7 +394,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
             act.startActivity(intent)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
-            invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
+            invoke.resolve(
+                JSObject().apply {
+                    put("sessionId", sessionId)
+                    put("revision", 0)
+                    put("screen", "home")
+                    put("snapshot", args.payload)
+                    put("resumed", false)
+                }
+            )
         } catch (error: Exception) {
             Log.e(
                 COMPOSE_INIT_TAG,
