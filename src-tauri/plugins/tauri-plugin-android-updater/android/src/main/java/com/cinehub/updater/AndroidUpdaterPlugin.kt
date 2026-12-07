@@ -581,7 +581,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private fun emitDownloadProgress(downloadedBytes: Long, totalBytes: Long, assetName: String, phase: String) {
         if (totalBytes <= 0L) return
         val downloaded = downloadedBytes.coerceIn(0L, totalBytes)
-        val percent = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+        val percent = AndroidUpdatePolicy.downloadProgressPercent(downloaded, totalBytes) ?: return
         val payload = JSObject().apply {
             put("downloadedBytes", downloaded)
             put("totalBytes", totalBytes)
