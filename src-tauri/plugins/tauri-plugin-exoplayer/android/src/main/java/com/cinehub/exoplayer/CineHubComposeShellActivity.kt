@@ -3816,6 +3816,15 @@ internal fun CineHubTvSessionScreen(
                                     else -> null
                                 }
                             }
+                            "episode:0" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
+                                KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
+                                else -> null
+                            }
+                            "episode:1" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
+                                else -> null
+                            }
                             else -> if (focusedDpadTarget.startsWith("catalog:")) {
                                 val parts = focusedDpadTarget.split(':')
                                 val catalogIndex = parts.getOrNull(1)?.toIntOrNull()
@@ -3834,16 +3843,6 @@ internal fun CineHubTvSessionScreen(
                             } else {
                                 null
                             }
-                            "episode:0" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
-                                KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
-                                else -> null
-                            }
-                            "episode:1" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
-                                else -> null
-                            }
-                            else -> null
                         }
                         val routed = target?.let {
                             runCatching { it.requestFocus() }.getOrDefault(false)
