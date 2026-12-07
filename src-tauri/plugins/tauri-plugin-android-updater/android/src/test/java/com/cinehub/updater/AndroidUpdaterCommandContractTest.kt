@@ -10,11 +10,11 @@ class AndroidUpdaterCommandContractTest {
         val source = File("src/main/java/com/cinehub/updater/AndroidUpdaterPlugin.kt").readText()
         val permissionFile = File("../permissions/android-runtime-commands.toml").readText()
 
-        val declaredCommands = Regex("""@Command\\s+fun\\s+(\\w+)\\s*\\(""")
+        val declaredCommands = Regex("""@Command\s+fun\s+(\w+)\s*\(""")
             .findAll(source)
             .map { it.groupValues[1] }
             .toSet()
-        val allowList = Regex("""commands\\.allow\\s*=\\s*\\[(.*?)]""", RegexOption.DOT_MATCHES_ALL)
+        val allowList = Regex("""commands\.allow\s*=\s*\[(.*?)]""", RegexOption.DOT_MATCHES_ALL)
             .find(permissionFile)
             ?.groupValues
             ?.get(1)
