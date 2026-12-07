@@ -3588,6 +3588,8 @@ internal fun CineHubTvSessionScreen(
     var selectedCategory by remember { mutableStateOf("movie") }
     var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
     var lastFocusedHomeTarget by remember { mutableStateOf("featured") }
+    var focusedDpadTarget by remember { mutableStateOf("root_back") }
+    var pendingDpadKey by remember { mutableStateOf<Int?>(null) }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3642,6 +3644,7 @@ internal fun CineHubTvSessionScreen(
         } else {
             firstFocusRequester
         }
+    val firstVisibleCatalogIndexForFocus = visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
     val visibleEpisodesToRestore = snapshot.detail?.episodes
         ?.take(CineHubComposeShellActivity.MAX_DETAIL_EPISODES)
         .orEmpty()
@@ -3734,7 +3737,103 @@ internal fun CineHubTvSessionScreen(
                 .padding(horizontal = 56.dp, vertical = 32.dp)
                 .focusRequester(rootFocusRequester)
                 .focusGroup()
-                .focusRestorer { initialFocusRequester },
+                .focusRestorer { initialFocusRequester }
+                .onPreviewKeyEvent { event ->
+                    val keyCode = event.nativeKeyEvent.keyCode
+                    val isDpadKey = keyCode in setOf(
+                        KeyEvent.KEYCODE_DPAD_UP,
+                        KeyEvent.KEYCODE_DPAD_DOWN,
+                        KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.KEYCODE_DPAD_RIGHT,
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP,
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN,
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT,
+                        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT
+                    )
+                    if (!isDpadKey) {
+                        false
+                    } else if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
+                        if (pendingDpadKey == keyCode) {
+                            pendingDpadKey = null
+                            true
+                        } else {
+                            false
+                        }
+                    } else if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                        val direction = when (keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP,
+                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
+                            KeyEvent.KEYCODE_DPAD_DOWN,
+                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                            KeyEvent.KEYCODE_DPAD_LEFT,
+                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+                            else -> KeyEvent.KEYCODE_DPAD_RIGHT
+                        }
+                        val target = when (focusedDpadTarget) {
+                            "root_back" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_DOWN -> when {
+                                    snapshot.screen == "details" &&
+                                        visibleEpisodesToRestore.isNotEmpty() ->
+                                        firstEpisodeFocusRequester
+                                    snapshot.screen == "home" && featuredItem != null ->
+                                        featuredFocusRequester
+                                    snapshot.screen == "home" ->
+                                        categoryFocusRequesters[
+                                            lastFocusedCategoryIndex.coerceIn(0, 2)
+                                        ]
+                                    else -> null
+                                }
+                                else -> null
+                            }
+                            "featured" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
+                                KeyEvent.KEYCODE_DPAD_DOWN ->
+                                    categoryFocusRequesters[
+                                        lastFocusedCategoryIndex.coerceIn(0, 2)
+                                    ]
+                                else -> null
+                            }
+                            "category:0", "category:1", "category:2" -> {
+                                val index = focusedDpadTarget.substringAfter(':').toInt()
+                                when (direction) {
+                                    KeyEvent.KEYCODE_DPAD_UP -> if (featuredItem != null) {
+                                        featuredFocusRequester
+                                    } else {
+                                        firstFocusRequester
+                                    }
+                                    KeyEvent.KEYCODE_DPAD_DOWN ->
+                                        firstCatalogItemFocusRequester.takeIf {
+                                            firstVisibleCatalogIndexForFocus >= 0
+                                        }
+                                    KeyEvent.KEYCODE_DPAD_LEFT ->
+                                        categoryFocusRequesters.getOrNull(index - 1)
+                                    KeyEvent.KEYCODE_DPAD_RIGHT ->
+                                        categoryFocusRequesters.getOrNull(index + 1)
+                                    else -> null
+                                }
+                            }
+                            "episode:0" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
+                                KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
+                                else -> null
+                            }
+                            "episode:1" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
+                                else -> null
+                            }
+                            else -> null
+                        }
+                        val routed = target?.let {
+                            runCatching { it.requestFocus() }.getOrDefault(false)
+                        } ?: false
+                        if (routed) {
+                            pendingDpadKey = keyCode
+                        }
+                        routed
+                    } else {
+                        false
+                    }
+                },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3758,6 +3857,7 @@ internal fun CineHubTvSessionScreen(
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
+                            if (it.isFocused) focusedDpadTarget = "root_back"
                             Log.i(
                                 "CineHubFocusDiag",
                                 "tv focus target=root_back focused=${it.isFocused} " +
@@ -3795,7 +3895,10 @@ internal fun CineHubTvSessionScreen(
                     onFocusDown = categoryFocusRequesters[
                         lastFocusedCategoryIndex.coerceIn(0, 2)
                     ],
-                    onFocused = { lastFocusedHomeTarget = "featured" },
+                    onFocused = {
+                        lastFocusedHomeTarget = "featured"
+                        focusedDpadTarget = "featured"
+                    },
                     onTargetPositioned = {
                         if (lastFocusedHomeTarget != "category" &&
                             lastFocusedHomeTarget != "catalog"
@@ -4136,6 +4239,7 @@ internal fun CineHubTvSessionScreen(
                                         .then(episodeFocusModifier)
                                         .onFocusChanged { state ->
                                             if (state.isFocused) {
+                                                focusedDpadTarget = "episode:$episodeIndex"
                                                 lastFocusedEpisodeKey = episodeItemKey
                                             }
                                         }
@@ -4264,6 +4368,7 @@ internal fun CineHubTvSessionScreen(
                                             }
                                             .onFocusChanged { state ->
                                                 if (state.isFocused) {
+                                                    focusedDpadTarget = "category:$index"
                                                     lastFocusedHomeTarget = "category"
                                                     lastFocusedCategoryIndex = index
                                                     Log.i(
