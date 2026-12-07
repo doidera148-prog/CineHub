@@ -4,16 +4,18 @@ package com.cinehub.exoplayer
  * Retains the latest session snapshot, not one snapshot per screen.
  *
  * A session has one visible screen at a time. Keeping multiple screens can replay
- * an older screen after a newer one (for example Home v3 followed by Details v2).
- * The single entry is also the recovery point when an Activity is detached while
- * a main-thread update is queued.
+ * an older screen after a newer one. Revisions also reject late asynchronous updates.
  */
 internal class ComposeSessionPendingSnapshots {
+    private var latestRevision = 0L
     private var latestSnapshot: Pair<String, String>? = null
 
     @Synchronized
-    fun put(screen: String, payload: String) {
+    fun put(revision: Long, screen: String, payload: String): Boolean {
+        if (revision <= latestRevision) return false
+        latestRevision = revision
         latestSnapshot = screen to payload
+        return true
     }
 
     @Synchronized
