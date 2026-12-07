@@ -64,6 +64,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1652,6 +1653,9 @@ private fun Modifier.dpadFocusTrace(target: String): Modifier {
  * input even when the target is not attached or cannot receive focus.
  */
 /**
+ * Derived from Google LLC's Apache-2.0 licensed Streampose ModifierUtils.kt (2023).
+ * Source: https://github.com/Dinesh2510/Streampose-Jetpack-Compose-Android-TV-Streaming-App
+ *
  * Handles horizontal (Left & Right) D-Pad Keys and consumes the event(s) so that the focus doesn't
  * accidentally move to another element.
  */
@@ -1659,7 +1663,7 @@ private fun Modifier.handleDPadKeyEvents(
     onLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
     onEnter: (() -> Unit)? = null
-): Modifier = androidx.compose.ui.input.key.onPreviewKeyEvent(this) { event ->
+): Modifier = this.onPreviewKeyEvent { event ->
     fun onActionUp(block: () -> Unit) {
         if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) block()
     }
