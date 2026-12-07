@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -3522,6 +3523,9 @@ internal fun CineHubTvSessionScreen(
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
+    val catalogListState = rememberLazyListState()
+    val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    var lastFocusedCatalogItemKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
     val streamsListFocusRequester = remember { FocusRequester() }
@@ -3541,6 +3545,33 @@ internal fun CineHubTvSessionScreen(
         } else {
             firstFocusRequester
         }
+    val catalogItemPositionToRestore = remember(visibleCatalogs, lastFocusedCatalogItemKey) {
+        var lazyItemIndex = 0
+        var targetIndex: Int? = null
+        visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
+            lazyItemIndex += 1 // Catalog heading.
+            catalog.items.forEachIndexed { itemIndex, item ->
+                val itemKey = "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                if (itemKey == lastFocusedCatalogItemKey) targetIndex = lazyItemIndex
+                lazyItemIndex += 1
+            }
+        }
+        targetIndex
+    }
+    LaunchedEffect(snapshot.screen, visibleCatalogs) {
+        if (snapshot.screen == "home") {
+            catalogItemFocusRequesters.clear()
+        }
+    }
+    LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
+        val itemKey = lastFocusedCatalogItemKey
+        val targetIndex = catalogItemPositionToRestore
+        if (snapshot.screen == "home" && itemKey != null && targetIndex != null) {
+            catalogListState.scrollToItem(targetIndex)
+            withFrameNanos { }
+            catalogItemFocusRequesters[itemKey]?.requestFocus()
+        }
+    }
     // Request entry focus once; regaining window focus must never override D-pad navigation.
     LaunchedEffect(snapshot.screen, initialFocusReady) {
         if (initialFocusReady) {
@@ -4079,6 +4110,7 @@ internal fun CineHubTvSessionScreen(
                         )
                     }
                     LazyColumn(
+                        state = catalogListState,
                         modifier = Modifier.weight(1f)
                             .focusRequester(catalogListFocusRequester)
                             .then(
@@ -4104,18 +4136,25 @@ internal fun CineHubTvSessionScreen(
                                     "catalog-item-$catalogIndex-${item.id}-$itemIndex"
                                 }
                             ) { itemIndex, item ->
+                                val itemKey = "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                                val itemFocusRequester = when {
+                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
+                                        firstCatalogItemFocusRequester
+                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 1 ->
+                                        secondCatalogItemFocusRequester
+                                    else -> remember(itemKey) { FocusRequester() }
+                                }
+                                catalogItemFocusRequesters[itemKey] = itemFocusRequester
                                 val catalogFocusModifier = when {
                                     catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
-                                        Modifier.focusRequester(firstCatalogItemFocusRequester)
-                                            .dpadRoute(
-                                                up = categoryFocusRequesters[
-                                                    lastFocusedCategoryIndex.coerceIn(0, 2)
-                                                ],
-                                                down = secondCatalogItemFocusRequester
-                                            )
+                                        Modifier.dpadRoute(
+                                            up = categoryFocusRequesters[
+                                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                                            ],
+                                            down = secondCatalogItemFocusRequester
+                                        )
                                     catalogIndex == firstVisibleCatalogIndex && itemIndex == 1 ->
-                                        Modifier.focusRequester(secondCatalogItemFocusRequester)
-                                            .dpadRoute(up = firstCatalogItemFocusRequester)
+                                        Modifier.dpadRoute(up = firstCatalogItemFocusRequester)
                                     else -> Modifier
                                 }
                                 TvButton(
@@ -4126,7 +4165,13 @@ internal fun CineHubTvSessionScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .focusRequester(itemFocusRequester)
                                         .then(catalogFocusModifier)
+                                        .onFocusChanged { state ->
+                                            if (state.isFocused) {
+                                                lastFocusedCatalogItemKey = itemKey
+                                            }
+                                        }
                                         .testTag(
                                             when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
