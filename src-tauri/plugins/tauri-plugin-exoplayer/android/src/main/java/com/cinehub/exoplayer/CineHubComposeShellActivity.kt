@@ -3765,92 +3765,92 @@ internal fun CineHubTvSessionScreen(
                             true
                         } else {
                             val direction = when (keyCode) {
-                            KeyEvent.KEYCODE_DPAD_UP,
-                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
-                            KeyEvent.KEYCODE_DPAD_DOWN,
-                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
-                            KeyEvent.KEYCODE_DPAD_LEFT,
-                            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
-                            else -> KeyEvent.KEYCODE_DPAD_RIGHT
-                        }
-                        val target: FocusRequester? = when (focusedDpadTarget) {
-                            "root_back" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_DOWN -> when {
-                                    snapshot.screen == "details" &&
-                                        visibleEpisodesToRestore.isNotEmpty() ->
-                                        firstEpisodeFocusRequester
-                                    snapshot.screen == "home" && featuredItem != null ->
-                                        featuredFocusRequester
-                                    snapshot.screen == "home" ->
+                                KeyEvent.KEYCODE_DPAD_UP,
+                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> KeyEvent.KEYCODE_DPAD_UP
+                                KeyEvent.KEYCODE_DPAD_DOWN,
+                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                                KeyEvent.KEYCODE_DPAD_LEFT,
+                                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+                                else -> KeyEvent.KEYCODE_DPAD_RIGHT
+                            }
+                            val target: FocusRequester? = when (focusedDpadTarget) {
+                                "root_back" -> when (direction) {
+                                    KeyEvent.KEYCODE_DPAD_DOWN -> when {
+                                        snapshot.screen == "details" &&
+                                            visibleEpisodesToRestore.isNotEmpty() ->
+                                            firstEpisodeFocusRequester
+                                        snapshot.screen == "home" && featuredItem != null ->
+                                            featuredFocusRequester
+                                        snapshot.screen == "home" ->
+                                            categoryFocusRequesters[
+                                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                                            ]
+                                        else -> null
+                                    }
+                                    else -> null
+                                }
+                                "featured" -> when (direction) {
+                                    KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
+                                    KeyEvent.KEYCODE_DPAD_DOWN ->
                                         categoryFocusRequesters[
                                             lastFocusedCategoryIndex.coerceIn(0, 2)
                                         ]
                                     else -> null
                                 }
-                                else -> null
-                            }
-                            "featured" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
-                                KeyEvent.KEYCODE_DPAD_DOWN ->
-                                    categoryFocusRequesters[
-                                        lastFocusedCategoryIndex.coerceIn(0, 2)
-                                    ]
-                                else -> null
-                            }
-                            "category:0", "category:1", "category:2" -> {
-                                val index = focusedDpadTarget.substringAfter(':').toInt()
-                                when (direction) {
-                                    KeyEvent.KEYCODE_DPAD_UP -> if (featuredItem != null) {
-                                        featuredFocusRequester
-                                    } else {
-                                        firstFocusRequester
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_DOWN ->
-                                        firstCatalogItemFocusRequester.takeIf {
-                                            firstVisibleCatalogIndexForFocus >= 0
+                                "category:0", "category:1", "category:2" -> {
+                                    val index = focusedDpadTarget.substringAfter(':').toInt()
+                                    when (direction) {
+                                        KeyEvent.KEYCODE_DPAD_UP -> if (featuredItem != null) {
+                                            featuredFocusRequester
+                                        } else {
+                                            firstFocusRequester
                                         }
-                                    KeyEvent.KEYCODE_DPAD_LEFT ->
-                                        categoryFocusRequesters.getOrNull(index - 1)
-                                    KeyEvent.KEYCODE_DPAD_RIGHT ->
-                                        categoryFocusRequesters.getOrNull(index + 1)
+                                        KeyEvent.KEYCODE_DPAD_DOWN ->
+                                            firstCatalogItemFocusRequester.takeIf {
+                                                firstVisibleCatalogIndexForFocus >= 0
+                                            }
+                                        KeyEvent.KEYCODE_DPAD_LEFT ->
+                                            categoryFocusRequesters.getOrNull(index - 1)
+                                        KeyEvent.KEYCODE_DPAD_RIGHT ->
+                                            categoryFocusRequesters.getOrNull(index + 1)
+                                        else -> null
+                                    }
+                                }
+                                "episode:0" -> when (direction) {
+                                    KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
+                                    KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
                                     else -> null
                                 }
-                            }
-                            "episode:0" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
-                                KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
-                                else -> null
-                            }
-                            "episode:1" -> when (direction) {
-                                KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
-                                else -> null
-                            }
-                            else -> if (focusedDpadTarget.startsWith("catalog:")) {
-                                val parts = focusedDpadTarget.split(':')
-                                val catalogIndex = parts.getOrNull(1)?.toIntOrNull()
-                                val itemIndex = parts.getOrNull(2)?.toIntOrNull()
-                                if (
-                                    direction == KeyEvent.KEYCODE_DPAD_UP &&
-                                    catalogIndex == firstVisibleCatalogIndexForFocus &&
-                                    itemIndex == 0
-                                ) {
-                                    categoryFocusRequesters[
-                                        lastFocusedCategoryIndex.coerceIn(0, 2)
-                                    ]
+                                "episode:1" -> when (direction) {
+                                    KeyEvent.KEYCODE_DPAD_UP -> firstEpisodeFocusRequester
+                                    else -> null
+                                }
+                                else -> if (focusedDpadTarget.startsWith("catalog:")) {
+                                    val parts = focusedDpadTarget.split(':')
+                                    val catalogIndex = parts.getOrNull(1)?.toIntOrNull()
+                                    val itemIndex = parts.getOrNull(2)?.toIntOrNull()
+                                    if (
+                                        direction == KeyEvent.KEYCODE_DPAD_UP &&
+                                        catalogIndex == firstVisibleCatalogIndexForFocus &&
+                                        itemIndex == 0
+                                    ) {
+                                        categoryFocusRequesters[
+                                            lastFocusedCategoryIndex.coerceIn(0, 2)
+                                        ]
+                                    } else {
+                                        null
+                                    }
                                 } else {
                                     null
                                 }
-                            } else {
-                                null
                             }
-                        }
-                        val routed = target?.let {
-                            runCatching {
-                                it.requestFocus()
-                                true
-                            }.getOrDefault(false)
-                        } ?: false
-                            if (routed) {
+                            val routed = target?.let {
+                                runCatching {
+                                    it.requestFocus()
+                                    true
+                                }.getOrDefault(false)
+                            } ?: false
+                                if (routed) {
                                 pendingDpadKey = keyCode
                             }
                             routed
@@ -4569,14 +4569,14 @@ internal fun CineHubTvSessionScreen(
                                                 Column(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalArrangement =
-                                                        Arrangement.spacedBy(8.dp),
+                                                    Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
                                                     if (!item.poster.isNullOrBlank()) {
                                                         AsyncImage(
                                                             model = item.poster,
                                                             contentDescription =
-                                                                "Pôster de ${item.title}",
+                                                            "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(176.dp)
@@ -4602,14 +4602,14 @@ internal fun CineHubTvSessionScreen(
                                                         item.title,
                                                         color = Color.White,
                                                         style =
-                                                            TvMaterialTheme.typography.titleMedium
+                                                        TvMaterialTheme.typography.titleMedium
                                                     )
                                                     if (item.subtitle.isNotBlank()) {
                                                         TvText(
                                                             item.subtitle,
                                                             color = Color.LightGray,
                                                             style =
-                                                                TvMaterialTheme.typography.bodySmall
+                                                            TvMaterialTheme.typography.bodySmall
                                                         )
                                                     }
                                                 }
