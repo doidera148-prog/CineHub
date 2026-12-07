@@ -3850,17 +3850,21 @@ internal fun CineHubTvSessionScreen(
                     }
 
                     // Keep Compose's spatial focus search as fallback when routed focus fails.
-                    val routed = target?.let {
-                        runCatching {
-                            it.requestFocus()
-                        }.onFailure { error ->
+                    val routed: Boolean = if (target == null) {
+                        false
+                    } else {
+                        try {
+                            val focusRequested: Boolean = target.requestFocus()
+                            focusRequested
+                        } catch (error: Exception) {
                             Log.w(
                                 "CineHubFocusDiag",
                                 "tv dpad focus request failed target=$focusedDpadTarget",
                                 error
                             )
-                        }.getOrDefault(false)
-                    } ?: false
+                            false
+                        }
+                    }
                     if (routed) pendingDpadKey = keyCode
                     routed
                 },
