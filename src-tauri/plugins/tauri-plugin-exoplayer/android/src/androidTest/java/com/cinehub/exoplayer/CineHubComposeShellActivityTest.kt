@@ -70,6 +70,21 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun featuredHeroFocusIsRestoredAfterReturningFromDetails() {
+        val homeSnapshot = composeRule.activity.snapshot
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        composeRule.activity.showSnapshot(ComposeSessionSnapshot(screen = "details"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(homeSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+    }
+
+    @Test
     fun catalogCardsRemainNavigableAfterLazyComposition() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
@@ -114,9 +129,12 @@ class CineHubComposeShellActivityTest {
             )
         )
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
