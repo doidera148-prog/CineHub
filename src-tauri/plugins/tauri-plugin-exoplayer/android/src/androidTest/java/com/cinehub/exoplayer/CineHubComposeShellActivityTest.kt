@@ -174,11 +174,25 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun longAnimeEpisodeListRemainsAliveWhileDpadScrollsLazyItems() {
-        val videos = (1..24).joinToString(",") { episode ->
-            """{"id":"anime-test:1:$episode","title":"Episódio $episode","season":1,"episode":$episode}"""
+        val videos = org.json.JSONArray().apply {
+            (1..24).forEach { episode ->
+                put(
+                    org.json.JSONObject()
+                        .put("id", "anime-test:1:$episode")
+                        .put("title", "Episódio $episode")
+                        .put("season", 1)
+                        .put("episode", episode)
+                )
+            }
         }
-        val payload =
-            """{"id":"anime-test","kind":"series","contentKind":"anime","name":"Anime de teste","description":"Sinopse","videos":[$videos]}"""
+        val payload = org.json.JSONObject()
+            .put("id", "anime-test")
+            .put("kind", "series")
+            .put("contentKind", "anime")
+            .put("name", "Anime de teste")
+            .put("description", "Sinopse")
+            .put("videos", videos)
+            .toString()
         val detailSnapshot = parseComposeSessionSnapshot("details", payload)
             ?: throw AssertionError("Valid anime detail snapshot must parse")
         composeRule.activity.showSnapshot(detailSnapshot)
