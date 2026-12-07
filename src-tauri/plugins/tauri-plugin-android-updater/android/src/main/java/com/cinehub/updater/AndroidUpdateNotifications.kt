@@ -243,7 +243,8 @@ internal class AndroidUpdateNotificationWorker(
             .setContentText("$releaseName · $channelLabel")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "A versão $tag está disponível. Abra o CineHub e acesse Configurações → Atualizações para revisar e instalar."
+                    "A versão $tag está disponível. Abra o CineHub e acesse Configurações → " +
+                        "Atualizações para revisar e instalar."
                 )
             )
             .setContentIntent(pendingIntent)
