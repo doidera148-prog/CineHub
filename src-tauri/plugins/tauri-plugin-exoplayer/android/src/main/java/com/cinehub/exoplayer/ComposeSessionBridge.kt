@@ -114,11 +114,17 @@ internal object ComposeSessionBridge {
     }
 
     @Synchronized
-    fun updateSnapshot(sessionId: String, screen: String, payload: String): Boolean {
+    fun updateSnapshot(
+        sessionId: String,
+        revision: Long,
+        screen: String,
+        payload: String
+    ): Boolean {
         val current = active?.takeIf { it.id == sessionId } ?: return false
         // Always retain the newest state before posting. If detach wins the race,
         // the replacement Activity can still restore this exact snapshot.
-        current.pendingSnapshots.put(screen, payload)
+        // Late completions from asynchronous frontend work must never roll state back.
+        if (!current.pendingSnapshots.put(revision, screen, payload)) return true
         val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return true
         mainHandler.post {
             val latest = active
