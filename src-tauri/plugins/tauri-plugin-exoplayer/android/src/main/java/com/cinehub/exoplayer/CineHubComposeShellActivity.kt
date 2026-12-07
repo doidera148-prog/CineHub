@@ -4401,7 +4401,8 @@ internal fun CineHubTvSessionScreen(
                                                                 firstVisibleCatalogIndex &&
                                                                 itemIndex == 0 ->
                                                                 "compose-tv-first-catalog-item"
-                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                            catalogIndex ==
+                                                                firstVisibleCatalogIndex &&
                                                                 itemIndex == 1 ->
                                                                 "compose-tv-second-catalog-item"
                                                             else ->
