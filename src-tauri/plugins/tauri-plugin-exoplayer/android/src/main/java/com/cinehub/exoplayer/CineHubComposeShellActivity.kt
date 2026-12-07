@@ -1747,39 +1747,20 @@ fun Modifier.handleDPadKeyEvents(
 }
 
 /**
- * Routes D-pad focus changes using the same key-event semantics as Streampose:
- * callbacks execute on ACTION_UP; the five-direction listener consumes mapped
- * ACTION_UP events while ACTION_DOWN continues through Compose.
- *
- * Compose remains responsible for executing the focus move, scrolling lazy/
- * scrollable containers into view, and falling back to spatial navigation
- * whenever a direction has no explicit destination. FocusRequester.requestFocus()
- * returns whether focus was successfully moved; only consume the key when it
- * returns true so an unavailable target can fall back to Compose spatial focus.
+ * Declares directional focus destinations to Compose instead of intercepting
+ * key events manually. Compose then owns focus movement, lazy-list scrolling,
+ * focus validation, and spatial fallback when a destination is unavailable.
  */
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = onPreviewKeyEvent { event ->
-    if (event.nativeKeyEvent.action != KeyEvent.ACTION_UP) {
-        return@onPreviewKeyEvent false
-    }
-
-    val target = when (event.nativeKeyEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
-        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
-        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
-        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
-        else -> null
-    }
-
-    // FocusRequester.requestFocus() returns Unit. Consume only when the
-    // request completes without throwing; otherwise let Compose try spatial navigation.
-    target?.let { requester ->
-        runCatching { requester.requestFocus() }.isSuccess
-    } ?: false
+): Modifier = focusProperties {
+    up?.let { this.up = it }
+    down?.let { this.down = it }
+    left?.let { this.left = it }
+    right?.let { this.right = it }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
