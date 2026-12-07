@@ -3513,13 +3513,22 @@ internal fun CineHubTvSessionScreen(
             snapshot.catalogs
         }
     }
+    val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
+    val catalogListFocusRequester = remember { FocusRequester() }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
+    val streamsListFocusRequester = remember { FocusRequester() }
+    val firstStreamFocusRequester = remember { FocusRequester() }
+    val episodesListFocusRequester = remember { FocusRequester() }
     val firstEpisodeFocusRequester = remember { FocusRequester() }
     val secondEpisodeFocusRequester = remember { FocusRequester() }
+    val searchListFocusRequester = remember { FocusRequester() }
+    val firstSearchItemFocusRequester = remember { FocusRequester() }
+    val addonsListFocusRequester = remember { FocusRequester() }
+    val firstAddonFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     val initialFocusRequester =
@@ -3549,8 +3558,9 @@ internal fun CineHubTvSessionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 56.dp, vertical = 32.dp)
+                .focusRequester(rootFocusRequester)
                 .focusGroup()
-                .focusRestorer(),
+                .focusRestorer { initialFocusRequester },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3567,7 +3577,10 @@ internal fun CineHubTvSessionScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 TvButton(
-                    onClick = { onNavigate("back") },
+                    onClick = {
+                        rootFocusRequester.saveFocusedChild()
+                        onNavigate("back")
+                    },
                     modifier = Modifier
                         .focusRequester(firstFocusRequester)
                         .onFocusChanged {
@@ -3646,12 +3659,32 @@ internal fun CineHubTvSessionScreen(
                         }
                     val installed = root?.optJSONArray("installed") ?: org.json.JSONArray()
                     val community = root?.optJSONArray("community") ?: org.json.JSONArray()
+                    val firstCommunityActionIndex = if (installed.length() == 0) {
+                        (0 until community.length()).firstOrNull { index ->
+                            val entry = community.optJSONObject(index)
+                            val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
+                            entry?.optBoolean("installed", false) != true &&
+                                (communityQuery.isBlank() || name.contains(communityQuery, true))
+                        }
+                    } else {
+                        null
+                    }
+                    val hasAddonFocusTarget =
+                        installed.length() > 0 || firstCommunityActionIndex != null
                     TvText(
                         "Addons instalados (${installed.length()})",
                         style = TvMaterialTheme.typography.titleLarge
                     )
                     LazyColumn(
-                        modifier = Modifier.weight(1f).focusRestorer(),
+                        modifier = Modifier.weight(1f)
+                            .focusRequester(addonsListFocusRequester)
+                            .then(
+                                if (hasAddonFocusTarget) {
+                                    Modifier.focusRestorer { firstAddonFocusRequester }
+                                } else {
+                                    Modifier.focusRestorer()
+                                }
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed((0 until installed.length()).toList()) { _, index ->
@@ -3664,9 +3697,18 @@ internal fun CineHubTvSessionScreen(
                                         color = Color.LightGray
                                     )
                                 }
-                                TvButton(onClick = {
-                                    onAddonAction("remove", entry?.optString("id").orEmpty())
-                                }) { TvText("Remover") }
+                                TvButton(
+                                    onClick = {
+                                        addonsListFocusRequester.saveFocusedChild()
+                                        rootFocusRequester.saveFocusedChild()
+                                        onAddonAction("remove", entry?.optString("id").orEmpty())
+                                    },
+                                    modifier = if (index == 0) {
+                                        Modifier.focusRequester(firstAddonFocusRequester)
+                                    } else {
+                                        Modifier
+                                    }
+                                ) { TvText("Remover") }
                             }
                         }
                         item {
@@ -3684,10 +3726,17 @@ internal fun CineHubTvSessionScreen(
                                     TvButton(
                                         enabled = entry?.optBoolean("installed", false) != true,
                                         onClick = {
+                                            addonsListFocusRequester.saveFocusedChild()
+                                            rootFocusRequester.saveFocusedChild()
                                             onAddonAction(
                                                 "install",
                                                 entry?.optString("id").orEmpty()
                                             )
+                                        },
+                                        modifier = if (index == firstCommunityActionIndex) {
+                                            Modifier.focusRequester(firstAddonFocusRequester)
+                                        } else {
+                                            Modifier
                                         }
                                     ) { TvText("Instalar") }
                                 }
@@ -3765,7 +3814,15 @@ internal fun CineHubTvSessionScreen(
                         ) { TvText(snapshot.streams.retryLabel) }
                     }
                     LazyColumn(
-                        modifier = Modifier.weight(1f).focusRestorer(),
+                        modifier = Modifier.weight(1f)
+                            .focusRequester(streamsListFocusRequester)
+                            .then(
+                                if (snapshot.streams.options.isNotEmpty()) {
+                                    Modifier.focusRestorer { firstStreamFocusRequester }
+                                } else {
+                                    Modifier.focusRestorer()
+                                }
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(snapshot.streams.options) { index, option ->
@@ -3773,12 +3830,20 @@ internal fun CineHubTvSessionScreen(
                                 enabled = !snapshot.streams.isBusy &&
                                     (option.playable || option.external),
                                 onClick = {
+                                    streamsListFocusRequester.saveFocusedChild()
+                                    rootFocusRequester.saveFocusedChild()
                                     onStreamPick(
                                         index,
                                         if (option.playable) "play" else "external"
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().then(
+                                    if (index == 0) {
+                                        Modifier.focusRequester(firstStreamFocusRequester)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                             ) {
                                 Column(Modifier.fillMaxWidth()) {
                                     TvText(option.name)
@@ -3814,7 +3879,9 @@ internal fun CineHubTvSessionScreen(
                         }) { TvText("Ver fontes disponíveis") }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.weight(1f).focusRestorer(),
+                            modifier = Modifier.weight(1f)
+                                .focusRequester(episodesListFocusRequester)
+                                .focusRestorer { firstEpisodeFocusRequester },
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(
@@ -3840,6 +3907,8 @@ internal fun CineHubTvSessionScreen(
                                             snapshot.detail.kind,
                                             snapshot.detail.contentKind
                                         )
+                                        episodesListFocusRequester.saveFocusedChild()
+                                        rootFocusRequester.saveFocusedChild()
                                         onStreamSelect(
                                             "episode",
                                             episode.id,
@@ -3878,8 +3947,18 @@ internal fun CineHubTvSessionScreen(
                         enabled = query.isNotBlank(),
                         onClick = { onSearch(query) }
                     ) { TvText("Buscar") }
+                    val firstSearchCatalogIndex =
+                        snapshot.catalogs.indexOfFirst { it.items.isNotEmpty() }
                     LazyColumn(
-                        modifier = Modifier.weight(1f).focusRestorer(),
+                        modifier = Modifier.weight(1f)
+                            .focusRequester(searchListFocusRequester)
+                            .then(
+                                if (firstSearchCatalogIndex >= 0) {
+                                    Modifier.focusRestorer { firstSearchItemFocusRequester }
+                                } else {
+                                    Modifier.focusRestorer()
+                                }
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         snapshot.catalogs.forEachIndexed { catalogIndex, catalog ->
@@ -3894,10 +3973,22 @@ internal fun CineHubTvSessionScreen(
                                 key = { itemIndex, item ->
                                     "search-item-$catalogIndex-${item.id}-$itemIndex"
                                 }
-                            ) { _, item ->
+                            ) { itemIndex, item ->
                                 TvButton(
-                                    onClick = { onSelect(item) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    onClick = {
+                                        searchListFocusRequester.saveFocusedChild()
+                                        rootFocusRequester.saveFocusedChild()
+                                        onSelect(item)
+                                    },
+                                    modifier = Modifier.fillMaxWidth().then(
+                                        if (catalogIndex == firstSearchCatalogIndex &&
+                                            itemIndex == 0
+                                        ) {
+                                            Modifier.focusRequester(firstSearchItemFocusRequester)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -3948,7 +4039,7 @@ internal fun CineHubTvSessionScreen(
                                             }
                                             .dpadRoute(
                                                 up = firstFocusRequester,
-                                                down = if (visibleCatalogs.isNotEmpty()) {
+                                                down = if (firstVisibleCatalogIndex >= 0) {
                                                     firstCatalogItemFocusRequester
                                                 } else {
                                                     null
@@ -3972,8 +4063,18 @@ internal fun CineHubTvSessionScreen(
                             }
                         )
                     }
+                    val firstVisibleCatalogIndex =
+                        visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     LazyColumn(
-                        modifier = Modifier.weight(1f).focusRestorer(),
+                        modifier = Modifier.weight(1f)
+                            .focusRequester(catalogListFocusRequester)
+                            .then(
+                                if (firstVisibleCatalogIndex >= 0) {
+                                    Modifier.focusRestorer { firstCatalogItemFocusRequester }
+                                } else {
+                                    Modifier.focusRestorer()
+                                }
+                            ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
@@ -3991,7 +4092,7 @@ internal fun CineHubTvSessionScreen(
                                 }
                             ) { itemIndex, item ->
                                 val catalogFocusModifier = when {
-                                    catalogIndex == 0 && itemIndex == 0 ->
+                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
                                         Modifier.focusRequester(firstCatalogItemFocusRequester)
                                             .dpadRoute(
                                                 up = categoryFocusRequesters[
@@ -3999,21 +4100,27 @@ internal fun CineHubTvSessionScreen(
                                                 ],
                                                 down = secondCatalogItemFocusRequester
                                             )
-                                    catalogIndex == 0 && itemIndex == 1 ->
+                                    catalogIndex == firstVisibleCatalogIndex && itemIndex == 1 ->
                                         Modifier.focusRequester(secondCatalogItemFocusRequester)
                                             .dpadRoute(up = firstCatalogItemFocusRequester)
                                     else -> Modifier
                                 }
                                 TvButton(
-                                    onClick = { onSelect(item) },
+                                    onClick = {
+                                        catalogListFocusRequester.saveFocusedChild()
+                                        rootFocusRequester.saveFocusedChild()
+                                        onSelect(item)
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .then(catalogFocusModifier)
                                         .testTag(
                                             when {
-                                                catalogIndex == 0 && itemIndex == 0 ->
+                                                catalogIndex == firstVisibleCatalogIndex &&
+                                                    itemIndex == 0 ->
                                                     "compose-tv-first-catalog-item"
-                                                catalogIndex == 0 && itemIndex == 1 ->
+                                                catalogIndex == firstVisibleCatalogIndex &&
+                                                    itemIndex == 1 ->
                                                     "compose-tv-second-catalog-item"
                                                 else -> "compose-tv-catalog-item-${item.id}"
                                             }
@@ -4051,7 +4158,10 @@ internal fun CineHubTvSessionScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("home", "search", "library", "addons", "settings").forEach { route ->
                     TvButton(
-                        onClick = { onNavigate(route) }
+                        onClick = {
+                            rootFocusRequester.saveFocusedChild()
+                            onNavigate(route)
+                        }
                     ) { TvText(route.replaceFirstChar { it.uppercase() }) }
                 }
             }
