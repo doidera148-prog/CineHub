@@ -3507,8 +3507,9 @@ internal fun CineHubTvSessionScreen(
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
-    var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
-    var lastFocusedCategoryIndex by remember(snapshot.screen) { mutableStateOf(0) }
+    // Preserve the selected category and its focus across snapshot-driven route changes.
+    var selectedCategory by remember { mutableStateOf("movie") }
+    var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3535,7 +3536,11 @@ internal fun CineHubTvSessionScreen(
     val inputModeManager = LocalInputModeManager.current
     var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     val initialFocusRequester =
-        if (snapshot.screen == "home") categoryFocusRequesters[0] else firstFocusRequester
+        if (snapshot.screen == "home") {
+            categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
+        } else {
+            firstFocusRequester
+        }
     // Request entry focus once; regaining window focus must never override D-pad navigation.
     LaunchedEffect(snapshot.screen, initialFocusReady) {
         if (initialFocusReady) {
