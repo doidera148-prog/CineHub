@@ -1874,7 +1874,7 @@ internal fun CineHubComposeSettings(
                     runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         initialFocusRequestSubmitted = true
-                        target.requestFocus()
+                        updaterCheckFocusRequester.requestFocus()
                     }.onFailure { error ->
                         initialFocusRequestSubmitted = false
                         Log.w(
@@ -3711,7 +3711,7 @@ internal fun CineHubTvSessionScreen(
             // force an input-mode transition here: on some TV/test hosts that
             // transition throws and prevents the initial FocusRequester request.
             runCatching {
-                initialFocusRequester.requestFocus()
+                target.requestFocus()
             }.onFailure { error ->
                 Log.w(
                     "CineHubFocusDiag",
