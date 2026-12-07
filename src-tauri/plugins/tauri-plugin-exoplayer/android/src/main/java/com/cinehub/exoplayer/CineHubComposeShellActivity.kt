@@ -3813,11 +3813,13 @@ internal fun CineHubTvSessionScreen(
                             onClick = { onStreamPick(-1, "retry") }
                         ) { TvText(snapshot.streams.retryLabel) }
                     }
+                    val firstStreamFocusableIndex =
+                        snapshot.streams.options.indexOfFirst { it.playable || it.external }
                     LazyColumn(
                         modifier = Modifier.weight(1f)
                             .focusRequester(streamsListFocusRequester)
                             .then(
-                                if (snapshot.streams.options.isNotEmpty()) {
+                                if (firstStreamFocusableIndex >= 0) {
                                     Modifier.focusRestorer { firstStreamFocusRequester }
                                 } else {
                                     Modifier.focusRestorer()
@@ -3838,7 +3840,7 @@ internal fun CineHubTvSessionScreen(
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth().then(
-                                    if (index == 0) {
+                                    if (index == firstStreamFocusableIndex) {
                                         Modifier.focusRequester(firstStreamFocusRequester)
                                     } else {
                                         Modifier
@@ -4054,6 +4056,8 @@ internal fun CineHubTvSessionScreen(
                                 }
                         }
                     }
+                    val firstVisibleCatalogIndex =
+                        visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     if (visibleCatalogs.isEmpty()) {
                         TvText(
                             if (snapshot.screen == "home") {
@@ -4063,8 +4067,6 @@ internal fun CineHubTvSessionScreen(
                             }
                         )
                     }
-                    val firstVisibleCatalogIndex =
-                        visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                     LazyColumn(
                         modifier = Modifier.weight(1f)
                             .focusRequester(catalogListFocusRequester)
