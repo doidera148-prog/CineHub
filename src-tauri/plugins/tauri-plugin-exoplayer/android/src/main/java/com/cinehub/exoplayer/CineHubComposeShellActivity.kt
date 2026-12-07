@@ -90,6 +90,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onKeyEvent
@@ -3492,6 +3493,84 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
     }
 }
 
+@Composable
+private fun CineHubTvFeaturedHero(
+    item: PreviewItem,
+    focusRequester: FocusRequester,
+    onFocusUp: FocusRequester,
+    onFocusDown: FocusRequester,
+    onSelect: (PreviewItem) -> Unit
+) {
+    TvButton(
+        onClick = { onSelect(item) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp)
+            .focusRequester(focusRequester)
+            .dpadRoute(up = onFocusUp, down = onFocusDown)
+            .testTag("compose-tv-featured-hero")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF171B2A))
+        ) {
+            if (!item.poster.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.poster,
+                    contentDescription = "Imagem de destaque de ${item.title}",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x22090B12),
+                                Color(0xE6090B12),
+                                Color(0xFF090B12)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 28.dp, vertical = 22.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    TvText(
+                        "DESTAQUE",
+                        color = Color(0xFFC4B5FD),
+                        style = TvMaterialTheme.typography.labelLarge
+                    )
+                    TvText(
+                        item.title,
+                        color = Color.White,
+                        style = TvMaterialTheme.typography.headlineMedium
+                    )
+                    if (item.subtitle.isNotBlank()) {
+                        TvText(
+                            item.subtitle,
+                            color = Color(0xFFE2E8F0),
+                            style = TvMaterialTheme.typography.bodyLarge
+                        )
+                    }
+                    TvText(
+                        "Ver detalhes",
+                        color = Color(0xFFDDD6FE),
+                        style = TvMaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CineHubTvSessionScreen(
@@ -3520,6 +3599,8 @@ internal fun CineHubTvSessionScreen(
     }
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
+    val featuredFocusRequester = remember { FocusRequester() }
+    val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog -> catalog.items.firstOrNull() }
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
@@ -3543,7 +3624,9 @@ internal fun CineHubTvSessionScreen(
     val inputModeManager = LocalInputModeManager.current
     var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     val initialFocusRequester =
-        if (snapshot.screen == "home") {
+        if (snapshot.screen == "home" && featuredItem != null) {
+            featuredFocusRequester
+        } else if (snapshot.screen == "home") {
             categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
         } else {
             firstFocusRequester
@@ -3661,6 +3744,8 @@ internal fun CineHubTvSessionScreen(
                         }
                         .dpadRoute(
                             down = when {
+                                snapshot.screen == "home" && featuredItem != null ->
+                                    featuredFocusRequester
                                 snapshot.screen == "home" &&
                                     !snapshot.telemetryConsentRequired -> categoryFocusRequesters[
                                     lastFocusedCategoryIndex.coerceIn(0, 2)
@@ -3673,6 +3758,17 @@ internal fun CineHubTvSessionScreen(
                         )
                         .testTag("compose-tv-root-back")
                 ) { TvText("Voltar") }
+            }
+            if (snapshot.screen == "home" && featuredItem != null) {
+                CineHubTvFeaturedHero(
+                    item = featuredItem,
+                    focusRequester = featuredFocusRequester,
+                    onFocusUp = firstFocusRequester,
+                    onFocusDown = categoryFocusRequesters[
+                        lastFocusedCategoryIndex.coerceIn(0, 2)
+                    ],
+                    onSelect = onSelect
+                )
             }
             if (snapshot.message.isNotBlank()) {
                 TvText(
@@ -4131,7 +4227,11 @@ internal fun CineHubTvSessionScreen(
                                                 }
                                             }
                                             .dpadRoute(
-                                                up = firstFocusRequester,
+                                                up = if (featuredItem != null) {
+                                                    featuredFocusRequester
+                                                } else {
+                                                    firstFocusRequester
+                                                },
                                                 down = if (firstVisibleCatalogIndex >= 0) {
                                                     firstCatalogItemFocusRequester
                                                 } else {
