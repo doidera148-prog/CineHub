@@ -583,12 +583,13 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             val downloadedFingerprints = AndroidUpdatePolicy.signerCertificateFingerprints(
                 downloadedSigners
             )
+            val diagnosticTimestamp = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                Locale.ROOT
+            ).format(java.util.Date())
             val details = buildString {
                 appendLine("Diagnóstico da atualização CineHub")
-                appendLine(
-                    "Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)" +
-                        ".format(java.util.Date())}"
-                )
+                appendLine("Data: $diagnosticTimestamp")
                 appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("Pacote: ${activity.packageName}")
                 appendLine("Versão instalada: ${currentPackageInfo().versionName}")
