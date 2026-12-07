@@ -3711,7 +3711,12 @@ internal fun CineHubTvSessionScreen(
 
     // The initial request can run before Android grants window focus. Retry only
     // until Compose confirms real focus; never request again after D-pad navigation.
-    LaunchedEffect(initialFocusTarget, initialFocusObserved, restoringCatalogItem, restoringEpisode) {
+    LaunchedEffect(
+        initialFocusTarget,
+        initialFocusObserved,
+        restoringCatalogItem,
+        restoringEpisode
+    ) {
         val target = initialFocusTarget
         if (
             target != null &&
@@ -3730,7 +3735,8 @@ internal fun CineHubTvSessionScreen(
                     initialFocusRequestSubmitted = requestSucceeded
                     Log.i(
                         "CineHubFocusDiag",
-                        "tv initial focus attempt=${attempt + 1} requestSucceeded=$requestSucceeded " +
+                        "tv initial focus attempt=${attempt + 1} " +
+                            "requestSucceeded=$requestSucceeded " +
                             "windowFocus=${composeHostView.hasWindowFocus()} " +
                             "targetReady=true"
                     )
