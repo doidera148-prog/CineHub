@@ -2000,6 +2000,7 @@ internal fun CineHubComposeSettings(
     val updateAvailable = updater?.optBoolean("updateAvailable", false) == true
     val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
+    val updateDownloading = updater?.optBoolean("updateDownloading", false) == true
     val updateProgress = updater?.optJSONObject("updateProgress")
     val updateProgressPercent = updateProgress?.optInt("percent", -1) ?: -1
     val updateDownloadedBytes = updateProgress?.optLong("downloadedBytes", 0L) ?: 0L
@@ -2435,7 +2436,7 @@ internal fun CineHubComposeSettings(
                     if (updateNotes.isNotBlank()) {
                         Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     }
-                    if (updateBusy) {
+                    if (updateDownloading) {
                         val progressLabel = when (updateProgressPhase) {
                             "verify" -> "Download concluído · verificando integridade e assinatura"
                             "ready" -> "APK verificado · preparando instalador"
