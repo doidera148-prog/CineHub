@@ -3603,12 +3603,16 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
-    val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog -> catalog.items.firstOrNull() }
+    val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog ->
+        catalog.items.firstOrNull()
+    }
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
     val catalogListState = rememberLazyListState()
-    val catalogRowStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+    val catalogRowStates = remember {
+        mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
+    }
     val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastFocusedCatalogItemKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
@@ -4393,25 +4397,29 @@ internal fun CineHubTvSessionScreen(
                                                     }
                                                     .testTag(
                                                         when {
-                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                            catalogIndex ==
+                                                                firstVisibleCatalogIndex &&
                                                                 itemIndex == 0 ->
                                                                 "compose-tv-first-catalog-item"
                                                             catalogIndex == firstVisibleCatalogIndex &&
                                                                 itemIndex == 1 ->
                                                                 "compose-tv-second-catalog-item"
-                                                            else -> "compose-tv-catalog-item-${item.id}"
+                                                            else ->
+                                                                "compose-tv-catalog-item-${item.id}"
                                                         }
                                                     )
                                             ) {
                                                 Column(
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement =
+                                                        Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
                                                     if (!item.poster.isNullOrBlank()) {
                                                         AsyncImage(
                                                             model = item.poster,
-                                                            contentDescription = "Pôster de ${item.title}",
+                                                            contentDescription =
+                                                                "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(176.dp)
@@ -4436,13 +4444,15 @@ internal fun CineHubTvSessionScreen(
                                                     TvText(
                                                         item.title,
                                                         color = Color.White,
-                                                        style = TvMaterialTheme.typography.titleMedium
+                                                        style =
+                                                            TvMaterialTheme.typography.titleMedium
                                                     )
                                                     if (item.subtitle.isNotBlank()) {
                                                         TvText(
                                                             item.subtitle,
                                                             color = Color.LightGray,
-                                                            style = TvMaterialTheme.typography.bodySmall
+                                                            style =
+                                                                TvMaterialTheme.typography.bodySmall
                                                         )
                                                     }
                                                 }
