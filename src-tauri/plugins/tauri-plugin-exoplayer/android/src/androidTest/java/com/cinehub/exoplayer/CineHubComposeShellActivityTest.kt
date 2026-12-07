@@ -171,6 +171,44 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
     }
 
+
+    @Test
+    fun longAnimeEpisodeListRemainsAliveWhileDpadScrollsLazyItems() {
+        val videos = (1..24).joinToString(",") { episode ->
+            """{"id":"anime-test:1:$episode","title":"Episódio $episode","season":1,"episode":$episode}"""
+        }
+        val payload =
+            """{"id":"anime-test","kind":"series","contentKind":"anime","name":"Anime de teste","description":"Sinopse","videos":[$videos]}"""
+        val detailSnapshot = parseComposeSessionSnapshot("details", payload)
+            ?: throw AssertionError("Valid anime detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+
+        repeat(23) { index ->
+            device.pressDPadDown()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-tv-detail-episode-${index + 1}")
+                .assertIsFocused()
+            composeRule.runOnIdle {
+                assertFalse("D-pad navigation must not finish the host Activity", composeRule.activity.isFinishing)
+                assertFalse("D-pad navigation must not destroy the host Activity", composeRule.activity.isDestroyed)
+            }
+        }
+
+        repeat(23) { index ->
+            device.pressDPadUp()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-tv-detail-episode-${22 - index}")
+                .assertIsFocused()
+        }
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+    }
+
     @Test
     fun selectedCategoryAndFocusAreRestoredAfterReturningFromDetails() {
         composeRule.waitForIdle()
