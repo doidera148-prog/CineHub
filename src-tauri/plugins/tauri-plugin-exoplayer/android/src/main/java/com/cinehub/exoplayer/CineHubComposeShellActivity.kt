@@ -3531,6 +3531,9 @@ internal fun CineHubTvSessionScreen(
     val streamsListFocusRequester = remember { FocusRequester() }
     val firstStreamFocusRequester = remember { FocusRequester() }
     val episodesListFocusRequester = remember { FocusRequester() }
+    val episodesListState = rememberLazyListState()
+    val episodeItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    var lastFocusedEpisodeKey by remember { mutableStateOf<String?>(null) }
     val firstEpisodeFocusRequester = remember { FocusRequester() }
     val secondEpisodeFocusRequester = remember { FocusRequester() }
     val searchListFocusRequester = remember { FocusRequester() }
@@ -3545,6 +3548,15 @@ internal fun CineHubTvSessionScreen(
         } else {
             firstFocusRequester
         }
+    val visibleEpisodesToRestore = snapshot.detail?.episodes
+        ?.take(CineHubComposeShellActivity.MAX_DETAIL_EPISODES)
+        .orEmpty()
+    val episodePositionToRestore = remember(visibleEpisodesToRestore, lastFocusedEpisodeKey) {
+        visibleEpisodesToRestore.indexOfFirst { episode ->
+            "episode-${episode.id}-${visibleEpisodesToRestore.indexOf(episode)}" ==
+                lastFocusedEpisodeKey
+        }.takeIf { it >= 0 }
+    }
     val catalogItemPositionToRestore = remember(visibleCatalogs, lastFocusedCatalogItemKey) {
         var lazyItemIndex = 0
         var targetIndex: Int? = null
@@ -3567,13 +3579,26 @@ internal fun CineHubTvSessionScreen(
             catalogItemFocusRequesters[itemKey]?.requestFocus()
         }
     }
+    LaunchedEffect(snapshot.screen, lastFocusedEpisodeKey, episodePositionToRestore) {
+        val episodeKey = lastFocusedEpisodeKey
+        val targetIndex = episodePositionToRestore
+        if (snapshot.screen == "details" && episodeKey != null && targetIndex != null) {
+            episodesListState.scrollToItem(targetIndex)
+            withFrameNanos { }
+            episodeItemFocusRequesters[episodeKey]?.requestFocus()
+        }
+    }
     // Request entry focus once; regaining window focus must never override D-pad navigation.
     LaunchedEffect(snapshot.screen, initialFocusReady) {
         val restoringCatalogItem =
             snapshot.screen == "home" &&
                 lastFocusedCatalogItemKey != null &&
                 catalogItemPositionToRestore != null
-        if (initialFocusReady && !restoringCatalogItem) {
+        val restoringEpisode =
+            snapshot.screen == "details" &&
+                lastFocusedEpisodeKey != null &&
+                episodePositionToRestore != null
+        if (initialFocusReady && !restoringCatalogItem && !restoringEpisode) {
             runCatching {
                 inputModeManager.requestInputMode(InputMode.Keyboard)
                 initialFocusRequester.requestFocus()
@@ -3919,26 +3944,40 @@ internal fun CineHubTvSessionScreen(
                         }) { TvText("Ver fontes disponíveis") }
                     } else {
                         LazyColumn(
+                            state = episodesListState,
                             modifier = Modifier.weight(1f)
                                 .focusRequester(episodesListFocusRequester)
                                 .focusRestorer { firstEpisodeFocusRequester },
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(
-                                snapshot.detail.episodes.take(
-                                    CineHubComposeShellActivity.MAX_DETAIL_EPISODES
-                                )
+                                visibleEpisodesToRestore,
+                                key = { index, episode -> "episode-${episode.id}-$index" }
                             ) { episodeIndex, episode ->
+                                val episodeItemKey = "episode-${episode.id}-$episodeIndex"
+                                val episodeItemFocusRequester = when (episodeIndex) {
+                                    0 -> firstEpisodeFocusRequester
+                                    1 -> secondEpisodeFocusRequester
+                                    else -> remember(episodeItemKey) { FocusRequester() }
+                                }
+                                episodeItemFocusRequesters[episodeItemKey] =
+                                    episodeItemFocusRequester
+                                DisposableEffect(episodeItemKey, episodeItemFocusRequester) {
+                                    onDispose {
+                                        if (
+                                            episodeItemFocusRequesters[episodeItemKey] ===
+                                            episodeItemFocusRequester
+                                        ) {
+                                            episodeItemFocusRequesters.remove(episodeItemKey)
+                                        }
+                                    }
+                                }
                                 val episodeFocusModifier = when (episodeIndex) {
-                                    0 ->
-                                        Modifier.focusRequester(firstEpisodeFocusRequester)
-                                            .dpadRoute(
-                                                up = firstFocusRequester,
-                                                down = secondEpisodeFocusRequester
-                                            )
-                                    1 ->
-                                        Modifier.focusRequester(secondEpisodeFocusRequester)
-                                            .dpadRoute(up = firstEpisodeFocusRequester)
+                                    0 -> Modifier.dpadRoute(
+                                        up = firstFocusRequester,
+                                        down = secondEpisodeFocusRequester
+                                    )
+                                    1 -> Modifier.dpadRoute(up = firstEpisodeFocusRequester)
                                     else -> Modifier
                                 }
                                 TvButton(
@@ -3958,7 +3997,13 @@ internal fun CineHubTvSessionScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .focusRequester(episodeItemFocusRequester)
                                         .then(episodeFocusModifier)
+                                        .onFocusChanged { state ->
+                                            if (state.isFocused) {
+                                                lastFocusedEpisodeKey = episodeItemKey
+                                            }
+                                        }
                                         .testTag("compose-tv-detail-episode-$episodeIndex")
                                 ) {
                                     TvText(
