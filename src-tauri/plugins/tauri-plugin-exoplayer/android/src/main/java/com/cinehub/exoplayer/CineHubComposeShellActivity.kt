@@ -3592,7 +3592,7 @@ internal fun CineHubTvSessionScreen(
     // Preserve the selected category and its focus across snapshot-driven route changes.
     var selectedCategory by remember { mutableStateOf("movie") }
     var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
-    var categoryWasFocused by remember { mutableStateOf(false) }
+    var lastFocusedHomeTarget by remember { mutableStateOf("featured") }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -3628,7 +3628,7 @@ internal fun CineHubTvSessionScreen(
     val inputModeManager = LocalInputModeManager.current
     var initialFocusReady by remember(snapshot.screen) { mutableStateOf(false) }
     val initialFocusRequester =
-        if (snapshot.screen == "home" && categoryWasFocused) {
+        if (snapshot.screen == "home" && lastFocusedHomeTarget == "category") {
             categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
         } else if (snapshot.screen == "home" && featuredItem != null) {
             featuredFocusRequester
@@ -3662,7 +3662,12 @@ internal fun CineHubTvSessionScreen(
     LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
         val itemKey = lastFocusedCatalogItemKey
         val target = catalogItemPositionToRestore
-        if (snapshot.screen == "home" && itemKey != null && target != null) {
+        if (
+            snapshot.screen == "home" &&
+                lastFocusedHomeTarget == "catalog" &&
+                itemKey != null &&
+                target != null
+        ) {
             val (catalogIndex, itemIndex) = target
             val catalog = visibleCatalogs.getOrNull(catalogIndex)
             if (catalog != null) {
@@ -3688,6 +3693,7 @@ internal fun CineHubTvSessionScreen(
     LaunchedEffect(snapshot.screen, initialFocusReady) {
         val restoringCatalogItem =
             snapshot.screen == "home" &&
+                lastFocusedHomeTarget == "catalog" &&
                 lastFocusedCatalogItemKey != null &&
                 catalogItemPositionToRestore != null
         val restoringEpisode =
@@ -3777,7 +3783,7 @@ internal fun CineHubTvSessionScreen(
                     onFocusDown = categoryFocusRequesters[
                         lastFocusedCategoryIndex.coerceIn(0, 2)
                     ],
-                    onFocused = { categoryWasFocused = false },
+                    onFocused = { lastFocusedHomeTarget = "featured" },
                     onSelect = onSelect
                 )
             }
@@ -4229,7 +4235,7 @@ internal fun CineHubTvSessionScreen(
                                             .focusRequester(categoryFocusRequesters[index])
                                             .onFocusChanged { state ->
                                                 if (state.isFocused) {
-                                                    categoryWasFocused = true
+                                                    lastFocusedHomeTarget = "category"
                                                     lastFocusedCategoryIndex = index
                                                     Log.i(
                                                         "CineHubFocusDiag",
@@ -4381,6 +4387,7 @@ internal fun CineHubTvSessionScreen(
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
                                                         if (state.isFocused) {
+                                                            lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
                                                         }
                                                     }
