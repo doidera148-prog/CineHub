@@ -42,7 +42,27 @@ internal object ComposeSessionBridge {
         Log.i(TAG, "stage=webview_registered attached=true")
     }
 
+    data class RecoveryState(
+        val sessionId: String,
+        val revision: Long,
+        val screen: String,
+        val payload: String
+    )
+
     fun newSessionId(): String = UUID.randomUUID().toString().replace("-", "")
+
+    @Synchronized
+    fun recoveryState(): RecoveryState? {
+        val current = active ?: return null
+        if (current.webView.get() == null) return null
+        val snapshot = current.pendingSnapshots.current()
+        return RecoveryState(
+            sessionId = current.id,
+            revision = snapshot?.revision ?: 0,
+            screen = snapshot?.screen ?: "home",
+            payload = snapshot?.payload.orEmpty()
+        )
+    }
 
     /**
      * Reserves the session before startActivity(). Duplicate opens must not replace
