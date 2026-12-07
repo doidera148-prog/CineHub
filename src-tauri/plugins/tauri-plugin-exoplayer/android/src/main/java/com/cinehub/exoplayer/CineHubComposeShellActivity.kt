@@ -3558,11 +3558,6 @@ internal fun CineHubTvSessionScreen(
         }
         targetIndex
     }
-    LaunchedEffect(snapshot.screen, visibleCatalogs) {
-        if (snapshot.screen == "home") {
-            catalogItemFocusRequesters.clear()
-        }
-    }
     LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
         val itemKey = lastFocusedCatalogItemKey
         val targetIndex = catalogItemPositionToRestore
@@ -4149,6 +4144,13 @@ internal fun CineHubTvSessionScreen(
                                     else -> remember(itemKey) { FocusRequester() }
                                 }
                                 catalogItemFocusRequesters[itemKey] = itemFocusRequester
+                                DisposableEffect(itemKey, itemFocusRequester) {
+                                    onDispose {
+                                        if (catalogItemFocusRequesters[itemKey] === itemFocusRequester) {
+                                            catalogItemFocusRequesters.remove(itemKey)
+                                        }
+                                    }
+                                }
                                 val catalogFocusModifier = when {
                                     catalogIndex == firstVisibleCatalogIndex && itemIndex == 0 ->
                                         Modifier.dpadRoute(
