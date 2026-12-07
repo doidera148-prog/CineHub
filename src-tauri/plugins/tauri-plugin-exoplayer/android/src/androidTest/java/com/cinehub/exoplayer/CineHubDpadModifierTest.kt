@@ -10,16 +10,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-
 
 private fun Modifier.handleHorizontalDpadKeyEventsForTest(): Modifier {
     val horizontalHandler:
@@ -124,7 +123,11 @@ class CineHubDpadModifierTest {
         }
 
         composeRule.runOnIdle {
-            assertEquals("Null callback leaves both events unconsumed", 2, parentEvents.intValue)
+            assertEquals(
+                "Null callback leaves both events unconsumed",
+                2,
+                parentEvents.intValue
+            )
         }
     }
 
@@ -218,7 +221,11 @@ class CineHubDpadModifierTest {
         }
 
         composeRule.runOnIdle {
-            assertEquals("Five-direction overload consumes UP with null callback", 1, parentEvents.intValue)
+            assertEquals(
+                "Five-direction overload consumes UP with null callback",
+                1,
+                parentEvents.intValue
+            )
         }
     }
 
