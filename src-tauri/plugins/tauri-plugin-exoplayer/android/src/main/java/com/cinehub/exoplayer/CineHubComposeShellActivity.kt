@@ -3863,7 +3863,7 @@ internal fun CineHubTvSessionScreen(
                     } ?: false
                     if (routed) pendingDpadKey = keyCode
                     routed
-
+                },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
