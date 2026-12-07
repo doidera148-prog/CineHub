@@ -3812,6 +3812,12 @@ internal fun CineHubTvSessionScreen(
                                     else -> null
                                 }
                             }
+                            "catalog" -> when (direction) {
+                                KeyEvent.KEYCODE_DPAD_UP -> categoryFocusRequesters[
+                                    lastFocusedCategoryIndex.coerceIn(0, 2)
+                                ]
+                                else -> null
+                            }
                             "episode:0" -> when (direction) {
                                 KeyEvent.KEYCODE_DPAD_UP -> firstFocusRequester
                                 KeyEvent.KEYCODE_DPAD_DOWN -> secondEpisodeFocusRequester
@@ -4521,6 +4527,7 @@ internal fun CineHubTvSessionScreen(
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
                                                         if (state.isFocused) {
+                                                            focusedDpadTarget = "catalog"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
                                                         }
