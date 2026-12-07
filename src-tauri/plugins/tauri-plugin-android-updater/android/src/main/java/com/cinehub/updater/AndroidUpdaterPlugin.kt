@@ -444,6 +444,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         temporary.delete()
         val digest = MessageDigest.getInstance("SHA-256")
         var downloaded = 0L
+        var lastProgressAtMs = 0L
+        emitDownloadProgress(0L, asset.size, asset.name, "download")
         try {
             val responseLength = connection.contentLengthLong
             if (responseLength > 0L && responseLength != asset.size) {
@@ -465,6 +467,11 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                         }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastProgressAtMs >= UPDATE_PROGRESS_INTERVAL_MS) {
+                            emitDownloadProgress(downloaded, asset.size, asset.name, "download")
+                            lastProgressAtMs = now
+                        }
                     }
                 }
             }
@@ -482,6 +489,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             temporary.delete()
             throw IOException("O APK baixado está incompleto.")
         }
+        emitDownloadProgress(downloaded, asset.size, asset.name, "verify")
         setUpdaterFailurePhase("updater_digest_verify")
         val actualDigest = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         if (!MessageDigest.isEqual(
@@ -566,7 +574,21 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             temporary.delete()
             throw IOException("Não foi possível finalizar o arquivo do APK verificado.")
         }
+        emitDownloadProgress(asset.size, asset.size, asset.name, "ready")
         return destination
+    }
+
+    private fun emitDownloadProgress(downloadedBytes: Long, totalBytes: Long, assetName: String, phase: String) {
+        if (totalBytes <= 0L) return
+        val downloaded = downloadedBytes.coerceIn(0L, totalBytes)
+        val percent = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+        trigger("download-progress", JSObject().apply {
+            put("downloadedBytes", downloaded)
+            put("totalBytes", totalBytes)
+            put("percent", percent)
+            put("assetName", assetName.take(120))
+            put("phase", phase)
+        })
     }
 
     @Suppress("DEPRECATION")
