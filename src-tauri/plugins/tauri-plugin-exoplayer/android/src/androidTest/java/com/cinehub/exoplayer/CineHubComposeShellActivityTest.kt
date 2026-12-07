@@ -3,6 +3,7 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -62,7 +63,8 @@ class CineHubComposeShellActivityTest {
     fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
-        composeRule.onNodeWithText("Primeiro filme").assertExists()
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Primeiro filme")
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         composeRule.onNodeWithTag("compose-tv-featured-hero").performClick()
         composeRule.runOnIdle {
