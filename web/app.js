@@ -3675,7 +3675,10 @@ async function listenAndroidUpdaterProgress() {
         phase: ['download', 'verify', 'ready'].includes(payload.phase) ? payload.phase : 'download',
       };
       const now = Date.now();
-      if (now - androidUpdateProgressRefreshAt >= 180 || percent === 100) {
+      if (
+        window.CineHubNative?.currentScreen === 'settings' &&
+        (now - androidUpdateProgressRefreshAt >= 180 || percent === 100)
+      ) {
         androidUpdateProgressRefreshAt = now;
         void loadComposeSettings();
       }
