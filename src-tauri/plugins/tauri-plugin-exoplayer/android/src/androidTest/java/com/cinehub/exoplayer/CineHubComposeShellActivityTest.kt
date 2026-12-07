@@ -82,11 +82,11 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
 
-        device.pressDPadDown()
+        device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
 
-        device.pressDPadUp()
+        device.pressDPadLeft()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
 
@@ -210,7 +210,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
 
-        device.pressDPadDown()
+        device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
 
