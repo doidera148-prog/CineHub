@@ -3849,7 +3849,7 @@ internal fun CineHubTvSessionScreen(
                             val routed = target?.let {
                                 runCatching { it.requestFocus() }.getOrDefault(false)
                             } ?: false
-                                if (routed) {
+                            if (routed) {
                                 pendingDpadKey = keyCode
                             }
                             routed
