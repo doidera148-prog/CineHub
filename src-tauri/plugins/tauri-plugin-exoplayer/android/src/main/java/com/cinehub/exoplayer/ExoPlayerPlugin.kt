@@ -782,6 +782,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     }
 
     @Volatile private var diagnosticWebView: WebView? = null
+    @Volatile private var nativeBackCallback: OnBackPressedCallback? = null
 
     private fun reportTelemetry(
         message: String,
@@ -874,13 +875,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val safeType = if (errorType in safeTypes) errorType else "unknown"
         val safeLevel = if (level == "WARN") "WARN" else "ERROR"
         val durationDetail = durationMs?.coerceAtLeast(0L)?.let { ", durationMs:$it" } ?: ""
-        diagnosticWebView?.post {
+        val targetWebView = diagnosticWebView ?: return
+        targetWebView.post {
+            // A callback queued for a previous Tauri WebView must not deliver
+            // telemetry through a detached runtime after a reload.
+            if (diagnosticWebView !== targetWebView) return@post
             val script =
                 "window.CineHubTelemetry?.send('$safeLevel', '$message', " +
                     "{source:'$source', operation:'playback', " +
                     "component:'android_exoplayer', phase:'$phase', " +
                     "codeRef:'$codeRef', errorType:'$safeType'$durationDetail})"
-            diagnosticWebView?.evaluateJavascript(script, null)
+            targetWebView.evaluateJavascript(script, null)
         }
     }
 
@@ -910,6 +915,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         ComposeSessionBridge.registerWebView(webView)
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
+        // load() may be invoked again after a WebView/plugin rebind. Never leave
+        // multiple native Back callbacks competing for the same dispatcher.
+        nativeBackCallback?.remove()
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript(
@@ -929,6 +937,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         }
         dispatcher.addCallback(callback)
+        nativeBackCallback = callback
     }
 
     @Command
