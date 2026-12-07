@@ -842,6 +842,13 @@ jobs:
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
+      - name: Diagnosticar APIs Gradle Android obsoletas
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -o pipefail
+          ./gradlew --no-configuration-cache -Pandroid.debug.obsoleteApi=true --warning-mode all help 2>&1 | tee "$RUNNER_TEMP/android-obsolete-api-diagnostics.log"
       # Manter as opções padrão do perfil release: ThinLTO não demonstrou
       # ganho no build Android e pode aumentar o custo da compilação cruzada.
       - name: Gerar APK
