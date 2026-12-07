@@ -1874,7 +1874,7 @@ internal fun CineHubComposeSettings(
                     runCatching {
                         inputModeManager.requestInputMode(InputMode.Keyboard)
                         initialFocusRequestSubmitted = true
-                        updaterCheckFocusRequester.requestFocus()
+                        initialFocusRequester.requestFocus()
                     }.onFailure { error ->
                         initialFocusRequestSubmitted = false
                         Log.w(
