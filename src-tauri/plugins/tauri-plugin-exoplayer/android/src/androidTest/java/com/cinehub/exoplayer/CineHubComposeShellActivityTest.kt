@@ -21,6 +21,54 @@ class CineHubComposeShellActivityTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
+
+    @Test
+    fun productionComposeSessionSurvivesActivityRecreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-integration-01"
+        val webView = arrayOfNulls<android.webkit.WebView>(1)
+        instrumentation.runOnMainSync {
+            webView[0] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(webView[0]!!)
+        }
+
+        try {
+            assertTrue("Native session must be reserved", ComposeSessionBridge.beginSession(sessionId))
+            val payload = """{"rows":[]}"""
+            val intent = Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
+
+            ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertFalse("Production Compose Activity must stay alive", activity.isFinishing)
+                    assertTrue(
+                        "Production Activity must attach to the native session",
+                        ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                }
+
+                scenario.recreate()
+
+                scenario.onActivity { activity ->
+                    assertFalse("Recreated Compose Activity must stay alive", activity.isFinishing)
+                    assertTrue(
+                        "Recreated Activity must reclaim the existing native session",
+                        ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                webView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+        }
+    }
+
     @Test
     fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
         composeRule.waitForIdle()
