@@ -1778,7 +1778,7 @@ private fun Modifier.dpadRoute(
     // requestFocus() returns false when the target cannot take focus. In that
     // case leave the event unconsumed so Compose can try spatial navigation.
     target?.let { requester ->
-        runCatching { requester.requestFocus() }.getOrDefault(false)
+        runCatching<Boolean> { requester.requestFocus() }.getOrDefault(false)
     } ?: false
 }
 
