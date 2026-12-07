@@ -1747,20 +1747,30 @@ fun Modifier.handleDPadKeyEvents(
 }
 
 /**
- * Declares directional focus destinations to Compose instead of intercepting
- * key events manually. Compose then owns focus movement, lazy-list scrolling,
- * focus validation, and spatial fallback when a destination is unavailable.
+ * Sends D-pad key-up events to explicit focus targets. Compose still owns
+ * focus state and lazy-list scrolling; an unavailable target is not consumed,
+ * allowing the platform's spatial focus search to act as a fallback.
  */
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = focusProperties {
-    up?.let { this.up = it }
-    down?.let { this.down = it }
-    left?.let { this.left = it }
-    right?.let { this.right = it }
+): Modifier = onPreviewKeyEvent { event ->
+    if (event.nativeKeyEvent.action != KeyEvent.ACTION_UP) {
+        return@onPreviewKeyEvent false
+    }
+
+    val target = when (event.nativeKeyEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
+        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
+        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
+        else -> null
+    }
+    target?.let { requester ->
+        runCatching { requester.requestFocus() }.isSuccess
+    } ?: false
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
