@@ -3846,10 +3846,18 @@ internal fun CineHubTvSessionScreen(
                                     null
                                 }
                             }
+                            // requestFocus() already reports whether Compose accepted the
+                            // focus transfer. Do not consume the D-pad event when it returns false:
+                            // the platform's spatial focus search must remain available as fallback.
                             val routed = target?.let {
                                 runCatching {
                                     it.requestFocus()
-                                    true
+                                }.onFailure { error ->
+                                    Log.w(
+                                        "CineHubFocusDiag",
+                                        "tv dpad focus request failed target=$focusedDpadTarget",
+                                        error
+                                    )
                                 }.getOrDefault(false)
                             } ?: false
                             if (routed) {
