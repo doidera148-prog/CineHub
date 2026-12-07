@@ -1665,10 +1665,6 @@ private fun Modifier.handleDPadKeyEvents(
     onEnter: (() -> Unit)? = null
 ): Modifier = onKeyEvent { event ->
     val nativeEvent = event.nativeKeyEvent
-    if (nativeEvent.action != KeyEvent.ACTION_UP) {
-        return@onKeyEvent false
-    }
-
     val callback = when (nativeEvent.keyCode) {
         KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> onLeft
@@ -1682,12 +1678,18 @@ private fun Modifier.handleDPadKeyEvents(
         KeyEvent.KEYCODE_ENTER,
         KeyEvent.KEYCODE_NUMPAD_ENTER -> onEnter
         else -> null
-    }
+    } ?: return@onKeyEvent false
 
-    callback?.let {
-        it()
-        true
-    } ?: false
+    when (nativeEvent.action) {
+        // Keep focus on the source node until ACTION_UP so Compose's default
+        // spatial search cannot move focus before the explicit callback runs.
+        KeyEvent.ACTION_DOWN -> true
+        KeyEvent.ACTION_UP -> {
+            callback()
+            true
+        }
+        else -> false
+    }
 }
 
 private fun Modifier.dpadRoute(
