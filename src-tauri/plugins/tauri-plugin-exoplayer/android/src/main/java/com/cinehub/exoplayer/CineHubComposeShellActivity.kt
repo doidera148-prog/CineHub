@@ -1756,21 +1756,11 @@ private fun Modifier.dpadRoute(
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = onPreviewKeyEvent { event ->
-    if (event.nativeKeyEvent.action != KeyEvent.ACTION_UP) {
-        return@onPreviewKeyEvent false
-    }
-
-    val target = when (event.nativeKeyEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
-        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
-        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
-        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
-        else -> null
-    }
-    target?.let { requester ->
-        runCatching { requester.requestFocus() }.isSuccess
-    } ?: false
+): Modifier = focusProperties {
+    up?.let { this.up = it }
+    down?.let { this.down = it }
+    left?.let { this.left = it }
+    right?.let { this.right = it }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
