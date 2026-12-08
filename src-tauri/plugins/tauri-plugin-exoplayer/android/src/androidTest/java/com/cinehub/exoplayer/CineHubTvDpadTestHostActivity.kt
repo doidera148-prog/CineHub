@@ -13,6 +13,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     }
 
     internal var selectedItemId by mutableStateOf<String?>(null)
+    internal var isGoogleTv by mutableStateOf(true)
+    internal var lastNavigation by mutableStateOf<String?>(null)
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -61,16 +63,26 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                         isGoogleTv = true
                     )
                 } else {
-                    CineHubTvSessionScreen(
+                    CineHubPlatformSessionScreen(
+                        isGoogleTv = isGoogleTv,
                         snapshot = snapshot,
-                        onNavigate = {},
+                        onNavigate = { route ->
+                            lastNavigation = route
+                            if (route != "back") {
+                                showSnapshot(snapshot.copy(screen = route, title = route))
+                            }
+                        },
                         onSearch = {},
                         onSelect = { selectedItemId = it.id },
                         onStreamSelect = { _, _, _, _ -> },
                         onStreamPick = { _, _ -> },
                         onAddonAction = { _, _ -> },
                         onAddonManualInstall = {},
-                        onTelemetryConsent = {}
+                        onSettingsSave = {},
+                        onUpdaterAction = { _, _ -> },
+                        onTelemetryConsent = {},
+                        onDiagnosticsExport = {},
+                        onTorrentStatsRefresh = {}
                     )
                 }
             }
