@@ -2,8 +2,6 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.view.KeyEvent
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,7 +20,6 @@ import org.junit.Test
 class CineHubComposeShellActivityTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
-
 
     @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
@@ -76,7 +73,6 @@ class CineHubComposeShellActivityTest {
             }
         }
     }
-
 
     @Test
     fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
@@ -264,7 +260,6 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
     }
-
 
     @Test
     fun longAnimeEpisodeListRemainsAliveWhileDpadScrollsLazyItems() {
