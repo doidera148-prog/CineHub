@@ -1,7 +1,6 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -60,7 +59,7 @@ class CineHubComposeSettingsFlowTest {
                 device.pressDPadDown()
                 composeRule.waitForIdle()
             }
-            composeRule.onNodeWithText("Mais configurações").assertExists()
+            composeRule.onNodeWithText("Mais configurações").assertIsFocused()
             device.pressDPadCenter()
             composeRule.waitForIdle()
 
@@ -68,7 +67,7 @@ class CineHubComposeSettingsFlowTest {
                 device.pressDPadDown()
                 composeRule.waitForIdle()
             }
-            composeRule.onNodeWithText("✓ Estável").assertExists()
+            composeRule.onNodeWithText("✓ Estável").assertIsFocused()
 
             device.pressDPadRight()
             composeRule.waitForIdle()
@@ -97,7 +96,7 @@ class CineHubComposeSettingsFlowTest {
                 device.pressDPadDown()
                 composeRule.waitForIdle()
             }
-            composeRule.onNodeWithText("Mais configurações").assertExists()
+            composeRule.onNodeWithText("Mais configurações").assertIsFocused()
             device.pressDPadCenter()
             composeRule.waitForIdle()
 
@@ -105,7 +104,7 @@ class CineHubComposeSettingsFlowTest {
                 device.pressDPadDown()
                 composeRule.waitForIdle()
             }
-            composeRule.onNodeWithText("✓ Estável").assertExists()
+            composeRule.onNodeWithText("✓ Estável").assertIsFocused()
 
             device.pressDPadRight()
             composeRule.waitForIdle()
@@ -123,7 +122,7 @@ class CineHubComposeSettingsFlowTest {
                 )
             }
             composeRule.onNodeWithText("✓ Beta")
-                .assertExists()
+                .assertIsFocused()
                 .assertIsFocused()
                 .assertIsSelected()
         }
