@@ -1,18 +1,22 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     @Test
     fun activitySemanticsConfirmsInitialBackButtonFocus() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -28,18 +32,13 @@ class CineHubComposeSettingsFlowTest {
                 )
 
         ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
-            val device = UiDevice.getInstance(instrumentation)
-            val back = device.wait(Until.findObject(By.text("Voltar")), 10_000)
-            assertNotNull("A Activity real deve expor o botão Voltar", back)
-            assertTrue("O botão Voltar deve iniciar focado", back.isFocused)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Voltar").assertIsFocused()
 
-            // O foco semântico só muda para cinehub-focus:* após onFocusChanged.
-            // Verifique também a primeira transição para garantir que o foco
-            // inicial não foi apenas anunciado como uma solicitação enviada.
+            val device = UiDevice.getInstance(instrumentation)
             device.pressDPadDown()
-            val theme = device.wait(Until.findObject(By.text("✓ Automático")), 5_000)
-            assertNotNull("O botão de tema deve estar acessível", theme)
-            assertTrue("O primeiro DOWN deve mover o foco para o tema", theme.isFocused)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("✓ Automático").assertIsFocused()
         }
     }
 
@@ -53,48 +52,30 @@ class CineHubComposeSettingsFlowTest {
 
         ActivityScenario.launch<CineHubTvDpadTestHostActivity>(intent).use {
             val device = UiDevice.getInstance(instrumentation)
-            val back = device.wait(Until.findObject(By.text("Voltar")), 15_000)
-            assertNotNull("Settings must expose the Back button", back)
-            assertTrue("Settings must initially focus the Back button", back.isFocused)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Voltar").assertIsFocused()
+
             repeat(6) {
                 device.pressDPadDown()
-                instrumentation.waitForIdleSync()
+                composeRule.waitForIdle()
             }
-            assertNotNull(
-                "Advanced settings must receive focus before expansion",
-                device.wait(Until.findObject(By.text("Mais configurações")), 3_000)
-            )
+            composeRule.onNodeWithText("Mais configurações").assertExists()
             device.pressDPadCenter()
-            instrumentation.waitForIdleSync()
+            composeRule.waitForIdle()
+
             repeat(3) {
                 device.pressDPadDown()
-                instrumentation.waitForIdleSync()
+                composeRule.waitForIdle()
             }
-            assertNotNull(
-                "Stable channel must be reachable after expanding advanced settings",
-                device.wait(
-                    Until.findObject(By.text("✓ Estável")),
-                    3_000
-                )
-            )
+            composeRule.onNodeWithText("✓ Estável").assertExists()
+
             device.pressDPadRight()
-            instrumentation.waitForIdleSync()
-            assertNotNull(
-                "Right must move focus to the Beta channel",
-                device.wait(
-                    Until.findObject(By.text("Beta")),
-                    3_000
-                )
-            )
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Beta").assertIsFocused()
+
             device.pressDPadLeft()
-            instrumentation.waitForIdleSync()
-            assertNotNull(
-                "Left must return focus to the Stable channel",
-                device.wait(
-                    Until.findObject(By.text("✓ Estável")),
-                    3_000
-                )
-            )
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("✓ Estável").assertIsFocused()
         }
     }
 
@@ -108,48 +89,31 @@ class CineHubComposeSettingsFlowTest {
 
         ActivityScenario.launch<CineHubTvDpadTestHostActivity>(intent).use { scenario ->
             val device = UiDevice.getInstance(instrumentation)
-            val back = device.wait(Until.findObject(By.text("Voltar")), 15_000)
-            assertNotNull("Settings must expose the Back button", back)
-            assertTrue("Settings must initially focus the Back button", back.isFocused)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Voltar").assertIsFocused()
+
             repeat(6) {
                 device.pressDPadDown()
-                instrumentation.waitForIdleSync()
+                composeRule.waitForIdle()
             }
-            assertNotNull(
-                "Advanced settings must receive focus before expansion",
-                device.wait(Until.findObject(By.text("Mais configurações")), 3_000)
-            )
+            composeRule.onNodeWithText("Mais configurações").assertExists()
             device.pressDPadCenter()
-            instrumentation.waitForIdleSync()
+            composeRule.waitForIdle()
+
             repeat(3) {
                 device.pressDPadDown()
-                instrumentation.waitForIdleSync()
+                composeRule.waitForIdle()
             }
-            assertNotNull(
-                "Stable channel must be reachable after expanding advanced settings",
-                device.wait(
-                    Until.findObject(By.text("✓ Estável")),
-                    3_000
-                )
-            )
+            composeRule.onNodeWithText("✓ Estável").assertExists()
+
             device.pressDPadRight()
-            instrumentation.waitForIdleSync()
-            val betaFocused = device.wait(Until.findObject(By.text("Beta")), 3_000)
-            assertNotNull("Beta channel must remain accessible", betaFocused)
-            assertTrue("Right must move focus to Beta", betaFocused.isFocused)
-            val betaBeforeSelection = device.wait(
-                Until.findObject(By.text("Beta")),
-                3_000
-            )
-            assertNotNull("Beta must remain the focused channel option", betaBeforeSelection)
-            assertFalse(
-                "Beta must be exposed as unselected before confirmation",
-                betaBeforeSelection.isSelected()
-            )
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Beta")
+                .assertIsFocused()
+                .assertIsNotSelected()
 
             device.pressDPadCenter()
-            instrumentation.waitForIdleSync()
-            // Verify the click callback and the updated accessibility selection state.
+            composeRule.waitForIdle()
             scenario.onActivity { activity ->
                 assertEquals(
                     "D-pad Center must invoke the Beta channel callback",
@@ -157,15 +121,10 @@ class CineHubComposeSettingsFlowTest {
                     activity.updateChannel
                 )
             }
-            val betaAfterSelection = device.wait(
-                Until.findObject(By.text("Beta")),
-                3_000
-            )
-            assertNotNull("The selected Beta option must remain accessible", betaAfterSelection)
-            assertTrue(
-                "Selecting Beta must update the visible selected channel label",
-                device.wait(Until.findObject(By.text("✓ Beta")), 3_000) != null
-            )
+            composeRule.onNodeWithText("✓ Beta")
+                .assertExists()
+                .assertIsFocused()
+                .assertIsSelected()
         }
     }
 }
