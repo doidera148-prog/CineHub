@@ -85,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -98,10 +99,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1661,13 +1664,17 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Modifier.dpadFocusTrace(target: String): Modifier {
+private fun Modifier.dpadFocusTrace(
+    target: String,
+    selectedState: Boolean? = null
+): Modifier {
     var isFocused by remember(target) { mutableStateOf(false) }
     return this
         .onFocusChanged { state -> isFocused = state.isFocused }
         .semantics {
             contentDescription =
                 if (isFocused) "cinehub-focus:$target" else "cinehub-target:$target"
+            selectedState?.let { this.selected = it }
         }
 }
 
@@ -1747,20 +1754,51 @@ fun Modifier.handleDPadKeyEvents(
 }
 
 /**
- * Sends D-pad key-up events to explicit focus targets. Compose still owns
- * focus state and lazy-list scrolling; an unavailable target is not consumed,
- * allowing the platform's spatial focus search to act as a fallback.
+ * Applies explicit spatial destinations and asks Compose to perform the move
+ * from the focused component itself. Failed moves remain unconsumed so native
+ * spatial search can still provide its fallback.
  */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
 private fun Modifier.dpadRoute(
     up: FocusRequester? = null,
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier = focusProperties {
-    up?.let { this.up = it }
-    down?.let { this.down = it }
-    left?.let { this.left = it }
-    right?.let { this.right = it }
+): Modifier {
+    val focusManager = LocalFocusManager.current
+    return focusProperties {
+        up?.let { this.up = it }
+        down?.let { this.down = it }
+        left?.let { this.left = it }
+        right?.let { this.right = it }
+    }.onPreviewKeyEvent { event ->
+        val nativeEvent = event.nativeKeyEvent
+        if (nativeEvent.action != KeyEvent.ACTION_DOWN) {
+            return@onPreviewKeyEvent false
+        }
+        val direction = when (nativeEvent.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> FocusDirection.Up
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> FocusDirection.Down
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> FocusDirection.Left
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> FocusDirection.Right
+            else -> return@onPreviewKeyEvent false
+        }
+        val moved = runCatching { focusManager.moveFocus(direction) }
+            .onFailure { error ->
+                Log.w("CineHubFocusDiag", "tv dpad move failed direction=$direction", error)
+            }
+            .getOrDefault(false)
+        Log.d(
+            "CineHubFocusDiag",
+            "tv dpad move key=${nativeEvent.keyCode} direction=$direction moved=$moved"
+        )
+        moved
+    }
 }
 
 /**
@@ -2392,7 +2430,7 @@ internal fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(stableChannelFocusRequester)
-                                .dpadFocusTrace("update-channel-stable")
+                                .dpadFocusTrace("update-channel-stable", selectedState = updateChannel == "stable")
                                 .dpadRoute(
                                     up = if (advancedExpanded) {
                                         exportFocusRequester
@@ -2411,7 +2449,7 @@ internal fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(betaChannelFocusRequester)
-                                .dpadFocusTrace("update-channel-beta")
+                                .dpadFocusTrace("update-channel-beta", selectedState = updateChannel == "beta")
                                 .dpadRoute(
                                     left = stableChannelFocusRequester,
                                     down = updaterCheckFocusRequester
@@ -4417,7 +4455,9 @@ internal fun CineHubTvSessionScreen(
                                                     firstCatalogItemFocusRequester
                                                 } else {
                                                     null
-                                                }
+                                                },
+                                                left = categoryFocusRequesters.getOrNull(index - 1),
+                                                right = categoryFocusRequesters.getOrNull(index + 1)
                                             )
                                             .testTag("compose-category-$category")
                                     ) {
