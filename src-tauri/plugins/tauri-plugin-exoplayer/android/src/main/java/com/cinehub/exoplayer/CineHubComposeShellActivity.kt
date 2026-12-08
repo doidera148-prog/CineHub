@@ -4601,7 +4601,8 @@ internal fun CineHubTvSessionScreen(
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
-                                                        catalogItemFocusRequesters[itemKey] = itemFocusRequester
+                                                        catalogItemFocusRequesters[itemKey] =
+                                                            itemFocusRequester
                                                     }
                                                     .onFocusChanged { state ->
                                                         if (
