@@ -145,11 +145,19 @@ class CineHubComposeSettingsFlowTest {
             )
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
+            // Verify the click callback before checking the rendered Compose state.
+            // This separates an input/callback failure from a recomposition or semantics failure.
+            scenario.onActivity { activity ->
+                assertEquals(
+                    "D-pad Center must invoke the Beta channel callback",
+                    "beta",
+                    activity.updateChannel
+                )
+            }
             assertNotNull(
                 "Selecting Beta must update the selected channel indicator",
                 device.wait(Until.findObject(By.text("✓ Beta")), 3_000)
             )
-            scenario.onActivity { activity -> assertEquals("beta", activity.updateChannel) }
         }
     }
 }
