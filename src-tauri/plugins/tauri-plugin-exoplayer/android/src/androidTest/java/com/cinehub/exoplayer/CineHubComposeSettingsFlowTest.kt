@@ -31,7 +31,7 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "A Activity real deve iniciar com foco Compose no botão Voltar",
-                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 10_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-back")), 10_000)
             )
 
             // O foco semântico só muda para cinehub-focus:* após onFocusChanged.
@@ -40,7 +40,7 @@ class CineHubComposeSettingsFlowTest {
             device.pressDPadDown()
             assertNotNull(
                 "O primeiro DOWN deve mover o foco real do Voltar para o tema",
-                device.wait(Until.findObject(By.desc("cinehub-focus:theme")), 5_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-theme")), 5_000)
             )
         }
     }
@@ -57,7 +57,7 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "Settings must initially focus the Back button",
-                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 15_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-back")), 15_000)
             )
             repeat(6) {
                 device.pressDPadDown()
@@ -65,7 +65,7 @@ class CineHubComposeSettingsFlowTest {
             }
             assertNotNull(
                 "Advanced settings must receive focus before expansion",
-                device.wait(Until.findObject(By.desc("cinehub-focus:advanced")), 3_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-advanced")), 3_000)
             )
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
@@ -76,7 +76,7 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "Stable channel must be reachable after expanding advanced settings",
                 device.wait(
-                    Until.findObject(By.desc("cinehub-focus:update-channel-stable")),
+                    Until.findObject(By.res("cinehub-focus-update-channel-stable")),
                     3_000
                 )
             )
@@ -85,7 +85,7 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "Right must move focus to the Beta channel",
                 device.wait(
-                    Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                    Until.findObject(By.res("cinehub-focus-update-channel-beta")),
                     3_000
                 )
             )
@@ -94,7 +94,7 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "Left must return focus to the Stable channel",
                 device.wait(
-                    Until.findObject(By.desc("cinehub-focus:update-channel-stable")),
+                    Until.findObject(By.res("cinehub-focus-update-channel-stable")),
                     3_000
                 )
             )
@@ -113,7 +113,7 @@ class CineHubComposeSettingsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertNotNull(
                 "Settings must initially focus the Back button",
-                device.wait(Until.findObject(By.desc("cinehub-focus:back")), 15_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-back")), 15_000)
             )
             repeat(6) {
                 device.pressDPadDown()
@@ -121,7 +121,7 @@ class CineHubComposeSettingsFlowTest {
             }
             assertNotNull(
                 "Advanced settings must receive focus before expansion",
-                device.wait(Until.findObject(By.desc("cinehub-focus:advanced")), 3_000)
+                device.wait(Until.findObject(By.res("cinehub-focus-advanced")), 3_000)
             )
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
@@ -132,7 +132,7 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "Stable channel must be reachable after expanding advanced settings",
                 device.wait(
-                    Until.findObject(By.desc("cinehub-focus:update-channel-stable")),
+                    Until.findObject(By.res("cinehub-focus-update-channel-stable")),
                     3_000
                 )
             )
@@ -141,12 +141,12 @@ class CineHubComposeSettingsFlowTest {
             assertNotNull(
                 "Beta channel must receive focus before selection",
                 device.wait(
-                    Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                    Until.findObject(By.res("cinehub-focus-update-channel-beta")),
                     3_000
                 )
             )
             val betaBeforeSelection = device.wait(
-                Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                Until.findObject(By.res("cinehub-focus-update-channel-beta")),
                 3_000
             )
             assertNotNull("Beta must remain the focused channel option", betaBeforeSelection)
@@ -166,7 +166,7 @@ class CineHubComposeSettingsFlowTest {
                 )
             }
             val betaAfterSelection = device.wait(
-                Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                Until.findObject(By.res("cinehub-focus-update-channel-beta")),
                 3_000
             )
             assertNotNull("The selected Beta option must remain accessible", betaAfterSelection)
