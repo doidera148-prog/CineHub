@@ -171,14 +171,15 @@ internal object ComposeSessionBridge {
         val stored = current.pendingSnapshots.current()
         if (stored != null && revision <= stored.revision) return true
 
-        // Validate before replacing the recoverable snapshot. Otherwise an invalid
-        // payload could poison process-local recovery and fail the next Activity attach.
-        val snapshot = parseComposeSessionSnapshot(screen, payload)
+        // Validation and cache replacement are atomic: invalid payloads cannot
+        // advance the revision or poison process-local recovery.
+        val snapshot = current.pendingSnapshots.putIfValid(revision, screen, payload) {
+            parseComposeSessionSnapshot(screen, payload)
+        }
         if (snapshot == null) {
             Log.w(TAG, "stage=snapshot_update result=rejected reason=invalid_snapshot")
             return false
         }
-        if (!current.pendingSnapshots.put(revision, screen, payload)) return true
 
         val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return true
         mainHandler.post {
