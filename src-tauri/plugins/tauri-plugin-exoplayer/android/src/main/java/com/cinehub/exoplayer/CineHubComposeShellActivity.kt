@@ -3533,7 +3533,8 @@ private fun CineHubTvFeaturedHero(
             .onFocusChanged { state ->
                 Log.i(
                     "CineHubFocusDiag",
-                    "tv focus state target=hero focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                    "tv focus state target=hero " +
+                        "focused=${state.isFocused} hasFocus=${state.hasFocus}"
                 )
                 if (state.isFocused) onFocused()
             }
@@ -4260,7 +4261,8 @@ internal fun CineHubTvSessionScreen(
                                             Log.i(
                                                 "CineHubFocusDiag",
                                                 "tv focus state target=episode:$episodeIndex " +
-                                                    "focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                                                    "focused=${state.isFocused} " +
+                                                        "hasFocus=${state.hasFocus}"
                                             )
                                             if (state.isFocused) {
                                                 focusedDpadTarget = "episode:$episodeIndex"
