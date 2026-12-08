@@ -4591,17 +4591,15 @@ internal fun CineHubTvSessionScreen(
                                                             state.isFocused &&
                                                             (
                                                                 !restoringCatalogItem ||
-                                                                    itemKey == lastFocusedCatalogItemKey
+                                                                    itemKey ==
+                                                                        lastFocusedCatalogItemKey
                                                                 )
                                                         ) {
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
-                                                            if (
-                                                                restoringCatalogItem &&
-                                                                    itemKey == lastFocusedCatalogItemKey
-                                                            ) {
+                                                            if (restoringCatalogItem) {
                                                                 catalogRestoreCompletedKey = itemKey
                                                             }
                                                             Log.i(
