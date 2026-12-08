@@ -7,7 +7,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CineHubComposeSettingsFlowTest {
@@ -143,10 +145,19 @@ class CineHubComposeSettingsFlowTest {
                     3_000
                 )
             )
+            val betaBeforeSelection = device.wait(
+                Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                3_000
+            )
+            assertNotNull("Beta must remain the focused channel option", betaBeforeSelection)
+            assertFalse(
+                "Beta must be exposed as unselected before confirmation",
+                betaBeforeSelection.isSelected()
+            )
+
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
-            // Verify the click callback before checking the rendered Compose state.
-            // This separates an input/callback failure from a recomposition or semantics failure.
+            // Verify the click callback and the updated accessibility selection state.
             scenario.onActivity { activity ->
                 assertEquals(
                     "D-pad Center must invoke the Beta channel callback",
@@ -154,9 +165,14 @@ class CineHubComposeSettingsFlowTest {
                     activity.updateChannel
                 )
             }
-            assertNotNull(
-                "Selecting Beta must update the selected channel indicator",
-                device.wait(Until.findObject(By.text("✓ Beta")), 3_000)
+            val betaAfterSelection = device.wait(
+                Until.findObject(By.desc("cinehub-focus:update-channel-beta")),
+                3_000
+            )
+            assertNotNull("The selected Beta option must remain accessible", betaAfterSelection)
+            assertTrue(
+                "Selecting Beta must update the selected channel semantics",
+                betaAfterSelection.isSelected()
             )
         }
     }
