@@ -4235,14 +4235,9 @@ internal fun CineHubTvSessionScreen(
                                         }
                                     }
                                 }
-                                val episodeFocusModifier = when (episodeIndex) {
-                                    0 -> Modifier.dpadRoute(
-                                        up = firstFocusRequester,
-                                        down = secondEpisodeFocusRequester
-                                    )
-                                    1 -> Modifier.dpadRoute(up = firstEpisodeFocusRequester)
-                                    else -> Modifier
-                                }
+                                // LazyColumn owns vertical traversal so recycled off-screen
+                                // items are never referenced by a stale FocusRequester.
+                                val episodeFocusModifier = Modifier
                                 TvButton(
                                     onClick = {
                                         val kind = ComposeDetailSelectionPolicy.episodeKind(
