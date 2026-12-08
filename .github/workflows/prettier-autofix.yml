@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --ignore-scripts prettier@3.6.2 @prettier/plugin-xml@3.4.2
 
-      - name: Aplicar formatação nos cinco arquivos identificados
+      - name: Aplicar formatação nos cinco arquivos web e no manifesto Android
         run: |
           set -euo pipefail
           prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
@@ -48,6 +48,7 @@ jobs:
             web/index.html
             web/remote-navigation.js
             web/tv-mode.js
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           )
           # Arquivos com templates JS embutidos podem precisar de mais de uma
           # passagem para estabilizar a formatação. Limita a três para evitar loop.
@@ -71,7 +72,8 @@ jobs:
             tests/web/smoke.mjs \
             web/index.html \
             web/remote-navigation.js \
-            web/tv-mode.js
+            web/tv-mode.js \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git diff --check
           node --check tests/web/smoke.mjs
 
@@ -88,13 +90,13 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js; then
-            echo "Os cinco arquivos já estão formatados; nenhum commit necessário."
+          if git diff --quiet -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
+            echo "Os arquivos selecionados já estão formatados; nenhum commit necessário."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js
-          git commit -m "style: format PR 299 web files"
+          git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git commit -m "style: format PR 299 web files and Android manifest"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 # Trigger inicial do autofix
