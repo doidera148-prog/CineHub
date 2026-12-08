@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +49,39 @@ class ComposeSessionPendingSnapshotsTest {
         assertEquals(mapOf("details" to """{"episode":1}"""), pending.latest())
         assertEquals(mapOf("details" to """{"episode":1}"""), pending.drain())
         assertTrue(pending.latest().isEmpty())
+    }
+
+    @Test
+    fun invalidSnapshotDoesNotReplaceLastValidRecoveryState() {
+        val pending = ComposeSessionPendingSnapshots()
+        val validPayload = """{"revision":1}"""
+        assertTrue(pending.put(1, "home", validPayload))
+
+        val rejected = pending.putIfValid(2, "details", """{"invalid":""") {
+            null
+        }
+
+        assertNull(rejected)
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(1, "home", validPayload),
+            pending.current()
+        )
+    }
+
+    @Test
+    fun staleSnapshotIsRejectedWithoutRunningValidator() {
+        val pending = ComposeSessionPendingSnapshots()
+        pending.put(3, "details", """{"revision":3}""")
+        var validatorCalled = false
+
+        val result = pending.putIfValid(2, "home", """{"revision":2}""") {
+            validatorCalled = true
+            "valid"
+        }
+
+        assertNull(result)
+        assertFalse(validatorCalled)
+        assertEquals(3L, pending.current()?.revision)
     }
 
     @Test
