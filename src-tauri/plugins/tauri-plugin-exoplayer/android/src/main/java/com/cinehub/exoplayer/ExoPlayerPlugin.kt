@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.Application
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
@@ -10,6 +11,7 @@ import android.graphics.Color
 import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -1683,9 +1685,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         var errorMessage: String? = null
         val subtitleFiles = mutableListOf<File>()
         var answered = false
+        var activityLifecycleCallbacksRegistered = false
+        lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
         fun answer() {
             if (answered) return
             answered = true
+            if (activityLifecycleCallbacksRegistered) {
+                playerActivity.application.unregisterActivityLifecycleCallbacks(
+                    activityLifecycleCallbacks
+                )
+                activityLifecycleCallbacksRegistered = false
+            }
             handler.removeCallbacks(skipTick)
             handler.removeCallbacks(nextEpisodeCountdownTick)
             val position = player.currentPosition.coerceAtLeast(0L)
@@ -1707,6 +1717,36 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 )
             }
         }
+        val activityDestroyGuard = PlayerActivityDestroyGuard(playerActivity) {
+            // A destroyed Activity cannot host this PlayerView anymore. Dismiss when possible,
+            // then release even if WindowManager has already removed the dialog's decor.
+            runCatching {
+                if (dialog.isShowing) dialog.dismiss()
+            }.onFailure { error ->
+                Log.w(
+                    "CineHubPlayerLifecycle",
+                    "stage=activity_destroy result=dialog_dismiss_failed",
+                    error
+                )
+            }
+            answer()
+        }
+        activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) {
+                activityDestroyGuard.onActivityDestroyed(activity)
+            }
+        }
+        playerActivity.application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
+        activityLifecycleCallbacksRegistered = true
+
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val classification = PlaybackErrorPolicy.classify(error.errorCode)
