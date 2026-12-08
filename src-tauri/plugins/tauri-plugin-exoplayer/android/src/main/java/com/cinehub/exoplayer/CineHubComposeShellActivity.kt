@@ -4522,8 +4522,7 @@ internal fun CineHubTvSessionScreen(
                                         state = rowState,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .focusGroup()
-                                            ,
+                                            .focusGroup(),
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         itemsIndexed(
