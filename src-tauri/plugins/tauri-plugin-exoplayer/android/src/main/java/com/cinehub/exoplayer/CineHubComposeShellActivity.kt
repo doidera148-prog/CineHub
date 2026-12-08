@@ -3744,16 +3744,31 @@ internal fun CineHubTvSessionScreen(
                         itemFocusRequester = catalogItemFocusRequesters[itemKey]
                     }
                 }
-                val requestSucceeded = itemFocusRequester
-                    ?.let { requester ->
-                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                var focusRequestAttempts = 0
+                for (attempt in 0 until 12) {
+                    if (catalogRestoreCompletedKey == itemKey) break
+                    withFrameNanos { }
+                    val attachedRequester = catalogItemFocusRequesters[itemKey]
+                    if (attachedRequester != null) {
+                        itemFocusRequester = attachedRequester
+                        focusRequestAttempts += 1
+                        runCatching { attachedRequester.requestFocus() }
+                            .onFailure { error ->
+                                Log.w(
+                                    "CineHubFocusDiag",
+                                    "catalog focus request failed key=$itemKey " +
+                                        "attempt=${attempt + 1}",
+                                    error
+                                )
+                            }
                     }
-                    ?: false
+                }
                 Log.i(
                     "CineHubFocusDiag",
                     "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
-                        "requesterReady=${itemFocusRequester != null} " +
-                        "requestSubmitted=$requestSucceeded"
+                        "requesterAttached=${itemFocusRequester != null} " +
+                        "attempts=$focusRequestAttempts " +
+                        "focusConfirmed=${catalogRestoreCompletedKey == itemKey}"
                 )
             }
         }
@@ -4549,7 +4564,6 @@ internal fun CineHubTvSessionScreen(
                                                     secondCatalogItemFocusRequester
                                                 else -> remember(itemKey) { FocusRequester() }
                                             }
-                                            catalogItemFocusRequesters[itemKey] = itemFocusRequester
                                             DisposableEffect(itemKey, itemFocusRequester) {
                                                 onDispose {
                                                     if (
@@ -4586,6 +4600,9 @@ internal fun CineHubTvSessionScreen(
                                                     .height(250.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
+                                                    .onGloballyPositioned {
+                                                        catalogItemFocusRequesters[itemKey] = itemFocusRequester
+                                                    }
                                                     .onFocusChanged { state ->
                                                         if (
                                                             state.isFocused &&
