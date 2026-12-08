@@ -20,6 +20,24 @@ internal class ComposeSessionPendingSnapshots {
         return true
     }
 
+    /**
+     * Validates and commits a snapshot as one atomic operation.
+     * A rejected payload must never advance the revision or replace recoverable state.
+     */
+    @Synchronized
+    fun <T : Any> putIfValid(
+        revision: Long,
+        screen: String,
+        payload: String,
+        validate: () -> T?
+    ): T? {
+        if (revision <= latestRevision) return null
+        val validated = validate() ?: return null
+        latestRevision = revision
+        latestSnapshot = screen to payload
+        return validated
+    }
+
     @Synchronized
     fun latest(): Map<String, String> =
         latestSnapshot?.let { mapOf(it.first to it.second) } ?: emptyMap()
