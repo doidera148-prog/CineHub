@@ -171,8 +171,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     internal fun updateComposeSnapshot(screen: String, payload: String): Boolean {
         val snapshot = parseComposeSessionSnapshot(screen, payload) ?: return false
-        runOnUiThread { sessionSnapshot = snapshot }
+        updateComposeSnapshot(snapshot)
         return true
+    }
+
+    internal fun updateComposeSnapshot(snapshot: ComposeSessionSnapshot) {
+        runOnUiThread { sessionSnapshot = snapshot }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
