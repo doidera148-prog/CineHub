@@ -4592,7 +4592,7 @@ internal fun CineHubTvSessionScreen(
                                                             (
                                                                 !restoringCatalogItem ||
                                                                     itemKey ==
-                                                                        lastFocusedCatalogItemKey
+                                                                    lastFocusedCatalogItemKey
                                                                 )
                                                         ) {
                                                             focusedDpadTarget =
@@ -4604,8 +4604,8 @@ internal fun CineHubTvSessionScreen(
                                                             }
                                                             Log.i(
                                                                 "CineHubFocusDiag",
-                                                                "tv catalog focus key=$itemKey " +
-                                                                    "restoring=$restoringCatalogItem"
+                                                                "catalog focus key=$itemKey " +
+                                                                    "restore=$restoringCatalogItem"
                                                             )
                                                         }
                                                     }
