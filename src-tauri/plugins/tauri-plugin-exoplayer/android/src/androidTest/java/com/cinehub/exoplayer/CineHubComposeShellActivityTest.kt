@@ -34,11 +34,17 @@ class CineHubComposeShellActivityTest {
         }
 
         try {
-            assertTrue("Native session must be reserved", ComposeSessionBridge.beginSession(sessionId))
             val payload = """{"rows":[]}"""
+            assertTrue(
+                "Native session must reserve and retain its initial snapshot",
+                ComposeSessionBridge.beginSession(sessionId, payload)
+            )
             val intent = Intent(context, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, payload)
+            val recovery = requireNotNull(ComposeSessionBridge.recoveryState())
+            assertEquals("home", recovery.screen)
+            assertEquals(ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION, recovery.revision)
+            assertEquals(payload, recovery.payload)
 
             ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
                 scenario.onActivity { activity ->
