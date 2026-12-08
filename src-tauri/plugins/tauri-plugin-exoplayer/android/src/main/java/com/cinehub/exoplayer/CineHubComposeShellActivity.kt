@@ -3723,10 +3723,29 @@ internal fun CineHubTvSessionScreen(
             if (catalog != null) {
                 val rowKey = "catalog-section-$catalogIndex-${catalog.title}"
                 catalogListState.scrollToItem(catalogIndex)
-                withFrameNanos { }
-                catalogRowStates[rowKey]?.scrollToItem(itemIndex)
-                withFrameNanos { }
-                catalogItemFocusRequesters[itemKey]?.requestFocus()
+                var rowState = catalogRowStates[rowKey]
+                repeat(12) {
+                    if (rowState == null) {
+                        withFrameNanos { }
+                        rowState = catalogRowStates[rowKey]
+                    }
+                }
+                rowState?.scrollToItem(itemIndex)
+                var itemFocusRequester = catalogItemFocusRequesters[itemKey]
+                repeat(12) {
+                    if (itemFocusRequester == null) {
+                        withFrameNanos { }
+                        itemFocusRequester = catalogItemFocusRequesters[itemKey]
+                    }
+                }
+                val requestSucceeded = itemFocusRequester
+                    ?.let { requester -> runCatching { requester.requestFocus() }.getOrDefault(false) }
+                    ?: false
+                Log.i(
+                    "CineHubFocusDiag",
+                    "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
+                        "requesterReady=${itemFocusRequester != null} requestSucceeded=$requestSucceeded"
+                )
             }
         }
     }
@@ -3735,8 +3754,21 @@ internal fun CineHubTvSessionScreen(
         val targetIndex = episodePositionToRestore
         if (snapshot.screen == "details" && episodeKey != null && targetIndex != null) {
             episodesListState.scrollToItem(targetIndex)
-            withFrameNanos { }
-            episodeItemFocusRequesters[episodeKey]?.requestFocus()
+            var itemFocusRequester = episodeItemFocusRequesters[episodeKey]
+            repeat(12) {
+                if (itemFocusRequester == null) {
+                    withFrameNanos { }
+                    itemFocusRequester = episodeItemFocusRequesters[episodeKey]
+                }
+            }
+            val requestSucceeded = itemFocusRequester
+                ?.let { requester -> runCatching { requester.requestFocus() }.getOrDefault(false) }
+                ?: false
+            Log.i(
+                "CineHubFocusDiag",
+                "tv restore episode key=$episodeKey index=$targetIndex " +
+                    "requesterReady=${itemFocusRequester != null} requestSucceeded=$requestSucceeded"
+            )
         }
     }
     val restoringCatalogItem =
