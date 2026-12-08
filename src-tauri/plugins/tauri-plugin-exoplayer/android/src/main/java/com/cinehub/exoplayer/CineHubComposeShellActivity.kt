@@ -135,7 +135,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_HOME_PAYLOAD = "com.cinehub.exoplayer.HOME_PAYLOAD"
         const val EXTRA_SESSION_ID = "com.cinehub.exoplayer.SESSION_ID"
         const val EXTRA_DIAGNOSTIC_TRACE_ID = "com.cinehub.exoplayer.DIAGNOSTIC_TRACE_ID"
         const val MAX_PAYLOAD_CHARS = 180_000
@@ -200,8 +199,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
         Log.i(
             "CineHubComposeInit",
             "stage=activity_intent trace_id=$diagnosticTraceId " +
-                "has_session_id=${incomingSessionId != null} " +
-                "payload_chars=${intent.getStringExtra(EXTRA_HOME_PAYLOAD)?.length ?: 0}"
+                "has_session_id=${incomingSessionId != null}"
         )
         composeSessionId = incomingSessionId?.takeIf { ComposeSessionBridge.attach(this, it) }
         Log.i(
@@ -231,23 +229,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                 }
             }
         )
-        val initialSessionPayload = intent.getStringExtra(EXTRA_HOME_PAYLOAD)
         if (composeSessionId != null) {
-            val initial = parseComposeSessionSnapshot("home", initialSessionPayload.orEmpty())
-            if (initial == null) {
-                Log.e(
-                    "CineHubComposeInit",
-                    "stage=initial_snapshot trace_id=$diagnosticTraceId " +
-                        "result=rejected reason=parse_failed"
-                )
-                finish()
-                return
-            }
             Log.i(
                 "CineHubComposeInit",
-                "stage=initial_snapshot trace_id=$diagnosticTraceId result=accepted"
+                "stage=initial_snapshot trace_id=$diagnosticTraceId " +
+                    "screen=${sessionSnapshot.screen} result=accepted source=process_memory"
             )
-            sessionSnapshot = initial
             Log.i(
                 "CineHubComposeInit",
                 "stage=set_content trace_id=$diagnosticTraceId requested"
