@@ -3661,6 +3661,7 @@ internal fun CineHubTvSessionScreen(
     }
     val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastFocusedCatalogItemKey by remember { mutableStateOf<String?>(null) }
+    var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
     val streamsListFocusRequester = remember { FocusRequester() }
@@ -3709,6 +3710,11 @@ internal fun CineHubTvSessionScreen(
         }
         target
     }
+    LaunchedEffect(snapshot.screen) {
+        if (snapshot.screen != "home") {
+            catalogRestoreCompletedKey = null
+        }
+    }
     LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
         val itemKey = lastFocusedCatalogItemKey
         val target = catalogItemPositionToRestore
@@ -3743,11 +3749,12 @@ internal fun CineHubTvSessionScreen(
                         runCatching { requester.requestFocus() }.getOrDefault(false)
                     }
                     ?: false
+                catalogRestoreCompletedKey = itemKey
                 Log.i(
                     "CineHubFocusDiag",
                     "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
                         "requesterReady=${itemFocusRequester != null} " +
-                        "requestSucceeded=$requestSucceeded"
+                        "requestSubmitted=$requestSucceeded"
                 )
             }
         }
@@ -3781,7 +3788,8 @@ internal fun CineHubTvSessionScreen(
         snapshot.screen == "home" &&
             lastFocusedHomeTarget == "catalog" &&
             lastFocusedCatalogItemKey != null &&
-            catalogItemPositionToRestore != null
+            catalogItemPositionToRestore != null &&
+            catalogRestoreCompletedKey != lastFocusedCatalogItemKey
     val restoringEpisode =
         snapshot.screen == "details" &&
             lastFocusedEpisodeKey != null &&
@@ -4580,7 +4588,7 @@ internal fun CineHubTvSessionScreen(
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
-                                                        if (state.isFocused) {
+                                                        if (state.isFocused && !restoringCatalogItem) {
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
