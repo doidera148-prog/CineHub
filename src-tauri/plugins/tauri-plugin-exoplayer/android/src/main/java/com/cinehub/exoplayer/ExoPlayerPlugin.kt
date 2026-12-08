@@ -381,7 +381,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         val sessionId = ComposeSessionBridge.newSessionId()
-        if (!ComposeSessionBridge.beginSession(sessionId)) {
+        if (!ComposeSessionBridge.beginSession(sessionId, args.payload)) {
             Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected trace_id=$traceId")
             invoke.reject("runtime WebView ainda não está associado à ponte Compose")
             return
@@ -390,16 +390,14 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             val intent = Intent(act, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
                 .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
             act.startActivity(intent)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
             invoke.resolve(
                 JSObject().apply {
                     put("sessionId", sessionId)
-                    put("revision", 0)
+                    put("revision", ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION)
                     put("screen", "home")
-                    put("snapshot", args.payload)
                     put("resumed", false)
                 }
             )
