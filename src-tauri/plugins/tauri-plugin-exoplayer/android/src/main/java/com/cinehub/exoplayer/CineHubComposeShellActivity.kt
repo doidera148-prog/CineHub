@@ -207,6 +207,14 @@ class CineHubComposeShellActivity : ComponentActivity() {
             "stage=activity_attach trace_id=$diagnosticTraceId result=" +
                 if (composeSessionId != null) "accepted" else "rejected"
         )
+        if (incomingSessionId != null && composeSessionId == null) {
+            Log.e(
+                "CineHubComposeInit",
+                "stage=activity_on_create result=aborted reason=session_attach_failed"
+            )
+            finish()
+            return
+        }
         lastFocusedNodeName = savedInstanceState
             ?.getString(STATE_LAST_FOCUSED_NODE)
             ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
