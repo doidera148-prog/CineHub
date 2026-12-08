@@ -1757,9 +1757,11 @@ fun Modifier.handleDPadKeyEvents(
 }
 
 /**
- * Routes a directional key directly to its composed focus target. The request
- * runs on key-up, matching the TV button activation phase used elsewhere here.
- * An absent or unavailable target leaves the event unconsumed for spatial search.
+ * Declares the preferred spatial destination for each D-pad direction.
+ *
+ * Compose's focus system already moves focus on the directional key event.
+ * Do not issue a second request from ACTION_UP: that would advance twice for
+ * one physical press and leave the expected destination without focus.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1773,37 +1775,6 @@ private fun Modifier.dpadRoute(
     down?.let { this.down = it }
     left?.let { this.left = it }
     right?.let { this.right = it }
-}.onPreviewKeyEvent { event ->
-    val nativeEvent = event.nativeKeyEvent
-    if (nativeEvent.action != KeyEvent.ACTION_UP) {
-        return@onPreviewKeyEvent false
-    }
-    val target = when (nativeEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
-        KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
-        KeyEvent.KEYCODE_DPAD_RIGHT,
-        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
-        else -> return@onPreviewKeyEvent false
-    } ?: return@onPreviewKeyEvent false
-
-    val requestSubmitted = runCatching { target.requestFocus() }
-        .onFailure { error ->
-            Log.w(
-                "CineHubFocusDiag",
-                "tv dpad focus request failed key=${nativeEvent.keyCode}",
-                error
-            )
-        }
-        .isSuccess
-    Log.i(
-        "CineHubFocusDiag",
-        "tv dpad focus request key=${nativeEvent.keyCode} submitted=$requestSubmitted"
-    )
-    requestSubmitted
 }
 
 /**
