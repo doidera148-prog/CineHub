@@ -44,8 +44,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            CineHubTvTheme {
-                if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
+            if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
+                CineHubTvTheme {
                     CineHubComposeSettings(
                         payload = org.json.JSONObject()
                             .put("updateChannel", updateChannel)
@@ -62,29 +62,29 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                         },
                         isGoogleTv = true
                     )
-                } else {
-                    CineHubPlatformSessionScreen(
-                        isGoogleTv = isGoogleTv,
-                        snapshot = snapshot,
-                        onNavigate = { route ->
-                            lastNavigation = route
-                            if (route != "back") {
-                                showSnapshot(snapshot.copy(screen = route, title = route))
-                            }
-                        },
-                        onSearch = {},
-                        onSelect = { selectedItemId = it.id },
-                        onStreamSelect = { _, _, _, _ -> },
-                        onStreamPick = { _, _ -> },
-                        onAddonAction = { _, _ -> },
-                        onAddonManualInstall = {},
-                        onSettingsSave = {},
-                        onUpdaterAction = { _, _ -> },
-                        onTelemetryConsent = {},
-                        onDiagnosticsExport = {},
-                        onTorrentStatsRefresh = {}
-                    )
                 }
+            } else {
+                CineHubPlatformSessionScreen(
+                    isGoogleTv = isGoogleTv,
+                    snapshot = snapshot,
+                    onNavigate = { route ->
+                        lastNavigation = route
+                        if (route != "back") {
+                            showSnapshot(snapshot.copy(screen = route, title = route))
+                        }
+                    },
+                    onSearch = {},
+                    onSelect = { selectedItemId = it.id },
+                    onStreamSelect = { _, _, _, _ -> },
+                    onStreamPick = { _, _ -> },
+                    onAddonAction = { _, _ -> },
+                    onAddonManualInstall = {},
+                    onSettingsSave = {},
+                    onUpdaterAction = { _, _ -> },
+                    onTelemetryConsent = {},
+                    onDiagnosticsExport = {},
+                    onTorrentStatsRefresh = {}
+                )
             }
         }
     }
