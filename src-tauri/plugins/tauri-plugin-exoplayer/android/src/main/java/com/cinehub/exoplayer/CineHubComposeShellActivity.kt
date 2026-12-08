@@ -3739,12 +3739,15 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 val requestSucceeded = itemFocusRequester
-                    ?.let { requester -> runCatching { requester.requestFocus() }.getOrDefault(false) }
+                    ?.let { requester ->
+                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                    }
                     ?: false
                 Log.i(
                     "CineHubFocusDiag",
                     "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
-                        "requesterReady=${itemFocusRequester != null} requestSucceeded=$requestSucceeded"
+                        "requesterReady=${itemFocusRequester != null} " +
+                        "requestSucceeded=$requestSucceeded"
                 )
             }
         }
@@ -3762,12 +3765,15 @@ internal fun CineHubTvSessionScreen(
                 }
             }
             val requestSucceeded = itemFocusRequester
-                ?.let { requester -> runCatching { requester.requestFocus() }.getOrDefault(false) }
+                ?.let { requester ->
+                    runCatching { requester.requestFocus() }.getOrDefault(false)
+                }
                 ?: false
             Log.i(
                 "CineHubFocusDiag",
                 "tv restore episode key=$episodeKey index=$targetIndex " +
-                    "requesterReady=${itemFocusRequester != null} requestSucceeded=$requestSucceeded"
+                    "requesterReady=${itemFocusRequester != null} " +
+                    "requestSucceeded=$requestSucceeded"
             )
         }
     }
