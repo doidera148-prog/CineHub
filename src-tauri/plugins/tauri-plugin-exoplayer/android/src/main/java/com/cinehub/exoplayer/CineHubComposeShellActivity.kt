@@ -1767,6 +1767,7 @@ private fun Modifier.dpadRoute(
  * Records D-pad delivery without consuming the event or changing focus behavior.
  * This lets instrumented tests distinguish a missing key event from a failed route.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.dpadInputTrace(source: String): Modifier = onPreviewKeyEvent { event ->
     val nativeEvent = event.nativeKeyEvent
     when (nativeEvent.keyCode) {
