@@ -26,6 +26,7 @@ internal object ComposeSessionBridge {
     )
 
     private const val TAG = "CineHubComposeInit"
+    const val INITIAL_SNAPSHOT_REVISION = 1L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -69,9 +70,13 @@ internal object ComposeSessionBridge {
      * a reserved, attached, or configuration-change-detached session.
      */
     @Synchronized
-    fun beginSession(sessionId: String): Boolean {
+    fun beginSession(sessionId: String, initialHomePayload: String): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) {
             Log.w(TAG, "stage=begin_session result=rejected reason=invalid_session_id")
+            return false
+        }
+        if (initialHomePayload.isBlank()) {
+            Log.w(TAG, "stage=begin_session result=rejected reason=empty_initial_snapshot")
             return false
         }
         val existing = active
@@ -92,8 +97,13 @@ internal object ComposeSessionBridge {
             Log.e(TAG, "stage=begin_session result=rejected reason=webview_not_registered")
             return false
         }
-        active = Session(sessionId, WeakReference(webView), null)
-        Log.i(TAG, "stage=begin_session result=accepted")
+        val session = Session(sessionId, WeakReference(webView), null)
+        if (!session.pendingSnapshots.put(INITIAL_SNAPSHOT_REVISION, "home", initialHomePayload)) {
+            Log.e(TAG, "stage=begin_session result=rejected reason=initial_snapshot_seed_failed")
+            return false
+        }
+        active = session
+        Log.i(TAG, "stage=begin_session result=accepted initial_snapshot=stored")
         return true
     }
 
@@ -120,19 +130,23 @@ internal object ComposeSessionBridge {
             Log.e(TAG, "stage=attach result=rejected reason=webview_reference_lost")
             return false
         }
-        current.activity = WeakReference(composeActivity)
-        val latestSnapshot = current.pendingSnapshots.latest()
-        Log.i(TAG, "stage=attach result=accepted pending_snapshot=${latestSnapshot.isNotEmpty()}")
-        if (latestSnapshot.isNotEmpty()) {
-            mainHandler.post {
-                val latest = active
-                if (latest?.id == sessionId && latest.activity?.get() === composeActivity) {
-                    latestSnapshot.forEach { (screen, payload) ->
-                        composeActivity.updateComposeSnapshot(screen, payload)
-                    }
-                }
-            }
+        val initialSnapshot = current.pendingSnapshots.current()
+        if (initialSnapshot == null) {
+            Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_missing")
+            return false
         }
+        if (!composeActivity.updateComposeSnapshot(initialSnapshot.screen, initialSnapshot.payload)) {
+            Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_invalid")
+            return false
+        }
+        // onCreate() runs on the main thread, so the Activity has its initial state
+        // before setContent() and does not need a large payload in its launch Intent.
+        current.activity = WeakReference(composeActivity)
+        Log.i(
+            TAG,
+            "stage=attach result=accepted revision=${initialSnapshot.revision} " +
+                "screen=${initialSnapshot.screen}"
+        )
         return true
     }
 
