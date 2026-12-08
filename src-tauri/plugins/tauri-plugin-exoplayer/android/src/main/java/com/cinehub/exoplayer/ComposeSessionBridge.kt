@@ -166,15 +166,25 @@ internal object ComposeSessionBridge {
         payload: String
     ): Boolean {
         val current = active?.takeIf { it.id == sessionId } ?: return false
-        // Always retain the newest state before posting. If detach wins the race,
-        // the replacement Activity can still restore this exact snapshot.
-        // Late completions from asynchronous frontend work must never roll state back.
+        // Ignore stale completions before parsing; asynchronous frontend work must
+        // never roll the session back or spend CPU parsing an obsolete payload.
+        val stored = current.pendingSnapshots.current()
+        if (stored != null && revision <= stored.revision) return true
+
+        // Validate before replacing the recoverable snapshot. Otherwise an invalid
+        // payload could poison process-local recovery and fail the next Activity attach.
+        val snapshot = parseComposeSessionSnapshot(screen, payload)
+        if (snapshot == null) {
+            Log.w(TAG, "stage=snapshot_update result=rejected reason=invalid_snapshot")
+            return false
+        }
         if (!current.pendingSnapshots.put(revision, screen, payload)) return true
+
         val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return true
         mainHandler.post {
             val latest = active
             if (latest?.id == sessionId && latest.activity?.get() === activity) {
-                activity.updateComposeSnapshot(screen, payload)
+                activity.updateComposeSnapshot(snapshot)
             }
         }
         return true
