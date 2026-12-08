@@ -96,6 +96,34 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileFeaturedHeroUsesFirstRealCatalogItemAndOpensDetails() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
+        composeRule.onNodeWithText("Primeiro filme").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-featured-action").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
+    }
+
+    @Test
+    fun mobileHeaderSearchActionOpensSearchRoute() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-search-action").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
     fun mobileBottomNavigationOpensSearchRoute() {
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
