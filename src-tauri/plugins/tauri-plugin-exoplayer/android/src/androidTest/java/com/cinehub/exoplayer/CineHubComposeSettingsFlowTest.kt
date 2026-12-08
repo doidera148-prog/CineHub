@@ -123,7 +123,6 @@ class CineHubComposeSettingsFlowTest {
             }
             composeRule.onNodeWithText("✓ Beta")
                 .assertIsFocused()
-                .assertIsFocused()
                 .assertIsSelected()
         }
     }
