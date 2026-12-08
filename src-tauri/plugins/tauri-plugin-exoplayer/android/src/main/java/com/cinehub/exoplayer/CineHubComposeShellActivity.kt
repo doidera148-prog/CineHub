@@ -4588,7 +4588,10 @@ internal fun CineHubTvSessionScreen(
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onFocusChanged { state ->
-                                                        if (state.isFocused && !restoringCatalogItem) {
+                                                        if (
+                                                            state.isFocused &&
+                                                            !restoringCatalogItem
+                                                        ) {
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
