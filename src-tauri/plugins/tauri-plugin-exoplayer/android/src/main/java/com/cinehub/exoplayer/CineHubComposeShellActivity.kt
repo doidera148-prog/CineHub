@@ -1763,6 +1763,30 @@ private fun Modifier.dpadRoute(
     right?.let { this.right = it }
 }
 
+/**
+ * Records D-pad delivery without consuming the event or changing focus behavior.
+ * This lets instrumented tests distinguish a missing key event from a failed route.
+ */
+private fun Modifier.dpadInputTrace(source: String): Modifier = onPreviewKeyEvent { event ->
+    val nativeEvent = event.nativeKeyEvent
+    when (nativeEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_CENTER,
+        KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+            Log.i(
+                "CineHubFocusDiag",
+                "tv dpad source=$source key=${nativeEvent.keyCode} " +
+                    "action=${nativeEvent.action}"
+            )
+        }
+    }
+    false
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubSettingsButton(
@@ -3503,8 +3527,15 @@ private fun CineHubTvFeaturedHero(
             .height(260.dp)
             .focusRequester(focusRequester)
             .onGloballyPositioned { onTargetPositioned() }
+            .dpadInputTrace("hero")
             .dpadRoute(up = onFocusUp, down = onFocusDown)
-            .onFocusChanged { state -> if (state.isFocused) onFocused() }
+            .onFocusChanged { state ->
+                Log.i(
+                    "CineHubFocusDiag",
+                    "tv focus state target=hero focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                )
+                if (state.isFocused) onFocused()
+            }
             .testTag("compose-tv-featured-hero")
     ) {
         Box(
@@ -3853,6 +3884,7 @@ internal fun CineHubTvSessionScreen(
                                 initialFocusTarget = firstFocusRequester
                             }
                         }
+                        .dpadInputTrace("root_back")
                         .dpadRoute(
                             down = when {
                                 snapshot.screen == "home" && featuredItem != null ->
@@ -4222,7 +4254,13 @@ internal fun CineHubTvSessionScreen(
                                         .fillMaxWidth()
                                         .focusRequester(episodeItemFocusRequester)
                                         .then(episodeFocusModifier)
+                                        .dpadInputTrace("episode:$episodeIndex")
                                         .onFocusChanged { state ->
+                                            Log.i(
+                                                "CineHubFocusDiag",
+                                                "tv focus state target=episode:$episodeIndex " +
+                                                    "focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                                            )
                                             if (state.isFocused) {
                                                 focusedDpadTarget = "episode:$episodeIndex"
                                                 lastFocusedEpisodeKey = episodeItemKey
@@ -4365,6 +4403,7 @@ internal fun CineHubTvSessionScreen(
                                                     )
                                                 }
                                             }
+                                            .dpadInputTrace("category:$category")
                                             .dpadRoute(
                                                 up = if (featuredItem != null) {
                                                     featuredFocusRequester
