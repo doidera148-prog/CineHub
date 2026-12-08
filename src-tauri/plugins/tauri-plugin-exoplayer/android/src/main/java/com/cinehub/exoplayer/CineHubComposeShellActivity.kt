@@ -3749,7 +3749,6 @@ internal fun CineHubTvSessionScreen(
                         runCatching { requester.requestFocus() }.getOrDefault(false)
                     }
                     ?: false
-                catalogRestoreCompletedKey = itemKey
                 Log.i(
                     "CineHubFocusDiag",
                     "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
@@ -4590,12 +4589,26 @@ internal fun CineHubTvSessionScreen(
                                                     .onFocusChanged { state ->
                                                         if (
                                                             state.isFocused &&
-                                                            !restoringCatalogItem
+                                                            (
+                                                                !restoringCatalogItem ||
+                                                                    itemKey == lastFocusedCatalogItemKey
+                                                                )
                                                         ) {
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
+                                                            if (
+                                                                restoringCatalogItem &&
+                                                                    itemKey == lastFocusedCatalogItemKey
+                                                            ) {
+                                                                catalogRestoreCompletedKey = itemKey
+                                                            }
+                                                            Log.i(
+                                                                "CineHubFocusDiag",
+                                                                "tv catalog focus key=$itemKey " +
+                                                                    "restoring=$restoringCatalogItem"
+                                                            )
                                                         }
                                                     }
                                                     .testTag(
