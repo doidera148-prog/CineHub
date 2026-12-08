@@ -4599,9 +4599,7 @@ internal fun CineHubTvSessionScreen(
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
                                                             lastFocusedCatalogItemKey = itemKey
-                                                            if (restoringCatalogItem) {
-                                                                catalogRestoreCompletedKey = itemKey
-                                                            }
+                                                            catalogRestoreCompletedKey = itemKey
                                                             Log.i(
                                                                 "CineHubFocusDiag",
                                                                 "catalog focus key=$itemKey " +
