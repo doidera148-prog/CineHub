@@ -132,6 +132,7 @@ internal object ComposeSessionBridge {
         }
         val initialSnapshot = current.pendingSnapshots.current()
         if (initialSnapshot == null) {
+            active = null
             Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_missing")
             return false
         }
@@ -141,6 +142,8 @@ internal object ComposeSessionBridge {
                 initialSnapshot.payload
             )
         ) {
+            // Do not keep a poisoned session recoverable after rejecting its initial payload.
+            active = null
             Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_invalid")
             return false
         }
