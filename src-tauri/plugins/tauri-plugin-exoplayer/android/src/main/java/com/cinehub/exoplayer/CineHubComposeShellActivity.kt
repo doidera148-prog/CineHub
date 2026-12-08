@@ -85,7 +85,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -99,12 +98,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1670,10 +1669,15 @@ private fun Modifier.dpadFocusTrace(
 ): Modifier {
     var isFocused by remember(target) { mutableStateOf(false) }
     return this
-        .onFocusChanged { state -> isFocused = state.isFocused }
+        .onFocusChanged { state ->
+            isFocused = state.isFocused
+            Log.d(
+                "CineHubFocusDiag",
+                "settings focus target=$target focused=${state.isFocused}"
+            )
+        }
+        .testTag(if (isFocused) "cinehub-focus-$target" else "cinehub-target-$target")
         .semantics {
-            contentDescription =
-                if (isFocused) "cinehub-focus:$target" else "cinehub-target:$target"
             selectedState?.let { this.selected = it }
         }
 }
@@ -1754,9 +1758,9 @@ fun Modifier.handleDPadKeyEvents(
 }
 
 /**
- * Applies explicit spatial destinations and asks Compose to perform the move
- * from the focused component itself. Failed moves remain unconsumed so native
- * spatial search can still provide its fallback.
+ * Routes a directional key directly to its composed focus target. The request
+ * runs on key-up, matching the TV button activation phase used elsewhere here.
+ * An absent or unavailable target leaves the event unconsumed for spatial search.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1765,40 +1769,42 @@ private fun Modifier.dpadRoute(
     down: FocusRequester? = null,
     left: FocusRequester? = null,
     right: FocusRequester? = null
-): Modifier {
-    val focusManager = LocalFocusManager.current
-    return focusProperties {
-        up?.let { this.up = it }
-        down?.let { this.down = it }
-        left?.let { this.left = it }
-        right?.let { this.right = it }
-    }.onPreviewKeyEvent { event ->
-        val nativeEvent = event.nativeKeyEvent
-        if (nativeEvent.action != KeyEvent.ACTION_DOWN) {
-            return@onPreviewKeyEvent false
-        }
-        val direction = when (nativeEvent.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> FocusDirection.Up
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> FocusDirection.Down
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> FocusDirection.Left
-            KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> FocusDirection.Right
-            else -> return@onPreviewKeyEvent false
-        }
-        val moved = runCatching { focusManager.moveFocus(direction) }
-            .onFailure { error ->
-                Log.w("CineHubFocusDiag", "tv dpad move failed direction=$direction", error)
-            }
-            .getOrDefault(false)
-        Log.d(
-            "CineHubFocusDiag",
-            "tv dpad move key=${nativeEvent.keyCode} direction=$direction moved=$moved"
-        )
-        moved
+): Modifier = focusProperties {
+    up?.let { this.up = it }
+    down?.let { this.down = it }
+    left?.let { this.left = it }
+    right?.let { this.right = it }
+}.onPreviewKeyEvent { event ->
+    val nativeEvent = event.nativeKeyEvent
+    if (nativeEvent.action != KeyEvent.ACTION_UP) {
+        return@onPreviewKeyEvent false
     }
+    val target = when (nativeEvent.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP -> up
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN -> down
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT -> left
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT -> right
+        else -> return@onPreviewKeyEvent false
+    } ?: return@onPreviewKeyEvent false
+
+    val requestSubmitted = runCatching { target.requestFocus() }
+        .onFailure { error ->
+            Log.w(
+                "CineHubFocusDiag",
+                "tv dpad focus request failed key=${nativeEvent.keyCode}",
+                error
+            )
+        }
+        .isSuccess
+    Log.d(
+        "CineHubFocusDiag",
+        "tv dpad focus request key=${nativeEvent.keyCode} submitted=$requestSubmitted"
+    )
+    requestSubmitted
 }
 
 /**
@@ -2039,7 +2045,12 @@ internal fun CineHubComposeSettings(
     val updateAvailable = updater?.optBoolean("updateAvailable", false) == true
     val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .semantics { testTagsAsResourceId = true },
+        color = MaterialTheme.colorScheme.background
+    ) {
         Column(
             // A coluna eager mantém todos os alvos DPAD compostos; a rolagem
             // preserva o acesso aos controles sem depender de itens lazy.
