@@ -3075,7 +3075,7 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
 }
 
 @Composable
-private fun CineHubPlatformSessionScreen(
+internal fun CineHubPlatformSessionScreen(
     isGoogleTv: Boolean,
     snapshot: ComposeSessionSnapshot,
     onNavigate: (String) -> Unit,
