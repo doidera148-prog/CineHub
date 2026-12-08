@@ -4247,8 +4247,7 @@ internal fun CineHubTvSessionScreen(
                         LazyColumn(
                             state = episodesListState,
                             modifier = Modifier.weight(1f)
-                                .focusRequester(episodesListFocusRequester)
-                                .focusRestorer { firstEpisodeFocusRequester },
+                                .focusRequester(episodesListFocusRequester),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(
@@ -4524,15 +4523,7 @@ internal fun CineHubTvSessionScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .focusGroup()
-                                            .then(
-                                                if (catalogIndex == firstVisibleCatalogIndex) {
-                                                    Modifier.focusRestorer {
-                                                        firstCatalogItemFocusRequester
-                                                    }
-                                                } else {
-                                                    Modifier.focusRestorer()
-                                                }
-                                            ),
+                                            ,
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         itemsIndexed(
