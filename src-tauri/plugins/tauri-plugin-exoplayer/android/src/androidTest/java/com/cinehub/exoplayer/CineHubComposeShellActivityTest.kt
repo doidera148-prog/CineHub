@@ -75,6 +75,44 @@ class CineHubComposeShellActivityTest {
         }
     }
 
+
+    @Test
+    fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt123").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt123").assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
+    }
+
+    @Test
+    fun mobileBottomNavigationOpensSearchRoute() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+        composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        composeRule.onNodeWithText("Pesquisar").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+    }
+
     @Test
     fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
         composeRule.waitForIdle()
