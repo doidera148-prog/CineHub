@@ -19,13 +19,14 @@ import org.json.JSONObject
 internal object ComposeSessionBridge {
     private data class Session(
         val id: String,
-        val webView: WeakReference<WebView>,
+        var webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
 
     private const val TAG = "CineHubComposeInit"
+    const val INITIAL_SNAPSHOT_REVISION = 1L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -33,31 +34,76 @@ internal object ComposeSessionBridge {
 
     @Volatile private var active: Session? = null
 
+    @Synchronized
     fun registerWebView(webView: WebView) {
         pendingWebView = WeakReference(webView)
+        // A Tauri WebView can be recreated while the Compose Activity survives.
+        // Rebind the existing session instead of leaving emit() pointed at the old view.
+        active?.webView = WeakReference(webView)
         Log.i(TAG, "stage=webview_registered attached=true")
     }
 
+    data class RecoveryState(
+        val sessionId: String,
+        val revision: Long,
+        val screen: String,
+        val payload: String
+    )
+
     fun newSessionId(): String = UUID.randomUUID().toString().replace("-", "")
 
+    @Synchronized
+    fun recoveryState(): RecoveryState? {
+        val current = active ?: return null
+        if (current.webView.get() == null) return null
+        val snapshot = current.pendingSnapshots.current()
+        return RecoveryState(
+            sessionId = current.id,
+            revision = snapshot?.revision ?: 0,
+            screen = snapshot?.screen ?: "home",
+            payload = snapshot?.payload.orEmpty()
+        )
+    }
+
     /**
-     * Reserves the session before startActivity(). JavaScript may issue its first
-     * update as soon as the open command resolves, before Activity.onCreate()
-     * reaches attach(); keep only the newest snapshot for each screen meanwhile.
+     * Reserves the session before startActivity(). Duplicate opens must not replace
+     * a reserved, attached, or configuration-change-detached session.
      */
     @Synchronized
-    fun beginSession(sessionId: String): Boolean {
+    fun beginSession(sessionId: String, initialHomePayload: String): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))) {
             Log.w(TAG, "stage=begin_session result=rejected reason=invalid_session_id")
             return false
         }
-        val webView = pendingWebView?.get() ?: active?.webView?.get()
+        if (initialHomePayload.isBlank()) {
+            Log.w(TAG, "stage=begin_session result=rejected reason=empty_initial_snapshot")
+            return false
+        }
+        val existing = active
+        if (existing != null) {
+            if (existing.id == sessionId) return true
+            val existingActivity = existing.activity?.get()
+            if (
+                existingActivity == null ||
+                !existingActivity.isFinishing && !existingActivity.isDestroyed
+            ) {
+                Log.w(TAG, "stage=begin_session result=rejected reason=session_already_active")
+                return false
+            }
+            active = null
+        }
+        val webView = pendingWebView?.get()
         if (webView == null) {
             Log.e(TAG, "stage=begin_session result=rejected reason=webview_not_registered")
             return false
         }
-        active = Session(sessionId, WeakReference(webView), null)
-        Log.i(TAG, "stage=begin_session result=accepted")
+        val session = Session(sessionId, WeakReference(webView), null)
+        if (!session.pendingSnapshots.put(INITIAL_SNAPSHOT_REVISION, "home", initialHomePayload)) {
+            Log.e(TAG, "stage=begin_session result=rejected reason=initial_snapshot_seed_failed")
+            return false
+        }
+        active = session
+        Log.i(TAG, "stage=begin_session result=accepted initial_snapshot=stored")
         return true
     }
 
@@ -77,39 +123,69 @@ internal object ComposeSessionBridge {
             Log.e(TAG, "stage=attach result=rejected reason=unexpected_activity")
             return false
         }
-        if (current.webView.get() == null && pendingWebView?.get() == null) {
+        val registeredWebView = pendingWebView?.get()
+        if (registeredWebView != null) {
+            current.webView = WeakReference(registeredWebView)
+        } else if (current.webView.get() == null) {
             Log.e(TAG, "stage=attach result=rejected reason=webview_reference_lost")
             return false
         }
-        current.activity = WeakReference(composeActivity)
-        val queued = current.pendingSnapshots.drain()
-        Log.i(TAG, "stage=attach result=accepted pending_snapshots=${queued.size}")
-        if (queued.isNotEmpty()) {
-            mainHandler.post {
-                val latest = active
-                if (latest?.id == sessionId && latest.activity?.get() === composeActivity) {
-                    queued.forEach { (screen, payload) ->
-                        composeActivity.updateComposeSnapshot(screen, payload)
-                    }
-                }
-            }
+        val initialSnapshot = current.pendingSnapshots.current()
+        if (initialSnapshot == null) {
+            active = null
+            Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_missing")
+            return false
         }
+        if (
+            !composeActivity.updateComposeSnapshot(
+                initialSnapshot.screen,
+                initialSnapshot.payload
+            )
+        ) {
+            // Do not keep a poisoned session recoverable after rejecting its initial payload.
+            active = null
+            Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_invalid")
+            return false
+        }
+        // onCreate() runs on the main thread, so the Activity has its initial state
+        // before setContent() and does not need a large payload in its launch Intent.
+        current.activity = WeakReference(composeActivity)
+        Log.i(
+            TAG,
+            "stage=attach result=accepted revision=${initialSnapshot.revision} " +
+                "screen=${initialSnapshot.screen}"
+        )
         return true
     }
 
     @Synchronized
-    fun updateSnapshot(sessionId: String, screen: String, payload: String): Boolean {
+    fun updateSnapshot(
+        sessionId: String,
+        revision: Long,
+        screen: String,
+        payload: String
+    ): Boolean {
         val current = active?.takeIf { it.id == sessionId } ?: return false
-        val activity = current.activity?.get() as? CineHubComposeShellActivity
-        if (activity == null) {
-            // Bounded by the existing screen allowlist: latest state wins per screen.
-            current.pendingSnapshots.put(screen, payload)
-            return true
+        // Ignore stale completions before parsing; asynchronous frontend work must
+        // never roll the session back or spend CPU parsing an obsolete payload.
+        val stored = current.pendingSnapshots.current()
+        if (stored != null && revision <= stored.revision) return true
+
+        // Validation and cache replacement are atomic: invalid payloads cannot
+        // advance the revision or poison process-local recovery.
+        val snapshot = current.pendingSnapshots.putIfValid(revision, screen, payload) {
+            parseComposeSessionSnapshot(screen, payload)
         }
+        if (snapshot == null) {
+            Log.w(TAG, "stage=snapshot_update result=rejected reason=invalid_snapshot")
+            return false
+        }
+
+        val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return true
         mainHandler.post {
             val latest = active
             if (latest?.id == sessionId && latest.activity?.get() === activity) {
-                activity.updateComposeSnapshot(screen, payload)
+                activity.updateComposeSnapshot(snapshot)
             }
         }
         return true
@@ -126,6 +202,7 @@ internal object ComposeSessionBridge {
         if (active?.id == sessionId && active?.activity?.get() == null) active = null
     }
 
+    @Synchronized
     fun emit(sessionId: String, type: String, payload: Map<String, String> = emptyMap()): Boolean {
         val session = active ?: return false
         if (session.id != sessionId) return false
@@ -157,11 +234,7 @@ internal object ComposeSessionBridge {
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
         if (current.id != sessionId || current.activity?.get() !== activity) return
-        // A non-finishing Activity can be recreated by Android (configuration
-        // change or process-level UI restoration). Keep the process-local session
-        // and its bounded latest snapshots so the replacement Activity can attach.
-        // A deliberate finish still invalidates the session; the WebView is the
-        // owner of the runtime and clearWebView() remains the final cleanup point.
+        // Keep the session and latest snapshot across Activity recreation.
         if (activity.isChangingConfigurations || !activity.isFinishing) {
             current.activity = null
         } else {

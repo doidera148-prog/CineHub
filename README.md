@@ -6,7 +6,9 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ## Plataformas
 
-- **Android e Google TV:** APK único, com player nativo Media3/ExoPlayer. A interface detecta TVs Android de tela grande e ativa layout próprio para controle remoto.
+- **Android e Google TV:** APK único, com interface nativa Compose for TV e player Media3/ExoPlayer.
+  A navegação D-pad e o foco são controlados pelo Compose; a navegação legada do WebView fica
+  desativada enquanto a superfície nativa está ativa.
 - **Windows:** o build de release inclui libmpv/FFmpeg e usa WebView2 com DirectComposition para compor a interface e a superfície de vídeo na mesma janela. O build com a feature `mpv` ativa esse caminho por padrão; `CINEHUB_DISABLE_WEBVIEW2_COMPOSITION=1` força o host HWND convencional para diagnóstico. Builds locais sem a feature `mpv` usam o player do WebView.
 - **Linux e macOS:** pacotes desktop Tauri; reprodução pelo player disponível no WebView quando o player nativo não está habilitado.
 - **iOS:** não é alvo de build nem de teste.
@@ -14,6 +16,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 ## Recursos
 
 ### Catálogos e addons
+
 - Compatibilidade com o protocolo de addons do Stremio: `manifest`, `catalog` (incluindo busca), `meta`, `stream` e `subtitles`.
 - Cinemeta e Animes' season são instalados automaticamente na primeira execução. O addon de anime fornece catálogos de temporadas recentes; o arquivo por ano exige filtro ainda não exposto pela interface. Ele não oferece busca, metadados nem streams próprios; detalhes e reprodução dependem dos demais addons instalados.
 - Abas separadas para filmes, séries e animes; a aba Animes usa a mesma estrutura de fileiras e cartões das outras categorias, preservando o progresso e a biblioteca pessoal.
@@ -23,6 +26,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 - Fontes de addons podem fornecer metadados, streams, faixas de áudio e legendas, conforme o que cada addon publica.
 
 ### Reprodução
+
 - **Android/Google TV:** player nativo baseado em AndroidX Media3/ExoPlayer, com seleção manual de áudio, seleção e desativação de legendas, preferência por português, controle por D-pad e ações para pular segmentos quando disponíveis.
 - **Windows:** player nativo libmpv/FFmpeg, sem limitar a escolha pela extensão do arquivo. O renderizador D3D11 apresenta o vídeo em uma swap chain compartilhada com a árvore DirectComposition do WebView2; os controles HTML do CineHub incluem pausa, busca, volume, mudo, tela cheia e seleção de faixas de áudio/legenda. A recuperação automática após perda do dispositivo D3D11 faz uma única tentativa por reprodução.
 - **Linux e macOS:** player baseado em Video.js/WebView; o player nativo só é usado se estiver habilitado em uma compilação específica.
@@ -30,6 +34,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 - A interface oferece recuperação para buscas de fontes sem resultado, incluindo tentar novamente, atualizar e limpar filtros quando essas ações estão disponíveis.
 
 ### Torrents
+
 - Motor BitTorrent local baseado em librqbit; aceita links `magnet:` e arquivos `.torrent`.
 - Servidor HTTP local em loopback para reprodução progressiva e solicitações Range.
 - Identifica arquivos de vídeo de torrents com múltiplos episódios e permite selecionar o arquivo/episódio sem abrir outro magnet.
@@ -37,6 +42,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 - Estatísticas de rede incluem estado, velocidade, peers e progresso.
 
 ### Google TV e controle remoto
+
 - Layout de sala de estar com menu lateral, cartazes maiores e alvos de foco ampliados.
 - Navegação por setas/DPAD e ativação por OK.
 - Navegação direcional considera alinhamento e proximidade para reduzir saltos diagonais.
@@ -44,6 +50,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 - O player nativo ExoPlayer oferece controles acessíveis pelo controle remoto.
 
 ### Biblioteca e integrações
+
 - Biblioteca local, favoritos e progresso de reprodução.
 - Exportação e importação de dados da biblioteca.
 - Integração opcional com Kodi via JSON-RPC: conecta a uma instância configurada pelo usuário, lista addons de vídeo e solicita reprodução no próprio Kodi. Veja [docs/kodi.md](docs/kodi.md).
@@ -143,6 +150,7 @@ Os testes de integração Rust usam um addon falso e validam rotas do protocolo,
 ## Desenvolvimento
 
 ### Requisitos gerais
+
 - Rust estável via rustup.
 - Tauri CLI 2.
 - Node.js 24 para os testes web e as ferramentas JavaScript do CI.
@@ -154,6 +162,7 @@ cargo install tauri-cli --version "^2" --locked
 ```
 
 ### Linux
+
 Dependências do sistema usadas no CI:
 
 ```bash
@@ -161,9 +170,11 @@ sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-
 ```
 
 ### Windows
+
 WebView2 (normalmente presente nas versões atuais do Windows). O build padrão sem a feature `mpv` usa Video.js/HTML5. Para reproduzir o build de release do CI, também é necessário preparar as DLLs de desenvolvimento do libmpv x86_64 e compilar com `--features mpv` e a configuração `tauri.windows.conf.json`.
 
 ### macOS
+
 Xcode Command Line Tools.
 
 ### Executar desktop
@@ -175,6 +186,7 @@ cargo tauri build
 ```
 
 ### Android e Google TV
+
 Requer Java 17, Android SDK/NDK e as variáveis `ANDROID_HOME` e `NDK_HOME`.
 
 ```bash
@@ -202,6 +214,7 @@ O workflow [build.yml](.github/workflows/build.yml) roda em pushes para `main` (
 Os artefatos de cada execução também ficam disponíveis na aba **Actions** do GitHub.
 
 ### Assinatura Android
+
 Se os segredos de assinatura não estiverem configurados, o CI usa uma chave temporária. O APK instala, mas builds seguintes terão assinatura diferente e exigirão desinstalar a versão anterior. Para atualizações no local, configure em **Settings → Secrets and variables → Actions**:
 
 - `ANDROID_KEYSTORE_BASE64`

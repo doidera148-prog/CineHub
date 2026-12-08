@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.Application
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
@@ -10,6 +11,7 @@ import android.graphics.Color
 import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -287,6 +289,7 @@ class ComposeSessionOpenArgs {
 class ComposeSessionUpdateArgs {
     lateinit var sessionId: String
     lateinit var screen: String
+    var revision: Long = 0
     var payload: String = ""
 }
 
@@ -360,8 +363,27 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("snapshot inicial Compose excede o limite permitido")
             return
         }
+        // A WebView reload creates a fresh JS bridge. Reattach it to the existing
+        // native session instead of opening a second Activity or losing the current screen.
+        val recovery = ComposeSessionBridge.recoveryState()
+        if (recovery != null) {
+            Log.i(
+                COMPOSE_INIT_TAG,
+                "stage=session_recovered result=accepted revision=${recovery.revision}"
+            )
+            invoke.resolve(
+                JSObject().apply {
+                    put("sessionId", recovery.sessionId)
+                    put("revision", recovery.revision)
+                    put("screen", recovery.screen)
+                    put("snapshot", recovery.payload)
+                    put("resumed", true)
+                }
+            )
+            return
+        }
         val sessionId = ComposeSessionBridge.newSessionId()
-        if (!ComposeSessionBridge.beginSession(sessionId)) {
+        if (!ComposeSessionBridge.beginSession(sessionId, args.payload)) {
             Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected trace_id=$traceId")
             invoke.reject("runtime WebView ainda não está associado à ponte Compose")
             return
@@ -370,11 +392,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             val intent = Intent(act, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
                 .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
-                .putExtra(CineHubComposeShellActivity.EXTRA_HOME_PAYLOAD, args.payload)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
             act.startActivity(intent)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
-            invoke.resolve(JSObject().apply { put("sessionId", sessionId) })
+            invoke.resolve(
+                JSObject().apply {
+                    put("sessionId", sessionId)
+                    put("revision", ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION)
+                    put("screen", "home")
+                    put("resumed", false)
+                }
+            )
         } catch (error: Exception) {
             Log.e(
                 COMPOSE_INIT_TAG,
@@ -396,6 +424,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
+            args.revision <= 0 ||
             args.screen !in
             setOf("home", "search", "details", "streams", "library", "addons", "settings") ||
             !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
@@ -403,7 +432,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("snapshot Compose fora dos limites permitidos")
             return
         }
-        if (!ComposeSessionBridge.updateSnapshot(args.sessionId, args.screen, args.payload)) {
+        if (!ComposeSessionBridge.updateSnapshot(
+                args.sessionId,
+                args.revision,
+                args.screen,
+                args.payload
+            )
+        ) {
             invoke.reject("sessão Compose inexistente ou encerrada")
             return
         }
@@ -747,6 +782,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     }
 
     @Volatile private var diagnosticWebView: WebView? = null
+    @Volatile private var nativeBackCallback: OnBackPressedCallback? = null
 
     private fun reportTelemetry(
         message: String,
@@ -839,13 +875,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val safeType = if (errorType in safeTypes) errorType else "unknown"
         val safeLevel = if (level == "WARN") "WARN" else "ERROR"
         val durationDetail = durationMs?.coerceAtLeast(0L)?.let { ", durationMs:$it" } ?: ""
-        diagnosticWebView?.post {
+        val targetWebView = diagnosticWebView ?: return
+        targetWebView.post {
+            // A callback queued for a previous Tauri WebView must not deliver
+            // telemetry through a detached runtime after a reload.
+            if (diagnosticWebView !== targetWebView) return@post
             val script =
                 "window.CineHubTelemetry?.send('$safeLevel', '$message', " +
                     "{source:'$source', operation:'playback', " +
                     "component:'android_exoplayer', phase:'$phase', " +
                     "codeRef:'$codeRef', errorType:'$safeType'$durationDetail})"
-            diagnosticWebView?.evaluateJavascript(script, null)
+            targetWebView.evaluateJavascript(script, null)
         }
     }
 
@@ -875,6 +915,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         ComposeSessionBridge.registerWebView(webView)
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
         val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
+        // load() may be invoked again after a WebView/plugin rebind. Never leave
+        // multiple native Back callbacks competing for the same dispatcher.
+        nativeBackCallback?.remove()
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript(
@@ -894,6 +937,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         }
         dispatcher.addCallback(callback)
+        nativeBackCallback = callback
     }
 
     @Command
@@ -1641,9 +1685,17 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         var errorMessage: String? = null
         val subtitleFiles = mutableListOf<File>()
         var answered = false
+        var activityLifecycleCallbacksRegistered = false
+        lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
         fun answer() {
             if (answered) return
             answered = true
+            if (activityLifecycleCallbacksRegistered) {
+                playerActivity.application.unregisterActivityLifecycleCallbacks(
+                    activityLifecycleCallbacks
+                )
+                activityLifecycleCallbacksRegistered = false
+            }
             handler.removeCallbacks(skipTick)
             handler.removeCallbacks(nextEpisodeCountdownTick)
             val position = player.currentPosition.coerceAtLeast(0L)
@@ -1665,6 +1717,36 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 )
             }
         }
+        val activityDestroyGuard = PlayerActivityDestroyGuard(playerActivity) {
+            // A destroyed Activity cannot host this PlayerView anymore. Dismiss when possible,
+            // then release even if WindowManager has already removed the dialog's decor.
+            runCatching {
+                if (dialog.isShowing) dialog.dismiss()
+            }.onFailure { error ->
+                Log.w(
+                    "CineHubPlayerLifecycle",
+                    "stage=activity_destroy result=dialog_dismiss_failed",
+                    error
+                )
+            }
+            answer()
+        }
+        activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) {
+                activityDestroyGuard.onActivityDestroyed(activity)
+            }
+        }
+        playerActivity.application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
+        activityLifecycleCallbacksRegistered = true
+
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val classification = PlaybackErrorPolicy.classify(error.errorCode)

@@ -3,9 +3,11 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -20,23 +22,417 @@ class CineHubComposeShellActivityTest {
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     @Test
-    fun initialBackFocusDoesNotStealDpadFocusAfterNavigation() {
+    fun productionComposeSessionSurvivesActivityRecreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-integration-01"
+        val webView = arrayOfNulls<android.webkit.WebView>(1)
+        instrumentation.runOnMainSync {
+            webView[0] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(webView[0]!!)
+        }
+
+        try {
+            val payload = """{"rows":[]}"""
+            assertTrue(
+                "Native session must reserve and retain its initial snapshot",
+                ComposeSessionBridge.beginSession(sessionId, payload)
+            )
+            val intent = Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+            val recovery = requireNotNull(ComposeSessionBridge.recoveryState())
+            assertEquals("home", recovery.screen)
+            assertEquals(ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION, recovery.revision)
+            assertEquals(payload, recovery.payload)
+
+            ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertFalse("Production Compose Activity must stay alive", activity.isFinishing)
+                    assertTrue(
+                        "Production Activity must attach to the native session",
+                        ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                }
+
+                scenario.recreate()
+
+                scenario.onActivity { activity ->
+                    assertFalse("Recreated Compose Activity must stay alive", activity.isFinishing)
+                    assertTrue(
+                        "Recreated Activity must reclaim the existing native session",
+                        ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                webView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt123").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt123").assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
+    }
+
+    @Test
+    fun mobileBottomNavigationOpensSearchRoute() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+        composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        composeRule.onNodeWithText("Pesquisar").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+    }
+
+    @Test
+    fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        repeat(3) {
+            device.pressDPadRight()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+            device.pressDPadLeft()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        }
+    }
+
+    @Test
+    fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Primeiro filme")
+        composeRule.onNodeWithText("Ver detalhes").assertExists()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
+    }
+
+    @Test
+    fun featuredHeroFocusIsRestoredAfterReturningFromDetails() {
+        val homeSnapshot = composeRule.activity.snapshot
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        composeRule.activity.showSnapshot(ComposeSessionSnapshot(screen = "details"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(homeSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+    }
+
+    @Test
+    fun catalogCardsRemainNavigableAfterLazyComposition() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+    }
+
+    @Test
+    fun dpadEntrySkipsEmptyCatalogsAndFocusesTheFirstAvailableItem() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog("Catálogo vazio", emptyList()),
+                    PreviewCatalog(
+                        "Catálogo preenchido",
+                        listOf(PreviewItem("tt-empty-skip", "movie", "", "Filme", ""))
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+    }
+
+    @Test
+    fun detailEpisodeListUsesTheFirstEpisodeAsItsDpadEntryTarget() {
+        val payload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
+            {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", payload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
-
-        // Moving away from Back must not re-arm the initial-focus request.
-        device.pressDPadUp()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
 
         device.pressDPadDown()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
+
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+    }
+
+    @Test
+    fun longAnimeEpisodeListRemainsAliveWhileDpadScrollsLazyItems() {
+        val videos = org.json.JSONArray().apply {
+            (1..24).forEach { episode ->
+                put(
+                    org.json.JSONObject()
+                        .put("id", "anime-test:1:$episode")
+                        .put("title", "Episódio $episode")
+                        .put("season", 1)
+                        .put("episode", episode)
+                )
+            }
+        }
+        val payload = org.json.JSONObject()
+            .put("id", "anime-test")
+            .put("kind", "series")
+            .put("contentKind", "anime")
+            .put("name", "Anime de teste")
+            .put("description", "Sinopse")
+            .put("videos", videos)
+            .toString()
+        val detailSnapshot = parseComposeSessionSnapshot("details", payload)
+            ?: throw AssertionError("Valid anime detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+
+        repeat(23) { index ->
+            device.pressDPadDown()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-tv-detail-episode-${index + 1}")
+                .assertIsFocused()
+            composeRule.runOnIdle {
+                assertFalse("D-pad navigation must not finish the host Activity", composeRule.activity.isFinishing)
+                assertFalse("D-pad navigation must not destroy the host Activity", composeRule.activity.isDestroyed)
+            }
+        }
+
+        repeat(23) { index ->
+            device.pressDPadUp()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-tv-detail-episode-${22 - index}")
+                .assertIsFocused()
+        }
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+    }
+
+    @Test
+    fun selectedCategoryAndFocusAreRestoredAfterReturningFromDetails() {
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+
+        val detailPayload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", detailPayload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de teste",
+                        listOf(
+                            PreviewItem("tt-series", "series", "", "Série de teste", ""),
+                            PreviewItem("tt-anime", "series", "anime", "Anime de teste", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        composeRule.onNodeWithText("✓ Séries").assertExists()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+    }
+
+    @Test
+    fun lastFocusedCatalogItemIsRestoredAfterOpeningAndLeavingDetails() {
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+
+        val detailPayload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", detailPayload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de teste",
+                        listOf(
+                            PreviewItem("tt123", "movie", "", "Primeiro filme", ""),
+                            PreviewItem("tt456", "movie", "", "Segundo filme", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+    }
+
+    @Test
+    fun lastFocusedEpisodeIsRestoredAfterLeavingAndReenteringDetails() {
+        val payload =
+            """
+            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
+            "description":"Sinopse",
+            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
+            {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2},
+            {"id":"tt123:1:3","title":"Terceiro episódio","season":1,"episode":3}]}
+            """.trimIndent()
+        val detailSnapshot = parseComposeSessionSnapshot("details", payload)
+            ?: throw AssertionError("Valid detail snapshot must parse")
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
+
+        composeRule.activity.showSnapshot(ComposeSessionSnapshot(screen = "home"))
+        composeRule.waitForIdle()
+        composeRule.activity.showSnapshot(detailSnapshot)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
     }
 
     @Test

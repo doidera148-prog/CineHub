@@ -1,37 +1,97 @@
 package com.cinehub.exoplayer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComposeSessionPendingSnapshotsTest {
     @Test
-    fun latestSnapshotPerScreenWinsUntilActivityAttaches() {
+    fun newestSnapshotWinsAcrossDifferentScreens() {
         val pending = ComposeSessionPendingSnapshots()
 
-        pending.put("home", """{"revision":1}""")
-        pending.put("settings", """{"revision":2}""")
-        pending.put("home", """{"revision":3}""")
+        assertTrue(pending.put(1, "home", """{"revision":1}"""))
+        assertTrue(pending.put(2, "details", """{"revision":2}"""))
+        assertTrue(pending.put(3, "home", """{"revision":3}"""))
 
-        assertEquals(
-            mapOf(
-                "home" to """{"revision":3}""",
-                "settings" to """{"revision":2}"""
-            ),
-            pending.drain()
-        )
-        assertTrue(pending.drain().isEmpty())
+        assertEquals(mapOf("home" to """{"revision":3}"""), pending.latest())
     }
 
     @Test
-    fun queuedSnapshotsAreIndependentAcrossScreens() {
+    fun lateOlderSnapshotCannotReplaceNewerScreen() {
         val pending = ComposeSessionPendingSnapshots()
 
-        pending.put("home", """{"rows":[]}""")
-        val firstDrain = pending.drain()
-        pending.put("home", """{"rows":[1]}""")
+        assertTrue(pending.put(5, "details", """{"episode":5}"""))
+        assertFalse(pending.put(4, "home", """{"revision":4}"""))
 
-        assertEquals("""{"rows":[]}""", firstDrain["home"])
-        assertEquals("""{"rows":[1]}""", pending.drain()["home"])
+        assertEquals(mapOf("details" to """{"episode":5}"""), pending.latest())
+    }
+
+    @Test
+    fun currentSnapshotExposesRevisionAndPayloadForWebViewRecovery() {
+        val pending = ComposeSessionPendingSnapshots()
+
+        pending.put(7, "details", """{"episode":7}""")
+
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(7, "details", """{"episode":7}"""),
+            pending.current()
+        )
+    }
+
+    @Test
+    fun latestSnapshotSurvivesActivityReattachmentUntilExplicitlyDrained() {
+        val pending = ComposeSessionPendingSnapshots()
+
+        pending.put(1, "details", """{"episode":1}""")
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.latest())
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.latest())
+        assertEquals(mapOf("details" to """{"episode":1}"""), pending.drain())
+        assertTrue(pending.latest().isEmpty())
+    }
+
+    @Test
+    fun invalidSnapshotDoesNotReplaceLastValidRecoveryState() {
+        val pending = ComposeSessionPendingSnapshots()
+        val validPayload = """{"revision":1}"""
+        assertTrue(pending.put(1, "home", validPayload))
+
+        val rejected = pending.putIfValid(2, "details", """{"invalid":""") {
+            null
+        }
+
+        assertNull(rejected)
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(1, "home", validPayload),
+            pending.current()
+        )
+    }
+
+    @Test
+    fun staleSnapshotIsRejectedWithoutRunningValidator() {
+        val pending = ComposeSessionPendingSnapshots()
+        pending.put(3, "details", """{"revision":3}""")
+        var validatorCalled = false
+
+        val result = pending.putIfValid(2, "home", """{"revision":2}""") {
+            validatorCalled = true
+            "valid"
+        }
+
+        assertNull(result)
+        assertFalse(validatorCalled)
+        assertEquals(3L, pending.current()?.revision)
+    }
+
+    @Test
+    fun newestSnapshotReplacesPreviousScreenState() {
+        val pending = ComposeSessionPendingSnapshots()
+
+        pending.put(1, "home", """{"rows":[]}""")
+        pending.put(2, "details", """{"episode":2}""")
+
+        assertEquals(mapOf("details" to """{"episode":2}"""), pending.drain())
+        assertTrue(pending.drain().isEmpty())
     }
 }

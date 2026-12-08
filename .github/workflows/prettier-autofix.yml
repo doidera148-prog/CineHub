@@ -1,0 +1,102 @@
+name: Prettier Autofix (PR 299)
+
+on:
+  push:
+    branches:
+      - fix/google-tv-compose-focus-and-update-channel
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prettier-autofix-pr-299
+  cancel-in-progress: false
+
+jobs:
+  format-and-validate:
+    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout da branch do PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 1
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+
+      - name: Instalar Prettier e plugin XML
+        env:
+          npm_config_audit: "false"
+          npm_config_fund: "false"
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --ignore-scripts prettier@3.6.2 @prettier/plugin-xml@3.4.2
+
+      - name: Aplicar formatação nos cinco arquivos web e no manifesto Android
+        run: |
+          set -euo pipefail
+          prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
+          plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
+          files=(
+            README.md
+            tests/web/smoke.mjs
+            web/index.html
+            web/remote-navigation.js
+            web/tv-mode.js
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          )
+          # Arquivos com templates JS embutidos podem precisar de mais de uma
+          # passagem para estabilizar a formatação. Limita a três para evitar loop.
+          for attempt in 1 2 3; do
+            "$prettier" --plugin "$plugin" --write "${files[@]}"
+            if "$prettier" --plugin "$plugin" --check "${files[@]}"; then
+              exit 0
+            fi
+          done
+          echo "::error::Prettier não estabilizou após três passagens."
+          "$prettier" --plugin "$plugin" tests/web/smoke.mjs | diff -u tests/web/smoke.mjs - || true
+          exit 1
+
+      - name: Validar formatação e integridade do diff
+        run: |
+          set -euo pipefail
+          prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
+          plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
+          "$prettier" --plugin "$plugin" --check \
+            README.md \
+            tests/web/smoke.mjs \
+            web/index.html \
+            web/remote-navigation.js \
+            web/tv-mode.js \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git diff --check
+          node --check tests/web/smoke.mjs
+
+      - name: Executar smoke tests web
+        working-directory: tests/web
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+
+      - name: Commitar somente se houver alterações
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
+            echo "Os arquivos selecionados já estão formatados; nenhum commit necessário."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git commit -m "style: format PR 299 web files and Android manifest"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+# Trigger inicial do autofix

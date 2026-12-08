@@ -170,7 +170,7 @@ jobs:
               while IFS= read -r -d '' file; do
                 case "$file" in
                 # web/app.js is a legacy monolith; avoid an unrelated whole-file reformat.
-                  .github/workflows/build.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
+                  .github/workflows/build.yml|.github/workflows/prettier-autofix.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
                 esac
                 [[ -f "$file" ]] && printf '%s\0' "$file"
               done
@@ -230,11 +230,11 @@ jobs:
         run: cargo metadata --manifest-path src-tauri/Cargo.toml --locked --format-version 1 --no-deps > /dev/null
       - name: Verificar correção da dependência ringbuf vulnerável
         run: |
-          if cargo tree --manifest-path src-tauri/Cargo.toml --locked --format '{p}' | grep -Fxq 'ringbuf v0.4.8'; then
+          if cargo tree --manifest-path src-tauri/Cargo.toml --locked --target all --format '{p}' | grep -Fxq 'ringbuf v0.4.8'; then
             echo "::error::ringbuf 0.4.8 vulnerável ainda está presente na árvore de dependências."
             exit 1
           fi
-          cargo tree --manifest-path src-tauri/Cargo.toml --locked -i ringbuf@0.5.3 | grep -q 'librqbit-utp'
+          cargo tree --manifest-path src-tauri/Cargo.toml --locked --target all -i ringbuf@0.5.3 | grep -q 'librqbit-utp'
       - name: Restaurar cache do cargo-machete
         id: machete-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -849,6 +849,13 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: cargo tauri android build --apk --split-per-abi
+      - name: Diagnosticar APIs Gradle Android obsoletas
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -o pipefail
+          ./gradlew --no-configuration-cache -Pandroid.debug.obsoleteApi=true --warning-mode all help 2>&1 | tee "$RUNNER_TEMP/android-obsolete-api-diagnostics.log"
       - name: Verificar scripts Gradle e SDK Android efetivo
         run: |
           set -euo pipefail

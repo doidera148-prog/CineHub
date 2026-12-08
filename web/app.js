@@ -792,6 +792,7 @@ async function handleNativeComposeEvent(event) {
 window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   sessionId: null,
   lastSequence: 0,
+  updateRevision: 0,
   snapshots: Object.create(null),
   currentScreen: 'home',
   navigationStack: [],
@@ -809,9 +810,21 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     }
     this.sessionId = result.sessionId;
     this.lastSequence = 0;
+    this.updateRevision = Number.isSafeInteger(result.revision) && result.revision >= 0
+      ? result.revision
+      : 0;
     this.currentScreen = 'home';
     this.navigationStack = [];
-    this.snapshots.home = serialized;
+    this.snapshots = Object.create(null);
+    const recoveredScreen = ['home', 'search', 'details', 'streams', 'library', 'addons', 'settings']
+      .includes(result.screen) ? result.screen : 'home';
+    const recoveredSnapshot = typeof result.snapshot === 'string' ? result.snapshot : '';
+    if (result.resumed === true && recoveredSnapshot) {
+      this.currentScreen = recoveredScreen;
+      this.snapshots[recoveredScreen] = recoveredSnapshot;
+    } else {
+      this.snapshots.home = serialized;
+    }
     return result.sessionId;
   },
   pushCurrentScreen(targetScreen) {
@@ -826,14 +839,24 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
+    const sessionId = this.sessionId;
+    const revision = ++this.updateRevision;
     let normalized = payload;
     if (typeof normalized === 'string') { try { normalized = JSON.parse(normalized); } catch { /* mantém payload legado */ } }
     if (normalized && typeof normalized === 'object') normalized = await proxyImageFields(normalized);
+    // Image proxying is asynchronous. A newer screen may have superseded this update
+    // while it was waiting; never send the older snapshot to the native Activity.
+    if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+      return { updated: false, superseded: true };
+    }
     const serialized = typeof normalized === 'string' ? normalized : JSON.stringify(normalized ?? {});
     if (serialized.length > 180_000) throw new Error('Snapshot Compose excede 180 KB.');
     const result = await call('plugin:exoplayer|update_compose_session', {
-      sessionId: this.sessionId, screen, payload: serialized,
+      sessionId, revision, screen, payload: serialized,
     });
+    if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+      return { updated: false, superseded: true };
+    }
     this.snapshots[screen] = serialized;
     this.currentScreen = screen;
     return result;
@@ -1530,7 +1553,10 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
 }
 
 async function homePage(alive) {
-  setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  const nativeCompose = IS_ANDROID && IS_TAURI;
+  if (!nativeCompose) {
+    setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+  }
 
   let rows = [];
   let pending = 0;
@@ -1539,7 +1565,7 @@ async function homePage(alive) {
   const failedCatalogs = new Map();
   let catalogDiscoveryComplete = false;
   const retryingKinds = new Set();
-  const catalogHealth = $('#catalog-health');
+  const catalogHealth = nativeCompose ? null : $('#catalog-health');
   const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
 
   const refreshCatalogHealth = () => {
@@ -1711,7 +1737,7 @@ async function homePage(alive) {
     }));
     const cont = continueWatchingRow();
     rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
-    if (pending === 0 || rows.length > 0) {
+    if (!nativeCompose && (pending === 0 || rows.length > 0)) {
       renderRows(rows, pending === 0
         ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
         : 'Carregando os outros catálogos…');
@@ -3559,7 +3585,26 @@ function describePlaybackError(err, src, mime) {
   return 'Não foi possível tocar esta fonte. Tente outra.';
 }
 
-const vjsPlayer = videojs(video, { controls: true, fluid: true, preload: 'auto', playsinline: true, playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] });
+// Android/Tauri usa exclusivamente Media3/ExoPlayer. O app.js ainda declara helpers
+// compartilhados com o player web, então o host Compose recebe um adapter inerte
+// em vez de instanciar Video.js (que nem sequer é baixado nesse caminho).
+const vjsPlayer = window.__CINEHUB_NATIVE_COMPOSE_HOST__
+  ? {
+    on() {},
+    off() {},
+    one() {},
+    src() {},
+    play: () => Promise.resolve(),
+    textTracks: () => [],
+    removeRemoteTextTrack() {},
+    addRemoteTextTrack() {},
+    currentTime: () => 0,
+    duration: () => 0,
+    pause() {},
+    paused: () => true,
+    error: () => null,
+  }
+  : videojs(video, { controls: true, fluid: true, preload: 'auto', playsinline: true, playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] });
 let current = null; // { id, label, meta, stream, subs } da fonte em reprodução
 let activeTorrentToken = null; // sessão torrent vinculada à reprodução atual
 let playSeq = 0; // muda a cada fonte; legendas de fontes antigas são descartadas
@@ -5295,15 +5340,17 @@ const NAV = {
 };
 
 let routeSeq = 0;
+let androidComposeBootstrapStarted = false;
 async function route() {
-  if (IS_ANDROID && IS_TAURI && window.CineHubNative?.sessionId) {
+  if (IS_ANDROID && IS_TAURI) {
     // Mesmo eventos de hash externos/legados não podem reativar uma rota Web.
     if (sectionOf() !== 'home') history.replaceState(null, '', '#/');
-    return;
-  }
-  if (IS_ANDROID && IS_TAURI && document.body.classList.contains('android-compose-unavailable')) return;
-  if (IS_ANDROID && IS_TAURI && sectionOf() !== 'home') {
-    history.replaceState(null, '', '#/');
+    if (window.CineHubNative?.sessionId ||
+        document.body.classList.contains('android-compose-unavailable') ||
+        androidComposeBootstrapStarted) return;
+    // A Home nativa só pode iniciar uma vez; um hashchange durante o carregamento
+    // não deve disparar uma segunda descoberta/download dos mesmos catálogos.
+    androidComposeBootstrapStarted = true;
   }
   if (!IS_TAURI) {
     document.body.classList.add('pwa-preview');

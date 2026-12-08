@@ -84,7 +84,7 @@ Video.js é empacotado em `web/vendor/`, evitando depender de baixar a bibliotec
 
 ## Google TV e foco
 
-Os arquivos `tv-mode.js` e `google-tv.css` ativam a apresentação de sala de estar em dispositivos Android identificados como TVs ou telas grandes sem toque. `remote-navigation.js` interpreta setas, códigos DPAD, OK e Voltar, controla o foco e limita a navegação em diálogos modais.
+No Android/Tauri, a interface de produto e o D-pad pertencem à Activity nativa `CineHubComposeShellActivity`, implementada com Compose for TV. A inicialização Android não renderiza os cartões HTML da Home e não baixa os estilos/scripts de acessibilidade, TV, D-pad ou Video.js. `tv-mode.js`, `remote-navigation.js`, `accessibility.js` e seus estilos são carregados somente nos ambientes que ainda renderizam a interface HTML (navegador/PWA e WebView de fallback). Assim, o WebView permanece como host IPC local sem concorrer pelo foco nem carregar o player HTML5 no Android.
 
 A navegação direcional escolhe candidatos pela geometria dos elementos, priorizando alinhamento no eixo perpendicular ao movimento. Listas verticais específicas, como a seleção de arquivos de torrent, usam navegação por índice para evitar saltos.
 
