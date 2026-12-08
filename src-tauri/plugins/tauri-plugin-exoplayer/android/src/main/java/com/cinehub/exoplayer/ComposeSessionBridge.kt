@@ -135,7 +135,12 @@ internal object ComposeSessionBridge {
             Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_missing")
             return false
         }
-        if (!composeActivity.updateComposeSnapshot(initialSnapshot.screen, initialSnapshot.payload)) {
+        if (
+            !composeActivity.updateComposeSnapshot(
+                initialSnapshot.screen,
+                initialSnapshot.payload
+            )
+        ) {
             Log.e(TAG, "stage=attach result=rejected reason=initial_snapshot_invalid")
             return false
         }
