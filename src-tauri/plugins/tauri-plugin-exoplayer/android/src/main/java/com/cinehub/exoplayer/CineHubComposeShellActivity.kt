@@ -103,7 +103,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1800,7 +1799,7 @@ private fun Modifier.dpadRoute(
             )
         }
         .isSuccess
-    Log.d(
+    Log.i(
         "CineHubFocusDiag",
         "tv dpad focus request key=${nativeEvent.keyCode} submitted=$requestSubmitted"
     )
@@ -2046,9 +2045,7 @@ internal fun CineHubComposeSettings(
     val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .semantics { testTagsAsResourceId = true },
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
@@ -3718,16 +3715,6 @@ internal fun CineHubTvSessionScreen(
         snapshot.detail?.id,
         snapshot.telemetryConsentRequired
     ) { mutableStateOf<FocusRequester?>(null) }
-    val initialFocusRequester =
-        if (snapshot.screen == "home" && lastFocusedHomeTarget == "category") {
-            categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
-        } else if (snapshot.screen == "home" && featuredItem != null) {
-            featuredFocusRequester
-        } else if (snapshot.screen == "home") {
-            categoryFocusRequesters[lastFocusedCategoryIndex.coerceIn(0, 2)]
-        } else {
-            firstFocusRequester
-        }
     val firstVisibleCatalogIndexForFocus = visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
     val visibleEpisodesToRestore = snapshot.detail?.episodes
         ?.take(CineHubComposeShellActivity.MAX_DETAIL_EPISODES)
@@ -3893,8 +3880,7 @@ internal fun CineHubTvSessionScreen(
                 .fillMaxSize()
                 .padding(horizontal = 56.dp, vertical = 32.dp)
                 .focusRequester(rootFocusRequester)
-                .focusGroup()
-                .focusRestorer { initialFocusRequester },
+                .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
