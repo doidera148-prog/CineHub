@@ -1475,7 +1475,10 @@ inspect_node(root)
             "test-evidence/google-tv/screenshots/",
             "TV_SCREENSHOT_COUNT",
             "de 11 screenshots",
+            "cinehub-android-google-tv-evidence",
             "cinehub-android-mobile-evidence",
+            "sudo chmod 0666 /dev/kvm",
+            "test -r /dev/kvm && test -w /dev/kvm",
             "cinehub-android-phone-tv",
         ):
             with self.subTest(required=required):
