@@ -8,13 +8,15 @@ internal class PlayerDiagnosticsPolicy {
     private var droppedVideoFrames = 0L
     private var lastPublishAtMs: Long? = null
 
-    fun onDroppedVideoFrames(count: Int): Long {
-        if (count > 0) {
+    fun onDroppedVideoFrames(count: Int): Long = onDroppedVideoFrames(count.toLong())
+
+    internal fun onDroppedVideoFrames(count: Long): Long {
+        if (count > 0L) {
             droppedVideoFrames =
-                if (Long.MAX_VALUE - droppedVideoFrames < count.toLong()) {
+                if (Long.MAX_VALUE - droppedVideoFrames < count) {
                     Long.MAX_VALUE
                 } else {
-                    droppedVideoFrames + count.toLong()
+                    droppedVideoFrames + count
                 }
         }
         return droppedVideoFrames
