@@ -48,7 +48,7 @@ class PatchManifestTests(unittest.TestCase):
                 "    <application>",
                 '    <uses-feature android:name="android.software.leanback" '
                 'android:required="false" />\n'
-                '    <application>',
+                "    <application>",
             )
             manifest.write_text(partial, encoding="utf-8")
 
@@ -61,7 +61,7 @@ class PatchManifestTests(unittest.TestCase):
             self.assertEqual(
                 result.count('android:name="android.hardware.touchscreen"'), 1
             )
-            self.assertIn('android.intent.category.LEANBACK_LAUNCHER', result)
+            self.assertIn("android.intent.category.LEANBACK_LAUNCHER", result)
 
     def test_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -118,7 +118,7 @@ class PatchManifestTests(unittest.TestCase):
                     '                <category android:name="android.intent.category.LAUNCHER" />\n'
                     "            </intent-filter>\n"
                     "        </activity>\n"
-                    '    </application>',
+                    "    </application>",
                 )
             )
             manifest.write_text(source, encoding="utf-8")
