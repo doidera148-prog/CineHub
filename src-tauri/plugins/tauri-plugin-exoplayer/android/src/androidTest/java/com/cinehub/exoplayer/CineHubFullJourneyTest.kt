@@ -37,9 +37,9 @@ class CineHubFullJourneyTest {
 
     private fun captureStep(name: String) {
         composeRule.waitForIdle()
-        // Store evidence under the target application's external-files directory.
-        // The runner can then pull it deterministically using the target package name.
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // Instrumentation context owns the androidTest APK's external-files directory.
+        // The runner pulls from com.cinehub.exoplayer.test, not the production app package.
+        val context = InstrumentationRegistry.getInstrumentation().context
         val directory = requireNotNull(context.getExternalFilesDir("cinehub-journey"))
         check(directory.exists() || directory.mkdirs()) {
             "Não foi possível criar a pasta de screenshots da jornada: $directory"
