@@ -1,0 +1,19 @@
+name: CineHub Trigger Diagnostic
+
+on:
+  push:
+    branches:
+      - feat/android-material3-mobile-home-mainline
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Confirm Actions trigger
+        run: |
+          echo "workflow_triggered=true"
+          echo "ref=$GITHUB_REF"
+          echo "sha=$GITHUB_SHA"
