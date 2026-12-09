@@ -29,7 +29,7 @@ Os arquivos são anexados ao artefato do job Android:
 - metadata.txt: configuração e memória reportada pelo emulador;
 - samples.tsv: série temporal com PSS/RSS e memória disponível;
 - events.tsv: ações aplicadas em cada fase;
-- meminfo-*.txt: dumps completos por amostra;
+- meminfo-\*.txt: dumps completos por amostra;
 - final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha do app.
 - adb-failure-diagnostics.txt: falha de transporte ADB após esgotar as tentativas, separada de crash do app.
 - android-shell-command-failure.txt: falha do comando Android após uma tentativa, separada da falha de transporte.
