@@ -68,6 +68,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -2014,6 +2015,12 @@ internal fun CineHubComposeSettings(
     val updateAvailable = updater?.optBoolean("updateAvailable", false) == true
     val updatePermissionRequired = updater?.optBoolean("updatePermissionRequired", false) == true
     val updateBusy = updater?.optBoolean("updateBusy", false) == true
+    val updateDownloading = updater?.optBoolean("updateDownloading", false) == true
+    val updateProgress = updater?.optJSONObject("updateProgress")
+    val updateProgressPercent = updateProgress?.optInt("percent", -1) ?: -1
+    val updateDownloadedBytes = updateProgress?.optLong("downloadedBytes", 0L) ?: 0L
+    val updateTotalBytes = updateProgress?.optLong("totalBytes", 0L) ?: 0L
+    val updateProgressPhase = updateProgress?.optString("phase", "download") ?: "download"
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -2446,6 +2453,33 @@ internal fun CineHubComposeSettings(
                     )
                     if (updateNotes.isNotBlank()) {
                         Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    }
+                    if (updateDownloading) {
+                        val progressLabel = when (updateProgressPhase) {
+                            "verify" -> "Download concluído · verificando integridade e assinatura"
+                            "ready" -> "APK verificado · preparando instalador"
+                            else -> if (updateProgressPercent >= 0) {
+                                "Baixando APK · $updateProgressPercent%"
+                            } else {
+                                "Conectando para baixar o APK…"
+                            }
+                        }
+                        Text(progressLabel, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                        if (updateProgressPercent >= 0 && updateProgressPhase == "download") {
+                            LinearProgressIndicator(
+                                progress = updateProgressPercent.coerceIn(0, 100) / 100f,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            val downloadedMb = updateDownloadedBytes / (1024L * 1024L)
+                            val totalMb = updateTotalBytes / (1024L * 1024L)
+                            Text(
+                                "$downloadedMb MB de $totalMb MB",
+                                color = Color(0xFF9CA3AF),
+                                fontSize = 11.sp
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CineHubSettingsButton(isGoogleTv = isGoogleTv,

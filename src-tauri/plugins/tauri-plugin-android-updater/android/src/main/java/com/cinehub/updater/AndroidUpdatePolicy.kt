@@ -72,6 +72,15 @@ internal object AndroidUpdatePolicy {
     fun isUpdateAvailable(currentVersionCode: Long, latestVersionCode: Long): Boolean =
         latestVersionCode > currentVersionCode
 
+    /** Returns null until the server provides a positive total byte count. */
+    fun downloadProgressPercent(downloadedBytes: Long, totalBytes: Long): Int? {
+        if (totalBytes <= 0L) return null
+        val boundedBytes = downloadedBytes.coerceIn(0L, totalBytes)
+        return ((boundedBytes.toDouble() / totalBytes.toDouble()) * 100.0)
+            .toInt()
+            .coerceIn(0, 100)
+    }
+
     fun retryAfterDelayMs(
         retryAfterHeader: String?,
         rateLimitResetHeader: String?,
