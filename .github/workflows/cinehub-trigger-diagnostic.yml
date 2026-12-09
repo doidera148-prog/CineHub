@@ -12,8 +12,12 @@ jobs:
   trigger-probe:
     runs-on: ubuntu-22.04
     steps:
-      - name: Confirm Actions trigger
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Validate workflow and shell syntax
+        shell: bash
         run: |
-          echo "workflow_triggered=true"
-          echo "ref=$GITHUB_REF"
-          echo "sha=$GITHUB_SHA"
+          set -euo pipefail
+          go version
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/build.yml
+          bash -n tests/android/run-mobile-emulator.sh
+          echo "workflow_and_shell_syntax=valid"
