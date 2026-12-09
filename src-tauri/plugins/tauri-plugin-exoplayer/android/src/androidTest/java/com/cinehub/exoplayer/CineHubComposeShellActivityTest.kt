@@ -46,6 +46,67 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileSettingsShowsDeterminateApkDownloadProgress() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        val payload = """
+            {
+              "title": "Configurações",
+              "updater": {
+                "updateAvailable": true,
+                "updateBusy": true,
+                "updateDownloading": true,
+                "updateProgress": {
+                  "downloadedBytes": 10485760,
+                  "totalBytes": 26214400,
+                  "percent": 40,
+                  "phase": "download"
+                }
+              }
+            }
+        """.trimIndent()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "settings",
+                title = "Configurações",
+                settingsPayload = payload
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Baixando APK · 40%").assertExists()
+        composeRule.onNodeWithText("10 MB de 25 MB").assertExists()
+        composeRule.onNodeWithTag("compose-update-download-progress").assertIsDisplayed()
+    }
+
+    @Test
+    fun mobileSettingsShowsIndeterminateApkDownloadProgressBeforeFirstUpdate() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        val payload = """
+            {
+              "title": "Configurações",
+              "updater": {
+                "updateAvailable": true,
+                "updateBusy": true,
+                "updateDownloading": true
+              }
+            }
+        """.trimIndent()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "settings",
+                title = "Configurações",
+                settingsPayload = payload
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Conectando para baixar o APK…").assertExists()
+        composeRule.onNodeWithTag("compose-update-download-progress").assertIsDisplayed()
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
