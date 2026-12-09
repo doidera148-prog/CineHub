@@ -80,8 +80,14 @@ class PatchManifestTests(unittest.TestCase):
             PATCH.main(str(manifest))
 
             result = manifest.read_text(encoding="utf-8")
-            self.assertEqual(result.count('android:name="android.intent.category.LAUNCHER"'), 1)
-            self.assertEqual(result.count('android:name="android.intent.category.LEANBACK_LAUNCHER"'), 1)
+            self.assertEqual(
+                result.count('android:name="android.intent.category.LAUNCHER"'),
+                1,
+            )
+            self.assertEqual(
+                result.count('android:name="android.intent.category.LEANBACK_LAUNCHER"'),
+                1,
+            )
             self.assertIn('android:banner="@drawable/banner"', result)
 
     def test_fails_when_launcher_category_is_missing(self):
