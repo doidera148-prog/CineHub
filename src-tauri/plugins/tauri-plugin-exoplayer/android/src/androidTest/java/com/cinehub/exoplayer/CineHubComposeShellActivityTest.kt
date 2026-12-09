@@ -77,7 +77,9 @@ class CineHubComposeShellActivityTest {
 
         composeRule.onNodeWithText("Baixando APK · 40%").assertExists()
         composeRule.onNodeWithText("10 MB de 25 MB").assertExists()
-        composeRule.onNodeWithTag("compose-update-download-progress").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-update-download-progress"
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -433,8 +435,14 @@ class CineHubComposeShellActivityTest {
             composeRule.onNodeWithTag("compose-tv-detail-episode-${index + 1}")
                 .assertIsFocused()
             composeRule.runOnIdle {
-                assertFalse("D-pad navigation must not finish the host Activity", composeRule.activity.isFinishing)
-                assertFalse("D-pad navigation must not destroy the host Activity", composeRule.activity.isDestroyed)
+                assertFalse(
+                    "D-pad navigation must not finish the host Activity",
+                    composeRule.activity.isFinishing
+                )
+                assertFalse(
+                    "D-pad navigation must not destroy the host Activity",
+                    composeRule.activity.isDestroyed
+                )
             }
         }
 
