@@ -392,6 +392,15 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                         "torrent_stats_refresh"
                                     )
                                 }
+                            },
+                            onLibraryRemove = { id ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "library_remove",
+                                        mapOf("id" to id.take(256))
+                                    )
+                                }
                             }
                         )
                     }
@@ -463,7 +472,13 @@ class CineHubComposeShellActivity : ComponentActivity() {
             setContent {
                 CineHubSystemBarsContent(isGoogleTvDevice) {
                     CineHubComposeTheme {
-                        CineHubComposeLibrary(catalogs, ::finish, ::selectItem, ::removeLibraryItem)
+                        CineHubComposeLibrary(
+                            catalogs = catalogs,
+                            isGoogleTv = isGoogleTvDevice,
+                            onClose = ::finish,
+                            onSelect = ::selectItem,
+                            onRemove = ::removeLibraryItem
+                        )
                     }
                 }
             }
@@ -2638,6 +2653,7 @@ internal fun CineHubComposeSettings(
 @Composable
 private fun CineHubComposeLibrary(
     catalogs: List<PreviewCatalog>,
+    isGoogleTv: Boolean,
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
     onRemove: (String) -> Unit
@@ -2646,6 +2662,12 @@ private fun CineHubComposeLibrary(
         widthDp = LocalConfiguration.current.screenWidthDp
     )
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    val backFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(isGoogleTv) {
+        if (isGoogleTv) {
+            runCatching { backFocusRequester.requestFocus() }
+        }
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -2666,7 +2688,13 @@ private fun CineHubComposeLibrary(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = onClose) { Text("Voltar") }
+                    CineHubSettingsButton(
+                        isGoogleTv = isGoogleTv,
+                        onClick = onClose,
+                        modifier = Modifier
+                            .focusRequester(backFocusRequester)
+                            .testTag("compose-library-back")
+                    ) { Text("Voltar") }
                 }
                 Text(
                     if (items.isEmpty()) {
@@ -2687,10 +2715,10 @@ private fun CineHubComposeLibrary(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    CineHubSettingsButton(
+                        isGoogleTv = isGoogleTv,
                         onClick = { onSelect(item) },
-                        modifier = Modifier.weight(1f).testTag("compose-library-item-" + index),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
+                        modifier = Modifier.weight(1f).testTag("compose-library-item-" + index)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -2703,10 +2731,10 @@ private fun CineHubComposeLibrary(
                             }
                         }
                     }
-                    Button(
+                    CineHubSettingsButton(
+                        isGoogleTv = isGoogleTv,
                         onClick = { onRemove(item.id) },
-                        modifier = Modifier.testTag("compose-library-remove-" + index),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2630))
+                        modifier = Modifier.testTag("compose-library-remove-" + index)
                     ) { Text("Remover") }
                 }
             }
@@ -3093,7 +3121,8 @@ internal fun CineHubPlatformSessionScreen(
     onUpdaterAction: (String, String) -> Unit,
     onTelemetryConsent: (Boolean) -> Unit,
     onDiagnosticsExport: () -> Unit,
-    onTorrentStatsRefresh: () -> Unit
+    onTorrentStatsRefresh: () -> Unit,
+    onLibraryRemove: (String) -> Unit
 ) {
     if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
         CineHubSettingsScreen(
@@ -3119,7 +3148,8 @@ internal fun CineHubPlatformSessionScreen(
                 onStreamPick = onStreamPick,
                 onAddonAction = onAddonAction,
                 onAddonManualInstall = onAddonManualInstall,
-                onTelemetryConsent = onTelemetryConsent
+                onTelemetryConsent = onTelemetryConsent,
+                onLibraryRemove = onLibraryRemove
             )
         }
         return
@@ -3139,6 +3169,16 @@ internal fun CineHubPlatformSessionScreen(
         }
         val featuredItem =
             visibleCatalogs.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
+        if (snapshot.screen == "library") {
+            CineHubComposeLibrary(
+                catalogs = snapshot.catalogs,
+                isGoogleTv = false,
+                onClose = { onNavigate("back") },
+                onSelect = onSelect,
+                onRemove = onLibraryRemove
+            )
+            return@CineHubComposeTheme
+        }
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
@@ -3720,7 +3760,8 @@ internal fun CineHubTvSessionScreen(
     onStreamPick: (Int, String) -> Unit,
     onAddonAction: (String, String) -> Unit,
     onAddonManualInstall: (String) -> Unit,
-    onTelemetryConsent: (Boolean) -> Unit
+    onTelemetryConsent: (Boolean) -> Unit,
+    onLibraryRemove: (String) -> Unit
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
@@ -3989,6 +4030,16 @@ internal fun CineHubTvSessionScreen(
                 if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
             }
         }
+    }
+    if (snapshot.screen == "library") {
+        CineHubComposeLibrary(
+            catalogs = snapshot.catalogs,
+            isGoogleTv = true,
+            onClose = { onNavigate("back") },
+            onSelect = onSelect,
+            onRemove = onLibraryRemove
+        )
+        return
     }
     if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
         CineHubTvTelemetryConsent(message = snapshot.message, onDecision = onTelemetryConsent)

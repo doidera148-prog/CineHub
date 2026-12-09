@@ -161,6 +161,64 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun librarySessionSnapshotParsesSavedTitles() {
+        val snapshot = parseComposeSessionSnapshot(
+            "library",
+            """
+                {"title":"Minha biblioteca","rows":[
+                    {"title":"Minha biblioteca","metas":[
+                        {"id":"tt123","type":"movie","name":"Primeiro filme"}
+                    ]}
+                ]}
+            """.trimIndent()
+        )
+
+        assertTrue(snapshot != null)
+        assertEquals("library", snapshot?.screen)
+        assertEquals("tt123", snapshot?.catalogs?.firstOrNull()?.items?.firstOrNull()?.id)
+    }
+
+    @Test
+    fun mobileLibrarySessionRendersFavoritesAndRemovesItem() {
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-item-0").assertExists().performClick()
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
+        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.removedLibraryItemId)
+        }
+    }
+
+    @Test
+    fun tvLibrarySessionRendersFavoritesAndRemovesItem() {
+        composeRule.activity.isGoogleTv = true
+        composeRule.activity.showSnapshot(
+            composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-item-0").assertExists().performClick()
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
+        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.removedLibraryItemId)
+        }
+    }
+
+    @Test
     fun mobileBottomNavigationOpensSearchRoute() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false

@@ -15,6 +15,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var selectedItemId by mutableStateOf<String?>(null)
     internal var isGoogleTv by mutableStateOf(true)
     internal var lastNavigation by mutableStateOf<String?>(null)
+    internal var removedLibraryItemId by mutableStateOf<String?>(null)
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -83,7 +84,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     onUpdaterAction = { _, _ -> },
                     onTelemetryConsent = {},
                     onDiagnosticsExport = {},
-                    onTorrentStatsRefresh = {}
+                    onTorrentStatsRefresh = {},
+                    onLibraryRemove = { removedLibraryItemId = it }
                 )
             }
         }
