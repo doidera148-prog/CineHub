@@ -129,6 +129,7 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \
             -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
             .github/workflows
+          bash -n tests/android/run-mobile-emulator.sh
       - name: Definir base para verificações incrementais
         shell: bash
         env:
@@ -1598,7 +1599,7 @@ jobs:
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
       - name: Testes instrumentados e gravação em emulador mobile
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 25
         shell: bash
         env:
