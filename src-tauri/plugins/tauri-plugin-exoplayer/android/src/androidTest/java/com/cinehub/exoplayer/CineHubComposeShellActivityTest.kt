@@ -210,11 +210,19 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Biblioteca").assertExists()
-        composeRule.onNodeWithTag("compose-library-item-0").assertExists().performClick()
+        composeRule.onNodeWithTag("compose-library-back").assertIsFocused()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsFocused()
+        device.pressDPadCenter()
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.selectedItemId)
         }
-        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-library-remove-0").assertIsFocused()
+        device.pressDPadCenter()
 
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.removedLibraryItemId)
