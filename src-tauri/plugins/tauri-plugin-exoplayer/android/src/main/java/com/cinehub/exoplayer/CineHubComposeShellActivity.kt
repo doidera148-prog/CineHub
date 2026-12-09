@@ -2664,9 +2664,19 @@ private fun CineHubComposeLibrary(
     )
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     val backFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(isGoogleTv) {
-        if (isGoogleTv) {
-            runCatching { backFocusRequester.requestFocus() }
+    var backFocusTargetReady by remember { mutableStateOf(false) }
+    var backFocusObserved by remember { mutableStateOf(false) }
+
+    // A TV screen can enter through this early-return branch, before the parent
+    // session's focus coordinator is composed. Wait until the Back button is laid
+    // out, then retry briefly until Compose confirms actual focus acquisition.
+    LaunchedEffect(isGoogleTv, backFocusTargetReady, backFocusObserved) {
+        if (isGoogleTv && backFocusTargetReady && !backFocusObserved) {
+            repeat(8) {
+                withFrameNanos { }
+                if (backFocusObserved) return@LaunchedEffect
+                runCatching { backFocusRequester.requestFocus() }
+            }
         }
     }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -2694,6 +2704,10 @@ private fun CineHubComposeLibrary(
                         onClick = onClose,
                         modifier = Modifier
                             .focusRequester(backFocusRequester)
+                            .onFocusChanged { state ->
+                                if (state.isFocused) backFocusObserved = true
+                            }
+                            .onGloballyPositioned { backFocusTargetReady = true }
                             .testTag("compose-library-back")
                     ) { Text("Voltar") }
                 }
