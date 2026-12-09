@@ -1,4 +1,5 @@
 """Testes do ajuste de manifesto Google TV usado no build."""
+
 import importlib.util
 import pathlib
 import tempfile
@@ -15,15 +16,15 @@ class PatchManifestTests(unittest.TestCase):
     def sample_manifest(self):
         return (
             '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
-            '    <application>\n'
+            "    <application>\n"
             '        <activity android:name=".MainActivity">\n'
-            '            <intent-filter>\n'
+            "            <intent-filter>\n"
             '                <action android:name="android.intent.action.MAIN" />\n'
             '                <category android:name="android.intent.category.LAUNCHER" />\n'
-            '            </intent-filter>\n'
-            '        </activity>\n'
-            '    </application>\n'
-            '</manifest>\n'
+            "            </intent-filter>\n"
+            "        </activity>\n"
+            "    </application>\n"
+            "</manifest>\n"
         )
 
     def test_adds_tv_features_launcher_and_banner(self):
@@ -32,9 +33,9 @@ class PatchManifestTests(unittest.TestCase):
             manifest.write_text(self.sample_manifest(), encoding="utf-8")
             PATCH.main(str(manifest))
             result = manifest.read_text(encoding="utf-8")
-            self.assertIn('android.software.leanback', result)
-            self.assertIn('android.hardware.touchscreen', result)
-            self.assertIn('android.intent.category.LEANBACK_LAUNCHER', result)
+            self.assertIn("android.software.leanback", result)
+            self.assertIn("android.hardware.touchscreen", result)
+            self.assertIn("android.intent.category.LEANBACK_LAUNCHER", result)
             self.assertIn('android:banner="@drawable/banner"', result)
             self.assertTrue(
                 (pathlib.Path(directory) / "res/drawable/banner.png").is_file()
@@ -44,7 +45,7 @@ class PatchManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             manifest = pathlib.Path(directory) / "AndroidManifest.xml"
             partial = self.sample_manifest().replace(
-                '    <application>',
+                "    <application>",
                 '    <uses-feature android:name="android.software.leanback" '
                 'android:required="false" />\n'
                 '    <application>',
@@ -110,13 +111,13 @@ class PatchManifestTests(unittest.TestCase):
                     'android:name="android.intent.category.LEANBACK_LAUNCHER" />',
                 )
                 .replace(
-                    '    </application>',
+                    "    </application>",
                     '        <activity android:name=".OtherActivity">\n'
-                    '            <intent-filter>\n'
+                    "            <intent-filter>\n"
                     '                <action android:name="android.intent.action.MAIN" />\n'
                     '                <category android:name="android.intent.category.LAUNCHER" />\n'
-                    '            </intent-filter>\n'
-                    '        </activity>\n'
+                    "            </intent-filter>\n"
+                    "        </activity>\n"
                     '    </application>',
                 )
             )
