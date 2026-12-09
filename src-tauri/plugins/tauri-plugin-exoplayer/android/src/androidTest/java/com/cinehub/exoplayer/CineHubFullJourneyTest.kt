@@ -1,0 +1,267 @@
+package com.cinehub.exoplayer
+
+import android.content.pm.PackageManager
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/**
+ * Continuous UI journeys used by the emulator screen recording.
+ *
+ * The same production Compose screens are rendered with deterministic local fixtures;
+ * native Rust/addon/network/player integration is covered by separate integration tests.
+ */
+class CineHubFullJourneyTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
+
+    private fun hasLeanbackFeature(): Boolean =
+        InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
+    private fun captureStep(name: String) {
+        composeRule.waitForIdle()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = requireNotNull(context.getExternalFilesDir("cinehub-journey"))
+        check(directory.exists() || directory.mkdirs()) {
+            "Não foi possível criar a pasta de screenshots da jornada: $directory"
+        }
+        val screenshot = File(directory, "$name.png")
+        val saved = UiDevice.getInstance(
+            InstrumentationRegistry.getInstrumentation()
+        ).takeScreenshot(screenshot)
+        check(saved && screenshot.isFile && screenshot.length() > 0L) {
+            "Screenshot ausente ou vazio para a etapa $name"
+        }
+        File(directory, "journey-index.txt").appendText(name + "=" + screenshot.name + "\n")
+    }
+
+    @Test
+    fun mobileJourneyCoversPrimaryTabsContentAndRecoveryStates() {
+        assumeFalse(
+            "A jornada mobile exige um AVD sem FEATURE_LEANBACK",
+            hasLeanbackFeature()
+        )
+        val host = composeRule.activity
+        host.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
+        captureStep("01-home")
+
+        composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
+        captureStep("02-home-series")
+
+        composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-catalog-item-anime-1")
+            )
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
+        captureStep("03-home-anime")
+
+        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).performTextInput("CineHub")
+        composeRule.onNodeWithText("Buscar").performClick()
+        composeRule.runOnIdle {
+            assertEquals("CineHub", host.lastSearchQuery)
+        }
+        captureStep("04-search")
+
+        composeRule.onNodeWithTag("compose-mobile-nav-home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-featured-action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Filme de teste").assertExists()
+        composeRule.onNodeWithText("Ver fontes disponíveis").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-stream-option-0").assertIsDisplayed()
+        captureStep("05-movie-sources")
+
+        composeRule.onNodeWithTag("compose-stream-option-0").performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, host.lastStreamIndex)
+            assertEquals("play", host.lastStreamAction)
+        }
+        captureStep("06-stream-selected")
+
+        composeRule.onNodeWithText("Voltar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-nav-home").performClick()
+        composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-catalog-item-anime-1")
+            )
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Anime de teste").assertExists()
+        composeRule.onNodeWithText("1. Piloto").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("episode", host.lastDetailAction)
+            assertEquals("anime-1:1:1", host.selectedItemId)
+        }
+        composeRule.onNodeWithTag("compose-stream-option-0").assertExists()
+        captureStep("07-anime-episode-sources")
+
+        composeRule.onNodeWithText("Voltar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-nav-library").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed()
+        captureStep("08-library")
+        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
+        composeRule.runOnIdle {
+            assertEquals("tt123", host.removedLibraryItemId)
+        }
+        composeRule.onNodeWithTag("compose-library-back").performClick()
+
+        composeRule.onNodeWithTag("compose-mobile-nav-addons").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Addon instalado").assertExists()
+        composeRule.onNodeWithTag("compose-addons-status").assertExists()
+        captureStep("09-addons")
+        composeRule.onNodeWithTag("compose-addon-remove-0").performClick()
+        composeRule.runOnIdle {
+            assertEquals("remove:installed-0", host.lastAddonAction)
+        }
+        composeRule.onNodeWithTag("compose-addons-back").performClick()
+
+        composeRule.onNodeWithTag("compose-mobile-nav-settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Configurações").assertExists()
+        composeRule.onNodeWithTag("compose-settings-back").assertExists()
+        composeRule.onNodeWithText("Escuro").performClick()
+        composeRule.onNodeWithTag("compose-settings-save").performClick()
+        composeRule.runOnIdle {
+            assertTrue(host.lastSettingsPayload.contains("\"theme\":\"dark\""))
+        }
+        captureStep("10-settings")
+        composeRule.onNodeWithTag("compose-settings-back").performClick()
+
+        host.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                title = "Catálogos vazios",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Nenhum título disponível nesta categoria.").assertExists()
+        captureStep("11-empty-state")
+
+        host.showRoute("streams-error")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-streams-retry").assertExists()
+        composeRule.onNodeWithText(
+            "Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente."
+        ).assertExists()
+        captureStep("12-stream-error")
+    }
+
+    @Test
+    fun googleTvJourneyCoversDpadDetailsAddonsLibrarySettingsAndErrors() {
+        assumeTrue(
+            "A jornada Google TV exige FEATURE_LEANBACK",
+            hasLeanbackFeature()
+        )
+        val host = composeRule.activity
+        host.isGoogleTv = true
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+        composeRule.onNodeWithTag("compose-tv-root").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        captureStep("tv-01-home")
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime").assertIsFocused()
+        captureStep("tv-02-category-navigation")
+
+        host.showRoute("details")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
+        captureStep("tv-03-episode-navigation")
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("episode", host.lastDetailAction)
+        }
+        composeRule.onNodeWithText("Fonte de teste").assertExists()
+        captureStep("tv-04-stream-selection")
+
+        host.showRoute("addons")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Addon instalado").assertExists()
+        composeRule.onNodeWithText("Catálogo da comunidade").assertExists()
+        captureStep("tv-05-addons")
+
+        host.showRoute("library")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed()
+        captureStep("tv-06-library")
+
+        host.showRoute("settings")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-settings-back").assertIsFocused()
+        composeRule.onNodeWithText("Configurações").assertExists()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("✓ Automático").assertIsFocused()
+        captureStep("tv-07-settings")
+
+        host.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                title = "Catálogos vazios",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Nenhum título disponível nesta categoria.").assertExists()
+        captureStep("tv-08-empty-state")
+
+        host.showRoute("streams-error")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Buscar fontes novamente").assertExists()
+        captureStep("tv-09-stream-error")
+    }
+}
