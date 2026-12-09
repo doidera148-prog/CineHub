@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.content.pm.PackageManager
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -59,6 +60,26 @@ class CineHubFullJourneyTest {
         )
         val host = composeRule.activity
         host.isGoogleTv = false
+        val homeSnapshot = host.snapshot
+        host.showSnapshot(homeSnapshot.copy(telemetryConsentRequired = true))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Ajude a melhorar o CineHub").assertExists()
+        composeRule.onNodeWithTag("compose-telemetry-consent-deny").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-telemetry-consent-allow").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-mobile-bottom-nav").assertDoesNotExist()
+        captureStep("00-telemetry-consent")
+        composeRule.onNodeWithTag("compose-telemetry-consent-deny").performClick()
+        composeRule.runOnIdle {
+            assertEquals(false, host.lastTelemetryConsent)
+        }
+        host.showSnapshot(homeSnapshot.copy(telemetryConsentRequired = true))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-telemetry-consent-allow").performClick()
+        composeRule.runOnIdle {
+            assertEquals(true, host.lastTelemetryConsent)
+        }
+        host.showRoute("home")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
@@ -251,8 +272,24 @@ class CineHubFullJourneyTest {
         )
         val host = composeRule.activity
         host.isGoogleTv = true
+        val homeSnapshot = host.snapshot
         composeRule.waitForIdle()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+        host.showSnapshot(homeSnapshot.copy(telemetryConsentRequired = true))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-telemetry-consent").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-consent-deny").assertIsFocused()
+        captureStep("tv-00-telemetry-consent")
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-consent-allow").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.runOnIdle {
+            assertEquals(true, host.lastTelemetryConsent)
+        }
+        host.showRoute("home")
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-root").assertIsDisplayed()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
