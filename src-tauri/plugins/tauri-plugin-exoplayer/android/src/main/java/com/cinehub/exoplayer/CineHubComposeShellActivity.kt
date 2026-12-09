@@ -3872,7 +3872,10 @@ internal fun CineHubTvSessionScreen(
     var initialFocusObserved by remember(snapshot.screen, snapshot.telemetryConsentRequired) {
         mutableStateOf(false)
     }
-    var initialFocusRequestSubmitted by remember(snapshot.screen, snapshot.telemetryConsentRequired) {
+    var initialFocusRequestSubmitted by remember(
+        snapshot.screen,
+        snapshot.telemetryConsentRequired
+    ) {
         mutableStateOf(false)
     }
     var initialFocusTarget by remember(
@@ -4567,7 +4570,10 @@ internal fun CineHubTvSessionScreen(
                         onClick = { onSearch(query) },
                         modifier = Modifier
                             .focusRequester(searchSubmitFocusRequester)
-                            .dpadRoute(up = searchInputFocusRequester, down = searchListFocusRequester)
+                            .dpadRoute(
+                                up = searchInputFocusRequester,
+                                down = searchListFocusRequester
+                            )
                             .testTag("compose-tv-search-submit")
                     ) { TvText("Buscar") }
                     val firstSearchCatalogIndex =
