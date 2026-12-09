@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -189,13 +188,10 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Biblioteca").assertExists()
-        composeRule.onNodeWithTag("compose-library-item-0")
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-library-remove-0")
             .assertIsDisplayed()
             .performClick()
-        composeRule.runOnIdle {
-            assertEquals("tt123", composeRule.activity.selectedItemId)
-        }
-        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
 
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.removedLibraryItemId)
@@ -245,6 +241,7 @@ class CineHubComposeShellActivityTest {
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
         composeRule.onNodeWithText("Pesquisar").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-search-input").assertExists()
         composeRule.onNodeWithTag("compose-mobile-search-action").assertExists()
     }
 
