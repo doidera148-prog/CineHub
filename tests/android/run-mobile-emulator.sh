@@ -8,6 +8,7 @@ RECORD_LOG="$RUNNER_TEMP/cinehub-mobile-screenrecord.log"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
 RECORD_PID=""
+RECORDING_STATUS=1
 
 mkdir -p "$EVIDENCE"
 rm -f "$RECORD_STOP"
@@ -22,6 +23,15 @@ cleanup() {
     wait "$RECORD_PID" 2>/dev/null
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
+    mkdir -p "$EVIDENCE/screenshots"
+    adb -s "$MOBILE_SERIAL" pull \
+      "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \
+      "$EVIDENCE/screenshots/" >/dev/null 2>&1 || true
+    if bash tests/android/merge-screen-recordings.sh "$EVIDENCE" "$EVIDENCE/full-journey.mp4"; then
+      RECORDING_STATUS=0
+    else
+      echo "::warning::Não foi possível consolidar a gravação MP4 mobile."
+    fi
     adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime >"$EVIDENCE/logcat-full.txt" 2>&1
     adb -s "$MOBILE_SERIAL" logcat -d -b crash -v threadtime >"$EVIDENCE/crash-buffer.txt" 2>&1
     adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/final-screen.png" 2>/dev/null
@@ -36,11 +46,6 @@ cleanup() {
   fi
   if [ -f "$EMULATOR_LOG" ]; then
     cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
-  fi
-  if compgen -G "$EVIDENCE/segment-*.mp4" >/dev/null; then
-    find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort >"$EVIDENCE/recording-index.txt"
-  else
-    echo "Nenhum segmento MP4 mobile válido foi capturado." >"$EVIDENCE/recording-index.txt"
   fi
   if [ -s "$MOBILE_LOG" ]; then
     cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
@@ -62,8 +67,13 @@ cleanup() {
     echo "commit=$GITHUB_SHA"
     echo "test_command=connectedDebugAndroidTest"
     echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
+    echo "recording_status=$RECORDING_STATUS"
     find "$EVIDENCE" -type f -printf '%p %s bytes\n' | sort
   } >"$EVIDENCE/diagnostics-manifest.txt"
+  if [ "${test_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ] && [ "$RECORDING_STATUS" -ne 0 ]; then
+    echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
+    exit 1
+  fi
 }
 trap cleanup EXIT
 
