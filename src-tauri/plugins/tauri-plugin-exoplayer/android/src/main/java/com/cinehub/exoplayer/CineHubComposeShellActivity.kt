@@ -1433,7 +1433,7 @@ private fun CineHubComposeAddons(
     }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("compose-addons-list"),
             contentPadding = PaddingValues(
                 start = displayProfile.contentPaddingDp.dp,
                 end = displayProfile.contentPaddingDp.dp,
@@ -2039,6 +2039,7 @@ internal fun CineHubComposeSettings(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .testTag("compose-settings-list")
                 .padding(
                     PaddingValues(
                         start = displayProfile?.contentPaddingDp?.dp ?: 48.dp,
