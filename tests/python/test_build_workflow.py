@@ -1463,7 +1463,6 @@ inspect_node(root)
             rules,
         )
 
-
     def test_android_publishes_complete_ui_journeys_and_validated_mp4_recordings(self):
         android = job_block(self.workflow, "android")
         self.assertIsNone(
@@ -1488,9 +1487,9 @@ inspect_node(root)
             with self.subTest(required=required):
                 self.assertIn(required, android)
 
-        mobile_runner = (
-            ROOT / "tests/android/run-mobile-emulator.sh"
-        ).read_text(encoding="utf-8")
+        mobile_runner = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         for required in (
             "tests/android/merge-screen-recordings.sh",
             "full-journey.mp4",
@@ -1502,9 +1501,9 @@ inspect_node(root)
             with self.subTest(mobile_runner=required):
                 self.assertIn(required, mobile_runner)
 
-        merge_script = (
-            ROOT / "tests/android/merge-screen-recordings.sh"
-        ).read_text(encoding="utf-8")
+        merge_script = (ROOT / "tests/android/merge-screen-recordings.sh").read_text(
+            encoding="utf-8"
+        )
         for required in (
             "ffmpeg",
             "ffprobe",
