@@ -90,8 +90,6 @@ class CineHubFullJourneyTest {
         composeRule.runOnIdle {
             assertEquals("CineHub", host.lastSearchQuery)
         }
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
-        composeRule.waitForIdle()
         captureStep("04-search")
 
         composeRule.onNodeWithTag("compose-mobile-nav-home").performClick()
@@ -281,8 +279,6 @@ class CineHubFullJourneyTest {
         composeRule.runOnIdle {
             assertEquals("CineHub", host.lastSearchQuery)
         }
-        device.pressBack()
-        composeRule.waitForIdle()
         captureStep("tv-03-search")
 
         host.showRoute("details")
