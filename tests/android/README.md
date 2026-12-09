@@ -28,6 +28,30 @@ Os arquivos são anexados ao artefato do job Android:
 - adb-failure-diagnostics.txt: falha de transporte ADB após esgotar as tentativas, separada de crash do app.
 - android-shell-command-failure.txt: falha do comando Android após uma tentativa, separada da falha de transporte.
 
+## Jornada completa da interface com gravação
+
+O job Android executa a suíte Compose em dois perfis independentes: Google TV (1280×720) e celular (1080×1920). Cada perfil percorre uma jornada de interface usando os mesmos composables de produção e dados locais determinísticos, sem depender de addons públicos, catálogos externos ou peers BitTorrent.
+
+A jornada cobre:
+- Home, categorias Filmes/Séries/Animes, cards em listas lazy e pesquisa;
+- abertura de detalhes de filme e anime/série, seleção de episódio e tela de fontes;
+- seleção de uma fonte e retorno da interface;
+- abas Biblioteca, Addons e Configurações, incluindo ações de remover item/addon e salvar tema;
+- estados vazios, ausência de fontes e ação de nova tentativa;
+- no Google TV, deslocamento D-pad, aquisição e sequência de foco por categorias, detalhes e episódios.
+
+Cada checkpoint grava um PNG em `getExternalFilesDir("cinehub-journey")`, com índice de etapas. O runner recupera essas capturas para:
+- `test-evidence/google-tv/screenshots/`;
+- `test-evidence/mobile/screenshots/`.
+
+O `screenrecord` permanece ativo durante os testes e produz segmentos MP4 de até 170 segundos. `tests/android/merge-screen-recordings.sh` concatena os segmentos em:
+- `test-evidence/screen-recording/full-journey.mp4` (Google TV);
+- `test-evidence/mobile/full-journey.mp4` (celular).
+
+O helper verifica o contêiner e a faixa de vídeo com `ffprobe`, grava duração, codec, quantidade/tamanho dos segmentos em `recording-index.txt` e mantém também os arquivos de origem. O CI publica os vídeos, capturas, resultados JUnit, logs, hierarquia de acessibilidade e métricas de memória nos artefatos Android, por 14 dias.
+
+**Limite da cobertura:** a jornada testa o comportamento visual e os callbacks do Compose com fixtures determinísticas. Ela não declara que uma pesquisa externa, instalação real de addon, download torrent, reprodução Media3/ExoPlayer, legendas, telemetria remota ou Kodi foram executados. Esses fluxos continuam exigindo testes de integração com serviços/fixtures controlados próprios; os testes de player, Rust e rede permanecem separados. O APK de produção também é instalado e iniciado no emulador como smoke de inicialização, além da jornada Compose instrumentada.
+
 ## O que esse teste valida — e o que não valida
 
 Valida automaticamente: inicialização do APK no Android, footprint do processo sob um limite de RAM virtual, regressões de heap Java/nativo observáveis por dumpsys meminfo, sobrevivência a eventos de trim enviados pelo Activity Manager, navegação e ciclos de encerramento/reabertura.
