@@ -83,7 +83,7 @@ fi
 SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
 SDKTOOLS=$(dirname "$SDKMANAGER")
 if [ ! -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" ]; then
-  yes | "$SDKMANAGER" "system-images;android-34;google_apis;x86_64" >/dev/null
+  "$SDKMANAGER" "system-images;android-34;google_apis;x86_64"
 fi
 
 export ANDROID_AVD_HOME="$HOME/.android/avd"
