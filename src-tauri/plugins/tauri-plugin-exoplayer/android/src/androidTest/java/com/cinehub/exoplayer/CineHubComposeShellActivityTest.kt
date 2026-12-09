@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -180,6 +181,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun mobileLibrarySessionRendersFavoritesAndRemovesItem() {
+        assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
         composeRule.activity.showSnapshot(
             composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
@@ -187,11 +189,11 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Biblioteca").assertExists()
-        composeRule.onNodeWithTag("compose-library-item-0").assertExists().performClick()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed().performTouchInput { click() }
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.selectedItemId)
         }
-        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
+        composeRule.onNodeWithTag("compose-library-remove-0").performTouchInput { click() }
 
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.removedLibraryItemId)
@@ -200,6 +202,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun tvLibrarySessionRendersFavoritesAndRemovesItem() {
+        assumeGoogleTvDevice()
         composeRule.activity.isGoogleTv = true
         composeRule.activity.showSnapshot(
             composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
