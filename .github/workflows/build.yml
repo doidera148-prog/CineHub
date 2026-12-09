@@ -1439,6 +1439,28 @@ jobs:
           # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
           trap '
             set +e
+            # Encerra screenrecord de forma graciosa para finalizar o contêiner MP4.
+            touch "$SCREEN_RECORD_STOP"
+            adb -s "$ADB_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
+            if [ -n "${SCREEN_RECORD_PID:-}" ]; then
+              wait "$SCREEN_RECORD_PID" 2>/dev/null || true
+            fi
+            if [ -f "$SCREEN_RECORD_LOG" ]; then
+              cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
+            fi
+            if compgen -G "test-evidence/screen-recording/*.mp4" >/dev/null; then
+              {
+                echo "format=MP4"
+                echo "resolution=1280x720"
+                echo "bitrate=2000000"
+                echo "segment_limit_seconds=170"
+                echo "started_before=connectedDebugAndroidTest"
+                echo "ended_after=instrumented_tests_and_memory_profile"
+                find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
+              } > test-evidence/screen-recording/recording-index.txt
+            else
+              echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
+            fi
             evidence="test-evidence/compose-focus"
             mkdir -p "$evidence" test-evidence/android-test-results
             adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
@@ -1476,6 +1498,44 @@ jobs:
             } > "$evidence/diagnostics-manifest.txt"
             find test-evidence -type f -printf "%p %s bytes\\n" | sort
           ' EXIT
+          # Gravação contínua da sessão de testes no emulador.
+          # screenrecord limita cada MP4 a 180s; rotacionamos segmentos para cobrir
+          # toda a suíte sem perder o restante quando os testes duram mais que 3 min.
+          SCREEN_RECORD_DIR="test-evidence/screen-recording"
+          SCREEN_RECORD_STOP="$RUNNER_TEMP/cinehub-screenrecord.stop"
+          SCREEN_RECORD_LOG="$RUNNER_TEMP/cinehub-screenrecord.log"
+          mkdir -p "$SCREEN_RECORD_DIR"
+          rm -f "$SCREEN_RECORD_STOP"
+          record_emulator_screen() {
+            local segment=0 remote status
+            while [ ! -f "$SCREEN_RECORD_STOP" ]; do
+              segment=$((segment + 1))
+              remote="/sdcard/cinehub-instrumented-tests-$(printf '%03d' "$segment").mp4"
+              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
+              status=0
+              adb -s "$ADB_SERIAL" shell screenrecord --time-limit 170 --bit-rate 2000000 --size 1280x720 "$remote" >/dev/null 2>&1 || status=$?
+              if adb -s "$ADB_SERIAL" pull "$remote" "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" >/dev/null 2>&1; then
+                if [ ! -s "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" ] || ! file "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" | grep -Eqi 'ISO Media|MP4'; then
+                  rm -f "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")"
+                  echo "Segmento $segment descartado: MP4 vazio ou inválido."
+                fi
+              else
+                echo "Não foi possível recuperar o segmento $segment (screenrecord status=$status)."
+              fi
+              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
+              [ -f "$SCREEN_RECORD_STOP" ] && break
+              [ "$status" -ne 0 ] && sleep 2
+            done
+          }
+          record_emulator_screen >"$SCREEN_RECORD_LOG" 2>&1 &
+          SCREEN_RECORD_PID=$!
+          sleep 2
+          if ! kill -0 "$SCREEN_RECORD_PID" 2>/dev/null; then
+            echo "::warning::Não foi possível iniciar a gravação de tela do emulador."
+            cat "$SCREEN_RECORD_LOG" || true
+          else
+            echo "Gravação MP4 contínua iniciada (segmentos de até 170s, 720p, 2 Mbps)."
+          fi
           (
             cd src-tauri/gen/android
             # Preserva o código de saída do Gradle através do tee.
@@ -1524,6 +1584,7 @@ jobs:
         with:
           name: cinehub-android-phone-tv
           if-no-files-found: warn
+          retention-days: 14
           path: |
             signed/*.apk
             signed/*.apk.idsig
