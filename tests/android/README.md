@@ -5,6 +5,7 @@ O fluxo padrão de regressão de memória usa o Google TV Emulator no GitHub Act
 ## Perfil automatizado no CI
 
 O job Android cria um emulador Google TV x86 com:
+
 - limite de 1.536 MiB de RAM virtual;
 - 2 vCPUs;
 - resolução virtual de 1280×720.
@@ -20,6 +21,7 @@ Os comandos executados no emulador usam `tests/android/adb-shell-retry.sh`: o he
     bash tests/android/test-adb-shell-retry.sh
 
 Os arquivos são anexados ao artefato do job Android:
+
 - metadata.txt: configuração e memória reportada pelo emulador;
 - samples.tsv: série temporal com PSS/RSS e memória disponível;
 - events.tsv: ações aplicadas em cada fase;
