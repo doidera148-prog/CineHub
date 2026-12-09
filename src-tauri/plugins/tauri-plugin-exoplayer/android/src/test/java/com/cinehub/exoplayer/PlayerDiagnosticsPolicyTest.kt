@@ -27,7 +27,10 @@ class PlayerDiagnosticsPolicyTest {
     fun saturatesCounterInsteadOfOverflowing() {
         val policy = PlayerDiagnosticsPolicy()
 
-        assertEquals(Long.MAX_VALUE - 2L, policy.onDroppedVideoFrames(Long.MAX_VALUE - 2L))
+        assertEquals(
+            Long.MAX_VALUE - 2L,
+            policy.onDroppedVideoFrames(Long.MAX_VALUE - 2L)
+        )
         assertEquals(Long.MAX_VALUE, policy.onDroppedVideoFrames(10L))
         assertEquals(Long.MAX_VALUE, policy.droppedVideoFrames())
     }
