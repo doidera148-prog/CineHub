@@ -2046,7 +2046,7 @@ internal fun CineHubComposeSettings(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
-                    CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                    CineHubSettingsButton(isGoogleTv = isGoogleTv,
                         onClick = onClose,
                         modifier = Modifier
                             .testTag("compose-settings-back")
@@ -2107,7 +2107,7 @@ internal fun CineHubComposeSettings(
                         "dark" to "Escuro",
                         "light" to "Claro"
                     ).forEach { option ->
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { theme = option.first },
                             modifier = Modifier
                                 .then(
@@ -2138,7 +2138,7 @@ internal fun CineHubComposeSettings(
                         "en" to "Inglês",
                         "off" to "Desativadas"
                     ).forEach { option ->
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { subtitleLanguage = option.first },
                             modifier = Modifier
                                 .then(
@@ -2159,7 +2159,7 @@ internal fun CineHubComposeSettings(
                         }
                     }
                 }
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = { skipSegments = !skipSegments },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2183,7 +2183,7 @@ internal fun CineHubComposeSettings(
                     "O envio de diagnósticos é opcional e desativado por padrão.",
                     color = Color(0xFFCBD5E1)
                 )
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = { telemetryEnabled = !telemetryEnabled },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2208,7 +2208,7 @@ internal fun CineHubComposeSettings(
                     fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = { showTorrentStats = !showTorrentStats },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2287,7 +2287,7 @@ internal fun CineHubComposeSettings(
                             }
                         }
                     }
-                    CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                    CineHubSettingsButton(isGoogleTv = isGoogleTv,
                         onClick = onTorrentStatsRefresh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2300,7 +2300,7 @@ internal fun CineHubComposeSettings(
                 }
             }
             Column {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = { advancedExpanded = !advancedExpanded },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2352,7 +2352,7 @@ internal fun CineHubComposeSettings(
                         fontSize = 12.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = onOpenLibrary,
                             modifier = Modifier
                                 .focusRequester(libraryFocusRequester)
@@ -2362,7 +2362,7 @@ internal fun CineHubComposeSettings(
                         ) {
                             Text("Abrir biblioteca")
                         }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = onExportDiagnostics,
                             modifier = Modifier
                                 .focusRequester(exportFocusRequester)
@@ -2448,7 +2448,7 @@ internal fun CineHubComposeSettings(
                         Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = {
                                 if (updateAvailable) {
                                     showUpdateConfirmation = true
@@ -2480,7 +2480,7 @@ internal fun CineHubComposeSettings(
                                 }
                             )
                         }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("notifications", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2497,7 +2497,7 @@ internal fun CineHubComposeSettings(
                         ) { Text("Notificações") }
                     }
                     if (updatePermissionRequired) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("permission", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2528,7 +2528,7 @@ internal fun CineHubComposeSettings(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("signature", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2546,7 +2546,7 @@ internal fun CineHubComposeSettings(
                                     }
                                 )
                         ) { Text("Consultar") }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("copy_signature", "none") },
                             enabled = !updateBusy && updateDiagnostic.isNotBlank(),
                             modifier = Modifier
@@ -2560,7 +2560,7 @@ internal fun CineHubComposeSettings(
                 }
             }
             Column {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = {
                         onSave(
                             org.json.JSONObject()
@@ -2617,7 +2617,7 @@ internal fun CineHubComposeSettings(
                 }
             },
             confirmButton = {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = {
                         showUpdateConfirmation = false
                         onUpdaterAction("install", "none")
@@ -2626,7 +2626,7 @@ internal fun CineHubComposeSettings(
                 ) { Text("Baixar e preparar") }
             },
             dismissButton = {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv, 
+                CineHubSettingsButton(isGoogleTv = isGoogleTv,
                     onClick = { showUpdateConfirmation = false },
                     modifier = Modifier.testTag("compose-updater-cancel-install")
                 ) { Text("Cancelar") }
@@ -3137,6 +3137,8 @@ internal fun CineHubPlatformSessionScreen(
                 snapshot.catalogs
             }
         }
+        val featuredItem =
+            visibleCatalogs.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
@@ -3173,7 +3175,7 @@ internal fun CineHubPlatformSessionScreen(
         }
         Surface(
             modifier = Modifier.fillMaxSize().testTag("compose-mobile-root"),
-            color = Color(0xFF090B12)
+            color = Color(0xFF030305)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(
@@ -3196,7 +3198,7 @@ internal fun CineHubPlatformSessionScreen(
                         )
                         if (snapshot.screen == "home") {
                             Text(
-                                "Seu universo de entretenimento",
+                                "Seu próximo filme começa aqui",
                                 color = Color(0xFFAAA3BC),
                                 fontSize = 12.sp
                             )
@@ -3204,7 +3206,21 @@ internal fun CineHubPlatformSessionScreen(
                             Text(snapshot.title, color = Color(0xFFAAA3BC), fontSize = 12.sp)
                         }
                     }
-                    Text("◉", color = Color(0xFFB69CFF), fontSize = 25.sp)
+                    Surface(
+                        modifier = Modifier
+                            .testTag("compose-mobile-search-action")
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onNavigate("search") },
+                        color = Color(0xFF1B1D24),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            "⌕",
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
+                            color = Color(0xFFA88BFA),
+                            fontSize = 23.sp
+                        )
+                    }
                 }
                 if (snapshot.screen == "search") {
                     Row(
@@ -3231,7 +3247,7 @@ internal fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF14111F), RoundedCornerShape(18.dp))
+                            .background(Color(0xFF121318), RoundedCornerShape(18.dp))
                             .padding(5.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -3244,7 +3260,7 @@ internal fun CineHubPlatformSessionScreen(
                                         .testTag("compose-mobile-category-$category")
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { selectedCategory = category },
-                                    color = if (selected) Color(0xFF7652D6) else Color.Transparent,
+                                    color = if (selected) Color(0xFFA88BFA) else Color.Transparent,
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Box(
@@ -3256,7 +3272,7 @@ internal fun CineHubPlatformSessionScreen(
                                             color = if (selected) {
                                                 Color.White
                                             } else {
-                                                Color(0xFFB7B0C8)
+                                                Color(0xFFAAAAB5)
                                             },
                                             fontSize = 14.sp,
                                             fontWeight = if (selected) {
@@ -3273,13 +3289,89 @@ internal fun CineHubPlatformSessionScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
                     contentPadding = PaddingValues(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
+                    if (snapshot.screen == "home" && featuredItem != null) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "EM DESTAQUE",
+                                    color = Color(0xFFA88BFA),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.8.sp
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(310.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(Color(0xFF1B1D24))
+                                        .testTag("compose-mobile-featured")
+                                ) {
+                                    featuredItem.poster?.let { poster ->
+                                        AsyncImage(
+                                            model = poster,
+                                            contentDescription = "Imagem de " + featuredItem.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        Color(0xCC030305),
+                                                        Color(0xFF030305)
+                                                    )
+                                                )
+                                            )
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            featuredItem.title,
+                                            color = Color.White,
+                                            fontSize = 25.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2
+                                        )
+                                        if (featuredItem.subtitle.isNotBlank()) {
+                                            Text(
+                                                featuredItem.subtitle,
+                                                color = Color(0xFFD0CDD7),
+                                                fontSize = 12.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { onSelect(featuredItem) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color.White,
+                                                contentColor = Color(0xFF17131F)
+                                            ),
+                                            modifier = Modifier.testTag("compose-mobile-featured-action")
+                                        ) {
+                                            Text("Ver detalhes", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     itemsIndexed(visibleCatalogs) { _, catalog ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 catalog.title,
-                                color = Color(0xFFD8CCFF),
+                                color = Color(0xFFE9E1F7),
                                 fontSize = displayProfile.catalogTitleSp.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3308,7 +3400,7 @@ internal fun CineHubPlatformSessionScreen(
                                                 .height(displayProfile.posterHeightDp.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFF202033)
+                                                containerColor = Color(0xFF1B1D24)
                                             )
                                         ) {
                                             if (item.poster != null) {
@@ -3323,12 +3415,12 @@ internal fun CineHubPlatformSessionScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
-                                                        .background(Color(0xFF29243D)),
+                                                        .background(Color(0xFF252832)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         "CineHub",
-                                                        color = Color(0xFFB8A6FF),
+                                                        color = Color(0xFFA88BFA),
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -3365,7 +3457,7 @@ internal fun CineHubPlatformSessionScreen(
                     }
                 }
                 Surface(
-                    color = Color(0xFF11101A),
+                    color = Color(0xFF121318),
                     shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3379,7 +3471,7 @@ internal fun CineHubPlatformSessionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
-                            Triple("home", "⌂", "Home"),
+                            Triple("home", "⌂", "Início"),
                             Triple("search", "⌕", "Buscar"),
                             Triple("library", "▤", "Biblioteca"),
                             Triple("addons", "⊞", "Addons"),
@@ -3398,13 +3490,13 @@ internal fun CineHubPlatformSessionScreen(
                             ) {
                                 Text(
                                     symbol,
-                                    color = if (selected) Color(0xFFB99AFF) else Color(0xFF858092),
+                                    color = if (selected) Color(0xFFA88BFA) else Color(0xFF858092),
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     label,
-                                    color = if (selected) Color(0xFFE4D9FF) else Color(0xFF9691A2),
+                                    color = if (selected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
                                     fontSize = 9.sp,
                                     maxLines = 1,
                                     fontWeight = if (selected) {
@@ -3419,7 +3511,7 @@ internal fun CineHubPlatformSessionScreen(
                                             .width(18.dp)
                                             .height(2.dp)
                                             .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF9B75F5))
+                                            .background(Color(0xFFA88BFA))
                                     )
                                 } else {
                                     Spacer(Modifier.height(2.dp))

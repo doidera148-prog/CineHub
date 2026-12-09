@@ -1,25 +1,49 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.view.KeyEvent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
 class CineHubComposeShellActivityTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
+
+    private fun hasLeanbackFeature(): Boolean =
+        InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+            .hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
+    private fun assumeGoogleTvDevice() {
+        assumeTrue(
+            "D-pad focus and restoration tests require FEATURE_LEANBACK",
+            hasLeanbackFeature()
+        )
+    }
+
+    private fun assumeMobileDevice() {
+        assumeFalse(
+            "Mobile Home layout tests require a non-Leanback device",
+            hasLeanbackFeature()
+        )
+    }
 
     @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
@@ -76,27 +100,69 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
+        assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-tt123"))
         composeRule.onNodeWithTag("compose-catalog-item-tt123").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
 
         composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-tt789"))
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt123").assertDoesNotExist()
         composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertDoesNotExist()
 
         composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-anime-1"))
         composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
     }
 
     @Test
+    fun mobileFeaturedHeroUsesFirstRealCatalogItemAndOpensDetails() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
+        composeRule.onNodeWithText("Primeiro filme").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-mobile-featured-action"))
+        composeRule.onNodeWithTag("compose-mobile-featured-action")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.selectedItemId)
+        }
+    }
+
+    @Test
+    fun mobileHeaderSearchActionOpensSearchRoute() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-search-action").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
     fun mobileBottomNavigationOpensSearchRoute() {
+        assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
@@ -113,6 +179,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun initialFocusDoesNotStealDpadNavigationAfterLeavingBack() {
+        assumeGoogleTvDevice()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -149,6 +216,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
+        assumeGoogleTvDevice()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         composeRule.onNodeWithTag("compose-tv-featured-hero")
@@ -163,6 +231,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun featuredHeroFocusIsRestoredAfterReturningFromDetails() {
+        assumeGoogleTvDevice()
         val homeSnapshot = composeRule.activity.snapshot
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
@@ -178,6 +247,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun catalogCardsRemainNavigableAfterLazyComposition() {
+        assumeGoogleTvDevice()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
 
@@ -208,6 +278,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun dpadEntrySkipsEmptyCatalogsAndFocusesTheFirstAvailableItem() {
+        assumeGoogleTvDevice()
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
                 screen = "home",
@@ -234,6 +305,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun detailEpisodeListUsesTheFirstEpisodeAsItsDpadEntryTarget() {
+        assumeGoogleTvDevice()
         val payload =
             """
             {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
@@ -263,6 +335,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun longAnimeEpisodeListRemainsAliveWhileDpadScrollsLazyItems() {
+        assumeGoogleTvDevice()
         val videos = org.json.JSONArray().apply {
             (1..24).forEach { episode ->
                 put(
@@ -314,6 +387,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun selectedCategoryAndFocusAreRestoredAfterReturningFromDetails() {
+        assumeGoogleTvDevice()
         composeRule.waitForIdle()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
@@ -362,6 +436,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun lastFocusedCatalogItemIsRestoredAfterOpeningAndLeavingDetails() {
+        assumeGoogleTvDevice()
         composeRule.waitForIdle()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
@@ -407,6 +482,7 @@ class CineHubComposeShellActivityTest {
 
     @Test
     fun lastFocusedEpisodeIsRestoredAfterLeavingAndReenteringDetails() {
+        assumeGoogleTvDevice()
         val payload =
             """
             {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",

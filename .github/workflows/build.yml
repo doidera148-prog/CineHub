@@ -124,6 +124,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Validar sintaxe e segurança dos workflows GitHub Actions (actionlint)
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \
+            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
+            .github/workflows/build.yml
+          bash -n tests/android/run-mobile-emulator.sh
       - name: Definir base para verificações incrementais
         shell: bash
         env:
@@ -606,6 +612,7 @@ jobs:
             "build-tools;36.0.0"
             "ndk;27.0.12077973"
             "emulator"
+            "system-images;android-34;google_apis;x86_64"
           )
 
           # O sdkmanager pode receber um ZIP truncado/corrompido do espelho.
@@ -849,6 +856,34 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: cargo tauri android build --apk --split-per-abi
+      - name: Validar launchers no manifesto final de cada APK
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          apk_root=src-tauri/gen/android/app/build/outputs/apk
+          for abi in arm arm64 x86 x86_64; do
+            apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
+            manifest="$RUNNER_TEMP/cinehub-$abi-launcher-manifest.txt"
+            test -s "$apk"
+            "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
+            for category in \
+              android.intent.category.LAUNCHER \
+              android.intent.category.LEANBACK_LAUNCHER; do
+              if ! grep -Fq "$category" "$manifest"; then
+                echo "::error::APK $abi não contém $category no manifesto compilado."
+                cat "$manifest"
+                exit 1
+              fi
+            done
+            badging=$("$BT/aapt" dump badging "$apk")
+            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" <<< "$badging"; then
+              echo "::error::APK $abi não registra MainActivity como launcher mobile."
+              printf '%s\n' "$badging"
+              cat "$manifest"
+              exit 1
+            fi
+            echo "APK $abi expõe MainActivity no launcher mobile e categorias mobile/TV."
+          done
       - name: Diagnosticar APIs Gradle Android obsoletas
         working-directory: src-tauri/gen/android
         env:
@@ -966,7 +1001,7 @@ jobs:
               echo "::error::APK $abi não preservou minSdk 24."
               exit 1
             fi
-            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
+            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\\1/p")
             if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
               echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
               exit 1
@@ -1194,7 +1229,7 @@ jobs:
           source tests/android/adb-shell-retry.sh
           started_at=$SECONDS
           "$ANDROID_HOME/emulator/emulator" -accel-check
-          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
           SDKTOOLS=$(dirname "$SDKMANAGER")
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           if [ ! -d "$ANDROID_HOME/system-images/android-34/google-tv/x86" ]; then
@@ -1437,8 +1472,36 @@ jobs:
           mkdir -p test-evidence/compose-focus
           # Evidência é coletada também em falhas: o trap roda antes do upload-artifact.
           # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
-          trap '
+          SCREEN_RECORD_DIR="test-evidence/screen-recording"
+          SCREEN_RECORD_STOP="$RUNNER_TEMP/cinehub-screenrecord.stop"
+          SCREEN_RECORD_LOG="$RUNNER_TEMP/cinehub-screenrecord.log"
+          SCREEN_RECORD_PID=""
+          mkdir -p "$SCREEN_RECORD_DIR"
+          rm -f "$SCREEN_RECORD_STOP"
+          collect_google_tv_evidence() {
             set +e
+            # Finaliza screenrecord para fechar o contêiner MP4 antes do upload.
+            touch "$SCREEN_RECORD_STOP"
+            adb -s "$ADB_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
+            if [ -n "${SCREEN_RECORD_PID:-}" ]; then
+              wait "$SCREEN_RECORD_PID" 2>/dev/null || true
+            fi
+            if [ -f "$SCREEN_RECORD_LOG" ]; then
+              cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
+            fi
+            if compgen -G "test-evidence/screen-recording/*.mp4" >/dev/null; then
+              {
+                echo "format=MP4"
+                echo "resolution=1280x720"
+                echo "bitrate=2000000"
+                echo "segment_limit_seconds=170"
+                echo "started_before=connectedDebugAndroidTest"
+                echo "ended_after=instrumented_tests_and_memory_profile"
+                find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
+              } > test-evidence/screen-recording/recording-index.txt
+            else
+              echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
+            fi
             evidence="test-evidence/compose-focus"
             mkdir -p "$evidence" test-evidence/android-test-results
             adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
@@ -1475,7 +1538,51 @@ jobs:
               find test-evidence -type f -printf "%p %s bytes\\n" | sort
             } > "$evidence/diagnostics-manifest.txt"
             find test-evidence -type f -printf "%p %s bytes\\n" | sort
-          ' EXIT
+          }
+          trap collect_google_tv_evidence EXIT
+          # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
+          record_emulator_screen() {
+            local segment=0 remote status
+            while [ ! -f "$SCREEN_RECORD_STOP" ]; do
+              segment=$((segment + 1))
+              remote="/sdcard/cinehub-instrumented-tests-$(printf '%03d' "$segment").mp4"
+              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
+              status=0
+              adb -s "$ADB_SERIAL" shell screenrecord --time-limit 170 --bit-rate 2000000 --size 1280x720 "$remote" >/dev/null 2>&1 || status=$?
+              if adb -s "$ADB_SERIAL" pull "$remote" "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" >/dev/null 2>&1; then
+                if [ ! -s "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" ] || ! file "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" | grep -Eqi 'ISO Media|MP4'; then
+                  rm -f "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")"
+                  echo "Segmento $segment descartado: MP4 vazio ou inválido."
+                fi
+              else
+                echo "Não foi possível recuperar o segmento $segment (screenrecord status=$status)."
+              fi
+              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
+              [ -f "$SCREEN_RECORD_STOP" ] && break
+              [ "$status" -ne 0 ] && sleep 2
+            done
+          }
+          record_emulator_screen >"$SCREEN_RECORD_LOG" 2>&1 &
+          SCREEN_RECORD_PID=$!
+          sleep 2
+          if ! kill -0 "$SCREEN_RECORD_PID" 2>/dev/null; then
+            echo "::error::O processo local de gravação da TV não iniciou."
+            cat "$SCREEN_RECORD_LOG" || true
+            exit 1
+          fi
+          recording_started=false
+          for attempt in $(seq 1 10); do
+            if adb -s "$ADB_SERIAL" shell pidof screenrecord >/dev/null 2>&1; then
+              recording_started=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$recording_started" != true ]; then
+            echo "::error::O screenrecord remoto não iniciou no emulador Google TV."
+            cat "$SCREEN_RECORD_LOG" || true
+            exit 1
+          fi
           (
             cd src-tauri/gen/android
             # Preserva o código de saída do Gradle através do tee.
@@ -1519,11 +1626,26 @@ jobs:
           test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
+      - name: Testes instrumentados e gravação em emulador mobile
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        shell: bash
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: bash tests/android/run-mobile-emulator.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-mobile-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-evidence/mobile/**
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: cinehub-android-phone-tv
           if-no-files-found: warn
+          retention-days: 14
           path: |
             signed/*.apk
             signed/*.apk.idsig
