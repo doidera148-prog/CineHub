@@ -1466,6 +1466,10 @@ inspect_node(root)
 
     def test_android_publishes_complete_ui_journeys_and_validated_mp4_recordings(self):
         android = job_block(self.workflow, "android")
+        self.assertIsNone(
+            re.search(r"\\\\\\\\\\s*$", android, re.MULTILINE),
+            "YAML shell continuations must end with exactly one backslash",
+        )
         for required in (
             "Preparar FFmpeg para consolidar gravações MP4",
             "ffprobe -version",
