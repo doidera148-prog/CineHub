@@ -784,6 +784,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     @Volatile private var diagnosticWebView: WebView? = null
     @Volatile private var nativeBackCallback: OnBackPressedCallback? = null
 
+    /**
+     * Publica somente métricas escalares locais para a UI. Não usa o canal de telemetria remota.
+     */
+    private fun publishPlayerDiagnostics(droppedFrames: Long) {
+        val targetWebView = diagnosticWebView ?: return
+        val safeDroppedFrames = droppedFrames.coerceAtLeast(0L)
+        targetWebView.post {
+            if (diagnosticWebView !== targetWebView) return@post
+            targetWebView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('cinehub:player-diagnostics'," +
+                    "{detail:{source:'media3',droppedFrames:$safeDroppedFrames}}))",
+                null
+            )
+        }
+    }
+
     private fun reportTelemetry(
         message: String,
         phase: String,
@@ -1339,6 +1355,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         var activeVideoDecoderType = DecoderTypePolicy.UNKNOWN
         val playbackTelemetry = PlaybackTelemetryPolicy(SystemClock.elapsedRealtime())
+        val playerDiagnostics = PlayerDiagnosticsPolicy()
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onRenderedFirstFrame(
                 eventTime: AnalyticsListener.EventTime,
@@ -1396,6 +1413,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 droppedFrames: Int,
                 elapsedMs: Long
             ) {
+                val totalDroppedFrames = playerDiagnostics.onDroppedVideoFrames(droppedFrames)
+                val nowMs = SystemClock.elapsedRealtime()
+                if (playerDiagnostics.shouldPublish(nowMs)) {
+                    publishPlayerDiagnostics(totalDroppedFrames)
+                }
                 if (droppedFrames >= 30 && elapsedMs >= 1_000) {
                     reportTelemetry(
                         "anomalia quadros descartados",
@@ -1603,6 +1625,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 playbackTelemetry.resetForMediaItem(SystemClock.elapsedRealtime())
+                playerDiagnostics.resetForMediaItem()
+                publishPlayerDiagnostics(0L)
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
