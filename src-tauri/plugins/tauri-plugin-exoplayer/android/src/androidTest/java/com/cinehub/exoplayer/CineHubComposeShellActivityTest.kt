@@ -112,7 +112,9 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Primeiro filme").assertExists()
         composeRule.onNodeWithTag("compose-mobile-catalog")
             .performScrollToNode(hasTestTag("compose-mobile-featured-action"))
-        composeRule.onNodeWithTag("compose-mobile-featured-action").performClick()
+        composeRule.onNodeWithTag("compose-mobile-featured-action")
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitForIdle()
 
         composeRule.runOnIdle {
