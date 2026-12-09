@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
@@ -216,11 +217,10 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-settings-back").assertExists()
         composeRule.onNodeWithText("Escuro").performClick()
         composeRule.onNodeWithText("Inglês").performClick()
-        composeRule.onNodeWithTag("compose-settings-list")
-            .performScrollToNode(
-                androidx.compose.ui.test.hasTestTag("compose-settings-telemetry-consent")
-            )
-        composeRule.onNodeWithTag("compose-settings-telemetry-consent").performClick()
+        composeRule.onNodeWithTag(
+            "compose-settings-telemetry-consent",
+            useUnmergedTree = true
+        ).performScrollTo().performClick()
         composeRule.onNodeWithTag("compose-settings-list")
             .performScrollToNode(
                 androidx.compose.ui.test.hasTestTag("compose-settings-save")
@@ -319,6 +319,7 @@ class CineHubFullJourneyTest {
         host.showRoute("search")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-input").performTextInput("CineHub")
+        composeRule.onNodeWithTag("compose-tv-search-input").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-submit").assertIsFocused()
