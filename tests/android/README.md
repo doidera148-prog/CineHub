@@ -48,7 +48,7 @@ O `screenrecord` permanece ativo durante os testes e produz segmentos MP4 de at�
 - `test-evidence/screen-recording/full-journey.mp4` (Google TV);
 - `test-evidence/mobile/full-journey.mp4` (celular).
 
-O helper verifica o contêiner e a faixa de vídeo com `ffprobe`, grava duração, codec, quantidade/tamanho dos segmentos em `recording-index.txt` e mantém também os arquivos de origem. O CI publica os vídeos, capturas, resultados JUnit, logs, hierarquia de acessibilidade e métricas de memória nos artefatos Android, por 14 dias.
+O helper verifica o contêiner e a faixa de vídeo com `ffprobe`, grava duração, codec, quantidade/tamanho dos segmentos em `recording-index.txt` e mantém também os arquivos de origem. O CI também executa `tests/android/test-merge-screen-recordings.sh`, que gera dois segmentos sintéticos, consolida-os e valida codec/duração/index antes de iniciar os emuladores. O CI publica os vídeos, capturas, resultados JUnit, logs, hierarquia de acessibilidade e métricas de memória nos artefatos Android, por 14 dias.
 
 **Limite da cobertura:** a jornada testa o comportamento visual e os callbacks do Compose com fixtures determinísticas. Ela não declara que uma pesquisa externa, instalação real de addon, download torrent, reprodução Media3/ExoPlayer, legendas, telemetria remota ou Kodi foram executados. Esses fluxos continuam exigindo testes de integração com serviços/fixtures controlados próprios; os testes de player, Rust e rede permanecem separados. O APK de produção também é instalado e iniciado no emulador como smoke de inicialização, além da jornada Compose instrumentada.
 
