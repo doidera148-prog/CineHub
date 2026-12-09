@@ -73,7 +73,7 @@ def main(path: str) -> None:
     intent_filter = re.compile(
         r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL
     )
-    main_action = re.compile(r"""android:name\s*=\s*["']android.intent.action.MAIN["']""")
+    main_action = re.compile(r"android:name\s*=\s*['\"]android.intent.action.MAIN['\"]")
     main_filters = [
         match
         for match in intent_filter.finditer(activity_xml)
@@ -120,10 +120,7 @@ def main(path: str) -> None:
 
     xml = xml[: main_activity.start()] + activity_xml + xml[main_activity.end() :]
 
-    application_has_banner = re.search(
-        r"<application\b[^>]*\bandroid:banner=",
-        xml,
-    )
+    application_has_banner = re.search(r"<application\b[^>]*\bandroid:banner=", xml)
     if application_has_banner is None:
         xml, count = re.subn(
             r"<application\b",
