@@ -67,7 +67,6 @@ class PatchManifestTests(unittest.TestCase):
             self.assertEqual(second.count('android.intent.category.LEANBACK_LAUNCHER'), 1)
             self.assertEqual(second.count('android.software.leanback'), 1)
 
-
     def test_restores_mobile_launcher_when_leanback_already_exists(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = pathlib.Path(directory) / "AndroidManifest.xml"
@@ -89,6 +88,31 @@ class PatchManifestTests(unittest.TestCase):
                 1,
             )
             self.assertIn('android:banner="@drawable/banner"', result)
+
+    def test_adds_mobile_launcher_to_main_filter_when_other_activity_has_launcher(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = pathlib.Path(directory) / "AndroidManifest.xml"
+            source = self.sample_manifest().replace(
+                'android:name="android.intent.category.LAUNCHER" />',
+                'android:name="android.intent.category.LEANBACK_LAUNCHER" />',
+            ).replace(
+                '    </application>',
+                '        <activity android:name=".OtherActivity">\n'
+                '            <intent-filter>\n'
+                '                <action android:name="android.intent.action.MAIN" />\n'
+                '                <category android:name="android.intent.category.LAUNCHER" />\n'
+                '            </intent-filter>\n'
+                '        </activity>\n'
+                '    </application>',
+            )
+            manifest.write_text(source, encoding="utf-8")
+
+            PATCH.main(str(manifest))
+
+            result = manifest.read_text(encoding="utf-8")
+            main_filter = result.split('<intent-filter>', 1)[1].split('</intent-filter>', 1)[0]
+            self.assertIn('android.intent.category.LAUNCHER', main_filter)
+            self.assertIn('android.intent.category.LEANBACK_LAUNCHER', main_filter)
 
     def test_fails_when_launcher_category_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:
