@@ -16,6 +16,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - name: Initialize generated Android project
+        working-directory: src-tauri
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          cargo install tauri-cli --version "2.12.5" --locked --force
+          cargo tauri android init
       - name: Format changed Android Kotlin sources
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
