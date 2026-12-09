@@ -3271,12 +3271,15 @@ internal fun CineHubPlatformSessionScreen(
                             value = query,
                             onValueChange = { query = it.take(200) },
                             label = { Text("Pesquisar") },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("compose-mobile-search-input"),
                             singleLine = true
                         )
                         Button(
                             onClick = { onSearch(query) },
-                            enabled = query.isNotBlank()
+                            enabled = query.isNotBlank(),
+                            modifier = Modifier.testTag("compose-mobile-search-submit")
                         ) { Text("Buscar") }
                     }
                 }
