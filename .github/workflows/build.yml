@@ -196,7 +196,6 @@ jobs:
             echo "Nenhum arquivo Python foi alterado; Ruff não precisa ser instalado."
           else
             python3 -m pip install --disable-pip-version-check ruff==0.14.10
-            ruff format --diff "${files[@]}" || true
             ruff format --check "${files[@]}"
           fi
       - name: Formatação de scripts shell (shfmt)
