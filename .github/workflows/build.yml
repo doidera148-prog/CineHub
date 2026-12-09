@@ -1438,7 +1438,12 @@ jobs:
           mkdir -p test-evidence/compose-focus
           # Evidência é coletada também em falhas: o trap roda antes do upload-artifact.
           # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
-          trap '
+          SCREEN_RECORD_DIR="test-evidence/screen-recording"
+          SCREEN_RECORD_STOP="$RUNNER_TEMP/cinehub-screenrecord.stop"
+          SCREEN_RECORD_LOG="$RUNNER_TEMP/cinehub-screenrecord.log"
+          mkdir -p "$SCREEN_RECORD_DIR"
+          rm -f "$SCREEN_RECORD_STOP"
+          collect_google_tv_evidence() {
             set +e
             # Encerra screenrecord de forma graciosa para finalizar o contêiner MP4.
             touch "$SCREEN_RECORD_STOP"
@@ -1498,15 +1503,11 @@ jobs:
               find test-evidence -type f -printf "%p %s bytes\\n" | sort
             } > "$evidence/diagnostics-manifest.txt"
             find test-evidence -type f -printf "%p %s bytes\\n" | sort
-          ' EXIT
+          }
+          trap collect_google_tv_evidence EXIT
           # Gravação contínua da sessão de testes no emulador.
           # screenrecord limita cada MP4 a 180s; rotacionamos segmentos para cobrir
           # toda a suíte sem perder o restante quando os testes duram mais que 3 min.
-          SCREEN_RECORD_DIR="test-evidence/screen-recording"
-          SCREEN_RECORD_STOP="$RUNNER_TEMP/cinehub-screenrecord.stop"
-          SCREEN_RECORD_LOG="$RUNNER_TEMP/cinehub-screenrecord.log"
-          mkdir -p "$SCREEN_RECORD_DIR"
-          rm -f "$SCREEN_RECORD_STOP"
           record_emulator_screen() {
             local segment=0 remote status
             while [ ! -f "$SCREEN_RECORD_STOP" ]; do
