@@ -118,7 +118,9 @@ def main(path: str) -> None:
             for match in intent_filter.finditer(activity_xml)
             if main_action.search(match.group(0))
         ):
-            fail(f"categoria {category_name} ausente do intent-filter MAIN da MainActivity")
+            fail(
+                f"categoria {category_name} ausente do intent-filter MAIN da MainActivity"
+            )
 
     xml = (
         xml[: main_activity.start()]
