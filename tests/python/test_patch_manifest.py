@@ -126,7 +126,9 @@ class PatchManifestTests(unittest.TestCase):
 
             result = manifest.read_text(encoding="utf-8")
             main_activity = result.split('android:name=".MainActivity"', 1)[1]
-            main_filter = main_activity.split("<intent-filter>", 1)[1].split("</intent-filter>", 1)[0]
+            main_filter = main_activity.split("<intent-filter>", 1)[1].split(
+                "</intent-filter>", 1
+            )[0]
             self.assertIn("android.intent.category.LAUNCHER", main_filter)
             self.assertIn("android.intent.category.LEANBACK_LAUNCHER", main_filter)
 
