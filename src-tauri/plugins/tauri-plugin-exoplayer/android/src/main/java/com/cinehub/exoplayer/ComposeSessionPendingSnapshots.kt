@@ -43,8 +43,7 @@ internal class ComposeSessionPendingSnapshots {
         latestSnapshot?.let { mapOf(it.first to it.second) } ?: emptyMap()
 
     @Synchronized
-    fun current(): Snapshot? =
-        latestSnapshot?.let { Snapshot(latestRevision, it.first, it.second) }
+    fun current(): Snapshot? = latestSnapshot?.let { Snapshot(latestRevision, it.first, it.second) }
 
     @Synchronized
     fun drain(): Map<String, String> {
