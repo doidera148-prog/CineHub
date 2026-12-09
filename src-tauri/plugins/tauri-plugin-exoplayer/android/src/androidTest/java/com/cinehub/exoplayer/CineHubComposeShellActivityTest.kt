@@ -238,7 +238,7 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.onNodeWithTag("compose-mobile-search-action").performClick()
         composeRule.waitForIdle()
 
         composeRule.runOnIdle {
@@ -246,7 +246,7 @@ class CineHubComposeShellActivityTest {
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
         composeRule.onNodeWithText("Pesquisar").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-search-action").assertExists()
     }
 
     @Test
