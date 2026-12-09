@@ -70,9 +70,17 @@ cleanup() {
     echo "recording_status=$RECORDING_STATUS"
     find "$EVIDENCE" -type f -printf '%p %s bytes\n' | sort
   } >"$EVIDENCE/diagnostics-manifest.txt"
-  if [ "${test_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ] && [ "$RECORDING_STATUS" -ne 0 ]; then
-    echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
-    exit 1
+  SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots" -maxdepth 1 -type f -name '*.png' -size +0c | wc -l | tr -d ' ')"
+  echo "screenshot_count=$SCREENSHOT_COUNT"
+  if [ "${test_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ]; then
+    if [ "$RECORDING_STATUS" -ne 0 ]; then
+      echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
+      exit 1
+    fi
+    if [ "$SCREENSHOT_COUNT" -lt 14 ]; then
+      echo "::error::A jornada mobile gerou apenas $SCREENSHOT_COUNT de 14 screenshots."
+      exit 1
+    fi
   fi
 }
 trap cleanup EXIT
