@@ -111,12 +111,12 @@ class PatchManifestTests(unittest.TestCase):
                 )
                 .replace(
                     '    </application>',
-                '        <activity android:name=".OtherActivity">\n'
-                '            <intent-filter>\n'
-                '                <action android:name="android.intent.action.MAIN" />\n'
-                '                <category android:name="android.intent.category.LAUNCHER" />\n'
-                '            </intent-filter>\n'
-                '        </activity>\n'
+                    '        <activity android:name=".OtherActivity">\n'
+                    '            <intent-filter>\n'
+                    '                <action android:name="android.intent.action.MAIN" />\n'
+                    '                <category android:name="android.intent.category.LAUNCHER" />\n'
+                    '            </intent-filter>\n'
+                    '        </activity>\n'
                     '    </application>',
                 )
             )
