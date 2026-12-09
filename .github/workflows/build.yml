@@ -2,7 +2,7 @@ name: Build CineHub
 
 on:
   push:
-    branches: [main, feat/windows-auto-updater]
+    branches: [main, feat/windows-auto-updater, feat/android-material3-mobile-home-mainline]
     paths-ignore:
       - "**.md"
   pull_request:
