@@ -69,6 +69,10 @@ class CineHubFullJourneyTest {
 
         composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-catalog-item-tt789")
+            )
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
         captureStep("02-home-series")
 
