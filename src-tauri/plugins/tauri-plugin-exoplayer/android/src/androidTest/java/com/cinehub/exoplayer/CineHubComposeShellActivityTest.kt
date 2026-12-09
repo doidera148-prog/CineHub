@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -192,11 +191,11 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Biblioteca").assertExists()
         composeRule.onNodeWithTag("compose-library-item-0")
             .assertIsDisplayed()
-            .performTouchInput { click() }
+            .performClick()
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.selectedItemId)
         }
-        composeRule.onNodeWithTag("compose-library-remove-0").performTouchInput { click() }
+        composeRule.onNodeWithTag("compose-library-remove-0").performClick()
 
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.removedLibraryItemId)
