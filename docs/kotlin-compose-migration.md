@@ -13,10 +13,13 @@ Este plano acompanha o ADR-0001 e a Epic [#316 — paridade funcional com dx.bi]
 - Desktop: libmpv/FFmpeg no Windows e Video.js/WebView no Linux/macOS (build padrão).
 - PR #299 foi incorporada: consolidou a fundação Compose e a separação de experiências mobile/TV.
 - PR #311 foi incorporada: concluiu a etapa da Home mobile Material 3, sem alterar a experiência TV.
-- PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente; não considerar concluída até CI, testes e evidências válidas.
+- PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente; não considerar concluída até CI, testes e evidências válidas de mobile e Google TV.
 - PR #305 foi encerrada como supersedida pela #311; não reaproveitar sua branch antiga.
-- PR #307 segue aberta/em draft, mas está divergente da base atual e precisa ser rebaseada antes da validação.
-- PR #318 está aberta/em draft com a primeira etapa de diagnóstico técnico Media3; CI ainda em execução.
+- PR #307 foi encerrada por divergência; o incremento de progresso do atualizador foi reaplicado em branch limpa na #319.
+- PR #308 atualiza a action de publicação de releases; PR #310 atualiza Playwright. Ambas aguardam CI da base reparentada.
+- PR #317 atualiza este roadmap e deve permanecer alinhada ao estado real das PRs.
+- PR #318 adiciona somente a primeira etapa de métricas locais de frames descartados no Media3; ainda não é diagnóstico unificado nem paridade completa com desktop/mpv.
+- PR #319 adiciona progresso do download do APK no atualizador Android; requer validação de compilação, testes e UX em dispositivo.
 
 ## Estado das etapas Compose
 
@@ -62,11 +65,11 @@ A matriz não declara ausência de recursos existentes: cada item precisa de inv
 
 ## Ordem de execução recomendada
 
-1. **Estabilização da base Compose:** concluir #313 e revisar dependências das PRs empilhadas; corrigir documentação e critérios de evidência.
+1. **Estabilização da base Compose:** validar #313 com jornadas completas mobile/Google TV; manter dependências pequenas e independentes, sem empilhar mudanças não relacionadas.
 2. **Baseline e contratos:** inventariar comandos/eventos Tauri, modelos e persistência; registrar cold start, RAM PSS, CPU/I/O e tempo até primeiro frame.
 3. **Home/descoberta:** completar hero, fileiras configuráveis, Continue Watching e recomendações sem duplicar chamadas de catálogo.
 4. **Biblioteca/perfis:** consolidar modelo local versionado, migração idempotente, isolamento por perfil e controles parentais.
-5. **Player/streams:** unificar estatísticas por player, filtros de streams, seleção lembrada, legendas, skip e Up Next.
+5. **Player/streams:** evoluir #318 de contador Media3 para contrato parcial versionado e adapters Media3/mpv; publicar UI local no máximo 1 Hz, sem aumentar polling de 200 ms nem enviar métricas à telemetria remota. Depois, integrar filtros de streams, seleção lembrada, legendas, skip e Up Next.
 6. **Mobile/TV:** completar paridade de interação por classe de dispositivo; manter Compose for TV na TV e Material 3 no mobile.
 7. **Downloads offline:** implementar fila com limites de concorrência, armazenamento e recuperação após encerramento.
 8. **Diagnóstico e integrações:** relatórios sanitizados e integrações externas estritamente opcionais.
