@@ -24,9 +24,9 @@ if [ "${#SEGMENTS[@]}" -eq 0 ]; then
   exit 1
 fi
 
-: > "$CONCAT_LIST"
+: >"$CONCAT_LIST"
 for segment in "${SEGMENTS[@]}"; do
-  printf "file '%s'\n" "$(realpath "$segment")" >> "$CONCAT_LIST"
+  printf "file '%s'\n" "$(realpath "$segment")" >>"$CONCAT_LIST"
 done
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
@@ -60,6 +60,6 @@ test "$(stat -c '%s' "$OUTPUT_FILE")" -gt 1024
     printf 'segment=%s bytes=%s\n' "$(basename "$segment")" "$(stat -c '%s' "$segment")"
   done
   echo "output_bytes=$(stat -c '%s' "$OUTPUT_FILE")"
-} > "$EVIDENCE_DIR/recording-index.txt"
+}>"$EVIDENCE_DIR/recording-index.txt"
 
 echo "Gravação consolidada: $OUTPUT_FILE ($duration s, $codec, ${#SEGMENTS[@]} segmentos)."
