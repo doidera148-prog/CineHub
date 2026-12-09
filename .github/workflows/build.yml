@@ -196,7 +196,6 @@ jobs:
             echo "Nenhum arquivo Python foi alterado; Ruff não precisa ser instalado."
           else
             python3 -m pip install --disable-pip-version-check ruff==0.14.10
-            ruff format --diff "${files[@]}" || true
             ruff format --check "${files[@]}"
           fi
       - name: Formatação de scripts shell (shfmt)
@@ -876,7 +875,14 @@ jobs:
                 exit 1
               fi
             done
-            echo "APK $abi expõe launcher mobile e Google TV."
+            badging=$("$BT/aapt" dump badging "$apk")
+            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" <<< "$badging"; then
+              echo "::error::APK $abi não registra MainActivity como launcher mobile."
+              printf '%s\n' "$badging"
+              cat "$manifest"
+              exit 1
+            fi
+            echo "APK $abi expõe MainActivity no launcher mobile e categorias mobile/TV."
           done
       - name: Diagnosticar APIs Gradle Android obsoletas
         working-directory: src-tauri/gen/android
