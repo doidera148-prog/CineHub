@@ -192,6 +192,10 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-addon-url")
             .assertIsDisplayed()
             .performTextInput("https://addons.example/manifest.json")
+        composeRule.onNodeWithTag("compose-addons-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-addon-install")
+            )
         composeRule.onNodeWithTag("compose-addon-install")
             .assertIsDisplayed()
             .assertIsEnabled()
