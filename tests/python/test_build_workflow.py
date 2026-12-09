@@ -1470,6 +1470,7 @@ inspect_node(root)
             "Preparar FFmpeg para consolidar gravações MP4",
             "ffprobe -version",
             "tests/android/merge-screen-recordings.sh",
+            "tests/android/test-merge-screen-recordings.sh",
             "test-evidence/screen-recording/full-journey.mp4",
             "test-evidence/google-tv/screenshots/",
             "cinehub-android-mobile-evidence",
