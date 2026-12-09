@@ -2,7 +2,7 @@ name: Build CineHub
 
 on:
   push:
-    branches: [main, feat/windows-auto-updater, feat/android-material3-mobile-home-mainline]
+    branches: [main, feat/windows-auto-updater]
     paths-ignore:
       - "**.md"
   pull_request:
@@ -124,6 +124,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Validar sintaxe e segurança dos workflows GitHub Actions (actionlint)
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \
+            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
+            .github/workflows
       - name: Definir base para verificações incrementais
         shell: bash
         env:
@@ -1195,7 +1200,7 @@ jobs:
           source tests/android/adb-shell-retry.sh
           started_at=$SECONDS
           "$ANDROID_HOME/emulator/emulator" -accel-check
-          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
           SDKTOOLS=$(dirname "$SDKMANAGER")
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           if [ ! -d "$ANDROID_HOME/system-images/android-34/google-tv/x86" ]; then
