@@ -184,7 +184,7 @@ if [ "$recording_started" != true ]; then
   echo "::error::O screenrecord remoto não iniciou no emulador mobile."
   cat "$RECORD_LOG" || true
   touch "$RECORD_STOP"
-  adb -s "$MOBILE_SERIAL" shell "kill -INT \\$(pidof screenrecord)" >/dev/null 2>&1 || true
+  adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
   wait "$RECORD_PID" 2>/dev/null || true
   exit 1
 fi
