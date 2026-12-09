@@ -93,7 +93,9 @@ class PatchManifestTests(unittest.TestCase):
                 1,
             )
             self.assertEqual(
-                result.count('android:name="android.intent.category.LEANBACK_LAUNCHER"'),
+                result.count(
+                    'android:name="android.intent.category.LEANBACK_LAUNCHER"'
+                ),
                 1,
             )
             self.assertIn('android:banner="@drawable/banner"', result)
@@ -126,7 +128,7 @@ class PatchManifestTests(unittest.TestCase):
             self.assertIn("android.intent.category.LAUNCHER", main_filter)
             self.assertIn("android.intent.category.LEANBACK_LAUNCHER", main_filter)
 
-    def test_fails_when_launcher_category_is_missing(self):
+    def test_fails_when_main_activity_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = pathlib.Path(directory) / "AndroidManifest.xml"
             manifest.write_text(
