@@ -236,9 +236,9 @@ else
         launch_status=1
         echo "::error::O PackageManager não resolveu MAIN/LAUNCHER para com.cinehub.app."
         echo "Componente resolvido: $launch_component"
-        adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app \
-          | grep -A 18 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' \
-          || true
+        adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app |
+          grep -A 18 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' ||
+          true
       elif adb -s "$MOBILE_SERIAL" shell am start -W -n "$launch_component"; then
         echo "Activity mobile iniciada: $launch_component"
       else
