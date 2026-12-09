@@ -1580,77 +1580,24 @@ jobs:
           test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
-      # Executa a mesma suíte em um dispositivo Android de celular realista,
-      # separado do Google TV para evitar dois AVDs consumindo RAM simultaneamente.
       - name: Testes instrumentados e gravação em emulador mobile
         if: always()
         timeout-minutes: 25
         shell: bash
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-        run: |
-          set -euo pipefail
-          mkdir -p test-evidence/mobile
-          MOBILE_EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
-          MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
-          MOBILE_STOP="$RUNNER_TEMP/cinehub-mobile-screenrecord.stop"
-          MOBILE_RECORD_LOG="$RUNNER_TEMP/cinehub-mobile-screenrecord.log"
-          MOBILE_SERIAL=""
-          MOBILE_RECORD_PID=""
-          cleanup_mobile_emulator() {
-            set +e
-            touch "$MOBILE_STOP"
-            if [ -n "$MOBILE_SERIAL" ]; then
-              adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1
-            fi
-            if [ -n "$MOBILE_RECORD_PID" ]; then
-              wait "$MOBILE_RECORD_PID" 2>/dev/null
-            fi
-            if [ -n "$MOBILE_SERIAL" ]; then
-              adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime > "$MOBILE_EVIDENCE/logcat-full.txt" 2>&1
-              adb -s "$MOBILE_SERIAL" exec-out screencap -p > "$MOBILE_EVIDENCE/final-screen.png" 2>/dev/null
-              if [ -s "$MOBILE_EVIDENCE/final-screen.png" ] && ! file "$MOBILE_EVIDENCE/final-screen.png" | grep -Fq "PNG image data"; then
-                rm -f "$MOBILE_EVIDENCE/final-screen.png"
-              fi
-              adb -s "$MOBILE_SERIAL" shell dumpsys activity activities > "$MOBILE_EVIDENCE/activity.txt" 2>&1
-              adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app > "$MOBILE_EVIDENCE/app-meminfo.txt" 2>&1
-              adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
-            fi
-            [ -f "$MOBILE_RECORD_LOG" ] && cp "$MOBILE_RECORD_LOG" "$MOBILE_EVIDENCE/recording.log"
-            if compgen -G "$MOBILE_EVIDENCE/segment-*.mp4" > /dev/null; then
-              find "$MOBILE_EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\\n' | sort > "$MOBILE_EVIDENCE/recording-index.txt"
-            else
-              echo "Nenhum segmento MP4 mobile válido foi capturado." > "$MOBILE_EVIDENCE/recording-index.txt"
-            fi
-            if [ -s "$MOBILE_LOG" ]; then
-              cp "$MOBILE_LOG" "$MOBILE_EVIDENCE/gradle-instrumented-tests.log"
-            fi
-            if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
-              mkdir -p "$MOBILE_EVIDENCE/android-test-results"
-              cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$MOBILE_EVIDENCE/android-test-results/" 2>/dev/null
-            fi
-            {
-              echo "device_profile=Android mobile phone"
-              echo "avd=cinehub-mobile-api34-x86_64"
-              echo "resolution=1080x1920"
-              echo "density=420"
-              echo "run_id=$GITHUB_RUN_ID"
-              echo "run_attempt=$GITHUB_RUN_ATTEMPT"
-              echo "commit=$GITHUB_SHA"
-              echo "test_command=connectedDebugAndroidTest"
-              echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
-              find "$MOBILE_EVIDENCE" -type f -printf '%p %s bytes\n' | sort
-            } > "$MOBILE_EVIDENCE/diagnostics-manifest.txt"
-          }
-          trap cleanup_mobile_emulator EXIT
-
-          # O Google TV já concluiu sua suíte. Desligue-o antes de subir o celular
-          # para manter apenas um AVD ativo no runner e reduzir pressão de memória.
-          for serial in $(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}'); do
-            adb -s "$serial" emu kill || true
-          done
-          for attempt in $(seq 1 30); do
-            if ! adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device
+        run: bash tests/android/run-mobile-emulator.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-mobile-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-evidence/mobile/**
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-phone-tv
           if-no-files-found: warn
           retention-days: 14
           path: |
