@@ -24,6 +24,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var lastDetailAction by mutableStateOf("")
     internal var lastAddonAction by mutableStateOf("")
     internal var lastSettingsPayload by mutableStateOf("")
+    internal var lastTelemetryConsent by mutableStateOf<Boolean?>(null)
 
     internal var snapshot by mutableStateOf(homeSnapshot())
         private set
@@ -246,7 +247,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                             updateChannel = value
                         }
                     },
-                    onTelemetryConsent = {},
+                    onTelemetryConsent = { lastTelemetryConsent = it },
                     onDiagnosticsExport = {},
                     onTorrentStatsRefresh = {},
                     onLibraryRemove = { removedLibraryItemId = it }
