@@ -51,23 +51,41 @@ def main(path: str) -> None:
     for feature in FEATURES:
         xml = ensure_feature(xml, feature)
 
-    # As categorias precisam estar no MESMO intent-filter que declara MAIN.
-    # Verificações globais podem passar por causa de outra Activity e deixar
-    # a MainActivity invisível no launcher de celulares.
-    intent_filter = re.compile(r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL)
+    # As duas categorias devem pertencer ao intent-filter MAIN da MainActivity.
+    # Uma busca global pode passar por causa de outra Activity e ocultar o app
+    # no launcher de celulares.
+    activity_pattern = re.compile(r"<activity\b[^>]*>.*?</activity>", re.DOTALL)
+    main_activity = next(
+        (
+            match
+            for match in activity_pattern.finditer(xml)
+            if re.search(
+                r"""android:name\s*=\s*["'][^"']*MainActivity["']""",
+                match.group(0),
+            )
+        ),
+        None,
+    )
+    if main_activity is None:
+        fail("Activity MainActivity não encontrada")
+
+    activity_xml = main_activity.group(0)
+    intent_filter = re.compile(
+        r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL
+    )
     main_action = re.compile(
         r"""android:name\s*=\s*["']android.intent.action.MAIN["']"""
     )
     main_filters = [
         match
-        for match in intent_filter.finditer(xml)
+        for match in intent_filter.finditer(activity_xml)
         if main_action.search(match.group(0))
     ]
     if not main_filters:
-        fail("intent-filter com ação android.intent.action.MAIN não encontrado")
+        fail("intent-filter MAIN não encontrado na MainActivity")
 
     for match in reversed(main_filters):
-        block = match.group(0)
+        filter_xml = match.group(0)
         for category_name, category in (
             ("android.intent.category.LAUNCHER", LAUNCHER),
             ("android.intent.category.LEANBACK_LAUNCHER", LEANBACK),
@@ -75,14 +93,18 @@ def main(path: str) -> None:
             category_pattern = re.compile(
                 rf"""android:name\s*=\s*["']{re.escape(category_name)}["']"""
             )
-            if not category_pattern.search(block):
-                block = re.sub(
+            if not category_pattern.search(filter_xml):
+                filter_xml = re.sub(
                     r"</intent-filter>",
                     f"                {category}\n            </intent-filter>",
-                    block,
+                    filter_xml,
                     count=1,
                 )
-        xml = xml[: match.start()] + block + xml[match.end() :]
+        activity_xml = (
+            activity_xml[: match.start()]
+            + filter_xml
+            + activity_xml[match.end() :]
+        )
 
     for category_name in (
         "android.intent.category.LAUNCHER",
@@ -93,10 +115,16 @@ def main(path: str) -> None:
         )
         if not any(
             category_pattern.search(match.group(0))
-            for match in intent_filter.finditer(xml)
+            for match in intent_filter.finditer(activity_xml)
             if main_action.search(match.group(0))
         ):
-            fail(f"categoria {category_name} ausente do intent-filter MAIN")
+            fail(f"categoria {category_name} ausente do intent-filter MAIN da MainActivity")
+
+    xml = (
+        xml[: main_activity.start()]
+        + activity_xml
+        + xml[main_activity.end() :]
+    )
 
     application_has_banner = re.search(
         r"<application\b[^>]*\bandroid:banner=",
