@@ -1225,6 +1225,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
+          # A regra udev nem sempre reaplica permissões no device já criado pelo runner.
+          # O runner é efêmero; liberar o nó apenas neste job permite KVM ao usuário atual.
+          sudo chgrp kvm /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
       - name: Restaurar cache do emulador Google TV
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1504,7 +1509,7 @@ jobs:
             mkdir -p test-evidence/google-tv/screenshots
             adb -s "$ADB_SERIAL" pull \\
               "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \\
-              test-evidence/google-tv/screenshots/ >/dev/null 2>&1 || true
+              "test-evidence/google-tv/screenshots/" >/dev/null 2>&1 || true
             if bash tests/android/merge-screen-recordings.sh \\
               test-evidence/screen-recording \\
               test-evidence/screen-recording/full-journey.mp4; then
@@ -1650,6 +1655,21 @@ jobs:
             echo "::error::A jornada Google TV gerou apenas $TV_SCREENSHOT_COUNT de 11 screenshots."
             exit 1
           }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-google-tv-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            test-evidence/google-tv/**
+            test-evidence/screen-recording/**
+            test-evidence/compose-focus/**
+            test-evidence/google-tv-*.png
+            test-evidence/google-tv-logcat.txt
+            test-evidence/android-test-results/**
+            test-evidence/android-test-reports/**
+            memory-profile/**
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ !cancelled() }}
         timeout-minutes: 25
