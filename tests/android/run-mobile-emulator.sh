@@ -24,9 +24,14 @@ cleanup() {
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     mkdir -p "$EVIDENCE/screenshots"
-    adb -s "$MOBILE_SERIAL" pull \
-      "/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey/." \
-      "$EVIDENCE/screenshots/" >/dev/null 2>&1 || true
+    screenshot_source="/sdcard/Android/data/com.cinehub.exoplayer/files/cinehub-journey"
+    if adb -s "$MOBILE_SERIAL" shell test -d "$screenshot_source"; then
+      adb -s "$MOBILE_SERIAL" pull "$screenshot_source/." "$EVIDENCE/screenshots/" || true
+    else
+      echo "::warning::Diretório de screenshots ausente no pacote alvo: $screenshot_source"
+      adb -s "$MOBILE_SERIAL" shell ls -la "/sdcard/Android/data/com.cinehub.exoplayer/files" \
+        >"$EVIDENCE/screenshot-source-diagnostics.txt" 2>&1 || true
+    fi
     if bash tests/android/merge-screen-recordings.sh "$EVIDENCE" "$EVIDENCE/full-journey.mp4"; then
       RECORDING_STATUS=0
     else
