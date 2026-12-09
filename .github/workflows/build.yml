@@ -1602,6 +1602,11 @@ jobs:
             touch "$MOBILE_STOP"
             if [ -n "$MOBILE_SERIAL" ]; then
               adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1
+            fi
+            if [ -n "$MOBILE_RECORD_PID" ]; then
+              wait "$MOBILE_RECORD_PID" 2>/dev/null
+            fi
+            if [ -n "$MOBILE_SERIAL" ]; then
               adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime > "$MOBILE_EVIDENCE/logcat-full.txt" 2>&1
               adb -s "$MOBILE_SERIAL" exec-out screencap -p > "$MOBILE_EVIDENCE/final-screen.png" 2>/dev/null
               if [ -s "$MOBILE_EVIDENCE/final-screen.png" ] && ! file "$MOBILE_EVIDENCE/final-screen.png" | grep -Fq "PNG image data"; then
@@ -1611,10 +1616,12 @@ jobs:
               adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app > "$MOBILE_EVIDENCE/app-meminfo.txt" 2>&1
               adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
             fi
-            if [ -n "$MOBILE_RECORD_PID" ]; then
-              wait "$MOBILE_RECORD_PID" 2>/dev/null
-            fi
             [ -f "$MOBILE_RECORD_LOG" ] && cp "$MOBILE_RECORD_LOG" "$MOBILE_EVIDENCE/recording.log"
+            if compgen -G "$MOBILE_EVIDENCE/segment-*.mp4" > /dev/null; then
+              find "$MOBILE_EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\\n' | sort > "$MOBILE_EVIDENCE/recording-index.txt"
+            else
+              echo "Nenhum segmento MP4 mobile válido foi capturado." > "$MOBILE_EVIDENCE/recording-index.txt"
+            fi
             if [ -s "$MOBILE_LOG" ]; then
               cp "$MOBILE_LOG" "$MOBILE_EVIDENCE/gradle-instrumented-tests.log"
             fi
@@ -2004,7 +2011,8 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           if [ ! -s "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.ini" ] || [ ! -f "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.avd/config.ini" ]; then
             rm -rf "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.avd" "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.ini"
-            printf 'no\n' | "$ANDROID_HOME/cmdline-tools/$(basename "$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)")")/bin/avdmanager" create avd --name cinehub-mobile-api34-x86_64 --package "system-images;android-34;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.avd" --force
+            SDKTOOLS="$(dirname "$SDKMANAGER")"
+            printf 'no\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-mobile-api34-x86_64 --package "system-images;android-34;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.avd" --force
           fi
           MOBILE_AVD_CONFIG="$ANDROID_AVD_HOME/cinehub-mobile-api34-x86_64.avd/config.ini"
           sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$MOBILE_AVD_CONFIG"
