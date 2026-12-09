@@ -2,13 +2,16 @@
 set -euo pipefail
 
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
-MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
+MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-journey-tests.log"
+MOBILE_FULL_LOG="$RUNNER_TEMP/cinehub-mobile-full-instrumented-tests.log"
 RECORD_STOP="$RUNNER_TEMP/cinehub-mobile-screenrecord.stop"
 RECORD_LOG="$RUNNER_TEMP/cinehub-mobile-screenrecord.log"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
 RECORD_PID=""
 RECORDING_STATUS=1
+full_suite_status=0
+journey_status=0
 
 mkdir -p "$EVIDENCE"
 rm -f "$RECORD_STOP"
@@ -52,8 +55,11 @@ cleanup() {
   if [ -f "$EMULATOR_LOG" ]; then
     cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
   fi
+  if [ -s "$MOBILE_FULL_LOG" ]; then
+    cp "$MOBILE_FULL_LOG" "$EVIDENCE/gradle-full-suite.log"
+  fi
   if [ -s "$MOBILE_LOG" ]; then
-    cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
+    cp "$MOBILE_LOG" "$EVIDENCE/gradle-journey-tests.log"
   fi
   if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
     mkdir -p "$EVIDENCE/android-test-results"
@@ -77,7 +83,7 @@ cleanup() {
   } >"$EVIDENCE/diagnostics-manifest.txt"
   SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots" -maxdepth 1 -type f -name '*.png' -size +0c | wc -l | tr -d ' ')"
   echo "screenshot_count=$SCREENSHOT_COUNT"
-  if [ "${test_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ]; then
+  if [ "${journey_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ]; then
     if [ "$RECORDING_STATUS" -ne 0 ]; then
       echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
       exit 1
@@ -186,6 +192,18 @@ record_mobile_screen() {
     [ "$status" -ne 0 ] && sleep 2
   done
 }
+# Execute toda a suíte primeiro, sem gravação. O vídeo deve conter apenas a jornada dedicada.
+if (
+  cd src-tauri/gen/android
+  set -o pipefail
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
+); then
+  echo "Suíte instrumentada completa mobile concluída."
+else
+  full_suite_status=$?
+  echo "::warning::A suíte instrumentada completa mobile falhou (status=$full_suite_status); a jornada dedicada continuará."
+fi
+
 record_mobile_screen >"$RECORD_LOG" 2>&1 &
 RECORD_PID=$!
 sleep 2
@@ -212,18 +230,27 @@ if [ "$recording_started" != true ]; then
   exit 1
 fi
 
-# Preserve o resultado dos testes, mas sempre tente abrir o app real para
-# capturar a Home/consentimento mesmo quando alguma asserção instrumentada falhar.
-test_status=0
+# Reexecuta somente CineHubFullJourneyTest enquanto o screenrecord está ativo.
 if (
   cd src-tauri/gen/android
   set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
 ); then
-  echo "Testes instrumentados mobile concluídos."
+  echo "Jornada instrumentada mobile concluída."
 else
-  test_status=$?
-  echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
+  journey_status=$?
+  echo "::warning::A jornada dedicada mobile terminou com código $journey_status."
+fi
+# Para a gravação antes de instalar/iniciar o APK de produção ou coletar memória.
+touch "$RECORD_STOP"
+adb -s "$MOBILE_SERIAL" shell "kill -INT $(pidof screenrecord)" >/dev/null 2>&1 || true
+if [ -n "$RECORD_PID" ]; then
+  wait "$RECORD_PID" 2>/dev/null || true
+  RECORD_PID=""
+fi
+test_status="$journey_status"
+if [ "$test_status" -eq 0 ] && [ "$full_suite_status" -ne 0 ]; then
+  test_status="$full_suite_status"
 fi
 
 launch_status=0
