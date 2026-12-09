@@ -18,11 +18,11 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -d '' workflow_files < <(
-            find .github/workflows -maxdepth 1 -type f \\
-              \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z
+            find .github/workflows -maxdepth 1 -type f \
+              \( -name '*.yml' -o -name '*.yaml' \) -print0 | sort -z
           )
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \\
-            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \\
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \
+            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
             "${workflow_files[@]}"
           bash -n tests/android/run-mobile-emulator.sh
           echo "workflow_and_shell_syntax=valid"
