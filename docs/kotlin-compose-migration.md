@@ -13,14 +13,15 @@ Este plano acompanha o ADR-0001 e a Epic [#316 — paridade funcional com dx.bi]
 - Desktop: libmpv/FFmpeg no Windows e Video.js/WebView no Linux/macOS (build padrão).
 - PR #299 foi incorporada: consolidou a fundação Compose e a separação de experiências mobile/TV.
 - PR #311 foi incorporada: concluiu a etapa da Home mobile Material 3, sem alterar a experiência TV.
-- PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente; não considerar concluída até CI, testes e evidências válidas de mobile e Google TV.
+- PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente. Foram corrigidos os bloqueios conhecidos de KtLint e shfmt; a nova CI está em execução. Ainda exige jornadas completas, JUnit e MP4s válidos de mobile e Google TV antes de aprovação visual.
 - PR #305 foi encerrada como supersedida pela #311; não reaproveitar sua branch antiga.
 - PR #307 foi encerrada por divergência; o incremento de progresso do atualizador foi reaplicado em branch limpa na #319.
 - PR #308 foi incorporada à `main` após CI completo verde, atualizando `softprops/action-gh-release` para v3.0.5.
-- PR #310 atualiza Playwright para 1.65.2; seus testes web e lint passaram, mas o job Android encontrou violações KtLint preexistentes e falha de permissão KVM no runner. Revalidar após a estabilização da base Android/CI, sem atribuir essas falhas ao Playwright.
+- PR #310 atualiza Playwright para 1.65.2; testes web e lint passaram na execução anterior, mas Android falhou por KtLint/KVM. Revalidar após a correção compartilhada #321, sem atribuir essas falhas ao Playwright.
 - PR #317 atualiza este roadmap e deve permanecer alinhada ao estado real das PRs.
-- PR #318 adiciona somente a primeira etapa de métricas locais de frames descartados no Media3; ainda não é diagnóstico unificado nem paridade completa com desktop/mpv.
-- PR #319 adiciona progresso do download do APK no atualizador Android; requer validação de compilação, testes e UX em dispositivo.
+- PR #318 adiciona somente a primeira etapa de métricas locais de frames descartados no Media3. A formatação KtLint compartilhada foi corrigida; ainda não é diagnóstico unificado nem paridade com desktop/mpv.
+- PR #319 adiciona progresso do download do APK no atualizador Android. As correções KtLint compartilhadas foram aplicadas e o workflow temporário removido; aguarda nova CI e validação de UX em dispositivo.
+- PR #321 corrige KtLint em fontes Compose/ExoPlayer e androidTest, além de ajustar permissões KVM antes dos emuladores. A CI completa está em execução; não considerar a base estabilizada até Android e toda a matriz ficarem verdes.
 
 ## Estado das etapas Compose
 
