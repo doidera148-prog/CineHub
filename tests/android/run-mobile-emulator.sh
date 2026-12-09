@@ -77,8 +77,8 @@ cleanup() {
       echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
       exit 1
     fi
-    if [ "$SCREENSHOT_COUNT" -lt 14 ]; then
-      echo "::error::A jornada mobile gerou apenas $SCREENSHOT_COUNT de 14 screenshots."
+    if [ "$SCREENSHOT_COUNT" -lt 15 ]; then
+      echo "::error::A jornada mobile gerou apenas $SCREENSHOT_COUNT de 15 screenshots."
       exit 1
     fi
   fi
