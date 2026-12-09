@@ -24,7 +24,7 @@ cleanup() {
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     mkdir -p "$EVIDENCE/screenshots"
-    screenshot_source="/sdcard/Android/data/com.cinehub.exoplayer/files/cinehub-journey"
+    screenshot_source="/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey"
     if adb -s "$MOBILE_SERIAL" shell test -d "$screenshot_source"; then
       adb -s "$MOBILE_SERIAL" pull "$screenshot_source/." "$EVIDENCE/screenshots/" || true
     else
