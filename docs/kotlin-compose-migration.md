@@ -16,7 +16,8 @@ Este plano acompanha o ADR-0001 e a Epic [#316 — paridade funcional com dx.bi]
 - PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente; não considerar concluída até CI, testes e evidências válidas de mobile e Google TV.
 - PR #305 foi encerrada como supersedida pela #311; não reaproveitar sua branch antiga.
 - PR #307 foi encerrada por divergência; o incremento de progresso do atualizador foi reaplicado em branch limpa na #319.
-- PR #308 atualiza a action de publicação de releases; PR #310 atualiza Playwright. Ambas aguardam CI da base reparentada.
+- PR #308 foi incorporada à `main` após CI completo verde, atualizando `softprops/action-gh-release` para v3.0.5.
+- PR #310 atualiza Playwright para 1.65.2; seus testes web e lint passaram, mas o job Android encontrou violações KtLint preexistentes e falha de permissão KVM no runner. Revalidar após a estabilização da base Android/CI, sem atribuir essas falhas ao Playwright.
 - PR #317 atualiza este roadmap e deve permanecer alinhada ao estado real das PRs.
 - PR #318 adiciona somente a primeira etapa de métricas locais de frames descartados no Media3; ainda não é diagnóstico unificado nem paridade completa com desktop/mpv.
 - PR #319 adiciona progresso do download do APK no atualizador Android; requer validação de compilação, testes e UX em dispositivo.
