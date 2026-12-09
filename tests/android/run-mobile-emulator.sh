@@ -204,24 +204,49 @@ else
 fi
 
 launch_status=0
-launch_component="$(
-  adb -s "$MOBILE_SERIAL" shell cmd package resolve-activity --brief \
-    -a android.intent.action.MAIN \
-    -c android.intent.category.LAUNCHER \
-    com.cinehub.app 2>&1 | tr -d '\r' | tail -n 1
-)"
-if [[ "$launch_component" != com.cinehub.app/* ]]; then
+APP_APK="$GITHUB_WORKSPACE/signed/app-x86_64-release.apk"
+if [ ! -s "$APP_APK" ]; then
   launch_status=1
-  echo "::error::O APK não expõe uma Activity MAIN/LAUNCHER para celular."
-  echo "Componente resolvido: ${launch_component:-<vazio>}"
-  adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app \
-    | grep -A 12 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' \
-    || true
-elif adb -s "$MOBILE_SERIAL" shell am start -W -n "$launch_component"; then
-  echo "Activity mobile iniciada: $launch_component"
+  echo "::error::APK de produção x86_64 ausente: $APP_APK"
 else
-  launch_status=$?
-  echo "::error::Não foi possível iniciar a Activity mobile: $launch_component"
+  # connectedDebugAndroidTest instala o host de testes do plugin, não
+  # necessariamente o aplicativo CineHub distribuível. Instale o APK real
+  # antes de consultar a Activity do pacote de produção.
+  install_status=0
+  adb -s "$MOBILE_SERIAL" install -r "$APP_APK" || install_status=$?
+  if [ "$install_status" -ne 0 ]; then
+    launch_status=1
+    echo "::error::Falha ao instalar o APK de produção no emulador mobile."
+    adb -s "$MOBILE_SERIAL" shell pm list packages -3 | sort || true
+  else
+    package_path="$(adb -s "$MOBILE_SERIAL" shell pm path com.cinehub.app 2>&1 | tr -d '\r' | head -n 1)"
+    if [[ "$package_path" != package:* ]]; then
+      launch_status=1
+      echo "::error::O pacote com.cinehub.app não foi registrado após a instalação."
+      echo "pm path: \${package_path:-<vazio>}"
+    else
+      echo "APK de produção instalado: $package_path"
+      launch_component="$(
+        adb -s "$MOBILE_SERIAL" shell cmd package resolve-activity --brief \
+          -a android.intent.action.MAIN \
+          -c android.intent.category.LAUNCHER \
+          -p com.cinehub.app 2>&1 | tr -d '\r' | tail -n 1
+      )"
+      if [[ "$launch_component" != com.cinehub.app/* ]]; then
+        launch_status=1
+        echo "::error::O PackageManager não resolveu MAIN/LAUNCHER para com.cinehub.app."
+        echo "Componente resolvido: \${launch_component:-<vazio>}"
+        adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app \
+          | grep -A 18 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' \
+          || true
+      elif adb -s "$MOBILE_SERIAL" shell am start -W -n "$launch_component"; then
+        echo "Activity mobile iniciada: $launch_component"
+      else
+        launch_status=$?
+        echo "::error::Não foi possível iniciar a Activity mobile: $launch_component"
+      fi
+    fi
+  fi
 fi
 sleep 20
 app_pid="$(adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app 2>/dev/null | tr -d '\r' || true)"
