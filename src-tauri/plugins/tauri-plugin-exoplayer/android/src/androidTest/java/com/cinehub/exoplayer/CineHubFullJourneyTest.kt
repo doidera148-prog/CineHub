@@ -4,9 +4,7 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -87,8 +85,8 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
-        composeRule.onNode(hasSetTextAction()).performTextInput("CineHub")
-        composeRule.onNodeWithText("Buscar").performClick()
+        composeRule.onNodeWithTag("compose-mobile-search-input").performTextInput("CineHub")
+        composeRule.onNodeWithTag("compose-mobile-search-submit").performClick()
         composeRule.runOnIdle {
             assertEquals("CineHub", host.lastSearchQuery)
         }
@@ -153,6 +151,33 @@ class CineHubFullJourneyTest {
         composeRule.runOnIdle {
             assertEquals("remove:installed-0", host.lastAddonAction)
         }
+        composeRule.onNodeWithTag("compose-addons-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-addon-search")
+            )
+        composeRule.onNodeWithTag("compose-addon-search").performTextInput("Addon da comunidade")
+        composeRule.onNodeWithTag("compose-addons-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-addon-community-install-0")
+            )
+        composeRule.onNodeWithTag("compose-addon-community-install-0").performClick()
+        composeRule.runOnIdle {
+            assertEquals("install:community-0", host.lastAddonAction)
+        }
+        composeRule.onNodeWithTag("compose-addons-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-addon-url")
+            )
+        composeRule.onNodeWithTag("compose-addon-url")
+            .performTextInput("https://addons.example/manifest.json")
+        composeRule.onNodeWithTag("compose-addon-install").performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                "manual:https://addons.example/manifest.json",
+                host.lastAddonAction
+            )
+        }
+        captureStep("09-addons-installation-actions")
         composeRule.onNodeWithTag("compose-addons-back").performClick()
 
         composeRule.onNodeWithTag("compose-mobile-nav-settings").performClick()
@@ -160,12 +185,34 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithText("Configurações").assertExists()
         composeRule.onNodeWithTag("compose-settings-back").assertExists()
         composeRule.onNodeWithText("Escuro").performClick()
+        composeRule.onNodeWithText("Inglês").performClick()
+        composeRule.onNodeWithTag("compose-settings-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-settings-telemetry-consent")
+            )
+        composeRule.onNodeWithTag("compose-settings-telemetry-consent").performClick()
         composeRule.onNodeWithTag("compose-settings-save").performClick()
         composeRule.runOnIdle {
-            assertTrue(host.lastSettingsPayload.contains("\"theme\":\"dark\""))
+            val saved = org.json.JSONObject(host.lastSettingsPayload)
+            assertEquals("dark", saved.getString("theme"))
+            assertEquals("en", saved.getString("subtitleLanguage"))
+            assertTrue(saved.getBoolean("telemetryEnabled"))
         }
         captureStep("10-settings")
-        composeRule.onNodeWithTag("compose-settings-back").performClick()
+        composeRule.onNodeWithTag("compose-settings-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-settings-advanced")
+            )
+        composeRule.onNodeWithTag("compose-settings-advanced").performClick()
+        composeRule.onNodeWithTag("compose-settings-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-settings-open-library")
+            )
+        composeRule.onNodeWithTag("compose-settings-open-library").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        captureStep("10-settings-open-library")
+        composeRule.onNodeWithTag("compose-library-back").performClick()
 
         host.showSnapshot(
             ComposeSessionSnapshot(
