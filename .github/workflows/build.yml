@@ -131,6 +131,7 @@ jobs:
             .github/workflows/build.yml
           bash -n tests/android/run-mobile-emulator.sh
           bash -n tests/android/merge-screen-recordings.sh
+          bash -n tests/android/test-merge-screen-recordings.sh
       - name: Definir base para verificações incrementais
         shell: bash
         env:
