@@ -193,6 +193,10 @@ class CineHubFullJourneyTest {
                 androidx.compose.ui.test.hasTestTag("compose-settings-telemetry-consent")
             )
         composeRule.onNodeWithTag("compose-settings-telemetry-consent").performClick()
+        composeRule.onNodeWithTag("compose-settings-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-settings-save")
+            )
         composeRule.onNodeWithTag("compose-settings-save").performClick()
         composeRule.runOnIdle {
             val saved = org.json.JSONObject(host.lastSettingsPayload)
@@ -270,10 +274,15 @@ class CineHubFullJourneyTest {
         host.showRoute("search")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-input").performTextInput("CineHub")
-        composeRule.onNodeWithTag("compose-tv-search-submit").performClick()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-search-submit").assertIsFocused()
+        device.pressDPadCenter()
         composeRule.runOnIdle {
             assertEquals("CineHub", host.lastSearchQuery)
         }
+        device.pressBack()
+        composeRule.waitForIdle()
         captureStep("tv-03-search")
 
         host.showRoute("details")
