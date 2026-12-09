@@ -45,6 +45,7 @@ duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_w
 codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$TEMP_OUTPUT")"
 test -n "$duration"
 test -n "$codec"
+awk -v value="$duration" 'BEGIN { exit !(value ~ /^[0-9]+([.][0-9]+)?$/ && value > 0) }'
 mv -f "$TEMP_OUTPUT" "$OUTPUT_FILE"
 file "$OUTPUT_FILE" | grep -Eqi 'ISO Media|MP4'
 test "$(stat -c '%s' "$OUTPUT_FILE")" -gt 1024
