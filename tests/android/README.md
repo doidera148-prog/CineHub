@@ -33,6 +33,7 @@ Os arquivos são anexados ao artefato do job Android:
 O job Android executa a suíte Compose em dois perfis independentes: Google TV (1280×720) e celular (1080×1920). Cada perfil percorre uma jornada de interface usando os mesmos composables de produção e dados locais determinísticos, sem depender de addons públicos, catálogos externos ou peers BitTorrent.
 
 A jornada cobre:
+
 - Home, categorias Filmes/Séries/Animes, cards em listas lazy e pesquisa;
 - abertura de detalhes de filme e anime/série, seleção de episódio e tela de fontes;
 - seleção de uma fonte e retorno da interface;
@@ -41,10 +42,12 @@ A jornada cobre:
 - no Google TV, deslocamento D-pad, aquisição e sequência de foco por categorias, detalhes e episódios.
 
 Cada checkpoint grava um PNG em `getExternalFilesDir("cinehub-journey")`, com índice de etapas. O runner recupera essas capturas para:
+
 - `test-evidence/google-tv/screenshots/`;
 - `test-evidence/mobile/screenshots/`.
 
 O `screenrecord` permanece ativo durante os testes e produz segmentos MP4 de até 170 segundos. `tests/android/merge-screen-recordings.sh` concatena os segmentos em:
+
 - `test-evidence/screen-recording/full-journey.mp4` (Google TV);
 - `test-evidence/mobile/full-journey.mp4` (celular).
 
