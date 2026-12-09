@@ -1548,6 +1548,7 @@ jobs:
               find test-evidence -type f -printf "%p %s bytes\\n" | sort
             } > "$evidence/diagnostics-manifest.txt"
             find test-evidence -type f -printf "%p %s bytes\\n" | sort
+            set -e
           }
           trap collect_google_tv_evidence EXIT
           # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
@@ -1644,6 +1645,11 @@ jobs:
             exit 1
           }
           file test-evidence/screen-recording/full-journey.mp4 | grep -Eqi 'ISO Media|MP4'
+          TV_SCREENSHOT_COUNT="$(find test-evidence/google-tv/screenshots -maxdepth 1 -type f -name '*.png' -size +0c | wc -l | tr -d ' ')"
+          test "$TV_SCREENSHOT_COUNT" -ge 10 || {
+            echo "::error::A jornada Google TV gerou apenas $TV_SCREENSHOT_COUNT de 10 screenshots."
+            exit 1
+          }
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ !cancelled() }}
         timeout-minutes: 25
