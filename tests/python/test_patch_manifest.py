@@ -98,7 +98,7 @@ class PatchManifestTests(unittest.TestCase):
             )
             self.assertIn('android:banner="@drawable/banner"', result)
 
-    def test_adds_mobile_launcher_when_another_activity_has_launcher(self):
+    def test_main_activity_gets_launcher_even_if_other_activity_has_it(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = pathlib.Path(directory) / "AndroidManifest.xml"
             source = self.sample_manifest().replace(
@@ -119,11 +119,12 @@ class PatchManifestTests(unittest.TestCase):
             PATCH.main(str(manifest))
 
             result = manifest.read_text(encoding="utf-8")
-            main_filter = result.split("<intent-filter>", 1)[1].split(
+            main_activity = result.split('android:name=".MainActivity"', 1)[1]
+            main_filter = main_activity.split("<intent-filter>", 1)[1].split(
                 "</intent-filter>", 1
             )[0]
-            self.assertIn('android.intent.category.LAUNCHER', main_filter)
-            self.assertIn('android.intent.category.LEANBACK_LAUNCHER', main_filter)
+            self.assertIn("android.intent.category.LAUNCHER", main_filter)
+            self.assertIn("android.intent.category.LEANBACK_LAUNCHER", main_filter)
 
     def test_fails_when_launcher_category_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:
