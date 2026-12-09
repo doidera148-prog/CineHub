@@ -14,23 +14,25 @@ Este plano acompanha o ADR-0001 e a Epic [#316 — paridade funcional com dx.bi]
 - PR #299 foi incorporada: consolidou a fundação Compose e a separação de experiências mobile/TV.
 - PR #311 foi incorporada: concluiu a etapa da Home mobile Material 3, sem alterar a experiência TV.
 - PR #313 está aberta/em draft: integra a Biblioteca à sessão Compose persistente; não considerar concluída até CI, testes e evidências válidas.
-- PRs #305 e #307 estão abertas e empilhadas em bases próprias; verificar dependências e estado antes de reaproveitar commits.
+- PR #305 foi encerrada como supersedida pela #311; não reaproveitar sua branch antiga.
+- PR #307 segue aberta/em draft, mas está divergente da base atual e precisa ser rebaseada antes da validação.
+- PR #318 está aberta/em draft com a primeira etapa de diagnóstico técnico Media3; CI ainda em execução.
 
 ## Estado das etapas Compose
 
-| Etapa | Entrega | Estado confirmado |
-|---|---|---|
-| 0 | ADR e direção arquitetural | Concluída como decisão; baseline de métricas ainda incompleto |
-| 1A | Fundação/shell Compose Android e separação mobile/TV | Incorporada em #299; validar jornada integral |
-| 1B | Navegação, D-pad, Back, foco e restauração | Parcial; requer regressão em hardware/emuladores e vídeos completos |
-| 1C | Home, catálogos, busca e detalhes | Home mobile incorporada em #311; paridade completa ainda pendente |
-| 1D | Biblioteca, addons, configurações e estados | Biblioteca em integração na #313; não concluída |
-| 2A | Módulos KMP de modelos e contratos | Não iniciada/sem evidência confirmada |
-| 2B | Casos de uso compartilhados | Não iniciada/sem evidência confirmada |
-| 2C | Adaptador IPC formal para backend Rust | Não iniciada/sem evidência confirmada |
-| 3 | HTTP, persistência, cache e telemetria Kotlin | Não iniciada; manter implementações atuais |
-| 4 | Benchmark e eventual substituição de torrent/proxy | Não iniciada; nenhuma substituição autorizada por este roadmap |
-| 5 | Compose Multiplatform Desktop e remoção progressiva do Tauri | Futuro, condicionado à estabilidade Android |
+| Etapa | Entrega                                                      | Estado confirmado                                                   |
+| ----- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| 0     | ADR e direção arquitetural                                   | Concluída como decisão; baseline de métricas ainda incompleto       |
+| 1A    | Fundação/shell Compose Android e separação mobile/TV         | Incorporada em #299; validar jornada integral                       |
+| 1B    | Navegação, D-pad, Back, foco e restauração                   | Parcial; requer regressão em hardware/emuladores e vídeos completos |
+| 1C    | Home, catálogos, busca e detalhes                            | Home mobile incorporada em #311; paridade completa ainda pendente   |
+| 1D    | Biblioteca, addons, configurações e estados                  | Biblioteca em integração na #313; não concluída                     |
+| 2A    | Módulos KMP de modelos e contratos                           | Não iniciada/sem evidência confirmada                               |
+| 2B    | Casos de uso compartilhados                                  | Não iniciada/sem evidência confirmada                               |
+| 2C    | Adaptador IPC formal para backend Rust                       | Não iniciada/sem evidência confirmada                               |
+| 3     | HTTP, persistência, cache e telemetria Kotlin                | Não iniciada; manter implementações atuais                          |
+| 4     | Benchmark e eventual substituição de torrent/proxy           | Não iniciada; nenhuma substituição autorizada por este roadmap      |
+| 5     | Compose Multiplatform Desktop e remoção progressiva do Tauri | Futuro, condicionado à estabilidade Android                         |
 
 ## Paridade funcional com dx.bi
 
@@ -38,23 +40,23 @@ A referência é https://github.com/notdxbi/dxbi-stremio. O objetivo é implemen
 
 ### Matriz de funcionalidades
 
-| Área | Direção no CineHub | Prioridade |
-|---|---|---|
-| Home cinematográfica | Hero com dados reais, fileiras configuráveis, Continue Watching, recomendações e personalização | Alta |
-| Biblioteca | Listas, grupos, ordenação, filtros, histórico e estado consistente entre interfaces | Alta |
-| Perfis locais | Múltiplos espectadores, estado isolado, perfil infantil, classificação etária, PIN e títulos ocultos | Alta |
-| Descoberta | Elenco, avaliações, reviews, trailers e metadados enriquecidos, com carregamento sob demanda | Média |
-| Streams/Quick Play | Filtros por qualidade/idioma/HDR/fonte, escolha lembrada e fallback controlado | Alta |
-| Player | Estatísticas técnicas, buffer, dropped frames, bitrate, codecs, HDR, seek preview, legenda e Up Next | Alta |
-| Skip/episódios | Intro, recap, créditos e próximo episódio somente quando houver metadados confiáveis | Alta |
-| Android/Google TV | D-pad/foco restaurável, overlays TV, modo Lite e otimização para pouca RAM | Alta |
-| Android mobile | Gestos, orientação, PiP, MediaSession e controles de mídia | Média |
-| Casting/players externos | Chromecast e seleção explícita de player externo, com tratamento de falhas | Média |
-| Downloads offline | Fila limitada, pausa/retomada, espaço, persistência e política separada para HTTP e torrent | Média |
-| Watch party | Sincronização opcional, salas, reconexão e modelo de ameaça antes de ativar | Baixa |
-| Diagnóstico | Relatórios sanitizados, correlação por etapa e detecção de anomalias | Alta |
-| Integrações | Discord Rich Presence, trailers e fontes externas opcionais | Baixa |
-| Onboarding/atualização | Consentimento claro, importação e atualização verificável | Média |
+| Área                     | Direção no CineHub                                                                                   | Prioridade |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | ---------- |
+| Home cinematográfica     | Hero com dados reais, fileiras configuráveis, Continue Watching, recomendações e personalização      | Alta       |
+| Biblioteca               | Listas, grupos, ordenação, filtros, histórico e estado consistente entre interfaces                  | Alta       |
+| Perfis locais            | Múltiplos espectadores, estado isolado, perfil infantil, classificação etária, PIN e títulos ocultos | Alta       |
+| Descoberta               | Elenco, avaliações, reviews, trailers e metadados enriquecidos, com carregamento sob demanda         | Média      |
+| Streams/Quick Play       | Filtros por qualidade/idioma/HDR/fonte, escolha lembrada e fallback controlado                       | Alta       |
+| Player                   | Estatísticas técnicas, buffer, dropped frames, bitrate, codecs, HDR, seek preview, legenda e Up Next | Alta       |
+| Skip/episódios           | Intro, recap, créditos e próximo episódio somente quando houver metadados confiáveis                 | Alta       |
+| Android/Google TV        | D-pad/foco restaurável, overlays TV, modo Lite e otimização para pouca RAM                           | Alta       |
+| Android mobile           | Gestos, orientação, PiP, MediaSession e controles de mídia                                           | Média      |
+| Casting/players externos | Chromecast e seleção explícita de player externo, com tratamento de falhas                           | Média      |
+| Downloads offline        | Fila limitada, pausa/retomada, espaço, persistência e política separada para HTTP e torrent          | Média      |
+| Watch party              | Sincronização opcional, salas, reconexão e modelo de ameaça antes de ativar                          | Baixa      |
+| Diagnóstico              | Relatórios sanitizados, correlação por etapa e detecção de anomalias                                 | Alta       |
+| Integrações              | Discord Rich Presence, trailers e fontes externas opcionais                                          | Baixa      |
+| Onboarding/atualização   | Consentimento claro, importação e atualização verificável                                            | Média      |
 
 A matriz não declara ausência de recursos existentes: cada item precisa de inventário no código e testes antes de ser marcado como pronto. Evitar duplicar funcionalidades já presentes em Rust, JavaScript ou Kotlin.
 
