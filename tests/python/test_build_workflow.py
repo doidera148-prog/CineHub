@@ -1474,6 +1474,7 @@ inspect_node(root)
             "test-evidence/screen-recording/full-journey.mp4",
             "test-evidence/google-tv/screenshots/",
             "TV_SCREENSHOT_COUNT",
+            "de 11 screenshots",
             "cinehub-android-mobile-evidence",
             "cinehub-android-phone-tv",
         ):
@@ -1489,6 +1490,7 @@ inspect_node(root)
             "cinehub-journey/",
             "recording_status=$RECORDING_STATUS",
             'SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots"',
+            "de 15 screenshots",
         ):
             with self.subTest(mobile_runner=required):
                 self.assertIn(required, mobile_runner)
@@ -1525,6 +1527,8 @@ inspect_node(root)
             "compose-streams-retry",
             "12-stream-error-retry",
             "takeScreenshot",
+            "compose-telemetry-consent-deny",
+            "compose-tv-consent-allow",
             "journey-index.txt",
         ):
             with self.subTest(journey=required):
