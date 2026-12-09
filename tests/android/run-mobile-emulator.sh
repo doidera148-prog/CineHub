@@ -12,6 +12,9 @@ RECORD_PID=""
 RECORDING_STATUS=1
 full_suite_status=0
 journey_status=0
+test_status=1
+launch_status=1
+app_pid=""
 
 mkdir -p "$EVIDENCE"
 rm -f "$RECORD_STOP"
@@ -76,7 +79,10 @@ cleanup() {
     echo "run_id=$GITHUB_RUN_ID"
     echo "run_attempt=$GITHUB_RUN_ATTEMPT"
     echo "commit=$GITHUB_SHA"
-    echo "test_command=connectedDebugAndroidTest"
+    echo "full_suite_command=connectedDebugAndroidTest"
+    echo "journey_command=CineHubFullJourneyTest"
+    echo "full_suite_exit_code=$full_suite_status"
+    echo "journey_exit_code=$journey_status"
     echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
     echo "recording_status=$RECORDING_STATUS"
     find "$EVIDENCE" -type f -printf '%p %s bytes\n' | sort
@@ -243,7 +249,7 @@ else
 fi
 # Para a gravação antes de instalar/iniciar o APK de produção ou coletar memória.
 touch "$RECORD_STOP"
-adb -s "$MOBILE_SERIAL" shell "kill -INT $(pidof screenrecord)" >/dev/null 2>&1 || true
+adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
 if [ -n "$RECORD_PID" ]; then
   wait "$RECORD_PID" 2>/dev/null || true
   RECORD_PID=""
