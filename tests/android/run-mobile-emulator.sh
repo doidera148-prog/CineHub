@@ -64,9 +64,13 @@ cleanup() {
   if [ -s "$MOBILE_LOG" ]; then
     cp "$MOBILE_LOG" "$EVIDENCE/gradle-journey-tests.log"
   fi
+  if [ -d "$RUNNER_TEMP/cinehub-mobile-full-test-results" ]; then
+    mkdir -p "$EVIDENCE/android-test-results/full-suite"
+    cp -R "$RUNNER_TEMP/cinehub-mobile-full-test-results/." "$EVIDENCE/android-test-results/full-suite/" 2>/dev/null || true
+  fi
   if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
-    mkdir -p "$EVIDENCE/android-test-results"
-    cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/" 2>/dev/null
+    mkdir -p "$EVIDENCE/android-test-results/dedicated-journey"
+    cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/dedicated-journey/" 2>/dev/null || true
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
@@ -209,6 +213,15 @@ else
   full_suite_status=$?
   echo "::warning::A suíte instrumentada completa mobile falhou (status=$full_suite_status); a jornada dedicada continuará."
 fi
+
+# Preserve os resultados JUnit da suíte completa antes da execução isolada.
+if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
+  cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
+    "$RUNNER_TEMP/cinehub-mobile-full-test-results" 2>/dev/null || true
+fi
+# Remove somente as capturas anteriores do pacote androidTest no AVD descartável.
+adb -s "$MOBILE_SERIAL" shell rm -rf \
+  /sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey || true
 
 record_mobile_screen >"$RECORD_LOG" 2>&1 &
 RECORD_PID=$!
