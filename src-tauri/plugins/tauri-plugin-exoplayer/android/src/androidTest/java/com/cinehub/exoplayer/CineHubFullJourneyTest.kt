@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -101,7 +102,7 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
         captureStep("03-home-anime")
 
-        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.onNodeWithTag("compose-mobile-search-action").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
         composeRule.onNodeWithTag("compose-mobile-search-input").performTextInput("CineHub")
@@ -187,9 +188,15 @@ class CineHubFullJourneyTest {
             .performScrollToNode(
                 androidx.compose.ui.test.hasTestTag("compose-addon-url")
             )
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-addon-url")
+            .assertIsDisplayed()
             .performTextInput("https://addons.example/manifest.json")
-        composeRule.onNodeWithTag("compose-addon-install").performClick()
+        composeRule.onNodeWithTag("compose-addon-install")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.waitForIdle()
         composeRule.runOnIdle {
             assertEquals(
                 "manual:https://addons.example/manifest.json",
