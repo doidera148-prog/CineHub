@@ -103,18 +103,22 @@ class PatchManifestTests(unittest.TestCase):
     def test_main_activity_gets_launcher_even_if_other_activity_has_it(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = pathlib.Path(directory) / "AndroidManifest.xml"
-            source = self.sample_manifest().replace(
-                'android:name="android.intent.category.LAUNCHER" />',
-                'android:name="android.intent.category.LEANBACK_LAUNCHER" />',
-            ).replace(
-                '    </application>',
+            source = (
+                self.sample_manifest()
+                .replace(
+                    'android:name="android.intent.category.LAUNCHER" />',
+                    'android:name="android.intent.category.LEANBACK_LAUNCHER" />',
+                )
+                .replace(
+                    '    </application>',
                 '        <activity android:name=".OtherActivity">\n'
                 '            <intent-filter>\n'
                 '                <action android:name="android.intent.action.MAIN" />\n'
                 '                <category android:name="android.intent.category.LAUNCHER" />\n'
                 '            </intent-filter>\n'
                 '        </activity>\n'
-                '    </application>',
+                    '    </application>',
+                )
             )
             manifest.write_text(source, encoding="utf-8")
 
