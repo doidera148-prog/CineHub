@@ -1746,7 +1746,7 @@ jobs:
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
         if: steps.stable-gate.outputs.should_publish == 'true'
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
           name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}

@@ -598,9 +598,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertGreater(publish, download)
         self.assertGreater(cleanup, publish)
         self.assertIn("body_path: release-notes.md", release)
-        self.assertIn(
-            "softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4",
+        self.assertRegex(
             release,
+            r"(?m)^\s*uses: softprops/action-gh-release@[0-9a-f]{40}\s+# v[0-9]+\.[0-9]+\.[0-9]+\s*$",
         )
         self.assertIn("releases/generate-notes", release)
         self.assertIn("format('CineHub {0} Beta (build {1})'", release)
