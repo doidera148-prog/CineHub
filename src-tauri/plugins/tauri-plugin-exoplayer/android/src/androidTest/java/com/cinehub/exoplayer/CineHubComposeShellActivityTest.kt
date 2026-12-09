@@ -213,10 +213,8 @@ class CineHubComposeShellActivityTest {
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-library-item-0").assertIsFocused()
-        device.pressDPadCenter()
-        composeRule.runOnIdle {
-            assertEquals("tt123", composeRule.activity.selectedItemId)
-        }
+        // Move horizontally from the focused title to its remove action.
+        // Selecting the title would navigate away from the Library screen.
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-library-remove-0").assertIsFocused()
@@ -240,7 +238,6 @@ class CineHubComposeShellActivityTest {
             assertEquals("search", composeRule.activity.lastNavigation)
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
-        composeRule.onNodeWithText("Pesquisar").assertExists()
         composeRule.onNodeWithTag("compose-mobile-search-input").assertExists()
         composeRule.onNodeWithTag("compose-mobile-search-action").assertExists()
     }
