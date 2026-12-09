@@ -3838,6 +3838,8 @@ internal fun CineHubTvSessionScreen(
     var lastFocusedEpisodeKey by remember { mutableStateOf<String?>(null) }
     val firstEpisodeFocusRequester = remember { FocusRequester() }
     val secondEpisodeFocusRequester = remember { FocusRequester() }
+    val searchInputFocusRequester = remember { FocusRequester() }
+    val searchSubmitFocusRequester = remember { FocusRequester() }
     val searchListFocusRequester = remember { FocusRequester() }
     val firstSearchItemFocusRequester = remember { FocusRequester() }
     val addonsListFocusRequester = remember { FocusRequester() }
@@ -4525,7 +4527,10 @@ internal fun CineHubTvSessionScreen(
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it.take(200) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchInputFocusRequester)
+                            .dpadRoute(down = searchSubmitFocusRequester)
                             .background(Color(0xFF20283A))
                             .padding(18.dp)
                             .testTag("compose-tv-search-input"),
@@ -4537,7 +4542,10 @@ internal fun CineHubTvSessionScreen(
                     TvButton(
                         enabled = query.isNotBlank(),
                         onClick = { onSearch(query) },
-                        modifier = Modifier.testTag("compose-tv-search-submit")
+                        modifier = Modifier
+                            .focusRequester(searchSubmitFocusRequester)
+                            .dpadRoute(up = searchInputFocusRequester, down = searchListFocusRequester)
+                            .testTag("compose-tv-search-submit")
                     ) { TvText("Buscar") }
                     val firstSearchCatalogIndex =
                         snapshot.catalogs.indexOfFirst { it.items.isNotEmpty() }
