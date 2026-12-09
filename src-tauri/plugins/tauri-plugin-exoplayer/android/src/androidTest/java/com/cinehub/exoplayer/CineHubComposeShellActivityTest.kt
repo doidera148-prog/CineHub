@@ -4,11 +4,12 @@ import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -81,18 +82,24 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
-        composeRule.onNodeWithTag("compose-catalog-item-tt123").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-tt123"))
+        composeRule.onNodeWithTag("compose-catalog-item-tt123").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
 
         composeRule.onNodeWithTag("compose-mobile-category-series").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-catalog-item-tt789").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-tt789"))
+        composeRule.onNodeWithTag("compose-catalog-item-tt789").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt123").assertDoesNotExist()
         composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertDoesNotExist()
 
         composeRule.onNodeWithTag("compose-mobile-category-anime").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-catalog-item-anime-1").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-catalog-item-anime-1"))
+        composeRule.onNodeWithTag("compose-catalog-item-anime-1").assertExists()
         composeRule.onNodeWithTag("compose-catalog-item-tt789").assertDoesNotExist()
     }
 
@@ -103,7 +110,9 @@ class CineHubComposeShellActivityTest {
 
         composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
         composeRule.onNodeWithText("Primeiro filme").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-featured-action").performScrollTo().performClick()
+        composeRule.onNodeWithTag("compose-mobile-catalog")
+            .performScrollToNode(hasTestTag("compose-mobile-featured-action"))
+        composeRule.onNodeWithTag("compose-mobile-featured-action").performClick()
         composeRule.waitForIdle()
 
         composeRule.runOnIdle {
