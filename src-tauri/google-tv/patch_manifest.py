@@ -59,7 +59,8 @@ def main(path: str) -> None:
         r"""android:name\s*=\s*["']android.intent.action.MAIN["']"""
     )
     main_filters = [
-        match for match in intent_filter.finditer(xml)
+        match
+        for match in intent_filter.finditer(xml)
         if main_action.search(match.group(0))
     ]
     if not main_filters:
