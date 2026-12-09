@@ -2468,7 +2468,9 @@ internal fun CineHubComposeSettings(
                         if (updateProgressPercent >= 0 && updateProgressPhase == "download") {
                             LinearProgressIndicator(
                                 progress = updateProgressPercent.coerceIn(0, 100) / 100f,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compose-update-download-progress")
                             )
                             val downloadedMb = updateDownloadedBytes / (1024L * 1024L)
                             val totalMb = updateTotalBytes / (1024L * 1024L)
@@ -2478,7 +2480,11 @@ internal fun CineHubComposeSettings(
                                 fontSize = 11.sp
                             )
                         } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compose-update-download-progress")
+                            )
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
