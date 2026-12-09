@@ -4491,9 +4491,10 @@ internal fun CineHubTvSessionScreen(
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it.take(200) },
-                        modifier = Modifier.fillMaxWidth().background(
-                            Color(0xFF20283A)
-                        ).padding(18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF20283A))
+                            .padding(18.dp)
+                            .testTag("compose-tv-search-input"),
                         textStyle = androidx.compose.ui.text.TextStyle(
                             color = Color.White,
                             fontSize = 20.sp
@@ -4501,7 +4502,8 @@ internal fun CineHubTvSessionScreen(
                     )
                     TvButton(
                         enabled = query.isNotBlank(),
-                        onClick = { onSearch(query) }
+                        onClick = { onSearch(query) },
+                        modifier = Modifier.testTag("compose-tv-search-submit")
                     ) { TvText("Buscar") }
                     val firstSearchCatalogIndex =
                         snapshot.catalogs.indexOfFirst { it.items.isNotEmpty() }
