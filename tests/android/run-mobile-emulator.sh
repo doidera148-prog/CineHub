@@ -204,11 +204,24 @@ else
 fi
 
 launch_status=0
-if adb -s "$MOBILE_SERIAL" shell monkey -p com.cinehub.app -c android.intent.category.LAUNCHER -v 1; then
-  echo "Intent de lançamento mobile enviado."
+launch_component="$(
+  adb -s "$MOBILE_SERIAL" shell cmd package resolve-activity --brief \
+    -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER \
+    com.cinehub.app 2>&1 | tr -d '\r' | tail -n 1
+)"
+if [[ "$launch_component" != com.cinehub.app/* ]]; then
+  launch_status=1
+  echo "::error::O APK não expõe uma Activity MAIN/LAUNCHER para celular."
+  echo "Componente resolvido: ${launch_component:-<vazio>}"
+  adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app \
+    | grep -A 12 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' \
+    || true
+elif adb -s "$MOBILE_SERIAL" shell am start -W -n "$launch_component"; then
+  echo "Activity mobile iniciada: $launch_component"
 else
   launch_status=$?
-  echo "::error::Não foi possível enviar a intent de lançamento do CineHub mobile."
+  echo "::error::Não foi possível iniciar a Activity mobile: $launch_component"
 fi
 sleep 20
 app_pid="$(adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app 2>/dev/null | tr -d '\r' || true)"
