@@ -254,7 +254,8 @@ class CineHubFullJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-streams-retry").assertExists()
         composeRule.onNodeWithText(
-            "Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente."
+            "Nenhuma fonte reproduzível encontrada. " +
+                "Verifique os addons instalados ou tente novamente."
         ).assertExists()
         composeRule.onNodeWithTag("compose-streams-retry").performClick()
         composeRule.runOnIdle {
