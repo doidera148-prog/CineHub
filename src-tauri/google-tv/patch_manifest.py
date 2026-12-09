@@ -73,9 +73,7 @@ def main(path: str) -> None:
     intent_filter = re.compile(
         r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL
     )
-    main_action = re.compile(
-        r"""android:name\s*=\s*["']android.intent.action.MAIN["']"""
-    )
+    main_action = re.compile(r"""android:name\s*=\s*["']android.intent.action.MAIN["']""")
     main_filters = [
         match
         for match in intent_filter.finditer(activity_xml)
@@ -118,15 +116,9 @@ def main(path: str) -> None:
             for match in intent_filter.finditer(activity_xml)
             if main_action.search(match.group(0))
         ):
-            fail(
-                f"categoria {category_name} ausente do intent-filter MAIN da MainActivity"
-            )
+            fail(f"{category_name} ausente no filtro MAIN da MainActivity")
 
-    xml = (
-        xml[: main_activity.start()]
-        + activity_xml
-        + xml[main_activity.end() :]
-    )
+    xml = xml[: main_activity.start()] + activity_xml + xml[main_activity.end() :]
 
     application_has_banner = re.search(
         r"<application\b[^>]*\bandroid:banner=",
