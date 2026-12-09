@@ -37,7 +37,7 @@ class CineHubFullJourneyTest {
 
     private fun captureStep(name: String) {
         composeRule.waitForIdle()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = InstrumentationRegistry.getInstrumentation().context
         val directory = requireNotNull(context.getExternalFilesDir("cinehub-journey"))
         check(directory.exists() || directory.mkdirs()) {
             "Não foi possível criar a pasta de screenshots da jornada: $directory"
