@@ -130,6 +130,7 @@ jobs:
             -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
             .github/workflows/build.yml
           bash -n tests/android/run-mobile-emulator.sh
+          bash -n tests/android/merge-screen-recordings.sh
       - name: Definir base para verificações incrementais
         shell: bash
         env:
@@ -1206,6 +1207,15 @@ jobs:
           printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
       - name: Testar recuperação de falhas transitórias do ADB
         run: bash tests/android/test-adb-shell-retry.sh
+      - name: Preparar FFmpeg para consolidar gravações MP4
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
@@ -1489,18 +1499,16 @@ jobs:
             if [ -f "$SCREEN_RECORD_LOG" ]; then
               cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
             fi
-            if compgen -G "test-evidence/screen-recording/*.mp4" >/dev/null; then
-              {
-                echo "format=MP4"
-                echo "resolution=1280x720"
-                echo "bitrate=2000000"
-                echo "segment_limit_seconds=170"
-                echo "started_before=connectedDebugAndroidTest"
-                echo "ended_after=instrumented_tests_and_memory_profile"
-                find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
-              } > test-evidence/screen-recording/recording-index.txt
+            mkdir -p test-evidence/google-tv/screenshots
+            adb -s "$ADB_SERIAL" pull \\
+              "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \\
+              test-evidence/google-tv/screenshots/ >/dev/null 2>&1 || true
+            if bash tests/android/merge-screen-recordings.sh \\
+              test-evidence/screen-recording \\
+              test-evidence/screen-recording/full-journey.mp4; then
+              echo "Google TV: gravação MP4 consolidada."
             else
-              echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
+              echo "::warning::Não foi possível consolidar a gravação MP4 Google TV."
             fi
             evidence="test-evidence/compose-focus"
             mkdir -p "$evidence" test-evidence/android-test-results
@@ -1626,6 +1634,14 @@ jobs:
           test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
+          # Finaliza a coleta antes do upload e torna o MP4 consolidado obrigatório em sucesso.
+          collect_google_tv_evidence
+          trap - EXIT
+          test -s test-evidence/screen-recording/full-journey.mp4 || {
+            echo "::error::A jornada Google TV passou, mas não existe um MP4 consolidado válido."
+            exit 1
+          }
+          file test-evidence/screen-recording/full-journey.mp4 | grep -Eqi 'ISO Media|MP4'
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ !cancelled() }}
         timeout-minutes: 25
