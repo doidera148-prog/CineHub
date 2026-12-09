@@ -22,14 +22,14 @@ cleanup() {
     wait "$RECORD_PID" 2>/dev/null
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
-    adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime > "$EVIDENCE/logcat-full.txt" 2>&1
-    adb -s "$MOBILE_SERIAL" logcat -d -b crash -v threadtime > "$EVIDENCE/crash-buffer.txt" 2>&1
-    adb -s "$MOBILE_SERIAL" exec-out screencap -p > "$EVIDENCE/final-screen.png" 2>/dev/null
+    adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime >"$EVIDENCE/logcat-full.txt" 2>&1
+    adb -s "$MOBILE_SERIAL" logcat -d -b crash -v threadtime >"$EVIDENCE/crash-buffer.txt" 2>&1
+    adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/final-screen.png" 2>/dev/null
     if [ -s "$EVIDENCE/final-screen.png" ] && ! file "$EVIDENCE/final-screen.png" | grep -Fq "PNG image data"; then
       rm -f "$EVIDENCE/final-screen.png"
     fi
-    adb -s "$MOBILE_SERIAL" shell dumpsys activity activities > "$EVIDENCE/activity.txt" 2>&1
-    adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app > "$EVIDENCE/app-meminfo.txt" 2>&1
+    adb -s "$MOBILE_SERIAL" shell dumpsys activity activities >"$EVIDENCE/activity.txt" 2>&1
+    adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app >"$EVIDENCE/app-meminfo.txt" 2>&1
   fi
   if [ -f "$RECORD_LOG" ]; then
     cp "$RECORD_LOG" "$EVIDENCE/recording.log"
@@ -37,10 +37,10 @@ cleanup() {
   if [ -f "$EMULATOR_LOG" ]; then
     cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
   fi
-  if compgen -G "$EVIDENCE/segment-*.mp4" > /dev/null; then
-    find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort > "$EVIDENCE/recording-index.txt"
+  if compgen -G "$EVIDENCE/segment-*.mp4" >/dev/null; then
+    find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort >"$EVIDENCE/recording-index.txt"
   else
-    echo "Nenhum segmento MP4 mobile válido foi capturado." > "$EVIDENCE/recording-index.txt"
+    echo "Nenhum segmento MP4 mobile válido foi capturado." >"$EVIDENCE/recording-index.txt"
   fi
   if [ -s "$MOBILE_LOG" ]; then
     cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
@@ -63,7 +63,7 @@ cleanup() {
     echo "test_command=connectedDebugAndroidTest"
     echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
     find "$EVIDENCE" -type f -printf '%p %s bytes\n' | sort
-  } > "$EVIDENCE/diagnostics-manifest.txt"
+  } >"$EVIDENCE/diagnostics-manifest.txt"
 }
 trap cleanup EXIT
 
@@ -104,7 +104,7 @@ if [ ! -s "$ANDROID_AVD_HOME/$AVD_NAME.ini" ] || [ ! -f "$AVD_DIR/config.ini" ];
 fi
 
 sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_DIR/config.ini"
-cat >> "$AVD_DIR/config.ini" <<'EOF'
+cat >>"$AVD_DIR/config.ini" <<'EOF'
 hw.ramSize=1536
 vm.heapSize=256
 hw.cpu.ncore=2
@@ -116,7 +116,7 @@ EOF
 adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -memory 1536 \
   -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save \
-  -skip-adb-auth -accel on -gpu swiftshader_indirect > "$EMULATOR_LOG" 2>&1 &
+  -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
 for attempt in $(seq 1 60); do
   MOBILE_SERIAL=$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')
   [ -n "$MOBILE_SERIAL" ] && break
@@ -163,7 +163,7 @@ record_mobile_screen() {
     [ "$status" -ne 0 ] && sleep 2
   done
 }
-record_mobile_screen > "$RECORD_LOG" 2>&1 &
+record_mobile_screen >"$RECORD_LOG" 2>&1 &
 RECORD_PID=$!
 sleep 2
 if ! kill -0 "$RECORD_PID" 2>/dev/null; then
@@ -199,7 +199,7 @@ fi
 adb -s "$MOBILE_SERIAL" shell monkey -p com.cinehub.app -c android.intent.category.LAUNCHER -v 1
 sleep 20
 adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app
-adb -s "$MOBILE_SERIAL" exec-out screencap -p > "$EVIDENCE/app-launch.png"
+adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/app-launch.png"
 test -s "$EVIDENCE/app-launch.png"
 file "$EVIDENCE/app-launch.png" | grep -Fq 'PNG image data'
 echo "Suíte instrumentada mobile concluída; evidências em test-evidence/mobile."
