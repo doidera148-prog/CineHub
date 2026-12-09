@@ -1507,11 +1507,11 @@ jobs:
               cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
             fi
             mkdir -p test-evidence/google-tv/screenshots
-            adb -s "$ADB_SERIAL" pull \\
-              "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \\
+            adb -s "$ADB_SERIAL" pull \
+              "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \
               "test-evidence/google-tv/screenshots/" >/dev/null 2>&1 || true
-            if bash tests/android/merge-screen-recordings.sh \\
-              test-evidence/screen-recording \\
+            if bash tests/android/merge-screen-recordings.sh \
+              test-evidence/screen-recording \
               test-evidence/screen-recording/full-journey.mp4; then
               echo "Google TV: gravação MP4 consolidada."
             else
