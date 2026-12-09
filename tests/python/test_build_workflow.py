@@ -1464,5 +1464,62 @@ inspect_node(root)
         )
 
 
+    def test_android_publishes_complete_ui_journeys_and_validated_mp4_recordings(self):
+        android = job_block(self.workflow, "android")
+        for required in (
+            "Preparar FFmpeg para consolidar gravações MP4",
+            "ffprobe -version",
+            "tests/android/merge-screen-recordings.sh",
+            "test-evidence/screen-recording/full-journey.mp4",
+            "test-evidence/google-tv/screenshots/",
+            "cinehub-android-mobile-evidence",
+            "cinehub-android-phone-tv",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, android)
+
+        mobile_runner = (
+            ROOT / "tests/android/run-mobile-emulator.sh"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "tests/android/merge-screen-recordings.sh",
+            "full-journey.mp4",
+            "cinehub-journey/",
+            "recording_status=$RECORDING_STATUS",
+        ):
+            with self.subTest(mobile_runner=required):
+                self.assertIn(required, mobile_runner)
+
+        merge_script = (
+            ROOT / "tests/android/merge-screen-recordings.sh"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "ffmpeg",
+            "ffprobe",
+            "-f concat",
+            "segment_count=",
+            "recording-index.txt",
+        ):
+            with self.subTest(merge_script=required):
+                self.assertIn(required, merge_script)
+
+        journey = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "mobileJourneyCoversPrimaryTabsContentAndRecoveryStates",
+            "googleTvJourneyCoversDpadDetailsAddonsLibrarySettingsAndErrors",
+            "compose-mobile-nav-library",
+            "compose-mobile-nav-addons",
+            "compose-mobile-nav-settings",
+            "compose-streams-retry",
+            "takeScreenshot",
+            "journey-index.txt",
+        ):
+            with self.subTest(journey=required):
+                self.assertIn(required, journey)
+
+
 if __name__ == "__main__":
     unittest.main()
