@@ -127,11 +127,11 @@ jobs:
       - name: Validar sintaxe e segurança dos workflows GitHub Actions (actionlint)
         run: |
           mapfile -d '' workflow_files < <(
-            find .github/workflows -maxdepth 1 -type f \\
-              \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z
+            find .github/workflows -maxdepth 1 -type f \
+              \( -name '*.yml' -o -name '*.yaml' \) -print0 | sort -z
           )
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \\
-            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \\
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 \
+            -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
             "${workflow_files[@]}"
           bash -n tests/android/run-mobile-emulator.sh
       - name: Definir base para verificações incrementais
@@ -977,7 +977,7 @@ jobs:
               echo "::error::APK $abi não preservou minSdk 24."
               exit 1
             fi
-            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p")
+            actual_version_code=$("$BT/aapt" dump badging "$apk" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\\1/p")
             if [ "$actual_version_code" != "$CINEHUB_ANDROID_VERSION_CODE" ]; then
               echo "::error::APK $abi tem versionCode ${actual_version_code:-ausente}; esperado $CINEHUB_ANDROID_VERSION_CODE."
               exit 1
