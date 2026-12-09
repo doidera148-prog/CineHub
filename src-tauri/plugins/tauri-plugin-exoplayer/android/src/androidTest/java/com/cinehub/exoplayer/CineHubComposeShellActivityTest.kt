@@ -371,8 +371,14 @@ class CineHubComposeShellActivityTest {
             composeRule.onNodeWithTag("compose-tv-detail-episode-${index + 1}")
                 .assertIsFocused()
             composeRule.runOnIdle {
-                assertFalse("D-pad navigation must not finish the host Activity", composeRule.activity.isFinishing)
-                assertFalse("D-pad navigation must not destroy the host Activity", composeRule.activity.isDestroyed)
+                assertFalse(
+                    "D-pad navigation must not finish the host Activity",
+                    composeRule.activity.isFinishing
+                )
+                assertFalse(
+                    "D-pad navigation must not destroy the host Activity",
+                    composeRule.activity.isDestroyed
+                )
             }
         }
 
