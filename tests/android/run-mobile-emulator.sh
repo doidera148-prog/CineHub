@@ -223,7 +223,7 @@ else
     if [[ "$package_path" != package:* ]]; then
       launch_status=1
       echo "::error::O pacote com.cinehub.app não foi registrado após a instalação."
-      echo "pm path: \${package_path:-<vazio>}"
+      echo "pm path: $package_path"
     else
       echo "APK de produção instalado: $package_path"
       launch_component="$(
@@ -235,7 +235,7 @@ else
       if [[ "$launch_component" != com.cinehub.app/* ]]; then
         launch_status=1
         echo "::error::O PackageManager não resolveu MAIN/LAUNCHER para com.cinehub.app."
-        echo "Componente resolvido: \${launch_component:-<vazio>}"
+        echo "Componente resolvido: $launch_component"
         adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app \
           | grep -A 18 -B 4 -E 'Activity Resolver Table|android.intent.action.MAIN|android.intent.category.LAUNCHER' \
           || true
