@@ -1536,8 +1536,13 @@ jobs:
             cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-journey-tests.log" 2>/dev/null || true
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
+            if [ -d "$RUNNER_TEMP/cinehub-google-tv-full-test-results" ]; then
+              mkdir -p test-evidence/android-test-results/full-suite
+              cp -R "$RUNNER_TEMP/cinehub-google-tv-full-test-results/." test-evidence/android-test-results/full-suite/ 2>/dev/null || true
+            fi
             if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
-              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/
+              mkdir -p test-evidence/android-test-results/dedicated-journey
+              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/dedicated-journey/ 2>/dev/null || true
             fi
             if [ -d "$RUNNER_TEMP/cinehub-android-test-reports" ]; then
               mkdir -p test-evidence/android-test-reports
@@ -1564,6 +1569,13 @@ jobs:
             set -o pipefail
             ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
           ) || full_suite_status=$?
+          if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
+              "$RUNNER_TEMP/cinehub-google-tv-full-test-results" 2>/dev/null || true
+          fi
+          # Limpa checkpoints da execução ampla; os PNGs do artefato virão só da jornada dedicada.
+          adb -s "$ADB_SERIAL" shell rm -rf \
+            /sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey || true
           # Gravação contínua somente durante CineHubFullJourneyTest.
           # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
           record_emulator_screen() {
