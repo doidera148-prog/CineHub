@@ -60,6 +60,6 @@ test "$(stat -c '%s' "$OUTPUT_FILE")" -gt 1024
     printf 'segment=%s bytes=%s\n' "$(basename "$segment")" "$(stat -c '%s' "$segment")"
   done
   echo "output_bytes=$(stat -c '%s' "$OUTPUT_FILE")"
-}>"$EVIDENCE_DIR/recording-index.txt"
+} >"$EVIDENCE_DIR/recording-index.txt"
 
 echo "Gravação consolidada: $OUTPUT_FILE ($duration s, $codec, ${#SEGMENTS[@]} segmentos)."
