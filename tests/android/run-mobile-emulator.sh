@@ -189,17 +189,47 @@ if [ "$recording_started" != true ]; then
   exit 1
 fi
 
-(
+# Preserve o resultado dos testes, mas sempre tente abrir o app real para
+# capturar a Home/consentimento mesmo quando alguma asserção instrumentada falhar.
+test_status=0
+if (
   cd src-tauri/gen/android
   set -o pipefail
   ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
-)
+); then
+  echo "Testes instrumentados mobile concluídos."
+else
+  test_status=$?
+  echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
+fi
 
-# Abre o app completo no perfil de celular além dos hosts instrumentados.
-adb -s "$MOBILE_SERIAL" shell monkey -p com.cinehub.app -c android.intent.category.LAUNCHER -v 1
+launch_status=0
+if adb -s "$MOBILE_SERIAL" shell monkey -p com.cinehub.app -c android.intent.category.LAUNCHER -v 1; then
+  echo "Intent de lançamento mobile enviado."
+else
+  launch_status=$?
+  echo "::error::Não foi possível enviar a intent de lançamento do CineHub mobile."
+fi
 sleep 20
-adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app
-adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/app-launch.png"
-test -s "$EVIDENCE/app-launch.png"
-file "$EVIDENCE/app-launch.png" | grep -Fq 'PNG image data'
-echo "Suíte instrumentada mobile concluída; evidências em test-evidence/mobile."
+app_pid="$(adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app 2>/dev/null | tr -d '\r' || true)"
+if [ -n "$app_pid" ]; then
+  adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/app-launch.png"
+  test -s "$EVIDENCE/app-launch.png"
+  file "$EVIDENCE/app-launch.png" | grep -Fq 'PNG image data'
+else
+  echo "::error::CineHub não permaneceu ativo após o lançamento no perfil mobile."
+  launch_status=1
+fi
+{
+  echo "instrumented_tests_exit_code=$test_status"
+  echo "app_launch_exit_code=$launch_status"
+  echo "app_pid=${app_pid:-absent}"
+} >"$EVIDENCE/app-launch-result.txt"
+
+if [ "$test_status" -ne 0 ]; then
+  exit "$test_status"
+fi
+if [ "$launch_status" -ne 0 ]; then
+  exit "$launch_status"
+fi
+echo "Suíte instrumentada e captura do app mobile concluídas; evidências em test-evidence/mobile."
