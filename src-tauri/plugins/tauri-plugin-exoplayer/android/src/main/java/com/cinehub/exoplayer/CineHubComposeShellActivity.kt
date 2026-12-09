@@ -2664,6 +2664,7 @@ private fun CineHubComposeLibrary(
     )
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     val backFocusRequester = remember { FocusRequester() }
+    val firstItemFocusRequester = remember { FocusRequester() }
     var backFocusTargetReady by remember { mutableStateOf(false) }
     var backFocusObserved by remember { mutableStateOf(false) }
 
@@ -2704,6 +2705,7 @@ private fun CineHubComposeLibrary(
                         onClick = onClose,
                         modifier = Modifier
                             .focusRequester(backFocusRequester)
+                            .focusProperties { down = firstItemFocusRequester }
                             .onFocusChanged { state ->
                                 if (state.isFocused) backFocusObserved = true
                             }
@@ -2733,7 +2735,15 @@ private fun CineHubComposeLibrary(
                     CineHubSettingsButton(
                         isGoogleTv = isGoogleTv,
                         onClick = { onSelect(item) },
-                        modifier = Modifier.weight(1f).testTag("compose-library-item-" + index)
+                        modifier = Modifier.weight(1f)
+                            .then(
+                                if (isGoogleTv && index == 0) {
+                                    Modifier.focusRequester(firstItemFocusRequester)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .testTag("compose-library-item-" + index)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -3834,8 +3844,12 @@ internal fun CineHubTvSessionScreen(
     val firstAddonFocusRequester = remember { FocusRequester() }
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
-    var initialFocusObserved by remember(snapshot.screen) { mutableStateOf(false) }
-    var initialFocusRequestSubmitted by remember(snapshot.screen) { mutableStateOf(false) }
+    var initialFocusObserved by remember(snapshot.screen, snapshot.telemetryConsentRequired) {
+        mutableStateOf(false)
+    }
+    var initialFocusRequestSubmitted by remember(snapshot.screen, snapshot.telemetryConsentRequired) {
+        mutableStateOf(false)
+    }
     var initialFocusTarget by remember(
         snapshot.screen,
         featuredItem?.id,
