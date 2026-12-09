@@ -25,7 +25,7 @@ cleanup() {
   if [ -n "$MOBILE_SERIAL" ]; then
     mkdir -p "$EVIDENCE/screenshots"
     adb -s "$MOBILE_SERIAL" pull \
-      "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \
+      "/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey/." \
       "$EVIDENCE/screenshots/" >/dev/null 2>&1 || true
     if bash tests/android/merge-screen-recordings.sh "$EVIDENCE" "$EVIDENCE/full-journey.mp4"; then
       RECORDING_STATUS=0
