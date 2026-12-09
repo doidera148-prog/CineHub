@@ -37,7 +37,9 @@ class CineHubFullJourneyTest {
 
     private fun captureStep(name: String) {
         composeRule.waitForIdle()
-        val context = InstrumentationRegistry.getInstrumentation().context
+        // Store evidence under the target application's external-files directory.
+        // The runner can then pull it deterministically using the target package name.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = requireNotNull(context.getExternalFilesDir("cinehub-journey"))
         check(directory.exists() || directory.mkdirs()) {
             "Não foi possível criar a pasta de screenshots da jornada: $directory"
@@ -218,8 +220,7 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithText("Escuro").performClick()
         composeRule.onNodeWithText("Inglês").performClick()
         composeRule.onNodeWithTag(
-            "compose-settings-telemetry-consent",
-            useUnmergedTree = true
+            "compose-settings-telemetry-consent"
         ).performScrollTo().performClick()
         composeRule.onNodeWithTag("compose-settings-list")
             .performScrollToNode(
