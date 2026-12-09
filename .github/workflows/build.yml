@@ -1213,6 +1213,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
+          # Reaplica a permissão no device já criado pelo runner; a regra udev isolada não basta.
+          sudo chgrp kvm /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
       - name: Restaurar cache do emulador Google TV
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
