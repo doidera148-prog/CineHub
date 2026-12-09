@@ -189,7 +189,9 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Biblioteca").assertExists()
-        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed().performTouchInput { click() }
+        composeRule.onNodeWithTag("compose-library-item-0")
+            .assertIsDisplayed()
+            .performTouchInput { click() }
         composeRule.runOnIdle {
             assertEquals("tt123", composeRule.activity.selectedItemId)
         }
