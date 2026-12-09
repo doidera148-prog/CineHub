@@ -51,9 +51,15 @@ def main(path: str) -> None:
     for feature in FEATURES:
         xml = ensure_feature(xml, feature)
 
+    # O app precisa aparecer nos dois tipos de launcher: celular/tablet e TV.
+    # Não presumir que a presença de LEANBACK implica a presença de LAUNCHER.
+    if LAUNCHER not in xml:
+        if LEANBACK in xml:
+            xml = xml.replace(LEANBACK, LAUNCHER + "\n                " + LEANBACK, 1)
+        else:
+            fail("categorias LAUNCHER e LEANBACK_LAUNCHER não encontradas")
+
     if LEANBACK not in xml:
-        if LAUNCHER not in xml:
-            fail("categoria LAUNCHER não encontrada")
         xml = xml.replace(LAUNCHER, LAUNCHER + "\n                " + LEANBACK, 1)
 
     application_has_banner = re.search(
@@ -74,6 +80,7 @@ def main(path: str) -> None:
     for needle in (
         'android:name="android.software.leanback"',
         'android:name="android.hardware.touchscreen"',
+        LAUNCHER,
         LEANBACK,
         'android:banner="@drawable/banner"',
     ):
