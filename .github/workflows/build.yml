@@ -1532,7 +1532,8 @@ jobs:
             adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
             adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
             adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
-            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
+            cp "$RUNNER_TEMP/google-tv-full-instrumented-tests.log" "$evidence/gradle-full-suite.log" 2>/dev/null || true
+            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-journey-tests.log" 2>/dev/null || true
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
             if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
@@ -1556,6 +1557,14 @@ jobs:
             set -e
           }
           trap collect_google_tv_evidence EXIT
+          # Executa a suíte completa sem gravação; o MP4 abaixo contém somente a jornada dedicada.
+          full_suite_status=0
+          (
+            cd src-tauri/gen/android
+            set -o pipefail
+            ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
+          ) || full_suite_status=$?
+          # Gravação contínua somente durante CineHubFullJourneyTest.
           # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
           record_emulator_screen() {
             local segment=0 remote status
@@ -1607,7 +1616,7 @@ jobs:
             # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
             for attempt in 1 2 3; do
               log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
-              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
                 break
               else
                 gradle_status=${PIPESTATUS[0]}
@@ -1624,6 +1633,13 @@ jobs:
               sleep "$delay"
             done
           )
+          # Fecha o MP4 imediatamente após a jornada, antes de memória/smoke/diagnósticos.
+          collect_google_tv_evidence
+          trap - EXIT
+          if [ "$full_suite_status" -ne 0 ]; then
+            echo "::error::A suíte instrumentada completa falhou (status=$full_suite_status)."
+            exit "$full_suite_status"
+          fi
           # Perfil automatizado de memória do processo Android; somente emulador.
           mkdir -p memory-profile
           bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
@@ -1642,9 +1658,7 @@ jobs:
           test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
-          # Finaliza a coleta antes do upload e torna o MP4 consolidado obrigatório em sucesso.
-          collect_google_tv_evidence
-          trap - EXIT
+          # O MP4 já foi fechado logo após a jornada dedicada.
           test -s test-evidence/screen-recording/full-journey.mp4 || {
             echo "::error::A jornada Google TV passou, mas não existe um MP4 consolidado válido."
             exit 1
