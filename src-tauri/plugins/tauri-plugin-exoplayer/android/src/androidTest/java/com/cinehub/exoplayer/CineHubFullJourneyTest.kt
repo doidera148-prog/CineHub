@@ -90,6 +90,8 @@ class CineHubFullJourneyTest {
         composeRule.runOnIdle {
             assertEquals("CineHub", host.lastSearchQuery)
         }
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeRule.waitForIdle()
         captureStep("04-search")
 
         composeRule.onNodeWithTag("compose-mobile-nav-home").performClick()
@@ -231,7 +233,12 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithText(
             "Nenhuma fonte reproduzível encontrada. Verifique os addons instalados ou tente novamente."
         ).assertExists()
-        captureStep("12-stream-error")
+        composeRule.onNodeWithTag("compose-streams-retry").performClick()
+        composeRule.runOnIdle {
+            assertEquals(-1, host.lastStreamIndex)
+            assertEquals("retry", host.lastStreamAction)
+        }
+        captureStep("12-stream-error-retry")
     }
 
     @Test
@@ -260,6 +267,15 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-category-anime").assertIsFocused()
         captureStep("tv-02-category-navigation")
 
+        host.showRoute("search")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-search-input").performTextInput("CineHub")
+        composeRule.onNodeWithTag("compose-tv-search-submit").performClick()
+        composeRule.runOnIdle {
+            assertEquals("CineHub", host.lastSearchQuery)
+        }
+        captureStep("tv-03-search")
+
         host.showRoute("details")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
@@ -269,26 +285,26 @@ class CineHubFullJourneyTest {
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
-        captureStep("tv-03-episode-navigation")
+        captureStep("tv-04-episode-navigation")
         device.pressDPadCenter()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
             assertEquals("episode", host.lastDetailAction)
         }
         composeRule.onNodeWithText("Fonte de teste").assertExists()
-        captureStep("tv-04-stream-selection")
+        captureStep("tv-05-stream-selection")
 
         host.showRoute("addons")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Addon instalado").assertExists()
         composeRule.onNodeWithText("Catálogo da comunidade").assertExists()
-        captureStep("tv-05-addons")
+        captureStep("tv-06-addons")
 
         host.showRoute("library")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Biblioteca").assertExists()
         composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed()
-        captureStep("tv-06-library")
+        captureStep("tv-07-library")
 
         host.showRoute("settings")
         composeRule.waitForIdle()
@@ -297,7 +313,7 @@ class CineHubFullJourneyTest {
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("✓ Automático").assertIsFocused()
-        captureStep("tv-07-settings")
+        captureStep("tv-08-settings")
 
         host.showSnapshot(
             ComposeSessionSnapshot(
@@ -308,11 +324,11 @@ class CineHubFullJourneyTest {
         )
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Nenhum título disponível nesta categoria.").assertExists()
-        captureStep("tv-08-empty-state")
+        captureStep("tv-09-empty-state")
 
         host.showRoute("streams-error")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Buscar fontes novamente").assertExists()
-        captureStep("tv-09-stream-error")
+        captureStep("tv-10-stream-error")
     }
 }
