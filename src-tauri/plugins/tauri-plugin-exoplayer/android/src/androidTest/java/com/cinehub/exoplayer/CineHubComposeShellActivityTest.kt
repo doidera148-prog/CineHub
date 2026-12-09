@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -76,7 +77,7 @@ class CineHubComposeShellActivityTest {
 
         composeRule.onNodeWithText("Baixando APK · 40%").assertExists()
         composeRule.onNodeWithText("10 MB de 25 MB").assertExists()
-        composeRule.onNodeWithTag("compose-update-download-progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-update-download-progress").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -103,7 +104,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Conectando para baixar o APK…").assertExists()
-        composeRule.onNodeWithTag("compose-update-download-progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-update-download-progress").performScrollTo().assertIsDisplayed()
     }
 
     @Test
