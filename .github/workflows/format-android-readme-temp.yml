@@ -1,0 +1,41 @@
+name: Temporary Android README formatter
+
+on:
+  push:
+    branches:
+      - feat/android-compose-library-session
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - name: Format with repository Prettier version
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
+          "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" --write tests/android/README.md
+          "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" --check tests/android/README.md
+      - name: Commit formatting
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- tests/android/README.md; then
+            echo "README já está formatado."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/android/README.md
+          git commit -m "style(android): format profiling README with Prettier"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
