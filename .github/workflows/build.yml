@@ -1508,7 +1508,7 @@ jobs:
             fi
             mkdir -p test-evidence/google-tv/screenshots
             adb -s "$ADB_SERIAL" pull \
-              "/sdcard/Android/data/com.cinehub.app/files/cinehub-journey/." \
+              "/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey/." \
               "test-evidence/google-tv/screenshots/" >/dev/null 2>&1 || true
             if bash tests/android/merge-screen-recordings.sh \
               test-evidence/screen-recording \
