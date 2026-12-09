@@ -1216,6 +1216,7 @@ jobs:
           fi
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
+          bash tests/android/test-merge-screen-recordings.sh
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
