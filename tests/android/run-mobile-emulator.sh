@@ -34,6 +34,9 @@ cleanup() {
   if [ -f "$RECORD_LOG" ]; then
     cp "$RECORD_LOG" "$EVIDENCE/recording.log"
   fi
+  if [ -f "$EMULATOR_LOG" ]; then
+    cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
+  fi
   if compgen -G "$EVIDENCE/segment-*.mp4" > /dev/null; then
     find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort > "$EVIDENCE/recording-index.txt"
   else
@@ -164,8 +167,25 @@ record_mobile_screen > "$RECORD_LOG" 2>&1 &
 RECORD_PID=$!
 sleep 2
 if ! kill -0 "$RECORD_PID" 2>/dev/null; then
-  echo "::error::Não foi possível iniciar a gravação da tela mobile."
+  echo "::error::O processo local de gravação da tela mobile não iniciou."
   cat "$RECORD_LOG" || true
+  exit 1
+fi
+
+recording_started=false
+for attempt in $(seq 1 10); do
+  if adb -s "$MOBILE_SERIAL" shell pidof screenrecord >/dev/null 2>&1; then
+    recording_started=true
+    break
+  fi
+  sleep 1
+done
+if [ "$recording_started" != true ]; then
+  echo "::error::O screenrecord remoto não iniciou no emulador mobile."
+  cat "$RECORD_LOG" || true
+  touch "$RECORD_STOP"
+  adb -s "$MOBILE_SERIAL" shell "kill -INT \\$(pidof screenrecord)" >/dev/null 2>&1 || true
+  wait "$RECORD_PID" 2>/dev/null || true
   exit 1
 fi
 
