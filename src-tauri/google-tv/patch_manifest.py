@@ -7,6 +7,7 @@
 
 Uso: python3 patch_manifest.py caminho/para/AndroidManifest.xml
 """
+
 import pathlib
 import re
 import sys
@@ -29,10 +30,7 @@ def ensure_feature(xml: str, feature: str) -> str:
     if marker in xml:
         return xml
 
-    element = (
-        f'    <uses-feature android:name="{feature}" '
-        'android:required="false" />'
-    )
+    element = f'    <uses-feature android:name="{feature}" android:required="false" />'
     xml, count = re.subn(
         r"(<manifest\b[^>]*>)",
         lambda match: match.group(1) + "\n" + element,
@@ -70,9 +68,7 @@ def main(path: str) -> None:
         fail("Activity MainActivity não encontrada")
 
     activity_xml = main_activity.group(0)
-    intent_filter = re.compile(
-        r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL
-    )
+    intent_filter = re.compile(r"<intent-filter\b[^>]*>.*?</intent-filter>", re.DOTALL)
     main_action = re.compile(r"android:name\s*=\s*['\"]android.intent.action.MAIN['\"]")
     main_filters = [
         match
@@ -99,9 +95,7 @@ def main(path: str) -> None:
                     count=1,
                 )
         activity_xml = (
-            activity_xml[: match.start()]
-            + filter_xml
-            + activity_xml[match.end() :]
+            activity_xml[: match.start()] + filter_xml + activity_xml[match.end() :]
         )
 
     for category_name in (
