@@ -1473,6 +1473,7 @@ inspect_node(root)
             "tests/android/test-merge-screen-recordings.sh",
             "test-evidence/screen-recording/full-journey.mp4",
             "test-evidence/google-tv/screenshots/",
+            "TV_SCREENSHOT_COUNT",
             "cinehub-android-mobile-evidence",
             "cinehub-android-phone-tv",
         ):
@@ -1487,6 +1488,7 @@ inspect_node(root)
             "full-journey.mp4",
             "cinehub-journey/",
             "recording_status=$RECORDING_STATUS",
+            'SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots"',
         ):
             with self.subTest(mobile_runner=required):
                 self.assertIn(required, mobile_runner)
@@ -1516,10 +1518,12 @@ inspect_node(root)
             "compose-mobile-nav-settings",
             "compose-mobile-search-input",
             "compose-mobile-search-submit",
+            "compose-tv-search-submit",
             "compose-addon-community-install-0",
             "compose-addon-url",
             "compose-settings-open-library",
             "compose-streams-retry",
+            "12-stream-error-retry",
             "takeScreenshot",
             "journey-index.txt",
         ):
