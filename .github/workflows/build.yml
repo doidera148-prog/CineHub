@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   prepare-release:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       should_release: ${{ steps.version.outputs.should_release }}
@@ -92,7 +92,7 @@ jobs:
   test:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Selecionar o espelho Ubuntu mais rápido
@@ -116,7 +116,7 @@ jobs:
   lint:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       checks: write
@@ -271,7 +271,7 @@ jobs:
   web-smoke:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -328,7 +328,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && '["windows-latest"]' || '["ubuntu-22.04", "windows-latest", "macos-latest"]') }}
+        platform: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && '["windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.platform }}
     # Na homologação inicial, falhas Linux/macOS não bloqueiam o canal Windows.
     continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
@@ -429,7 +429,7 @@ jobs:
             exit 1
           fi
       - name: Dependências do Linux
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
@@ -1665,7 +1665,7 @@ jobs:
     concurrency:
       group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
       cancel-in-progress: false
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
