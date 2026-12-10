@@ -71,7 +71,7 @@ internal class PlayerDiagnosticsPolicy {
         videoWidth = width?.takeIf { it > 0 }
         videoHeight = height?.takeIf { it > 0 }
         videoBitrateBps = bitrateBps?.takeIf { it > 0 }?.toLong()
-        hdrType = hdr?.takeIf { it == "HDR10" || it == "HLG" }
+        hdrType = hdr?.takeIf { it == "PQ" || it == "HLG" }
     }
 
     fun updateAudioFormat(
