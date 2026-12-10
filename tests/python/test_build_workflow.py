@@ -68,7 +68,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop
         )
         self.assertIn("platform: ${{ fromJSON(", desktop)
-        self.assertIn('["ubuntu-22.04", "windows-latest", "macos-latest"]', desktop)
+        self.assertIn('["ubuntu-24.04", "windows-latest", "macos-latest"]', desktop)
         self.assertIn('["windows-latest"]', desktop)
         self.assertNotIn(
             "github.event_name == 'pull_request'",
@@ -211,7 +211,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_desktop_matrix_preserves_platforms_and_windows_mpv_build(self):
         desktop = job_block(self.workflow, "desktop")
-        for platform in ("ubuntu-22.04", "windows-latest", "macos-latest"):
+        for platform in ("ubuntu-24.04", "windows-latest", "macos-latest"):
             with self.subTest(platform=platform):
                 self.assertIn(platform, desktop)
         self.assertIn(
@@ -352,9 +352,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_build_jobs_use_expected_runners_and_checkout_source(self):
         expected_runners = {
-            "test": "runs-on: ubuntu-22.04",
-            "lint": "runs-on: ubuntu-22.04",
-            "web-smoke": "runs-on: ubuntu-22.04",
+            "test": "runs-on: ubuntu-24.04",
+            "lint": "runs-on: ubuntu-24.04",
+            "web-smoke": "runs-on: ubuntu-24.04",
             "desktop": "runs-on: ${{ matrix.platform }}",
             "android": "runs-on: ubuntu-24.04",
         }
@@ -1344,7 +1344,7 @@ inspect_node(root)
         release = job_block(self.workflow, "release")
         self.assertIn("fromJSON(github.event_name == 'push'", desktop)
         self.assertIn("'[\"windows-latest\"]'", desktop)
-        self.assertIn('\'["ubuntu-22.04", "windows-latest", "macos-latest"]\'', desktop)
+        self.assertIn('\'["ubuntu-24.04", "windows-latest", "macos-latest"]\'', desktop)
         self.assertIn("'[updater-homologation]'", desktop)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
