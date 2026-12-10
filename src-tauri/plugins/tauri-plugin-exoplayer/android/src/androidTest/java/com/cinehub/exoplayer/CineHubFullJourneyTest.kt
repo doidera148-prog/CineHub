@@ -219,9 +219,13 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-settings-back").assertExists()
         composeRule.onNodeWithText("Escuro").performClick()
         composeRule.onNodeWithText("Inglês").performClick()
-        composeRule.onNodeWithTag(
-            "compose-settings-telemetry-consent"
-        ).performScrollTo().performClick()
+        composeRule.onNodeWithTag("compose-settings-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasTestTag("compose-settings-telemetry-consent")
+            )
+        composeRule.onNodeWithTag("compose-settings-telemetry-consent")
+            .assertIsDisplayed()
+            .performClick()
         composeRule.onNodeWithTag("compose-settings-list")
             .performScrollToNode(
                 androidx.compose.ui.test.hasTestTag("compose-settings-save")
