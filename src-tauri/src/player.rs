@@ -575,6 +575,71 @@ mod imp {
             .then(|| value.to_owned())
     }
 
+    #[cfg(test)]
+    mod diagnostics_tests {
+        use super::*;
+        use std::time::Duration;
+
+        #[test]
+        fn mpv_snapshot_accepts_safe_codec_metadata_and_rejects_urls() {
+            assert_eq!(safe_media_label("h264"), Some("h264".to_string()));
+            assert_eq!(safe_media_label("av1.0"), Some("av1.0".to_string()));
+            assert_eq!(safe_media_label("https://private/stream"), None);
+            assert_eq!(safe_media_label("codec\\nsecret"), None);
+            assert_eq!(safe_media_label(&"x".repeat(81)), None);
+        }
+
+        #[test]
+        fn mpv_snapshot_maps_video_audio_buffer_and_decoder_properties() {
+            let mut state = MpvDiagnosticsState::default();
+            state.update("video-codec", &PropertyData::Str("hevc"));
+            state.update("width", &PropertyData::Int64(3840));
+            state.update("height", &PropertyData::Int64(2160));
+            state.update("video-bitrate", &PropertyData::Int64(18_000_000));
+            state.update("hwdec-current", &PropertyData::Str("d3d11va"));
+            state.update("video-params/gamma", &PropertyData::Str("pq"));
+            state.update("current-tracks/audio/codec", &PropertyData::Str("eac3"));
+            state.update("audio-params/channel-count", &PropertyData::Int64(6));
+            state.update("audio-params/samplerate", &PropertyData::Int64(48_000));
+            state.update("demuxer-cache-duration", &PropertyData::Double(2.5));
+
+            assert_eq!(state.snapshot.video_width, Some(3840));
+            assert_eq!(state.snapshot.video_height, Some(2160));
+            assert_eq!(state.snapshot.video_codec.as_deref(), Some("hevc"));
+            assert_eq!(state.snapshot.video_bitrate_bps, Some(18_000_000));
+            assert_eq!(state.snapshot.video_bitrate_kind, Some("packet-estimate"));
+            assert_eq!(state.snapshot.video_decoder_type, Some("hardware"));
+            assert_eq!(state.snapshot.hdr_type, Some("PQ"));
+            assert_eq!(state.snapshot.audio_codec.as_deref(), Some("eac3"));
+            assert_eq!(state.snapshot.audio_channels, Some(6));
+            assert_eq!(state.snapshot.audio_sample_rate_hz, Some(48_000));
+            assert_eq!(state.snapshot.demuxer_cache_duration_ms, Some(2_500));
+        }
+
+        #[test]
+        fn mpv_dropped_frame_counters_saturate_and_reset_per_file() {
+            let mut state = MpvDiagnosticsState::default();
+            state.output_dropped_frames = u64::MAX - 4;
+            state.decoder_dropped_frames = 10;
+            state.update_total_dropped_frames();
+            assert_eq!(state.snapshot.dropped_video_frames, u64::MAX);
+
+            state.reset_for_media_item();
+            assert_eq!(state.snapshot.dropped_video_frames, 0);
+            assert_eq!(state.snapshot.video_codec, None);
+        }
+
+        #[test]
+        fn mpv_diagnostics_publication_is_limited_to_one_hz() {
+            let mut state = MpvDiagnosticsState::default();
+            let now = std::time::Instant::now();
+
+            assert!(state.should_publish(now));
+            assert!(!state.should_publish(now + Duration::from_millis(999)));
+            assert!(state.should_publish(now + Duration::from_secs(1)));
+        }
+    }
+
     fn observe_diagnostics_properties(mpv: &Mpv) {
         const PROPERTIES: &[(&str, Format, u64)] = &[
             ("video-codec", Format::String, 1),
