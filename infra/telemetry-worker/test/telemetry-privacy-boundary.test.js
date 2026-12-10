@@ -115,7 +115,9 @@ test(
   );
 });
 
-test(\n  "report ignores arbitrary fields and only serializes allowlisted diagnostic enums",\n  async () => {
+test(
+  "report ignores arbitrary fields and only serializes allowlisted diagnostic enums",
+  async () => {
   const client = createClient();
   const secret = "REPORT_SECRET_9A2C";
   await client.api.report("WARN", {
@@ -146,7 +148,9 @@ test(\n  "report ignores arbitrary fields and only serializes allowlisted diagno
   assert.equal(payload.message, "Anomalia técnica capturada pelo aplicativo.");
 });
 
-test(\n  "worker sanitizer removes sensitive network and credential material from arbitrary text",\n  () => {
+test(
+  "worker sanitizer removes sensitive network and credential material from arbitrary text",
+  () => {
   const values = [
     "https://media.private.invalid/path?token=URL_TOKEN_7F31",
     "magnet:?xt=urn:btih:MAGNET_HASH_7F31",
@@ -174,11 +178,17 @@ test(\n  "worker sanitizer removes sensitive network and credential material fro
 
   values.forEach((value, index) => {
     const sanitized = cleanText(value);
-    assert.equal(\n      sanitized.includes(markers[index]),\n      false,\n      `worker sanitizer leaked: ${markers[index]}`,\n    );
+    assert.equal(
+      sanitized.includes(markers[index]),
+      false,
+      `worker sanitizer leaked: ${markers[index]}`,
+    );
   });
 });
 
-test(\n  "does not issue requests without consent, even when diagnostic data is supplied",\n  async () => {
+test(
+  "does not issue requests without consent, even when diagnostic data is supplied",
+  async () => {
   const client = createClient({ consent: null });
   await client.api.send("ERROR", "https://private.invalid magnet:?xt=secret", {
     stack: "PRIVATE_STACK_7F31",
