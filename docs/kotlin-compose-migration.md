@@ -52,8 +52,8 @@ A referência é https://github.com/notdxbi/dxbi-stremio. O objetivo é implemen
 | Perfis locais            | Múltiplos espectadores, estado isolado, perfil infantil, classificação etária, PIN e títulos ocultos | Alta       |
 | Descoberta               | Elenco, avaliações, reviews, trailers e metadados enriquecidos, com carregamento sob demanda         | Média      |
 | Streams/Quick Play       | Filtros por qualidade/idioma/HDR/fonte, escolha lembrada e fallback controlado                       | Alta       |
-| Player                   | Stats técnicos, buffer, dropped frames, bitrate declarado, codecs, HDR, seek preview e Up Next      | Alta       |
-| Áudio/legendas           | Sync, dual subtitles e painel picture/sound quando o backend suportar, sem controles fictícios      | Média      |
+| Player                   | Stats técnicos, buffer, dropped frames, bitrate declarado, codecs, HDR, seek preview e Up Next       | Alta       |
+| Áudio/legendas           | Sync, dual subtitles e painel picture/sound quando o backend suportar, sem controles fictícios       | Média      |
 | Skip/episódios           | Intro, recap, créditos e próximo episódio somente quando houver metadados confiáveis                 | Alta       |
 | Android/Google TV        | D-pad/foco restaurável, overlays TV, modo Lite e otimização para pouca RAM                           | Alta       |
 | Android mobile           | Gestos, orientação, PiP, MediaSession e controles de mídia                                           | Média      |
