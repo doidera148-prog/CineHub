@@ -788,14 +788,30 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /**
      * Publica somente métricas escalares locais para a UI. Não usa o canal de telemetria remota.
      */
-    private fun publishPlayerDiagnostics(droppedFrames: Long) {
+    private fun publishPlayerDiagnostics(snapshot: PlayerDiagnosticsSnapshot) {
         val targetWebView = diagnosticWebView ?: return
-        val safeDroppedFrames = droppedFrames.coerceAtLeast(0L)
+        val payload = org.json.JSONObject()
+            .put("version", snapshot.version)
+            .put("source", snapshot.source)
+            .put("droppedVideoFrames", snapshot.droppedVideoFrames)
+        snapshot.videoWidth?.let { payload.put("videoWidth", it) }
+        snapshot.videoHeight?.let { payload.put("videoHeight", it) }
+        snapshot.videoMimeType?.let { payload.put("videoMimeType", it) }
+        snapshot.videoCodec?.let { payload.put("videoCodec", it) }
+        snapshot.videoBitrateBps?.let { payload.put("videoBitrateBps", it) }
+        snapshot.hdrType?.let { payload.put("hdrType", it) }
+        snapshot.videoDecoderType?.let { payload.put("videoDecoderType", it) }
+        snapshot.audioMimeType?.let { payload.put("audioMimeType", it) }
+        snapshot.audioCodec?.let { payload.put("audioCodec", it) }
+        snapshot.audioChannels?.let { payload.put("audioChannels", it) }
+        snapshot.audioSampleRateHz?.let { payload.put("audioSampleRateHz", it) }
+        snapshot.bufferedDurationMs?.let { payload.put("bufferedDurationMs", it) }
+        val serializedPayload = org.json.JSONObject.quote(payload.toString())
         targetWebView.post {
             if (diagnosticWebView !== targetWebView) return@post
             targetWebView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('cinehub:player-diagnostics'," +
-                    "{detail:{source:'media3',droppedFrames:$safeDroppedFrames}}))",
+                    "{detail:JSON.parse($serializedPayload)}))",
                 null
             )
         }
