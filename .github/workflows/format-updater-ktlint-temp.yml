@@ -26,9 +26,15 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "2.12.5" --locked --force
-      - name: Generate Android project
+      - name: Initialize and build generated Android project
         working-directory: src-tauri
-        run: cargo tauri android init
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          cargo tauri android init
+          cargo tauri android build --apk --split-per-abi
       - name: Format updater module with repository KtLint configuration
         working-directory: src-tauri/gen/android
         env:
