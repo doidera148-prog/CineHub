@@ -41,6 +41,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -785,6 +786,39 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
 
     @Volatile private var nativeBackCallback: OnBackPressedCallback? = null
 
+    /**
+     * Publica somente métricas escalares locais para a UI. Não usa o canal de telemetria remota.
+     */
+    private fun publishPlayerDiagnostics(snapshot: PlayerDiagnosticsSnapshot) {
+        val targetWebView = diagnosticWebView ?: return
+        val payload = org.json.JSONObject()
+            .put("version", snapshot.version)
+            .put("source", snapshot.source)
+            .put("droppedVideoFrames", snapshot.droppedVideoFrames)
+        snapshot.videoWidth?.let { payload.put("videoWidth", it) }
+        snapshot.videoHeight?.let { payload.put("videoHeight", it) }
+        snapshot.videoMimeType?.let { payload.put("videoMimeType", it) }
+        snapshot.videoCodec?.let { payload.put("videoCodec", it) }
+        snapshot.videoBitrateBps?.let { payload.put("videoBitrateBps", it) }
+        snapshot.videoBitrateKind?.let { payload.put("videoBitrateKind", it) }
+        snapshot.hdrType?.let { payload.put("hdrType", it) }
+        snapshot.videoDecoderType?.let { payload.put("videoDecoderType", it) }
+        snapshot.audioMimeType?.let { payload.put("audioMimeType", it) }
+        snapshot.audioCodec?.let { payload.put("audioCodec", it) }
+        snapshot.audioChannels?.let { payload.put("audioChannels", it) }
+        snapshot.audioSampleRateHz?.let { payload.put("audioSampleRateHz", it) }
+        snapshot.bufferedDurationMs?.let { payload.put("bufferedDurationMs", it) }
+        val serializedPayload = org.json.JSONObject.quote(payload.toString())
+        targetWebView.post {
+            if (diagnosticWebView !== targetWebView) return@post
+            targetWebView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('cinehub:player-diagnostics'," +
+                    "{detail:JSON.parse($serializedPayload)}))",
+                null
+            )
+        }
+    }
+
     private fun reportTelemetry(
         message: String,
         phase: String,
@@ -1340,6 +1374,15 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         var activeVideoDecoderType = DecoderTypePolicy.UNKNOWN
         val playbackTelemetry = PlaybackTelemetryPolicy(SystemClock.elapsedRealtime())
+        val playerDiagnostics = PlayerDiagnosticsPolicy()
+        fun publishDiagnosticsIfDue() {
+            playerDiagnostics.updateBufferedDuration(
+                (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)
+            )
+            if (playerDiagnostics.shouldPublish(SystemClock.elapsedRealtime())) {
+                publishPlayerDiagnostics(playerDiagnostics.currentSnapshot())
+            }
+        }
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onRenderedFirstFrame(
                 eventTime: AnalyticsListener.EventTime,
@@ -1359,10 +1402,48 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 initializationDurationMs: Long
             ) {
                 activeVideoDecoderType = decoderType(decoderName)
+                playerDiagnostics.updateVideoDecoderType(activeVideoDecoderType)
+                publishDiagnosticsIfDue()
                 android.util.Log.i(
                     "CineHubExoPlayer",
                     "Decoder de vídeo classificado como $activeVideoDecoderType"
                 )
+            }
+
+            @OptIn(UnstableApi::class)
+            override fun onVideoInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: androidx.media3.common.Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+            ) {
+                val hdrType = when (format.colorInfo?.colorTransfer) {
+                    C.COLOR_TRANSFER_ST2084 -> "PQ"
+                    C.COLOR_TRANSFER_HLG -> "HLG"
+                    else -> null
+                }
+                playerDiagnostics.updateVideoFormat(
+                    mimeType = format.sampleMimeType,
+                    codec = format.codecs,
+                    width = format.width,
+                    height = format.height,
+                    bitrateBps = format.bitrate,
+                    hdr = hdrType
+                )
+                publishDiagnosticsIfDue()
+            }
+
+            override fun onAudioInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: androidx.media3.common.Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+            ) {
+                playerDiagnostics.updateAudioFormat(
+                    mimeType = format.sampleMimeType,
+                    codec = format.codecs,
+                    channels = format.channelCount,
+                    sampleRateHz = format.sampleRate
+                )
+                publishDiagnosticsIfDue()
             }
 
             // Callbacks recuperáveis: não representam necessariamente falha fatal do player.
@@ -1397,6 +1478,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 droppedFrames: Int,
                 elapsedMs: Long
             ) {
+                playerDiagnostics.onDroppedVideoFrames(droppedFrames)
+                publishDiagnosticsIfDue()
                 if (droppedFrames >= 30 && elapsedMs >= 1_000) {
                     reportTelemetry(
                         "anomalia quadros descartados",
@@ -1427,6 +1510,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                     }
                 if (availableSubtitleTracks.isEmpty()) subtitleButton.text = "Legendas ▾"
                 updateTrackButtons(view.isControllerFullyVisible)
+                publishDiagnosticsIfDue()
             }
         })
         // Os botões sobrepostos não fazem parte do cronômetro de foco do Media3.
@@ -1604,6 +1688,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 playbackTelemetry.resetForMediaItem(SystemClock.elapsedRealtime())
+                playerDiagnostics.resetForMediaItem()
+                publishPlayerDiagnostics(playerDiagnostics.currentSnapshot())
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
