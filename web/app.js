@@ -3259,7 +3259,7 @@ async function loadStreams(kind, id, label, meta) {
   box.append(title, refresh);
 
   // Barra de filtro e ordenação (só aparece com 3 ou mais fontes, como no dxbi).
-  const ui = { sort: 'default', quality: [], lang: [], addon: [] };
+  const ui = { sort: 'default', quality: [], lang: [], addon: [], hdr: [] };
   const bar = document.createElement('div');
   bar.className = 'stream-bar';
   const list = document.createElement('div');
@@ -3281,6 +3281,7 @@ async function loadStreams(kind, id, label, meta) {
     quality: { label: 'Qualidade', values: [...new Set(streams.map((s) => qualityLabel(streamText(s))))], name: (v) => v },
     lang: { label: 'Idioma', values: [...new Set(streams.map((s) => torrentLanguage(streamText(s))))], name: (v) => STREAM_LANG[v] || v },
     addon: { label: 'Addon', values: [...new Set(streams.map((s) => str(s.addonName)).filter(Boolean))], name: (v) => v },
+    hdr: { label: 'Vídeo', values: [...new Set(streams.map((s) => window.CineHubLib.streamHdrLabel(streamText(s))))], name: (v) => v },
   };
   const paintBar = () => {
     const total = streams.length;
@@ -3291,7 +3292,7 @@ async function loadStreams(kind, id, label, meta) {
         .map((v) => `<button type="button" class="chip small${ui[key].includes(v) ? ' on' : ''}" data-group="${key}" data-value="${esc(v)}" aria-pressed="${ui[key].includes(v)}">${esc(g.name(v))}</button>`)
         .join('')}</div>`)
       .join('');
-    const anyFilter = ui.quality.length || ui.lang.length || ui.addon.length || ui.sort !== 'default';
+    const anyFilter = ui.quality.length || ui.lang.length || ui.addon.length || ui.hdr.length || ui.sort !== 'default';
     bar.innerHTML = `
       <div class="stream-tools">
         <label class="small muted">Ordenar
@@ -3314,7 +3315,7 @@ async function loadStreams(kind, id, label, meta) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.reset) {
-      Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [] });
+      Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [], hdr: [] });
     } else if (btn.dataset.group) {
       const set = new Set(ui[btn.dataset.group]);
       set.has(btn.dataset.value) ? set.delete(btn.dataset.value) : set.add(btn.dataset.value);
@@ -3335,7 +3336,7 @@ async function loadStreams(kind, id, label, meta) {
       clear.className = 'chip';
       clear.textContent = 'Limpar filtros e mostrar todas';
       clear.onclick = () => {
-        Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [] });
+        Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [], hdr: [] });
         paintBar();
       };
       list.append(message, clear);
