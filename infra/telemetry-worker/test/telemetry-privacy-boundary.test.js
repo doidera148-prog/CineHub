@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { cleanText } from "./../src/index.js";
 
-const SOURCE = await readFile(new URL("../../../web/telemetry.js", import.meta.url), "utf8");
+const SOURCE = await readFile(
+  new URL("../../../web/telemetry.js", import.meta.url),
+  "utf8",
+);
 const ENDPOINT = "https://cinehub-telemetry.fdhshfsf.workers.dev/v1/events";
 
 function createClient({ consent = "true", fetchImpl } = {}) {
@@ -36,7 +39,9 @@ function createClient({ consent = "true", fetchImpl } = {}) {
   return { api: context.window.CineHubTelemetry, requests, values };
 }
 
-test("intercepts every telemetry request and rejects sensitive canaries from message and metadata", async () => {
+test(
+  "intercepts every telemetry request and rejects sensitive canaries from message and metadata",
+  async () => {
   const client = createClient();
   const canaries = [
     "CINEHUB_PRIVATE_TITLE_7F31",
@@ -75,7 +80,11 @@ test("intercepts every telemetry request and rejects sensitive canaries from mes
     headers: { Authorization: canaries[4], Cookie: canaries[5] },
   });
 
-  assert.equal(client.requests.length, 1, "a single diagnostic must create one intercepted request");
+  assert.equal(
+    client.requests.length,
+    1,
+    "a single diagnostic must create one intercepted request",
+  );
   const [{ url, options }] = client.requests;
   assert.equal(url, ENDPOINT, "telemetry must use only its fixed HTTPS endpoint");
   assert.equal(options.method, "POST");
@@ -89,7 +98,11 @@ test("intercepts every telemetry request and rejects sensitive canaries from mes
 
   const body = options.body;
   for (const canary of canaries) {
-    assert.equal(body.includes(canary), false, `sensitive value leaked: ${canary}`);
+    assert.equal(
+      body.includes(canary),
+      false,
+      `sensitive value leaked: ${canary}`,
+    );
   }
   const payload = JSON.parse(body);
   assert.equal(payload.message, "Erro técnico capturado pelo aplicativo.");
@@ -102,7 +115,7 @@ test("intercepts every telemetry request and rejects sensitive canaries from mes
   );
 });
 
-test("report ignores arbitrary fields and only serializes allowlisted diagnostic enums", async () => {
+test(\n  "report ignores arbitrary fields and only serializes allowlisted diagnostic enums",\n  async () => {
   const client = createClient();
   const secret = "REPORT_SECRET_9A2C";
   await client.api.report("WARN", {
@@ -133,7 +146,7 @@ test("report ignores arbitrary fields and only serializes allowlisted diagnostic
   assert.equal(payload.message, "Anomalia técnica capturada pelo aplicativo.");
 });
 
-test("worker sanitizer removes sensitive network and credential material from arbitrary text", () => {
+test(\n  "worker sanitizer removes sensitive network and credential material from arbitrary text",\n  () => {
   const values = [
     "https://media.private.invalid/path?token=URL_TOKEN_7F31",
     "magnet:?xt=urn:btih:MAGNET_HASH_7F31",
@@ -161,11 +174,11 @@ test("worker sanitizer removes sensitive network and credential material from ar
 
   values.forEach((value, index) => {
     const sanitized = cleanText(value);
-    assert.equal(sanitized.includes(markers[index]), false, `worker sanitizer leaked: ${markers[index]}`);
+    assert.equal(\n      sanitized.includes(markers[index]),\n      false,\n      `worker sanitizer leaked: ${markers[index]}`,\n    );
   });
 });
 
-test("does not issue requests without consent, even when diagnostic data is supplied", async () => {
+test(\n  "does not issue requests without consent, even when diagnostic data is supplied",\n  async () => {
   const client = createClient({ consent: null });
   await client.api.send("ERROR", "https://private.invalid magnet:?xt=secret", {
     stack: "PRIVATE_STACK_7F31",
