@@ -106,7 +106,9 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Conectando para baixar o APK…").assertExists()
-        composeRule.onNodeWithTag("compose-update-download-progress").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-update-download-progress"
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test
