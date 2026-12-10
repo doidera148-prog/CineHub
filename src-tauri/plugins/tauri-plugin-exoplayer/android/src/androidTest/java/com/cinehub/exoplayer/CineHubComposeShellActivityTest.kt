@@ -372,10 +372,17 @@ class CineHubComposeShellActivityTest {
         assumeGoogleTvDevice()
         val payload =
             """
-            {"id":"tt123","kind":"series","contentKind":"","name":"Série de teste",
-            "description":"Sinopse",
-            "videos":[{"id":"tt123:1:1","title":"Piloto","season":1,"episode":1},
-            {"id":"tt123:1:2","title":"Segundo episódio","season":1,"episode":2}]}
+            {
+              "id": "tt123",
+              "kind": "series",
+              "contentKind": "",
+              "name": "Série de teste",
+              "description": "Sinopse",
+              "videos": [
+                {"id": "tt123:1:1", "title": "Piloto", "season": 1, "episode": 1},
+                {"id": "tt123:1:2", "title": "Segundo episódio", "season": 1, "episode": 2}
+              ]
+            }
             """.trimIndent()
         val detailSnapshot = parseComposeSessionSnapshot("details", payload)
             ?: throw AssertionError("Valid detail snapshot must parse")
