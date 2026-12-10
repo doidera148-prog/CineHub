@@ -19,13 +19,13 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object AndroidUpdateNotifications {
     const val PREFS = "cinehub_update_notifications"
@@ -45,7 +45,8 @@ internal object AndroidUpdateNotifications {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val periodic = PeriodicWorkRequestBuilder<AndroidUpdateNotificationWorker>(
-            CHECK_INTERVAL_HOURS, TimeUnit.HOURS
+            CHECK_INTERVAL_HOURS,
+            TimeUnit.HOURS
         )
             .setConstraints(constraints)
             .setInputData(workDataOf(CHANNEL_KEY to normalized))
@@ -70,16 +71,15 @@ internal object AndroidUpdateNotifications {
         )
     }
 
-    fun hasPermission(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun hasPermission(context: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     internal fun notificationKey(channel: String) = "$LAST_NOTIFIED_PREFIX$channel"
 }
 
 internal class AndroidUpdateNotificationWorker(
     context: Context,
-    parameters: WorkerParameters,
+    parameters: WorkerParameters
 ) : Worker(context, parameters) {
     override fun doWork(): Result {
         val channel = inputData.getString("channel")
@@ -98,7 +98,8 @@ internal class AndroidUpdateNotificationWorker(
             if (!hasCompatibleApk(release.second)) return Result.success()
 
             val preferences = applicationContext.getSharedPreferences(
-                AndroidUpdateNotifications.PREFS, Context.MODE_PRIVATE
+                AndroidUpdateNotifications.PREFS,
+                Context.MODE_PRIVATE
             )
             val key = AndroidUpdateNotifications.notificationKey(channel)
             if (!AndroidUpdatePolicy.shouldNotifyUpdate(
@@ -106,7 +107,9 @@ internal class AndroidUpdateNotificationWorker(
                     versionCode,
                     preferences.getLong(key, 0L)
                 )
-            ) return Result.success()
+            ) {
+                return Result.success()
+            }
             if (!AndroidUpdateNotifications.hasPermission(applicationContext)) {
                 return Result.success()
             }
@@ -129,7 +132,9 @@ internal class AndroidUpdateNotificationWorker(
             applicationContext.packageName,
             0
         )
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }

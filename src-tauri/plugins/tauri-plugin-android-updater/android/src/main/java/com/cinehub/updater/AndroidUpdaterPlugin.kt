@@ -17,20 +17,20 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.URI
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
-import javax.net.ssl.HttpsURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.HttpsURLConnection
+import org.json.JSONArray
+import org.json.JSONObject
 
 @InvokeArg
 class UpdateChannelArgs {
@@ -47,6 +47,7 @@ class DownloadAndInstallArgs {
 @TauriPlugin
 class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     private val updaterOperationInProgress = AtomicBoolean(false)
+
     @Volatile private var cachedRelease: CachedRelease? = null
 
     @Command
@@ -58,20 +59,24 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             return
         }
         AndroidUpdateNotifications.schedule(activity.applicationContext, channel)
-        invoke.resolve(JSObject().apply {
-            put("scheduled", true)
-            put("channel", channel)
-            put("permissionGranted", AndroidUpdateNotifications.hasPermission(activity))
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("scheduled", true)
+                put("channel", channel)
+                put("permissionGranted", AndroidUpdateNotifications.hasPermission(activity))
+            }
+        )
     }
 
     @Command
     fun requestNotificationPermission(invoke: Invoke) {
         if (Build.VERSION.SDK_INT < 33 || AndroidUpdateNotifications.hasPermission(activity)) {
-            invoke.resolve(JSObject().apply {
-                put("granted", true)
-                put("requested", false)
-            })
+            invoke.resolve(
+                JSObject().apply {
+                    put("granted", true)
+                    put("requested", false)
+                }
+            )
             return
         }
         activity.runOnUiThread {
@@ -80,10 +85,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
                     NOTIFICATION_PERMISSION_REQUEST
                 )
-                invoke.resolve(JSObject().apply {
-                    put("granted", false)
-                    put("requested", true)
-                })
+                invoke.resolve(
+                    JSObject().apply {
+                        put("granted", false)
+                        put("requested", true)
+                    }
+                )
             } catch (_: Exception) {
                 invoke.reject("Não foi possível solicitar a permissão de notificações do Android.")
             }
@@ -93,15 +100,17 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun getLastFailureDiagnostics(invoke: Invoke) {
         val prefs = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
-        val phase = prefs.getString(FAILURE_PHASE_KEY, "") .orEmpty()
+        val phase = prefs.getString(FAILURE_PHASE_KEY, "").orEmpty()
         val errorType = prefs.getString(FAILURE_TYPE_KEY, "unknown").orEmpty()
         val duration = prefs.getLong(FAILURE_DURATION_KEY, -1L)
-        invoke.resolve(JSObject().apply {
-            put("available", phase.isNotBlank())
-            put("phase", phase)
-            put("errorType", errorType)
-            if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("available", phase.isNotBlank())
+                put("phase", phase)
+                put("errorType", errorType)
+                if (duration >= 0L) put("durationMs", duration.coerceAtMost(600_000L))
+            }
+        )
         prefs.edit().remove(
             FAILURE_PHASE_KEY
         ).remove(FAILURE_TYPE_KEY).remove(FAILURE_DURATION_KEY).apply()
@@ -112,10 +121,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val diagnostic = activity.getSharedPreferences(DIAGNOSTICS_PREFS, Activity.MODE_PRIVATE)
             .getString(DIAGNOSTICS_KEY, "")
             .orEmpty()
-        invoke.resolve(JSObject().apply {
-            put("diagnostic", diagnostic)
-            put("available", diagnostic.isNotBlank())
-        })
+        invoke.resolve(
+            JSObject().apply {
+                put("diagnostic", diagnostic)
+                put("available", diagnostic.isNotBlank())
+            }
+        )
     }
 
     @Command
@@ -151,10 +162,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun requestInstallPermission(invoke: Invoke) {
         if (canRequestPackageInstalls()) {
-            invoke.resolve(JSObject().apply {
-                put("opened", false)
-                put("alreadyAllowed", true)
-            })
+            invoke.resolve(
+                JSObject().apply {
+                    put("opened", false)
+                    put("alreadyAllowed", true)
+                }
+            )
             return
         }
         activity.runOnUiThread {
@@ -164,10 +177,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                     Uri.parse("package:${activity.packageName}")
                 )
                 activity.startActivity(intent)
-                invoke.resolve(JSObject().apply {
-                    put("opened", true)
-                    put("alreadyAllowed", false)
-                })
+                invoke.resolve(
+                    JSObject().apply {
+                        put("opened", true)
+                        put("alreadyAllowed", false)
+                    }
+                )
             } catch (error: Exception) {
                 invoke.reject(
                     "Não foi possível abrir a permissão de instalação do Android: ${error.message}"
@@ -255,7 +270,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
                 saveFailureDiagnostics(
                     updaterFailurePhase.get() ?: "updater_unknown",
                     safeUpdaterErrorType(error),
-                    elapsed,
+                    elapsed
                 )
                 Log.e(TAG, "Falha no atualizador Android.", error)
                 invoke.reject(error.message ?: "Não foi possível preparar a atualização.")
@@ -296,19 +311,19 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         val name: String,
         val size: Long,
         val downloadUrl: String,
-        val sha256: String,
+        val sha256: String
     )
     private data class UpdateRelease(
         val tagName: String,
         val name: String,
         val versionCode: Long,
         val notes: String,
-        val asset: ReleaseAsset?,
+        val asset: ReleaseAsset?
     )
     private data class CachedRelease(
         val channel: String,
         val release: UpdateRelease,
-        val cachedAtElapsedMs: Long,
+        val cachedAtElapsedMs: Long
     )
 
     private fun cacheRelease(channel: String, release: UpdateRelease) {
@@ -449,7 +464,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun validateReleaseAssetUrl(raw: String) {
-        val uri = try { URI(raw) } catch (_: Exception) {
+        val uri = try {
+            URI(raw)
+        } catch (_: Exception) {
             throw IOException("O endereço do APK publicado é inválido.")
         }
         if (uri.scheme?.equals("https", ignoreCase = true) != true ||
@@ -561,7 +578,7 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         }
         if (
             archive.packageName != activity.packageName ||
-                archiveVersionCode != release.versionCode
+            archiveVersionCode != release.versionCode
         ) {
             temporary.delete()
             throw IOException(
@@ -679,13 +696,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Suppress("DEPRECATION")
-    private fun signingInfoFlags(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // Solicita os metadados atuais e o campo legado como fallback defensivo.
-            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
+    private fun signingInfoFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        // Solicita os metadados atuais e o campo legado como fallback defensivo.
+        PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
 
     @Suppress("DEPRECATION")
     private fun signerCertificates(packageInfo: PackageInfo): List<ByteArray> {
@@ -761,7 +777,9 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun openHttpsConnection(rawUrl: String, accept: String): HttpsURLConnection {
-        var target = try { URI(rawUrl) } catch (_: Exception) {
+        var target = try {
+            URI(rawUrl)
+        } catch (_: Exception) {
             throw IOException("O endereço de atualização é inválido.")
         }
         for (redirect in 0..MAX_REDIRECTS) {
@@ -806,14 +824,18 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             }
             if (status !in 200..299) {
                 val rateLimited = status == 429 ||
-                    (status == 403 &&
-                        (connection.getHeaderField("X-RateLimit-Remaining") == "0" ||
-                            !connection.getHeaderField("Retry-After").isNullOrBlank() ||
-                            !connection.getHeaderField("X-RateLimit-Reset").isNullOrBlank()))
+                    (
+                        status == 403 &&
+                            (
+                                connection.getHeaderField("X-RateLimit-Remaining") == "0" ||
+                                    !connection.getHeaderField("Retry-After").isNullOrBlank() ||
+                                    !connection.getHeaderField("X-RateLimit-Reset").isNullOrBlank()
+                                )
+                        )
                 val retryAfterMs = AndroidUpdatePolicy.retryAfterDelayMs(
                     connection.getHeaderField("Retry-After"),
                     connection.getHeaderField("X-RateLimit-Reset"),
-                    System.currentTimeMillis() / 1_000L,
+                    System.currentTimeMillis() / 1_000L
                 )
                 connection.disconnect()
                 throw UpdaterHttpException(status, rateLimited, retryAfterMs)

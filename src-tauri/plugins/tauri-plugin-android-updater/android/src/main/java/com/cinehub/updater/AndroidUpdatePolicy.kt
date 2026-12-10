@@ -2,21 +2,21 @@ package com.cinehub.updater
 
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.security.MessageDigest
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.MessageDigest
 import javax.net.ssl.SSLException
 
 internal class UpdaterNetworkTimeoutException(
     val diagnosticType: String,
-    cause: Throwable,
+    cause: Throwable
 ) : IOException("Updater network timeout", cause)
 
 internal class UpdaterHttpException(
     val statusCode: Int,
     val rateLimited: Boolean,
-    val retryAfterMs: Long? = null,
+    val retryAfterMs: Long? = null
 ) : IOException("Updater HTTP response")
 
 internal class InvalidReleaseResponseException(cause: Throwable) :
@@ -84,7 +84,7 @@ internal object AndroidUpdatePolicy {
     fun retryAfterDelayMs(
         retryAfterHeader: String?,
         rateLimitResetHeader: String?,
-        nowEpochSeconds: Long,
+        nowEpochSeconds: Long
     ): Long? {
         val retryAfterSeconds = retryAfterHeader?.trim()?.toLongOrNull()
         if (retryAfterSeconds != null) {
@@ -138,10 +138,9 @@ internal object AndroidUpdatePolicy {
     fun shouldNotifyUpdate(
         currentVersionCode: Long,
         latestVersionCode: Long,
-        lastNotifiedVersionCode: Long,
-    ): Boolean =
-        isUpdateAvailable(currentVersionCode, latestVersionCode) &&
-            latestVersionCode > lastNotifiedVersionCode
+        lastNotifiedVersionCode: Long
+    ): Boolean = isUpdateAvailable(currentVersionCode, latestVersionCode) &&
+        latestVersionCode > lastNotifiedVersionCode
 
     /**
      * Compares the exact set of APK signer certificates by their SHA-256 fingerprints.
@@ -149,7 +148,7 @@ internal object AndroidUpdatePolicy {
      */
     fun hasSameSignerCertificates(
         installedCertificates: Collection<ByteArray>,
-        downloadedCertificates: Collection<ByteArray>,
+        downloadedCertificates: Collection<ByteArray>
     ): Boolean {
         if (installedCertificates.isEmpty() || downloadedCertificates.isEmpty()) return false
         return signerCertificateFingerprints(installedCertificates) ==
@@ -192,5 +191,4 @@ internal object AndroidUpdatePolicy {
         }
         return "unknown"
     }
-
 }
