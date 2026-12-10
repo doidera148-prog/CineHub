@@ -595,7 +595,72 @@ test("maps torrent IPC commands to specific allowlisted operation diagnostics", 
   assert.equal(api.nativeCommandDiagnostic("player_control"), null);
 });
 
- 
+
+test("maps add-on IPC commands to specific allowlisted diagnostics", async () => {
+  const cases = [
+    [
+      "list_addons",
+      "addon_list",
+      "web.app.addons.list",
+    ],
+    [
+      "check_addon_manifest",
+      "addon_manifest_check",
+      "web.app.addons.check_manifest",
+    ],
+    [
+      "install_addon",
+      "manifest_install",
+      "web.app.addon_install",
+    ],
+    [
+      "remove_addon",
+      "addon_remove",
+      "web.app.addons.remove",
+    ],
+  ];
+
+  for (const [command, phase, codeRef] of cases) {
+    const c = client({ consent: "true" });
+    const diagnostic = c.api.nativeCommandFailureDetails(
+      command,
+      null,
+      new Error("private URL https://addon-secret.invalid/manifest.json"),
+    );
+    assert.equal(c.api.nativeCommandCategory(command), "addons");
+    assert.equal(
+      c.api.nativeCommandFailureMessage(command),
+      "falha IPC addons",
+    );
+    assert.equal(diagnostic.operation, "addons");
+    assert.equal(diagnostic.component, "addon_manager");
+    assert.equal(diagnostic.phase, phase);
+    assert.equal(diagnostic.codeRef, codeRef);
+
+    await c.api.report("ERROR", {
+      source: "ipc",
+      ...diagnostic,
+      errorType: "NativeCommandError",
+    });
+    const body = c.requests[0][1].body;
+    const payload = JSON.parse(body);
+    assert.equal(payload.event, "catalog.error");
+    assert.equal(payload.subsystem, "addons");
+    assert.equal(payload.failure, "addon_failure");
+    assert.equal(payload.operation, "addons");
+    assert.equal(payload.component, "addon_manager");
+    assert.equal(payload.phase, phase);
+    assert.equal(payload.code_ref, codeRef);
+    assert.equal(body.includes(command), false);
+    assert.equal(body.includes("addon-secret.invalid"), false);
+    assert.equal(body.includes("manifest.json"), false);
+  }
+  assert.equal(
+    client().api.nativeCommandDiagnostic("addon_command_from_payload"),
+    null,
+  );
+});
+
 test("classifies slow updater IPC as performance rather than updater failure", async () => {
   const c = client({ consent: "true" });
   await c.api.send("WARN", "operação do backend lenta", { source: "slow_operation", operation: "updater", durationMs: 9685, component: "native_updater", phase: "native_bridge_call", codeRef: "web.app.native_call" });
@@ -633,7 +698,6 @@ test("captures recoverable Media3 codec and dropped-frame anomalies with fixed d
     assert.equal(payload.message.includes(message), false);
   }
 });
-
 
 test("reports automatic updater-check failures with structured diagnostic context", async () => {
   const c = client({ consent: "true" });
