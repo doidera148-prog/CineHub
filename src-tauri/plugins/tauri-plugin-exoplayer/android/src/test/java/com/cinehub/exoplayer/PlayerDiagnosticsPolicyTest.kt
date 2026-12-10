@@ -77,6 +77,7 @@ class PlayerDiagnosticsPolicyTest {
         assertEquals("video/avc", snapshot.videoMimeType)
         assertEquals("avc1.640028", snapshot.videoCodec)
         assertEquals(8_000_000L, snapshot.videoBitrateBps)
+        assertEquals("format", snapshot.videoBitrateKind)
         assertEquals("PQ", snapshot.hdrType)
     }
 
