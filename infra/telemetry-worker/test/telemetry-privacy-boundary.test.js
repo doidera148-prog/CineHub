@@ -155,7 +155,10 @@ test(
     assert.equal(payload.code_ref, "unknown");
     assert.equal(payload.error_type, "unknown");
     assert.equal(payload.duration_ms, 600000);
-    assert.equal(payload.message, "Anomalia técnica capturada pelo aplicativo.");
+    assert.equal(
+      payload.message,
+      "Anomalia técnica capturada pelo aplicativo.",
+    );
   },
 );
 
@@ -206,7 +209,7 @@ test(
       "ERROR",
       "https://private.invalid magnet:?xt=secret",
       {
-      stack: "PRIVATE_STACK_7F31",
+        stack: "PRIVATE_STACK_7F31",
         token: "PRIVATE_TOKEN_7F31",
       },
     );
