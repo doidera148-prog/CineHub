@@ -27,7 +27,10 @@ class AndroidUpdateInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS ->
                 Log.i(TAG, "PackageInstaller concluiu a atualização do CineHub.")
             else -> {
-                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val status = intent.getIntExtra(
+                    PackageInstaller.EXTRA_STATUS,
+                    PackageInstaller.STATUS_FAILURE
+                )
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 Log.e(TAG, "PackageInstaller falhou (status=$status): $message")
             }
