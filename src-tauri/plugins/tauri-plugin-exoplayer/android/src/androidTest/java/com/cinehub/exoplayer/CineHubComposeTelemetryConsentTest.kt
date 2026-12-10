@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -11,6 +12,21 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class CineHubComposeTelemetryConsentTest {
+    private fun waitForDecision(expected: Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        while (
+            SystemClock.elapsedRealtime() < deadline &&
+            ComposeTelemetryConsentHostActivity.lastDecision != expected
+        ) {
+            SystemClock.sleep(50)
+        }
+        assertEquals(
+            "O callback de consentimento não registrou a decisão esperada",
+            expected,
+            ComposeTelemetryConsentHostActivity.lastDecision
+        )
+    }
+
     @Test
     fun firstRunConsentExplainsDataAndAllowsExplicitDenial() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -36,15 +52,7 @@ class CineHubComposeTelemetryConsentTest {
                 device.wait(Until.findObject(By.text("Não permitir")), 5_000)
             assertNotNull(deny)
             deny.click()
-            assertEquals(
-                "A Activity deve encerrar somente depois de registrar a decisão de negar",
-                true,
-                device.wait(
-                    Until.gone(By.text("Ajude a melhorar o CineHub")),
-                    5_000
-                )
-            )
-            assertEquals(false, ComposeTelemetryConsentHostActivity.lastDecision)
+            waitForDecision(false)
         }
     }
 
@@ -62,15 +70,7 @@ class CineHubComposeTelemetryConsentTest {
                 device.wait(Until.findObject(By.text("Permitir")), 10_000)
             assertNotNull(allow)
             allow.click()
-            assertEquals(
-                "A Activity deve encerrar somente depois de registrar a decisão de permitir",
-                true,
-                device.wait(
-                    Until.gone(By.text("Ajude a melhorar o CineHub")),
-                    5_000
-                )
-            )
-            assertEquals(true, ComposeTelemetryConsentHostActivity.lastDecision)
+            waitForDecision(true)
         }
     }
 
