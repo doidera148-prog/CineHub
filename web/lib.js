@@ -549,11 +549,7 @@
                 !f.addon.includes(str(s.addonName))
             )
                 return false;
-            if (
-                f.hdr &&
-                f.hdr.length &&
-                !f.hdr.includes(streamHdrLabel(text))
-            )
+            if (f.hdr && f.hdr.length && !f.hdr.includes(streamHdrLabel(text)))
                 return false;
             return true;
         });
