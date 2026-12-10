@@ -521,7 +521,7 @@
     }
     // Não inferimos HDR por resolução; só marcamos indicações explícitas no texto.
     function streamHdrLabel(text) {
-        return /\\b(?:hdr10\\+?|hdr|dolby[\\s._-]*vision|hlg)\\b/i.test(
+        return /(?:^|[^a-z0-9])(?:hdr10\\+?|hdr|dolby[\\s._-]*vision|hlg)(?:$|[^a-z0-9])/i.test(
             String(text || ""),
         ) ? "HDR" : "Sem HDR";
     }
