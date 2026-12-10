@@ -523,7 +523,9 @@
     function streamHdrLabel(text) {
         return /(?:^|[^a-z0-9])(?:hdr10\+?|hdr|dolby[\s._-]*vision|hlg)(?:$|[^a-z0-9])/i.test(
             String(text || ""),
-        ) ? "HDR" : "Sem HDR";
+        )
+            ? "HDR"
+            : "Sem HDR";
     }
     // Filtros: cada grupo é uma lista de valores escolhidos; lista vazia não filtra.
     function filterStreams(list, f) {
