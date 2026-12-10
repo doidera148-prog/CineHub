@@ -2516,7 +2516,9 @@ async function checkHdrStreamFilterRendersFilteredRows() {
     await page.goto(`${base}/#/detail/movie/tt1`);
     const rows = page.locator("#view .stream");
     await rows.first().waitFor({ state: "visible" });
-    const hdr = page.locator('.stream-bar button[data-group="hdr"][data-value="HDR"]');
+    const hdr = page.locator(
+        '.stream-bar button[data-group="hdr"][data-value="HDR"]',
+    );
     await hdr.click();
     if ((await rows.count()) !== 2)
         failures.push("[HDR] filtro não removeu visualmente os streams SDR");
@@ -2524,14 +2526,25 @@ async function checkHdrStreamFilterRendersFilteredRows() {
         failures.push("[HDR] contagem não refletiu os streams visíveis");
     if (await page.locator("#view .stream").filter({ hasText: "SDR" }).count())
         failures.push("[HDR] stream SDR permaneceu na lista após filtrar HDR");
-    await page.locator('.stream-bar button[data-group="quality"][data-value="720p"]').click();
+    await page
+        .locator('.stream-bar button[data-group="quality"][data-value="720p"]')
+        .click();
     if ((await rows.count()) !== 0)
-        failures.push("[HDR] combinação sem resultados não limpou as linhas antigas");
+        failures.push(
+            "[HDR] combinação sem resultados não limpou as linhas antigas",
+        );
     if (!(await page.locator(".stream-bar").innerText()).includes("0 de 4"))
         failures.push("[HDR] contagem do estado vazio não corresponde a zero");
-    if (!(await page.locator("#view").innerText()).includes("Nenhuma fonte corresponde"))
+    if (
+        !(await page.locator("#view").innerText()).includes(
+            "Nenhuma fonte corresponde",
+        )
+    )
         failures.push("[HDR] estado vazio não foi apresentado");
-    await page.locator("#view button").filter({ hasText: "Limpar filtros e mostrar todas" }).click();
+    await page
+        .locator("#view button")
+        .filter({ hasText: "Limpar filtros e mostrar todas" })
+        .click();
     if ((await rows.count()) !== 4)
         failures.push("[HDR] limpar filtros não restaurou todas as fontes");
     if (!(await page.locator(".stream-bar").innerText()).includes("4 fontes"))
