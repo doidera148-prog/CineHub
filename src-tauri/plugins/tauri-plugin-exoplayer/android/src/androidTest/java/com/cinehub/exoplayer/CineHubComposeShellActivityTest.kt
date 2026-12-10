@@ -53,16 +53,14 @@ class CineHubComposeShellActivityTest {
         val payload = """
             {
               "title": "Configurações",
-              "updater": {
-                "updateAvailable": true,
-                "updateBusy": true,
-                "updateDownloading": true,
-                "updateProgress": {
-                  "downloadedBytes": 10485760,
-                  "totalBytes": 26214400,
-                  "percent": 40,
-                  "phase": "download"
-                }
+              "updateAvailable": true,
+              "updateBusy": true,
+              "updateDownloading": true,
+              "updateProgress": {
+                "downloadedBytes": 10485760,
+                "totalBytes": 26214400,
+                "percent": 40,
+                "phase": "download"
               }
             }
         """.trimIndent()
@@ -89,11 +87,9 @@ class CineHubComposeShellActivityTest {
         val payload = """
             {
               "title": "Configurações",
-              "updater": {
-                "updateAvailable": true,
-                "updateBusy": true,
-                "updateDownloading": true
-              }
+              "updateAvailable": true,
+              "updateBusy": true,
+              "updateDownloading": true
             }
         """.trimIndent()
         composeRule.activity.showSnapshot(
