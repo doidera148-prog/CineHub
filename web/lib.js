@@ -519,6 +519,12 @@
     function streamText(s) {
         return `${s.name || ""} ${s.title || ""}`;
     }
+    // Não inferimos HDR por resolução; só marcamos indicações explícitas no texto.
+    function streamHdrLabel(text) {
+        return /\\b(?:hdr10\\+?|hdr|dolby[\\s._-]*vision|hlg)\\b/i.test(
+            String(text || ""),
+        ) ? "HDR" : "Sem HDR";
+    }
     // Filtros: cada grupo é uma lista de valores escolhidos; lista vazia não filtra.
     function filterStreams(list, f) {
         return list.filter((s) => {
@@ -539,6 +545,12 @@
                 f.addon &&
                 f.addon.length &&
                 !f.addon.includes(str(s.addonName))
+            )
+                return false;
+            if (
+                f.hdr &&
+                f.hdr.length &&
+                !f.hdr.includes(streamHdrLabel(text))
             )
                 return false;
             return true;
@@ -667,6 +679,7 @@
         shouldUseMediaProxy,
         isTorrentSource,
         qualityLabel,
+        streamHdrLabel,
         filterStreams,
         sortStreamsBy,
         isSeriesLike,
