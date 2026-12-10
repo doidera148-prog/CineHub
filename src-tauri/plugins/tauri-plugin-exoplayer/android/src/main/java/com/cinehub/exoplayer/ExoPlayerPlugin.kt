@@ -1414,7 +1414,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
             ) {
                 val hdrType = when (format.colorInfo?.colorTransfer) {
-                    C.COLOR_TRANSFER_ST2084 -> "HDR10"
+                    C.COLOR_TRANSFER_ST2084 -> "PQ"
                     C.COLOR_TRANSFER_HLG -> "HLG"
                     else -> null
                 }
