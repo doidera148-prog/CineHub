@@ -57,6 +57,88 @@ class PlayerDiagnosticsPolicyTest {
     }
 
     @Test
+    fun snapshotContainsOnlyValidatedScalarVideoMetadata() {
+        val policy = PlayerDiagnosticsPolicy()
+
+        policy.updateVideoFormat(
+            mimeType = "video/avc",
+            codec = "avc1.640028",
+            width = 1920,
+            height = 1080,
+            bitrateBps = 8_000_000,
+            hdr = "HDR10"
+        )
+
+        val snapshot = policy.currentSnapshot()
+        assertEquals(1, snapshot.version)
+        assertEquals("media3", snapshot.source)
+        assertEquals(1920, snapshot.videoWidth)
+        assertEquals(1080, snapshot.videoHeight)
+        assertEquals("video/avc", snapshot.videoMimeType)
+        assertEquals("avc1.640028", snapshot.videoCodec)
+        assertEquals(8_000_000L, snapshot.videoBitrateBps)
+        assertEquals("HDR10", snapshot.hdrType)
+    }
+
+    @Test
+    fun snapshotRejectsInvalidDimensionsBitrateAndUntrustedMetadata() {
+        val policy = PlayerDiagnosticsPolicy()
+
+        policy.updateVideoFormat(
+            mimeType = "https://private.example/secret",
+            codec = "avc1.640028\nsecret",
+            width = -1,
+            height = 0,
+            bitrateBps = -1,
+            hdr = "DV"
+        )
+
+        val snapshot = policy.currentSnapshot()
+        assertEquals(null, snapshot.videoMimeType)
+        assertEquals(null, snapshot.videoCodec)
+        assertEquals(null, snapshot.videoWidth)
+        assertEquals(null, snapshot.videoHeight)
+        assertEquals(null, snapshot.videoBitrateBps)
+        assertEquals(null, snapshot.hdrType)
+    }
+
+    @Test
+    fun snapshotIncludesAudioAndBufferedDurationWhenAvailable() {
+        val policy = PlayerDiagnosticsPolicy()
+
+        policy.updateAudioFormat(
+            mimeType = "audio/eac3",
+            codec = "ec-3",
+            channels = 6,
+            sampleRateHz = 48_000
+        )
+        policy.updateBufferedDuration(2_500L)
+        policy.updateVideoDecoderType(DecoderTypePolicy.HARDWARE)
+
+        val snapshot = policy.currentSnapshot()
+        assertEquals("audio/eac3", snapshot.audioMimeType)
+        assertEquals("ec-3", snapshot.audioCodec)
+        assertEquals(6, snapshot.audioChannels)
+        assertEquals(48_000, snapshot.audioSampleRateHz)
+        assertEquals(2_500L, snapshot.bufferedDurationMs)
+        assertEquals(DecoderTypePolicy.HARDWARE, snapshot.videoDecoderType)
+    }
+
+    @Test
+    fun snapshotResetClearsMediaSpecificMetadata() {
+        val policy = PlayerDiagnosticsPolicy()
+        policy.updateVideoFormat("video/avc", "avc1.640028", 1920, 1080, 8_000_000, "HDR10")
+        policy.updateAudioFormat("audio/eac3", "ec-3", 6, 48_000)
+        policy.updateBufferedDuration(2_500L)
+        policy.updateVideoDecoderType(DecoderTypePolicy.HARDWARE)
+        policy.onDroppedVideoFrames(9)
+
+        policy.resetForMediaItem()
+
+        assertEquals(PlayerDiagnosticsSnapshot(), policy.currentSnapshot())
+    }
+
+    @Test
     fun resetsCounterAndThrottleForNewMediaItem() {
         val policy = PlayerDiagnosticsPolicy()
         policy.onDroppedVideoFrames(23)
