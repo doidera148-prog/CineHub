@@ -520,11 +520,12 @@ mod imp {
                     self.snapshot.audio_sample_rate_hz = positive_u32(*value);
                 }
                 ("demuxer-cache-duration", PropertyData::Double(seconds)) => {
-                    self.snapshot.demuxer_cache_duration_ms = if seconds.is_finite() && *seconds >= 0.0 {
-                        Some((*seconds * 1_000.0).clamp(0.0, 86_400_000.0) as u64)
-                    } else {
-                        None
-                    };
+                    self.snapshot.demuxer_cache_duration_ms =
+                        if seconds.is_finite() && *seconds >= 0.0 {
+                            Some((*seconds * 1_000.0).clamp(0.0, 86_400_000.0) as u64)
+                        } else {
+                            None
+                        };
                 }
                 ("frame-drop-count", PropertyData::Int64(value)) => {
                     self.output_dropped_frames = (*value).max(0) as u64;
@@ -547,7 +548,9 @@ mod imp {
         fn should_publish(&mut self, now: std::time::Instant) -> bool {
             let due = self
                 .last_publish_at
-                .map(|last| now.saturating_duration_since(last) >= std::time::Duration::from_secs(1))
+                .map(|last| {
+                    now.saturating_duration_since(last) >= std::time::Duration::from_secs(1)
+                })
                 .unwrap_or(true);
             if due {
                 self.last_publish_at = Some(now);
@@ -832,7 +835,8 @@ mod imp {
                     diagnostics.update(name, &change);
                     if diagnostics.should_publish(std::time::Instant::now()) {
                         use tauri::Emitter;
-                        let _ = app.emit("cinehub:player-diagnostics", diagnostics.snapshot.clone());
+                        let _ =
+                            app.emit("cinehub:player-diagnostics", diagnostics.snapshot.clone());
                     }
                 }
                 _ => {}
