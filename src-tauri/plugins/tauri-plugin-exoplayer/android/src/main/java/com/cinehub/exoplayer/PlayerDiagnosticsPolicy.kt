@@ -13,6 +13,7 @@ internal data class PlayerDiagnosticsSnapshot(
     val videoMimeType: String? = null,
     val videoCodec: String? = null,
     val videoBitrateBps: Long? = null,
+    val videoBitrateKind: String? = null,
     val hdrType: String? = null,
     val videoDecoderType: String? = null,
     val audioMimeType: String? = null,
@@ -34,6 +35,7 @@ internal class PlayerDiagnosticsPolicy {
     private var videoMimeType: String? = null
     private var videoCodec: String? = null
     private var videoBitrateBps: Long? = null
+    private var videoBitrateKind: String? = null
     private var hdrType: String? = null
     private var videoDecoderType: String? = null
     private var audioMimeType: String? = null
@@ -71,6 +73,7 @@ internal class PlayerDiagnosticsPolicy {
         videoWidth = width?.takeIf { it > 0 }
         videoHeight = height?.takeIf { it > 0 }
         videoBitrateBps = bitrateBps?.takeIf { it > 0 }?.toLong()
+        videoBitrateKind = videoBitrateBps?.let { "format" }
         hdrType = hdr?.takeIf { it == "PQ" || it == "HLG" }
     }
 
@@ -106,6 +109,7 @@ internal class PlayerDiagnosticsPolicy {
             videoMimeType = videoMimeType,
             videoCodec = videoCodec,
             videoBitrateBps = videoBitrateBps,
+            videoBitrateKind = videoBitrateKind,
             hdrType = hdrType,
             videoDecoderType = videoDecoderType,
             audioMimeType = audioMimeType,
@@ -137,6 +141,7 @@ internal class PlayerDiagnosticsPolicy {
         videoMimeType = null
         videoCodec = null
         videoBitrateBps = null
+        videoBitrateKind = null
         hdrType = null
         videoDecoderType = null
         audioMimeType = null
