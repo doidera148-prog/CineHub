@@ -1,0 +1,40 @@
+name: Temporary dx.bi docs formatter
+
+on:
+  push:
+    branches:
+      - docs/dxbi-parity-baseline
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: docs/dxbi-parity-baseline
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4
+        with:
+          node-version: "24"
+      - name: Format and check roadmap with repository Prettier
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-doc-format" --no-save --no-audit --no-fund prettier@3.6.2
+          "$RUNNER_TEMP/cinehub-doc-format/node_modules/.bin/prettier" --write docs/kotlin-compose-migration.md
+          "$RUNNER_TEMP/cinehub-doc-format/node_modules/.bin/prettier" --check docs/kotlin-compose-migration.md
+      - name: Commit formatted documentation
+        run: |
+          set -euo pipefail
+          git diff --check
+          if git diff --quiet -- docs/kotlin-compose-migration.md; then
+            echo "Roadmap already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/kotlin-compose-migration.md
+          git commit -m "style(docs): format dx.bi parity roadmap with Prettier"
+          git push origin HEAD:docs/dxbi-parity-baseline
