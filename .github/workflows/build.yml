@@ -145,7 +145,7 @@ jobs:
           fi
 
       - name: Configurar Node.js para verificações JavaScript
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Dependências do Linux
@@ -274,7 +274,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
           cache: npm
@@ -1213,6 +1213,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
+          # Reaplica a permissão no device já criado pelo runner; a regra udev isolada não basta.
+          sudo chgrp kvm /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
       - name: Restaurar cache do emulador Google TV
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1746,7 +1750,7 @@ jobs:
         run: find artifacts -type f | sort
       - name: Publicar binários no GitHub Releases
         if: steps.stable-gate.outputs.should_publish == 'true'
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
           name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}

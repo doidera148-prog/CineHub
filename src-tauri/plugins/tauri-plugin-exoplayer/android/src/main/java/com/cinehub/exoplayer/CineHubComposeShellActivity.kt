@@ -1661,10 +1661,7 @@ internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, messa
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Modifier.dpadFocusTrace(
-    target: String,
-    selectedState: Boolean? = null
-): Modifier {
+private fun Modifier.dpadFocusTrace(target: String, selectedState: Boolean? = null): Modifier {
     var isFocused by remember(target) { mutableStateOf(false) }
     return this
         .onFocusChanged { state ->
@@ -2046,7 +2043,8 @@ internal fun CineHubComposeSettings(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
-                    CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                    CineHubSettingsButton(
+                        isGoogleTv = isGoogleTv,
                         onClick = onClose,
                         modifier = Modifier
                             .testTag("compose-settings-back")
@@ -2107,7 +2105,8 @@ internal fun CineHubComposeSettings(
                         "dark" to "Escuro",
                         "light" to "Claro"
                     ).forEach { option ->
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { theme = option.first },
                             modifier = Modifier
                                 .then(
@@ -2138,7 +2137,8 @@ internal fun CineHubComposeSettings(
                         "en" to "Inglês",
                         "off" to "Desativadas"
                     ).forEach { option ->
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { subtitleLanguage = option.first },
                             modifier = Modifier
                                 .then(
@@ -2159,7 +2159,8 @@ internal fun CineHubComposeSettings(
                         }
                     }
                 }
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = { skipSegments = !skipSegments },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2183,7 +2184,8 @@ internal fun CineHubComposeSettings(
                     "O envio de diagnósticos é opcional e desativado por padrão.",
                     color = Color(0xFFCBD5E1)
                 )
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = { telemetryEnabled = !telemetryEnabled },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2208,7 +2210,8 @@ internal fun CineHubComposeSettings(
                     fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = { showTorrentStats = !showTorrentStats },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2287,7 +2290,8 @@ internal fun CineHubComposeSettings(
                             }
                         }
                     }
-                    CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                    CineHubSettingsButton(
+                        isGoogleTv = isGoogleTv,
                         onClick = onTorrentStatsRefresh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2300,7 +2304,8 @@ internal fun CineHubComposeSettings(
                 }
             }
             Column {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = { advancedExpanded = !advancedExpanded },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2352,7 +2357,8 @@ internal fun CineHubComposeSettings(
                         fontSize = 12.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = onOpenLibrary,
                             modifier = Modifier
                                 .focusRequester(libraryFocusRequester)
@@ -2362,7 +2368,8 @@ internal fun CineHubComposeSettings(
                         ) {
                             Text("Abrir biblioteca")
                         }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = onExportDiagnostics,
                             modifier = Modifier
                                 .focusRequester(exportFocusRequester)
@@ -2408,7 +2415,10 @@ internal fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(stableChannelFocusRequester)
-                                .dpadFocusTrace("update-channel-stable", selectedState = updateChannel == "stable")
+                                .dpadFocusTrace(
+                                    "update-channel-stable",
+                                    selectedState = updateChannel == "stable"
+                                )
                                 .dpadRoute(
                                     up = if (advancedExpanded) {
                                         exportFocusRequester
@@ -2427,7 +2437,10 @@ internal fun CineHubComposeSettings(
                             enabled = !updateBusy,
                             modifier = Modifier
                                 .focusRequester(betaChannelFocusRequester)
-                                .dpadFocusTrace("update-channel-beta", selectedState = updateChannel == "beta")
+                                .dpadFocusTrace(
+                                    "update-channel-beta",
+                                    selectedState = updateChannel == "beta"
+                                )
                                 .dpadRoute(
                                     left = stableChannelFocusRequester,
                                     down = updaterCheckFocusRequester
@@ -2448,7 +2461,8 @@ internal fun CineHubComposeSettings(
                         Text("Novidades: $updateNotes", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = {
                                 if (updateAvailable) {
                                     showUpdateConfirmation = true
@@ -2480,7 +2494,8 @@ internal fun CineHubComposeSettings(
                                 }
                             )
                         }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("notifications", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2497,7 +2512,8 @@ internal fun CineHubComposeSettings(
                         ) { Text("Notificações") }
                     }
                     if (updatePermissionRequired) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("permission", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2528,7 +2544,8 @@ internal fun CineHubComposeSettings(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("signature", "none") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2546,7 +2563,8 @@ internal fun CineHubComposeSettings(
                                     }
                                 )
                         ) { Text("Consultar") }
-                        CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("copy_signature", "none") },
                             enabled = !updateBusy && updateDiagnostic.isNotBlank(),
                             modifier = Modifier
@@ -2560,7 +2578,8 @@ internal fun CineHubComposeSettings(
                 }
             }
             Column {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = {
                         onSave(
                             org.json.JSONObject()
@@ -2617,7 +2636,8 @@ internal fun CineHubComposeSettings(
                 }
             },
             confirmButton = {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = {
                         showUpdateConfirmation = false
                         onUpdaterAction("install", "none")
@@ -2626,7 +2646,8 @@ internal fun CineHubComposeSettings(
                 ) { Text("Baixar e preparar") }
             },
             dismissButton = {
-                CineHubSettingsButton(isGoogleTv = isGoogleTv,
+                CineHubSettingsButton(
+                    isGoogleTv = isGoogleTv,
                     onClick = { showUpdateConfirmation = false },
                     modifier = Modifier.testTag("compose-updater-cancel-install")
                 ) { Text("Cancelar") }
@@ -3358,7 +3379,9 @@ internal fun CineHubPlatformSessionScreen(
                                                 containerColor = Color.White,
                                                 contentColor = Color(0xFF17131F)
                                             ),
-                                            modifier = Modifier.testTag("compose-mobile-featured-action")
+                                            modifier = Modifier.testTag(
+                                                "compose-mobile-featured-action"
+                                            )
                                         ) {
                                             Text("Ver detalhes", fontWeight = FontWeight.Bold)
                                         }
@@ -3811,9 +3834,9 @@ internal fun CineHubTvSessionScreen(
         val target = catalogItemPositionToRestore
         if (
             snapshot.screen == "home" &&
-                lastFocusedHomeTarget == "catalog" &&
-                itemKey != null &&
-                target != null
+            lastFocusedHomeTarget == "catalog" &&
+            itemKey != null &&
+            target != null
         ) {
             val (catalogIndex, itemIndex) = target
             val catalog = visibleCatalogs.getOrNull(catalogIndex)
@@ -4413,7 +4436,7 @@ internal fun CineHubTvSessionScreen(
                                                 "CineHubFocusDiag",
                                                 "tv focus state target=episode:$episodeIndex " +
                                                     "focused=${state.isFocused} " +
-                                                        "hasFocus=${state.hasFocus}"
+                                                    "hasFocus=${state.hasFocus}"
                                             )
                                             if (state.isFocused) {
                                                 focusedDpadTarget = "episode:$episodeIndex"
@@ -4535,8 +4558,10 @@ internal fun CineHubTvSessionScreen(
                                             .focusRequester(categoryFocusRequesters[index])
                                             .onGloballyPositioned {
                                                 if (
-                                                    (featuredItem == null ||
-                                                        lastFocusedHomeTarget == "category") &&
+                                                    (
+                                                        featuredItem == null ||
+                                                            lastFocusedHomeTarget == "category"
+                                                        ) &&
                                                     index == lastFocusedCategoryIndex.coerceIn(0, 2)
                                                 ) {
                                                     initialFocusTarget =
