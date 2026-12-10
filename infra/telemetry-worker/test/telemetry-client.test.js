@@ -598,26 +598,10 @@ test("maps torrent IPC commands to specific allowlisted operation diagnostics", 
 
 test("maps add-on IPC commands to specific allowlisted diagnostics", async () => {
   const cases = [
-    [
-      "list_addons",
-      "addon_list",
-      "web.app.addons.list",
-    ],
-    [
-      "check_addon_manifest",
-      "addon_manifest_check",
-      "web.app.addons.check_manifest",
-    ],
-    [
-      "install_addon",
-      "manifest_install",
-      "web.app.addon_install",
-    ],
-    [
-      "remove_addon",
-      "addon_remove",
-      "web.app.addons.remove",
-    ],
+    ["list_addons", "addon_list", "web.app.addons.list"],
+    ["check_addon_manifest", "addon_manifest_check", "web.app.addons.check_manifest"],
+    ["install_addon", "manifest_install", "web.app.addon_install"],
+    ["remove_addon", "addon_remove", "web.app.addons.remove"],
   ];
 
   for (const [command, phase, codeRef] of cases) {
