@@ -66,7 +66,7 @@ class PlayerDiagnosticsPolicyTest {
             width = 1920,
             height = 1080,
             bitrateBps = 8_000_000,
-            hdr = "HDR10"
+            hdr = "PQ"
         )
 
         val snapshot = policy.currentSnapshot()
@@ -77,7 +77,7 @@ class PlayerDiagnosticsPolicyTest {
         assertEquals("video/avc", snapshot.videoMimeType)
         assertEquals("avc1.640028", snapshot.videoCodec)
         assertEquals(8_000_000L, snapshot.videoBitrateBps)
-        assertEquals("HDR10", snapshot.hdrType)
+        assertEquals("PQ", snapshot.hdrType)
     }
 
     @Test
