@@ -527,11 +527,11 @@ mod imp {
                     };
                 }
                 ("frame-drop-count", PropertyData::Int64(value)) => {
-                    self.output_dropped_frames = value.max(&0).to_owned() as u64;
+                    self.output_dropped_frames = (*value).max(0) as u64;
                     self.update_total_dropped_frames();
                 }
                 ("decoder-frame-drop-count", PropertyData::Int64(value)) => {
-                    self.decoder_dropped_frames = value.max(&0).to_owned() as u64;
+                    self.decoder_dropped_frames = (*value).max(0) as u64;
                     self.update_total_dropped_frames();
                 }
                 _ => {}
