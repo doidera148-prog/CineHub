@@ -393,11 +393,27 @@ test("filtro de fontes por qualidade, idioma e addon", () => {
         { title: "Filme 1080p SDR" },
     ];
     assert.deepEqual(
-        Array.from(L.filterStreams(hdrStreams, { quality: [], lang: [], addon: [], hdr: ["HDR"] }), (stream) => stream.title),
+        Array.from(
+            L.filterStreams(hdrStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: ["HDR"],
+            }),
+            (stream) => stream.title,
+        ),
         ["Filme 4K HDR10+", "Filme 1080p Dolby Vision"],
     );
     assert.deepEqual(
-        Array.from(L.filterStreams(hdrStreams, { quality: [], lang: [], addon: [], hdr: ["Sem HDR"] }), (stream) => stream.title),
+        Array.from(
+            L.filterStreams(hdrStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: ["Sem HDR"],
+            }),
+            (stream) => stream.title,
+        ),
         ["Filme 1080p SDR"],
     );
 });
