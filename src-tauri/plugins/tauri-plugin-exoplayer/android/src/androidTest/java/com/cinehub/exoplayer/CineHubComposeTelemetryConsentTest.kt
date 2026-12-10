@@ -36,7 +36,14 @@ class CineHubComposeTelemetryConsentTest {
                 device.wait(Until.findObject(By.text("Não permitir")), 5_000)
             assertNotNull(deny)
             deny.click()
-            device.waitForIdle()
+            assertEquals(
+                "A Activity deve encerrar somente depois de registrar a decisão de negar",
+                true,
+                device.wait(
+                    Until.gone(By.text("Ajude a melhorar o CineHub")),
+                    5_000
+                )
+            )
             assertEquals(false, ComposeTelemetryConsentHostActivity.lastDecision)
         }
     }
@@ -55,7 +62,14 @@ class CineHubComposeTelemetryConsentTest {
                 device.wait(Until.findObject(By.text("Permitir")), 10_000)
             assertNotNull(allow)
             allow.click()
-            device.waitForIdle()
+            assertEquals(
+                "A Activity deve encerrar somente depois de registrar a decisão de permitir",
+                true,
+                device.wait(
+                    Until.gone(By.text("Ajude a melhorar o CineHub")),
+                    5_000
+                )
+            )
             assertEquals(true, ComposeTelemetryConsentHostActivity.lastDecision)
         }
     }
