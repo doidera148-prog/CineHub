@@ -800,6 +800,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         snapshot.videoMimeType?.let { payload.put("videoMimeType", it) }
         snapshot.videoCodec?.let { payload.put("videoCodec", it) }
         snapshot.videoBitrateBps?.let { payload.put("videoBitrateBps", it) }
+        snapshot.videoBitrateKind?.let { payload.put("videoBitrateKind", it) }
         snapshot.hdrType?.let { payload.put("hdrType", it) }
         snapshot.videoDecoderType?.let { payload.put("videoDecoderType", it) }
         snapshot.audioMimeType?.let { payload.put("audioMimeType", it) }
