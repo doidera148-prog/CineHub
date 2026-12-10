@@ -84,7 +84,8 @@ test("intercepts every telemetry request and rejects sensitive canaries from mes
     assert.equal(options.cache, "no-store");
     assert.equal(options.keepalive, true);
     assert.equal(options.referrerPolicy, "no-referrer");
-    assert.deepEqual(options.headers, { "content-type": "application/json" });
+    assert.equal(options.headers["content-type"], "application/json");
+    assert.equal(Object.keys(options.headers).length, 1);
 
     const body = options.body;
     for (const canary of canaries) {
