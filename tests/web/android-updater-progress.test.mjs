@@ -61,7 +61,10 @@ test('Android updater progress event contract reaches the Compose UI', () => {
     'async function handleNativeComposeEvent(',
   );
   assert.match(settings, /updateProgress:\s*androidUpdateProgress/);
-  assert.match(settings, /updateDownloading:\s*androidUpdateInstallInProgress/);
+  assert.match(
+    settings,
+    /updateDownloading:\s*androidUpdateInstallInProgress/,
+  );
   assert.match(
     listener,
     /loadComposeSettings\('', \{ refreshDiagnostics: false, refreshTorrentStats: false \}\)/,
