@@ -2574,6 +2574,44 @@ async function checkHdrStreamFilterRendersFilteredRows() {
     await page.close();
 }
 
+async function checkSourceStreamFilterRendersFilteredRows() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.addInitScript(`window.__streamListForTest = [
+        { name: "Remux", title: "Filme 4K REMUX HDR10+", url: "https://stream.test/remux.mkv" },
+        { name: "BluRay", title: "Filme 1080p Blu-ray", url: "https://stream.test/bluray.mkv" },
+        { name: "WEB-DL", title: "Filme 1080p WEB-DL", url: "https://stream.test/webdl.mp4" },
+        { name: "WEBRip", title: "Filme 720p WEBRip", url: "https://stream.test/webrip.mp4" },
+        { name: "Sem origem", title: "Filme 1080p", url: "https://stream.test/unknown.mp4" },
+    ];
+    ${fixturesWithConsent}`);
+    await page.goto(`${base}/#/detail/movie/tt1`);
+    const rows = page.locator("#view .stream");
+    await rows.first().waitFor({ state: "visible" });
+    await page
+        .locator('.stream-bar button[data-group="source"][data-value="WEB-DL"]')
+        .click();
+    if (
+        (await rows.count()) !== 1 ||
+        !(await rows.first().innerText()).includes("WEB-DL")
+    )
+        failures.push("[origem] filtro WEB-DL não restringiu a lista visível");
+    if (!(await page.locator(".stream-bar").innerText()).includes("1 de 5"))
+        failures.push("[origem] contagem não refletiu o filtro aplicado");
+    await page
+        .locator('.stream-bar button[data-group="hdr"][data-value="Sem HDR"]')
+        .click();
+    if ((await rows.count()) !== 1)
+        failures.push(
+            "[origem] combinação com HDR alterou incorretamente a seleção WEB-DL",
+        );
+    await page.locator('.stream-bar button[data-reset="1"]').click();
+    if ((await rows.count()) !== 5)
+        failures.push("[origem] limpar filtros não restaurou todas as fontes");
+    await page.close();
+}
+
 async function checkWatchButtonNavigatesToStreamOptions() {
     const page = await browser.newPage({
         viewport: { width: 360, height: 800 },
@@ -2627,6 +2665,7 @@ try {
     await checkAddonAccessibilityAndOnboarding();
     await checkWatchButtonNavigatesToStreamOptions();
     await checkHdrStreamFilterRendersFilteredRows();
+    await checkSourceStreamFilterRendersFilteredRows();
     await checkTelemetryConsent();
     await check({ width: 360, height: 800 }, "celular");
     await check({ width: 1280, height: 800 }, "desktop");
