@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/google-tv-compose-focus-and-update-channel
+      - feat/stream-hdr-filter
 
 permissions:
   contents: write
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   format-and-validate:
-    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' }}
+    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/stream-hdr-filter' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout da branch do PR
@@ -50,8 +51,6 @@ jobs:
             web/tv-mode.js
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           )
-          # Arquivos com templates JS embutidos podem precisar de mais de uma
-          # passagem para estabilizar a formatação. Limita a três para evitar loop.
           for attempt in 1 2 3; do
             "$prettier" --plugin "$plugin" --write "${files[@]}"
             if "$prettier" --plugin "$plugin" --check "${files[@]}"; then
@@ -99,4 +98,4 @@ jobs:
           git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git commit -m "style: format PR 299 web files and Android manifest"
           git push origin "HEAD:${GITHUB_REF_NAME}"
-# Trigger inicial do autofix
+# Trigger temporário para formatar a PR #327
