@@ -2556,16 +2556,19 @@ async function checkHdrStreamFilterRendersFilteredRows() {
     if ((await rows.count()) !== 2)
         failures.push("[HDR] filtro Sem HDR não manteve apenas fontes SDR");
     if (
-        await page.locator("#view .stream").filter({ hasText: /HDR|Dolby Vision/i }).count()
-    )
-        failures.push("[HDR] fonte HDR permaneceu na lista após selecionar Sem HDR");
+        await page
+            .locator("#view .stream")
+            .filter({ hasText: /HDR|Dolby Vision/i })
+            .count()
+    ) {
+        failures.push(
+            "[HDR] fonte HDR permaneceu na lista após selecionar Sem HDR",
+        );
+    }
     if (!(await page.locator(".stream-bar").innerText()).includes("2 de 4"))
         failures.push("[HDR] contagem não refletiu a seleção Sem HDR");
 
-    await page
-        .locator("#view button")
-        .filter({ hasText: "Limpar filtros e mostrar todas" })
-        .click();
+    await page.locator('.stream-bar button[data-reset="1"]').click();
     if ((await rows.count()) !== 4)
         failures.push("[HDR] limpar Sem HDR não restaurou todas as fontes");
     await page.close();
