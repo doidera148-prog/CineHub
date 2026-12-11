@@ -404,9 +404,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )[0]
         combined_upload = android.split(
             "name: cinehub-android-phone-tv", 1
-        )[1].split(
-            "\\n  release:", 1
-        )[0]
+        )[1]
 
         self.assertIn("path: test-evidence/mobile/**", mobile_upload)
         self.assertIn("test-evidence/**", combined_upload)
