@@ -397,11 +397,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_android_mobile_evidence_is_uploaded_only_once(self):
         android = job_block(self.workflow, "android")
-        mobile_upload = (
-            android.split("name: cinehub-android-mobile-evidence", 1)[1]
-            .split("name: cinehub-android-phone-tv", 1)[0]
+        mobile_upload_start = android.index(
+            "name: cinehub-android-mobile-evidence"
+        ) + len("name: cinehub-android-mobile-evidence")
+        mobile_upload_end = android.index(
+            "name: cinehub-android-phone-tv", mobile_upload_start
         )
-        combined_upload = android.split("name: cinehub-android-phone-tv", 1)[1]
+        mobile_upload = android[mobile_upload_start:mobile_upload_end]
+        combined_upload_start = android.index("name: cinehub-android-phone-tv") + len(
+            "name: cinehub-android-phone-tv"
+        )
+        combined_upload = android[combined_upload_start:]
 
         self.assertIn("path: test-evidence/mobile/**", mobile_upload)
         self.assertIn("test-evidence/**", combined_upload)
