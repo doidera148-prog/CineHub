@@ -533,11 +533,11 @@
         const value = String(text || "");
         if (/(?:^|[^a-z0-9])remux(?:$|[^a-z0-9])/i.test(value))
             return "Remux";
-        if (/(?:^|[^a-z0-9])blu[\\s._-]?ray(?:$|[^a-z0-9])/i.test(value))
+        if (/(?:^|[^a-z0-9])blu[\s._-]?ray(?:$|[^a-z0-9])/i.test(value))
             return "BluRay";
-        if (/(?:^|[^a-z0-9])web[\\s._-]?dl(?:$|[^a-z0-9])/i.test(value))
+        if (/(?:^|[^a-z0-9])web[\s._-]?dl(?:$|[^a-z0-9])/i.test(value))
             return "WEB-DL";
-        if (/(?:^|[^a-z0-9])web[\\s._-]?rip(?:$|[^a-z0-9])/i.test(value))
+        if (/(?:^|[^a-z0-9])web[\s._-]?rip(?:$|[^a-z0-9])/i.test(value))
             return "WEBRip";
         if (/(?:^|[^a-z0-9])hdtv(?:$|[^a-z0-9])/i.test(value))
             return "HDTV";
