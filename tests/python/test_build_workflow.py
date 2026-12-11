@@ -344,6 +344,24 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             android,
         )
 
+    def test_android_screen_recording_stops_before_memory_profile(self):
+        android = job_block(self.workflow, "android")
+        stop = android.index("          stop_screen_recording\\n")
+        profile = android.index(
+            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
+        )
+        self.assertLess(
+            stop,
+            profile,
+            "A gravação deve terminar antes do perfil para não adicionar carga à medição.",
+        )
+        self.assertIn("          stop_screen_recording() {", android)
+        self.assertIn("            stop_screen_recording", android)
+        self.assertIn('echo "ended_after=connectedDebugAndroidTest"', android)
+        self.assertNotIn(
+            'echo "ended_after=instrumented_tests_and_memory_profile"', android
+        )
+
     def test_release_is_gated_by_all_build_jobs_and_publishes_all_formats(self):
         release = job_block(self.workflow, "release")
         for dependency in ("test", "lint", "web-smoke", "desktop", "android"):
