@@ -346,7 +346,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_android_screen_recording_stops_before_memory_profile(self):
         android = job_block(self.workflow, "android")
-        stop = android.index("          stop_screen_recording\\n")
+        stop = android.index("          stop_screen_recording\n")
         profile = android.index(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
         )
