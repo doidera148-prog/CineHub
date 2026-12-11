@@ -915,7 +915,11 @@ jobs:
           set -uo pipefail
           format_status=0
           ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat || format_status=$?
-          git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-format.patch"
+          ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintFormat || format_status=$?
+          git -C "$GITHUB_WORKSPACE" diff --binary -- \\
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src \\
+            src-tauri/plugins/tauri-plugin-android-updater/android/src \\
+            > "$RUNNER_TEMP/ktlint-format.patch"
           echo "Patch KtLint gerado: $(wc -l < "$RUNNER_TEMP/ktlint-format.patch") linhas"
           if [ "$format_status" -ne 0 ]; then
             echo "::warning::ktlintFormat reportou violações não auto-corrigíveis (exit $format_status); patch parcial preservado para revisão."
