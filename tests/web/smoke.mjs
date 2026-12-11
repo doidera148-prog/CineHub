@@ -2552,7 +2552,6 @@ async function checkHdrStreamFilterRendersFilteredRows() {
     await page.close();
 }
 
-
 async function checkWatchButtonNavigatesToStreamOptions() {
     const page = await browser.newPage({
         viewport: { width: 360, height: 800 },
@@ -2604,8 +2603,8 @@ try {
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();
     await checkAddonAccessibilityAndOnboarding();
-    await checkHdrStreamFilterRendersFilteredRows();
     await checkWatchButtonNavigatesToStreamOptions();
+    await checkHdrStreamFilterRendersFilteredRows();
     await checkTelemetryConsent();
     await check({ width: 360, height: 800 }, "celular");
     await check({ width: 1280, height: 800 }, "desktop");
