@@ -78,7 +78,6 @@ test('Android updater progress event contract reaches the Compose UI', () => {
   assert.match(compose, /testTag\("compose-update-download-progress"\)/);
 });
 
-
 test('web listener forwards progress into Compose settings', async () => {
   const listener = section(
     app,
@@ -87,14 +86,13 @@ test('web listener forwards progress into Compose settings', async () => {
   );
   const refreshCalls = [];
   let registeredEvent = '';
-  let progressHandler;
   const context = {
     window: {
       __TAURI__: {
         event: {
           listen: async (eventName, handler) => {
             registeredEvent = eventName;
-            progressHandler = handler;
+            context.progressHandler = handler;
             return () => {};
           },
         },

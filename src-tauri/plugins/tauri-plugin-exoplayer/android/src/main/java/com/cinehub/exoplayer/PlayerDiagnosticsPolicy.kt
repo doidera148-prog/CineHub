@@ -101,23 +101,20 @@ internal class PlayerDiagnosticsPolicy {
         bufferedDurationMs = durationMs.takeIf { it >= 0L }
     }
 
-    fun currentSnapshot(): PlayerDiagnosticsSnapshot =
-        PlayerDiagnosticsSnapshot(
-            droppedVideoFrames = droppedVideoFrames,
-            videoWidth = videoWidth,
-            videoHeight = videoHeight,
-            videoMimeType = videoMimeType,
-            videoCodec = videoCodec,
-            videoBitrateBps = videoBitrateBps,
-            videoBitrateKind = videoBitrateKind,
-            hdrType = hdrType,
-            videoDecoderType = videoDecoderType,
-            audioMimeType = audioMimeType,
-            audioCodec = audioCodec,
-            audioChannels = audioChannels,
-            audioSampleRateHz = audioSampleRateHz,
-            bufferedDurationMs = bufferedDurationMs
-        )
+    fun currentSnapshot(): PlayerDiagnosticsSnapshot = PlayerDiagnosticsSnapshot(droppedVideoFrames = droppedVideoFrames,
+        videoWidth = videoWidth,
+        videoHeight = videoHeight,
+        videoMimeType = videoMimeType,
+        videoCodec = videoCodec,
+        videoBitrateBps = videoBitrateBps,
+        videoBitrateKind = videoBitrateKind,
+        hdrType = hdrType,
+        videoDecoderType = videoDecoderType,
+        audioMimeType = audioMimeType,
+        audioCodec = audioCodec,
+        audioChannels = audioChannels,
+        audioSampleRateHz = audioSampleRateHz,
+        bufferedDurationMs = bufferedDurationMs)
 
     /**
      * Allows at most one UI publication per second. The first publication is immediate.
