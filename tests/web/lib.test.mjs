@@ -363,6 +363,11 @@ test("filtro de fontes por qualidade, idioma e addon", () => {
     assert.equal(L.qualityLabel("x 1080p"), "1080p");
     assert.equal(L.qualityLabel("x 4K HDR"), "4K");
     assert.equal(L.qualityLabel("x"), "Outras");
+    assert.equal(L.streamHdrLabel("Filme 4K HDR10+"), "HDR");
+    assert.equal(L.streamHdrLabel("Filme 1080p Dolby Vision"), "HDR");
+    assert.equal(L.streamHdrLabel("Filme 1080p HLG"), "HDR");
+    assert.equal(L.streamHdrLabel("Filme 1080p SDR"), "Sem HDR");
+    assert.equal(L.streamHdrLabel("Filme 1080p DVDRip"), "Sem HDR");
     assert.equal(
         L.filterStreams(list, { quality: ["1080p"], lang: [], addon: [] })
             .length,
@@ -381,6 +386,35 @@ test("filtro de fontes por qualidade, idioma e addon", () => {
     assert.equal(
         L.filterStreams(list, { quality: [], lang: [], addon: [] }).length,
         3,
+    );
+    const hdrStreams = [
+        { title: "Filme 4K HDR10+" },
+        { title: "Filme 1080p Dolby Vision" },
+        { title: "Filme 1080p SDR" },
+    ];
+    assert.deepEqual(
+        Array.from(
+            L.filterStreams(hdrStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: ["HDR"],
+            }),
+            (stream) => stream.title,
+        ),
+        ["Filme 4K HDR10+", "Filme 1080p Dolby Vision"],
+    );
+    assert.deepEqual(
+        Array.from(
+            L.filterStreams(hdrStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: ["Sem HDR"],
+            }),
+            (stream) => stream.title,
+        ),
+        ["Filme 1080p SDR"],
     );
 });
 
