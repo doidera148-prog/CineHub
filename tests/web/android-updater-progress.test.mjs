@@ -79,7 +79,7 @@ test('Android updater progress event contract reaches the Compose UI', () => {
 });
 
 
-test('web progress listener forwards the native event into Compose settings', async () => {
+test('web listener forwards progress into Compose settings', async () => {
   const listener = section(
     app,
     'async function listenAndroidUpdaterProgress()',
