@@ -6,6 +6,6 @@
     "test": "node smoke.mjs && node --test lib.test.mjs pwa.test.mjs telemetry.test.mjs stream-episode-fallback.test.mjs android-updater-progress.test.mjs"
   },
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   }
 }
