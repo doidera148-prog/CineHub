@@ -1511,13 +1511,18 @@ jobs:
           SCREEN_RECORD_PID=""
           mkdir -p "$SCREEN_RECORD_DIR"
           rm -f "$SCREEN_RECORD_STOP"
-          collect_google_tv_evidence() {
-            set +e
-            # Finaliza screenrecord para fechar o contêiner MP4 antes do upload.
+          SCREEN_RECORD_STOPPED=false
+          stop_screen_recording() {
+            if [ "${SCREEN_RECORD_STOPPED:-false}" = true ]; then
+              return 0
+            fi
+            SCREEN_RECORD_STOPPED=true
+            # Encerra a captura após os testes para não contaminar o perfil de memória.
             touch "$SCREEN_RECORD_STOP"
             adb -s "$ADB_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
             if [ -n "${SCREEN_RECORD_PID:-}" ]; then
               wait "$SCREEN_RECORD_PID" 2>/dev/null || true
+              SCREEN_RECORD_PID=""
             fi
             if [ -f "$SCREEN_RECORD_LOG" ]; then
               cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
@@ -1529,12 +1534,16 @@ jobs:
                 echo "bitrate=2000000"
                 echo "segment_limit_seconds=170"
                 echo "started_before=connectedDebugAndroidTest"
-                echo "ended_after=instrumented_tests_and_memory_profile"
+                echo "ended_after=connectedDebugAndroidTest"
                 find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
               } > test-evidence/screen-recording/recording-index.txt
             else
               echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
             fi
+          }
+          collect_google_tv_evidence() {
+            set +e
+            stop_screen_recording
             evidence="test-evidence/compose-focus"
             mkdir -p "$evidence" test-evidence/android-test-results
             adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
@@ -1641,9 +1650,19 @@ jobs:
               sleep "$delay"
             done
           )
-          # Perfil automatizado de memória do processo Android; somente emulador.
+          # A captura de tela é evidência dos testes, não parte da medição de memória.
+          # O trap mantém a coleta em caso de falha; aqui encerramos antes do perfil.
+          stop_screen_recording
+          # PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.
           mkdir -p memory-profile
-          bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            profile_duration=180
+            echo "Executando perfil completo de memória (180s)."
+          else
+            profile_duration=30
+            echo "Executando smoke de memória (30s); perfil completo fica no nightly/manual."
+          fi
+          bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile
           check_app_alive "após os testes instrumentados da shell Jetpack Compose"
           # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
           adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"
