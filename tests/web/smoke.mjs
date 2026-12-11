@@ -2579,11 +2579,31 @@ async function checkSourceStreamFilterRendersFilteredRows() {
         viewport: { width: 1280, height: 800 },
     });
     await page.addInitScript(`window.__streamListForTest = [
-        { name: "Remux", title: "Filme 4K REMUX HDR10+", url: "https://stream.test/remux.mkv" },
-        { name: "BluRay", title: "Filme 1080p Blu-ray", url: "https://stream.test/bluray.mkv" },
-        { name: "WEB-DL", title: "Filme 1080p WEB-DL", url: "https://stream.test/webdl.mp4" },
-        { name: "WEBRip", title: "Filme 720p WEBRip", url: "https://stream.test/webrip.mp4" },
-        { name: "Sem origem", title: "Filme 1080p", url: "https://stream.test/unknown.mp4" },
+        {
+            name: "Remux",
+            title: "Filme 4K REMUX HDR10+",
+            url: "https://stream.test/remux.mkv",
+        },
+        {
+            name: "BluRay",
+            title: "Filme 1080p Blu-ray",
+            url: "https://stream.test/bluray.mkv",
+        },
+        {
+            name: "WEB-DL",
+            title: "Filme 1080p WEB-DL",
+            url: "https://stream.test/webdl.mp4",
+        },
+        {
+            name: "WEBRip",
+            title: "Filme 720p WEBRip",
+            url: "https://stream.test/webrip.mp4",
+        },
+        {
+            name: "Sem origem",
+            title: "Filme 1080p",
+            url: "https://stream.test/unknown.mp4",
+        },
     ];
     ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
