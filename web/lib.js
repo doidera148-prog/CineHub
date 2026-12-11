@@ -137,7 +137,7 @@
         if (id) keys.push("id:" + id);
         const title = str(meta.name)
             .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
+                       .replace(/[\u0300-\u036f]/g, "")
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, " ")
             .trim();
@@ -532,7 +532,7 @@
     function streamSourceLabel(text) {
         const normalized = String(text || "")
             .toLowerCase()
-            .replace(/[\\s._]+/g, "-");
+             .replace(/[\s._]+/g, "-");
         const labels = new Set(
             normalized.match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || [],
         );
