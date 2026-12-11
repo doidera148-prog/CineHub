@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -42,7 +42,11 @@ test('Android updater progress event contract reaches the Compose UI', () => {
   assert.match(listener, /Number\(payload\.downloadedBytes\)/);
   assert.match(listener, /Number\(payload\.totalBytes\)/);
   assert.match(listener, /Math\.max\(0, Math\.min\(100,/);
-  assert.match(listener, /\['download', 'verify', 'ready'\]\.includes\(payload\.phase\)/);
+  assert.match(listener, /androidUpdateProgress = \{/);
+  assert.match(
+    listener,
+    /\['download', 'verify', 'ready'\]\.includes\(payload\.phase\)/,
+  );
   assert.match(app, /void listenAndroidUpdaterProgress\(\);/);
 
   // The normalized event state must be serialized into the native Compose session.
@@ -53,7 +57,10 @@ test('Android updater progress event contract reaches the Compose UI', () => {
   );
   assert.match(settings, /updateProgress:\s*androidUpdateProgress/);
   assert.match(settings, /updateDownloading:\s*androidUpdateInstallInProgress/);
-  assert.match(listener, /loadComposeSettings\('', \{ refreshDiagnostics: false, refreshTorrentStats: false \}\)/);
+  assert.match(
+    listener,
+    /loadComposeSettings\('', \{ refreshDiagnostics: false, refreshTorrentStats: false \}\)/,
+  );
 
   // Compose consumes the same field names and renders all documented phases.
   assert.match(compose, /optJSONObject\("updateProgress"\)/);
@@ -67,7 +74,16 @@ test('Android updater progress event contract reaches the Compose UI', () => {
 });
 
 test('native updater emits download, verification, and ready phases', () => {
-  assert.match(updater, /emitDownloadProgress\(downloaded, asset\.size, asset\.name, "download"\)/);
-  assert.match(updater, /emitDownloadProgress\(downloaded, asset\.size, asset\.name, "verify"\)/);
-  assert.match(updater, /emitDownloadProgress\(asset\.size, asset\.size, asset\.name, "ready"\)/);
+  assert.match(
+    updater,
+    /emitDownloadProgress\(downloaded, asset\.size, asset\.name, "download"\)/,
+  );
+  assert.match(
+    updater,
+    /emitDownloadProgress\(downloaded, asset\.size, asset\.name, "verify"\)/,
+  );
+  assert.match(
+    updater,
+    /emitDownloadProgress\(asset\.size, asset\.size, asset\.name, "ready"\)/,
+  );
 });
