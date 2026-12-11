@@ -1635,9 +1635,16 @@ jobs:
               sleep "$delay"
             done
           )
-          # Perfil automatizado de memória do processo Android; somente emulador.
+          # PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.
           mkdir -p memory-profile
-          bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            profile_duration=180
+            echo "Executando perfil completo de memória (180s)."
+          else
+            profile_duration=30
+            echo "Executando smoke de memória (30s); perfil completo fica no nightly/manual."
+          fi
+          bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile
           check_app_alive "após os testes instrumentados da shell Jetpack Compose"
           # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
           adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"

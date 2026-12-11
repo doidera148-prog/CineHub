@@ -320,6 +320,30 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
+    def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
+        android = job_block(self.workflow, "android")
+        profile = android.split(
+            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
+            1,
+        )[1].split(
+            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
+            1,
+        )[0]
+        self.assertIn(
+            'if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then',
+            profile,
+        )
+        self.assertIn("profile_duration=180", profile)
+        self.assertIn("profile_duration=30", profile)
+        self.assertIn(
+            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
+            android,
+        )
+        self.assertNotIn(
+            "bash tests/android/profile-emulator-memory.sh 180 5 memory-profile",
+            android,
+        )
+
     def test_release_is_gated_by_all_build_jobs_and_publishes_all_formats(self):
         release = job_block(self.workflow, "release")
         for dependency in ("test", "lint", "web-smoke", "desktop", "android"):
