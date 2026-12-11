@@ -67,7 +67,10 @@ test('Android updater progress event contract reaches the Compose UI', () => {
   );
   assert.match(
     listener,
-    /loadComposeSettings\('', \{ refreshDiagnostics: false, refreshTorrentStats: false \}\)/,
+    /loadComposeSettings\(
+      '',
+      \{ refreshDiagnostics: false, refreshTorrentStats: false \},
+    \)/,
   );
 
   // Compose consumes the same field names and renders all documented phases.
