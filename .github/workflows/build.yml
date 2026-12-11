@@ -598,6 +598,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Restaurar cache da imagem Android mobile API 34
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Cache apenas da imagem imutável; o AVD/userdata é recriado em cada execução.
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: ${{ runner.os }}-android-api34-google-apis-x86_64-system-image-v1
       - name: Android SDK e NDK
         shell: bash
         run: |
@@ -990,7 +996,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*', 'src-tauri/plugins/**/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/**/gradle/libs.versions.toml', 'src-tauri/gen/android/**/build.gradle*', 'src-tauri/gen/android/**/settings.gradle*', 'src-tauri/gen/android/**/gradle.properties') }}
       - name: Verificar geração dos APKs
         run: |
           set -euo pipefail
