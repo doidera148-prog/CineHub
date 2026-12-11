@@ -1,1 +1,1 @@
-[2026-12-11] [fix] Corrige troca de canal do atualizador Android durante consultas concorrentes e atualiza feedback visual em web/app.js; adiciona regressão em tests/python/test_build_workflow.py.
+[2026-12-11] [fix] Formata teste de regressão do canal de atualização Android em tests/python/test_build_workflow.py para satisfazer Ruff.
