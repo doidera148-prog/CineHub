@@ -1678,6 +1678,7 @@ jobs:
             signed/*.apk.idsig
             audit/*.txt
             test-evidence/**
+            !test-evidence/mobile/**
             memory-profile/
 
   release:
