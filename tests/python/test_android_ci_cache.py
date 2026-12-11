@@ -9,7 +9,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 
 def android_job(workflow):
     match = re.search(
-        r"(?ms)^  android:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\\Z)",
+        r"(?ms)^  android:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)",
         workflow,
     )
     if not match:
