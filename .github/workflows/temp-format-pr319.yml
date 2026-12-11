@@ -1,0 +1,36 @@
+name: Temporary Prettier fix for PR 319
+
+on:
+  push:
+    branches:
+      - feat/android-updater-download-progress-mainline
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/android-updater-download-progress-mainline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Format the failing test with the repository Prettier version
+        run: |
+          npm install --prefix "$RUNNER_TEMP/format-tools" --no-save --ignore-scripts --no-audit --no-fund prettier@3.6.2
+          "$RUNNER_TEMP/format-tools/node_modules/.bin/prettier" --write tests/web/android-updater-progress.test.mjs
+          "$RUNNER_TEMP/format-tools/node_modules/.bin/prettier" --check tests/web/android-updater-progress.test.mjs
+      - name: Commit formatted file
+        run: |
+          if git diff --quiet -- tests/web/android-updater-progress.test.mjs; then
+            echo "Already formatted"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/web/android-updater-progress.test.mjs
+          git commit -m "style(android-updater): apply Prettier to progress test"
+          git push origin HEAD:feat/android-updater-download-progress-mainline
