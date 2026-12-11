@@ -39,7 +39,9 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
         cache = self.android.find("Restaurar cache da imagem Android mobile API 34")
         sdk = self.android.find("Android SDK e NDK")
         self.assertGreaterEqual(cache, 0, "Cache da imagem mobile ausente")
-        self.assertGreater(sdk, cache, "A imagem precisa ser restaurada antes do sdkmanager")
+        self.assertGreater(
+            sdk, cache, "A imagem precisa ser restaurada antes do sdkmanager"
+        )
         cache_block = self.android[cache:sdk]
         self.assertIn(
             "/usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64",
