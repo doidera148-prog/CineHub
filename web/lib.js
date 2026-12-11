@@ -533,9 +533,7 @@
         const normalized = String(text || "")
             .toLowerCase()
             .replace(/[\s._]+/g, " ");
-        const labels = new Set(
-            normalized.split(/[^a-z0-9-]+/).filter(Boolean),
-        );
+        const labels = new Set(normalized.split(/[^a-z0-9-]+/).filter(Boolean));
         if (labels.has("remux")) return "Remux";
         if (labels.has("blu-ray")) return "BluRay";
         if (labels.has("web-dl")) return "WEB-DL";
