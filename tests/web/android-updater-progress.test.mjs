@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -75,6 +76,66 @@ test('Android updater progress event contract reaches the Compose UI', () => {
   assert.match(compose, /"verify"\s*->\s*"Download concluído/);
   assert.match(compose, /"ready"\s*->\s*"APK verificado/);
   assert.match(compose, /testTag\("compose-update-download-progress"\)/);
+});
+
+
+test('web progress listener forwards the native event into Compose settings', async () => {
+  const listener = section(
+    app,
+    'async function listenAndroidUpdaterProgress()',
+    'void listenAndroidUpdaterProgress();',
+  );
+  const refreshCalls = [];
+  let registeredEvent = '';
+  let progressHandler;
+  const context = {
+    window: {
+      __TAURI__: {
+        event: {
+          listen: async (eventName, handler) => {
+            registeredEvent = eventName;
+            progressHandler = handler;
+            return () => {};
+          },
+        },
+      },
+      CineHubNative: { currentScreen: 'settings' },
+    },
+    loadComposeSettings: (...args) => refreshCalls.push(args),
+    logEvent: () => {},
+  };
+  const dispatch = runInNewContext(
+    `(() => {
+      let androidUpdateProgressUnlisten = null;
+      let androidUpdateProgress = null;
+      let androidUpdateProgressRefreshAt = 0;
+      ${listener}
+      return async (payload) => {
+        await listenAndroidUpdaterProgress();
+        globalThis.progressHandler({ payload });
+        return androidUpdateProgress;
+      };
+    })()`,
+    context,
+  );
+
+  const progress = await dispatch({
+    downloadedBytes: 5 * 1024 * 1024,
+    totalBytes: 10 * 1024 * 1024,
+    assetName: 'app-arm64-release.apk',
+    phase: 'verify',
+  });
+
+  assert.equal(registeredEvent, 'plugin:android-updater|download-progress');
+  assert.equal(progress.downloadedBytes, 5 * 1024 * 1024);
+  assert.equal(progress.totalBytes, 10 * 1024 * 1024);
+  assert.equal(progress.percent, 50);
+  assert.equal(progress.assetName, 'app-arm64-release.apk');
+  assert.equal(progress.phase, 'verify');
+  assert.equal(refreshCalls.length, 1);
+  assert.equal(refreshCalls[0][0], '');
+  assert.equal(refreshCalls[0][1].refreshDiagnostics, false);
+  assert.equal(refreshCalls[0][1].refreshTorrentStats, false);
 });
 
 test('native updater emits download, verification, and ready phases', () => {
