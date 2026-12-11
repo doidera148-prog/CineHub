@@ -1528,5 +1528,19 @@ inspect_node(root)
         )
 
 
+    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(self):
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("let androidUpdateCheckPromiseChannel = '';", app_js)
+        self.assertIn("androidUpdateCheckPromiseChannel === channel", app_js)
+        self.assertIn("if (androidUpdateCheckPromise === operation)", app_js)
+        channel_action = app_js.split("case 'updater_action':", 1)[1].split(
+            "case 'telemetry_consent':", 1
+        )[0]
+        self.assertLess(
+            channel_action.index("await loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false });"),
+            channel_action.index("await checkAndroidUpdate({ manual: true, channel: value });"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

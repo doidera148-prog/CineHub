@@ -646,6 +646,8 @@ async function handleNativeComposeEvent(event) {
           if (!['stable', 'beta'].includes(value)) return;
           selectedAndroidUpdateChannel = value;
           store.set(ANDROID_UPDATE_CHANNEL_KEY, value);
+          androidUpdateStatusOverride = `Consultando o canal ${value === 'beta' ? 'Beta' : 'Estável'}…`;
+          await loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false });
           await call('plugin:android-updater|configureNotifications', { channel: value });
           pendingAndroidUpdate = store.get(androidUpdatePendingKey(value), null);
           if (!pendingAndroidUpdate || pendingAndroidUpdate.updateAvailable !== true) pendingAndroidUpdate = null;
@@ -3690,6 +3692,7 @@ let lastAndroidUpdateResult = null;
 let androidUpdateCheckError = '';
 let androidUpdateChecking = false;
 let androidUpdateCheckPromise = null;
+let androidUpdateCheckPromiseChannel = '';
 let refreshAndroidUpdateUi = null;
 
 // Segue o EditalRadar: verifica silenciosamente na inicialização e limita a
@@ -3750,7 +3753,9 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
   ) {
     return null;
   }
-  if (androidUpdateCheckPromise) return androidUpdateCheckPromise;
+  if (androidUpdateCheckPromise && androidUpdateCheckPromiseChannel === channel) {
+    return androidUpdateCheckPromise;
+  }
 
   androidUpdateChecking = true;
   androidUpdateCheckError = '';
@@ -3766,16 +3771,22 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     return result;
   })();
   androidUpdateCheckPromise = operation;
+  androidUpdateCheckPromiseChannel = channel;
 
   try {
     return await operation;
   } catch (error) {
-    androidUpdateCheckError = error.message || String(error);
+    if (channel === selectedAndroidUpdateChannel) {
+      androidUpdateCheckError = error.message || String(error);
+    }
     throw error;
   } finally {
-    androidUpdateChecking = false;
-    androidUpdateCheckPromise = null;
-    refreshAndroidUpdateUi?.();
+    if (androidUpdateCheckPromise === operation) {
+      androidUpdateChecking = false;
+      androidUpdateCheckPromise = null;
+      androidUpdateCheckPromiseChannel = '';
+      refreshAndroidUpdateUi?.();
+    }
   }
 }
 const DESKTOP_UPDATE_CHANNEL_KEY = 'desktopUpdateChannel';
