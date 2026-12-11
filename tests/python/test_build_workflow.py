@@ -395,6 +395,25 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(audit_check=audit_check):
                 self.assertIn(audit_check, android)
 
+    def test_android_mobile_evidence_is_uploaded_only_once(self):
+        android = job_block(self.workflow, "android")
+        mobile_upload = android.split(
+            "name: cinehub-android-mobile-evidence", 1
+        )[1].split(
+            "name: cinehub-android-phone-tv", 1
+        )[0]
+        combined_upload = android.split(
+            "name: cinehub-android-phone-tv", 1
+        )[1]
+
+        self.assertIn("path: test-evidence/mobile/**", mobile_upload)
+        self.assertIn("test-evidence/**", combined_upload)
+        self.assertIn(
+            "!test-evidence/mobile/**",
+            combined_upload,
+            "Evidências mobile já têm artefato próprio e não devem ser reenviadas.",
+        )
+
     def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
         self,
     ):
