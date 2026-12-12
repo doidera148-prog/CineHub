@@ -326,6 +326,11 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-tv-search-input").performTextInput("CineHub")
         composeRule.onNodeWithTag("compose-tv-search-input").assertIsFocused()
         composeRule.onNodeWithTag("compose-tv-search-submit").assertIsEnabled()
+        // The Google TV IME owns D-pad navigation while its on-screen keyboard is open.
+        // Dismiss it first, then verify that the app's own focus route reaches Buscar.
+        device.pressBack()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-search-input").assertIsFocused()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-submit").assertIsFocused()
