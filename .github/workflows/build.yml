@@ -1309,6 +1309,27 @@ jobs:
           hw.lcd.density=213
           EOF
           command -v adb
+          # Impede que uma chamada ADB bloqueada prenda o job até o timeout global.
+          # screenrecord pode durar 170s; instalação e pull recebem janelas próprias.
+          adb() {
+            local timeout_seconds=45 arg
+            for arg in "$@"; do
+              case "$arg" in
+                screenrecord) timeout_seconds=190 ;;
+                install) timeout_seconds=180 ;;
+                pull) timeout_seconds=90 ;;
+              esac
+            done
+            if timeout --signal=TERM --kill-after=5s "${timeout_seconds}s" command adb "$@"; then
+              return 0
+            else
+              local status=$?
+              if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+                echo "::error::Comando ADB excedeu o limite individual de ${timeout_seconds}s: $*" >&2
+              fi
+              return "$status"
+            fi
+          }
           # O runner é efêmero: reinicia o servidor ADB e desativa a autorização
           # por chave RSA do emulador para evitar o estado "device unauthorized".
           adb kill-server || true
