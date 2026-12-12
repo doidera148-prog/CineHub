@@ -4602,7 +4602,12 @@ internal fun CineHubTvSessionScreen(
                             .onPreviewKeyEvent { event ->
                                 val nativeEvent = event.nativeKeyEvent
                                 if (nativeEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                                    if (nativeEvent.action == KeyEvent.ACTION_UP) {
+                                    // Consuming ACTION_DOWN may prevent Compose from delivering
+                                    // ACTION_UP to this field. Move focus on the initial press.
+                                    if (
+                                        nativeEvent.action == KeyEvent.ACTION_DOWN &&
+                                        nativeEvent.repeatCount == 0
+                                    ) {
                                         val focusRequested = runCatching {
                                             searchSubmitFocusRequester.requestFocus()
                                         }.getOrDefault(false)
