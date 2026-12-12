@@ -1527,7 +1527,6 @@ inspect_node(root)
             rules,
         )
 
-
     def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(
         self,
     ):
@@ -1547,6 +1546,7 @@ inspect_node(root)
                 "await checkAndroidUpdate({ manual: true, channel: value });"
             ),
         )
+
 
 if __name__ == "__main__":
     unittest.main()
