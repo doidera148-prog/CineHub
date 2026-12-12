@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
@@ -361,7 +362,7 @@ class CineHubFullJourneyTest {
         host.showRoute("addons")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Addon instalado").assertExists()
-        composeRule.onNodeWithText("Catálogo da comunidade").assertExists()
+        composeRule.onNodeWithText("Catálogo da comunidade").performScrollTo().assertExists()
         captureStep("tv-06-addons")
 
         host.showRoute("library")
