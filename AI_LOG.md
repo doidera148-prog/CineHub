@@ -1,5 +1,5 @@
 <!-- prettier-ignore -->
-
+[2026-12-12] [fix] Posiciona prettier-ignore imediatamente antes do primeiro registro, sem linha em branco intermediária, para que o Prettier reconheça a diretiva em AI_LOG.md.
 [2026-12-12] [fix] Ajusta a diretiva prettier-ignore e separa o comentário do bloco de registros para que o Prettier valide AI_LOG.md sem reformatar o histórico.
 [2026-12-12] [test] Faz a própria LazyColumn de add-ons rolar até o cabeçalho do catálogo comunitário na jornada Google TV e valida sua visibilidade, evitando performScrollTo direto em nó interno sem ancestral rolável resolvido em CineHubFullJourneyTest.kt.
 [2026-12-12] [test] Faz a jornada Google TV rolar a LazyColumn de add-ons até o cabeçalho do catálogo comunitário antes da asserção, evitando falso negativo por item fora da composição/viewport em CineHubFullJourneyTest.kt.
