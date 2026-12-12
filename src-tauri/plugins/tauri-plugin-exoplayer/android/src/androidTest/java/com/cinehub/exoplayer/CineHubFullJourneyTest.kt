@@ -325,6 +325,7 @@ class CineHubFullJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-input").performTextInput("CineHub")
         composeRule.onNodeWithTag("compose-tv-search-input").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-search-submit").assertIsEnabled()
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-search-submit").assertIsFocused()
