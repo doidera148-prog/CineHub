@@ -68,7 +68,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: ${{ needs.prepare-release.outputs.should_release == 'true' }}", desktop
         )
         self.assertIn("platform: ${{ fromJSON(", desktop)
-        self.assertIn('["ubuntu-22.04", "windows-latest", "macos-latest"]', desktop)
+        self.assertIn('["ubuntu-24.04", "windows-latest", "macos-latest"]', desktop)
         self.assertIn('["windows-latest"]', desktop)
         self.assertNotIn(
             "github.event_name == 'pull_request'",
@@ -211,7 +211,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_desktop_matrix_preserves_platforms_and_windows_mpv_build(self):
         desktop = job_block(self.workflow, "desktop")
-        for platform in ("ubuntu-22.04", "windows-latest", "macos-latest"):
+        for platform in ("ubuntu-24.04", "windows-latest", "macos-latest"):
             with self.subTest(platform=platform):
                 self.assertIn(platform, desktop)
         self.assertIn(
@@ -320,6 +320,49 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
+    def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
+        android = job_block(self.workflow, "android")
+        profile = android.split(
+            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
+            1,
+        )[1].split(
+            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
+            1,
+        )[0]
+        self.assertIn(
+            'if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then',
+            profile,
+        )
+        self.assertIn("profile_duration=180", profile)
+        self.assertIn("profile_duration=30", profile)
+        self.assertIn(
+            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
+            android,
+        )
+        self.assertNotIn(
+            "bash tests/android/profile-emulator-memory.sh 180 5 memory-profile",
+            android,
+        )
+
+    def test_android_screen_recording_stops_before_memory_profile(self):
+        android = job_block(self.workflow, "android")
+        stop = android.index("          stop_screen_recording\n")
+        profile = android.index(
+            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
+        )
+        self.assertLess(
+            stop,
+            profile,
+            "A gravação deve terminar antes do perfil para não adicionar carga à medição.",
+        )
+        self.assertIn("          stop_screen_recording() {", android)
+        self.assertIn("            stop_screen_recording", android)
+        self.assertIn("tests/android/merge-screen-recordings.sh", android)
+        self.assertIn("test-evidence/screen-recording/full-journey.mp4", android)
+        self.assertNotIn(
+            'echo "ended_after=instrumented_tests_and_memory_profile"', android
+        )
+
     def test_release_is_gated_by_all_build_jobs_and_publishes_all_formats(self):
         release = job_block(self.workflow, "release")
         for dependency in ("test", "lint", "web-smoke", "desktop", "android"):
@@ -352,9 +395,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_build_jobs_use_expected_runners_and_checkout_source(self):
         expected_runners = {
-            "test": "runs-on: ubuntu-22.04",
-            "lint": "runs-on: ubuntu-22.04",
-            "web-smoke": "runs-on: ubuntu-22.04",
+            "test": "runs-on: ubuntu-24.04",
+            "lint": "runs-on: ubuntu-24.04",
+            "web-smoke": "runs-on: ubuntu-24.04",
             "desktop": "runs-on: ${{ matrix.platform }}",
             "android": "runs-on: ubuntu-24.04",
         }
@@ -394,6 +437,28 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             with self.subTest(audit_check=audit_check):
                 self.assertIn(audit_check, android)
+
+    def test_android_mobile_evidence_is_uploaded_only_once(self):
+        android = job_block(self.workflow, "android")
+        mobile_upload_start = android.index(
+            "name: cinehub-android-mobile-evidence"
+        ) + len("name: cinehub-android-mobile-evidence")
+        mobile_upload_end = android.index(
+            "name: cinehub-android-phone-tv", mobile_upload_start
+        )
+        mobile_upload = android[mobile_upload_start:mobile_upload_end]
+        combined_upload_start = android.index("name: cinehub-android-phone-tv") + len(
+            "name: cinehub-android-phone-tv"
+        )
+        combined_upload = android[combined_upload_start:]
+
+        self.assertIn("path: test-evidence/mobile/**", mobile_upload)
+        self.assertIn("test-evidence/**", combined_upload)
+        self.assertIn(
+            "!test-evidence/mobile/**",
+            combined_upload,
+            "Evidências mobile já têm artefato próprio e não devem ser reenviadas.",
+        )
 
     def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
         self,
@@ -1344,7 +1409,7 @@ inspect_node(root)
         release = job_block(self.workflow, "release")
         self.assertIn("fromJSON(github.event_name == 'push'", desktop)
         self.assertIn("'[\"windows-latest\"]'", desktop)
-        self.assertIn('\'["ubuntu-22.04", "windows-latest", "macos-latest"]\'', desktop)
+        self.assertIn('\'["ubuntu-24.04", "windows-latest", "macos-latest"]\'', desktop)
         self.assertIn("'[updater-homologation]'", desktop)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
@@ -1493,7 +1558,8 @@ inspect_node(root)
         for required in (
             "tests/android/merge-screen-recordings.sh",
             "full-journey.mp4",
-            "cinehub-journey/",
+            "files/cinehub-journey",
+            'pull "$screenshot_source/."',
             "recording_status=$RECORDING_STATUS",
             'SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots"',
             "de 15 screenshots",
@@ -1539,6 +1605,26 @@ inspect_node(root)
         ):
             with self.subTest(journey=required):
                 self.assertIn(required, journey)
+
+    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(
+        self,
+    ):
+        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
+        self.assertIn("let androidUpdateCheckPromiseChannel = '';", app_js)
+        self.assertIn("androidUpdateCheckPromiseChannel === channel", app_js)
+        self.assertIn("if (androidUpdateCheckPromise === operation)", app_js)
+        channel_action = app_js.split("case 'updater_action':", 1)[1].split(
+            "case 'telemetry_consent':", 1
+        )[0]
+        self.assertLess(
+            channel_action.index(
+                "await loadComposeSettings('', { refreshDiagnostics: false, "
+                "refreshTorrentStats: false });"
+            ),
+            channel_action.index(
+                "await checkAndroidUpdate({ manual: true, channel: value });"
+            ),
+        )
 
 
 if __name__ == "__main__":

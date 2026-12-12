@@ -154,6 +154,21 @@ hw.lcd.height=1920
 hw.lcd.density=420
 EOF
 
+# GitHub-hosted runners podem expor /dev/kvm sem conceder acesso ao usuário runner.
+# Ajusta somente o owner do dispositivo efêmero para habilitar a aceleração do AVD.
+if [[ -e /dev/kvm ]]; then
+  sudo chown "$(id -un)" /dev/kvm
+  sudo chmod u+rw /dev/kvm
+  if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+    echo "::error::O runner não recebeu acesso de leitura/escrita a /dev/kvm."
+    ls -l /dev/kvm || true
+    exit 1
+  fi
+else
+  echo "::error::/dev/kvm não está disponível neste runner; não é possível iniciar o AVD x86_64 com aceleração."
+  exit 1
+fi
+
 adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -memory 1536 \
   -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save \

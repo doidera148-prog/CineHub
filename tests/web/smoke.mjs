@@ -41,7 +41,7 @@ await new Promise((resolveListen) =>
     server.listen(0, "127.0.0.1", resolveListen),
 );
 const base = `http://127.0.0.1:${server.address().port}`;
-const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:[window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{})}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); ${fixtures}`;
 const routes = [
     "#/",
@@ -2502,6 +2502,136 @@ async function checkAddonAccessibilityAndOnboarding() {
     await page.close();
 }
 
+async function checkHdrStreamFilterRendersFilteredRows() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.addInitScript(`window.__streamListForTest = [
+        { name: "HDR 4K", title: "Filme 4K HDR10+", url: "https://stream.test/hdr-4k.mkv", mimeType: "video/x-matroska" },
+        { name: "Dolby Vision", title: "Filme 1080p Dolby Vision", url: "https://stream.test/dv.mkv", mimeType: "video/x-matroska" },
+        { name: "SDR 1080p", title: "Filme 1080p SDR", url: "https://stream.test/sdr-1080p.mp4", mimeType: "video/mp4" },
+        { name: "SDR 720p", title: "Filme 720p SDR", url: "https://stream.test/sdr-720p.mp4", mimeType: "video/mp4" },
+    ];
+    ${fixturesWithConsent}`);
+    await page.goto(`${base}/#/detail/movie/tt1`);
+    const rows = page.locator("#view .stream");
+    await rows.first().waitFor({ state: "visible" });
+    const hdr = page.locator(
+        '.stream-bar button[data-group="hdr"][data-value="HDR"]',
+    );
+    await hdr.click();
+    if ((await rows.count()) !== 2)
+        failures.push("[HDR] filtro não removeu visualmente os streams SDR");
+    if (!(await page.locator(".stream-bar").innerText()).includes("2 de 4"))
+        failures.push("[HDR] contagem não refletiu os streams visíveis");
+    if (await page.locator("#view .stream").filter({ hasText: "SDR" }).count())
+        failures.push("[HDR] stream SDR permaneceu na lista após filtrar HDR");
+    await page
+        .locator('.stream-bar button[data-group="quality"][data-value="720p"]')
+        .click();
+    if ((await rows.count()) !== 0)
+        failures.push(
+            "[HDR] combinação sem resultados não limpou as linhas antigas",
+        );
+    if (!(await page.locator(".stream-bar").innerText()).includes("0 de 4"))
+        failures.push("[HDR] contagem do estado vazio não corresponde a zero");
+    if (
+        !(await page.locator("#view").innerText()).includes(
+            "Nenhuma fonte corresponde",
+        )
+    )
+        failures.push("[HDR] estado vazio não foi apresentado");
+    await page
+        .locator("#view button")
+        .filter({ hasText: "Limpar filtros e mostrar todas" })
+        .click();
+    if ((await rows.count()) !== 4)
+        failures.push("[HDR] limpar filtros não restaurou todas as fontes");
+    if (!(await page.locator(".stream-bar").innerText()).includes("4 fontes"))
+        failures.push("[HDR] contagem não foi restaurada após limpar filtros");
+
+    await page
+        .locator('.stream-bar button[data-group="hdr"][data-value="Sem HDR"]')
+        .click();
+    if ((await rows.count()) !== 2)
+        failures.push("[HDR] filtro Sem HDR não manteve apenas fontes SDR");
+    if (
+        await page
+            .locator("#view .stream")
+            .filter({ hasText: /HDR|Dolby Vision/i })
+            .count()
+    ) {
+        failures.push(
+            "[HDR] fonte HDR permaneceu na lista após selecionar Sem HDR",
+        );
+    }
+    if (!(await page.locator(".stream-bar").innerText()).includes("2 de 4"))
+        failures.push("[HDR] contagem não refletiu a seleção Sem HDR");
+
+    await page.locator('.stream-bar button[data-reset="1"]').click();
+    if ((await rows.count()) !== 4)
+        failures.push("[HDR] limpar Sem HDR não restaurou todas as fontes");
+    await page.close();
+}
+
+async function checkSourceStreamFilterRendersFilteredRows() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.addInitScript(`window.__streamListForTest = [
+        {
+            name: "Remux",
+            title: "Filme 4K REMUX HDR10+",
+            url: "https://stream.test/remux.mkv",
+        },
+        {
+            name: "BluRay",
+            title: "Filme 1080p Blu-ray",
+            url: "https://stream.test/bluray.mkv",
+        },
+        {
+            name: "WEB-DL",
+            title: "Filme 1080p WEB-DL",
+            url: "https://stream.test/webdl.mp4",
+        },
+        {
+            name: "WEBRip",
+            title: "Filme 720p WEBRip",
+            url: "https://stream.test/webrip.mp4",
+        },
+        {
+            name: "Sem origem",
+            title: "Filme 1080p",
+            url: "https://stream.test/unknown.mp4",
+        },
+    ];
+    ${fixturesWithConsent}`);
+    await page.goto(`${base}/#/detail/movie/tt1`);
+    const rows = page.locator("#view .stream");
+    await rows.first().waitFor({ state: "visible" });
+    await page
+        .locator('.stream-bar button[data-group="source"][data-value="WEB-DL"]')
+        .click();
+    if (
+        (await rows.count()) !== 1 ||
+        !(await rows.first().innerText()).includes("WEB-DL")
+    )
+        failures.push("[origem] filtro WEB-DL não restringiu a lista visível");
+    if (!(await page.locator(".stream-bar").innerText()).includes("1 de 5"))
+        failures.push("[origem] contagem não refletiu o filtro aplicado");
+    await page
+        .locator('.stream-bar button[data-group="hdr"][data-value="Sem HDR"]')
+        .click();
+    if ((await rows.count()) !== 1)
+        failures.push(
+            "[origem] combinação com HDR alterou incorretamente a seleção WEB-DL",
+        );
+    await page.locator('.stream-bar button[data-reset="1"]').click();
+    if ((await rows.count()) !== 5)
+        failures.push("[origem] limpar filtros não restaurou todas as fontes");
+    await page.close();
+}
+
 async function checkWatchButtonNavigatesToStreamOptions() {
     const page = await browser.newPage({
         viewport: { width: 360, height: 800 },
@@ -2554,6 +2684,8 @@ try {
     await checkAndroidComposeNavigationStack();
     await checkAddonAccessibilityAndOnboarding();
     await checkWatchButtonNavigatesToStreamOptions();
+    await checkHdrStreamFilterRendersFilteredRows();
+    await checkSourceStreamFilterRendersFilteredRows();
     await checkTelemetryConsent();
     await check({ width: 360, height: 800 }, "celular");
     await check({ width: 1280, height: 800 }, "desktop");

@@ -389,8 +389,9 @@ async fn fetch_subtitle_file(
 mod imp {
     use super::{PlayerControl, PlayerPlaybackState, PlayerResult, PlayerTrack};
     use crate::skip::{self, Segment};
-    use libmpv2::events::Event;
-    use libmpv2::{mpv_end_file_reason, Mpv};
+    use libmpv2::events::{Event, PropertyData};
+    use libmpv2::{mpv_end_file_reason, Format, Mpv};
+    use serde::Serialize;
 
     /// Tecla que pula o trecho em andamento (abertura, recapitulação ou créditos).
     const SKIP_KEY: &str = "F12";
@@ -406,6 +407,262 @@ mod imp {
             .ok()
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
+    }
+
+    #[derive(Clone, Debug, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct MpvDiagnosticsSnapshot {
+        version: u8,
+        source: &'static str,
+        dropped_video_frames: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_width: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_height: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_codec: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_bitrate_bps: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_bitrate_kind: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        hdr_type: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video_decoder_type: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        audio_codec: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        audio_channels: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        audio_sample_rate_hz: Option<u32>,
+        /// mpv demuxer-cache estimate, not the same queue metric as Media3 bufferedDurationMs.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        demuxer_cache_duration_ms: Option<u64>,
+    }
+
+    impl Default for MpvDiagnosticsSnapshot {
+        fn default() -> Self {
+            Self {
+                version: 1,
+                source: "mpv",
+                dropped_video_frames: 0,
+                video_width: None,
+                video_height: None,
+                video_codec: None,
+                video_bitrate_bps: None,
+                video_bitrate_kind: None,
+                hdr_type: None,
+                video_decoder_type: None,
+                audio_codec: None,
+                audio_channels: None,
+                audio_sample_rate_hz: None,
+                demuxer_cache_duration_ms: None,
+            }
+        }
+    }
+
+    #[derive(Default)]
+    struct MpvDiagnosticsState {
+        snapshot: MpvDiagnosticsSnapshot,
+        output_dropped_frames: u64,
+        decoder_dropped_frames: u64,
+        last_publish_at: Option<std::time::Instant>,
+    }
+
+    impl MpvDiagnosticsState {
+        fn reset_for_media_item(&mut self) {
+            self.snapshot = MpvDiagnosticsSnapshot::default();
+            self.output_dropped_frames = 0;
+            self.decoder_dropped_frames = 0;
+            self.last_publish_at = None;
+        }
+
+        fn update(&mut self, name: &str, value: &PropertyData<'_>) {
+            match (name, value) {
+                ("video-codec", PropertyData::Str(value)) => {
+                    self.snapshot.video_codec = safe_media_label(value);
+                }
+                ("width", PropertyData::Int64(value)) => {
+                    self.snapshot.video_width = positive_u32(*value);
+                }
+                ("height", PropertyData::Int64(value)) => {
+                    self.snapshot.video_height = positive_u32(*value);
+                }
+                ("video-bitrate", PropertyData::Int64(value)) => {
+                    self.snapshot.video_bitrate_bps = positive_u64(*value);
+                    self.snapshot.video_bitrate_kind =
+                        self.snapshot.video_bitrate_bps.map(|_| "packet-estimate");
+                }
+                ("hwdec-current", PropertyData::Str(value)) => {
+                    let normalized = value.trim().to_ascii_lowercase();
+                    self.snapshot.video_decoder_type = if normalized == "no" {
+                        Some("software")
+                    } else if normalized.is_empty() {
+                        None
+                    } else {
+                        Some("hardware")
+                    };
+                }
+                ("video-params/gamma", PropertyData::Str(value)) => {
+                    self.snapshot.hdr_type = match value.trim().to_ascii_lowercase().as_str() {
+                        "pq" | "smpte2084" | "smpte-st-2084" => Some("PQ"),
+                        "hlg" => Some("HLG"),
+                        _ => None,
+                    };
+                }
+                ("current-tracks/audio/codec", PropertyData::Str(value)) => {
+                    self.snapshot.audio_codec = safe_media_label(value);
+                }
+                ("audio-params/channel-count", PropertyData::Int64(value)) => {
+                    self.snapshot.audio_channels = positive_u32(*value);
+                }
+                ("audio-params/samplerate", PropertyData::Int64(value)) => {
+                    self.snapshot.audio_sample_rate_hz = positive_u32(*value);
+                }
+                ("demuxer-cache-duration", PropertyData::Double(seconds)) => {
+                    self.snapshot.demuxer_cache_duration_ms =
+                        if seconds.is_finite() && *seconds >= 0.0 {
+                            Some((*seconds * 1_000.0).clamp(0.0, 86_400_000.0) as u64)
+                        } else {
+                            None
+                        };
+                }
+                ("frame-drop-count", PropertyData::Int64(value)) => {
+                    self.output_dropped_frames = (*value).max(0) as u64;
+                    self.update_total_dropped_frames();
+                }
+                ("decoder-frame-drop-count", PropertyData::Int64(value)) => {
+                    self.decoder_dropped_frames = (*value).max(0) as u64;
+                    self.update_total_dropped_frames();
+                }
+                _ => {}
+            }
+        }
+
+        fn update_total_dropped_frames(&mut self) {
+            self.snapshot.dropped_video_frames = self
+                .output_dropped_frames
+                .saturating_add(self.decoder_dropped_frames);
+        }
+
+        fn should_publish(&mut self, now: std::time::Instant) -> bool {
+            let due = self
+                .last_publish_at
+                .map(|last| {
+                    now.saturating_duration_since(last) >= std::time::Duration::from_secs(1)
+                })
+                .unwrap_or(true);
+            if due {
+                self.last_publish_at = Some(now);
+            }
+            due
+        }
+    }
+
+    fn positive_u32(value: i64) -> Option<u32> {
+        u32::try_from(value).ok().filter(|value| *value > 0)
+    }
+
+    fn positive_u64(value: i64) -> Option<u64> {
+        u64::try_from(value).ok().filter(|value| *value > 0)
+    }
+
+    fn safe_media_label(value: &str) -> Option<String> {
+        let value = value.trim();
+        if value.is_empty() || value.len() > 80 {
+            return None;
+        }
+        value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "._,+/ -".contains(ch))
+            .then(|| value.to_owned())
+    }
+
+    #[cfg(test)]
+    mod diagnostics_tests {
+        use super::*;
+        use std::time::Duration;
+
+        #[test]
+        fn mpv_snapshot_accepts_safe_codec_metadata_and_rejects_urls() {
+            assert_eq!(safe_media_label("h264"), Some("h264".to_string()));
+            assert_eq!(safe_media_label("av1.0"), Some("av1.0".to_string()));
+            assert_eq!(safe_media_label("https://private/stream"), None);
+            assert_eq!(safe_media_label("codec\\nsecret"), None);
+            assert_eq!(safe_media_label(&"x".repeat(81)), None);
+        }
+
+        #[test]
+        fn mpv_snapshot_maps_video_audio_buffer_and_decoder_properties() {
+            let mut state = MpvDiagnosticsState::default();
+            state.update("video-codec", &PropertyData::Str("hevc"));
+            state.update("width", &PropertyData::Int64(3840));
+            state.update("height", &PropertyData::Int64(2160));
+            state.update("video-bitrate", &PropertyData::Int64(18_000_000));
+            state.update("hwdec-current", &PropertyData::Str("d3d11va"));
+            state.update("video-params/gamma", &PropertyData::Str("pq"));
+            state.update("current-tracks/audio/codec", &PropertyData::Str("eac3"));
+            state.update("audio-params/channel-count", &PropertyData::Int64(6));
+            state.update("audio-params/samplerate", &PropertyData::Int64(48_000));
+            state.update("demuxer-cache-duration", &PropertyData::Double(2.5));
+
+            assert_eq!(state.snapshot.video_width, Some(3840));
+            assert_eq!(state.snapshot.video_height, Some(2160));
+            assert_eq!(state.snapshot.video_codec.as_deref(), Some("hevc"));
+            assert_eq!(state.snapshot.video_bitrate_bps, Some(18_000_000));
+            assert_eq!(state.snapshot.video_bitrate_kind, Some("packet-estimate"));
+            assert_eq!(state.snapshot.video_decoder_type, Some("hardware"));
+            assert_eq!(state.snapshot.hdr_type, Some("PQ"));
+            assert_eq!(state.snapshot.audio_codec.as_deref(), Some("eac3"));
+            assert_eq!(state.snapshot.audio_channels, Some(6));
+            assert_eq!(state.snapshot.audio_sample_rate_hz, Some(48_000));
+            assert_eq!(state.snapshot.demuxer_cache_duration_ms, Some(2_500));
+        }
+
+        #[test]
+        fn mpv_dropped_frame_counters_saturate_and_reset_per_file() {
+            let mut state = MpvDiagnosticsState::default();
+            state.output_dropped_frames = u64::MAX - 4;
+            state.decoder_dropped_frames = 10;
+            state.update_total_dropped_frames();
+            assert_eq!(state.snapshot.dropped_video_frames, u64::MAX);
+
+            state.reset_for_media_item();
+            assert_eq!(state.snapshot.dropped_video_frames, 0);
+            assert_eq!(state.snapshot.video_codec, None);
+        }
+
+        #[test]
+        fn mpv_diagnostics_publication_is_limited_to_one_hz() {
+            let mut state = MpvDiagnosticsState::default();
+            let now = std::time::Instant::now();
+
+            assert!(state.should_publish(now));
+            assert!(!state.should_publish(now + Duration::from_millis(999)));
+            assert!(state.should_publish(now + Duration::from_secs(1)));
+        }
+    }
+
+    fn observe_diagnostics_properties(mpv: &Mpv) {
+        const PROPERTIES: &[(&str, Format, u64)] = &[
+            ("video-codec", Format::String, 1),
+            ("width", Format::Int64, 2),
+            ("height", Format::Int64, 3),
+            ("video-bitrate", Format::Int64, 4),
+            ("hwdec-current", Format::String, 5),
+            ("video-params/gamma", Format::String, 6),
+            ("current-tracks/audio/codec", Format::String, 7),
+            ("audio-params/channel-count", Format::Int64, 8),
+            ("audio-params/samplerate", Format::Int64, 9),
+            ("demuxer-cache-duration", Format::Double, 10),
+            ("frame-drop-count", Format::Int64, 11),
+            ("decoder-frame-drop-count", Format::Int64, 12),
+        ];
+        for (name, format, id) in PROPERTIES {
+            if let Err(error) = mpv.observe_property(name, *format, *id) {
+                eprintln!("aviso: não foi possível observar a propriedade mpv {name}: {error}");
+            }
+        }
     }
 
     fn collect_tracks(mpv: &Mpv) -> (Vec<PlayerTrack>, Vec<PlayerTrack>) {
@@ -506,6 +763,9 @@ mod imp {
         })
         .map_err(|e| format!("não consegui iniciar o mpv: {e}"))?;
 
+        // Register change notifications once; no new polling is added to the existing loop.
+        observe_diagnostics_properties(&mpv);
+
         // Create the render context before loadfile so vo=libmpv never creates a
         // separate native window. Wry supplies the device used by its composition swap chain.
         #[cfg(windows)]
@@ -555,6 +815,7 @@ mod imp {
         #[cfg(windows)]
         let mut device_recovery_attempts = 0u8;
         let mut last_state_emit = std::time::Instant::now();
+        let mut diagnostics = MpvDiagnosticsState::default();
         // Dentro da janela do app: esconde os controles web e traz o vídeo para frente (Windows).
         #[cfg(all(windows, feature = "mpv"))]
         let mut embedded = composition_mode;
@@ -565,6 +826,19 @@ mod imp {
                     break;
                 }
                 Some(Ok(Event::Shutdown)) => break,
+                Some(Ok(Event::StartFile)) => {
+                    diagnostics.reset_for_media_item();
+                    use tauri::Emitter;
+                    let _ = app.emit("cinehub:player-diagnostics", diagnostics.snapshot.clone());
+                }
+                Some(Ok(Event::PropertyChange { name, change, .. })) => {
+                    diagnostics.update(name, &change);
+                    if diagnostics.should_publish(std::time::Instant::now()) {
+                        use tauri::Emitter;
+                        let _ =
+                            app.emit("cinehub:player-diagnostics", diagnostics.snapshot.clone());
+                    }
+                }
                 _ => {}
             }
 

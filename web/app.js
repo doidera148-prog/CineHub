@@ -290,7 +290,7 @@ async function loadComposeAddons(message = '') {
   });
 }
 
-async function loadComposeSettings(message = '') {
+async function loadComposeSettings(message = '', { refreshDiagnostics = true, refreshTorrentStats = true } = {}) {
   const release = pendingAndroidUpdate;
   let updateStatus = '';
   if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
@@ -299,35 +299,46 @@ async function loadComposeSettings(message = '') {
   else if (androidUpdateCheckError) updateStatus = 'Falha na consulta: ' + androidUpdateCheckError;
   else if (release?.updateAvailable) updateStatus = 'Disponível: ' + String(release.releaseName || release.tagName || 'Nova versão') + ' · versionCode ' + String(release.latestVersionCode || '');
   else if (lastAndroidUpdateResult && !lastAndroidUpdateResult.updateAvailable) updateStatus = 'O CineHub está atualizado (' + String(lastAndroidUpdateResult.currentVersionName || 'versão atual') + ').';
-  let updateDiagnostic = '';
-  try {
-    const result = await call('plugin:android-updater|getSignatureDiagnostics');
-    updateDiagnostic = String(result?.diagnostic || '')
-      .replace(/https?:\/\/\S+/gi, '[url omitida]')
-      .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
-      .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
-      .slice(0, 1_800);
-  } catch {
-    updateDiagnostic = 'Diagnóstico indisponível no momento.';
-  }
-  let torrentStats = null;
-  if (store.get('showTorrentStats', false) === true) {
+  let updateDiagnostic = composeUpdateDiagnosticCache;
+  if (refreshDiagnostics || !composeUpdateDiagnosticCached) {
     try {
-      const stats = await call('torrent_stats');
-      torrentStats = {
-        active: stats?.active === true,
-        download: formatRate(stats?.downloadSpeedBytes),
-        upload: formatRate(stats?.uploadSpeedBytes),
-        peers: Math.max(0, Number(stats?.peers) || 0),
-        peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
-        downloaded: formatBytes(stats?.downloadedBytes),
-        total: formatBytes(stats?.totalBytes),
-        state: String(stats?.state || '').slice(0, 64),
-        error: String(stats?.error || '').slice(0, 160),
-      };
+      const result = await call('plugin:android-updater|getSignatureDiagnostics');
+      updateDiagnostic = String(result?.diagnostic || '')
+        .replace(/https?:\/\/\S+/gi, '[url omitida]')
+        .replace(/(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi, '[caminho omitido]')
+        .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
+        .slice(0, 1_800);
     } catch {
-      torrentStats = { active: false, error: 'Não foi possível consultar as estatísticas neste momento.' };
+      updateDiagnostic = 'Diagnóstico indisponível no momento.';
     }
+    composeUpdateDiagnosticCache = updateDiagnostic;
+    composeUpdateDiagnosticCached = true;
+  }
+
+  const showTorrentStats = store.get('showTorrentStats', false) === true;
+  let torrentStats = null;
+  if (showTorrentStats) {
+    if (refreshTorrentStats || composeTorrentStatsCache === null) {
+      try {
+        const stats = await call('torrent_stats');
+        composeTorrentStatsCache = {
+          active: stats?.active === true,
+          download: formatRate(stats?.downloadSpeedBytes),
+          upload: formatRate(stats?.uploadSpeedBytes),
+          peers: Math.max(0, Number(stats?.peers) || 0),
+          peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
+          downloaded: formatBytes(stats?.downloadedBytes),
+          total: formatBytes(stats?.totalBytes),
+          state: String(stats?.state || '').slice(0, 64),
+          error: String(stats?.error || '').slice(0, 160),
+        };
+      } catch {
+        composeTorrentStatsCache = { active: false, error: 'Não foi possível consultar as estatísticas neste momento.' };
+      }
+    }
+    torrentStats = composeTorrentStatsCache;
+  } else {
+    composeTorrentStatsCache = null;
   }
   await window.CineHubNative.updateSession('settings', {
     title: 'Configurações',
@@ -335,7 +346,7 @@ async function loadComposeSettings(message = '') {
     subtitleLanguage: subPref(),
     skipSegments: skipPref(),
     telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
-    showTorrentStats: store.get('showTorrentStats', false) === true,
+    showTorrentStats,
     torrentStats,
     updateChannel: selectedAndroidUpdateChannel,
     updateStatus: String(updateStatus || 'Toque em Verificar para consultar atualizações.').slice(0, 320),
@@ -343,6 +354,8 @@ async function loadComposeSettings(message = '') {
     updateAvailable: release?.updateAvailable === true,
     updatePermissionRequired: androidUpdatePermissionRequired,
     updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
+    updateDownloading: androidUpdateInstallInProgress,
+    updateProgress: androidUpdateProgress,
     updateDiagnostic,
     message: String(message || '').slice(0, 240),
   });
@@ -633,6 +646,8 @@ async function handleNativeComposeEvent(event) {
           if (!['stable', 'beta'].includes(value)) return;
           selectedAndroidUpdateChannel = value;
           store.set(ANDROID_UPDATE_CHANNEL_KEY, value);
+          androidUpdateStatusOverride = `Consultando o canal ${value === 'beta' ? 'Beta' : 'Estável'}…`;
+          await loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false });
           await call('plugin:android-updater|configureNotifications', { channel: value });
           pendingAndroidUpdate = store.get(androidUpdatePendingKey(value), null);
           if (!pendingAndroidUpdate || pendingAndroidUpdate.updateAvailable !== true) pendingAndroidUpdate = null;
@@ -658,6 +673,7 @@ async function handleNativeComposeEvent(event) {
             return;
           }
           androidUpdateInstallInProgress = true;
+          androidUpdateProgress = { downloadedBytes: 0, totalBytes: 0, percent: null, assetName: '', phase: 'download' };
           await loadComposeSettings();
           try {
             const result = await withBusy(
@@ -686,6 +702,8 @@ async function handleNativeComposeEvent(event) {
             });
           } finally {
             androidUpdateInstallInProgress = false;
+            androidUpdateProgress = null;
+            await loadComposeSettings();
           }
         } else if (action === 'permission') {
           const result = await call('plugin:android-updater|requestInstallPermission');
@@ -3259,7 +3277,7 @@ async function loadStreams(kind, id, label, meta) {
   box.append(title, refresh);
 
   // Barra de filtro e ordenação (só aparece com 3 ou mais fontes, como no dxbi).
-  const ui = { sort: 'default', quality: [], lang: [], addon: [] };
+  const ui = { sort: 'default', quality: [], lang: [], addon: [], hdr: [], source: [] };
   const bar = document.createElement('div');
   bar.className = 'stream-bar';
   const list = document.createElement('div');
@@ -3281,6 +3299,8 @@ async function loadStreams(kind, id, label, meta) {
     quality: { label: 'Qualidade', values: [...new Set(streams.map((s) => qualityLabel(streamText(s))))], name: (v) => v },
     lang: { label: 'Idioma', values: [...new Set(streams.map((s) => torrentLanguage(streamText(s))))], name: (v) => STREAM_LANG[v] || v },
     addon: { label: 'Addon', values: [...new Set(streams.map((s) => str(s.addonName)).filter(Boolean))], name: (v) => v },
+    hdr: { label: 'Vídeo', values: [...new Set(streams.map((s) => window.CineHubLib.streamHdrLabel(streamText(s))))], name: (v) => v },
+    source: { label: 'Origem', values: [...new Set(streams.map((s) => window.CineHubLib.streamSourceLabel(streamText(s))))], name: (v) => v },
   };
   const paintBar = () => {
     const total = streams.length;
@@ -3291,7 +3311,7 @@ async function loadStreams(kind, id, label, meta) {
         .map((v) => `<button type="button" class="chip small${ui[key].includes(v) ? ' on' : ''}" data-group="${key}" data-value="${esc(v)}" aria-pressed="${ui[key].includes(v)}">${esc(g.name(v))}</button>`)
         .join('')}</div>`)
       .join('');
-    const anyFilter = ui.quality.length || ui.lang.length || ui.addon.length || ui.sort !== 'default';
+    const anyFilter = ui.quality.length || ui.lang.length || ui.addon.length || ui.hdr.length || ui.source.length || ui.sort !== 'default';
     bar.innerHTML = `
       <div class="stream-tools">
         <label class="small muted">Ordenar
@@ -3314,7 +3334,7 @@ async function loadStreams(kind, id, label, meta) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.reset) {
-      Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [] });
+      Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [], hdr: [], source: [] });
     } else if (btn.dataset.group) {
       const set = new Set(ui[btn.dataset.group]);
       set.has(btn.dataset.value) ? set.delete(btn.dataset.value) : set.add(btn.dataset.value);
@@ -3335,7 +3355,7 @@ async function loadStreams(kind, id, label, meta) {
       clear.className = 'chip';
       clear.textContent = 'Limpar filtros e mostrar todas';
       clear.onclick = () => {
-        Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [] });
+        Object.assign(ui, { sort: 'default', quality: [], lang: [], addon: [], hdr: [], source: [] });
         paintBar();
       };
       list.append(message, clear);
@@ -3661,17 +3681,61 @@ let selectedAndroidUpdateChannel = getAndroidUpdateChannel();
 let pendingAndroidUpdate = store.get(androidUpdatePendingKey(selectedAndroidUpdateChannel), null);
 if (!pendingAndroidUpdate || typeof pendingAndroidUpdate !== 'object' || !pendingAndroidUpdate.updateAvailable) pendingAndroidUpdate = null;
 let androidUpdateInstallInProgress = false;
+let androidUpdateProgress = null;
+let androidUpdateProgressUnlisten = null;
+let androidUpdateProgressRefreshAt = 0;
+let composeUpdateDiagnosticCache = '';
+let composeUpdateDiagnosticCached = false;
+let composeTorrentStatsCache = null;
 let androidUpdateStatusOverride = '';
 let androidUpdatePermissionRequired = false;
 let lastAndroidUpdateResult = null;
 let androidUpdateCheckError = '';
 let androidUpdateChecking = false;
 let androidUpdateCheckPromise = null;
+let androidUpdateCheckPromiseChannel = '';
 let refreshAndroidUpdateUi = null;
 
 // Segue o EditalRadar: verifica silenciosamente na inicialização e limita a
 // consulta automática a uma vez por janela de seis horas. A verificação manual
 // sempre ignora o intervalo. Nunca baixa ou instala sem ação do usuário.
+async function listenAndroidUpdaterProgress() {
+  const listen = window.__TAURI__?.event?.listen;
+  if (typeof listen !== 'function' || androidUpdateProgressUnlisten) return;
+  try {
+    androidUpdateProgressUnlisten = await listen('plugin:android-updater|download-progress', (event) => {
+      const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
+      const downloadedBytes = Math.max(0, Number(payload.downloadedBytes) || 0);
+      const totalBytes = Math.max(0, Number(payload.totalBytes) || 0);
+      const percent = totalBytes > 0
+        ? Math.max(0, Math.min(100, Math.floor(downloadedBytes * 100 / totalBytes)))
+        : null;
+      androidUpdateProgress = {
+        downloadedBytes,
+        totalBytes,
+        percent,
+        assetName: String(payload.assetName || '').slice(0, 120),
+        phase: ['download', 'verify', 'ready'].includes(payload.phase) ? payload.phase : 'download',
+      };
+      const now = Date.now();
+      if (
+        window.CineHubNative?.currentScreen === 'settings' &&
+        (now - androidUpdateProgressRefreshAt >= 180 || percent === 100)
+      ) {
+        androidUpdateProgressRefreshAt = now;
+        void loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false });
+      }
+    });
+  } catch (error) {
+    logEvent('WARN', 'não foi possível acompanhar o progresso do atualizador Android', {
+      source: 'application_log', operation: 'updater', component: 'android_updater',
+      phase: 'progress_listener', codeRef: 'web.app.compose_updater.progress_listener',
+      errorType: error?.name,
+    });
+  }
+}
+void listenAndroidUpdaterProgress();
+
 async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {}) {
   if (!IS_ANDROID) return null;
   if (channel !== 'stable' && channel !== 'beta') throw new Error('Canal de atualização inválido.');
@@ -3690,7 +3754,9 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
   ) {
     return null;
   }
-  if (androidUpdateCheckPromise) return androidUpdateCheckPromise;
+  if (androidUpdateCheckPromise && androidUpdateCheckPromiseChannel === channel) {
+    return androidUpdateCheckPromise;
+  }
 
   androidUpdateChecking = true;
   androidUpdateCheckError = '';
@@ -3706,16 +3772,22 @@ async function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpd
     return result;
   })();
   androidUpdateCheckPromise = operation;
+  androidUpdateCheckPromiseChannel = channel;
 
   try {
     return await operation;
   } catch (error) {
-    androidUpdateCheckError = error.message || String(error);
+    if (channel === selectedAndroidUpdateChannel) {
+      androidUpdateCheckError = error.message || String(error);
+    }
     throw error;
   } finally {
-    androidUpdateChecking = false;
-    androidUpdateCheckPromise = null;
-    refreshAndroidUpdateUi?.();
+    if (androidUpdateCheckPromise === operation) {
+      androidUpdateChecking = false;
+      androidUpdateCheckPromise = null;
+      androidUpdateCheckPromiseChannel = '';
+      refreshAndroidUpdateUi?.();
+    }
   }
 }
 const DESKTOP_UPDATE_CHANNEL_KEY = 'desktopUpdateChannel';

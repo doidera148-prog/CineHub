@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   prepare-release:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       should_release: ${{ steps.version.outputs.should_release }}
@@ -92,7 +92,7 @@ jobs:
   test:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Selecionar o espelho Ubuntu mais rápido
@@ -116,7 +116,7 @@ jobs:
   lint:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       checks: write
@@ -273,7 +273,7 @@ jobs:
   web-smoke:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -285,7 +285,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-browsers-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
+          key: playwright-browsers-ubuntu-24.04-${{ runner.os }}-${{ hashFiles('tests/web/package-lock.json') }}
       - name: Instalar dependências do teste
         working-directory: tests/web
         run: npm ci
@@ -330,7 +330,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && '["windows-latest"]' || '["ubuntu-22.04", "windows-latest", "macos-latest"]') }}
+        platform: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && '["windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.platform }}
     # Na homologação inicial, falhas Linux/macOS não bloqueiam o canal Windows.
     continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && matrix.platform != 'windows-latest' }}
@@ -431,7 +431,7 @@ jobs:
             exit 1
           fi
       - name: Dependências do Linux
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
@@ -600,6 +600,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Restaurar cache da imagem Android mobile API 34
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Cache apenas da imagem imutável; o AVD/userdata é recriado em cada execução.
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: ${{ runner.os }}-android-api34-google-apis-x86_64-system-image-v1
       - name: Android SDK e NDK
         shell: bash
         run: |
@@ -917,7 +923,8 @@ jobs:
           set -uo pipefail
           format_status=0
           ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat || format_status=$?
-          git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src > "$RUNNER_TEMP/ktlint-format.patch"
+          ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintFormat || format_status=$?
+          git -C "$GITHUB_WORKSPACE" diff --binary -- src-tauri/plugins/tauri-plugin-exoplayer/android/src src-tauri/plugins/tauri-plugin-android-updater/android/src > "$RUNNER_TEMP/ktlint-format.patch"
           echo "Patch KtLint gerado: $(wc -l < "$RUNNER_TEMP/ktlint-format.patch") linhas"
           if [ "$format_status" -ne 0 ]; then
             echo "::warning::ktlintFormat reportou violações não auto-corrigíveis (exit $format_status); patch parcial preservado para revisão."
@@ -930,7 +937,29 @@ jobs:
           path: ${{ runner.temp }}/ktlint-format.patch
           if-no-files-found: warn
           retention-days: 7
+      - name: Detectar arquivos Kotlin alterados do ExoPlayer
+        id: exoplayer-kotlin
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$PR_BASE_SHA"
+          if [[ -z "$base" || "$base" == "0000000000000000000000000000000000000000" ]]; then
+            base="$PUSH_BASE_SHA"
+          fi
+          if [[ -z "$base" || "$base" == "0000000000000000000000000000000000000000" ]]; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          if git diff --name-only "$base"...HEAD -- src-tauri/plugins/tauri-plugin-exoplayer/android/src | grep -q '[.]kt$'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhum fonte Kotlin do ExoPlayer foi alterado; KtLint não precisa revalidar arquivos legados."
+          fi
       - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
+        if: steps.exoplayer-kotlin.outputs.changed == 'true'
         working-directory: src-tauri/gen/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
@@ -969,7 +998,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*') }}
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*', 'src-tauri/plugins/**/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/**/gradle/libs.versions.toml', 'src-tauri/gen/android/**/build.gradle*', 'src-tauri/gen/android/**/settings.gradle*', 'src-tauri/gen/android/**/gradle.properties') }}
       - name: Verificar geração dos APKs
         run: |
           set -euo pipefail
@@ -1225,8 +1254,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
-          # A regra udev nem sempre reaplica permissões no device já criado pelo runner.
-          # O runner é efêmero; liberar o nó apenas neste job permite KVM ao usuário atual.
+          # Reaplica a permissão no device já criado pelo runner; a regra udev isolada não basta.
           sudo chgrp kvm /dev/kvm
           sudo chmod 0666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
@@ -1498,13 +1526,18 @@ jobs:
           SCREEN_RECORD_PID=""
           mkdir -p "$SCREEN_RECORD_DIR"
           rm -f "$SCREEN_RECORD_STOP"
-          collect_google_tv_evidence() {
-            set +e
-            # Finaliza screenrecord para fechar o contêiner MP4 antes do upload.
+          SCREEN_RECORD_STOPPED=false
+          stop_screen_recording() {
+            if [ "${SCREEN_RECORD_STOPPED:-false}" = true ]; then
+              return 0
+            fi
+            SCREEN_RECORD_STOPPED=true
+            # Encerra a captura após os testes para não contaminar o perfil de memória.
             touch "$SCREEN_RECORD_STOP"
             adb -s "$ADB_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
             if [ -n "${SCREEN_RECORD_PID:-}" ]; then
               wait "$SCREEN_RECORD_PID" 2>/dev/null || true
+              SCREEN_RECORD_PID=""
             fi
             if [ -f "$SCREEN_RECORD_LOG" ]; then
               cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
@@ -1520,6 +1553,10 @@ jobs:
             else
               echo "::warning::Não foi possível consolidar a gravação MP4 Google TV."
             fi
+          }
+          collect_google_tv_evidence() {
+            set +e
+            stop_screen_recording
             evidence="test-evidence/compose-focus"
             mkdir -p "$evidence" test-evidence/android-test-results
             adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
@@ -1657,9 +1694,16 @@ jobs:
             echo "::error::A suíte instrumentada completa falhou (status=$full_suite_status)."
             exit "$full_suite_status"
           fi
-          # Perfil automatizado de memória do processo Android; somente emulador.
+          # PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.
           mkdir -p memory-profile
-          bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            profile_duration=180
+            echo "Executando perfil completo de memória (180s)."
+          else
+            profile_duration=30
+            echo "Executando smoke de memória (30s); perfil completo fica no nightly/manual."
+          fi
+          bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile
           check_app_alive "após os testes instrumentados da shell Jetpack Compose"
           # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
           adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"
@@ -1702,7 +1746,7 @@ jobs:
             test-evidence/android-test-reports/**
             memory-profile/**
       - name: Testes instrumentados e gravação em emulador mobile
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         timeout-minutes: 25
         shell: bash
         env:
@@ -1728,6 +1772,7 @@ jobs:
             signed/*.apk.idsig
             audit/*.txt
             test-evidence/**
+            !test-evidence/mobile/**
             memory-profile/
 
   release:
@@ -1738,7 +1783,7 @@ jobs:
     concurrency:
       group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
       cancel-in-progress: false
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:

@@ -13,19 +13,19 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.workDataOf
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object AndroidUpdateNotifications {
     const val PREFS = "cinehub_update_notifications"
@@ -45,7 +45,8 @@ internal object AndroidUpdateNotifications {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val periodic = PeriodicWorkRequestBuilder<AndroidUpdateNotificationWorker>(
-            CHECK_INTERVAL_HOURS, TimeUnit.HOURS
+            CHECK_INTERVAL_HOURS,
+            TimeUnit.HOURS
         )
             .setConstraints(constraints)
             .setInputData(workDataOf(CHANNEL_KEY to normalized))
@@ -70,30 +71,35 @@ internal object AndroidUpdateNotifications {
         )
     }
 
-    fun hasPermission(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 33 || NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun hasPermission(context: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     internal fun notificationKey(channel: String) = "$LAST_NOTIFIED_PREFIX$channel"
 }
 
 internal class AndroidUpdateNotificationWorker(
     context: Context,
-    parameters: WorkerParameters,
+    parameters: WorkerParameters
 ) : Worker(context, parameters) {
     override fun doWork(): Result {
         val channel = inputData.getString("channel")
-            ?: applicationContext.getSharedPreferences(AndroidUpdateNotifications.PREFS, Context.MODE_PRIVATE)
+            ?: applicationContext.getSharedPreferences(
+                AndroidUpdateNotifications.PREFS,
+                Context.MODE_PRIVATE
+            )
                 .getString("channel", "stable")
             ?: "stable"
         if (channel != "stable" && channel != "beta") return Result.failure()
         return try {
             val currentVersion = currentVersionCode()
             val release = fetchRelease(channel) ?: return Result.success()
-            val versionCode = AndroidUpdatePolicy.versionCodeFromTag(release.first) ?: return Result.success()
+            val versionCode = AndroidUpdatePolicy.versionCodeFromTag(release.first)
+                ?: return Result.success()
             if (!hasCompatibleApk(release.second)) return Result.success()
 
             val preferences = applicationContext.getSharedPreferences(
-                AndroidUpdateNotifications.PREFS, Context.MODE_PRIVATE
+                AndroidUpdateNotifications.PREFS,
+                Context.MODE_PRIVATE
             )
             val key = AndroidUpdateNotifications.notificationKey(channel)
             if (!AndroidUpdatePolicy.shouldNotifyUpdate(
@@ -101,10 +107,19 @@ internal class AndroidUpdateNotificationWorker(
                     versionCode,
                     preferences.getLong(key, 0L)
                 )
-            ) return Result.success()
-            if (!AndroidUpdateNotifications.hasPermission(applicationContext)) return Result.success()
+            ) {
+                return Result.success()
+            }
+            if (!AndroidUpdateNotifications.hasPermission(applicationContext)) {
+                return Result.success()
+            }
 
-            showNotification(channel, release.first, release.second.optString("name", "Nova versão"), versionCode)
+            showNotification(
+                channel,
+                release.first,
+                release.second.optString("name", "Nova versão"),
+                versionCode
+            )
             preferences.edit().putLong(key, versionCode).apply()
             Result.success()
         } catch (_: Exception) {
@@ -113,8 +128,13 @@ internal class AndroidUpdateNotificationWorker(
     }
 
     private fun currentVersionCode(): Long {
-        val info = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+        val info = applicationContext.packageManager.getPackageInfo(
+            applicationContext.packageName,
+            0
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }
@@ -142,7 +162,9 @@ internal class AndroidUpdateNotificationWorker(
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    if (total > AndroidUpdateNotifications.MAX_RELEASE_JSON_BYTES) throw IOException("Release metadata exceeds the size limit.")
+                    if (total > AndroidUpdateNotifications.MAX_RELEASE_JSON_BYTES) {
+                        throw IOException("Release metadata exceeds the size limit.")
+                    }
                     output.write(buffer, 0, count)
                 }
                 output.toString(Charsets.UTF_8.name())
@@ -174,7 +196,9 @@ internal class AndroidUpdateNotificationWorker(
     }
 
     private fun hasCompatibleApk(release: JSONObject): Boolean {
-        val expected = AndroidUpdatePolicy.apkNameForSupportedAbis(Build.SUPPORTED_ABIS.toList()) ?: return false
+        val expected = AndroidUpdatePolicy.apkNameForSupportedAbis(
+            Build.SUPPORTED_ABIS.toList()
+        ) ?: return false
         val assets = release.optJSONArray("assets") ?: return false
         for (index in 0 until assets.length()) {
             if (assets.optJSONObject(index)?.optString("name") == expected) return true
@@ -182,15 +206,25 @@ internal class AndroidUpdateNotificationWorker(
         return false
     }
 
-    private fun showNotification(channel: String, tag: String, releaseName: String, versionCode: Long) {
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private fun showNotification(
+        channel: String,
+        tag: String,
+        releaseName: String,
+        versionCode: Long
+    ) {
+        val manager = applicationContext.getSystemService(
+            Context.NOTIFICATION_SERVICE
+        ) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(
                     AndroidUpdateNotifications.CHANNEL_ID,
                     "Atualizações do CineHub",
                     NotificationManager.IMPORTANCE_DEFAULT
-                ).apply { description = "Avisos quando uma nova versão do CineHub estiver disponível." }
+                )
+                    .apply {
+                        description = "Avisos quando uma nova versão do CineHub estiver disponível."
+                    }
             )
         }
         val launchIntent = applicationContext.packageManager
@@ -205,13 +239,19 @@ internal class AndroidUpdateNotificationWorker(
                 (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         )
         val channelLabel = if (channel == "beta") "Beta" else "Estável"
-        val notification = NotificationCompat.Builder(applicationContext, AndroidUpdateNotifications.CHANNEL_ID)
+        val notification = NotificationCompat.Builder(
+            applicationContext,
+            AndroidUpdateNotifications.CHANNEL_ID
+        )
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Nova versão do CineHub")
             .setContentText("$releaseName · $channelLabel")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "A versão $tag está disponível. Abra o CineHub e acesse Configurações → Atualizações para revisar e instalar."
-            ))
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "A versão $tag está disponível. Abra o CineHub e acesse Configurações → " +
+                        "Atualizações para revisar e instalar."
+                )
+            )
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
