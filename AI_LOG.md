@@ -1,3 +1,4 @@
+<!-- prettier-ignore -->
 [2026-12-12] [higiene] Remove bytecode Python versionado e ignora __pycache__/ e *.py[cod] em .gitignore.
 [2026-12-12] [fix] Restaura o estilo selecionado dos canais Estável/Beta no Android usando CineHubSettingsButton em CineHubComposeShellActivity.kt.
 [2026-12-12] [feat] Adiciona filtro explícito de origem das streams (Remux, BluRay, WEB-DL, WEBRip, HDTV e Outras) em web/app.js e web/lib.js, com testes unitários e Playwright.
