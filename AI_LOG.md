@@ -1,5 +1,7 @@
-[2026-12-12] [test] Faz a própria LazyColumn de add-ons rolar até o cabeçalho do catálogo comunitário na jornada Google TV e valida sua visibilidade, evitando performScrollTo direto em nó interno sem ancestral rolável resolvido em CineHubFullJourneyTest.kt.
 <!-- prettier-ignore -->
+
+[2026-12-12] [fix] Ajusta a diretiva prettier-ignore e separa o comentário do bloco de registros para que o Prettier valide AI_LOG.md sem reformatar o histórico.
+[2026-12-12] [test] Faz a própria LazyColumn de add-ons rolar até o cabeçalho do catálogo comunitário na jornada Google TV e valida sua visibilidade, evitando performScrollTo direto em nó interno sem ancestral rolável resolvido em CineHubFullJourneyTest.kt.
 [2026-12-12] [test] Faz a jornada Google TV rolar a LazyColumn de add-ons até o cabeçalho do catálogo comunitário antes da asserção, evitando falso negativo por item fora da composição/viewport em CineHubFullJourneyTest.kt.
 [2026-12-12] [test] Ajusta a jornada Google TV para dispensar o teclado virtual antes de validar a navegação D-pad do campo de busca ao botão Buscar; a evidência mostrou que o IME interceptava as teclas enquanto estava aberto em CineHubFullJourneyTest.kt.
 [2026-12-12] [fix] Substitui a tentativa silenciosa de FocusRequester.requestFocus() por FocusManager.moveFocus(Down), usando o resultado Boolean real para confirmar a navegação D-pad da busca Google TV em CineHubComposeShellActivity.kt.
