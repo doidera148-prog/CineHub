@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-12] [fix] Corrige o uso do retorno Unit de FocusRequester.requestFocus(), considera sucesso quando a chamada não lança exceção e preserva o fallback FocusManager em CineHubComposeShellActivity.kt.
 [2026-12-12] [fix] Trata DPAD_DOWN da busca Google TV no preview do grupo de foco, com transferência explícita via FocusRequester e fallback FocusManager; registra foco real do campo e botão em CineHubComposeShellActivity.kt.
 [2026-12-12] [fix] Remove o interceptor que consumia DPAD_DOWN no campo de busca da TV e deixa o Compose aplicar dpadRoute; adiciona assertIsEnabled antes da navegação em CineHubComposeShellActivity.kt e CineHubFullJourneyTest.kt.
 [2026-12-12] [fix] Solicita foco do botão Buscar no ACTION_DOWN inicial do D-pad Down, evitando perder ACTION_UP ao consumir a tecla em CineHubComposeShellActivity.kt.
