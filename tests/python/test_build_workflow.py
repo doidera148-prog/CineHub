@@ -1532,10 +1532,7 @@ inspect_node(root)
         self,
     ):
         app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
-        self.assertIn("let androidUpdateCheckPromiseChannel = ''; ", app_js.replace(
-            "let androidUpdateCheckPromiseChannel = '';",
-            "let androidUpdateCheckPromiseChannel = ''; ",
-        ))
+        self.assertIn("let androidUpdateCheckPromiseChannel = '';", app_js)
         self.assertIn("androidUpdateCheckPromiseChannel === channel", app_js)
         self.assertIn("if (androidUpdateCheckPromise === operation)", app_js)
         channel_action = app_js.split("case 'updater_action':", 1)[1].split(
