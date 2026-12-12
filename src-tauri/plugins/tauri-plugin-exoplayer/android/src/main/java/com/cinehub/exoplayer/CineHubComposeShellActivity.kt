@@ -4173,22 +4173,16 @@ internal fun CineHubTvSessionScreen(
                         nativeEvent.action == KeyEvent.ACTION_DOWN &&
                         nativeEvent.repeatCount == 0
                     ) {
-                        // BasicTextField may consume vertical arrows for cursor movement.
-                        // Handle TV navigation at the containing focus group instead.
-                        // requestFocus() returns Unit; reaching this point without an
-                        // exception means the explicit focus request was accepted.
-                        val requesterSucceeded = runCatching {
-                            searchSubmitFocusRequester.requestFocus()
-                            true
-                        }.getOrDefault(false)
-                        val traversalSucceeded = !requesterSucceeded && runCatching {
+                        // FocusRequester.requestFocus() returns Unit and can fail silently
+                        // when the target is not focusable. Let Compose resolve the explicit
+                        // dpadRoute first, and use its Boolean result to decide whether to
+                        // consume the key instead of treating a non-throwing call as success.
+                        val focusMoved = runCatching {
                             focusManager.moveFocus(FocusDirection.Down)
                         }.getOrDefault(false)
-                        val focusMoved = requesterSucceeded || traversalSucceeded
                         Log.i(
                             "CineHubFocusDiag",
-                            "tv search parent dpad_down requester=$requesterSucceeded " +
-                                "traversal=$traversalSucceeded"
+                            "tv search parent dpad_down traversal=$focusMoved"
                         )
                         focusMoved
                     } else {
