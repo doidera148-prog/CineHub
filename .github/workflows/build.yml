@@ -1308,7 +1308,8 @@ jobs:
           hw.lcd.height=720
           hw.lcd.density=213
           EOF
-          command -v adb
+          ADB_BIN="$(command -v adb)"
+          test -x "$ADB_BIN"
           # Impede que uma chamada ADB bloqueada prenda o job até o timeout global.
           # screenrecord pode durar 170s; instalação e pull recebem janelas próprias.
           adb() {
@@ -1320,7 +1321,7 @@ jobs:
                 pull) timeout_seconds=90 ;;
               esac
             done
-            if timeout --signal=TERM --kill-after=5s "${timeout_seconds}s" command adb "$@"; then
+            if timeout --signal=TERM --kill-after=5s "${timeout_seconds}s" "$ADB_BIN" "$@"; then
               return 0
             else
               local status=$?
