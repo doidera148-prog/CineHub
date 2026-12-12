@@ -86,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -99,6 +100,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -3909,6 +3911,7 @@ internal fun CineHubTvSessionScreen(
     val firstSearchItemFocusRequester = remember { FocusRequester() }
     val addonsListFocusRequester = remember { FocusRequester() }
     val firstAddonFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val inputModeManager = LocalInputModeManager.current
     val composeHostView = LocalView.current
     var initialFocusObserved by remember(snapshot.screen, snapshot.telemetryConsentRequired) {
@@ -4161,6 +4164,34 @@ internal fun CineHubTvSessionScreen(
                 .fillMaxSize()
                 .padding(horizontal = 56.dp, vertical = 32.dp)
                 .focusRequester(rootFocusRequester)
+                .onPreviewKeyEvent { event ->
+                    val nativeEvent = event.nativeKeyEvent
+                    if (
+                        snapshot.screen == "search" &&
+                        focusedDpadTarget == "search_input" &&
+                        nativeEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
+                        nativeEvent.action == KeyEvent.ACTION_DOWN &&
+                        nativeEvent.repeatCount == 0
+                    ) {
+                        // BasicTextField may consume vertical arrows for cursor movement.
+                        // Handle TV navigation at the containing focus group instead.
+                        val requesterSucceeded = runCatching {
+                            searchSubmitFocusRequester.requestFocus()
+                        }.getOrDefault(false)
+                        val traversalSucceeded = !requesterSucceeded && runCatching {
+                            focusManager.moveFocus(FocusDirection.Down)
+                        }.getOrDefault(false)
+                        val focusMoved = requesterSucceeded || traversalSucceeded
+                        Log.i(
+                            "CineHubFocusDiag",
+                            "tv search parent dpad_down requester=$requesterSucceeded " +
+                                "traversal=$traversalSucceeded"
+                        )
+                        focusMoved
+                    } else {
+                        false
+                    }
+                }
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -4602,6 +4633,9 @@ internal fun CineHubTvSessionScreen(
                             // manager can apply this explicit route to the enabled submit button.
                             .dpadInputTrace("search_input")
                             .dpadRoute(down = searchSubmitFocusRequester)
+                            .onFocusChanged { state ->
+                                if (state.isFocused) focusedDpadTarget = "search_input"
+                            }
                             .background(Color(0xFF20283A))
                             .padding(18.dp)
                             .testTag("compose-tv-search-input"),
@@ -4619,6 +4653,9 @@ internal fun CineHubTvSessionScreen(
                                 up = searchInputFocusRequester,
                                 down = searchListFocusRequester
                             )
+                            .onFocusChanged { state ->
+                                if (state.isFocused) focusedDpadTarget = "search_submit"
+                            }
                             .testTag("compose-tv-search-submit")
                     ) { TvText("Buscar") }
                     val firstSearchCatalogIndex =
