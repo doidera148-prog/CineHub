@@ -225,20 +225,85 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun librarySessionSnapshotParsesSavedTitles() {
+        val snapshot = parseComposeSessionSnapshot(
+            "library",
+            """
+                {"title":"Minha biblioteca","rows":[
+                    {"title":"Minha biblioteca","metas":[
+                        {"id":"tt123","type":"movie","name":"Primeiro filme"}
+                    ]}
+                ]}
+            """.trimIndent()
+        )
+
+        assertTrue(snapshot != null)
+        assertEquals("library", snapshot?.screen)
+        assertEquals("tt123", snapshot?.catalogs?.firstOrNull()?.items?.firstOrNull()?.id)
+    }
+
+    @Test
+    fun mobileLibrarySessionRendersFavoritesAndRemovesItem() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-library-remove-0")
+            .assertIsDisplayed()
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.removedLibraryItemId)
+        }
+    }
+
+    @Test
+    fun tvLibrarySessionRendersFavoritesAndRemovesItem() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        composeRule.activity.showSnapshot(
+            composeRule.activity.snapshot.copy(screen = "library", title = "Minha biblioteca")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Biblioteca").assertExists()
+        composeRule.onNodeWithTag("compose-library-back").assertIsFocused()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-library-item-0").assertIsFocused()
+        // Move horizontally from the focused title to its remove action.
+        // Selecting the title would navigate away from the Library screen.
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-library-remove-0").assertIsFocused()
+        device.pressDPadCenter()
+
+        composeRule.runOnIdle {
+            assertEquals("tt123", composeRule.activity.removedLibraryItemId)
+        }
+    }
+
+    @Test
     fun mobileBottomNavigationOpensSearchRoute() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
+        composeRule.onNodeWithTag("compose-mobile-search-action").performClick()
         composeRule.waitForIdle()
 
         composeRule.runOnIdle {
             assertEquals("search", composeRule.activity.lastNavigation)
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
-        composeRule.onNodeWithText("Pesquisar").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-search-input").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-search-action").assertExists()
     }
 
     @Test

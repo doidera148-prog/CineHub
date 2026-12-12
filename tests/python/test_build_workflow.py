@@ -357,7 +357,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertIn("          stop_screen_recording() {", android)
         self.assertIn("            stop_screen_recording", android)
-        self.assertIn('echo "ended_after=connectedDebugAndroidTest"', android)
+        self.assertIn("tests/android/merge-screen-recordings.sh", android)
+        self.assertIn("test-evidence/screen-recording/full-journey.mp4", android)
         self.assertNotIn(
             'echo "ended_after=instrumented_tests_and_memory_profile"', android
         )
@@ -1526,6 +1527,84 @@ inspect_node(root)
             "android.content.Context, androidx.work.WorkerParameters",
             rules,
         )
+
+    def test_android_publishes_complete_ui_journeys_and_validated_mp4_recordings(self):
+        android = job_block(self.workflow, "android")
+        self.assertIsNone(
+            re.search(r"\\\\\s*$", android, re.MULTILINE),
+            "YAML shell continuations must end with exactly one backslash",
+        )
+        for required in (
+            "Preparar FFmpeg para consolidar gravações MP4",
+            "ffprobe -version",
+            "tests/android/merge-screen-recordings.sh",
+            "tests/android/test-merge-screen-recordings.sh",
+            "test-evidence/screen-recording/full-journey.mp4",
+            "test-evidence/google-tv/screenshots/",
+            "TV_SCREENSHOT_COUNT",
+            "de 11 screenshots",
+            "cinehub-android-google-tv-evidence",
+            "cinehub-android-mobile-evidence",
+            "sudo chmod 0666 /dev/kvm",
+            "test -r /dev/kvm && test -w /dev/kvm",
+            "cinehub-android-phone-tv",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, android)
+
+        mobile_runner = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
+        for required in (
+            "tests/android/merge-screen-recordings.sh",
+            "full-journey.mp4",
+            "files/cinehub-journey",
+            'pull "$screenshot_source/."',
+            "recording_status=$RECORDING_STATUS",
+            'SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots"',
+            "de 15 screenshots",
+        ):
+            with self.subTest(mobile_runner=required):
+                self.assertIn(required, mobile_runner)
+
+        merge_script = (ROOT / "tests/android/merge-screen-recordings.sh").read_text(
+            encoding="utf-8"
+        )
+        for required in (
+            "ffmpeg",
+            "ffprobe",
+            "-f concat",
+            "segment_count=",
+            "recording-index.txt",
+        ):
+            with self.subTest(merge_script=required):
+                self.assertIn(required, merge_script)
+
+        journey = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "mobileJourneyCoversPrimaryTabsContentAndRecoveryStates",
+            "googleTvJourneyCoversDpadDetailsAddonsLibrarySettingsAndErrors",
+            "compose-mobile-nav-library",
+            "compose-mobile-nav-addons",
+            "compose-mobile-nav-settings",
+            "compose-mobile-search-input",
+            "compose-mobile-search-submit",
+            "compose-tv-search-submit",
+            "compose-addon-community-install-0",
+            "compose-addon-url",
+            "compose-settings-open-library",
+            "compose-streams-retry",
+            "12-stream-error-retry",
+            "takeScreenshot",
+            "compose-telemetry-consent-deny",
+            "compose-tv-consent-allow",
+            "journey-index.txt",
+        ):
+            with self.subTest(journey=required):
+                self.assertIn(required, journey)
 
     def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(
         self,

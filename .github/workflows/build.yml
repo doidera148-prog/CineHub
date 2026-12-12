@@ -130,6 +130,8 @@ jobs:
             -ignore 'element of "schedule" section must be mapping and must contain one key "cron"' \
             .github/workflows/build.yml
           bash -n tests/android/run-mobile-emulator.sh
+          bash -n tests/android/merge-screen-recordings.sh
+          bash -n tests/android/test-merge-screen-recordings.sh
       - name: Definir base para verificações incrementais
         shell: bash
         env:
@@ -1235,6 +1237,16 @@ jobs:
           printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
       - name: Testar recuperação de falhas transitórias do ADB
         run: bash tests/android/test-adb-shell-retry.sh
+      - name: Preparar FFmpeg para consolidar gravações MP4
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          bash tests/android/test-merge-screen-recordings.sh
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
@@ -1257,6 +1269,9 @@ jobs:
           key: ${{ runner.os }}-google-tv-api34-x86-system-image-v2
       - name: Instalar e iniciar CineHub em emulador Google TV
         timeout-minutes: 18
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
         run: |
           set -euo pipefail
           source tests/android/adb-shell-retry.sh
@@ -1527,18 +1542,16 @@ jobs:
             if [ -f "$SCREEN_RECORD_LOG" ]; then
               cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
             fi
-            if compgen -G "test-evidence/screen-recording/*.mp4" >/dev/null; then
-              {
-                echo "format=MP4"
-                echo "resolution=1280x720"
-                echo "bitrate=2000000"
-                echo "segment_limit_seconds=170"
-                echo "started_before=connectedDebugAndroidTest"
-                echo "ended_after=connectedDebugAndroidTest"
-                find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
-              } > test-evidence/screen-recording/recording-index.txt
+            mkdir -p test-evidence/google-tv/screenshots
+            adb -s "$ADB_SERIAL" pull \
+              "/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey/." \
+              "test-evidence/google-tv/screenshots/" >/dev/null 2>&1 || true
+            if bash tests/android/merge-screen-recordings.sh \
+              test-evidence/screen-recording \
+              test-evidence/screen-recording/full-journey.mp4; then
+              echo "Google TV: gravação MP4 consolidada."
             else
-              echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
+              echo "::warning::Não foi possível consolidar a gravação MP4 Google TV."
             fi
           }
           collect_google_tv_evidence() {
@@ -1559,11 +1572,17 @@ jobs:
             adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
             adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
             adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
-            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
+            cp "$RUNNER_TEMP/google-tv-full-instrumented-tests.log" "$evidence/gradle-full-suite.log" 2>/dev/null || true
+            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-journey-tests.log" 2>/dev/null || true
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
             cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
+            if [ -d "$RUNNER_TEMP/cinehub-google-tv-full-test-results" ]; then
+              mkdir -p test-evidence/android-test-results/full-suite
+              cp -R "$RUNNER_TEMP/cinehub-google-tv-full-test-results/." test-evidence/android-test-results/full-suite/ 2>/dev/null || true
+            fi
             if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
-              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/
+              mkdir -p test-evidence/android-test-results/dedicated-journey
+              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/dedicated-journey/ 2>/dev/null || true
             fi
             if [ -d "$RUNNER_TEMP/cinehub-android-test-reports" ]; then
               mkdir -p test-evidence/android-test-reports
@@ -1572,7 +1591,9 @@ jobs:
             {
               echo "run_id=$GITHUB_RUN_ID"
               echo "run_attempt=$GITHUB_RUN_ATTEMPT"
-              echo "commit=$GITHUB_SHA"
+              echo "ci_merge_sha=$GITHUB_SHA"
+              echo "pr_head_sha=${PR_HEAD_SHA:-unknown}"
+              echo "pr_base_sha=${PR_BASE_SHA:-unknown}"
               echo "adb_serial=$ADB_SERIAL"
               echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
               echo "test_command=connectedDebugAndroidTest"
@@ -1580,8 +1601,24 @@ jobs:
               find test-evidence -type f -printf "%p %s bytes\\n" | sort
             } > "$evidence/diagnostics-manifest.txt"
             find test-evidence -type f -printf "%p %s bytes\\n" | sort
+            set -e
           }
           trap collect_google_tv_evidence EXIT
+          # Executa a suíte completa sem gravação; o MP4 abaixo contém somente a jornada dedicada.
+          full_suite_status=0
+          (
+            cd src-tauri/gen/android
+            set -o pipefail
+            ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
+          ) || full_suite_status=$?
+          if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
+            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
+              "$RUNNER_TEMP/cinehub-google-tv-full-test-results" 2>/dev/null || true
+          fi
+          # Limpa checkpoints da execução ampla; os PNGs do artefato virão só da jornada dedicada.
+          adb -s "$ADB_SERIAL" shell rm -rf \
+            /sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey || true
+          # Gravação contínua somente durante CineHubFullJourneyTest.
           # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
           record_emulator_screen() {
             local segment=0 remote status
@@ -1633,7 +1670,7 @@ jobs:
             # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
             for attempt in 1 2 3; do
               log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
-              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
                 break
               else
                 gradle_status=${PIPESTATUS[0]}
@@ -1650,9 +1687,13 @@ jobs:
               sleep "$delay"
             done
           )
-          # A captura de tela é evidência dos testes, não parte da medição de memória.
-          # O trap mantém a coleta em caso de falha; aqui encerramos antes do perfil.
-          stop_screen_recording
+          # Fecha o MP4 imediatamente após a jornada, antes de memória/smoke/diagnósticos.
+          collect_google_tv_evidence
+          trap - EXIT
+          if [ "$full_suite_status" -ne 0 ]; then
+            echo "::error::A suíte instrumentada completa falhou (status=$full_suite_status)."
+            exit "$full_suite_status"
+          fi
           # PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.
           mkdir -p memory-profile
           if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -1678,12 +1719,40 @@ jobs:
           test "$(stat -c '%s' test-evidence/google-tv-home.png)" -gt 10000
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
+          # O MP4 já foi fechado logo após a jornada dedicada.
+          test -s test-evidence/screen-recording/full-journey.mp4 || {
+            echo "::error::A jornada Google TV passou, mas não existe um MP4 consolidado válido."
+            exit 1
+          }
+          file test-evidence/screen-recording/full-journey.mp4 | grep -Eqi 'ISO Media|MP4'
+          TV_SCREENSHOT_COUNT="$(find test-evidence/google-tv/screenshots -maxdepth 1 -type f -name '*.png' -size +0c | wc -l | tr -d ' ')"
+          test "$TV_SCREENSHOT_COUNT" -ge 11 || {
+            echo "::error::A jornada Google TV gerou apenas $TV_SCREENSHOT_COUNT de 11 screenshots."
+            exit 1
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cinehub-android-google-tv-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            test-evidence/google-tv/**
+            test-evidence/screen-recording/**
+            test-evidence/compose-focus/**
+            test-evidence/google-tv-*.png
+            test-evidence/google-tv-logcat.txt
+            test-evidence/android-test-results/**
+            test-evidence/android-test-reports/**
+            memory-profile/**
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ success() }}
         timeout-minutes: 25
         shell: bash
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
         run: bash tests/android/run-mobile-emulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

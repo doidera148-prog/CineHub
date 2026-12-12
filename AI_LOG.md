@@ -1,3 +1,8 @@
+<!-- prettier-ignore -->
+[2026-12-12] [fix] Solicita foco do botão Buscar no ACTION_DOWN inicial do D-pad Down, evitando perder ACTION_UP ao consumir a tecla em CineHubComposeShellActivity.kt.
+[2026-12-12] [fix] Remove import performScrollTo não utilizado em CineHubFullJourneyTest.kt para liberar a validação KtLint do source set androidTest.
+[2026-12-12] [fix] Garante transferência explícita do foco do campo de busca para o botão Buscar ao pressionar D-pad Down no Google TV em CineHubComposeShellActivity.kt.
+[2026-12-12] [higiene] Remove bytecode Python versionado e ignora __pycache__/ e *.py[cod] em .gitignore.
 [2026-12-12] [fix] Restaura o estilo selecionado dos canais Estável/Beta no Android usando CineHubSettingsButton em CineHubComposeShellActivity.kt.
 [2026-12-12] [feat] Adiciona filtro explícito de origem das streams (Remux, BluRay, WEB-DL, WEBRip, HDTV e Outras) em web/app.js e web/lib.js, com testes unitários e Playwright.
 [2026-12-11] [fix] Corrige troca de canal do atualizador Android durante consultas concorrentes e atualiza feedback visual em web/app.js; adiciona regressão em tests/python/test_build_workflow.py.

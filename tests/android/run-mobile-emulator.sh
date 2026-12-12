@@ -2,12 +2,19 @@
 set -euo pipefail
 
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
-MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
+MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-journey-tests.log"
+MOBILE_FULL_LOG="$RUNNER_TEMP/cinehub-mobile-full-instrumented-tests.log"
 RECORD_STOP="$RUNNER_TEMP/cinehub-mobile-screenrecord.stop"
 RECORD_LOG="$RUNNER_TEMP/cinehub-mobile-screenrecord.log"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
 RECORD_PID=""
+RECORDING_STATUS=1
+full_suite_status=0
+journey_status=0
+test_status=1
+launch_status=1
+app_pid=""
 
 mkdir -p "$EVIDENCE"
 rm -f "$RECORD_STOP"
@@ -22,6 +29,20 @@ cleanup() {
     wait "$RECORD_PID" 2>/dev/null
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
+    mkdir -p "$EVIDENCE/screenshots"
+    screenshot_source="/sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey"
+    if adb -s "$MOBILE_SERIAL" shell test -d "$screenshot_source"; then
+      adb -s "$MOBILE_SERIAL" pull "$screenshot_source/." "$EVIDENCE/screenshots/" || true
+    else
+      echo "::warning::Diretório de screenshots ausente no pacote alvo: $screenshot_source"
+      adb -s "$MOBILE_SERIAL" shell ls -la "/sdcard/Android/data/com.cinehub.exoplayer/files" \
+        >"$EVIDENCE/screenshot-source-diagnostics.txt" 2>&1 || true
+    fi
+    if bash tests/android/merge-screen-recordings.sh "$EVIDENCE" "$EVIDENCE/full-journey.mp4"; then
+      RECORDING_STATUS=0
+    else
+      echo "::warning::Não foi possível consolidar a gravação MP4 mobile."
+    fi
     adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime >"$EVIDENCE/logcat-full.txt" 2>&1
     adb -s "$MOBILE_SERIAL" logcat -d -b crash -v threadtime >"$EVIDENCE/crash-buffer.txt" 2>&1
     adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/final-screen.png" 2>/dev/null
@@ -37,17 +58,19 @@ cleanup() {
   if [ -f "$EMULATOR_LOG" ]; then
     cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
   fi
-  if compgen -G "$EVIDENCE/segment-*.mp4" >/dev/null; then
-    find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort >"$EVIDENCE/recording-index.txt"
-  else
-    echo "Nenhum segmento MP4 mobile válido foi capturado." >"$EVIDENCE/recording-index.txt"
+  if [ -s "$MOBILE_FULL_LOG" ]; then
+    cp "$MOBILE_FULL_LOG" "$EVIDENCE/gradle-full-suite.log"
   fi
   if [ -s "$MOBILE_LOG" ]; then
-    cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
+    cp "$MOBILE_LOG" "$EVIDENCE/gradle-journey-tests.log"
+  fi
+  if [ -d "$RUNNER_TEMP/cinehub-mobile-full-test-results" ]; then
+    mkdir -p "$EVIDENCE/android-test-results/full-suite"
+    cp -R "$RUNNER_TEMP/cinehub-mobile-full-test-results/." "$EVIDENCE/android-test-results/full-suite/" 2>/dev/null || true
   fi
   if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
-    mkdir -p "$EVIDENCE/android-test-results"
-    cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/" 2>/dev/null
+    mkdir -p "$EVIDENCE/android-test-results/dedicated-journey"
+    cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/dedicated-journey/" 2>/dev/null || true
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
@@ -59,11 +82,29 @@ cleanup() {
     echo "density=420"
     echo "run_id=$GITHUB_RUN_ID"
     echo "run_attempt=$GITHUB_RUN_ATTEMPT"
-    echo "commit=$GITHUB_SHA"
-    echo "test_command=connectedDebugAndroidTest"
+    echo "ci_merge_sha=$GITHUB_SHA"
+    echo "pr_head_sha=${PR_HEAD_SHA:-unknown}"
+    echo "pr_base_sha=${PR_BASE_SHA:-unknown}"
+    echo "full_suite_command=connectedDebugAndroidTest (unrecorded)"
+    echo "journey_command=CineHubFullJourneyTest (recorded)"
+    echo "full_suite_exit_code=$full_suite_status"
+    echo "journey_exit_code=$journey_status"
     echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
+    echo "recording_status=$RECORDING_STATUS"
     find "$EVIDENCE" -type f -printf '%p %s bytes\n' | sort
   } >"$EVIDENCE/diagnostics-manifest.txt"
+  SCREENSHOT_COUNT="$(find "$EVIDENCE/screenshots" -maxdepth 1 -type f -name '*.png' -size +0c | wc -l | tr -d ' ')"
+  echo "screenshot_count=$SCREENSHOT_COUNT"
+  if [ "${journey_status:-1}" -eq 0 ] && [ "${launch_status:-1}" -eq 0 ]; then
+    if [ "$RECORDING_STATUS" -ne 0 ]; then
+      echo "::error::A jornada mobile passou, mas a gravação MP4 não foi produzida/validada."
+      exit 1
+    fi
+    if [ "$SCREENSHOT_COUNT" -lt 15 ]; then
+      echo "::error::A jornada mobile gerou apenas $SCREENSHOT_COUNT de 15 screenshots."
+      exit 1
+    fi
+  fi
 }
 trap cleanup EXIT
 
@@ -178,6 +219,27 @@ record_mobile_screen() {
     [ "$status" -ne 0 ] && sleep 2
   done
 }
+# Execute toda a suíte primeiro, sem gravação. O vídeo deve conter apenas a jornada dedicada.
+if (
+  cd src-tauri/gen/android
+  set -o pipefail
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
+); then
+  echo "Suíte instrumentada completa mobile concluída."
+else
+  full_suite_status=$?
+  echo "::warning::A suíte instrumentada completa mobile falhou (status=$full_suite_status); a jornada dedicada continuará."
+fi
+
+# Preserve os resultados JUnit da suíte completa antes da execução isolada.
+if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
+  cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
+    "$RUNNER_TEMP/cinehub-mobile-full-test-results" 2>/dev/null || true
+fi
+# Remove somente as capturas anteriores do pacote androidTest no AVD descartável.
+adb -s "$MOBILE_SERIAL" shell rm -rf \
+  /sdcard/Android/data/com.cinehub.exoplayer.test/files/cinehub-journey || true
+
 record_mobile_screen >"$RECORD_LOG" 2>&1 &
 RECORD_PID=$!
 sleep 2
@@ -204,18 +266,27 @@ if [ "$recording_started" != true ]; then
   exit 1
 fi
 
-# Preserve o resultado dos testes, mas sempre tente abrir o app real para
-# capturar a Home/consentimento mesmo quando alguma asserção instrumentada falhar.
-test_status=0
+# Reexecuta somente CineHubFullJourneyTest enquanto o screenrecord está ativo.
 if (
   cd src-tauri/gen/android
   set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
 ); then
-  echo "Testes instrumentados mobile concluídos."
+  echo "Jornada instrumentada mobile concluída."
 else
-  test_status=$?
-  echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
+  journey_status=$?
+  echo "::warning::A jornada dedicada mobile terminou com código $journey_status."
+fi
+# Para a gravação antes de instalar/iniciar o APK de produção ou coletar memória.
+touch "$RECORD_STOP"
+adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
+if [ -n "$RECORD_PID" ]; then
+  wait "$RECORD_PID" 2>/dev/null || true
+  RECORD_PID=""
+fi
+test_status="$journey_status"
+if [ "$test_status" -eq 0 ] && [ "$full_suite_status" -ne 0 ]; then
+  test_status="$full_suite_status"
 fi
 
 launch_status=0
