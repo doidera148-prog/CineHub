@@ -362,7 +362,11 @@ class CineHubFullJourneyTest {
         host.showRoute("addons")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Addon instalado").assertExists()
-        composeRule.onNodeWithText("Catálogo da comunidade").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("compose-addons-list")
+            .performScrollToNode(
+                androidx.compose.ui.test.hasText("Catálogo da comunidade")
+            )
+        composeRule.onNodeWithText("Catálogo da comunidade").assertIsDisplayed()
         captureStep("tv-06-addons")
 
         host.showRoute("library")
