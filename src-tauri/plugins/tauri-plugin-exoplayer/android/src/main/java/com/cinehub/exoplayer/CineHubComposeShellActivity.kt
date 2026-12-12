@@ -4599,6 +4599,23 @@ internal fun CineHubTvSessionScreen(
                             .fillMaxWidth()
                             .focusRequester(searchInputFocusRequester)
                             .dpadRoute(down = searchSubmitFocusRequester)
+                            .onPreviewKeyEvent { event ->
+                                val nativeEvent = event.nativeKeyEvent
+                                if (nativeEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                                    if (nativeEvent.action == KeyEvent.ACTION_UP) {
+                                        val focusRequested = runCatching {
+                                            searchSubmitFocusRequester.requestFocus()
+                                        }.getOrDefault(false)
+                                        Log.i(
+                                            "CineHubFocusDiag",
+                                            "tv search dpad_down focusRequested=$focusRequested"
+                                        )
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                             .background(Color(0xFF20283A))
                             .padding(18.dp)
                             .testTag("compose-tv-search-input"),
