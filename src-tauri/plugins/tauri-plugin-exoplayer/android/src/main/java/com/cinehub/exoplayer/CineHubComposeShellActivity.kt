@@ -4598,29 +4598,10 @@ internal fun CineHubTvSessionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(searchInputFocusRequester)
+                            // Keep the directional event unconsumed so Compose's focus
+                            // manager can apply this explicit route to the enabled submit button.
+                            .dpadInputTrace("search_input")
                             .dpadRoute(down = searchSubmitFocusRequester)
-                            .onPreviewKeyEvent { event ->
-                                val nativeEvent = event.nativeKeyEvent
-                                if (nativeEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                                    // Consuming ACTION_DOWN may prevent Compose from delivering
-                                    // ACTION_UP to this field. Move focus on the initial press.
-                                    if (
-                                        nativeEvent.action == KeyEvent.ACTION_DOWN &&
-                                        nativeEvent.repeatCount == 0
-                                    ) {
-                                        val focusRequested = runCatching {
-                                            searchSubmitFocusRequester.requestFocus()
-                                        }.getOrDefault(false)
-                                        Log.i(
-                                            "CineHubFocusDiag",
-                                            "tv search dpad_down focusRequested=$focusRequested"
-                                        )
-                                    }
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
                             .background(Color(0xFF20283A))
                             .padding(18.dp)
                             .testTag("compose-tv-search-input"),
