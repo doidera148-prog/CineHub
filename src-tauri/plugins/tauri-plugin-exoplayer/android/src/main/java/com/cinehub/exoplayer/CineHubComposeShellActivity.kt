@@ -4348,7 +4348,8 @@ internal fun CineHubTvSessionScreen(
                                 } else {
                                     Modifier.focusRestorer()
                                 }
-                            ),
+                            )
+                            .testTag("compose-addons-list"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed((0 until installed.length()).toList()) { _, index ->
