@@ -368,6 +368,13 @@ test("filtro de fontes por qualidade, idioma e addon", () => {
     assert.equal(L.streamHdrLabel("Filme 1080p HLG"), "HDR");
     assert.equal(L.streamHdrLabel("Filme 1080p SDR"), "Sem HDR");
     assert.equal(L.streamHdrLabel("Filme 1080p DVDRip"), "Sem HDR");
+    assert.equal(L.streamSourceLabel("Filme 1080p REMUX"), "Remux");
+    assert.equal(L.streamSourceLabel("Filme Blu-ray 1080p"), "BluRay");
+    assert.equal(L.streamSourceLabel("Filme 2160p WEB-DL"), "WEB-DL");
+    assert.equal(L.streamSourceLabel("Filme WEBRip 720p"), "WEBRip");
+    assert.equal(L.streamSourceLabel("Filme HDTV 1080p"), "HDTV");
+    assert.equal(L.streamSourceLabel("Filme 1080p"), "Outras");
+    assert.equal(L.streamSourceLabel("Filme DVDRip"), "Outras");
     assert.equal(
         L.filterStreams(list, { quality: ["1080p"], lang: [], addon: [] })
             .length,
@@ -415,6 +422,54 @@ test("filtro de fontes por qualidade, idioma e addon", () => {
             (stream) => stream.title,
         ),
         ["Filme 1080p SDR"],
+    );
+    const sourceStreams = [
+        { title: "Filme REMUX" },
+        { title: "Filme Blu-ray" },
+        { title: "Filme WEB-DL" },
+        { title: "Filme WEBRip" },
+        { title: "Filme HDTV" },
+        {
+            title: "Filme 1080p",
+            url: "magnet:?xt=urn:btih:0123456789",
+            infoHash: "0123456789",
+        },
+    ];
+    assert.deepEqual(
+        Array.from(
+            L.filterStreams(sourceStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: [],
+                source: ["WEB-DL"],
+            }),
+            (stream) => stream.title,
+        ),
+        ["Filme WEB-DL"],
+    );
+    assert.deepEqual(
+        Array.from(
+            L.filterStreams(sourceStreams, {
+                quality: [],
+                lang: [],
+                addon: [],
+                hdr: [],
+                source: ["Outras"],
+            }),
+            (stream) => stream.title,
+        ),
+        ["Filme 1080p"],
+    );
+    assert.equal(
+        L.filterStreams(sourceStreams, {
+            quality: [],
+            lang: [],
+            addon: [],
+            hdr: [],
+            source: ["Remux"],
+        }).length,
+        1,
     );
 });
 

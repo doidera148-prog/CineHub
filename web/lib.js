@@ -527,6 +527,20 @@
             ? "HDR"
             : "Sem HDR";
     }
+    // Origem só é classificada quando o addon declara o rótulo no texto da fonte.
+    // Não inferimos BluRay/WEB-DL por URL, magnet, hash ou nome do provedor.
+    function streamSourceLabel(text) {
+        const normalized = String(text || "")
+            .toLowerCase()
+            .replace(/[\s._]+/g, " ");
+        const labels = new Set(normalized.split(/[^a-z0-9-]+/).filter(Boolean));
+        if (labels.has("remux")) return "Remux";
+        if (labels.has("blu-ray")) return "BluRay";
+        if (labels.has("web-dl")) return "WEB-DL";
+        if (labels.has("webrip")) return "WEBRip";
+        if (labels.has("hdtv")) return "HDTV";
+        return "Outras";
+    }
     // Filtros: cada grupo é uma lista de valores escolhidos; lista vazia não filtra.
     function filterStreams(list, f) {
         return list.filter((s) => {
@@ -550,6 +564,12 @@
             )
                 return false;
             if (f.hdr && f.hdr.length && !f.hdr.includes(streamHdrLabel(text)))
+                return false;
+            if (
+                f.source &&
+                f.source.length &&
+                !f.source.includes(streamSourceLabel(text))
+            )
                 return false;
             return true;
         });
@@ -678,6 +698,7 @@
         isTorrentSource,
         qualityLabel,
         streamHdrLabel,
+        streamSourceLabel,
         filterStreams,
         sortStreamsBy,
         isSeriesLike,

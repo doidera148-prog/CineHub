@@ -2417,7 +2417,8 @@ internal fun CineHubComposeSettings(
                             .focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TvButton(
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("channel", "stable") },
                             enabled = !updateBusy,
                             modifier = Modifier
@@ -2439,7 +2440,8 @@ internal fun CineHubComposeSettings(
                         ) {
                             TvText((if (updateChannel == "stable") "✓ " else "") + "Estável")
                         }
-                        TvButton(
+                        CineHubSettingsButton(
+                            isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("channel", "beta") },
                             enabled = !updateBusy,
                             modifier = Modifier
