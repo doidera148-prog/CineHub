@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-12] [fix] Solicita foco do botão Buscar no ACTION_DOWN inicial do D-pad Down, evitando perder ACTION_UP ao consumir a tecla em CineHubComposeShellActivity.kt.
 [2026-12-12] [fix] Remove import performScrollTo não utilizado em CineHubFullJourneyTest.kt para liberar a validação KtLint do source set androidTest.
 [2026-12-12] [fix] Garante transferência explícita do foco do campo de busca para o botão Buscar ao pressionar D-pad Down no Google TV em CineHubComposeShellActivity.kt.
 [2026-12-12] [higiene] Remove bytecode Python versionado e ignora __pycache__/ e *.py[cod] em .gitignore.
