@@ -1626,16 +1626,24 @@ jobs:
             set -e
           }
           trap collect_google_tv_evidence EXIT
-          # Executa a suíte completa sem gravação; o MP4 abaixo contém somente a jornada dedicada.
+          # A suíte instrumentada ampla fica no nightly/manual: no AVD Google TV
+          # alguns testes mobile são intencionalmente ignorados e o runner pode
+          # permanecer ativo após reportar todos os resultados, bloqueando o job.
+          # PRs/pushes executam diretamente a jornada dedicada abaixo, que valida
+          # a shell Compose e os fluxos de navegação no dispositivo Google TV.
           full_suite_status=0
-          (
-            cd src-tauri/gen/android
-            set -o pipefail
-            ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
-          ) || full_suite_status=$?
-          if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
-            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
-              "$RUNNER_TEMP/cinehub-google-tv-full-test-results" 2>/dev/null || true
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            (
+              cd src-tauri/gen/android
+              set -o pipefail
+              ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
+            ) || full_suite_status=$?
+            if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
+              cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
+                "$RUNNER_TEMP/cinehub-google-tv-full-test-results" 2>/dev/null || true
+            fi
+          else
+            echo "Suíte instrumentada ampla adiada para nightly/manual; PR executa a jornada dedicada Google TV."
           fi
           # Limpa checkpoints da execução ampla; os PNGs do artefato virão só da jornada dedicada.
           adb -s "$ADB_SERIAL" shell rm -rf \
