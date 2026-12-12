@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-12] [test] Ajusta a jornada Google TV para dispensar o teclado virtual antes de validar a navegação D-pad do campo de busca ao botão Buscar; a evidência mostrou que o IME interceptava as teclas enquanto estava aberto em CineHubFullJourneyTest.kt.
 [2026-12-12] [fix] Substitui a tentativa silenciosa de FocusRequester.requestFocus() por FocusManager.moveFocus(Down), usando o resultado Boolean real para confirmar a navegação D-pad da busca Google TV em CineHubComposeShellActivity.kt.
 [2026-12-12] [fix] Corrige o uso do retorno Unit de FocusRequester.requestFocus(), considera sucesso quando a chamada não lança exceção e preserva o fallback FocusManager em CineHubComposeShellActivity.kt.
 [2026-12-12] [fix] Trata DPAD_DOWN da busca Google TV no preview do grupo de foco, com transferência explícita via FocusRequester e fallback FocusManager; registra foco real do campo e botão em CineHubComposeShellActivity.kt.
