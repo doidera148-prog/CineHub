@@ -4175,8 +4175,11 @@ internal fun CineHubTvSessionScreen(
                     ) {
                         // BasicTextField may consume vertical arrows for cursor movement.
                         // Handle TV navigation at the containing focus group instead.
+                        // requestFocus() returns Unit; reaching this point without an
+                        // exception means the explicit focus request was accepted.
                         val requesterSucceeded = runCatching {
                             searchSubmitFocusRequester.requestFocus()
+                            true
                         }.getOrDefault(false)
                         val traversalSucceeded = !requesterSucceeded && runCatching {
                             focusManager.moveFocus(FocusDirection.Down)
