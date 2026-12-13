@@ -1852,7 +1852,9 @@ async function checkBillboardAndSeriesFocus() {
     await logo.waitFor({ state: "attached" });
     await billboardPage.waitForFunction(() =>
         document
-            .querySelector("#billboard .billboard-slide.is-active .billboard-logo")
+            .querySelector(
+                "#billboard .billboard-slide.is-active .billboard-logo",
+            )
             ?.getAttribute("src")
             ?.includes("/image/"),
     );
