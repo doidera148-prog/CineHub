@@ -3126,7 +3126,16 @@ internal data class ComposeSessionSnapshot(
 
 internal fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
     if (screen !in
-        setOf("home", "search", "details", "streams", "library", "addons", "settings", "home_customize")
+        setOf(
+            "home",
+            "search",
+            "details",
+            "streams",
+            "library",
+            "addons",
+            "settings",
+            "home_customize"
+        )
     ) {
         return null
     }
@@ -3158,7 +3167,12 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
                     if (rows != null) {
-                        for (index in 0 until minOf(rows.length(), CineHubComposeShellActivity.MAX_ROWS)) {
+                        for (
+                            index in 0 until minOf(
+                                rows.length(),
+                                CineHubComposeShellActivity.MAX_ROWS
+                            )
+                        ) {
                             val item = rows.optJSONObject(index) ?: continue
                             val id = item.optString("id").trim()
                             val title = item.optString("title").trim().take(100)
@@ -3712,7 +3726,11 @@ private fun CineHubHomeCustomizationScreen(
                         value = row.title,
                         onValueChange = { value ->
                             editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                if (rowIndex == index) current.copy(title = value.take(64)) else current
+                                if (rowIndex == index) {
+                                    current.copy(title = value.take(64))
+                                } else {
+                                    current
+                                }
                             }
                         },
                         label = { Text("Nome da fileira") },
@@ -3744,7 +3762,11 @@ private fun CineHubHomeCustomizationScreen(
                             TvButton(
                                 onClick = {
                                     editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                        if (rowIndex == index) current.copy(hidden = !current.hidden) else current
+                                        if (rowIndex == index) {
+                                            current.copy(hidden = !current.hidden)
+                                        } else {
+                                            current
+                                        }
                                     }
                                 }
                             ) { TvText(if (row.hidden) "Mostrar" else "Ocultar") }
@@ -3772,7 +3794,11 @@ private fun CineHubHomeCustomizationScreen(
                             Button(
                                 onClick = {
                                     editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                        if (rowIndex == index) current.copy(hidden = !current.hidden) else current
+                                        if (rowIndex == index) {
+                                            current.copy(hidden = !current.hidden)
+                                        } else {
+                                            current
+                                        }
                                     }
                                 }
                             ) { Text(if (row.hidden) "Mostrar" else "Ocultar") }
@@ -4908,10 +4934,14 @@ internal fun CineHubTvSessionScreen(
                         itemsIndexed(
                             visibleCatalogs,
                             key = { catalogIndex, catalog ->
-                                "catalog-section-${catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }}"
+                                "catalog-section-${catalog.id.ifBlank {
+                                    "$catalogIndex-${catalog.title}"
+                                }}"
                             }
                         ) { catalogIndex, catalog ->
-                            val catalogIdentity = catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }
+                            val catalogIdentity = catalog.id.ifBlank {
+                                "$catalogIndex-${catalog.title}"
+                            }
                             val rowKey = "catalog-section-$catalogIdentity"
                             val rowState = rememberLazyListState()
                             DisposableEffect(rowKey, rowState) {
@@ -4944,7 +4974,9 @@ internal fun CineHubTvSessionScreen(
                                         itemsIndexed(
                                             catalog.items,
                                             key = { itemIndex, item ->
-                                                "catalog-item-${catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }}-${item.id}-$itemIndex"
+                                                "catalog-item-${catalog.id.ifBlank {
+                                                    "$catalogIndex-${catalog.title}"
+                                                }}-${item.id}-$itemIndex"
                                             }
                                         ) { itemIndex, item ->
                                             val itemKey =
@@ -5100,7 +5132,12 @@ internal fun CineHubTvSessionScreen(
                             rootFocusRequester.saveFocusedChild()
                             onNavigate(route)
                         }
-                    ) { TvText(if (route == "home_customize") "Personalizar Home" else route.replaceFirstChar { it.uppercase() }) }
+                    ) {
+                        TvText(
+                            if (route == "home_customize") "Personalizar Home"
+                            else route.replaceFirstChar { it.uppercase() }
+                        )
+                    }
                 }
             }
         }
