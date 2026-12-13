@@ -2857,7 +2857,7 @@ view.addEventListener('error', (event) => {
 }, true);
 
 function cardHtml(m) {
-  // Pôster vertical preenchido, seguindo PosterImage/MoviesRow do JetStream.
+  // Metadados opcionais de catálogo são tratados como não confiáveis e limitados antes do HTML.
   const art = isWebUrl(m.poster) ? `<img class="poster-img" src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : '';
   const label = [m.name, m.releaseInfo].filter(Boolean).join(', ');
   const p = m.progressRecord || progressFor(m.id);
@@ -2865,13 +2865,113 @@ function cardHtml(m) {
   const bar = pct > 0 ? `<div class="progress" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></div>` : '';
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
   const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
+  const year = String(m.releaseInfo || m.year || '').trim().slice(0, 24);
+  const ratingValue = Number(m.imdbRating);
+  const rating = Number.isFinite(ratingValue) && ratingValue >= 0 && ratingValue <= 10
+    ? ratingValue.toFixed(1)
+    : '';
+  const genres = (Array.isArray(m.genres) ? m.genres : Array.isArray(m.genre) ? m.genre : [])
+    .filter((genre) => typeof genre === 'string' && genre.trim())
+    .slice(0, 3);
+  const description = String(m.description || m.overview || '').trim().slice(0, 180);
+  const trailerCandidate = m.trailerStreams?.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.ytId || '')))?.ytId
+    || m.trailers?.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.source || '')))?.source
+    || '';
+  const trailerId = /^[A-Za-z0-9_-]{11}$/.test(String(trailerCandidate)) ? trailerCandidate : '';
+  const previewArt = isWebUrl(m.background) ? m.background : isWebUrl(m.poster) ? m.poster : '';
+  const facts = [
+    year ? `<span class="card-preview-year">${esc(year)}</span>` : '',
+    rating ? `<span class="card-preview-rating" aria-label="Nota IMDb ${esc(rating)}">★ ${esc(rating)}</span>` : '',
+  ].filter(Boolean).join('');
+  const previewGenres = genres.map((genre) => `<span>${esc(genre.trim().slice(0, 32))}</span>`).join('');
   return `
-    <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}" aria-label="${esc(label)}">
+    <a class="card" href="#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}" aria-label="${esc(label)}" aria-expanded="false" data-trailer-id="${esc(trailerId)}">
       <div class="poster">${art || esc(m.name)}${bar}${seen}</div>
       <div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.releaseInfo || '')}</div>
+      <div class="card-preview" aria-hidden="true">
+        <div class="card-preview-media" style="${previewArt ? `background-image:${cssUrl(previewArt)}` : ''}">
+          <div class="card-preview-video"></div>
+          <span class="card-preview-play" aria-hidden="true">▶</span>
+        </div>
+        <div class="card-preview-content">
+          <div class="card-preview-facts">${facts}</div>
+          ${previewGenres ? `<div class="card-preview-genres">${previewGenres}</div>` : ''}
+          <p>${esc(description || 'Prévia e informações adicionais não fornecidas pelo catálogo.')}</p>
+          ${trailerId ? '<span class="card-preview-trailer-label">Prévia do trailer · sem som</span>' : ''}
+        </div>
+      </div>
     </a>`;
 }
+
+// A prévia é aberta somente após permanência real no cartão ou foco D-pad.
+// O iframe é criado sob demanda e removido ao sair, interrompendo imediatamente a reprodução.
+const cardPreviewState = { timer: null, card: null, token: 0 };
+function closeCardPreview(card = cardPreviewState.card) {
+  if (!card) return;
+  card.classList.remove('is-preview-open');
+  card.setAttribute('aria-expanded', 'false');
+  card.querySelector('.card-preview')?.setAttribute('aria-hidden', 'true');
+  card.querySelector('.card-preview-video')?.replaceChildren();
+  if (cardPreviewState.card === card) cardPreviewState.card = null;
+}
+function scheduleCardPreview(card, delay) {
+  if (!(card instanceof HTMLAnchorElement) || !card.matches('.card')) return;
+  if (cardPreviewState.card === card && card.classList.contains('is-preview-open')) {
+    clearTimeout(cardPreviewState.timer);
+    return;
+  }
+  clearTimeout(cardPreviewState.timer);
+  const token = ++cardPreviewState.token;
+  cardPreviewState.timer = setTimeout(() => {
+    cardPreviewState.timer = null;
+    const active = card.matches(':hover') || card.contains(document.activeElement);
+    if (!card.isConnected || !active || token !== cardPreviewState.token) return;
+    if (cardPreviewState.card && cardPreviewState.card !== card) closeCardPreview(cardPreviewState.card);
+    cardPreviewState.card = card;
+    card.classList.add('is-preview-open');
+    card.setAttribute('aria-expanded', 'true');
+    card.querySelector('.card-preview')?.setAttribute('aria-hidden', 'false');
+
+    const trailerId = card.dataset.trailerId || '';
+    const desktopHover = !document.body.classList.contains('tv-mode')
+      && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    const videoBox = card.querySelector('.card-preview-video');
+    if (trailerId && /^[A-Za-z0-9_-]{11}$/.test(trailerId) && desktopHover && videoBox) {
+      const frame = document.createElement('iframe');
+      frame.title = 'Prévia do trailer sem som';
+      frame.loading = 'lazy';
+      frame.tabIndex = -1;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allow = 'autoplay; encrypted-media';
+      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerId)}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&modestbranding=1`;
+      videoBox.append(frame);
+    }
+  }, delay);
+}
+view.addEventListener('pointerover', (event) => {
+  if (event.pointerType === 'touch') return;
+  const card = event.target.closest?.('.card');
+  if (card && view.contains(card)) scheduleCardPreview(card, 420);
+});
+view.addEventListener('pointerout', (event) => {
+  const card = event.target.closest?.('.card');
+  if (!card || card.contains(event.relatedTarget)) return;
+  clearTimeout(cardPreviewState.timer);
+  cardPreviewState.token++;
+  closeCardPreview(card);
+});
+view.addEventListener('focusin', (event) => {
+  const card = event.target.closest?.('.card');
+  if (card && view.contains(card)) scheduleCardPreview(card, document.body.classList.contains('tv-mode') ? 750 : 420);
+});
+view.addEventListener('focusout', (event) => {
+  const card = event.target.closest?.('.card');
+  if (!card || card.contains(event.relatedTarget)) return;
+  clearTimeout(cardPreviewState.timer);
+  cardPreviewState.token++;
+  closeCardPreview(card);
+});
 
 function addonHtml(a) {
   const m = a.manifest;
