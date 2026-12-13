@@ -38,7 +38,7 @@ fi
 
 : >"$CONCAT_LIST"
 for segment in "${VALID_SEGMENTS[@]}"; do
-  printf "file '%s'\\n" "$(realpath "$segment")" >>"$CONCAT_LIST"
+  printf "file '%s'\n" "$(realpath "$segment")" >>"$CONCAT_LIST"
 done
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
