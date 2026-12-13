@@ -647,6 +647,92 @@ h2 { font-size: 1.25rem; }
 .card:focus-visible .title { color: var(--text); }
 .card .small { padding: 0 0.15rem; font-size: 0.75rem; }
 
+/* Prévia expansível: painel sobreposto para não reflowar a fileira nem deslocar o D-pad. */
+.card { position: relative; }
+.card.is-preview-open { z-index: 20; }
+.card-preview {
+  position: absolute;
+  z-index: 20;
+  top: -0.35rem;
+  left: 50%;
+  width: clamp(240px, 19vw, 304px);
+  max-width: min(304px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  box-shadow: 0 18px 48px rgba(0,0,0,.62);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 8px) scale(.97);
+  transform-origin: center top;
+  transition: opacity .18s ease, transform .22s var(--ease-out), visibility .18s;
+}
+.card.is-preview-open .card-preview {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+  transform: translate(-50%, 0) scale(1);
+}
+.card-preview-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background-color: #080809;
+  background-position: center;
+  background-size: cover;
+}
+.card-preview-video,
+.card-preview-video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.card-preview-video iframe { pointer-events: none; }
+.card-preview-play {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0,0,0,.72);
+  color: #fff;
+  font-size: 12px;
+}
+.card-preview-content { padding: 12px 14px 14px; }
+.card-preview-facts { display: flex; align-items: center; gap: 10px; min-height: 18px; color: var(--text-2); font-size: .78rem; }
+.card-preview-rating { color: #f5c518; font-weight: 700; }
+.card-preview-genres { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.card-preview-genres span {
+  padding: 3px 7px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: .68rem;
+}
+.card-preview-content p {
+  display: -webkit-box;
+  margin: 9px 0 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: .76rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.card-preview-trailer-label { display: block; margin-top: 8px; color: var(--muted); font-size: .65rem; }
+@media (prefers-reduced-motion: reduce) {
+  .card-preview { transition: none; }
+}
+
 /* ---------- Página de detalhe ----------
  * Imagem de fundo com as mesmas sombras de leitura do dxbi (esquerda e base). */
 .hero {
