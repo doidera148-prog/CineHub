@@ -817,6 +817,99 @@ h2 {
     scroll-snap-type: x proximity;
     scroll-padding-left: 0.35rem;
 }
+
+.catalog-view-all-card {
+    display: flex;
+    flex: 0 0 clamp(128px, 11.5vw, 184px);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 15rem;
+    margin: 0.5rem 0.35rem 1rem;
+    padding: 1rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    text-align: center;
+    scroll-snap-align: start;
+}
+.catalog-view-all-card > span:first-child {
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--chip);
+    font-size: 1.5rem;
+}
+.catalog-view-all-card:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
+}
+dialog.catalog-view-all {
+    width: min( min(92vw, 1180px), 1180px );
+    max-width: 92vw;
+    max-height: min(90dvh, 900px);
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+    overflow: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-l);
+    background: var(--bg-raised);
+    color: var(--text);
+}
+dialog.catalog-view-all::backdrop {
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+}
+.catalog-view-all-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+.catalog-view-all-header h2 {
+    margin: 0 0 0.25rem;
+}
+.catalog-view-all-header p {
+    margin: 0;
+}
+.catalog-view-all-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+    gap: 0.65rem;
+}
+.catalog-view-all-grid .card {
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem;
+}
+.catalog-view-all-status {
+    min-height: 1.4em;
+    margin: 1rem 0 0.5rem;
+}
+.catalog-view-all-actions {
+    display: flex;
+    justify-content: center;
+    padding-top: 0.5rem;
+}
+.catalog-view-all-actions button[hidden] {
+    display: none;
+}
+@media (max-width: 560px) {
+    .catalog-view-all-header {
+        align-items: center;
+    }
+    .catalog-view-all-close {
+        flex: none;
+    }
+    .catalog-view-all-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 .grid {
     display: flex;
     flex-wrap: wrap;
