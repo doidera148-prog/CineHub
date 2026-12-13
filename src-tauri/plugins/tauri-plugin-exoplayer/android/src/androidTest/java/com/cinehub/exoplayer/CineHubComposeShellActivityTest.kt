@@ -205,7 +205,7 @@ class CineHubComposeShellActivityTest {
             composeRule.waitForIdle()
 
             when (route) {
-                "search" -> composeRule.onNodeWithTag("compose-search-input").assertExists()
+                "search" -> composeRule.onNodeWithText("Pesquisar").assertExists()
                 "library" -> {
                     composeRule.onNodeWithTag("compose-mobile-root").assertExists()
                     composeRule.onNodeWithTag("compose-catalog-item-tt-library").assertExists()
