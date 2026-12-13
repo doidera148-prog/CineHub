@@ -1822,16 +1822,27 @@ async function checkBillboardAndSeriesFocus() {
     await billboardPage.goto(`${base}/#/`);
     const toggle = billboardPage.locator("#billboard .billboard-toggle");
     await toggle.waitFor({ state: "visible", timeout: 8000 });
-    const activeSlide = billboardPage.locator("#billboard .billboard-slide.is-active");
-    if (!(await activeSlide.locator(".btn-light").textContent())?.includes("Assistir agora"))
+    const activeSlide = billboardPage.locator(
+        "#billboard .billboard-slide.is-active",
+    );
+    const primaryAction = activeSlide.locator(".btn-light");
+    if (!(await primaryAction.textContent())?.includes("Assistir agora"))
         failures.push("[UX] CTA principal do destaque não está disponível");
-    if (!(await activeSlide.locator(".billboard-certification").textContent())?.includes("12"))
+    if (!(await primaryAction.getAttribute("href"))?.startsWith("#/detail/"))
+        failures.push("[UX] CTA do destaque não abre a página de detalhes");
+    if (
+        !(await activeSlide.locator(".billboard-certification").textContent())?.includes("12")
+    )
         failures.push("[UX] classificação indicativa não foi exibida no destaque");
     if (!(await activeSlide.locator(".billboard-rating").textContent())?.includes("8.4"))
         failures.push("[UX] nota IMDb não foi exibida no destaque");
     if ((await activeSlide.locator(".billboard-genre").count()) !== 3)
         failures.push("[UX] gêneros do destaque não foram renderizados");
-    if (!(await activeSlide.locator(".billboard-logo").getAttribute("src"))?.includes("title-logo.png"))
+    if (
+        !(await activeSlide.locator(".billboard-logo").getAttribute("src"))?.includes(
+            "title-logo.png",
+        )
+    )
         failures.push("[UX] logo fornecido pelo addon não foi exibido");
     await toggle.click();
     if (
