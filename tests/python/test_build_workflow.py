@@ -295,6 +295,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, android)
 
+        self.assertIn("emulator_device_deadline=$((SECONDS + 240))", android)
+        self.assertIn("android_boot_deadline=$((SECONDS + 360))", android)
+        self.assertIn("Aguardando dispositivo Google TV no ADB", android)
+        self.assertIn("Aguardando Android concluir o boot do Google TV", android)
+        self.assertIn("local timeout_seconds=15 arg", android)
+
         signing_secrets = (
             "ANDROID_KEYSTORE_BASE64",
             "ANDROID_KEYSTORE_PASSWORD",
