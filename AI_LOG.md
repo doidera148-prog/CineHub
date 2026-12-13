@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-13] [fix] Limita a espera pelo dispositivo Google TV a 4 min e pelo boot Android a 6 min, aplica timeout curto às consultas ADB e detecta encerramento prematuro do emulador em build.yml; cobre os limites em test_build_workflow.py.
 [2026-12-12] [fix] Restringe as execuções instrumentadas Android ao task :tauri-plugin-exoplayer:connectedDebugAndroidTest no job Google TV e no runner mobile; evita executar o agregado de todos os módulos Tauri quando os testes e a Activity host pertencem somente ao ExoPlayer.
 [2026-12-12] [fix] Executa a suíte instrumentada ampla Google TV apenas no nightly/manual; PRs e pushes passam diretamente à jornada dedicada Compose, evitando bloqueio do runner após resultados de testes mobile ignorados no AVD TV em build.yml.
 [2026-12-12] [fix] Limita a duração individual de cada chamada ADB no job Google TV (45s padrão, 90s pull, 180s install e 190s screenrecord), evitando que comandos shell/transferências bloqueados consumam o timeout global de 18 minutos em build.yml.
