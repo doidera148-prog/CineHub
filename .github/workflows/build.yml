@@ -1685,7 +1685,7 @@ jobs:
               remote="/sdcard/cinehub-instrumented-tests-$(printf '%03d' "$segment").mp4"
               adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
               status=0
-              adb -s "$ADB_SERIAL" shell screenrecord --time-limit 170 --bit-rate 2000000 --size 1280x720 "$remote" >/dev/null 2>&1 || status=$?
+              adb -s "$ADB_SERIAL" shell screenrecord --time-limit 170 --bit-rate 1000000 --size 960x540 "$remote" >/dev/null 2>&1 || status=$?
               if adb -s "$ADB_SERIAL" pull "$remote" "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" >/dev/null 2>&1; then
                 if [ ! -s "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" ] || ! file "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" | grep -Eqi 'ISO Media|MP4'; then
                   rm -f "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")"
