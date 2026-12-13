@@ -19,6 +19,29 @@ app_pid=""
 mkdir -p "$EVIDENCE"
 rm -f "$RECORD_STOP"
 
+ADB_BIN="$(command -v adb)"
+test -x "$ADB_BIN"
+adb() {
+  local timeout_seconds=20 arg
+  for arg in "$@"; do
+    case "$arg" in
+      shell) timeout_seconds=30 ;;
+      screenrecord) timeout_seconds=190 ;;
+      install) timeout_seconds=180 ;;
+      pull) timeout_seconds=90 ;;
+    esac
+  done
+  if timeout --signal=TERM --kill-after=5s "${timeout_seconds}s" "$ADB_BIN" "$@"; then
+    return 0
+  else
+    local status=$?
+    if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+      echo "::error::ADB mobile excedeu ${timeout_seconds}s: $*" >&2
+    fi
+    return "$status"
+  fi
+}
+
 cleanup() {
   set +e
   touch "$RECORD_STOP"
@@ -74,6 +97,10 @@ cleanup() {
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
+  fi
+  if [ -n "${EMULATOR_PID:-}" ]; then
+    kill "$EMULATOR_PID" 2>/dev/null || true
+    wait "$EMULATOR_PID" 2>/dev/null || true
   fi
   {
     echo "device_profile=Android mobile phone"
@@ -173,24 +200,42 @@ adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -memory 1536 \
   -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save \
   -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
-for attempt in $(seq 1 60); do
+EMULATOR_PID=$!
+device_deadline=$((SECONDS + 240))
+MOBILE_SERIAL=""
+while (( SECONDS < device_deadline )); do
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    echo "::error::O processo do emulador mobile encerrou antes de aparecer no ADB."
+    tail -n 200 "$EMULATOR_LOG" || true
+    exit 1
+  fi
   MOBILE_SERIAL=$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')
   [ -n "$MOBILE_SERIAL" ] && break
   sleep 5
 done
 if [ -z "$MOBILE_SERIAL" ]; then
-  echo "::error::O emulador Android mobile não apareceu no ADB."
+  echo "::error::O emulador mobile não apareceu no ADB em 4 minutos."
+  adb devices -l || true
   tail -n 200 "$EMULATOR_LOG" || true
   exit 1
 fi
 
-for attempt in $(seq 1 96); do
+boot_deadline=$((SECONDS + 360))
+booted=""
+while (( SECONDS < boot_deadline )); do
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    echo "::error::O processo do emulador mobile encerrou durante o boot."
+    tail -n 200 "$EMULATOR_LOG" || true
+    exit 1
+  fi
   booted=$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
   [ "$booted" = "1" ] && break
   sleep 5
 done
-if [ "$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" != "1" ]; then
-  echo "::error::O emulador Android mobile não concluiu o boot."
+if [ "$booted" != "1" ]; then
+  echo "::error::Android mobile conectou ao ADB, mas não concluiu o boot em 6 minutos."
+  adb devices -l || true
+  adb -s "$MOBILE_SERIAL" logcat -d -t 300 || true
   tail -n 200 "$EMULATOR_LOG" || true
   exit 1
 fi
@@ -219,16 +264,21 @@ record_mobile_screen() {
     [ "$status" -ne 0 ] && sleep 2
   done
 }
-# Execute toda a suíte primeiro, sem gravação. O vídeo deve conter apenas a jornada dedicada.
-if (
-  cd src-tauri/gen/android
-  set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
-); then
-  echo "Suíte instrumentada completa mobile concluída."
+# A suíte ampla roda apenas no nightly/manual; PRs executam a jornada mobile
+# específica, evitando repetir a mesma Activity e gastar tempo em testes de TV ignorados.
+if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" || "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+  if (
+    cd src-tauri/gen/android
+    set -o pipefail
+    timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon --max-workers=2 --console=plain --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
+  ); then
+    echo "Suíte instrumentada completa mobile concluída."
+  else
+    full_suite_status=$?
+    echo "::warning::A suíte instrumentada completa mobile terminou com status $full_suite_status."
+  fi
 else
-  full_suite_status=$?
-  echo "::warning::A suíte instrumentada completa mobile falhou (status=$full_suite_status); a jornada dedicada continuará."
+  echo "Suíte ampla mobile adiada para nightly/manual; PR executa somente a jornada mobile dedicada."
 fi
 
 # Preserve os resultados JUnit da suíte completa antes da execução isolada.
@@ -270,7 +320,7 @@ fi
 if (
   cd src-tauri/gen/android
   set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
+  timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon --max-workers=2 --console=plain --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest#mobileJourneyCoversPrimaryTabsContentAndRecoveryStates :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
 ); then
   echo "Jornada instrumentada mobile concluída."
 else
