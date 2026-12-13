@@ -2790,7 +2790,9 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.goto(base);
     await page.locator("#home-customize").waitFor({ state: "visible" });
     await page.locator(".row").first().waitFor({ state: "visible" });
-    await page.locator("#home-customize").click();
+    const customizeButton = page.locator("#home-customize");
+    await customizeButton.focus();
+    await page.keyboard.press("Enter");
     const entries = page.locator(".home-customize-item");
     if ((await entries.count()) < 2) {
         failures.push(
