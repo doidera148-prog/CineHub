@@ -16,17 +16,29 @@ command -v ffprobe >/dev/null 2>&1 || {
   exit 1
 }
 
-mapfile -t SEGMENTS < <(
+mapfile -t CANDIDATE_SEGMENTS < <(
   find "$EVIDENCE_DIR" -maxdepth 1 -type f -name 'segment-*.mp4' -size +0c -print | sort -V
 )
-if [ "${#SEGMENTS[@]}" -eq 0 ]; then
-  echo "::error::Nenhum segmento MP4 foi capturado em $EVIDENCE_DIR."
+VALID_SEGMENTS=()
+for segment in "${CANDIDATE_SEGMENTS[@]}"; do
+  duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$segment" 2>/dev/null || true)"
+  frames="$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$segment" 2>/dev/null || true)"
+  if ! awk -v value="$duration" 'BEGIN { exit !(value ~ /^[0-9]+([.][0-9]+)?$/ && value > 0.05) }' ||
+    ! awk -v value="$frames" 'BEGIN { exit !(value ~ /^[0-9]+$/ && value > 1) }'; then
+    echo "::warning::Segmento descartado por duração/frames inválidos: $(basename "$segment") (duration=$duration frames=$frames)." >&2
+    continue
+  fi
+  VALID_SEGMENTS+=("$segment")
+done
+
+if [ "${#VALID_SEGMENTS[@]}" -eq 0 ]; then
+  echo "::error::Nenhum segmento MP4 válido foi capturado em $EVIDENCE_DIR."
   exit 1
 fi
 
 : >"$CONCAT_LIST"
-for segment in "${SEGMENTS[@]}"; do
-  printf "file '%s'\n" "$(realpath "$segment")" >>"$CONCAT_LIST"
+for segment in "${VALID_SEGMENTS[@]}"; do
+  printf "file '%s'\\n" "$(realpath "$segment")" >>"$CONCAT_LIST"
 done
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
@@ -55,11 +67,11 @@ test "$(stat -c '%s' "$OUTPUT_FILE")" -gt 1024
   echo "output=$(basename "$OUTPUT_FILE")"
   echo "duration_seconds=$duration"
   echo "video_codec=$codec"
-  echo "segment_count=${#SEGMENTS[@]}"
-  for segment in "${SEGMENTS[@]}"; do
+  echo "segment_count=${#VALID_SEGMENTS[@]}"
+  for segment in "${VALID_SEGMENTS[@]}"; do
     printf 'segment=%s bytes=%s\n' "$(basename "$segment")" "$(stat -c '%s' "$segment")"
   done
   echo "output_bytes=$(stat -c '%s' "$OUTPUT_FILE")"
 } >"$EVIDENCE_DIR/recording-index.txt"
 
-echo "Gravação consolidada: $OUTPUT_FILE ($duration s, $codec, ${#SEGMENTS[@]} segmentos)."
+echo "Gravação consolidada: $OUTPUT_FILE ($duration s, $codec, ${#VALID_SEGMENTS[@]} segmentos)."
