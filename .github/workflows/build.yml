@@ -1132,6 +1132,7 @@ jobs:
           test -n "$arm64_apk" || { echo "APK com bibliotecas nativas arm64-v8a não foi gerado"; exit 1; }
           echo "APK ARM64 gerado e validado: $arm64_apk"
       - name: Auditar permissões e certificados dos APKs assinados
+        id: signed-apks-ready
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/36.0.0"
@@ -1663,7 +1664,7 @@ jobs:
             (
               cd src-tauri/gen/android
               set -o pipefail
-              ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
+              timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon --max-workers=2 --console=plain --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/google-tv-full-instrumented-tests.log"
             ) || full_suite_status=$?
             if [ -d src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected ]; then
               cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected \
@@ -1727,7 +1728,7 @@ jobs:
             # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
             for attempt in 1 2 3; do
               log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
-              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
+              if timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon --max-workers=2 --console=plain --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest#googleTvJourneyCoversDpadDetailsAddonsLibrarySettingsAndErrors :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
                 break
               else
                 gradle_status=${PIPESTATUS[0]}
@@ -1803,7 +1804,7 @@ jobs:
             test-evidence/android-test-reports/**
             memory-profile/**
       - name: Testes instrumentados e gravação em emulador mobile
-        if: ${{ success() }}
+        if: ${{ always() && !cancelled() && steps.signed-apks-ready.outcome == 'success' }}
         timeout-minutes: 25
         shell: bash
         env:
