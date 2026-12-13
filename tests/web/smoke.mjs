@@ -2838,7 +2838,6 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.close();
 }
 
-
 async function checkCinematicIntroAndSoundPreferences() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
@@ -2864,10 +2863,13 @@ async function checkCinematicIntroAndSoundPreferences() {
     const defaults = await page.evaluate(() => ({
         intro: document.querySelector("#cinematic-intro-pref").checked,
         introSound: document.querySelector("#intro-sound-pref").checked,
-        navigationSounds: document.querySelector("#navigation-sounds-pref").checked,
+        navigationSounds: document.querySelector("#navigation-sounds-pref")
+            .checked,
     }));
     if (!defaults.intro || !defaults.introSound || defaults.navigationSounds)
-        failures.push("[intro] preferências padrão ou persistidas não correspondem ao esperado");
+        failures.push(
+            "[intro] preferências padrão ou persistidas não correspondem ao esperado",
+        );
     await page.locator("#cinematic-intro-pref").uncheck();
     await page.locator("#intro-sound-pref").uncheck();
     await page.locator("#navigation-sounds-pref").check();
@@ -2876,8 +2878,14 @@ async function checkCinematicIntroAndSoundPreferences() {
         introSound: JSON.parse(localStorage.getItem("introSound")),
         navigationSounds: JSON.parse(localStorage.getItem("navigationSounds")),
     }));
-    if (saved.intro !== false || saved.introSound !== false || saved.navigationSounds !== true)
-        failures.push("[intro] alterações das preferências não foram salvas no armazenamento local");
+    if (
+        saved.intro !== false ||
+        saved.introSound !== false ||
+        saved.navigationSounds !== true
+    )
+        failures.push(
+            "[intro] alterações das preferências não foram salvas no armazenamento local",
+        );
     await page.close();
 
     const disabled = await browser.newPage({

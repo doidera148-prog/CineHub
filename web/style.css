@@ -3472,7 +3472,6 @@ body.android-compose-unavailable > #android-compose-fatal {
     }
 }
 
-
 /* Abertura cinematográfica local: animação vetorial leve, sem vídeo ou recursos remotos. */
 .cinematic-intro {
     position: fixed;
@@ -3483,12 +3482,22 @@ body.android-compose-unavailable > #android-compose-fatal {
     overflow: hidden;
     isolation: isolate;
     background:
-        radial-gradient(ellipse at 50% 48%, rgba(229, 9, 20, 0.2), transparent 42%),
-        radial-gradient(ellipse at 50% 100%, rgba(70, 24, 35, 0.2), transparent 58%),
+        radial-gradient(
+            ellipse at 50% 48%,
+            rgba(229, 9, 20, 0.2),
+            transparent 42%
+        ),
+        radial-gradient(
+            ellipse at 50% 100%,
+            rgba(70, 24, 35, 0.2),
+            transparent 58%
+        ),
         #07080d;
     color: #fff;
     opacity: 1;
-    transition: opacity 360ms ease, visibility 360ms ease;
+    transition:
+        opacity 360ms ease,
+        visibility 360ms ease;
 }
 .cinematic-intro::before,
 .cinematic-intro::after {
@@ -3506,7 +3515,12 @@ body.android-compose-unavailable > #android-compose-fatal {
     mask-image: radial-gradient(ellipse at center, #000 0%, transparent 74%);
 }
 .cinematic-intro::after {
-    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.08) 48%, transparent 62%);
+    background: linear-gradient(
+        115deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.08) 48%,
+        transparent 62%
+    );
     transform: translateX(-110%);
     animation: cinematic-intro-sweep 2.8s 180ms ease-out both;
 }
@@ -3516,7 +3530,9 @@ body.android-compose-unavailable > #android-compose-fatal {
     aspect-ratio: 1;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 50%;
-    box-shadow: 0 0 70px rgba(229, 9, 20, 0.08), inset 0 0 70px rgba(229, 9, 20, 0.06);
+    box-shadow:
+        0 0 70px rgba(229, 9, 20, 0.08),
+        inset 0 0 70px rgba(229, 9, 20, 0.06);
     pointer-events: none;
 }
 .cinematic-intro-orbit-one {
@@ -3554,7 +3570,8 @@ body.android-compose-unavailable > #android-compose-fatal {
     text-shadow: 0 10px 55px rgba(0, 0, 0, 0.55);
     opacity: 0;
     transform: translateY(24px) scale(0.94);
-    animation: cinematic-intro-logo 850ms 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: cinematic-intro-logo 850ms 380ms cubic-bezier(0.16, 1, 0.3, 1)
+        forwards;
 }
 .cinematic-intro-wordmark span:first-child {
     color: #fff;
@@ -3590,7 +3607,10 @@ body.android-compose-unavailable > #android-compose-fatal {
     font-size: 0.85rem;
     font-weight: 650;
     cursor: pointer;
-    transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        transform 140ms ease;
 }
 .cinematic-intro-actions button:hover,
 .cinematic-intro-actions button:focus-visible {
@@ -3644,30 +3664,67 @@ body.android-compose-unavailable > #android-compose-fatal {
     pointer-events: none;
 }
 @keyframes cinematic-intro-rise {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 @keyframes cinematic-intro-logo {
-    0% { opacity: 0; transform: translateY(24px) scale(0.94); filter: blur(12px); }
-    70% { opacity: 1; filter: blur(0); }
-    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    0% {
+        opacity: 0;
+        transform: translateY(24px) scale(0.94);
+        filter: blur(12px);
+    }
+    70% {
+        opacity: 1;
+        filter: blur(0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
 }
 @keyframes cinematic-intro-orbit {
-    from { opacity: 0; scale: 0.72; }
-    35% { opacity: 1; }
-    to { opacity: 0.35; scale: 1.12; }
+    from {
+        opacity: 0;
+        scale: 0.72;
+    }
+    35% {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.35;
+        scale: 1.12;
+    }
 }
 @keyframes cinematic-intro-sweep {
-    0% { transform: translateX(-110%); }
-    100% { transform: translateX(110%); }
+    0% {
+        transform: translateX(-110%);
+    }
+    100% {
+        transform: translateX(110%);
+    }
 }
 @keyframes cinematic-intro-progress {
-    to { transform: scaleX(1); }
+    to {
+        transform: scaleX(1);
+    }
 }
 @media (max-width: 600px) {
-    .cinematic-intro-orbit { width: 120vw; }
-    .cinematic-intro-orbit-two { width: 88vw; }
-    .cinematic-intro-kicker { letter-spacing: 0.2em; }
+    .cinematic-intro-orbit {
+        width: 120vw;
+    }
+    .cinematic-intro-orbit-two {
+        width: 88vw;
+    }
+    .cinematic-intro-kicker {
+        letter-spacing: 0.2em;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .cinematic-intro,
