@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-13] [fix] Resolve conflito de integração com main preservando o histórico Android da PR e os registros de paridade já incorporados; adiciona o roadmap à branch. AI_LOG.md, PARITY_ROADMAP.md.
 [2026-12-13] [fix] Isola as jornadas Android por método e limita Gradle/ADB, permitindo executar mobile mesmo quando Google TV falhar; preserva evidências e evita testes ignorados entre plataformas. build.yml, run-mobile-emulator.sh e test_build_workflow.py.
 [2026-12-13] [fix] Limita a espera pelo dispositivo Google TV a 4 min e pelo boot Android a 6 min, aplica timeout curto às consultas ADB e detecta encerramento prematuro do emulador em build.yml; cobre os limites em test_build_workflow.py.
 [2026-12-12] [fix] Restringe as execuções instrumentadas Android ao task :tauri-plugin-exoplayer:connectedDebugAndroidTest no job Google TV e no runner mobile; evita executar o agregado de todos os módulos Tauri quando os testes e a Activity host pertencem somente ao ExoPlayer.
@@ -21,3 +22,5 @@
 [2026-12-12] [fix] Restaura o estilo selecionado dos canais Estável/Beta no Android usando CineHubSettingsButton em CineHubComposeShellActivity.kt.
 [2026-12-12] [feat] Adiciona filtro explícito de origem das streams (Remux, BluRay, WEB-DL, WEBRip, HDTV e Outras) em web/app.js e web/lib.js, com testes unitários e Playwright.
 [2026-12-11] [fix] Corrige troca de canal do atualizador Android durante consultas concorrentes e atualiza feedback visual em web/app.js; adiciona regressão em tests/python/test_build_workflow.py.
+[2026-12-13] [style] Aplica a formatação canônica do Prettier 3.6.2 em PARITY_ROADMAP.md após validação no CI.
+[2026-12-13] [style] Formata integralmente PARITY_ROADMAP.md para adequação ao Prettier e evitar falha no lint da PR #345.
