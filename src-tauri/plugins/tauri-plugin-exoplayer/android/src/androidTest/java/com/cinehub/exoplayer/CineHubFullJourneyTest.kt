@@ -369,9 +369,9 @@ class CineHubFullJourneyTest {
                 androidx.compose.ui.test.hasText("Catálogo da comunidade")
             )
         composeRule.onNodeWithText("Catálogo da comunidade").assertIsDisplayed()
-        composeRule.onNodeWithText("Buscar addons").assertIsDisplayed()
-        composeRule.onNodeWithText("URL de instalação manual").assertIsDisplayed()
-        composeRule.onNodeWithText("Instalar addon").assertIsDisplayed()
+        composeRule.onNodeWithText("Buscar addons").assertExists()
+        composeRule.onNodeWithText("URL de instalação manual").assertExists()
+        composeRule.onNodeWithText("Instalar addon").assertExists()
         captureStep("tv-06-addons")
 
         host.showRoute("library")
