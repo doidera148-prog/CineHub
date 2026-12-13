@@ -1841,7 +1841,7 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
 async function homePage(alive) {
   const nativeCompose = IS_ANDROID && IS_TAURI;
   if (!nativeCompose) {
-    setView(`<div class="home-toolbar"><button id="home-customize" class="chip small" type="button">⚙ Personalizar Home</button></div><div id="home-customize-panel" class="home-customize-panel" hidden></div><div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+    setView(`<div class="home-toolbar"><button id="home-customize" class="chip small" type="button">⚙ Personalizar Home</button></div><div id="catalog-onboarding" class="catalog-onboarding" hidden></div><div id="home-customize-panel" class="home-customize-panel" hidden></div><div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
   }
 
   let rows = [];
@@ -2208,6 +2208,7 @@ async function homePage(alive) {
       renderBillboard(rows);
     }
     refreshCatalogHealth();
+    if (!nativeCompose) void renderCatalogOnboarding(alive);
     if (pending === 0) void openNativeHome();
   };
 
@@ -2775,6 +2776,14 @@ const COMMUNITY_ADDONS = [
     url: 'https://jackettio.elfhosted.com/manifest.json',
     logo: 'https://docs.elfhosted.com/images/logo.png',
     categories: ['streams'], tags: ['Filmes', 'Séries', 'Jackett', 'Debrid', 'Torrents'] },
+  { id: 'org.stremio.animecatalogs', name: 'Anime Catalogs', version: '1.0.3',
+    description: 'Catálogos gratuitos de MyAnimeList, AniList, Kitsu, AniDB e outros provedores. Não fornece streams de vídeo.',
+    url: 'https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/manifest.json', logo: '',
+    categories: ['anime', 'catalog'], tags: ['Anime', 'MyAnimeList', 'AniList', 'Kitsu'] },
+  { id: 'org.stremio.tmdbcollections', name: 'TMDB Collections', version: '2.2.1',
+    description: 'Coleções e franquias de filmes populares e mais bem avaliadas, com busca e filtros. Não fornece streams.',
+    url: 'https://61ab9c85a149-tmdb-collections.baby-beamup.club/manifest.json', logo: '',
+    categories: ['catalog'], tags: ['Filmes', 'Coleções', 'TMDB'] },
   { id: 'pw.ers.netflix-catalog', name: 'Streaming Catalogs', version: '1.1.1',
     description: 'Catálogos de tendências de Netflix, HBO Max, Disney+, Prime Video e Apple TV+. A seleção de serviços pode ser configurada no addon.',
     url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json',
@@ -2791,6 +2800,73 @@ const COMMUNITY_ADDONS = [
     logo: 'https://94c8cb9f702d-tmdb-addon.baby-beamup.club/logo.png',
     categories: ['catalog'], tags: ['Filmes', 'Séries', 'Metadados', 'TMDB', 'Português'] },
 ];
+
+const STARTER_CATALOG_ADDONS = ['org.stremio.animecatalogs', 'org.stremio.tmdbcollections', 'pw.ers.netflix-catalog'];
+
+async function renderCatalogOnboarding(alive) {
+  const panel = $('#catalog-onboarding');
+  if (!panel || !alive() || store.get('catalogOnboardingDismissed', false)) return;
+  try {
+    const installed = await call('list_addons');
+    if (!alive() || !panel.isConnected) return;
+    const list = Array.isArray(installed) ? installed : [];
+    const ids = new Set(list.map((entry) => String(entry?.manifest?.id || '').trim()));
+    const missing = COMMUNITY_ADDONS.filter((addon) => STARTER_CATALOG_ADDONS.includes(addon.id) &&
+      !ids.has(addon.id) && !list.some((entry) => entry?.transportUrl === addon.url));
+    if (!missing.length) { panel.hidden = true; panel.replaceChildren(); return; }
+    panel.hidden = false;
+    panel.innerHTML = `
+      <div class="catalog-onboarding-copy">
+        <p class="eyebrow">PRIMEIROS PASSOS</p>
+        <h2>Deixe sua Home pronta para explorar</h2>
+        <p>Adicione catálogos gratuitos de streaming, anime e coleções TMDB. Eles organizam títulos e metadados; não incluem fontes de vídeo nem exigem contas ou chaves.</p>
+        <p class="catalog-onboarding-items">${missing.map((addon) => esc(addon.name)).join(' · ')}</p>
+      </div>
+      <div class="catalog-onboarding-actions">
+        <button type="button" data-catalog-onboarding-install>Adicionar catálogos</button>
+        <button type="button" class="chip" data-catalog-onboarding-dismiss>Agora não</button>
+      </div>
+      <p class="catalog-onboarding-status muted small" role="status" aria-live="polite"></p>`;
+    const status = panel.querySelector('.catalog-onboarding-status');
+    const install = panel.querySelector('[data-catalog-onboarding-install]');
+    install.onclick = async () => {
+      install.disabled = true;
+      const failures = [];
+      let completed = 0;
+      for (const addon of missing) {
+        status.textContent = `Adicionando ${addon.name}…`;
+        try { await call('install_addon', { url: addon.url }); completed++; }
+        catch (error) {
+          failures.push(addon.name);
+          logEvent('WARN', `onboarding não conseguiu instalar ${addon.name}: ${String(error?.message || error)}`, {
+            source: 'addon_install', component: 'catalog_onboarding', phase: 'install',
+            codeRef: 'web.app.catalog_onboarding.install', telemetryReported: error?.telemetryReported === true,
+          });
+        }
+      }
+      if (!alive() || !panel.isConnected) return;
+      if (failures.length) {
+        status.textContent = `${completed} catálogo(s) adicionado(s). Falha em: ${failures.join(', ')}. Tente novamente em Addons.`;
+        install.disabled = false;
+        install.textContent = 'Tentar novamente';
+      } else {
+        store.set('catalogOnboardingDismissed', true);
+        panel.hidden = true;
+        toast('Catálogos adicionados. Atualize a Home para carregar as novas fileiras.');
+      }
+    };
+    panel.querySelector('[data-catalog-onboarding-dismiss]').onclick = () => {
+      store.set('catalogOnboardingDismissed', true);
+      panel.hidden = true;
+      panel.replaceChildren();
+    };
+  } catch (error) {
+    logEvent('WARN', 'não foi possível verificar os catálogos iniciais', {
+      source: 'addon_install', component: 'catalog_onboarding', phase: 'check',
+      codeRef: 'web.app.catalog_onboarding.check', telemetryReported: error?.telemetryReported === true,
+    });
+  }
+}
 
 async function addonsPage() {
   setView(`
