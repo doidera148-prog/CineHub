@@ -1942,6 +1942,21 @@ async function checkExpandableCatalogPreviews() {
         viewport: { width: 1280, height: 800 },
     });
     await page.addInitScript(fixturesWithConsent);
+    await page.addInitScript(() => {
+        const nativeMatchMedia = window.matchMedia.bind(window);
+        window.matchMedia = (query) => {
+            const mediaQuery = nativeMatchMedia(query);
+            if (query !== "(hover: hover) and (pointer: fine)") {
+                return mediaQuery;
+            }
+            return new Proxy(mediaQuery, {
+                get(target, property, receiver) {
+                    if (property === "matches") return true;
+                    return Reflect.get(target, property, receiver);
+                },
+            });
+        };
+    });
     await page.goto(`${base}/#/`);
     const firstCard = page.locator("#view .card").first();
     await firstCard.waitFor({ state: "visible", timeout: 8000 });
