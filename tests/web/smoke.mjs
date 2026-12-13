@@ -2014,10 +2014,12 @@ async function checkExpandableCatalogPreviews() {
         );
     await page.close();
 
+    // Exercita o layout/foco de TV no WebView sem ativar a rota Android Compose.
+    // A ponte Android nativa é coberta separadamente por checkAndroidComposeConsent().
     const tvPage = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
     await tvPage.addInitScript(fixturesWithConsent);
     await tvPage.addInitScript(() => {
