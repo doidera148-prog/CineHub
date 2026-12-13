@@ -3167,12 +3167,10 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
                     if (rows != null) {
-                        for (
-                            index in 0 until minOf(
-                                rows.length(),
-                                CineHubComposeShellActivity.MAX_ROWS
-                            )
-                        ) {
+                        for (index in 0 until minOf(
+                            rows.length(),
+                            CineHubComposeShellActivity.MAX_ROWS
+                        )) {
                             val item = rows.optJSONObject(index) ?: continue
                             val id = item.optString("id").trim()
                             val title = item.optString("title").trim().take(100)
@@ -5127,17 +5125,26 @@ internal fun CineHubTvSessionScreen(
                 modifier = Modifier.focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("home", "search", "library", "addons", "settings", "home_customize").forEach { route ->
+                listOf(
+                    "home",
+                    "search",
+                    "library",
+                    "addons",
+                    "settings",
+                    "home_customize"
+                ).forEach { route ->
                     TvButton(
                         onClick = {
                             rootFocusRequester.saveFocusedChild()
                             onNavigate(route)
                         }
                     ) {
-                        TvText(
-                            if (route == "home_customize") "Personalizar Home"
-                            else route.replaceFirstChar { it.uppercase() }
-                        )
+                        val label = if (route == "home_customize") {
+                            "Personalizar Home"
+                        } else {
+                            route.replaceFirstChar { it.uppercase() }
+                        }
+                        TvText(label)
                     }
                 }
             }
