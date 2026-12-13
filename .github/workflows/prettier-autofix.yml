@@ -1,20 +1,21 @@
-name: Prettier Autofix (PR 299)
+name: Prettier Autofix (PR 299 and Home Billboard)
 
 on:
   push:
     branches:
       - fix/google-tv-compose-focus-and-update-channel
+      - feat/home-billboard-metadata
 
 permissions:
   contents: write
 
 concurrency:
-  group: prettier-autofix-pr-299
+  group: prettier-autofix-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   format-and-validate:
-    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' }}
+    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/home-billboard-metadata' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout da branch do PR
@@ -45,6 +46,7 @@ jobs:
           files=(
             README.md
             tests/web/smoke.mjs
+            web/cinematic-home.css
             web/index.html
             web/remote-navigation.js
             web/tv-mode.js
@@ -70,6 +72,7 @@ jobs:
           "$prettier" --plugin "$plugin" --check \
             README.md \
             tests/web/smoke.mjs \
+            web/cinematic-home.css \
             web/index.html \
             web/remote-navigation.js \
             web/tv-mode.js \
@@ -90,13 +93,13 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
+          if git diff --quiet -- README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
             echo "Os arquivos selecionados já estão formatados; nenhum commit necessário."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- README.md tests/web/smoke.mjs web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
-          git commit -m "style: format PR 299 web files and Android manifest"
+          git add -- README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git commit -m "style: format web files and Android manifest"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 # Trigger inicial do autofix

@@ -12,7 +12,7 @@ Kotlin/Compose for TV**), sem dependências externas.
 
 ## Fase 1 — Experiência Home, Catálogos e Visual Cinema (`web/app.js`, `web/style.css`, `web/google-tv.css`)
 
-- [ ] **Hero Billboard Rotativo na Home:** Banner principal em tela cheia com
+- [x] **Hero Billboard Rotativo na Home:** Banner principal em tela cheia com
       arte/logo do título, sinopse curta, classificação indicativa, botão
       "Assistir agora" (_Just press Play_) e rotação suave com suporte a D-pad e
       teclado.
