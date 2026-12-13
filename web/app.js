@@ -3020,9 +3020,123 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
   };
   const initialAdded = append(metas);
   const canLoadMore = pageable && metas.length >= PAGE_HINT;
-  // Mesmo que todos os itens iniciais já tenham aparecido em outras fileiras,
-  // mantenha o controle de paginação: páginas seguintes ainda podem ter animes novos.
+  // "Ver todos" mantém a paginação do addon dentro de uma grade dedicada.
+  // A lista só cresce quando o usuário pede mais, evitando downloads e DOM extras na Home.
+  const viewAll = document.createElement('button');
+  viewAll.type = 'button';
+  viewAll.className = 'catalog-view-all-card';
+  viewAll.setAttribute('data-focus-key', 'view-all');
+  viewAll.setAttribute('aria-label', `Ver todos os títulos de ${String(row.title || 'este catálogo').slice(0, 100)}`);
+  viewAll.innerHTML = '<span aria-hidden="true">＋</span><strong>Ver todos</strong><span class="muted small">Abrir catálogo completo</span>';
+  viewAll.onclick = () => {
+    const restoreFocus = focusReturner();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'catalog-view-all';
+    dialog.setAttribute('aria-labelledby', 'catalog-view-all-title');
+    const header = document.createElement('header');
+    header.className = 'catalog-view-all-header';
+    const heading = document.createElement('div');
+    const title = document.createElement('h2');
+    title.id = 'catalog-view-all-title';
+    title.textContent = String(row.title || 'Catálogo').slice(0, 100);
+    const description = document.createElement('p');
+    description.className = 'muted small';
+    description.textContent = String(row.addon || 'Catálogo').slice(0, 100);
+    heading.append(title, description);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'chip catalog-view-all-close';
+    close.textContent = 'Fechar';
+    close.setAttribute('aria-label', 'Fechar catálogo');
+    close.addEventListener('click', () => dialog.close());
+    header.append(heading, close);
+    const grid = document.createElement('div');
+    grid.className = 'catalog-view-all-grid';
+    grid.setAttribute('aria-live', 'polite');
+    const status = document.createElement('p');
+    status.className = 'catalog-view-all-status muted small';
+    status.setAttribute('role', 'status');
+    const actions = document.createElement('div');
+    actions.className = 'catalog-view-all-actions';
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'chip primary';
+    more.textContent = 'Carregar mais';
+    more.hidden = !canLoadMore;
+    let skip = metas.length;
+    let loading = false;
+    const viewSeen = new Set();
+    const appendViewItems = (items) => {
+      const unique = contentKind === 'anime'
+        ? window.CineHubLib.dedupeAnimeMetas(items, viewSeen)
+        : items.filter((item) => {
+          const key = `${item.type}:${item.id}`;
+          if (viewSeen.has(key)) return false;
+          viewSeen.add(key);
+          return true;
+        });
+      if (unique.length) grid.insertAdjacentHTML('beforeend', unique.map((item) => cardHtml(item, contentKind)).join(''));
+      return unique.length;
+    };
+    appendViewItems(metas);
+    status.textContent = `${grid.children.length} títulos carregados`;
+    more.addEventListener('click', async () => {
+      if (loading || !canLoadMore) return;
+      loading = true;
+      more.disabled = true;
+      more.textContent = 'Carregando…';
+      try {
+        const result = await call('catalog_page', {
+          transportUrl: row.transportUrl,
+          kind: row.type,
+          catalogId: row.catalogId,
+          skip,
+        }, {
+          operation: 'catalog',
+          component: 'web_catalog',
+          phase: 'view_all_page',
+          codeRef: 'web.app.catalog.view_all',
+        });
+        const next = Array.isArray(result?.metas) ? result.metas : [];
+        skip += next.length;
+        const added = appendViewItems(next);
+        status.textContent = next.length
+          ? `${grid.children.length} títulos carregados`
+          : 'Fim do catálogo.';
+        if (!next.length || next.length < PAGE_HINT || !added) {
+          more.hidden = true;
+        } else {
+          more.disabled = false;
+          more.textContent = 'Carregar mais';
+        }
+      } catch (error) {
+        status.textContent = 'Não foi possível carregar mais títulos. Tente novamente.';
+        more.disabled = false;
+        more.textContent = 'Tentar novamente';
+        logEvent('WARN', 'paginação da visualização completa falhou', {
+          source: 'application_log',
+          operation: 'catalog',
+          component: 'web_catalog',
+          phase: 'view_all_page',
+          codeRef: 'web.app.catalog.view_all',
+          telemetryReported: error?.telemetryReported === true,
+        });
+      } finally {
+        loading = false;
+      }
+    });
+    actions.append(more);
+    dialog.append(header, grid, status, actions);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      restoreFocus();
+    }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+    close.focus({ preventScroll: true });
+  };
   if (contentKind === 'anime' && initialAdded === 0 && !canLoadMore) return null;
+  strip.append(viewAll);
 
   if (canLoadMore) {
     const more = document.createElement('button');
