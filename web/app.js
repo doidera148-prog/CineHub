@@ -4903,6 +4903,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     ? (globalThis.crypto?.randomUUID?.() ||
       `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
     : null;
+  // Keep resume state durable before the native player command resolves or its Activity is destroyed.
   let lastNativePaused = false;
   let lastNativeEnded = false;
   const onNativePlayerProgress = (event) => {
