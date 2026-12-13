@@ -1,55 +1,60 @@
-# Roadmap Definitivo de Paridade 100% — CineHub × dxbi-stremio (v2.38.11)
+# Roadmap de Paridade & Transição Full Compose — CineHub
 
-Este arquivo guia os ciclos autônomos de evolução do CineHub, mapeando literalmente **todos** os recursos, comportamentos de UX e alvos de plataforma do `notdxbi/dxbi-stremio` (até a v2.38.11) adaptados à stack nativa do projeto (JS/CSS local, Rust/Tauri 2 e Kotlin/Compose + AndroidX Media3 para TV & Mobile), sem dependências externas.
+Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (incluindo a arquitetura Android da pasta `tv/`), migrando **todas as telas e fluxos Android (Mobile e TV) para Kotlin + Jetpack Compose nativo**, integrado ao backend Rust + Tauri 2 (`libmpv` no desktop) e `ExoPlayer/Media3` no Android.
 
-**Regra para o Agente:** Ao concluir 1 item deste roadmap em um ciclo, marque-o como `[x]` no mesmo commit e registre no `AI_LOG.md`.
+**Regra:** Ao concluir 1 item, marque `[x]` no mesmo commit e registre no `AI_LOG.md`.
 
 ---
 
-## Fase 1 — Experiência Home, Catálogos, Temas e Visual Cinema (`web/app.js`, `web/style.css`, `web/google-tv.css`)
+## Fase 0 — Arquitetura Full Compose & Ponte Reativa (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
-- [x] **Intro Cinematográfica e Efeitos Sonoros Opcionais:** Animação de abertura rápida ao iniciar com som original opcional (pulável com `Esc`/Voltar) e sons suaves de navegação de interface configuráveis.
-- [ ] **Onboarding Inicial de Catálogos:** Na primeira execução sem addons instalados, oferecer adição em 1 clique de catálogos gratuitos padrão (_Streaming Catalogs_, _Anime Catalogs/MAL_ e _TMDB Collections_) para popular a Home imediatamente.
-- [ ] **Hero Billboard Rotativo na Home:** Banner principal em tela cheia com arte/logo do título (com fallback limpo em texto caso não haja logo no idioma ativo), sinopse curta, classificação indicativa, botão "Assistir agora" (_Just press Play_), "Mais Informações" e rotação suave com suporte a D-pad e teclado.
-- [ ] **Hover Cards Expansíveis com Prévia de Trailer:** Ao focar/passar o cursor em um pôster (desktop e opcional na TV), expandir o card suavemente afastando os vizinhos, exibindo gêneros, ano, nota e prévia de trailer sem som (com botão de tela cheia e fallback seguro caso não haja trailer).
-- [ ] **Cards Largos de "Continuar Assistindo" e "Minha Lista":** Miniaturas horizontais (_landscape_) com arte do título e barra de progresso em _Continuar Assistindo_, além de fileira dedicada para _Minha Lista_ (unificada ou separada por Filmes e Séries).
-- [ ] **Selos de Novos Episódios e Fileira "No Ar Esta Semana" (Airing This Week):** Badges indicando novos episódios disponíveis em séries da biblioteca e fileira na Home com contagem regressiva para próximos lançamentos.
-- [ ] **Customização da Home (Customise Home):** Permitir reordenar, ocultar ou renomear qualquer fileira de catálogo, salvando por perfil no `store.rs` (mantendo _Continuar assistindo_ protegida).
-- [ ] **Cores Dinâmicas por Título, Temas e Zoom de Interface:** 8 cores de destaque (_accent colors_), modo _Match each title's colours_ (extrai cor dominante da capa para a página de detalhes/player mantendo contraste legível), alternância entre Visual Cinema e Grade Clássica, e slider de _Interface Zoom_.
-- [ ] **Controle de Títulos Já Assistidos (Watched Titles):** Opção para esmaecer (_dim_) ou ocultar títulos já concluídos nas abas Descobrir, Busca e fileiras da Home.
-- [ ] **Navegação Horizontal, Pôsteres Adaptativos e "Ver Todos":** Rolagem horizontal fluida por fileira, carregamento de pôsteres em alta resolução conforme o tamanho da tela (na TV, apenas o item focado), suporte completo a setas do teclado (ocultando cursor até o mouse mover) e modal/tela "Ver Todos" otimizada.
+- [ ] **Shell 100% Jetpack Compose (TV & Mobile):** Substituir superfícies WebView visíveis no Android por telas nativas em **Kotlin + Jetpack Compose** (Mobile) e **Compose for TV** (`androidx.tv.material3`), mantendo o motor de dados/addons em segundo plano sem UI web sobreposta.
+- [ ] **Hooks de Plataforma (`TvHooks` / `MobileHooks`):** Separar comportamentos específicos de controle remoto (D-pad com `FocusRequester` e interceptação do botão Voltar) e de celular (navegação por abas, gestos touch e PiP) sem duplicar regras de negócio.
+- [ ] **Ponte de Eventos do Player (`ExoPlayer/Media3`):** Garantir envio contínuo de eventos (`TimeChanged`, `PausedChanged`, `Ended`) do `AndroidView` + `ExoPlayer/Media3` para atualizar automaticamente _Continuar Assistindo_ e marcação de episódios assistidos.
+- [ ] **Testes de Contrato da Ponte JS <-> Compose (`tests/web/`):** Validar via teste automatizado que todos os modelos JSON de catálogos, detalhes, streams e estados do player esperados pelas telas Jetpack Compose permanecem íntegros.
 
-## Fase 2 — Página de Detalhes, Metadados, Notas e Filtros de Stream (`web/app.js`, `src-tauri/src/`)
+## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
-- [ ] **Agregador de Avaliações e Críticas:** Exibir notas de IMDb, Kitsu/AniList (para animes), Rotten Tomatoes e Metacritic nos cards/detalhes, resumo crítico via Wikidata/Wikipedia e suporte opcional a chaves locais de **TMDB** (avaliações de público e fotos de elenco) e **MDBList** (Letterboxd, Trakt e RT Audience).
-- [ ] **Tags de Episódios, Guia de Filler e Selo de Finale:** Sinalizar episódios _filler_, recaps ou especiais nas listas de temporadas (com opção de pular fillers automaticamente) e ocultar botão "Próximo Episódio" no último episódio da temporada.
-- [ ] **Barra de Ordenação e Filtros Inteligentes de Streams:** Permitir ordenar streams por ordem de addon, qualidade, seeds ou tamanho, e filtrar por **Qualidade** (4K, 1080p, 720p, SD), **Idioma** (bandeiras/nome da release), **Fonte** (Remux, BluRay, WEB, HDTV), **Provedor/Addon**, **Instantâneo/Cached** (Debrid) e **HDR / Dolby Vision** (ocultando de fato os itens filtrados).
-- [ ] **Just Press Play com Fallback Inteligente:** Botão de reprodução imediata que escolhe o melhor stream conforme idioma/qualidade preferidos e, em caso de falha de reprodução, tenta o próximo stream automaticamente (priorizando releases compatíveis e deixando Dolby Vision por último em dispositivos sem suporte).
+- [x] **Abertura e Sons:** Animação rápida inicial com som opcional e efeitos sonoros configuráveis na interface.
+- [ ] **Onboarding de Catálogos em Compose:** Tela inicial nativa em Jetpack Compose oferecendo adição em 1 clique de catálogos gratuitos padrão quando não houver addons instalados.
+- [ ] **Hero Billboard Rotativo em Compose:** Banner principal em tela cheia com logo/fallback em texto, sinopse, classificação, botões de ação e rotação via toque ou D-pad (`FocusRequester` e `androidx.tv.material3`).
+- [ ] **Cards Expansíveis com Prévia de Trailer:** Expansão suave ao focar pôster na `LazyRow` (`FocusRequester`) com gêneros, nota e trailer sem som via `AndroidView` + `ExoPlayer/Media3`.
+- [ ] **Continuar Assistindo e Minha Lista:** Fileiras horizontais (`LazyRow` + `androidx.tv.material3`) com miniaturas largas e barra de progresso sincronizada.
+- [ ] **Selos de Episódios e No Ar Esta Semana:** Badges de novos episódios e fileira (`LazyRow`) com contagem regressiva para próximos lançamentos.
+- [ ] **Personalização da Home:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar, ocultar e renomear fileiras, salvando por perfil em `src-tauri/src/store.rs`.
+- [ ] **Temas, Cor Dinâmica e Zoom:** Cores de destaque, extração de cor da capa mantendo contraste no tema Jetpack Compose e CSS local, grade clássica e zoom de interface.
+- [ ] **Títulos Já Assistidos:** Opção para esmaecer ou ocultar obras concluídas nas listas e buscas (`LazyRow`/`LazyColumn`).
+- [ ] **Navegação Horizontal e Ver Todos:** Rolagem fluida (`LazyRow` + `LazyColumn` com `FocusRequester`), pôsteres adaptativos e tela nativa "Ver Todos" em Compose.
 
-## Fase 3 — Player Avançado, Shaders, Áudio, Legendas e Maratona (`web/`, `src-tauri/src/`, `media3` / `libmpv`)
+## Fase 2 — Detalhes, Metadados e Streams em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
 
-- [ ] **Skip Intro, Recap & Créditos:** Integração com bases de tempo (`skip.rs` / TheIntroDB / AniSkip) e UI do player (Web e Compose + `androidx.media3`) exibindo botão flutuante acessível por D-pad/Enter para pular abertura/recap/créditos ou opção de pulo automático.
-- [ ] **Contagem Regressiva "Próximo Episódio" (Up Next) & Pré-carregamento:** Overlay nos segundos finais com miniatura do próximo capítulo, pré-buffer antecipado para início instantâneo e cancelamento rápido.
-- [ ] **Controles Rápidos, Relógio de Término, Miniaturas na Barra e PiP:** Atalhos de salto ±10s, teclas `0–9` para saltar porcentagens, relógio no canto superior mostrando hora atual e **hora exata em que o vídeo termina**, miniaturas ao navegar na linha do tempo, Picture-in-Picture (PiP via `MediaSession`), memória de volume/velocidade por perfil e guia de atalhos (`?`).
-- [ ] **Painel de Imagem, Shaders e Som (Picture & Sound):**
-    - _Imagem:_ Remoção automática de barras pretas embutidas (ideal para monitores ultrawide) e zoom rápido (`110%`, `125%`, `133%`).
-    - _Shaders GPU (`libmpv`):_ **Anime4K v4** (restauração e upscaling em tempo real para animes), **Sharpen / AMD FidelityFX CAS** (nitidez para live-action) e modo **Auto** com rebaixamento automático caso a GPU não acompanhe.
-    - _Som:_ **Dialogue Boost** (realce de vozes/canal central) e **Modo Noturno** (compressão dinâmica via `DynamicsProcessing` no Android Media3 e filtros `lavfi` no `libmpv`).
-- [ ] **Legendas Duplas, Sincronização em 1 Clique e Personalização:** Exibição simultânea de dois idiomas de legenda (topo e base, via `SubtitleView` customizado no Media3 e `libass` no `libmpv`), janela de sincronização mostrando as falas recentes para alinhar clicando na frase ouvida (ou ajuste fino `±0.25s`), customização de cor/contorno/sombra/fonte instalada no sistema e opção de iniciar legendas desligadas por padrão.
-- [ ] **Estatísticas Técnicas do Stream em Tempo Real (`Stats`):** Painel acionável por atalho (`D`) exibindo resolução, codecs de vídeo/áudio (`Media3.DecoderCounters`), HDR, bitrate, buffer, frames perdidos, velocidade de download e peers (para HTTP e torrents).
-- [ ] **Reconexão Automática e Player Externo com Retorno de Progresso:** Retomar stream automaticamente se o servidor HTTP cair temporariamente no meio do episódio; opção _Open in mpv / VLC / MX Player / Infuse_ sincronizando o ponto de parada de volta ao histórico quando suportado.
-- [ ] **Captura de Tela / Compartilhamento de Janela no Desktop:** Garantir composição de vídeo compatível com captura de janela no Discord e OBS sem tela preta.
+- [ ] **Tela de Detalhes & Agregador de Notas em Compose:** Tela nativa com elenco, sinopse, notas públicas e suporte opcional a chaves locais para metadados extras.
+- [ ] **Tags de Episódios e Finale:** Sinalização de episódios especiais/filler nas temporadas (`LazyRow`/`LazyColumn` com `androidx.tv.material3`) e ocultação de "Próximo Episódio" no fim da temporada.
+- [ ] **Ordenação e Filtros Inteligentes de Streams:** Barra nativa em Compose para ordenar por qualidade/seeds/tamanho e filtrar por resolução, idioma, fonte, cache e HDR/Dolby Vision.
+- [ ] **Reprodução Imediata com Fallback:** Botão principal (`FocusRequester`) que escolhe a melhor fonte e alterna automaticamente em caso de erro no `ExoPlayer/Media3` ou `libmpv`.
 
-## Fase 4 — Perfis Locais, Controle Parental, Offline e Estatísticas (`src-tauri/src/store.rs`, `src-tauri/src/torrent.rs`, `web/`, `google-tv/`)
+## Fase 3 — Player Avançado, Áudio, Legendas e Cast (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/`)
 
-- [ ] **Perfis "Quem está assistindo?" (Who's Watching) e Ocultar Títulos:** Múltiplos perfis locais isolados, cada um com sua _Minha Lista_, _Continuar Assistindo_, layout da Home, volume padrão, estatísticas e lista de **Títulos Ocultos** (para esconder itens indesejados da interface).
-- [ ] **Perfis Infantis (Kids Profiles) e PIN Parental:** Perfis restritos por faixa etária (até 7, 12 ou 15 anos) filtrando catálogos e Hero Billboard por classificação indicativa, bloqueando acesso a Configurações/Addons por **PIN parental** e permitindo liberação manual pontual (_Allow for kids_).
-- [ ] **Sincronização Opcional de Perfis na Rede/Nuvem (Opt-in):** Sincronização estritamente opcional (_desativada por padrão_, com aviso explícito de privacidade) de lista, títulos ocultos e layout da Home entre dispositivos do mesmo usuário, mantendo PIN parental, estatísticas e links privados 100% locais.
-- [ ] **Downloads Offline:** Gerenciador local para baixar filmes e episódios (HTTP direto/Debrid ou via `librqbit`) com gestão de espaço e reprodução sem internet (integrado ao `DownloadManager` do Media3 no Android quando aplicável).
-- [ ] **Estatísticas de Visualização (Watch Stats):** Painel local por perfil mostrando horas assistidas, sequências de dias (_streaks_), títulos concluídos e gêneros favoritos.
+- [ ] **Pular Abertura e Créditos:** Integração com `src-tauri/src/skip.rs` e botão flutuante Compose (`androidx.tv.material3` + `FocusRequester`) sobre `AndroidView` + `ExoPlayer/Media3` e `libmpv`.
+- [ ] **Próximo Episódio (Up Next):** Overlay Compose (`FocusRequester`) nos segundos finais sobre `AndroidView` (`ExoPlayer/Media3`) ou `libmpv` com pré-buffer.
+- [ ] **Controles Touch/D-pad, Relógio de Término e PiP:** Gestos de brilho/volume/seek no Mobile Compose, controle remoto na TV, hora exata de término e Picture-in-Picture via `MediaSession` + `ExoPlayer/Media3`.
+- [ ] **Imagem, Shaders e Som:** Remoção de barras pretas, zoom rápido, shaders GPU (`libmpv`), realce de diálogos e modo noturno (`DynamicsProcessing` no `ExoPlayer/Media3` e filtros `libmpv`).
+- [ ] **Legendas Duplas e Sincronização:** Dois idiomas simultâneos (`SubtitleView` no `AndroidView` + `ExoPlayer/Media3` e `libass` no `libmpv`), alinhamento por fala recente (`LazyColumn` + `FocusRequester`) e estilo customizável.
+- [ ] **Estatísticas em Tempo Real:** Painel Compose/Web com codecs (`ExoPlayer/Media3` `DecoderCounters` e `libmpv`), resolução, bitrate, buffer e peers.
+- [ ] **Chromecast, Reconexão e Player Externo:** Envio direto de streams para **Chromecast (Cast)**, retomada automática após queda temporária e abertura em players externos com sincronização de progresso.
+- [ ] **Captura de Janela no Desktop:** Composição compatível no `src-tauri/src/player.rs` (`libmpv`) sem tela preta.
 
-## Fase 5 — Rede Local, Watch Parties E2E, Addons e Diagnóstico (`web/app.js`, `src-tauri/src/`)
+## Fase 4 — Perfis, Controle Parental e Offline em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/store.rs`, `src-tauri/src/torrent.rs`, `web/`)
 
-- [ ] **Handoff de Torrents na Rede Local (TV/Mobile -> PC):** Descoberta automática via LAN/mDNS de um nó CineHub rodando no PC para delegar o download/streaming de torrents, poupando RAM, armazenamento e bateria em TV Boxes, Sticks e iPhones.
-- [ ] **Watch Parties Criptografadas de Ponta a Ponta (E2E):** Salas sincronizadas sem servidor central de mídia (compartilhando apenas ID do título, hash/release e timestamp via relays leves com criptografia E2E pela chave da sala), incluindo chat, reações, controle pelo host/moderadores, pausa automática por buffering e avanço conjunto de episódios.
-- [ ] **Organizador, Ordenação e Backup de Addons:** Interface para reordenar prioridade dos addons, ativar/desativar catálogos, exportar/importar backup completo da configuração de addons e ordenar/filtrar a biblioteca pessoal (mais recentes, antigos, melhor avaliados, gênero, assistidos/não assistidos).
+- [ ] **Perfis Locais e Ocultar Títulos:** Tela nativa "Quem está assistindo?" em Kotlin + Jetpack Compose e Compose for TV (`LazyRow`, `androidx.tv.material3`, `FocusRequester`) com listas e itens ocultos isolados.
+- [ ] **Perfil Infantil e PIN Parental:** Filtro por faixa etária e bloqueio de ajustes por teclado numérico Compose (`FocusRequester`).
+- [ ] **Sincronização Opcional (Opt-in):** Sincronização desativada por padrão de listas e layout entre aparelhos, mantendo PIN e dados sensíveis locais.
+- [ ] **Downloads Offline:** Gerenciador nativo em Compose (`LazyColumn` com `androidx.tv.material3`) integrado ao `src-tauri/src/torrent.rs` e `DownloadManager` do `ExoPlayer/Media3`.
+- [ ] **Estatísticas de Uso:** Painel local em Compose por perfil com horas assistidas, sequências e títulos concluídos.
+
+## Fase 5 — Rede Local, Watch Parties e Addons (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
+
+- [ ] **Handoff de Torrents na LAN:** Descoberta na rede local para delegar downloads de TV/Mobile para o CineHub no PC.
+- [ ] **Watch Parties Sincronizadas:** Salas com sincronização protegida de timestamp, chat, reações e pausa automática por buffering no `ExoPlayer/Media3` e `libmpv`.
+- [ ] **Organizador e Backup de Addons:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar prioridade dos addons, ativar catálogos e exportar/importar backup.
+- [ ] **Diagnóstico e Logs Sanitizados:** Modal Compose acessível por toque/D-pad coletando status do proxy e player (`ExoPlayer/Media3` ou `libmpv`) via `src-tauri/src/diag.rs` sem expor tokens ou IPs privados.
