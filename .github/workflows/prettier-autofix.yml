@@ -85,14 +85,6 @@ jobs:
           git diff --check
           node --check tests/web/smoke.mjs
 
-      - name: Executar smoke tests web
-        working-directory: tests/web
-        run: |
-          set -euo pipefail
-          npm ci
-          npx playwright install --with-deps chromium
-          npm test
-
       - name: Commitar somente se houver alterações
         env:
           GITHUB_REF_NAME: ${{ github.ref_name }}
@@ -108,3 +100,11 @@ jobs:
           git commit -m "style: format web files and Android manifest"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 # Trigger inicial do autofix
+
+      - name: Executar smoke tests web
+        working-directory: tests/web
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
