@@ -85,7 +85,7 @@ cleanup() {
     echo "ci_merge_sha=$GITHUB_SHA"
     echo "pr_head_sha=${PR_HEAD_SHA:-unknown}"
     echo "pr_base_sha=${PR_BASE_SHA:-unknown}"
-    echo "full_suite_command=connectedDebugAndroidTest (unrecorded)"
+    echo "full_suite_command=:tauri-plugin-exoplayer:connectedDebugAndroidTest (unrecorded)"
     echo "journey_command=CineHubFullJourneyTest (recorded)"
     echo "full_suite_exit_code=$full_suite_status"
     echo "journey_exit_code=$journey_status"
@@ -223,7 +223,7 @@ record_mobile_screen() {
 if (
   cd src-tauri/gen/android
   set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_FULL_LOG"
 ); then
   echo "Suíte instrumentada completa mobile concluída."
 else
@@ -270,7 +270,7 @@ fi
 if (
   cd src-tauri/gen/android
   set -o pipefail
-  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
+  ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false -Pandroid.testInstrumentationRunnerArguments.class=com.cinehub.exoplayer.CineHubFullJourneyTest :tauri-plugin-exoplayer:connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
 ); then
   echo "Jornada instrumentada mobile concluída."
 else
@@ -295,7 +295,7 @@ if [ ! -s "$APP_APK" ]; then
   launch_status=1
   echo "::error::APK de produção x86_64 ausente: $APP_APK"
 else
-  # connectedDebugAndroidTest instala o host de testes do plugin, não
+  # :tauri-plugin-exoplayer:connectedDebugAndroidTest instala o host de testes do plugin, não
   # necessariamente o aplicativo CineHub distribuível. Instale o APK real
   # antes de consultar a Activity do pacote de produção.
   install_status=0
