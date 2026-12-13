@@ -1964,11 +1964,13 @@ async function checkExpandableCatalogPreviews() {
     await firstCard.waitFor({ state: "visible", timeout: 8000 });
     await firstCard.hover();
     await page.waitForFunction(
-        () => window.__calls.some(
-            (entry) => entry.cmd === "meta" &&
-                entry.args?.id === "tthome0" &&
-                entry.args?.kind === "movie",
-        ),
+        () =>
+            window.__calls.some(
+                (entry) =>
+                    entry.cmd === "meta" &&
+                    entry.args?.id === "tthome0" &&
+                    entry.args?.kind === "movie",
+            ),
         null,
         { timeout: 5000 },
     );
@@ -1989,7 +1991,9 @@ async function checkExpandableCatalogPreviews() {
         !trailerSrc?.startsWith("https://www.youtube-nocookie.com/embed/") ||
         !trailerSrc.includes("mute=1")
     )
-        failures.push("[hover-card] trailer não foi carregado em modo sem som e com domínio privacy-enhanced");
+        failures.push(
+            "[hover-card] trailer não foi carregado em modo sem som e com domínio privacy-enhanced",
+        );
     await page.mouse.move(5, 5);
     await trailer.waitFor({ state: "detached", timeout: 3000 });
     if ((await firstCard.getAttribute("aria-expanded")) !== "false")
@@ -1997,30 +2001,51 @@ async function checkExpandableCatalogPreviews() {
 
     const noTrailerCard = page.locator("#view .card").nth(1);
     await noTrailerCard.hover();
-    await page.locator("body > .card-preview").waitFor({ state: "visible", timeout: 5000 });
-    if (await page.locator("body > .card-preview .card-preview-video iframe").count())
-        failures.push("[hover-card] fallback sem trailer criou um iframe indevido");
+    await page
+        .locator("body > .card-preview")
+        .waitFor({ state: "visible", timeout: 5000 });
+    if (
+        await page
+            .locator("body > .card-preview .card-preview-video iframe")
+            .count()
+    )
+        failures.push(
+            "[hover-card] fallback sem trailer criou um iframe indevido",
+        );
     await page.close();
 
     const tvPage = await browser.newPage({
         viewport: { width: 1280, height: 720 },
-        userAgent: "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
     await tvPage.addInitScript(fixturesWithConsent);
     await tvPage.addInitScript(() => {
-        document.addEventListener("DOMContentLoaded", () => {
-            document.body.classList.add("tv-mode");
-            document.documentElement.classList.add("tv-mode");
-        }, { once: true });
+        document.addEventListener(
+            "DOMContentLoaded",
+            () => {
+                document.body.classList.add("tv-mode");
+                document.documentElement.classList.add("tv-mode");
+            },
+            { once: true },
+        );
     });
     await tvPage.goto(`${base}/#/`);
     const tvCard = tvPage.locator("#view .card").first();
     await tvCard.waitFor({ state: "visible", timeout: 8000 });
     await tvCard.focus();
-    await tvPage.locator("body > .card-preview").waitFor({ state: "visible", timeout: 5000 });
-    if (await tvPage.locator("body > .card-preview .card-preview-video iframe").count())
-        failures.push("[hover-card-tv] foco D-pad carregou iframe de trailer no modo TV");
-    if (!(await tvCard.getAttribute("aria-expanded") === "true"))
+    await tvPage
+        .locator("body > .card-preview")
+        .waitFor({ state: "visible", timeout: 5000 });
+    if (
+        await tvPage
+            .locator("body > .card-preview .card-preview-video iframe")
+            .count()
+    )
+        failures.push(
+            "[hover-card-tv] foco D-pad carregou iframe de trailer no modo TV",
+        );
+    if (!((await tvCard.getAttribute("aria-expanded")) === "true"))
         failures.push("[hover-card-tv] foco não anunciou prévia expandida");
     await tvPage.close();
 }
