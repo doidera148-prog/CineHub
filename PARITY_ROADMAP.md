@@ -23,9 +23,10 @@ Kotlin/Compose for TV**), sem dependências externas.
       ou renomear fileiras de catálogos, salvando as preferências localmente no
       `store.rs`. A fileira Continuar assistindo permanece protegida; as
       preferências são por instalação enquanto o CineHub não possui perfis locais.
-- [ ] **Navegação Horizontal e "Ver Todos" Polidos:** Rolagem horizontal fluida
-      por fileira com indicadores visuais claros, foco D-pad sem perda de posição e
-      modal/tela "Ver Todos" otimizada.
+- [x] **Navegação Horizontal e "Ver Todos" Polidos:** Trilhos com setas e
+      navegação D-pad preservada; cada fileira oferece "Ver todos" no fim do
+      percurso, abrindo uma grade responsiva com paginação sob demanda e retorno
+      do foco ao controle de origem.
 
 ## Fase 2 — Página de Detalhes, Metadados e Notas (`web/app.js`, `src-tauri/src/`)
 
