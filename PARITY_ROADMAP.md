@@ -16,7 +16,7 @@ Kotlin/Compose for TV**), sem dependências externas.
       arte/logo do título, sinopse curta, classificação indicativa, botão
       "Assistir agora" (_Just press Play_) e rotação suave com suporte a D-pad e
       teclado.
-- [ ] **Hover Cards Expansíveis com Prévia:** Ao focar/passar o cursor em um
+- [x] **Hover Cards Expansíveis com Prévia:** Ao focar/passar o cursor em um
       pôster (desktop e TV), expandir o card suavemente exibindo gêneros, ano, nota e
       prévia de trailer sem som (com fallback seguro caso não haja trailer).
 - [ ] **Customização da Home (`Customise Home`):** Permitir reordenar, ocultar
