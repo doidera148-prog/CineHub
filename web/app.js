@@ -2919,6 +2919,7 @@ function closeCardPreview(card = cardPreviewState.card) {
     : card.querySelector('.card-preview');
   if (preview) {
     preview.setAttribute('aria-hidden', 'true');
+    preview.classList.remove('is-open');
     preview.querySelector('.card-preview-video')?.replaceChildren();
     preview.removeAttribute('style');
     if (preview.parentElement !== card) card.append(preview);
@@ -2947,6 +2948,7 @@ function scheduleCardPreview(card, delay) {
     const panel = card.querySelector('.card-preview');
     if (panel) {
       panel.setAttribute('aria-hidden', 'false');
+      panel.classList.add('is-open');
       panel.style.position = 'fixed';
       panel.style.left = '0';
       panel.style.top = '0';
