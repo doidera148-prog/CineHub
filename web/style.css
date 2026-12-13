@@ -850,7 +850,7 @@ h2 {
     outline-offset: 3px;
 }
 dialog.catalog-view-all {
-    width: min( min(92vw, 1180px), 1180px );
+    width: min(92vw, 1180px);
     max-width: 92vw;
     max-height: min(90dvh, 900px);
     padding: clamp(1rem, 2.5vw, 1.75rem);
