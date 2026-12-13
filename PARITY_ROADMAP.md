@@ -29,6 +29,7 @@ Este arquivo guia os ciclos autônomos de evolução do CineHub, mapeando litera
 - [ ] **Contagem Regressiva "Próximo Episódio" (Up Next) & Pré-carregamento:** Overlay nos segundos finais com miniatura do próximo capítulo, pré-buffer antecipado para início instantâneo e cancelamento rápido.
 - [ ] **Controles Rápidos, Relógio de Término, Miniaturas na Barra e PiP:** Atalhos de salto ±10s, teclas `0–9` para saltar porcentagens, relógio no canto superior mostrando hora atual e **hora exata em que o vídeo termina**, miniaturas ao navegar na linha do tempo, Picture-in-Picture (PiP), memória de volume/velocidade por perfil e guia de atalhos (`?`).
 - [ ] **Painel de Imagem, Shaders e Som (Picture & Sound):**
+
   - *Imagem:* Remoção automática de barras pretas embutidas (ideal para monitores ultrawide) e zoom rápido (`110%`, `125%`, `133%`).
   - *Shaders GPU (`libmpv`):* **Anime4K v4** (restauração e upscaling em tempo real para animes), **Sharpen / AMD FidelityFX CAS** (nitidez para live-action) e modo **Auto** com rebaixamento automático caso a GPU não acompanhe.
   - *Som:* **Dialogue Boost** (realce de vozes/canal central) e **Modo Noturno** (compressão dinâmica entre explosões e falas baixas) em estéreo e 5.1.
