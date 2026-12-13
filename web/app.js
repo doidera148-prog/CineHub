@@ -1814,7 +1814,7 @@ async function homePage(alive) {
   try {
     const saved = await call('get_home_preferences');
     if (saved && Array.isArray(saved.rows)) homePreferences = saved;
-  } catch (error) {
+  } catch {
     logEvent('WARN', 'preferências da Home indisponíveis; usando ordem padrão', {
       source: 'native_ui', component: 'home_preferences', phase: 'load',
       codeRef: 'web.app.home_preferences.load',
