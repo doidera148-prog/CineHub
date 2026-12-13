@@ -1958,9 +1958,20 @@ async function checkExpandableCatalogPreviews() {
         };
     });
     await page.goto(`${base}/#/`);
-    const firstCard = page.locator("#view .card").first();
+    // O primeiro cartão visual pode variar com fileiras de progresso/biblioteca.
+    // Selecione o ID conhecido pelo fixture para validar especificamente o meta lazy.
+    const firstCard = page.locator('#view .card[data-meta-id="tthome0"]');
     await firstCard.waitFor({ state: "visible", timeout: 8000 });
     await firstCard.hover();
+    await page.waitForFunction(
+        () => window.__calls.some(
+            (entry) => entry.cmd === "meta" &&
+                entry.args?.id === "tthome0" &&
+                entry.args?.kind === "movie",
+        ),
+        null,
+        { timeout: 5000 },
+    );
     const preview = page.locator("body > .card-preview");
     await preview.waitFor({ state: "visible", timeout: 5000 });
     if (!(await preview.innerText()).includes("2026"))
