@@ -2790,6 +2790,22 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.goto(base);
     await page.locator("#home-customize").waitFor({ state: "visible" });
     await page.locator(".row").first().waitFor({ state: "visible" });
+    const viewAllButton = page.locator(".row .catalog-view-all-card").first();
+    if (!(await viewAllButton.count()))
+        failures.push("[home] fileira não oferece a ação Ver todos");
+    else {
+        await viewAllButton.click();
+        const catalogDialog = page.locator("dialog.catalog-view-all");
+        await catalogDialog.waitFor({ state: "visible" });
+        if ((await catalogDialog.locator(".catalog-view-all-grid .card").count()) !== 20)
+            failures.push("[home] Ver todos não exibiu os títulos já carregados do catálogo");
+        const closeCatalog = catalogDialog.getByRole("button", { name: "Fechar catálogo" });
+        await closeCatalog.click();
+        if (await catalogDialog.count())
+            failures.push("[home] fechar Ver todos não removeu o diálogo");
+        if (!(await viewAllButton.evaluate((button) => button === document.activeElement)))
+            failures.push("[home] fechar Ver todos não restaurou o foco ao controle de origem");
+    }
     const customizeButton = page.locator("#home-customize");
     await customizeButton.focus();
     await page.keyboard.press("Enter");
