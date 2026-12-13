@@ -1798,18 +1798,36 @@ function renderBillboard(rows) {
   }
   const slideHtml = (m, i) => {
     const bg = isWebUrl(m.background) ? m.background : m.poster;
+    const logo = isWebUrl(m.logo) ? m.logo : '';
     const kindLabel = typeLabel(m.type) || 'Filme';
     const info = [m.releaseInfo, kindLabel].filter(Boolean).join(' · ');
+    const certificationValue = [m.certification, m.contentRating, m.ageRating]
+      .find((value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 +./-]{0,15}$/.test(value.trim()));
+    const certification = certificationValue ? certificationValue.trim() : '';
+    const numericRating = Number(m.imdbRating);
+    const imdbRating = Number.isFinite(numericRating) && numericRating >= 0 && numericRating <= 10
+      ? numericRating.toFixed(1)
+      : '';
+    const genres = (Array.isArray(m.genres) ? m.genres : [])
+      .filter((genre) => typeof genre === 'string' && genre.trim())
+      .slice(0, 3)
+      .map((genre) => genre.trim().slice(0, 28));
     const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
     const href = `#/detail/${esc(m.type)}/${encodeURIComponent(m.id)}${animeContext}`;
     return `
       <div class="billboard-slide${i === 0 ? ' is-active' : ''}" data-i="${i}" style="background-image: ${cssUrl(bg)}">
         <div class="billboard-info">
+          ${logo ? `<img class="billboard-logo" src="${esc(logo)}" alt="" decoding="async">` : ''}
           <h2>${esc(m.name)}</h2>
           <p class="meta-line">${esc(info)}</p>
-          ${m.description ? `<p>${esc(m.description)}</p>` : ''}
+          <div class="billboard-facts" aria-label="Informações do título">
+            ${certification ? `<span class="billboard-certification" aria-label="Classificação indicativa ${esc(certification)}">${esc(certification)}</span>` : ''}
+            ${imdbRating ? `<span class="billboard-rating">IMDb ${esc(imdbRating)}</span>` : ''}
+            ${genres.map((genre) => `<span class="billboard-genre">${esc(genre)}</span>`).join('')}
+          </div>
+          ${m.description ? `<p class="billboard-description">${esc(m.description)}</p>` : ''}
           <div class="actions">
-            <a class="btn-link btn-light" href="${href}">▶ Ver opções</a>
+            <a class="btn-link btn-light" href="${href}">▶ Assistir agora</a>
             <a class="btn-link btn-grey" href="${href}">ⓘ Mais informações</a>
           </div>
         </div>
