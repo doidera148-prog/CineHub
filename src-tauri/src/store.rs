@@ -50,9 +50,11 @@ pub fn validate_home_preferences(preferences: &HomePreferences) -> io::Result<()
                 "identificador de fileira inválido ou duplicado",
             ));
         }
-        if row.title.as_ref().is_some_and(|title| {
-            title.chars().count() > 100 || title.chars().any(char::is_control)
-        }) {
+        if row
+            .title
+            .as_ref()
+            .is_some_and(|title| title.chars().count() > 100 || title.chars().any(char::is_control))
+        {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "nome personalizado de fileira inválido",
@@ -256,7 +258,9 @@ mod tests {
             }],
         };
         assert_eq!(
-            validate_home_preferences(&invalid_title).unwrap_err().kind(),
+            validate_home_preferences(&invalid_title)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidInput
         );
     }
