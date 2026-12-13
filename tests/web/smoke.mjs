@@ -1848,9 +1848,15 @@ async function checkBillboardAndSeriesFocus() {
     if ((await activeSlide.locator(".billboard-genre").count()) !== 3) {
         failures.push("[UX] gêneros do destaque não foram renderizados");
     }
-    const logoSource = await activeSlide
-        .locator(".billboard-logo")
-        .getAttribute("src");
+    const logo = activeSlide.locator(".billboard-logo");
+    await logo.waitFor({ state: "attached" });
+    await billboardPage.waitForFunction(() =>
+        document
+            .querySelector("#billboard .billboard-slide.is-active .billboard-logo")
+            ?.getAttribute("src")
+            ?.includes("/image/"),
+    );
+    const logoSource = await logo.getAttribute("src");
     if (!logoSource?.includes("/image/")) {
         failures.push(
             "[UX] logo do addon não foi restaurado após validação pelo proxy de imagens",
