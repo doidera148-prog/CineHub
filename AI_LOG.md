@@ -1,3 +1,4 @@
+[2026-12-13] [fix] web/app.js - torna a identidade de foco do controle Ver todos única por catálogo, evitando que a restauração D-pad selecione a ação de outra fileira.
 [2026-12-13] [ux] web/style.css - impede que a rolagem da grade Ver todos propague para a Home ao alcançar os limites do diálogo, mantendo a navegação contextual.
 [2026-12-13] [ci] .github/workflows/prettier-autofix.yml - habilita o autofix Prettier na branch da navegação Ver todos para manter CSS e smoke tests no formato canônico antes da validação.
 [2026-12-13] [feat] web/app.js, web/style.css, tests/web/smoke.mjs, PARITY_ROADMAP.md - adiciona ação Ver todos ao fim de cada fileira, grade responsiva paginada sob demanda e restauração de foco ao fechar; cobre abertura, conteúdo e retorno de foco no Playwright.
