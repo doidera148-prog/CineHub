@@ -1801,10 +1801,15 @@ function renderBillboard(rows) {
     const logo = isWebUrl(m.logo) ? m.logo : '';
     const kindLabel = typeLabel(m.type) || 'Filme';
     const info = [m.releaseInfo, kindLabel].filter(Boolean).join(' · ');
-    const certificationValue = [m.certification, m.contentRating, m.ageRating]
-      .find((value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 +./-]{0,15}$/.test(value.trim()));
+    const certificationValue = [m.certification, m.contentRating, m.ageRating].find(
+      (value) => typeof value === 'string'
+        && /^[A-Za-z0-9][A-Za-z0-9 +./-]{0,15}$/.test(value.trim()),
+    );
     const certification = certificationValue ? certificationValue.trim() : '';
-    const numericRating = Number(m.imdbRating);
+    const ratingValue = m.imdbRating;
+    const numericRating = ratingValue == null || String(ratingValue).trim() === ''
+      ? Number.NaN
+      : Number(ratingValue);
     const imdbRating = Number.isFinite(numericRating) && numericRating >= 0 && numericRating <= 10
       ? numericRating.toFixed(1)
       : '';
