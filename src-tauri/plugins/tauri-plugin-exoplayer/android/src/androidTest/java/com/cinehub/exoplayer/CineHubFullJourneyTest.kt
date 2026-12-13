@@ -359,7 +359,9 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithText("Fonte de teste").assertExists()
         captureStep("tv-05-stream-selection")
 
-        host.showRoute("addons")
+        composeRule.runOnIdle {
+            host.showRoute("addons")
+        }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Addon instalado").assertExists()
         composeRule.onNodeWithTag("compose-addons-list")
