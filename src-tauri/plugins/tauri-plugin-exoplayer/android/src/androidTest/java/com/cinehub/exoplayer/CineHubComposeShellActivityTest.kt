@@ -3,6 +3,7 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.KeyEvent
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
@@ -133,12 +134,26 @@ class CineHubComposeShellActivityTest {
             assertEquals(ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION, recovery.revision)
             assertEquals(payload, recovery.payload)
 
+            assertEquals(
+                "A new Tauri runtime starts visible until the native shell attaches",
+                View.VISIBLE,
+                webView[0]?.visibility
+            )
             ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
                 scenario.onActivity { activity ->
                     assertFalse("Production Compose Activity must stay alive", activity.isFinishing)
                     assertTrue(
                         "Production Activity must attach to the native session",
                         ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                    assertEquals(
+                        "Compose must conceal the WebView without destroying its runtime",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
+                    )
+                    assertTrue(
+                        "The hidden runtime must keep accepting native-to-web events",
+                        ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "search"))
                     )
                 }
 
@@ -149,6 +164,11 @@ class CineHubComposeShellActivityTest {
                     assertTrue(
                         "Recreated Activity must reclaim the existing native session",
                         ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                    assertEquals(
+                        "Activity recreation must not reveal the underlying WebView",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
                     )
                 }
             }
