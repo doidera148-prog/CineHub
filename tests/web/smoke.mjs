@@ -2795,9 +2795,7 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.keyboard.press("Enter");
     const entries = page.locator(".home-customize-item");
     if ((await entries.count()) < 2) {
-        failures.push(
-            "[home] editor não recebeu as fileiras dos catálogos",
-        );
+        failures.push("[home] editor não recebeu as fileiras dos catálogos");
         await page.close();
         return;
     }
@@ -2818,9 +2816,11 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.waitForFunction(() =>
         window.__calls.some((call) => call.cmd === "save_home_preferences"),
     );
-    const saved = await page.evaluate(() =>
-        window.__calls.findLast((call) => call.cmd === "save_home_preferences")
-            ?.args?.preferences,
+    const saved = await page.evaluate(
+        () =>
+            window.__calls.findLast(
+                (call) => call.cmd === "save_home_preferences",
+            )?.args?.preferences,
     );
     if (!saved || saved.rows.length < 2)
         failures.push("[home] preferências não foram enviadas ao backend");
