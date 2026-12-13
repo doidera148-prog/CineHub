@@ -1,3 +1,4 @@
+[2026-12-13] [test] tests/web/smoke.mjs - usa user-agent desktop com tv-mode para testar o foco D-pad do WebView sem acionar a Home nativa Compose do Android.
 [2026-12-13] [test] tests/web/smoke.mjs, tests/python/test_build_workflow.py - alinha o ID do cartão ao fixture real de catalog_page e torna a regressão CSS independente de whitespace.\n[2026-12-13] [ci] .github/workflows/prettier-autofix.yml - instala apenas o Chromium do Playwright e evita apt-get, bloqueado por 403 no repositório Microsoft do runner.
 [2026-12-13] [test] tests/web/smoke.mjs, .github/workflows/prettier-autofix.yml - fixa o cartão do fixture para comprovar a chamada meta lazy e commita formatação antes dos smoke tests.
 [2026-12-13] [fix] tests/web/smoke.mjs, .github/workflows/prettier-autofix.yml - simula pointer fino no teste do trailer e habilita autofix/validação dos CSS da Home na PR #352.
