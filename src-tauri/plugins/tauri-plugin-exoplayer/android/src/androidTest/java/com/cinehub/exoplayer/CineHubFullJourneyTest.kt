@@ -219,12 +219,13 @@ class CineHubFullJourneyTest {
         composeRule.onNodeWithTag("compose-settings-back").assertExists()
         composeRule.onNodeWithText("Escuro").performClick()
         composeRule.onNodeWithText("Inglês").performClick()
-        // Scroll directly to the control. performScrollTo resolves its nearest
-        // scrollable ancestor and avoids querying a merged descendant tree.
-        composeRule.onNodeWithTag("compose-settings-telemetry-consent")
-            .performScrollTo()
-            .assertIsDisplayed()
-            .performClick()
+        // dpadFocusTrace intentionally replaces static tags with its live focus
+        // state tag (cinehub-target-consent / cinehub-focus-consent). Query the
+        // merged button semantics through its accessible label instead.
+        val telemetryConsent = composeRule.onNodeWithText(
+            "Compartilhar diagnósticos técnicos: Desligado"
+        )
+        telemetryConsent.assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("compose-settings-list")
             .performScrollToNode(
                 androidx.compose.ui.test.hasTestTag("compose-settings-save")
