@@ -1204,6 +1204,8 @@ function startCinematicIntro() {
     clearTimeout(minTimer);
     clearTimeout(safetyTimer);
     document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('pointerdown', onIntroGesture, true);
+    document.removeEventListener('keydown', onIntroGesture, true);
     document.body.classList.remove('cinematic-intro-active');
     inertTargets.forEach(({ element, wasInert }) => { element.inert = wasInert; });
     overlay.classList.add('is-leaving');
@@ -1222,12 +1224,28 @@ function startCinematicIntro() {
       finish();
     }
   };
+  const soundButton = overlay.querySelector('#intro-enable-sound');
+  soundButton.textContent = introSoundEnabled() ? 'Reproduzir som' : 'Ativar som';
+  let introSoundPlayed = false;
+  const onIntroGesture = (event) => {
+    if (finished || introSoundPlayed || !introSoundEnabled()) return;
+    if (event.type === 'keydown' &&
+        ['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key)) return;
+    if (event.target instanceof Element &&
+        event.target.closest('dialog[open], #intro-skip, #intro-enable-sound')) return;
+    if (event.target === overlay) return;
+    introSoundPlayed = true;
+    void playIntroSoundtrack();
+  };
+  if (introSoundEnabled()) {
+    document.addEventListener('pointerdown', onIntroGesture, true);
+    document.addEventListener('keydown', onIntroGesture, true);
+  }
   document.addEventListener('keydown', onKeyDown, true);
   overlay.addEventListener('click', (event) => {
     if (event.target === overlay) finish();
   });
   overlay.querySelector('#intro-skip').addEventListener('click', finish);
-  const soundButton = overlay.querySelector('#intro-enable-sound');
   soundButton.addEventListener('click', async (event) => {
     event.stopPropagation();
     store.set('introSound', true);
