@@ -4904,6 +4904,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
       `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
     : null;
   let lastNativePaused = false;
+  let lastNativeEnded = false;
   const onNativePlayerProgress = (event) => {
     const progress = event?.detail;
     if (!IS_ANDROID || progress?.playbackId !== progressSessionId || current?.id !== id) return;
@@ -4913,13 +4914,20 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
         !Number.isSafeInteger(durationMs) || durationMs < 0) return;
     const paused = progress.paused === true;
     const ended = progress.ended === true;
-    if (!paused) setWatched(id, false);
-    saveProgress(ended || (paused && !lastNativePaused), {
-      t: positionMs / 1000,
-      duration: durationMs / 1000,
-    });
+    if (ended) {
+      if (!lastNativeEnded) {
+        saveProgress(true, { t: positionMs / 1000, duration: durationMs / 1000 });
+        markWatched(id);
+      }
+    } else {
+      if (!paused) setWatched(id, false);
+      saveProgress(paused && !lastNativePaused, {
+        t: positionMs / 1000,
+        duration: durationMs / 1000,
+      });
+    }
     lastNativePaused = paused;
-    if (ended) markWatched(id);
+    lastNativeEnded = ended;
   };
   if (IS_ANDROID) window.addEventListener('cinehub:native-player-progress', onNativePlayerProgress);
   document.title = `${label} · CineHub`;
