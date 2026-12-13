@@ -77,12 +77,7 @@ internal class PlayerDiagnosticsPolicy {
         hdrType = hdr?.takeIf { it == "PQ" || it == "HLG" }
     }
 
-    fun updateAudioFormat(
-        mimeType: String?,
-        codec: String?,
-        channels: Int?,
-        sampleRateHz: Int?
-    ) {
+    fun updateAudioFormat(mimeType: String?, codec: String?, channels: Int?, sampleRateHz: Int?) {
         audioMimeType = safeMediaToken(mimeType, MIME_TYPE_MAX_LENGTH)
         audioCodec = safeMediaToken(codec, CODEC_MAX_LENGTH)
         audioChannels = channels?.takeIf { it > 0 }
