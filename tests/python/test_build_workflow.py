@@ -613,7 +613,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         android = job_block(self.workflow, "android")
         self.assertIn("id: signed-apks-ready", android)
         self.assertIn(
-            "if: ${{ always() && !cancelled() && steps.signed-apks-ready.outcome == 'success' }}",
+            (
+                "if: ${{ always() && !cancelled() && "
+                "steps.signed-apks-ready.outcome == 'success' }}"
+            ),
             android,
         )
         tv_step = android.split(
@@ -643,7 +646,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('ADB_BIN="$(command -v adb)"', mobile)
         self.assertIn("timeout --signal=TERM --kill-after=5s", mobile)
         self.assertIn(
-            'if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" || "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then',
+            (
+                'if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" || '
+                '"${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then'
+            ),
             mobile,
         )
 
@@ -1627,7 +1633,10 @@ inspect_node(root)
 
         journey = (
             ROOT
-            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt"
+            / (
+                "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/"
+                "java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt"
+            )
         ).read_text(encoding="utf-8")
         for required in (
             "mobileJourneyCoversPrimaryTabsContentAndRecoveryStates",
