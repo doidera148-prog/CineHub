@@ -669,7 +669,7 @@ h2 { font-size: 1.25rem; }
   transform-origin: center top;
   transition: opacity .18s ease, transform .22s var(--ease-out), visibility .18s;
 }
-.card.is-preview-open .card-preview {
+.card-preview.is-open {
   opacity: 1;
   visibility: visible;
   pointer-events: none;
