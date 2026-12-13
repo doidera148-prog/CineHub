@@ -203,7 +203,7 @@ adb start-server
 EMULATOR_PID=$!
 device_deadline=$((SECONDS + 240))
 MOBILE_SERIAL=""
-while (( SECONDS < device_deadline )); do
+while ((SECONDS < device_deadline)); do
   if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
     echo "::error::O processo do emulador mobile encerrou antes de aparecer no ADB."
     tail -n 200 "$EMULATOR_LOG" || true
@@ -222,7 +222,7 @@ fi
 
 boot_deadline=$((SECONDS + 360))
 booted=""
-while (( SECONDS < boot_deadline )); do
+while ((SECONDS < boot_deadline)); do
   if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
     echo "::error::O processo do emulador mobile encerrou durante o boot."
     tail -n 200 "$EMULATOR_LOG" || true

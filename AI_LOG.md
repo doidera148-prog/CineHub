@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-12] [fix] Corrige a formatação shfmt das duas condições aritméticas de espera do emulador Android, sem alterar os timeouts. tests/android/run-mobile-emulator.sh, AI_LOG.md.
 [2026-12-13] [fix] Aplica o diff canônico do Ruff 0.14.10 nos dois pontos de quebra de linha do teste de workflow Android, preservando as asserções. tests/python/test_build_workflow.py, AI_LOG.md.
 [2026-12-13] [fix] Remove agrupamentos redundantes e normaliza a concatenação de strings no teste Android para corresponder ao Ruff 0.14.10. tests/python/test_build_workflow.py.
 [2026-12-13] [fix] Resolve conflito de integração com main preservando o histórico Android da PR e os registros de paridade já incorporados; adiciona o roadmap à branch. AI_LOG.md, PARITY_ROADMAP.md.
