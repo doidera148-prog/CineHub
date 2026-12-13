@@ -1736,12 +1736,18 @@ jobs:
 
               # Maven Central pode aplicar rate limit (HTTP 429) em runners
               # compartilhados. Repetir apenas falhas transitórias de resolução.
-              if [ "$attempt" -ge 3 ] || ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+              if [ "$attempt" -ge 3 ]; then
                 exit "$gradle_status"
               fi
-
-              delay=$((attempt * 20))
-              echo "::warning::Maven Central respondeu HTTP 429; repetindo testes instrumentados em ${delay}s (tentativa $((attempt + 1))/3)."
+              if grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+                delay=$((attempt * 20))
+                echo "::warning::Maven Central respondeu HTTP 429; repetindo testes instrumentados em ${delay}s (tentativa $((attempt + 1))/3)."
+              elif grep -Eqi 'TEST_INTERRUPTED|AndroidInstrumentationDriver was canceled|DeferredCoroutine cancelled' "$log_file"; then
+                delay=15
+                echo "::warning::O runner Android interrompeu a instrumentação; repetindo a jornada Google TV em ${delay}s (tentativa $((attempt + 1))/3)."
+              else
+                exit "$gradle_status"
+              fi
               sleep "$delay"
             done
           )
