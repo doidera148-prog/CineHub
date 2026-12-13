@@ -1946,7 +1946,7 @@ async function checkExpandableCatalogPreviews() {
     const firstCard = page.locator("#view .card").first();
     await firstCard.waitFor({ state: "visible", timeout: 8000 });
     await firstCard.hover();
-    const preview = firstCard.locator(".card-preview");
+    const preview = page.locator("body > .card-preview");
     await preview.waitFor({ state: "visible", timeout: 5000 });
     if (!(await preview.innerText()).includes("2026"))
         failures.push("[hover-card] ano não foi exibido na prévia");
@@ -1956,7 +1956,7 @@ async function checkExpandableCatalogPreviews() {
         failures.push("[hover-card] gêneros não foram exibidos na prévia");
     if (!(await preview.innerText()).includes("aventura de teste"))
         failures.push("[hover-card] descrição não foi exibida na prévia");
-    const trailer = firstCard.locator(".card-preview-video iframe");
+    const trailer = preview.locator(".card-preview-video iframe");
     await trailer.waitFor({ state: "attached", timeout: 5000 });
     const trailerSrc = await trailer.getAttribute("src");
     if (
@@ -1971,8 +1971,8 @@ async function checkExpandableCatalogPreviews() {
 
     const noTrailerCard = page.locator("#view .card").nth(1);
     await noTrailerCard.hover();
-    await noTrailerCard.locator(".card-preview").waitFor({ state: "visible", timeout: 5000 });
-    if (await noTrailerCard.locator(".card-preview-video iframe").count())
+    await page.locator("body > .card-preview").waitFor({ state: "visible", timeout: 5000 });
+    if (await page.locator("body > .card-preview .card-preview-video iframe").count())
         failures.push("[hover-card] fallback sem trailer criou um iframe indevido");
     await page.close();
 
@@ -1991,8 +1991,8 @@ async function checkExpandableCatalogPreviews() {
     const tvCard = tvPage.locator("#view .card").first();
     await tvCard.waitFor({ state: "visible", timeout: 8000 });
     await tvCard.focus();
-    await tvCard.locator(".card-preview").waitFor({ state: "visible", timeout: 5000 });
-    if (await tvCard.locator(".card-preview-video iframe").count())
+    await tvPage.locator("body > .card-preview").waitFor({ state: "visible", timeout: 5000 });
+    if (await tvPage.locator("body > .card-preview .card-preview-video iframe").count())
         failures.push("[hover-card-tv] foco D-pad carregou iframe de trailer no modo TV");
     if (!(await tvCard.getAttribute("aria-expanded") === "true"))
         failures.push("[hover-card-tv] foco não anunciou prévia expandida");
