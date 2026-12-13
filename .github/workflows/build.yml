@@ -186,6 +186,11 @@ jobs:
           else
             npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
             "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
+              --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --write PARITY_ROADMAP.md
+            echo "===== PRETTIER_FORMATTED_ROADMAP_BEGIN ====="
+            cat PARITY_ROADMAP.md
+            echo "===== PRETTIER_FORMATTED_ROADMAP_END ====="
+            "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" \
               --plugin "$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js" --check "${files[@]}"
           fi
       - name: Formatação Python (Ruff)
