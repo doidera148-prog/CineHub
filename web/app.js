@@ -2805,7 +2805,8 @@ const STARTER_CATALOG_ADDONS = ['org.stremio.animecatalogs', 'org.stremio.tmdbco
 
 async function renderCatalogOnboarding(alive) {
   const panel = $('#catalog-onboarding');
-  if (!panel || !alive() || store.get('catalogOnboardingDismissed', false)) return;
+  if (!panel || !alive() || store.get('catalogOnboardingDismissed', false) || panel.dataset.checking === 'true') return;
+  panel.dataset.checking = 'true';
   try {
     const installed = await call('list_addons');
     if (!alive() || !panel.isConnected) return;
@@ -2829,11 +2830,12 @@ async function renderCatalogOnboarding(alive) {
       <p class="catalog-onboarding-status muted small" role="status" aria-live="polite"></p>`;
     const status = panel.querySelector('.catalog-onboarding-status');
     const install = panel.querySelector('[data-catalog-onboarding-install]');
+    let remaining = missing.slice();
     install.onclick = async () => {
       install.disabled = true;
       const failures = [];
       let completed = 0;
-      for (const addon of missing) {
+      for (const addon of remaining) {
         status.textContent = `Adicionando ${addon.name}…`;
         try { await call('install_addon', { url: addon.url }); completed++; }
         catch (error) {
@@ -2844,6 +2846,7 @@ async function renderCatalogOnboarding(alive) {
           });
         }
       }
+      remaining = missing.filter((addon) => failures.includes(addon.name));
       if (!alive() || !panel.isConnected) return;
       if (failures.length) {
         status.textContent = `${completed} catálogo(s) adicionado(s). Falha em: ${failures.join(', ')}. Tente novamente em Addons.`;
@@ -2865,6 +2868,8 @@ async function renderCatalogOnboarding(alive) {
       source: 'addon_install', component: 'catalog_onboarding', phase: 'check',
       codeRef: 'web.app.catalog_onboarding.check', telemetryReported: error?.telemetryReported === true,
     });
+  } finally {
+    panel.dataset.checking = 'false';
   }
 }
 
