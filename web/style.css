@@ -855,6 +855,7 @@ dialog.catalog-view-all {
     max-height: min(90dvh, 900px);
     padding: clamp(1rem, 2.5vw, 1.75rem);
     overflow: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-l);
     background: var(--bg-raised);
