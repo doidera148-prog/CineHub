@@ -1062,6 +1062,202 @@ const store = {
   },
 };
 
+// ---------- Intro cinematográfica e sons locais ----------
+// A abertura é vetorial/CSS: não baixa nem decodifica vídeo e não afeta o shell Compose Android.
+const CINEMATIC_INTRO_DURATION_MS = 3_200;
+let cinematicIntroState = null;
+let cineHubAudioContext = null;
+
+function cinematicIntroEnabled() {
+  return store.get('cinematicIntro', true) !== false;
+}
+function introSoundEnabled() {
+  return store.get('introSound', false) === true;
+}
+function navigationSoundsEnabled() {
+  return store.get('navigationSounds', false) === true;
+}
+function getCineHubAudioContext() {
+  if (cineHubAudioContext) return cineHubAudioContext;
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (typeof AudioContextConstructor !== 'function') return null;
+  try {
+    cineHubAudioContext = new AudioContextConstructor();
+    return cineHubAudioContext;
+  } catch {
+    return null;
+  }
+}
+function scheduleCineHubTone(context, frequency, startAt, duration, volume, type = 'sine') {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, startAt);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), startAt + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + duration + 0.025);
+}
+async function playIntroSoundtrack() {
+  const context = getCineHubAudioContext();
+  if (!context) return false;
+  try {
+    if (context.state === 'suspended') await context.resume();
+  } catch {
+    return false;
+  }
+  if (context.state !== 'running') return false;
+  const startAt = context.currentTime + 0.025;
+  // Motivo original curto, sintetizado localmente: sem assets, rede ou dependências.
+  [[196, 0], [261.63, 0.24], [329.63, 0.48], [392, 0.78], [523.25, 1.04]].forEach(([frequency, offset], index) => {
+    scheduleCineHubTone(context, frequency, startAt + offset, index === 4 ? 0.62 : 0.42, 0.035 - index * 0.003);
+  });
+  scheduleCineHubTone(context, 98, startAt + 0.48, 1.05, 0.018, 'triangle');
+  return true;
+}
+async function playNavigationSound() {
+  const context = getCineHubAudioContext();
+  if (!context) return;
+  try {
+    if (context.state === 'suspended') await context.resume();
+  } catch {
+    return;
+  }
+  if (context.state === 'running') {
+    scheduleCineHubTone(context, 660, context.currentTime + 0.005, 0.055, 0.012);
+  }
+}
+function installNavigationSounds() {
+  if (!IS_TAURI || IS_ANDROID) return;
+  document.addEventListener('keydown', (event) => {
+    if (!navigationSoundsEnabled() || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(event.key)) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], .cinematic-intro')) return;
+    void playNavigationSound();
+  }, true);
+  document.addEventListener('pointerdown', (event) => {
+    if (!navigationSoundsEnabled() || !(event.target instanceof Element)) return;
+    if (event.target.closest('.cinematic-intro')) return;
+    if (event.target.closest('a, button, [role="button"], select')) void playNavigationSound();
+  }, true);
+  window.addEventListener('pagehide', () => {
+    if (cineHubAudioContext && cineHubAudioContext.state !== 'closed') {
+      void cineHubAudioContext.close().catch(() => {});
+      cineHubAudioContext = null;
+    }
+  }, { once: true });
+}
+function markCinematicIntroRouteReady() {
+  const state = cinematicIntroState;
+  if (!state) return;
+  state.routeReady = true;
+  if (state.minimumElapsed) state.finish();
+}
+function startCinematicIntro() {
+  if (!IS_TAURI || IS_ANDROID || !cinematicIntroEnabled()) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    if (sessionStorage.getItem('cinehub.cinematicIntroShown') === '1') return;
+    sessionStorage.setItem('cinehub.cinematicIntroShown', '1');
+  } catch {
+    // O app continua normalmente se o WebView bloquear sessionStorage.
+  }
+
+  const overlay = document.createElement('section');
+  overlay.className = 'cinematic-intro';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Abertura do CineHub');
+  overlay.innerHTML = `
+    <div class="cinematic-intro-orbit cinematic-intro-orbit-one" aria-hidden="true"></div>
+    <div class="cinematic-intro-orbit cinematic-intro-orbit-two" aria-hidden="true"></div>
+    <div class="cinematic-intro-content">
+      <p class="cinematic-intro-kicker">SUA PRÓXIMA HISTÓRIA COMEÇA AQUI</p>
+      <div class="cinematic-intro-wordmark" aria-label="CineHub"><span>CINE</span><span>HUB</span></div>
+      <p class="cinematic-intro-tagline">Um universo de histórias. Em um só lugar.</p>
+      <div class="cinematic-intro-actions">
+        <button id="intro-enable-sound" class="cinematic-intro-sound" type="button">Ativar som</button>
+        <button id="intro-skip" class="cinematic-intro-skip" type="button">Pular <span>Esc / Voltar</span></button>
+      </div>
+    </div>
+    <div class="cinematic-intro-progress" aria-hidden="true"><span></span></div>`;
+  const inertTargets = [document.querySelector('.sidebar'), document.querySelector('#main-content'), player]
+    .filter(Boolean)
+    .map((element) => ({ element, wasInert: element.inert }));
+  inertTargets.forEach(({ element }) => { element.inert = true; });
+  document.body.classList.add('cinematic-intro-active');
+  document.body.append(overlay);
+
+  let finished = false;
+  const minTimer = setTimeout(() => {
+    if (cinematicIntroState !== state) return;
+    state.minimumElapsed = true;
+    if (state.routeReady) finish();
+  }, CINEMATIC_INTRO_DURATION_MS);
+  const safetyTimer = setTimeout(() => finish(), 7_000);
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(minTimer);
+    clearTimeout(safetyTimer);
+    document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('pointerdown', onIntroGesture, true);
+    document.removeEventListener('keydown', onIntroGesture, true);
+    document.body.classList.remove('cinematic-intro-active');
+    inertTargets.forEach(({ element, wasInert }) => { element.inert = wasInert; });
+    overlay.classList.add('is-leaving');
+    setTimeout(() => overlay.remove(), 380);
+    if (cinematicIntroState === state) cinematicIntroState = null;
+    if (usingKeys) setTimeout(focusContent, 0);
+  };
+  const state = { finish, minimumElapsed: false, routeReady: false };
+  cinematicIntroState = state;
+  const onKeyDown = (event) => {
+    if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+    if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'BrowserBack' ||
+        event.key === 'GoBack' || event.keyCode === 4) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      finish();
+    }
+  };
+  const soundButton = overlay.querySelector('#intro-enable-sound');
+  soundButton.textContent = introSoundEnabled() ? 'Reproduzir som' : 'Ativar som';
+  let introSoundPlayed = false;
+  const onIntroGesture = (event) => {
+    if (finished || introSoundPlayed || !introSoundEnabled()) return;
+    if (event.type === 'keydown' &&
+        ['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key)) return;
+    if (event.target instanceof Element &&
+        event.target.closest('dialog[open], #intro-skip, #intro-enable-sound')) return;
+    if (event.target === overlay) return;
+    introSoundPlayed = true;
+    void playIntroSoundtrack();
+  };
+  if (introSoundEnabled()) {
+    document.addEventListener('pointerdown', onIntroGesture, true);
+    document.addEventListener('keydown', onIntroGesture, true);
+  }
+  document.addEventListener('keydown', onKeyDown, true);
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) finish();
+  });
+  overlay.querySelector('#intro-skip').addEventListener('click', finish);
+  soundButton.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    store.set('introSound', true);
+    const played = await playIntroSoundtrack();
+    soundButton.textContent = played ? 'Som ativado' : 'Áudio indisponível';
+    soundButton.disabled = true;
+  });
+  if (document.body.classList.contains('tv-mode')) {
+    setTimeout(() => overlay.querySelector('#intro-skip')?.focus({ preventScroll: true }), 50);
+  }
+}
+
 const setView = (html) => {
   view.classList.remove('detail-with-panel');
   view.innerHTML = html;
@@ -5368,6 +5564,21 @@ async function settingsPage() {
         </label>
       </section>
       <section class="settings-section">
+        <h2>Intro e sons</h2>
+        <label class="setting-toggle" for="cinematic-intro-pref">
+          <span><strong>Animação de abertura</strong><small>Exibe a abertura cinematográfica ao iniciar o aplicativo. Pode ser pulada com Esc ou Voltar.</small></span>
+          <input id="cinematic-intro-pref" type="checkbox"${cinematicIntroEnabled() ? ' checked' : ''}>
+        </label>
+        <label class="setting-toggle" for="intro-sound-pref">
+          <span><strong>Som da abertura</strong><small>Habilita um motivo musical original sintetizado localmente. O som só começa após uma ação sua.</small></span>
+          <input id="intro-sound-pref" type="checkbox"${introSoundEnabled() ? ' checked' : ''}>
+        </label>
+        <label class="setting-toggle" for="navigation-sounds-pref">
+          <span><strong>Sons de navegação</strong><small>Reproduz toques discretos ao navegar com teclado, controle remoto ou mouse.</small></span>
+          <input id="navigation-sounds-pref" type="checkbox"${navigationSoundsEnabled() ? ' checked' : ''}>
+        </label>
+      </section>
+      <section class="settings-section">
         <h2>Reprodução</h2>
         <label class="prefrow">Idioma das legendas
           <select id="sub-lang">
@@ -5459,6 +5670,9 @@ async function settingsPage() {
   $('#theme-pref').onchange = (e) => { store.set('theme', e.target.value); applyTheme(e.target.value); };
   $('#sub-lang').onchange = (e) => store.set('subLang', e.target.value);
   $('#skip-pref').onchange = (e) => store.set('skipSegments', e.target.value);
+  $('#cinematic-intro-pref').onchange = (event) => store.set('cinematicIntro', event.target.checked);
+  $('#intro-sound-pref').onchange = (event) => store.set('introSound', event.target.checked);
+  $('#navigation-sounds-pref').onchange = (event) => store.set('navigationSounds', event.target.checked);
   $('#open-library').onclick = () => {
   if (IS_ANDROID && IS_TAURI) return;
   location.hash = '#/library';
@@ -5969,6 +6183,7 @@ async function route() {
       announcer.textContent = `Tela: ${title}`;
     }
     focusContent();
+    markCinematicIntroRouteReady();
   }
 }
 
@@ -6060,6 +6275,8 @@ function requestTelemetryConsent() {
 }
 
 if (!IS_ANDROID) requestTelemetryConsent();
+installNavigationSounds();
+startCinematicIntro();
 
 logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);

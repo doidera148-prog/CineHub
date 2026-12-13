@@ -3471,3 +3471,271 @@ body.android-compose-unavailable > #android-compose-fatal {
         flex: 1;
     }
 }
+
+/* Abertura cinematográfica local: animação vetorial leve, sem vídeo ou recursos remotos. */
+.cinematic-intro {
+    position: fixed;
+    z-index: 2147482000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+        radial-gradient(
+            ellipse at 50% 48%,
+            rgba(229, 9, 20, 0.2),
+            transparent 42%
+        ),
+        radial-gradient(
+            ellipse at 50% 100%,
+            rgba(70, 24, 35, 0.2),
+            transparent 58%
+        ),
+        #07080d;
+    color: #fff;
+    opacity: 1;
+    transition:
+        opacity 360ms ease,
+        visibility 360ms ease;
+}
+.cinematic-intro::before,
+.cinematic-intro::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+}
+.cinematic-intro::before {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse at center, #000 0%, transparent 74%);
+}
+.cinematic-intro::after {
+    background: linear-gradient(
+        115deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.08) 48%,
+        transparent 62%
+    );
+    transform: translateX(-110%);
+    animation: cinematic-intro-sweep 2.8s 180ms ease-out both;
+}
+.cinematic-intro-orbit {
+    position: absolute;
+    width: min(76vw, 720px);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 50%;
+    box-shadow:
+        0 0 70px rgba(229, 9, 20, 0.08),
+        inset 0 0 70px rgba(229, 9, 20, 0.06);
+    pointer-events: none;
+}
+.cinematic-intro-orbit-one {
+    animation: cinematic-intro-orbit 3.2s ease-out both;
+}
+.cinematic-intro-orbit-two {
+    width: min(56vw, 520px);
+    border-color: rgba(229, 9, 20, 0.26);
+    transform: rotateX(68deg);
+    animation: cinematic-intro-orbit 3.2s 120ms ease-out both reverse;
+}
+.cinematic-intro-content {
+    display: grid;
+    justify-items: center;
+    gap: clamp(12px, 2vh, 22px);
+    width: min(92vw, 780px);
+    text-align: center;
+}
+.cinematic-intro-kicker {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.64);
+    font-size: clamp(0.65rem, 1.3vw, 0.82rem);
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    opacity: 0;
+    animation: cinematic-intro-rise 650ms 180ms ease-out forwards;
+}
+.cinematic-intro-wordmark {
+    display: flex;
+    gap: 0.08em;
+    font-size: clamp(4rem, 13vw, 9.5rem);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.085em;
+    text-shadow: 0 10px 55px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+    animation: cinematic-intro-logo 850ms 380ms cubic-bezier(0.16, 1, 0.3, 1)
+        forwards;
+}
+.cinematic-intro-wordmark span:first-child {
+    color: #fff;
+}
+.cinematic-intro-wordmark span:last-child {
+    color: #f04450;
+}
+.cinematic-intro-tagline {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: clamp(0.9rem, 2vw, 1.15rem);
+    letter-spacing: 0.04em;
+    opacity: 0;
+    animation: cinematic-intro-rise 700ms 900ms ease-out forwards;
+}
+.cinematic-intro-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: clamp(10px, 2vh, 20px);
+    opacity: 0;
+    animation: cinematic-intro-rise 600ms 1.15s ease-out forwards;
+}
+.cinematic-intro-actions button {
+    min-height: 42px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        transform 140ms ease;
+}
+.cinematic-intro-actions button:hover,
+.cinematic-intro-actions button:focus-visible {
+    border-color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.16);
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+.cinematic-intro-actions button:active {
+    transform: scale(0.97);
+}
+.cinematic-intro-skip span {
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 0.72rem;
+    font-weight: 500;
+}
+.cinematic-intro-sound:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+.cinematic-intro-progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.12);
+}
+.cinematic-intro-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #8f0a17, #f04450, #fff);
+    transform: scaleX(0);
+    transform-origin: left center;
+    animation: cinematic-intro-progress 3.2s linear forwards;
+}
+.cinematic-intro.is-leaving {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+.cinematic-intro-active {
+    overflow: hidden;
+}
+.cinematic-intro-active .sidebar,
+.cinematic-intro-active #main-content,
+.cinematic-intro-active #player {
+    pointer-events: none;
+}
+@keyframes cinematic-intro-rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes cinematic-intro-logo {
+    0% {
+        opacity: 0;
+        transform: translateY(24px) scale(0.94);
+        filter: blur(12px);
+    }
+    70% {
+        opacity: 1;
+        filter: blur(0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
+}
+@keyframes cinematic-intro-orbit {
+    from {
+        opacity: 0;
+        scale: 0.72;
+    }
+    35% {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.35;
+        scale: 1.12;
+    }
+}
+@keyframes cinematic-intro-sweep {
+    0% {
+        transform: translateX(-110%);
+    }
+    100% {
+        transform: translateX(110%);
+    }
+}
+@keyframes cinematic-intro-progress {
+    to {
+        transform: scaleX(1);
+    }
+}
+@media (max-width: 600px) {
+    .cinematic-intro-orbit {
+        width: 120vw;
+    }
+    .cinematic-intro-orbit-two {
+        width: 88vw;
+    }
+    .cinematic-intro-kicker {
+        letter-spacing: 0.2em;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cinematic-intro,
+    .cinematic-intro *,
+    .cinematic-intro::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+body.tv-mode .cinematic-intro-actions button {
+    min-height: 56px;
+    padding: 0 24px;
+    font-size: 1rem;
+}

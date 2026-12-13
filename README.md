@@ -15,6 +15,10 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ## Recursos
 
+### Experiência visual
+
+- Abertura cinematográfica ao iniciar no desktop, com animação leve, opção de pular por `Esc`/Voltar e sons originais sintetizados localmente. A animação, o som da abertura e os sons de navegação podem ser configurados em **Configurações → Intro e sons**; os sons começam somente após uma ação do usuário.
+
 ### Catálogos e addons
 
 - Compatibilidade com o protocolo de addons do Stremio: `manifest`, `catalog` (incluindo busca), `meta`, `stream` e `subtitles`.
