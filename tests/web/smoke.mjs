@@ -2838,6 +2838,59 @@ async function checkHomeCustomizationPersistsCatalogRows() {
     await page.close();
 }
 
+
+async function checkCinematicIntroAndSoundPreferences() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.addInitScript(fixturesWithConsent);
+    await page.goto(base);
+    const intro = page.locator(".cinematic-intro");
+    await intro.waitFor({ state: "visible" });
+    if (!(await page.locator("#intro-skip").isVisible()))
+        failures.push("[intro] botão para pular a abertura não foi exibido");
+    await page.locator("#intro-enable-sound").click();
+    if (
+        (await page.evaluate(() => localStorage.getItem("introSound"))) !==
+        "true"
+    )
+        failures.push("[intro] ativação do som não foi persistida localmente");
+    await page.keyboard.press("Escape");
+    await intro.waitFor({ state: "detached" });
+    await page.locator('[data-nav="settings"]').click();
+    await page.locator("#cinematic-intro-pref").waitFor({ state: "visible" });
+    const defaults = await page.evaluate(() => ({
+        intro: document.querySelector("#cinematic-intro-pref").checked,
+        introSound: document.querySelector("#intro-sound-pref").checked,
+        navigationSounds: document.querySelector("#navigation-sounds-pref").checked,
+    }));
+    if (!defaults.intro || !defaults.introSound || defaults.navigationSounds)
+        failures.push("[intro] preferências padrão ou persistidas não correspondem ao esperado");
+    await page.locator("#cinematic-intro-pref").uncheck();
+    await page.locator("#intro-sound-pref").uncheck();
+    await page.locator("#navigation-sounds-pref").check();
+    const saved = await page.evaluate(() => ({
+        intro: JSON.parse(localStorage.getItem("cinematicIntro")),
+        introSound: JSON.parse(localStorage.getItem("introSound")),
+        navigationSounds: JSON.parse(localStorage.getItem("navigationSounds")),
+    }));
+    if (saved.intro !== false || saved.introSound !== false || saved.navigationSounds !== true)
+        failures.push("[intro] alterações das preferências não foram salvas no armazenamento local");
+    await page.close();
+
+    const disabled = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await disabled.addInitScript(
+        `localStorage.setItem("cinehubTelemetryConsent", "false"); localStorage.setItem("cinematicIntro", "false"); ${fixtures}`,
+    );
+    await disabled.goto(base);
+    await disabled.waitForTimeout(150);
+    if (await disabled.locator(".cinematic-intro").count())
+        failures.push("[intro] abertura foi exibida mesmo após ser desativada");
+    await disabled.close();
+}
+
 async function checkWatchButtonNavigatesToStreamOptions() {
     const page = await browser.newPage({
         viewport: { width: 360, height: 800 },
@@ -2891,6 +2944,7 @@ try {
     await checkAndroidComposeNavigationStack();
     await checkAddonAccessibilityAndOnboarding();
     await checkHomeCustomizationPersistsCatalogRows();
+    await checkCinematicIntroAndSoundPreferences();
     await checkWatchButtonNavigatesToStreamOptions();
     await checkHdrStreamFilterRendersFilteredRows();
     await checkSourceStreamFilterRendersFilteredRows();
