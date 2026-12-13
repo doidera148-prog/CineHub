@@ -3025,7 +3025,10 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
   const viewAll = document.createElement('button');
   viewAll.type = 'button';
   viewAll.className = 'catalog-view-all-card';
-  viewAll.setAttribute('data-focus-key', 'view-all');
+  const rowFocusIdentity = String(
+    row.id || [row.addonId || row.addon || 'catalog', row.type || '', row.catalogId || row.title || 'list'].join('-'),
+  ).toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 80);
+  viewAll.setAttribute('data-focus-key', `view-all-${rowFocusIdentity}`);
   viewAll.setAttribute('aria-label', `Ver todos os títulos de ${String(row.title || 'este catálogo').slice(0, 100)}`);
   viewAll.innerHTML = '<span aria-hidden="true">＋</span><strong>Ver todos</strong><span class="muted small">Abrir catálogo completo</span>';
   viewAll.onclick = () => {
