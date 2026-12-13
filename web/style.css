@@ -651,7 +651,7 @@ h2 { font-size: 1.25rem; }
 .card { position: relative; }
 .card.is-preview-open { z-index: 20; }
 .card-preview {
-  position: absolute;
+  position: fixed;
   z-index: 20;
   top: -0.35rem;
   left: 50%;
