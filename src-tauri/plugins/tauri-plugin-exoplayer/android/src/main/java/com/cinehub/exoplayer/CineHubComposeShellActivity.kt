@@ -4052,11 +4052,13 @@ internal fun CineHubTvSessionScreen(
             lastFocusedEpisodeKey != null &&
             episodePositionToRestore != null
 
-    // The initial request can run before Android grants window focus. Retry only
-    // until Compose confirms real focus; never request again after D-pad navigation.
+    // A solicitação bem-sucedida é enviada uma única vez. requestFocus() retorna
+    // Unit; a aquisição real é confirmada por onFocusChanged. A recuperação da
+    // janela fica a cargo do listener abaixo, sem disparar tentativas em loop.
     LaunchedEffect(
         initialFocusTarget,
         initialFocusObserved,
+        initialFocusRequestSubmitted,
         restoringCatalogItem,
         restoringEpisode
     ) {
@@ -4064,26 +4066,27 @@ internal fun CineHubTvSessionScreen(
         if (
             target != null &&
             !initialFocusObserved &&
+            !initialFocusRequestSubmitted &&
             !restoringCatalogItem &&
             !restoringEpisode
         ) {
-            repeat(12) { attempt ->
-                withFrameNanos { }
-                if (initialFocusObserved) return@LaunchedEffect
-                if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                    runCatching {
-                        inputModeManager.requestInputMode(InputMode.Keyboard)
-                    }
-                    val requestSucceeded = runCatching { target.requestFocus() }.isSuccess
-                    initialFocusRequestSubmitted = requestSucceeded
-                    Log.i(
-                        "CineHubFocusDiag",
-                        "tv initial focus attempt=${attempt + 1} " +
-                            "requestSucceeded=$requestSucceeded " +
-                            "windowFocus=${composeHostView.hasWindowFocus()} " +
-                            "targetReady=true"
-                    )
+            withFrameNanos { }
+            if (
+                !initialFocusObserved &&
+                !initialFocusRequestSubmitted &&
+                composeHostView.isAttachedToWindow &&
+                composeHostView.hasWindowFocus()
+            ) {
+                runCatching {
+                    inputModeManager.requestInputMode(InputMode.Keyboard)
                 }
+                val requestSucceeded = runCatching { target.requestFocus() }.isSuccess
+                initialFocusRequestSubmitted = requestSucceeded
+                Log.i(
+                    "CineHubFocusDiag",
+                    "tv initial focus request requestSucceeded=$requestSucceeded " +
+                        "windowFocus=${composeHostView.hasWindowFocus()} targetReady=true"
+                )
             }
         }
     }
@@ -4335,8 +4338,11 @@ internal fun CineHubTvSessionScreen(
                     }
                     val hasAddonFocusTarget =
                         installed.length() > 0 || firstCommunityActionIndex != null
+                    val addonTextColor = Color(0xFFE6E8F0)
+                    val addonMutedTextColor = Color(0xFFCBD5E1)
                     TvText(
                         "Addons instalados (${installed.length()})",
+                        color = addonTextColor,
                         style = TvMaterialTheme.typography.titleLarge
                     )
                     LazyColumn(
@@ -4356,10 +4362,13 @@ internal fun CineHubTvSessionScreen(
                             val entry = installed.optJSONObject(index)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    TvText(entry?.optString("name").orEmpty().ifBlank { "Addon" })
+                                    TvText(
+                                        entry?.optString("name").orEmpty().ifBlank { "Addon" },
+                                        color = addonTextColor
+                                    )
                                     TvText(
                                         entry?.optString("description").orEmpty(),
-                                        color = Color.LightGray
+                                        color = addonMutedTextColor
                                     )
                                 }
                                 TvButton(
@@ -4379,6 +4388,7 @@ internal fun CineHubTvSessionScreen(
                         item {
                             TvText(
                                 "Catálogo da comunidade",
+                                color = addonTextColor,
                                 style = TvMaterialTheme.typography.titleLarge
                             )
                         }
@@ -4387,7 +4397,11 @@ internal fun CineHubTvSessionScreen(
                             val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
                             if (communityQuery.isBlank() || name.contains(communityQuery, true)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TvText(name, modifier = Modifier.weight(1f))
+                                    TvText(
+                                        name,
+                                        color = addonTextColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     TvButton(
                                         enabled = entry?.optBoolean("installed", false) != true,
                                         onClick = {
@@ -4408,7 +4422,7 @@ internal fun CineHubTvSessionScreen(
                             }
                         }
                     }
-                    TvText("Buscar addons")
+                    TvText("Buscar addons", color = addonTextColor)
                     BasicTextField(
                         value = communityQuery,
                         onValueChange = {
@@ -4421,7 +4435,7 @@ internal fun CineHubTvSessionScreen(
                         ),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White)
                     )
-                    TvText("URL de instalação manual")
+                    TvText("URL de instalação manual", color = addonTextColor)
                     BasicTextField(
                         value = manualUrl,
                         onValueChange = {
