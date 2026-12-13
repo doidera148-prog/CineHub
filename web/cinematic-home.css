@@ -543,3 +543,85 @@
 #view > #billboard .billboard-toggle:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #view > #billboard .billboard-toggle:disabled { cursor: default; opacity: .78; }
 .route-announcer { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+
+/* Metadados do destaque: usam somente campos fornecidos pelo addon, sem inferir classificação. */
+#view > #billboard .billboard-logo {
+  display: block;
+  width: auto;
+  max-width: min(100%, 340px);
+  max-height: clamp(52px, 9vh, 104px);
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 3px 16px rgba(0, 0, 0, .45));
+}
+
+#view > #billboard .billboard-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .5rem;
+  min-height: 1.5rem;
+}
+
+#view > #billboard .billboard-facts > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: .22rem .58rem;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 999px;
+  background: rgba(12, 12, 18, .62);
+  color: rgba(255, 255, 255, .94);
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.15;
+  backdrop-filter: blur(6px);
+}
+
+#view > #billboard .billboard-facts .billboard-certification {
+  border-color: rgba(255, 255, 255, .62);
+  background: rgba(255, 255, 255, .94);
+  color: #17131f;
+}
+
+#view > #billboard .billboard-description {
+  max-width: 56ch;
+}
+
+@media (max-width: 700px) {
+  #view > #billboard .billboard-logo {
+    max-width: min(76%, 260px);
+    max-height: 64px;
+  }
+
+  #view > #billboard .billboard-facts {
+    gap: .3rem;
+  }
+
+  #view > #billboard .billboard-facts > span {
+    min-height: 23px;
+    padding: .18rem .48rem;
+    font-size: .68rem;
+  }
+}
+
+.tv-mode #view > #billboard .billboard-logo {
+  max-width: min(100%, 380px);
+  max-height: 84px;
+  filter: none;
+}
+
+.tv-mode #view > #billboard .billboard-facts > span {
+  min-height: 30px;
+  padding: .3rem .7rem;
+  font-size: 15px;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view > #billboard .billboard-logo,
+  #view > #billboard .billboard-facts > span {
+    transition: none !important;
+  }
+}
