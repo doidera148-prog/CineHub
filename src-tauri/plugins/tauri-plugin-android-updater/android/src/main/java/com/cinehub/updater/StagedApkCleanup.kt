@@ -9,7 +9,7 @@ import java.io.File
 internal inline fun <T> withStagedApk(
     apk: File,
     install: (File) -> T,
-    onCleanupFailure: () -> Unit,
+    onCleanupFailure: () -> Unit
 ): T {
     try {
         return install(apk)

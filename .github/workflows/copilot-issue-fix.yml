@@ -23,7 +23,7 @@ jobs:
       (github.event.issue.user.type != 'Bot' ||
        github.event.issue.user.login == 'cinehub-telemetry[bot]') &&
       contains(github.event.issue.body, '<!-- cinehub-auto-fix -->')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Verificar token de atribuição
         id: token

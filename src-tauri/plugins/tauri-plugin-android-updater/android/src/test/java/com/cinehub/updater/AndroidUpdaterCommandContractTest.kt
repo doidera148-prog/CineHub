@@ -1,8 +1,8 @@
 package com.cinehub.updater
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 class AndroidUpdaterCommandContractTest {
     @Test
@@ -28,7 +28,7 @@ class AndroidUpdaterCommandContractTest {
         assertEquals(
             "A lista de permissões precisa corresponder exatamente aos métodos @Command do plugin.",
             declaredCommands,
-            allowedCommands,
+            allowedCommands
         )
     }
 }

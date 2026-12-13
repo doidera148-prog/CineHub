@@ -1772,3 +1772,65 @@ test("accepts slow Android ExoPlayer startup and rebuffering diagnostics", async
         f.restore();
     }
 });
+
+test("accepts and localizes operation-specific add-on IPC diagnostics", async () => {
+    const f = fixture();
+    try {
+        const cases = [
+            [
+                "addon_list",
+                "web.app.addons.list",
+                "web/app.js#loadComposeAddons or refreshInstalled; src-tauri/src/commands.rs#list_addons",
+            ],
+            [
+                "addon_manifest_check",
+                "web.app.addons.check_manifest",
+                "web/app.js#checkCommunityAddons; src-tauri/src/commands.rs#check_addon_manifest",
+            ],
+            [
+                "manifest_install",
+                "web.app.addon_install",
+                "web/app.js#addon_action or addon_manual_install; src-tauri/src/commands.rs#install_addon",
+            ],
+            [
+                "addon_remove",
+                "web.app.addons.remove",
+                "web/app.js#addon_action or renderInstalled; src-tauri/src/commands.rs#remove_addon",
+            ],
+        ];
+
+        for (const [phase, codeRef] of cases) {
+            const response = await f.send({
+                event: "catalog.error",
+                subsystem: "addons",
+                failure: "addon_failure",
+                severity: "error",
+                diagnostic_source: "ipc",
+                error_type: "NativeCommandError",
+                operation: "addons",
+                component: "addon_manager",
+                phase,
+                code_ref: codeRef,
+                message: "Erro técnico capturado pelo aplicativo.",
+            });
+            assert.equal(response.status, 201, phase);
+        }
+
+        const issues = f.createdIssues.map((issue) => issue.body);
+        for (const [phase, codeRef, location] of cases) {
+            const issue = issues.find(
+                (body) =>
+                    body.includes("**Etapa:** " + phase) &&
+                    body.includes("**Referência de código:** " + codeRef),
+            );
+            assert.ok(issue, phase);
+            assert.ok(
+                issue.includes("**Localização sugerida:** " + location),
+                codeRef,
+            );
+            assert.equal(issue.includes("addon-secret.invalid"), false);
+        }
+    } finally {
+        f.restore();
+    }
+});

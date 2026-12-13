@@ -182,6 +182,10 @@ const ALLOWED_PHASES = new Set([
     "decoder_runtime",
     "playback_runtime",
     "native_bridge_call",
+    "addon_list",
+    "addon_manifest_check",
+    "manifest_install",
+    "addon_remove",
     "torrent_open",
     "torrent_select_file",
     "torrent_close",
@@ -234,6 +238,10 @@ const ALLOWED_CODE_REFS = new Set([
     "android.exoplayer.analytics.startup_latency",
     "android.exoplayer.analytics.rebuffering",
     "web.app.native_call",
+    "web.app.addons.list",
+    "web.app.addons.check_manifest",
+    "web.app.addon_install",
+    "web.app.addons.remove",
     "web.app.compose_streams.torrent_status",
     "web.app.torrent.open",
     "web.app.torrent.select_file",
@@ -287,6 +295,14 @@ const CODE_REF_LOCATIONS = {
     "android.exoplayer.analytics.rebuffering":
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt#openPlayer (Player.Listener.onPlaybackStateChanged)",
     "web.app.native_call": "web/app.js#call",
+    "web.app.addons.list":
+        "web/app.js#loadComposeAddons or refreshInstalled; src-tauri/src/commands.rs#list_addons",
+    "web.app.addons.check_manifest":
+        "web/app.js#checkCommunityAddons; src-tauri/src/commands.rs#check_addon_manifest",
+    "web.app.addon_install":
+        "web/app.js#addon_action or addon_manual_install; src-tauri/src/commands.rs#install_addon",
+    "web.app.addons.remove":
+        "web/app.js#addon_action or renderInstalled; src-tauri/src/commands.rs#remove_addon",
     "web.app.compose_streams.torrent_status":
         "web/app.js#updateComposeTorrentStatus",
     "web.app.torrent.open": "web/app.js#openTorrentSource (torrent_open)",

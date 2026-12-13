@@ -124,6 +124,10 @@
         "decoder_runtime",
         "playback_runtime",
         "native_bridge_call",
+        "addon_list",
+        "addon_manifest_check",
+        "manifest_install",
+        "addon_remove",
         "torrent_open",
         "torrent_select_file",
         "torrent_close",
@@ -185,6 +189,10 @@
         "android.exoplayer.analytics.startup_latency",
         "android.exoplayer.analytics.rebuffering",
         "web.app.native_call",
+        "web.app.addons.list",
+        "web.app.addons.check_manifest",
+        "web.app.addon_install",
+        "web.app.addons.remove",
         "web.app.compose_streams.torrent_status",
         "web.app.torrent.open",
         "web.app.torrent.select_file",
@@ -436,9 +444,9 @@
 
     function nativeCommandCategory(command) {
         const name = String(command ?? "");
+        if (/addon/.test(name)) return "addons";
         if (/catalog|meta|streams|subtitle|skip_segments/.test(name))
             return "catalog";
-        if (/addon/.test(name)) return "addons";
         if (/player|media_proxy/.test(name)) return "playback";
         if (/torrent/.test(name)) return "torrent";
         if (
@@ -474,6 +482,22 @@
     // Contexto por operação: valores fixos e allowlisted, nunca derivados de argumentos.
     function nativeCommandDiagnostic(command) {
         const name = String(command ?? "");
+        const addons = {
+            list_addons: ["addon_list", "web.app.addons.list"],
+            check_addon_manifest: [
+                "addon_manifest_check",
+                "web.app.addons.check_manifest",
+            ],
+            install_addon: ["manifest_install", "web.app.addon_install"],
+            remove_addon: ["addon_remove", "web.app.addons.remove"],
+        }[name];
+        if (addons)
+            return {
+                operation: "addons",
+                component: "addon_manager",
+                phase: addons[0],
+                codeRef: addons[1],
+            };
         const updater = {
             "plugin:android-updater|checkUpdate": [
                 "updater_check_release",
