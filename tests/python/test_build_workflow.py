@@ -609,6 +609,44 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(check=check):
                 self.assertIn(check, emulator_step)
 
+    def test_android_journeys_are_platform_specific_bounded_and_independent(self):
+        android = job_block(self.workflow, "android")
+        self.assertIn("id: signed-apks-ready", android)
+        self.assertIn(
+            "if: ${{ always() && !cancelled() && steps.signed-apks-ready.outcome == 'success' }}",
+            android,
+        )
+        tv_step = android.split(
+            "      - name: Instalar e iniciar CineHub em emulador Google TV", 1
+        )[1].split("      - uses: actions/upload-artifact@", 1)[0]
+        self.assertIn(
+            "#googleTvJourneyCoversDpadDetailsAddonsLibrarySettingsAndErrors",
+            tv_step,
+        )
+        self.assertIn(
+            "timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon",
+            tv_step,
+        )
+
+        mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "#mobileJourneyCoversPrimaryTabsContentAndRecoveryStates", mobile
+        )
+        self.assertIn(
+            "timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon",
+            mobile,
+        )
+        self.assertIn("device_deadline=$((SECONDS + 240))", mobile)
+        self.assertIn("boot_deadline=$((SECONDS + 360))", mobile)
+        self.assertIn('ADB_BIN="$(command -v adb)"', mobile)
+        self.assertIn("timeout --signal=TERM --kill-after=5s", mobile)
+        self.assertIn(
+            'if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" || "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then',
+            mobile,
+        )
+
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android = job_block(self.workflow, "android")
         cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)
