@@ -65,6 +65,7 @@ import org.json.JSONArray
 class PlayArgs {
     lateinit var url: String
     var startMs: Long = 0
+    var progressSessionId: String? = null
 
     /** Lista JSON de legendas VTT em base64, com idioma, rótulo e preferência inicial. */
     var subtitles: String? = null
@@ -1226,6 +1227,31 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val nextEpisodeLabel = args.nextEpisodeLabel?.trim()
             ?.takeIf { NextEpisodeAutoPlayPolicy.hasNextEpisode(it) }
         var playbackEnded = false
+        val composeSessionId = ComposeSessionBridge.recoveryState()?.sessionId
+        val playbackSessionId = args.progressSessionId?.takeIf {
+            it.matches(Regex("[A-Za-z0-9_-]{16,64}"))
+        }
+        var progressPublishingActive = true
+        fun publishPlayerProgress(ended: Boolean = playbackEnded) {
+            if (!progressPublishingActive) return
+            val sessionId = composeSessionId ?: return
+            val playbackId = playbackSessionId ?: return
+            ComposeSessionBridge.emitPlayerProgress(
+                sessionId = sessionId,
+                playbackId = playbackId,
+                positionMs = player.currentPosition.coerceAtLeast(0L),
+                durationMs = player.duration.takeIf { it > 0L } ?: 0L,
+                paused = !player.playWhenReady,
+                ended = ended
+            )
+        }
+        val progressTick = object : Runnable {
+            override fun run() {
+                if (!progressPublishingActive) return
+                publishPlayerProgress()
+                handler.postDelayed(this, 1_000)
+            }
+        }
         var finishedWithoutNextEpisode = false
         var nextEpisodeCountdownActive = false
         var nextEpisodeCountdownCancelled = false
@@ -1698,6 +1724,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                     player.playbackState,
                     SystemClock.elapsedRealtime()
                 )
+                publishPlayerProgress()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1710,6 +1737,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 }
                 if (playbackState == Player.STATE_ENDED) {
                     playbackEnded = true
+                    publishPlayerProgress(ended = true)
                     if (NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
                             playbackEnded = true,
                             hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(
@@ -1777,6 +1805,9 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         fun answer() {
             if (answered) return
             answered = true
+            publishPlayerProgress(playbackEnded)
+            progressPublishingActive = false
+            handler.removeCallbacks(progressTick)
             if (activityLifecycleCallbacksRegistered) {
                 playerActivity.application.unregisterActivityLifecycleCallbacks(
                     activityLifecycleCallbacks
@@ -1947,6 +1978,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         player.playWhenReady = true
+        publishPlayerProgress()
+        handler.postDelayed(progressTick, 1_000)
     }
 
     private fun reportSlowPlayback(codeRef: String, durationMs: Long) {
