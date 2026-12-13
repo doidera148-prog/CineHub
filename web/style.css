@@ -3373,3 +3373,102 @@ body.android-compose-unavailable > #android-compose-fatal {
     font: inherit;
     font-weight: 700;
 }
+
+
+/* Customização local das fileiras da Home. */
+.home-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 12px;
+}
+
+.home-customize-panel {
+    margin: 16px 0 28px;
+    padding: 20px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border-radius: 16px;
+    background: var(--panel, rgba(20, 20, 28, 0.94));
+}
+
+.home-customize-panel[hidden] {
+    display: none;
+}
+
+.home-customize-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.home-customize-heading h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+}
+
+.home-customize-heading p {
+    margin: 0;
+    color: var(--muted, #aaa);
+    font-size: 0.9rem;
+}
+
+.home-customize-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-customize-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+}
+
+.home-customize-item input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    color: inherit;
+    font: inherit;
+}
+
+.home-customize-controls,
+.home-customize-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.home-customize-actions {
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.home-customize-controls button:disabled {
+    opacity: 0.35;
+}
+
+@media (max-width: 640px) {
+    .home-customize-panel {
+        padding: 14px;
+    }
+
+    .home-customize-item {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .home-customize-controls button {
+        flex: 1;
+    }
+}

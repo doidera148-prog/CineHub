@@ -275,6 +275,8 @@ pub fn run() {
             commands::remove_addon,
             commands::home,
             commands::home_catalogs,
+            commands::get_home_preferences,
+            commands::save_home_preferences,
             commands::search,
             commands::catalog_page,
             commands::cancel_catalog_request,
