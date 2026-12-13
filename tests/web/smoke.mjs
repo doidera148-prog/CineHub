@@ -2812,7 +2812,9 @@ async function checkHomeCustomizationPersistsCatalogRows() {
         .locator(".home-customize-controls button")
         .nth(2)
         .click();
-    await page.getByRole("button", { name: "Salvar alterações" }).click();
+    const saveButton = page.getByRole("button", { name: "Salvar alterações" });
+    await saveButton.focus();
+    await page.keyboard.press("Enter");
     await page.waitForFunction(() =>
         window.__calls.some((call) => call.cmd === "save_home_preferences"),
     );
