@@ -1004,6 +1004,12 @@ async function checkAndroidPlayer() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
+    await page.addInitScript(() => {
+        Object.defineProperty(globalThis, "crypto", {
+            configurable: true,
+            value: undefined,
+        });
+    });
     await openAndroidComposeSourcePicker(page, () =>
         localStorage.setItem(
             "progress",
@@ -1035,6 +1041,10 @@ async function checkAndroidPlayer() {
     if (args?.startMs !== 123000)
         failures.push(
             "[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar",
+        );
+    if (!/^android-[a-z0-9]+-[1-9a-z0-9]+$/.test(args?.progressSessionId || ""))
+        failures.push(
+            "[android-player] fallback sem crypto não gerou identificador de correlação válido",
         );
     const subtitles = JSON.parse(args?.subtitles || "[]");
     if (!Array.isArray(subtitles) || subtitles.length !== 1)
