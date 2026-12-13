@@ -289,6 +289,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "test-evidence/google-tv-first-run-consent.png",
             "Não enviar D-pad aqui",
             "connectedDebugAndroidTest",
+            ":tauri-plugin-exoplayer:connectedDebugAndroidTest",
             "check_app_alive",
         ):
             with self.subTest(required=required):
