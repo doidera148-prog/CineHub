@@ -951,6 +951,18 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     this.currentScreen = screen;
     return result;
   },
+  onPlayerProgress(progress) {
+    if (!progress || progress.sessionId !== this.sessionId ||
+        typeof progress.playbackId !== 'string' ||
+        !/^[A-Za-z0-9_-]{16,64}$/.test(progress.playbackId) ||
+        !Number.isSafeInteger(progress.positionMs) || progress.positionMs < 0 ||
+        !Number.isSafeInteger(progress.durationMs) || progress.durationMs < 0 ||
+        typeof progress.paused !== 'boolean' || typeof progress.ended !== 'boolean') {
+      return false;
+    }
+    window.dispatchEvent(new CustomEvent('cinehub:native-player-progress', { detail: progress }));
+    return true;
+  },
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
@@ -4882,12 +4894,35 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     mime: '',
     mediaProxyUrl: stream.mediaProxyUrl || null,
   };
+  const progressSessionId = IS_ANDROID
+    ? (globalThis.crypto?.randomUUID?.() || `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
+    : null;
+  let lastNativePaused = false;
+  const onNativePlayerProgress = (event) => {
+    const progress = event?.detail;
+    if (!IS_ANDROID || progress?.playbackId !== progressSessionId || current?.id !== id) return;
+    const positionMs = Number(progress.positionMs);
+    const durationMs = Number(progress.durationMs);
+    if (!Number.isSafeInteger(positionMs) || positionMs < 0 ||
+        !Number.isSafeInteger(durationMs) || durationMs < 0) return;
+    const paused = progress.paused === true;
+    const ended = progress.ended === true;
+    if (!paused) setWatched(id, false);
+    saveProgress(ended || (paused && !lastNativePaused), {
+      t: positionMs / 1000,
+      duration: durationMs / 1000,
+    });
+    lastNativePaused = paused;
+    if (ended) markWatched(id);
+  };
+  if (IS_ANDROID) window.addEventListener('cinehub:native-player-progress', onNativePlayerProgress);
   document.title = `${label} · CineHub`;
   try {
     const command = IS_ANDROID ? 'plugin:exoplayer|play' : 'player_play';
     const args = { url: stream.url, startMs };
     // Android recebe todas as faixas para seleção no ExoPlayer; desktop usa a preferida.
     if (IS_ANDROID) {
+      args.progressSessionId = progressSessionId;
       args.subtitles = await subtitlePayload(stream, subs);
       args.subtitlesDisabled = subPref() === 'off';
       args.audioLanguage = store.get('playerAudioLanguage', '');
@@ -4927,7 +4962,8 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     completed = true;
     saveProgress(true, { t: (res?.positionMs || 0) / 1000, duration: (res?.durationMs || 0) / 1000 });
     // Ao rever um título concluído e sair antes do fim, ele volta a ser retomável.
-    if (res?.ended !== true) setWatched(id, false);
+    if (res?.ended === true) markWatched(id);
+    else setWatched(id, false);
     return { ended: res?.ended === true, autoNext: res?.autoNext === true };
   } catch (e) {
     console.warn('player nativo indisponível, usando o do navegador:', e);
@@ -4949,6 +4985,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     });
     return false;
   } finally {
+    if (IS_ANDROID) window.removeEventListener('cinehub:native-player-progress', onNativePlayerProgress);
     if (nativePlayerCompositionActive && nativeFullscreen) {
       await setNativeFullscreen(false, true);
     }
