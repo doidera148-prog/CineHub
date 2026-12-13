@@ -237,6 +237,40 @@ internal object ComposeSessionBridge {
         return true
     }
 
+    /** Sends only playback timing/state to the active WebView runtime; never media URLs or tokens. */
+    @Synchronized
+    fun emitPlayerProgress(
+        sessionId: String,
+        playbackId: String,
+        positionMs: Long,
+        durationMs: Long,
+        paused: Boolean,
+        ended: Boolean
+    ): Boolean {
+        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
+            !playbackId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
+            positionMs < 0L || durationMs < 0L
+        ) {
+            return false
+        }
+        val current = active?.takeIf { it.id == sessionId } ?: return false
+        val webView = current.webView.get() ?: return false
+        val json = JSONObject().apply {
+            put("sessionId", sessionId)
+            put("playbackId", playbackId)
+            put("positionMs", positionMs)
+            put("durationMs", durationMs)
+            put("paused", paused)
+            put("ended", ended)
+        }.toString()
+        val script = "window.CineHubNative?.onPlayerProgress?.($json)"
+        mainHandler.post {
+            if (active === current && current.webView.get() === webView) {
+                webView.evaluateJavascript(script, null)
+            }
+        }
+        return true
+    }
     @Synchronized
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
