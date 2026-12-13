@@ -254,6 +254,72 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileDetailsAndStreamsReturnValidatedPlaybackSelections() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+
+        val detail = requireNotNull(
+            parseComposeSessionSnapshot(
+                "details",
+                """{"id":"tt-flow-mobile","kind":"movie","name":"Filme de fluxo","videos":[]}"""
+            )
+        )
+        composeRule.activity.showSnapshot(detail)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Ver fontes disponíveis").performClick()
+        assertEquals("sources", composeRule.activity.selectedDetailAction)
+        assertEquals("tt-flow-mobile", composeRule.activity.selectedDetailId)
+        assertEquals("movie", composeRule.activity.selectedDetailKind)
+
+        val streams = requireNotNull(
+            parseComposeSessionSnapshot(
+                "streams",
+                """{"heading":"Fontes","title":"Filme de fluxo","options":[{"name":"Fonte reproduzível","title":"1080p","addon":"Addon","playable":true},{"name":"Player externo","addon":"Addon externo","external":true}]}"""
+            )
+        )
+        composeRule.activity.showSnapshot(streams)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-stream-option-0").performClick()
+        assertEquals(0, composeRule.activity.selectedStreamIndex)
+        assertEquals("play", composeRule.activity.selectedStreamAction)
+    }
+
+    @Test
+    fun tvDetailsAndStreamsReturnValidatedPlaybackSelections() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+
+        val detail = requireNotNull(
+            parseComposeSessionSnapshot(
+                "details",
+                """{"id":"tt-flow-tv","kind":"series","name":"Série de fluxo","videos":[{"id":"tt-flow-tv:1:1","title":"Piloto","season":1,"episode":1}]}"""
+            )
+        )
+        composeRule.activity.showSnapshot(detail)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performClick()
+        assertEquals("episode", composeRule.activity.selectedDetailAction)
+        assertEquals("tt-flow-tv:1:1", composeRule.activity.selectedDetailId)
+        assertEquals("series", composeRule.activity.selectedDetailKind)
+
+        val streams = requireNotNull(
+            parseComposeSessionSnapshot(
+                "streams",
+                """{"heading":"Fontes","title":"Série de fluxo","options":[{"name":"Fonte TV reproduzível","title":"1080p","addon":"Addon TV","playable":true}]}"""
+            )
+        )
+        composeRule.activity.showSnapshot(streams)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Fonte TV reproduzível").performClick()
+        assertEquals(0, composeRule.activity.selectedStreamIndex)
+        assertEquals("play", composeRule.activity.selectedStreamAction)
+    }
+
+    @Test
     fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
