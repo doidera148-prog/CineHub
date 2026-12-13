@@ -14,6 +14,7 @@ const SEARCH_MAX_CHARS = 200;
 const composingSearchInputs = new WeakSet();
 const normalizeSearchQuery = (value) => Array.from(String(value ?? '').trim()).slice(0, SEARCH_MAX_CHARS).join('');
 let debounceTimer = null;
+let nativePlaybackIdSequence = 0;
 function flushSearch(input, callback) {
   if (composingSearchInputs.has(input)) return;
   clearTimeout(debounceTimer);
@@ -4901,7 +4902,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
   };
   const progressSessionId = IS_ANDROID
     ? (globalThis.crypto?.randomUUID?.() ||
-      `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
+      `android-${Date.now().toString(36)}-${(++nativePlaybackIdSequence).toString(36)}`)
     : null;
   // Keep resume state durable before the native player command resolves or its Activity is destroyed.
   let lastNativePaused = false;
