@@ -237,7 +237,7 @@ internal object ComposeSessionBridge {
         return true
     }
 
-    /** Sends only playback timing/state to the active WebView runtime; never media URLs or tokens. */
+    /** Sends bounded timing/state to the active WebView; media URLs and tokens are excluded. */
     @Synchronized
     fun emitPlayerProgress(
         sessionId: String,
