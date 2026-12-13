@@ -1084,7 +1084,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         css = (ROOT / "web/style.css").read_text(encoding="utf-8")
         self.assertRegex(
             css,
-            r"body\\.native-composition-mode\\s*\\{\\s*background:\\s*transparent\\s*!important;\\s*\\}",
+            r"body\.native-composition-mode\s*\{\s*background:\s*transparent\s*!important;\s*\}",
         )
         self.assertIn("body.native-composition-mode #player .video-js", css)
 
