@@ -1,3 +1,4 @@
+[2026-12-13] [security] src-tauri/tauri.conf.json - libera exclusivamente youtube-nocookie como origem de iframe para os trailers mutados da prévia, mantendo frame-src restrito.
 [2026-12-13] [feat] web/app.js, web/style.css, web/google-tv.css, tests/web/smoke.mjs - adiciona hover cards com metadados, trailer muted sob demanda no desktop e prévia leve acionada por foco na TV.
 [2026-12-13] [fix] .github/workflows/prettier-autofix.yml - habilita a formatação canônica dos arquivos do billboard na branch da PR #349, sem alterar o comportamento da aplicação.
 [2026-12-13] [fix] tests/web/smoke.mjs, web/cinematic-home.css - reproduz a validação do proxy de imagens no Playwright e normaliza o espaçamento do CSS do billboard.
