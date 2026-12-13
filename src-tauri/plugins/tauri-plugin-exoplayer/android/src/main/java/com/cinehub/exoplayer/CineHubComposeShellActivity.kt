@@ -4980,7 +4980,8 @@ internal fun CineHubTvSessionScreen(
                                             }
                                         ) { itemIndex, item ->
                                             val itemKey =
-                                                "catalog-item-$catalogIdentity-${item.id}-$itemIndex"
+                                                "catalog-item-$catalogIdentity-${item.id}-" +
+                                                    itemIndex
                                             val itemFocusRequester = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
