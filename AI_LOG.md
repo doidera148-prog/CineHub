@@ -1,3 +1,4 @@
+[2026-12-13] [fix] .github/workflows/prettier-autofix.yml - habilita a formatação canônica dos arquivos do billboard na branch da PR #349, sem alterar o comportamento da aplicação.
 [2026-12-13] [fix] tests/web/smoke.mjs, web/cinematic-home.css - reproduz a validação do proxy de imagens no Playwright e normaliza o espaçamento do CSS do billboard.
 [2026-12-13] [fix] tests/web/smoke.mjs, web/cinematic-home.css - estabiliza o fixture do logo em todos os slides e corrige a formatação exigida pelo Prettier.
 [2026-12-13] [feat] web/app.js, web/cinematic-home.css, tests/web/smoke.mjs - completa o billboard com logo, classificação indicativa, nota IMDb e gêneros, validando metadados opcionais e CTA.
