@@ -15,6 +15,12 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var selectedItemId by mutableStateOf<String?>(null)
     internal var isGoogleTv by mutableStateOf(true)
     internal var lastNavigation by mutableStateOf<String?>(null)
+    internal var selectedDetailAction by mutableStateOf<String?>(null)
+    internal var selectedDetailId by mutableStateOf<String?>(null)
+    internal var selectedDetailKind by mutableStateOf<String?>(null)
+    internal var selectedDetailContentKind by mutableStateOf<String?>(null)
+    internal var selectedStreamIndex by mutableStateOf<Int?>(null)
+    internal var selectedStreamAction by mutableStateOf<String?>(null)
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -75,8 +81,16 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     },
                     onSearch = {},
                     onSelect = { selectedItemId = it.id },
-                    onStreamSelect = { _, _, _, _ -> },
-                    onStreamPick = { _, _ -> },
+                    onStreamSelect = { action, id, kind, contentKind ->
+                        selectedDetailAction = action
+                        selectedDetailId = id
+                        selectedDetailKind = kind
+                        selectedDetailContentKind = contentKind
+                    },
+                    onStreamPick = { index, action ->
+                        selectedStreamIndex = index
+                        selectedStreamAction = action
+                    },
                     onAddonAction = { _, _ -> },
                     onAddonManualInstall = {},
                     onSettingsSave = {},
