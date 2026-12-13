@@ -2799,6 +2799,20 @@ async function checkHomeCustomizationPersistsCatalogRows() {
         await catalogDialog.waitFor({ state: "visible" });
         if ((await catalogDialog.locator(".catalog-view-all-grid .card").count()) !== 20)
             failures.push("[home] Ver todos não exibiu os títulos já carregados do catálogo");
+        const loadMore = catalogDialog.getByRole("button", { name: "Carregar mais" });
+        await loadMore.click();
+        try {
+            await page.waitForFunction(() =>
+                document.querySelectorAll("dialog.catalog-view-all .catalog-view-all-grid .card").length === 40,
+            );
+        } catch {
+            failures.push("[home] Ver todos não paginou sob demanda a próxima página do addon");
+        }
+        const viewAllPageCalls = await page.evaluate(() =>
+            window.__calls.filter((call) => call.cmd === "catalog_page"),
+        );
+        if (viewAllPageCalls.at(-1)?.args?.skip !== 20)
+            failures.push("[home] paginação de Ver todos não avançou pelo offset correto");
         const closeCatalog = catalogDialog.getByRole("button", { name: "Fechar catálogo" });
         await closeCatalog.click();
         if (await catalogDialog.count())
