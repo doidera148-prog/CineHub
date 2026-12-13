@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-13] [fix] Descarta segmentos MP4 sem duração ou frames suficientes e reduz a carga da captura Google TV para preservar a jornada sem anexar fragmentos inválidos. merge-screen-recordings.sh, test-merge-screen-recordings.sh, build.yml, AI_LOG.md.
 [2026-12-13] [fix] Melhora contraste dos textos Addons na TV, evita repetição de solicitações iniciais de foco, amplia as asserções da jornada e repete execuções interrompidas pelo runner Android. CineHubComposeShellActivity.kt, CineHubFullJourneyTest.kt, build.yml, AI_LOG.md.
 [2026-12-13] [style] Posiciona prettier-ignore antes de todo o bloco de registros para preservar o log cronológico sem reformatar as linhas. AI_LOG.md.
 [2026-12-13] [test] Sincroniza a troca para Addons no thread principal do Compose na jornada Google TV, preservando as verificações de conteúdo e rolagem. src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt, AI_LOG.md.
