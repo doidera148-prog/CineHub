@@ -1,3 +1,4 @@
+[2026-12-13] [fix] tests/web/smoke.mjs, web/cinematic-home.css - reproduz a validação do proxy de imagens no Playwright e normaliza o espaçamento do CSS do billboard.
 [2026-12-13] [fix] tests/web/smoke.mjs, web/cinematic-home.css - estabiliza o fixture do logo em todos os slides e corrige a formatação exigida pelo Prettier.
 [2026-12-13] [feat] web/app.js, web/cinematic-home.css, tests/web/smoke.mjs - completa o billboard com logo, classificação indicativa, nota IMDb e gêneros, validando metadados opcionais e CTA.
 [2026-12-13] [style] Aplica a formatação canônica do Prettier 3.6.2 em PARITY_ROADMAP.md após validação no CI.
