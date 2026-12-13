@@ -632,9 +632,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
             encoding="utf-8"
         )
-        self.assertIn(
-            "#mobileJourneyCoversPrimaryTabsContentAndRecoveryStates", mobile
-        )
+        self.assertIn("#mobileJourneyCoversPrimaryTabsContentAndRecoveryStates", mobile)
         self.assertIn(
             "timeout --signal=TERM --kill-after=20s 8m ./gradlew --no-daemon",
             mobile,
@@ -1628,8 +1626,7 @@ inspect_node(root)
                 self.assertIn(required, merge_script)
 
         journey = (
-            ROOT
-            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/"
+            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/"
             "java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt"
         ).read_text(encoding="utf-8")
         for required in (
