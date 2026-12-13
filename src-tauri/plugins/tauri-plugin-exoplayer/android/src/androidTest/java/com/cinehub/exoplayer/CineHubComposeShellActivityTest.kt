@@ -183,6 +183,43 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileComposeShellRendersEverySupportedSessionRouteNatively() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+
+        val routes = listOf(
+            "search" to """{"rows":[]}""",
+            "library" to """{"rows":[{"title":"Biblioteca","metas":[{"id":"tt-library","name":"Item da biblioteca","type":"movie"}]}]}""",
+            "addons" to """{"installed":[],"community":[]}""",
+            "settings" to """{"title":"Configurações"}""",
+            "streams" to """{"heading":"Fontes","title":"Filme de teste","options":[{"name":"Fonte de teste","title":"1080p","addon":"Addon de teste","playable":true}]}""",
+            "details" to """{"id":"tt123","kind":"series","name":"Série de teste","description":"Sinopse","videos":[]}""",
+            "home_customize" to """{"customizationRows":[{"id":"catalog-0123456789abcdef","title":"Fileira de teste","order":0}]}"""
+        )
+
+        routes.forEach { (route, payload) ->
+            val snapshot = requireNotNull(parseComposeSessionSnapshot(route, payload)) {
+                "The $route route must accept its supported session payload"
+            }
+            composeRule.activity.showSnapshot(snapshot)
+            composeRule.waitForIdle()
+
+            when (route) {
+                "search" -> composeRule.onNodeWithTag("compose-search-input").assertExists()
+                "library" -> {
+                    composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+                    composeRule.onNodeWithTag("compose-catalog-item-tt-library").assertExists()
+                }
+                "addons" -> composeRule.onNodeWithTag("compose-addons-back").assertExists()
+                "settings" -> composeRule.onNodeWithTag("compose-settings-back").assertExists()
+                "streams" -> composeRule.onNodeWithTag("compose-stream-option-0").assertExists()
+                "details" -> composeRule.onNodeWithText("Série de teste").assertExists()
+                "home_customize" -> composeRule.onNodeWithText("Personalizar Home").assertExists()
+            }
+        }
+    }
+
+    @Test
     fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
