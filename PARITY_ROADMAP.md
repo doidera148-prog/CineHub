@@ -19,9 +19,10 @@ Kotlin/Compose for TV**), sem dependências externas.
 - [x] **Hover Cards Expansíveis com Prévia:** Ao focar/passar o cursor em um
       pôster (desktop e TV), expandir o card suavemente exibindo gêneros, ano, nota e
       prévia de trailer sem som (com fallback seguro caso não haja trailer).
-- [ ] **Customização da Home (`Customise Home`):** Permitir reordenar, ocultar
-      ou fixar fileiras de catálogos na tela inicial, salvando as preferências
-      localmente no `store.rs`.
+- [x] **Customização da Home (`Customise Home`):** Permitir reordenar, ocultar
+      ou renomear fileiras de catálogos, salvando as preferências localmente no
+      `store.rs`. A fileira Continuar assistindo permanece protegida; as
+      preferências são por instalação enquanto o CineHub não possui perfis locais.
 - [ ] **Navegação Horizontal e "Ver Todos" Polidos:** Rolagem horizontal fluida
       por fileira com indicadores visuais claros, foco D-pad sem perda de posição e
       modal/tela "Ver Todos" otimizada.

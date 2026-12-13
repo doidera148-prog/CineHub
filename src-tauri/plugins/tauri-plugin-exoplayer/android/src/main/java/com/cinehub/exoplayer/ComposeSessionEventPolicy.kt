@@ -27,6 +27,7 @@ internal object ComposeSessionEventPolicy {
         "stream_select" to setOf("action", "id", "kind", "contentKind"),
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
+        "home_preferences_save" to setOf("preferences"),
         "settings_save" to
             setOf(
                 "theme",
@@ -62,7 +63,7 @@ internal object ComposeSessionEventPolicy {
         }
         if (event.type == "navigate" &&
             event.payload["route"] !in
-            setOf("home", "search", "library", "addons", "settings", "back")
+            setOf("home", "search", "library", "addons", "settings", "home_customize", "back")
         ) {
             return null
         }
@@ -108,9 +109,15 @@ internal object ComposeSessionEventPolicy {
         ) {
             return null
         }
-        if (event.payload.values.any { it.length > MAX_VALUE_CHARS }) return null
+        val maxValueChars = if (event.type == "home_preferences_save") 8_192 else MAX_VALUE_CHARS
+        if (event.payload.values.any { it.length > maxValueChars }) return null
         val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
-        if (payloadSize > MAX_PAYLOAD_CHARS) return null
+        val maxPayloadChars = if (event.type == "home_preferences_save") {
+            8_192
+        } else {
+            MAX_PAYLOAD_CHARS
+        }
+        if (payloadSize > maxPayloadChars) return null
         if (event.type == "addon_action" &&
             (
                 event.payload["action"] !in setOf("install", "remove") ||

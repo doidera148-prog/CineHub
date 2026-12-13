@@ -341,6 +341,15 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                     )
                                 }
                             },
+                            onHomePreferencesSave = { preferences ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "home_preferences_save",
+                                        mapOf("preferences" to preferences.take(8_192))
+                                    )
+                                }
+                            },
                             onSettingsSave = { settings ->
                                 runCatching {
                                     org.json.JSONObject(
@@ -695,7 +704,18 @@ internal data class PreviewItem(
     val poster: String? = null
 )
 
-internal data class PreviewCatalog(val title: String, val items: List<PreviewItem>)
+internal data class PreviewCatalog(
+    val title: String,
+    val items: List<PreviewItem>,
+    val id: String = ""
+)
+
+internal data class HomeCustomizationRow(
+    val id: String,
+    val title: String,
+    val hidden: Boolean,
+    val order: Int
+)
 
 internal fun filterPreviewCatalogs(
     catalogs: List<PreviewCatalog>,
@@ -789,6 +809,7 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
             for (rowIndex in 0 until minOf(rows.length(), CineHubComposeShellActivity.MAX_ROWS)) {
                 val row = rows.optJSONObject(rowIndex) ?: continue
                 val title = row.optString("title").trim().take(100)
+                val rowId = row.optString("id").trim().take(256)
                 val metas = row.optJSONArray("metas") ?: continue
                 if (title.isBlank()) continue
                 val items = buildList {
@@ -821,7 +842,7 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                         )
                     }
                 }
-                if (items.isNotEmpty()) add(PreviewCatalog(title, items))
+                if (items.isNotEmpty()) add(PreviewCatalog(title, items, rowId))
             }
         }
     } catch (_: Exception) {
@@ -3098,13 +3119,23 @@ internal data class ComposeSessionSnapshot(
     val streams: ComposeStreamsData? = null,
     val addonsPayload: String? = null,
     val settingsPayload: String? = null,
+    val homeCustomizationRows: List<HomeCustomizationRow> = emptyList(),
     val telemetryConsentRequired: Boolean = false,
     val message: String = ""
 )
 
 internal fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
     if (screen !in
-        setOf("home", "search", "details", "streams", "library", "addons", "settings")
+        setOf(
+            "home",
+            "search",
+            "details",
+            "streams",
+            "library",
+            "addons",
+            "settings",
+            "home_customize"
+        )
     ) {
         return null
     }
@@ -3132,8 +3163,34 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
             streams = streams,
             addonsPayload = addonsPayload,
             settingsPayload = settingsPayload,
-            telemetryConsentRequired =
-            screen == "home" && root.optBoolean("telemetryConsentRequired", false),
+            homeCustomizationRows = if (screen == "home_customize") {
+                val rows = root.optJSONArray("customizationRows")
+                buildList {
+                    if (rows != null) {
+                        for (index in 0 until minOf(
+                            rows.length(),
+                            CineHubComposeShellActivity.MAX_ROWS
+                        )) {
+                            val item = rows.optJSONObject(index) ?: continue
+                            val id = item.optString("id").trim()
+                            val title = item.optString("title").trim().take(100)
+                            if (id.matches(Regex("catalog-[a-f0-9]{16}")) && title.isNotBlank()) {
+                                add(
+                                    HomeCustomizationRow(
+                                        id = id,
+                                        title = title,
+                                        hidden = item.optBoolean("hidden", false),
+                                        order = item.optInt("order", index).coerceIn(0, 255)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }.sortedBy { it.order }
+            } else {
+                emptyList()
+            },
+            telemetryConsentRequired = root.optBoolean("telemetryConsentRequired", false),
             message = root.optString("message", "").trim().take(240)
         )
     } catch (_: Exception) {
@@ -3156,8 +3213,40 @@ internal fun CineHubPlatformSessionScreen(
     onUpdaterAction: (String, String) -> Unit,
     onTelemetryConsent: (Boolean) -> Unit,
     onDiagnosticsExport: () -> Unit,
-    onTorrentStatsRefresh: () -> Unit
+    onTorrentStatsRefresh: () -> Unit,
+    onHomePreferencesSave: (String) -> Unit
 ) {
+    if (snapshot.telemetryConsentRequired) {
+        if (isGoogleTv) {
+            CineHubTvTheme {
+                CineHubTvTelemetryConsent(snapshot.message, onTelemetryConsent)
+            }
+        } else {
+            CineHubComposeTheme {
+                CineHubComposeTelemetryConsent(
+                    onDecision = onTelemetryConsent,
+                    message = snapshot.message
+                )
+            }
+        }
+        return
+    }
+    if (snapshot.screen == "home_customize") {
+        val content: @Composable () -> Unit = {
+            CineHubHomeCustomizationScreen(
+                rows = snapshot.homeCustomizationRows,
+                isGoogleTv = isGoogleTv,
+                onClose = { onNavigate("back") },
+                onSave = onHomePreferencesSave
+            )
+        }
+        if (isGoogleTv) {
+            CineHubTvTheme(content = content)
+        } else {
+            CineHubComposeTheme(content = content)
+        }
+        return
+    }
     if (snapshot.screen == "settings" && snapshot.settingsPayload != null) {
         CineHubSettingsScreen(
             isGoogleTv = isGoogleTv,
@@ -3283,6 +3372,12 @@ internal fun CineHubPlatformSessionScreen(
                             color = Color(0xFFA88BFA),
                             fontSize = 23.sp
                         )
+                    }
+                    if (snapshot.screen == "home") {
+                        Button(
+                            onClick = { onNavigate("home_customize") },
+                            modifier = Modifier.testTag("compose-mobile-customize-home")
+                        ) { Text("Personalizar") }
                     }
                 }
                 if (snapshot.screen == "search") {
@@ -3591,6 +3686,168 @@ internal fun CineHubPlatformSessionScreen(
 }
 
 @Composable
+private fun CineHubHomeCustomizationScreen(
+    rows: List<HomeCustomizationRow>,
+    isGoogleTv: Boolean,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var editedRows by remember(rows) { mutableStateOf(rows.sortedBy { it.order }) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF090B12))
+            .verticalScroll(rememberScrollState())
+            .padding(if (isGoogleTv) 32.dp else 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            "Personalizar Home",
+            color = Color.White,
+            fontSize = if (isGoogleTv) 30.sp else 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "Reordene, oculte ou renomeie fileiras. Continuar assistindo permanece fixo no topo.",
+            color = Color(0xFFB7B4C2)
+        )
+        editedRows.forEachIndexed { index, row ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2231))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = row.title,
+                        onValueChange = { value ->
+                            editedRows = editedRows.mapIndexed { rowIndex, current ->
+                                if (rowIndex == index) {
+                                    current.copy(title = value.take(64))
+                                } else {
+                                    current
+                                }
+                            }
+                        },
+                        label = { Text("Nome da fileira") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isGoogleTv) {
+                            TvButton(
+                                onClick = {
+                                    if (index > 0) {
+                                        editedRows = editedRows.toMutableList().apply {
+                                            add(index - 1, removeAt(index))
+                                        }
+                                    }
+                                },
+                                enabled = index > 0
+                            ) { TvText("↑") }
+                            TvButton(
+                                onClick = {
+                                    if (index < editedRows.lastIndex) {
+                                        editedRows = editedRows.toMutableList().apply {
+                                            add(index + 1, removeAt(index))
+                                        }
+                                    }
+                                },
+                                enabled = index < editedRows.lastIndex
+                            ) { TvText("↓") }
+                            TvButton(
+                                onClick = {
+                                    editedRows = editedRows.mapIndexed { rowIndex, current ->
+                                        if (rowIndex == index) {
+                                            current.copy(hidden = !current.hidden)
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                }
+                            ) { TvText(if (row.hidden) "Mostrar" else "Ocultar") }
+                        } else {
+                            Button(
+                                onClick = {
+                                    if (index > 0) {
+                                        editedRows = editedRows.toMutableList().apply {
+                                            add(index - 1, removeAt(index))
+                                        }
+                                    }
+                                },
+                                enabled = index > 0
+                            ) { Text("↑") }
+                            Button(
+                                onClick = {
+                                    if (index < editedRows.lastIndex) {
+                                        editedRows = editedRows.toMutableList().apply {
+                                            add(index + 1, removeAt(index))
+                                        }
+                                    }
+                                },
+                                enabled = index < editedRows.lastIndex
+                            ) { Text("↓") }
+                            Button(
+                                onClick = {
+                                    editedRows = editedRows.mapIndexed { rowIndex, current ->
+                                        if (rowIndex == index) {
+                                            current.copy(hidden = !current.hidden)
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                }
+                            ) { Text(if (row.hidden) "Mostrar" else "Ocultar") }
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (isGoogleTv) {
+                TvButton(onClick = onClose) { TvText("Cancelar") }
+                TvButton(
+                    onClick = {
+                        val payload = org.json.JSONArray().apply {
+                            editedRows.forEachIndexed { index, row ->
+                                put(
+                                    org.json.JSONObject()
+                                        .put("id", row.id)
+                                        .put("hidden", row.hidden)
+                                        .put("title", row.title.trim())
+                                        .put("order", index)
+                                )
+                            }
+                        }.toString()
+                        onSave(payload)
+                    }
+                ) { TvText("Salvar") }
+            } else {
+                Button(onClick = onClose) { Text("Cancelar") }
+                Button(
+                    onClick = {
+                        val payload = org.json.JSONArray().apply {
+                            editedRows.forEachIndexed { index, row ->
+                                put(
+                                    org.json.JSONObject()
+                                        .put("id", row.id)
+                                        .put("hidden", row.hidden)
+                                        .put("title", row.title.trim())
+                                        .put("order", index)
+                                )
+                            }
+                        }.toString()
+                        onSave(payload)
+                    }
+                ) { Text("Salvar") }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     TvMaterialTheme(
         colorScheme = TvColorScheme(
@@ -3860,7 +4117,8 @@ internal fun CineHubTvSessionScreen(
         var target: Pair<Int, Int>? = null
         visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
             catalog.items.forEachIndexed { itemIndex, item ->
-                val itemKey = "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                val catalogIdentity = catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }
+                val itemKey = "catalog-item-$catalogIdentity-${item.id}-$itemIndex"
                 if (itemKey == lastFocusedCatalogItemKey) target = catalogIndex to itemIndex
             }
         }
@@ -3883,7 +4141,8 @@ internal fun CineHubTvSessionScreen(
             val (catalogIndex, itemIndex) = target
             val catalog = visibleCatalogs.getOrNull(catalogIndex)
             if (catalog != null) {
-                val rowKey = "catalog-section-$catalogIndex-${catalog.title}"
+                val catalogIdentity = catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }
+                val rowKey = "catalog-section-$catalogIdentity"
                 catalogListState.scrollToItem(catalogIndex)
                 var rowState = catalogRowStates[rowKey]
                 repeat(12) {
@@ -4673,10 +4932,15 @@ internal fun CineHubTvSessionScreen(
                         itemsIndexed(
                             visibleCatalogs,
                             key = { catalogIndex, catalog ->
-                                "catalog-section-$catalogIndex-${catalog.title}"
+                                "catalog-section-${catalog.id.ifBlank {
+                                    "$catalogIndex-${catalog.title}"
+                                }}"
                             }
                         ) { catalogIndex, catalog ->
-                            val rowKey = "catalog-section-$catalogIndex-${catalog.title}"
+                            val catalogIdentity = catalog.id.ifBlank {
+                                "$catalogIndex-${catalog.title}"
+                            }
+                            val rowKey = "catalog-section-$catalogIdentity"
                             val rowState = rememberLazyListState()
                             DisposableEffect(rowKey, rowState) {
                                 catalogRowStates[rowKey] = rowState
@@ -4708,11 +4972,14 @@ internal fun CineHubTvSessionScreen(
                                         itemsIndexed(
                                             catalog.items,
                                             key = { itemIndex, item ->
-                                                "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                                                "catalog-item-${catalog.id.ifBlank {
+                                                    "$catalogIndex-${catalog.title}"
+                                                }}-${item.id}-$itemIndex"
                                             }
                                         ) { itemIndex, item ->
                                             val itemKey =
-                                                "catalog-item-$catalogIndex-${item.id}-$itemIndex"
+                                                "catalog-item-$catalogIdentity-${item.id}-" +
+                                                    itemIndex
                                             val itemFocusRequester = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
@@ -4858,13 +5125,27 @@ internal fun CineHubTvSessionScreen(
                 modifier = Modifier.focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("home", "search", "library", "addons", "settings").forEach { route ->
+                listOf(
+                    "home",
+                    "search",
+                    "library",
+                    "addons",
+                    "settings",
+                    "home_customize"
+                ).forEach { route ->
                     TvButton(
                         onClick = {
                             rootFocusRequester.saveFocusedChild()
                             onNavigate(route)
                         }
-                    ) { TvText(route.replaceFirstChar { it.uppercase() }) }
+                    ) {
+                        val label = if (route == "home_customize") {
+                            "Personalizar Home"
+                        } else {
+                            route.replaceFirstChar { it.uppercase() }
+                        }
+                        TvText(label)
+                    }
                 }
             }
         }

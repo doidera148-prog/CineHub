@@ -83,7 +83,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     onUpdaterAction = { _, _ -> },
                     onTelemetryConsent = {},
                     onDiagnosticsExport = {},
-                    onTorrentStatsRefresh = {}
+                    onTorrentStatsRefresh = {},
+                    onHomePreferencesSave = {}
                 )
             }
         }

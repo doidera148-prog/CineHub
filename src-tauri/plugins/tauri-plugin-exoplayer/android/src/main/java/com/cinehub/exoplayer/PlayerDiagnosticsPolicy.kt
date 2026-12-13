@@ -77,12 +77,7 @@ internal class PlayerDiagnosticsPolicy {
         hdrType = hdr?.takeIf { it == "PQ" || it == "HLG" }
     }
 
-    fun updateAudioFormat(
-        mimeType: String?,
-        codec: String?,
-        channels: Int?,
-        sampleRateHz: Int?
-    ) {
+    fun updateAudioFormat(mimeType: String?, codec: String?, channels: Int?, sampleRateHz: Int?) {
         audioMimeType = safeMediaToken(mimeType, MIME_TYPE_MAX_LENGTH)
         audioCodec = safeMediaToken(codec, CODEC_MAX_LENGTH)
         audioChannels = channels?.takeIf { it > 0 }
@@ -101,7 +96,8 @@ internal class PlayerDiagnosticsPolicy {
         bufferedDurationMs = durationMs.takeIf { it >= 0L }
     }
 
-    fun currentSnapshot(): PlayerDiagnosticsSnapshot = PlayerDiagnosticsSnapshot(droppedVideoFrames = droppedVideoFrames,
+    fun currentSnapshot(): PlayerDiagnosticsSnapshot = PlayerDiagnosticsSnapshot(
+        droppedVideoFrames = droppedVideoFrames,
         videoWidth = videoWidth,
         videoHeight = videoHeight,
         videoMimeType = videoMimeType,
@@ -114,7 +110,8 @@ internal class PlayerDiagnosticsPolicy {
         audioCodec = audioCodec,
         audioChannels = audioChannels,
         audioSampleRateHz = audioSampleRateHz,
-        bufferedDurationMs = bufferedDurationMs)
+        bufferedDurationMs = bufferedDurationMs
+    )
 
     /**
      * Allows at most one UI publication per second. The first publication is immediate.

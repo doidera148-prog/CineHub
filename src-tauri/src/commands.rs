@@ -65,6 +65,30 @@ pub async fn list_addons(state: State<'_, AppState>) -> Result<Value, String> {
     ))
 }
 
+/// Carrega preferências locais de ordenação, ocultação e nomes das fileiras da Home.
+#[tauri::command]
+pub async fn get_home_preferences(
+    state: State<'_, AppState>,
+) -> Result<store::HomePreferences, String> {
+    let path = state.store_path.with_file_name("home_preferences.json");
+    store::load_home_preferences(&path)
+        .map_err(|error| format!("não foi possível carregar preferências da Home: {error}"))
+}
+
+/// Salva preferências da Home após validação no backend e gravação atômica.
+#[tauri::command]
+pub async fn save_home_preferences(
+    state: State<'_, AppState>,
+    preferences: store::HomePreferences,
+) -> Result<(), String> {
+    store::validate_home_preferences(&preferences)
+        .map_err(|error| format!("preferências da Home inválidas: {error}"))?;
+    let _save = state.save_lock.lock().await;
+    let path = state.store_path.with_file_name("home_preferences.json");
+    store::save_home_preferences(&path, &preferences)
+        .map_err(|error| format!("não foi possível salvar preferências da Home: {error}"))
+}
+
 /// Verifica um manifesto público sem instalar nem alterar a lista de addons.
 #[tauri::command]
 pub async fn check_addon_manifest(

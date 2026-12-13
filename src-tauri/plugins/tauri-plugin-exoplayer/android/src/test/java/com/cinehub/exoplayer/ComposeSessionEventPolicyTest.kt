@@ -61,6 +61,33 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun validatesHomeCustomizationPayloadAndNavigation() {
+        val validPreferences =
+            """[{"id":"catalog-0123456789abcdef","hidden":true,"title":"Meus filmes","order":0}]"""
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "home_preferences_save",
+                    payload = mapOf("preferences" to validPreferences)
+                )
+            ) != null
+        )
+        assertTrue(
+            ComposeSessionEventPolicy.normalize(
+                event(type = "navigate", payload = mapOf("route" to "home_customize"))
+            ) != null
+        )
+        assertFalse(
+            ComposeSessionEventPolicy.normalize(
+                event(
+                    type = "home_preferences_save",
+                    payload = mapOf("preferences" to "x".repeat(8_193))
+                )
+            ) != null
+        )
+    }
+
+    @Test
     fun rejectsMissingRequiredFieldsAndUnknownNavigationRoutes() {
         assertFalse(
             ComposeSessionEventPolicy.normalize(

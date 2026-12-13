@@ -408,6 +408,24 @@ async function handleNativeComposeEvent(event) {
           })),
         }]);
         await update('library', { title: 'Minha biblioteca', ...library });
+      } else if (route === 'home_customize') {
+        window.CineHubNative.pushCurrentScreen('home_customize');
+        const homeSnapshot = JSON.parse(window.CineHubNative.snapshots.home || '{}');
+        const savedRows = new Map((window.CineHubNative.homePreferences?.rows || []).map((item) => [item.id, item]));
+        const customizationRows = (window.CineHubNative.homeRows || []).slice(0, 18).map((row, index) => {
+          const preference = savedRows.get(row.id);
+          return {
+            id: row.id,
+            title: String(preference?.title || row.title || 'Catálogo').slice(0, 100),
+            hidden: preference?.hidden === true,
+            order: Number.isInteger(preference?.order) ? preference.order : index,
+          };
+        }).sort((left, right) => left.order - right.order);
+        await update('home_customize', {
+          title: 'Personalizar Home',
+          customizationRows,
+          telemetryConsentRequired: homeSnapshot.telemetryConsentRequired === true,
+        });
       } else if (route === 'addons') {
         window.CineHubNative.pushCurrentScreen('addons');
         await loadComposeAddons();
@@ -776,6 +794,61 @@ async function handleNativeComposeEvent(event) {
       await loadComposeSettings();
       break;
     }
+    case 'home_preferences_save': {
+      let preferences;
+      try {
+        const submitted = JSON.parse(String(payload.preferences || ''));
+        if (!Array.isArray(submitted) || submitted.length > 18) throw new Error('invalid_rows');
+        const seen = new Set();
+        const normalizedRows = submitted.map((row, order) => {
+            const id = String(row?.id || '');
+            const title = typeof row?.title === 'string' ? row.title.trim().slice(0, 100) : '';
+            if (!/^catalog-[a-f0-9]{16}$/.test(id) || seen.has(id)) throw new Error('invalid_row');
+            seen.add(id);
+            return { id, hidden: row.hidden === true, title: title || null, order };
+        });
+        const retainedRows = (window.CineHubNative.homePreferences?.rows || [])
+          .filter((row) => !seen.has(row.id));
+        preferences = { rows: [...normalizedRows, ...retainedRows].slice(0, 256) };
+      } catch {
+        toast('Não foi possível salvar: a lista de fileiras é inválida.');
+        break;
+      }
+      try {
+        await call('save_home_preferences', { preferences });
+        window.CineHubNative.homePreferences = preferences;
+        const home = JSON.parse(window.CineHubNative.snapshots.home || '{"rows":[]}');
+        const preferenceMap = new Map(preferences.rows.map((item) => [item.id, item]));
+        const continueRow = (home.rows || []).find((row) => row.id === 'continue-watching');
+        const catalogRows = (window.CineHubNative.homeRows || []).slice(0, 18)
+          .map((row, index) => {
+            const preference = preferenceMap.get(row.id);
+            return {
+              id: row.id,
+              title: String(preference?.title || row.title || 'Catálogo').slice(0, 100),
+              order: Number.isInteger(preference?.order) ? preference.order : 10_000 + index,
+              hidden: preference?.hidden === true,
+              metas: (row.metas || []).slice(0, 12).map((meta) => ({
+                id: String(meta.id || '').slice(0, 256),
+                type: String(meta.type || row.type || '').slice(0, 20),
+                catalogKind: meta.catalogKind === 'anime' || row.contentKind === 'anime' ? 'anime' : '',
+                name: String(meta.name || '').slice(0, 120),
+                releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
+                poster: isWebUrl(meta.poster) ? String(meta.poster).slice(0, 2_048) : '',
+              })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
+            };
+          })
+          .filter((row) => !row.hidden)
+          .sort((left, right) => left.order - right.order);
+        home.rows = [...(continueRow ? [continueRow] : []), ...catalogRows];
+        await update('home', home);
+        window.CineHubNative.navigationStack = [];
+        toast('Preferências da Home salvas.');
+      } catch (error) {
+        toast('Não foi possível salvar: ' + String(error?.message || error).slice(0, 160));
+      }
+      break;
+    }
     case 'settings_save': {
       let statusMessage = 'Configurações salvas.';
       if (['system', 'dark', 'light'].includes(payload.theme)) {
@@ -834,14 +907,13 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     this.currentScreen = 'home';
     this.navigationStack = [];
     this.snapshots = Object.create(null);
-    const recoveredScreen = ['home', 'search', 'details', 'streams', 'library', 'addons', 'settings']
+    this.snapshots.home = serialized;
+    const recoveredScreen = ['home', 'search', 'details', 'streams', 'library', 'addons', 'settings', 'home_customize']
       .includes(result.screen) ? result.screen : 'home';
     const recoveredSnapshot = typeof result.snapshot === 'string' ? result.snapshot : '';
     if (result.resumed === true && recoveredSnapshot) {
       this.currentScreen = recoveredScreen;
       this.snapshots[recoveredScreen] = recoveredSnapshot;
-    } else {
-      this.snapshots.home = serialized;
     }
     return result.sessionId;
   },
@@ -854,7 +926,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   },
   async updateSession(screen, payload) {
     if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
-    if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings'].includes(screen)) {
+    if (!['home', 'search', 'details', 'streams', 'library', 'addons', 'settings', 'home_customize'].includes(screen)) {
       throw new Error('Tela Compose não permitida.');
     }
     const sessionId = this.sessionId;
@@ -882,7 +954,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'home_preferences_save', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
@@ -1573,10 +1645,12 @@ async function loadCatalogRows(kinds, alive, onRow, onStart = () => {}, onKindEr
 async function homePage(alive) {
   const nativeCompose = IS_ANDROID && IS_TAURI;
   if (!nativeCompose) {
-    setView(`<div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
+    setView(`<div class="home-toolbar"><button id="home-customize" class="chip small" type="button">⚙ Personalizar Home</button></div><div id="home-customize-panel" class="home-customize-panel" hidden></div><div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`);
   }
 
   let rows = [];
+  let allHomeRows = [];
+  let homePreferences = { rows: [] };
   let pending = 0;
   const rowsByKind = { movie: [], series: [], anime: [] };
   const descriptorFailures = new Set();
@@ -1585,6 +1659,167 @@ async function homePage(alive) {
   const retryingKinds = new Set();
   const catalogHealth = nativeCompose ? null : $('#catalog-health');
   const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
+  const stableCatalogRowId = (row) => {
+    const source = [
+      String(row.addonId || row.addon || 'addon').trim(),
+      String(row.type || row._kind || '').trim(),
+      String(row.catalogId || '').trim(),
+      String(row.contentKind || '').trim(),
+    ].join('|');
+    let first = 0x811c9dc5;
+    let second = 0x9e3779b9;
+    for (let index = 0; index < source.length; index++) {
+      const code = source.charCodeAt(index);
+      first = Math.imul(first ^ code, 0x01000193);
+      second = Math.imul(second ^ (code + index), 0x85ebca6b);
+    }
+    return 'catalog-' + (first >>> 0).toString(16).padStart(8, '0')
+      + (second >>> 0).toString(16).padStart(8, '0');
+  };
+  const applyHomePreferences = (sourceRows) => {
+    const preferences = new Map(homePreferences.rows.map((item) => [item.id, item]));
+    const catalogs = sourceRows.map((row, index) => {
+      const id = stableCatalogRowId(row);
+      const preference = preferences.get(id);
+      return {
+        ...row,
+        id,
+        originalOrder: index,
+        hidden: preference?.hidden === true,
+        title: typeof preference?.title === 'string' && preference.title.trim()
+          ? preference.title.trim().slice(0, 100)
+          : row.title,
+      };
+    });
+    return catalogs
+      .filter((row) => !row.hidden)
+      .sort((left, right) => {
+        const leftPreference = preferences.get(left.id);
+        const rightPreference = preferences.get(right.id);
+        const leftOrder = Number.isInteger(leftPreference?.order) ? leftPreference.order : 10_000 + left.originalOrder;
+        const rightOrder = Number.isInteger(rightPreference?.order) ? rightPreference.order : 10_000 + right.originalOrder;
+        return leftOrder - rightOrder || left.originalOrder - right.originalOrder;
+      });
+  };
+  const renderHomeCustomization = () => {
+    const panel = $('#home-customize-panel');
+    const savedRows = new Map(homePreferences.rows.map((item) => [item.id, item]));
+    const list = allHomeRows.map((row, index) => {
+      const preference = savedRows.get(row.id);
+      return {
+        id: row.id,
+        title: String(preference?.title || row.title || 'Catálogo').slice(0, 100),
+        hidden: preference?.hidden === true,
+        order: Number.isInteger(preference?.order) ? preference.order : 10_000 + index,
+      };
+    }).sort((left, right) => left.order - right.order)
+      .map(({ id, title, hidden }) => ({ id, title, hidden }));
+    panel.hidden = false;
+    $('#rows').hidden = true;
+    $('#home-customize').textContent = '← Voltar à Home';
+    panel.replaceChildren();
+    const heading = document.createElement('div');
+    heading.className = 'home-customize-heading';
+    heading.innerHTML = '<div><h2>Personalizar Home</h2><p>Reordene, oculte ou renomeie suas fileiras. Continuar assistindo permanece no topo.</p></div>';
+    const listElement = document.createElement('ol');
+    listElement.className = 'home-customize-list';
+    const draw = () => {
+      listElement.replaceChildren();
+      list.forEach((item, index) => {
+        const entry = document.createElement('li');
+        entry.className = 'home-customize-item';
+        entry.dataset.rowIndex = String(index);
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 100;
+        input.value = item.title;
+        input.setAttribute('aria-label', 'Nome da fileira');
+        input.addEventListener('input', () => { item.title = input.value.slice(0, 100); });
+        const controls = document.createElement('div');
+        controls.className = 'home-customize-controls';
+        const button = (label, action, disabled = false) => {
+          const control = document.createElement('button');
+          control.type = 'button';
+          control.className = 'chip small';
+          control.textContent = label;
+          control.disabled = disabled;
+          control.addEventListener('click', action);
+          return control;
+        };
+        controls.append(
+          button('↑', () => { [list[index - 1], list[index]] = [list[index], list[index - 1]]; draw(); }, index === 0),
+          button('↓', () => { [list[index + 1], list[index]] = [list[index], list[index + 1]]; draw(); }, index === list.length - 1),
+          button(item.hidden ? 'Mostrar' : 'Ocultar', () => { item.hidden = !item.hidden; draw(); }),
+        );
+        entry.append(input, controls);
+        listElement.append(entry);
+      });
+    };
+    draw();
+    const actions = document.createElement('div');
+    actions.className = 'home-customize-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'chip';
+    cancel.textContent = 'Cancelar';
+    cancel.addEventListener('click', closeHomeCustomization);
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'chip primary';
+    save.textContent = 'Salvar alterações';
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      try {
+        const visibleIds = new Set(list.map((item) => item.id));
+        const retained = homePreferences.rows.filter((item) => !visibleIds.has(item.id));
+        const preferences = {
+          rows: [
+            ...list.map((item, order) => ({
+              id: item.id,
+              hidden: item.hidden,
+              title: item.title.trim() || null,
+              order,
+            })),
+            ...retained,
+          ].slice(0, 256),
+        };
+        await call('save_home_preferences', { preferences });
+        homePreferences = preferences;
+        closeHomeCustomization();
+        renderAvailableRows();
+        toast('Preferências da Home salvas.');
+      } catch (error) {
+        toast('Não foi possível salvar: ' + String(error?.message || error).slice(0, 180));
+        save.disabled = false;
+      }
+    });
+    actions.append(cancel, save);
+    panel.append(heading, listElement, actions);
+  };
+  const closeHomeCustomization = () => {
+    const panel = $('#home-customize-panel');
+    if (panel) panel.hidden = true;
+    const rowContainer = $('#rows');
+    if (rowContainer) rowContainer.hidden = false;
+    const button = $('#home-customize');
+    if (button) button.textContent = '⚙ Personalizar Home';
+  };
+  $('#home-customize')?.addEventListener('click', () => {
+    if ($('#home-customize-panel')?.hidden === false) {
+      closeHomeCustomization();
+    } else {
+      renderHomeCustomization();
+    }
+  });
+  try {
+    const saved = await call('get_home_preferences');
+    if (saved && Array.isArray(saved.rows)) homePreferences = saved;
+  } catch {
+    logEvent('WARN', 'preferências da Home indisponíveis; usando ordem padrão', {
+      source: 'native_ui', component: 'home_preferences', phase: 'load',
+      codeRef: 'web.app.home_preferences.load',
+    });
+  }
 
   const refreshCatalogHealth = () => {
     if (!catalogHealth) return;
@@ -1677,7 +1912,17 @@ async function homePage(alive) {
     }
     const snapshot = {
       _diagnosticId: composeInitTraceId,
+      customizationRows: allHomeRows.slice(0, 18).map((row, index) => {
+        const preference = homePreferences.rows.find((item) => item.id === row.id);
+        return {
+          id: row.id,
+          title: String(preference?.title || row.title || 'Catálogo').slice(0, 100),
+          hidden: preference?.hidden === true,
+          order: Number.isInteger(preference?.order) ? preference.order : index,
+        };
+      }),
       rows: rows.slice(0, 18).map((row) => ({
+        id: row.id,
         title: String(row.title || 'Catálogo').slice(0, 100),
         metas: (row.metas || []).slice(0, 12).map((meta) => ({
           id: String(meta.id || '').slice(0, 256),
@@ -1754,7 +1999,12 @@ async function homePage(alive) {
       contentKind: 'anime',
     }));
     const cont = continueWatchingRow();
-    rows = [...(cont ? [cont] : []), ...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows];
+    allHomeRows = [...rowsByKind.movie.filter(Boolean), ...rowsByKind.series.filter(Boolean), ...animeRows]
+      .map((row) => ({ ...row, id: stableCatalogRowId(row) }));
+    const continueRow = cont ? { ...cont, id: 'continue-watching', protected: true } : null;
+    rows = [...(continueRow ? [continueRow] : []), ...applyHomePreferences(allHomeRows)];
+    window.CineHubNative.homeRows = allHomeRows;
+    window.CineHubNative.homePreferences = homePreferences;
     if (!nativeCompose && (pending === 0 || rows.length > 0)) {
       renderRows(rows, pending === 0
         ? 'Nenhum catálogo disponível. Instale addons na aba Addons.'
