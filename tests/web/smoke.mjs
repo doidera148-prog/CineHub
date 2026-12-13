@@ -41,7 +41,7 @@ await new Promise((resolveListen) =>
     server.listen(0, "127.0.0.1", resolveListen),
 );
 const base = `http://127.0.0.1:${server.address().port}`;
-const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{}),logo:'https://images.test/title-logo.png',certification:'12',imdbRating:'8.4',genres:['Ação','Aventura','Drama']}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{}),logo:'https://images.test/title-logo.png',certification:'12',imdbRating:'8.4',genres:['Ação','Aventura','Drama']}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'image_proxy_urls':return Object.fromEntries((args.urls||[]).map((url,i)=>[url,'http://127.0.0.1:43123/image/'+String(i).padStart(32,'0')]));case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',description:'Descrição'}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); ${fixtures}`;
 const routes = [
     "#/",
@@ -1830,31 +1830,28 @@ async function checkBillboardAndSeriesFocus() {
         failures.push("[UX] CTA principal do destaque não está disponível");
     if (!(await primaryAction.getAttribute("href"))?.startsWith("#/detail/"))
         failures.push("[UX] CTA do destaque não abre a página de detalhes");
-    if (
-        !(await activeSlide
-            .locator(".billboard-certification")
-            .textContent())?.includes("12")
-    ) {
+    const certification = await activeSlide
+        .locator(".billboard-certification")
+        .textContent();
+    if (!certification?.includes("12")) {
         failures.push(
             "[UX] classificação indicativa não foi exibida no destaque",
         );
     }
-    if (
-        !(await activeSlide.locator(".billboard-rating").textContent())?.includes(
-            "8.4",
-        )
-    ) {
+    const rating = await activeSlide.locator(".billboard-rating").textContent();
+    if (!rating?.includes("8.4")) {
         failures.push("[UX] nota IMDb não foi exibida no destaque");
     }
     if ((await activeSlide.locator(".billboard-genre").count()) !== 3) {
         failures.push("[UX] gêneros do destaque não foram renderizados");
     }
-    if (
-        !(await activeSlide.locator(".billboard-logo").getAttribute("src"))?.includes(
-            "title-logo.png",
-        )
-    ) {
-        failures.push("[UX] logo fornecido pelo addon não foi exibido");
+    const logoSource = await activeSlide
+        .locator(".billboard-logo")
+        .getAttribute("src");
+    if (!logoSource?.includes("/image/")) {
+        failures.push(
+            "[UX] logo do addon não foi restaurado após validação pelo proxy de imagens",
+        );
     }
     await toggle.click();
     if (
