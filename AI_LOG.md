@@ -1,4 +1,5 @@
 <!-- prettier-ignore -->
+[2026-12-13] [ci] Instrumenta temporariamente o lint para exibir o diff exato do Ruff 0.14.10 antes da validação. .github/workflows/build.yml, AI_LOG.md.
 [2026-12-13] [fix] Remove agrupamentos redundantes e normaliza a concatenação de strings no teste Android para corresponder ao Ruff 0.14.10. tests/python/test_build_workflow.py.
 [2026-12-13] [fix] Resolve conflito de integração com main preservando o histórico Android da PR e os registros de paridade já incorporados; adiciona o roadmap à branch. AI_LOG.md, PARITY_ROADMAP.md.
 [2026-12-13] [fix] Isola as jornadas Android por método e limita Gradle/ADB, permitindo executar mobile mesmo quando Google TV falhar; preserva evidências e evita testes ignorados entre plataformas. build.yml, run-mobile-emulator.sh e test_build_workflow.py.
