@@ -2866,7 +2866,8 @@ function cardHtml(m) {
   const seen = p?.watched ? '<span class="seen">✓ Assistido</span>' : '';
   const animeContext = m.catalogKind === 'anime' || m.type === 'anime' ? '/anime' : '';
   const year = String(m.releaseInfo || m.year || '').trim().slice(0, 24);
-  const ratingValue = Number(m.imdbRating);
+  const hasRating = m.imdbRating !== undefined && m.imdbRating !== null && String(m.imdbRating).trim() !== '';
+  const ratingValue = hasRating ? Number(m.imdbRating) : Number.NaN;
   const rating = Number.isFinite(ratingValue) && ratingValue >= 0 && ratingValue <= 10
     ? ratingValue.toFixed(1)
     : '';
@@ -2874,8 +2875,10 @@ function cardHtml(m) {
     .filter((genre) => typeof genre === 'string' && genre.trim())
     .slice(0, 3);
   const description = String(m.description || m.overview || '').trim().slice(0, 180);
-  const trailerCandidate = m.trailerStreams?.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.ytId || '')))?.ytId
-    || m.trailers?.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.source || '')))?.source
+  const trailerStreams = Array.isArray(m.trailerStreams) ? m.trailerStreams : [];
+  const trailers = Array.isArray(m.trailers) ? m.trailers : [];
+  const trailerCandidate = trailerStreams.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.ytId || '')))?.ytId
+    || trailers.find((item) => /^[A-Za-z0-9_-]{11}$/.test(String(item?.source || '')))?.source
     || '';
   const trailerId = /^[A-Za-z0-9_-]{11}$/.test(String(trailerCandidate)) ? trailerCandidate : '';
   const previewArt = isWebUrl(m.background) ? m.background : isWebUrl(m.poster) ? m.poster : '';
@@ -2906,14 +2909,24 @@ function cardHtml(m) {
 
 // A prévia é aberta somente após permanência real no cartão ou foco D-pad.
 // O iframe é criado sob demanda e removido ao sair, interrompendo imediatamente a reprodução.
-const cardPreviewState = { timer: null, card: null, token: 0 };
+const cardPreviewState = { timer: null, card: null, panel: null, token: 0 };
 function closeCardPreview(card = cardPreviewState.card) {
   if (!card) return;
   card.classList.remove('is-preview-open');
   card.setAttribute('aria-expanded', 'false');
-  card.querySelector('.card-preview')?.setAttribute('aria-hidden', 'true');
-  card.querySelector('.card-preview-video')?.replaceChildren();
-  if (cardPreviewState.card === card) cardPreviewState.card = null;
+  const preview = cardPreviewState.card === card
+    ? cardPreviewState.panel
+    : card.querySelector('.card-preview');
+  if (preview) {
+    preview.setAttribute('aria-hidden', 'true');
+    preview.querySelector('.card-preview-video')?.replaceChildren();
+    preview.removeAttribute('style');
+    if (preview.parentElement !== card) card.append(preview);
+  }
+  if (cardPreviewState.card === card) {
+    cardPreviewState.card = null;
+    cardPreviewState.panel = null;
+  }
 }
 function scheduleCardPreview(card, delay) {
   if (!(card instanceof HTMLAnchorElement) || !card.matches('.card')) return;
@@ -2931,7 +2944,27 @@ function scheduleCardPreview(card, delay) {
     cardPreviewState.card = card;
     card.classList.add('is-preview-open');
     card.setAttribute('aria-expanded', 'true');
-    card.querySelector('.card-preview')?.setAttribute('aria-hidden', 'false');
+    const panel = card.querySelector('.card-preview');
+    if (panel) {
+      panel.setAttribute('aria-hidden', 'false');
+      panel.style.position = 'fixed';
+      panel.style.left = '0';
+      panel.style.top = '0';
+      document.body.append(panel);
+      const rect = card.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      const left = Math.max(12, Math.min(
+        window.innerWidth - panelRect.width - 12,
+        rect.left + rect.width / 2 - panelRect.width / 2,
+      ));
+      const top = Math.max(12, Math.min(
+        window.innerHeight - panelRect.height - 12,
+        rect.top + rect.height / 2 - panelRect.height / 2,
+      ));
+      panel.style.left = `${Math.round(left)}px`;
+      panel.style.top = `${Math.round(top)}px`;
+      cardPreviewState.panel = panel;
+    }
 
     const trailerId = card.dataset.trailerId || '';
     const desktopHover = !document.body.classList.contains('tv-mode')
@@ -2956,7 +2989,7 @@ view.addEventListener('pointerover', (event) => {
 });
 view.addEventListener('pointerout', (event) => {
   const card = event.target.closest?.('.card');
-  if (!card || card.contains(event.relatedTarget)) return;
+  if (!card || card.contains(event.relatedTarget) || cardPreviewState.panel?.contains(event.relatedTarget)) return;
   clearTimeout(cardPreviewState.timer);
   cardPreviewState.token++;
   closeCardPreview(card);
