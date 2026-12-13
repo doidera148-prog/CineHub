@@ -1,0 +1,41 @@
+name: Format PR 362 roadmap
+
+on:
+  push:
+    branches:
+      - doidera148-prog-patch-6
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: doidera148-prog-patch-6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Format roadmap with repository Prettier version
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/format-tools" --no-save --ignore-scripts prettier@3.6.2
+          "$RUNNER_TEMP/format-tools/node_modules/.bin/prettier" --write PARITY_ROADMAP.md
+          "$RUNNER_TEMP/format-tools/node_modules/.bin/prettier" --check PARITY_ROADMAP.md
+          git diff --check
+      - name: Commit formatted roadmap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- PARITY_ROADMAP.md; then
+            echo "Roadmap already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PARITY_ROADMAP.md
+          git commit -m "style: format parity roadmap"
+          git push origin HEAD:doidera148-prog-patch-6
