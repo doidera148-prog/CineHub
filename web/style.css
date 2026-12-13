@@ -3740,23 +3740,60 @@ body.tv-mode .cinematic-intro-actions button {
     font-size: 1rem;
 }
 
-
 /* Onboarding opcional de catálogos: não instala addons sem ação explícita. */
 .catalog-onboarding {
-    display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
-    margin: 0.75rem 0 1.5rem; padding: clamp(1rem, 2.4vw, 1.6rem);
-    border: 1px solid var(--line-strong); border-radius: var(--radius-l);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin: 0.75rem 0 1.5rem;
+    padding: clamp(1rem, 2.4vw, 1.6rem);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-l);
     background: linear-gradient(120deg, var(--surface-2), var(--surface));
 }
-.catalog-onboarding[hidden] { display: none !important; }
-.catalog-onboarding-copy { min-width: 0; max-width: 48rem; }
-.catalog-onboarding .eyebrow { margin: 0 0 0.35rem; color: var(--accent); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; }
-.catalog-onboarding h2 { margin: 0 0 0.45rem; }
-.catalog-onboarding-copy > p:not(.eyebrow) { margin: 0.35rem 0; color: var(--text-2); line-height: 1.5; }
-.catalog-onboarding-items { font-size: 0.82rem; font-weight: 650; }
-.catalog-onboarding-actions { display: flex; flex: none; flex-wrap: wrap; gap: 0.55rem; }
-.catalog-onboarding-status { flex-basis: 100%; margin: 0; }
+.catalog-onboarding[hidden] {
+    display: none !important;
+}
+.catalog-onboarding-copy {
+    min-width: 0;
+    max-width: 48rem;
+}
+.catalog-onboarding .eyebrow {
+    margin: 0 0 0.35rem;
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+.catalog-onboarding h2 {
+    margin: 0 0 0.45rem;
+}
+.catalog-onboarding-copy > p:not(.eyebrow) {
+    margin: 0.35rem 0;
+    color: var(--text-2);
+    line-height: 1.5;
+}
+.catalog-onboarding-items {
+    font-size: 0.82rem;
+    font-weight: 650;
+}
+.catalog-onboarding-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+.catalog-onboarding-status {
+    flex-basis: 100%;
+    margin: 0;
+}
 @media (max-width: 720px) {
-    .catalog-onboarding { align-items: stretch; flex-direction: column; }
-    .catalog-onboarding-actions > button { flex: 1 1 auto; }
+    .catalog-onboarding {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .catalog-onboarding-actions > button {
+        flex: 1 1 auto;
+    }
 }

@@ -2650,31 +2650,61 @@ async function checkAddonAccessibilityAndOnboarding() {
 }
 
 async function checkStarterCatalogOnboarding() {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
     await page.addInitScript(fixturesWithConsent);
     await page.goto(`${base}/#/`);
     const panel = page.locator("#catalog-onboarding");
     await panel.waitFor({ state: "visible", timeout: 10000 });
     const initial = await panel.innerText();
-    if (!initial.includes("Streaming Catalogs") || !initial.includes("Anime Catalogs") ||
-        !initial.includes("TMDB Collections") || !initial.includes("não incluem fontes de vídeo")) {
-        failures.push("[catalog-onboarding] oferta inicial não lista os três catálogos nem explica seu escopo");
+    if (
+        !initial.includes("Streaming Catalogs") ||
+        !initial.includes("Anime Catalogs") ||
+        !initial.includes("TMDB Collections") ||
+        !initial.includes("não incluem fontes de vídeo")
+    ) {
+        failures.push(
+            "[catalog-onboarding] oferta inicial não lista os três catálogos nem explica seu escopo",
+        );
     }
     await panel.locator("[data-catalog-onboarding-install]").click();
-    await page.waitForFunction(() => document.querySelector("#catalog-onboarding")?.hidden === true);
-    const installed = await page.evaluate(() => (window.__installedAddonsForTest || []).map((entry) => entry.manifest.id).sort());
-    if (JSON.stringify(installed) !== JSON.stringify(["org.stremio.animecatalogs", "org.stremio.tmdbcollections", "pw.ers.netflix-catalog"].sort())) {
-        failures.push("[catalog-onboarding] ação única não instalou exatamente os três catálogos");
+    await page.waitForFunction(
+        () => document.querySelector("#catalog-onboarding")?.hidden === true,
+    );
+    const installed = await page.evaluate(() =>
+        (window.__installedAddonsForTest || [])
+            .map((entry) => entry.manifest.id)
+            .sort(),
+    );
+    if (
+        JSON.stringify(installed) !==
+        JSON.stringify(
+            [
+                "org.stremio.animecatalogs",
+                "org.stremio.tmdbcollections",
+                "pw.ers.netflix-catalog",
+            ].sort(),
+        )
+    ) {
+        failures.push(
+            "[catalog-onboarding] ação única não instalou exatamente os três catálogos",
+        );
     }
     await page.close();
-    const dismissedPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const dismissedPage = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
     await dismissedPage.addInitScript(fixturesWithConsent);
     await dismissedPage.goto(`${base}/#/`);
     const dismissedPanel = dismissedPage.locator("#catalog-onboarding");
     await dismissedPanel.waitFor({ state: "visible", timeout: 10000 });
     await dismissedPanel.locator("[data-catalog-onboarding-dismiss]").click();
     await dismissedPage.reload();
-    if (!(await dismissedPanel.isHidden())) failures.push("[catalog-onboarding] escolha 'Agora não' não foi persistida localmente");
+    if (!(await dismissedPanel.isHidden()))
+        failures.push(
+            "[catalog-onboarding] escolha 'Agora não' não foi persistida localmente",
+        );
     await dismissedPage.close();
 }
 
