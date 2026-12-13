@@ -7,6 +7,7 @@ on:
       - feat/home-billboard-metadata
       - feat/home-hover-preview-cards
       - feat/home-customization
+      - feat/home-view-all-navigation
 
 permissions:
   contents: write
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   format-and-validate:
-    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/home-billboard-metadata' || github.ref == 'refs/heads/feat/home-hover-preview-cards' || github.ref == 'refs/heads/feat/home-customization' }}
+    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/home-billboard-metadata' || github.ref == 'refs/heads/feat/home-hover-preview-cards' || github.ref == 'refs/heads/feat/home-customization' || github.ref == 'refs/heads/feat/home-view-all-navigation' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout da branch do PR
