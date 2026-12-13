@@ -350,6 +350,16 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                     )
                                 }
                             },
+                            onCatalogOnboardingInstall = {
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(it, "catalog_onboarding_install")
+                                }
+                            },
+                            onCatalogOnboardingDismiss = {
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(it, "catalog_onboarding_dismiss")
+                                }
+                            },
                             onSettingsSave = { settings ->
                                 runCatching {
                                     org.json.JSONObject(
@@ -3111,6 +3121,12 @@ private fun CineHubComposeDetailScreen(
     }
 }
 
+internal data class ComposeCatalogOnboarding(
+    val addons: List<String>,
+    val isInstalling: Boolean = false,
+    val status: String = ""
+)
+
 internal data class ComposeSessionSnapshot(
     val screen: String = "home",
     val title: String = "CineHub",
@@ -3120,6 +3136,7 @@ internal data class ComposeSessionSnapshot(
     val addonsPayload: String? = null,
     val settingsPayload: String? = null,
     val homeCustomizationRows: List<HomeCustomizationRow> = emptyList(),
+    val catalogOnboarding: ComposeCatalogOnboarding? = null,
     val telemetryConsentRequired: Boolean = false,
     val message: String = ""
 )
@@ -3163,6 +3180,11 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
             streams = streams,
             addonsPayload = addonsPayload,
             settingsPayload = settingsPayload,
+            catalogOnboarding = if (screen == "home") {
+                parseComposeCatalogOnboarding(root.optJSONObject("catalogOnboarding"))
+            } else {
+                null
+            },
             homeCustomizationRows = if (screen == "home_customize") {
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
@@ -3198,6 +3220,33 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
     }
 }
 
+internal fun parseComposeCatalogOnboarding(
+    value: org.json.JSONObject?
+): ComposeCatalogOnboarding? {
+    value ?: return null
+    val names = mapOf(
+        "org.stremio.animecatalogs" to "Anime Catalogs",
+        "org.stremio.tmdbcollections" to "TMDB Collections",
+        "pw.ers.netflix-catalog" to "Streaming Catalogs"
+    )
+    val rows = value.optJSONArray("addons")
+    val addons = buildList {
+        if (rows != null) {
+            for (index in 0 until minOf(rows.length(), names.size)) {
+                val id = rows.optJSONObject(index)?.optString("id").orEmpty()
+                names[id]?.let { add(it) }
+            }
+        }
+    }.distinct()
+    val status = value.optString("status").trim().take(180)
+    if (addons.isEmpty() && status.isBlank()) return null
+    return ComposeCatalogOnboarding(
+        addons = addons,
+        isInstalling = value.optBoolean("isInstalling", false),
+        status = status
+    )
+}
+
 @Composable
 internal fun CineHubPlatformSessionScreen(
     isGoogleTv: Boolean,
@@ -3214,7 +3263,9 @@ internal fun CineHubPlatformSessionScreen(
     onTelemetryConsent: (Boolean) -> Unit,
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
-    onHomePreferencesSave: (String) -> Unit
+    onHomePreferencesSave: (String) -> Unit,
+    onCatalogOnboardingInstall: () -> Unit,
+    onCatalogOnboardingDismiss: () -> Unit
 ) {
     if (snapshot.telemetryConsentRequired) {
         if (isGoogleTv) {
@@ -3271,7 +3322,9 @@ internal fun CineHubPlatformSessionScreen(
                 onStreamPick = onStreamPick,
                 onAddonAction = onAddonAction,
                 onAddonManualInstall = onAddonManualInstall,
-                onTelemetryConsent = onTelemetryConsent
+                onTelemetryConsent = onTelemetryConsent,
+                onCatalogOnboardingInstall = onCatalogOnboardingInstall,
+                onCatalogOnboardingDismiss = onCatalogOnboardingDismiss
             )
         }
         return
@@ -3400,6 +3453,83 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 if (snapshot.message.isNotBlank()) {
                     Text(snapshot.message, color = Color.LightGray, maxLines = 2)
+                }
+                if (snapshot.screen == "home" && snapshot.catalogOnboarding != null) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose-mobile-catalog-onboarding"),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171923))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Deixe sua Home pronta para explorar",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Adicione catálogos gratuitos de anime, streaming e coleções. " +
+                                    "Eles organizam títulos e metadados; não fornecem streams.",
+                                color = Color(0xFFCBD5E1)
+                            )
+                            if (snapshot.catalogOnboarding.addons.isNotEmpty()) {
+                                Text(
+                                    snapshot.catalogOnboarding.addons.joinToString(" · "),
+                                    color = Color(0xFFA88BFA)
+                                )
+                            }
+                            if (snapshot.catalogOnboarding.status.isNotBlank()) {
+                                Text(
+                                    snapshot.catalogOnboarding.status,
+                                    color = Color(0xFFCBD5E1),
+                                    modifier = Modifier.testTag(
+                                        "compose-mobile-catalog-onboarding-status"
+                                    )
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (snapshot.catalogOnboarding.addons.isNotEmpty()) {
+                                    Button(
+                                        onClick = onCatalogOnboardingInstall,
+                                        enabled = !snapshot.catalogOnboarding.isInstalling,
+                                        modifier = Modifier.testTag(
+                                            "compose-mobile-catalog-onboarding-install"
+                                        )
+                                    ) {
+                                        Text(
+                                            if (snapshot.catalogOnboarding.isInstalling) {
+                                                "Adicionando…"
+                                            } else if (
+                                                snapshot.catalogOnboarding
+                                                    .status.isNotBlank()
+                                            ) {
+                                                "Tentar novamente"
+                                            } else {
+                                                "Adicionar catálogos"
+                                            }
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = onCatalogOnboardingDismiss,
+                                    modifier = Modifier.testTag(
+                                        "compose-mobile-catalog-onboarding-dismiss"
+                                    )
+                                ) {
+                                    Text(
+                                        if (snapshot.catalogOnboarding.addons.isEmpty()) {
+                                            "Fechar"
+                                        } else {
+                                            "Agora não"
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 if (snapshot.screen == "home") {
                     Row(
@@ -4042,7 +4172,9 @@ internal fun CineHubTvSessionScreen(
     onStreamPick: (Int, String) -> Unit,
     onAddonAction: (String, String) -> Unit,
     onAddonManualInstall: (String) -> Unit,
-    onTelemetryConsent: (Boolean) -> Unit
+    onTelemetryConsent: (Boolean) -> Unit,
+    onCatalogOnboardingInstall: () -> Unit,
+    onCatalogOnboardingDismiss: () -> Unit
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
@@ -4062,6 +4194,7 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
+    val catalogOnboardingFocusRequester = remember { FocusRequester() }
     val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog ->
         catalog.items.firstOrNull()
     }
@@ -4890,10 +5023,13 @@ internal fun CineHubTvSessionScreen(
                                                 } else {
                                                     firstFocusRequester
                                                 },
-                                                down = if (firstVisibleCatalogIndex >= 0) {
-                                                    firstCatalogItemFocusRequester
-                                                } else {
-                                                    null
+                                                down = when {
+                                                    snapshot.catalogOnboarding?.addons
+                                                        ?.isNotEmpty() == true ->
+                                                        catalogOnboardingFocusRequester
+                                                    firstVisibleCatalogIndex >= 0 ->
+                                                        firstCatalogItemFocusRequester
+                                                    else -> null
                                                 },
                                                 left = categoryFocusRequesters.getOrNull(index - 1),
                                                 right = categoryFocusRequesters.getOrNull(index + 1)
@@ -4929,6 +5065,97 @@ internal fun CineHubTvSessionScreen(
                             ),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
+                        if (snapshot.catalogOnboarding != null) {
+                            item(key = "catalog-onboarding") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFF171923), RoundedCornerShape(16.dp))
+                                        .padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TvText(
+                                        "Deixe sua Home pronta para explorar",
+                                        style = TvMaterialTheme.typography.titleLarge
+                                    )
+                                    TvText(
+                                        "Adicione catálogos gratuitos de anime, streaming e " +
+                                            "coleções. Eles organizam títulos e metadados; " +
+                                            "não fornecem streams.",
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                    if (snapshot.catalogOnboarding.addons.isNotEmpty()) {
+                                        TvText(
+                                            snapshot.catalogOnboarding.addons.joinToString(" · "),
+                                            color = Color(0xFFB69CFF)
+                                        )
+                                    }
+                                    if (snapshot.catalogOnboarding.status.isNotBlank()) {
+                                        TvText(
+                                            snapshot.catalogOnboarding.status,
+                                            color = Color(0xFFCBD5E1),
+                                            modifier = Modifier.testTag(
+                                                "compose-tv-catalog-onboarding-status"
+                                            )
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (snapshot.catalogOnboarding.addons.isNotEmpty()) {
+                                            TvButton(
+                                                onClick = {
+                                                    catalogListFocusRequester.saveFocusedChild()
+                                                    rootFocusRequester.saveFocusedChild()
+                                                    onCatalogOnboardingInstall()
+                                                },
+                                                enabled = !snapshot.catalogOnboarding.isInstalling,
+                                                modifier = Modifier
+                                                    .focusRequester(catalogOnboardingFocusRequester)
+                                                    .dpadRoute(
+                                                        up = categoryFocusRequesters[
+                                                            lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                        ],
+                                                        down = if (firstVisibleCatalogIndex >= 0) {
+                                                            firstCatalogItemFocusRequester
+                                                        } else {
+                                                            null
+                                                        }
+                                                    )
+                                                    .testTag(
+                                                        "compose-tv-catalog-onboarding-install"
+                                                    )
+                                            ) {
+                                                TvText(
+                                                    if (snapshot.catalogOnboarding.isInstalling) {
+                                                        "Adicionando…"
+                                                    } else if (
+                                                        snapshot.catalogOnboarding
+                                                            .status.isNotBlank()
+                                                    ) {
+                                                        "Tentar novamente"
+                                                    } else {
+                                                        "Adicionar catálogos"
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        TvButton(
+                                            onClick = onCatalogOnboardingDismiss,
+                                            modifier = Modifier.testTag(
+                                                "compose-tv-catalog-onboarding-dismiss"
+                                            )
+                                        ) {
+                                            TvText(
+                                                if (snapshot.catalogOnboarding.addons.isEmpty()) {
+                                                    "Fechar"
+                                                } else {
+                                                    "Agora não"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         itemsIndexed(
                             visibleCatalogs,
                             key = { catalogIndex, catalog ->

@@ -22,7 +22,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 ### Catálogos e addons
 
 - Compatibilidade com o protocolo de addons do Stremio: `manifest`, `catalog` (incluindo busca), `meta`, `stream` e `subtitles`.
-- Na primeira Home, quando os catálogos recomendados ainda não estão instalados, o CineHub oferece adicionar em um clique Anime Catalogs, TMDB Collections e Streaming Catalogs. A escolha de adiar fica salva localmente; a instalação é explícita e não inclui addons de streams.
+- Na primeira Home Web, Android ou Google TV, quando os catálogos recomendados ainda não estão instalados, o CineHub oferece adicionar em um clique Anime Catalogs, TMDB Collections e Streaming Catalogs. A interface nativa Compose usa os mesmos comandos Tauri da versão Web; a escolha de adiar fica salva localmente, falhas parciais podem ser tentadas novamente e nenhum addon de streams é instalado.
 - Cinemeta e Animes' season são instalados automaticamente na primeira execução. O addon de anime fornece catálogos de temporadas recentes; o arquivo por ano exige filtro ainda não exposto pela interface. Ele não oferece busca, metadados nem streams próprios; detalhes e reprodução dependem dos demais addons instalados.
 - Abas separadas para filmes, séries e animes; a aba Animes usa a mesma estrutura de fileiras e cartões das outras categorias, preservando o progresso e a biblioteca pessoal.
 - Personalização da Home: reordene, oculte e renomeie fileiras de qualquer addon em "Personalizar Home". As preferências ficam no armazenamento local da instalação; "Continuar assistindo" não pode ser ocultada nem movida.

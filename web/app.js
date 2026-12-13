@@ -636,6 +636,94 @@ async function handleNativeComposeEvent(event) {
       await loadComposeAddons(statusMessage);
       break;
     }
+    case 'catalog_onboarding_install': {
+      const home = JSON.parse(window.CineHubNative.snapshots.home || '{"rows":[]}');
+      const current = home.catalogOnboarding;
+      if (!current || current.isInstalling || !Array.isArray(current.addons)) break;
+      let missing;
+      try {
+        missing = getStarterCatalogMissing(await call('list_addons'));
+      } catch (error) {
+        const retry = {
+          ...current,
+          isInstalling: false,
+          status: 'Não foi possível verificar os catálogos. Tente novamente.',
+        };
+        await update('home', { ...home, catalogOnboarding: retry });
+        logEvent('WARN', 'verificação de catálogos falhou no onboarding Compose', {
+          source: 'addon_install', component: 'catalog_onboarding', phase: 'check',
+          codeRef: 'web.app.catalog_onboarding.compose_check',
+          telemetryReported: error?.telemetryReported === true,
+        });
+        break;
+      }
+      if (!missing.length) {
+        store.set('catalogOnboardingDismissed', true);
+        window.CineHubNative.starterCatalogOnboarding = null;
+        window.CineHubNative.starterCatalogOnboardingChecked = true;
+        await update('home', {
+          ...home,
+          catalogOnboarding: {
+            addons: [],
+            isInstalling: false,
+            status: 'Os catálogos recomendados já estão instalados.',
+          },
+        });
+        break;
+      }
+      await update('home', {
+        ...home,
+        catalogOnboarding: {
+          addons: missing.map(({ id, name }) => ({ id, name })),
+          isInstalling: true,
+          status: 'Adicionando catálogos…',
+        },
+      });
+      const failures = [];
+      for (const addon of missing) {
+        try {
+          await call('install_addon', { url: addon.url });
+        } catch (error) {
+          failures.push(addon);
+          logEvent('WARN', `onboarding Compose não conseguiu instalar ${addon.name}: ${String(error?.message || error)}`, {
+            source: 'addon_install', component: 'catalog_onboarding', phase: 'install',
+            codeRef: 'web.app.catalog_onboarding.compose_install',
+            telemetryReported: error?.telemetryReported === true,
+          });
+        }
+      }
+      if (failures.length) {
+        const retry = {
+          addons: failures.map(({ id, name }) => ({ id, name })),
+          isInstalling: false,
+          status: `Falha em ${failures.map(({ name }) => name).join(', ')}. Tente novamente.`,
+        };
+        window.CineHubNative.starterCatalogOnboarding = retry;
+        window.CineHubNative.starterCatalogOnboardingChecked = true;
+        await update('home', { ...home, catalogOnboarding: retry });
+      } else {
+        store.set('catalogOnboardingDismissed', true);
+        window.CineHubNative.starterCatalogOnboarding = null;
+        window.CineHubNative.starterCatalogOnboardingChecked = true;
+        await update('home', {
+          ...home,
+          catalogOnboarding: {
+            addons: [],
+            isInstalling: false,
+            status: 'Catálogos adicionados. Atualize a Home para carregar as novas fileiras.',
+          },
+        });
+      }
+      break;
+    }
+    case 'catalog_onboarding_dismiss': {
+      store.set('catalogOnboardingDismissed', true);
+      window.CineHubNative.starterCatalogOnboarding = null;
+      window.CineHubNative.starterCatalogOnboardingChecked = true;
+      const home = JSON.parse(window.CineHubNative.snapshots.home || '{"rows":[]}');
+      await update('home', { ...home, catalogOnboarding: null });
+      break;
+    }
     case 'addon_manual_install': {
       const url = String(payload.url || '').trim();
       if (url.length < 10 || url.length > 2_048 ||
@@ -890,6 +978,9 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   activeDetailMeta: null,
   pendingStreamSelection: null,
   addonUrls: Object.create(null),
+  starterCatalogOnboarding: null,
+  starterCatalogOnboardingChecked: false,
+  starterCatalogOnboardingPromise: null,
   async openSession(payload) {
     let normalized = payload;
     if (typeof normalized === 'string') { try { normalized = JSON.parse(normalized); } catch { /* mantém payload legado */ } }
@@ -954,7 +1045,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'home_preferences_save', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
+        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'home_preferences_save', 'catalog_onboarding_install', 'catalog_onboarding_dismiss', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
@@ -2106,6 +2197,7 @@ async function homePage(alive) {
       logComposeInit('web_open_native_home_skipped', { reason: !isAndroid ? 'not_android' : 'app_not_alive' });
       return;
     }
+    const catalogOnboarding = await resolveNativeStarterCatalogOnboarding();
     const snapshot = {
       _diagnosticId: composeInitTraceId,
       customizationRows: allHomeRows.slice(0, 18).map((row, index) => {
@@ -2129,6 +2221,7 @@ async function homePage(alive) {
           poster: isWebUrl(meta.poster) ? String(meta.poster).slice(0, 2048) : '',
         })).filter((meta) => meta.id && meta.name && ['movie', 'series', 'anime'].includes(meta.type)),
       })),
+      catalogOnboarding,
       telemetryConsentRequired: window.CineHubTelemetry?.hasDecision() !== true,
     };
     const payload = JSON.stringify(snapshot);
@@ -2803,6 +2896,40 @@ const COMMUNITY_ADDONS = [
 
 const STARTER_CATALOG_ADDONS = ['org.stremio.animecatalogs', 'org.stremio.tmdbcollections', 'pw.ers.netflix-catalog'];
 
+function getStarterCatalogMissing(installed) {
+  const list = Array.isArray(installed) ? installed : [];
+  const ids = new Set(list.map((entry) => String(entry?.manifest?.id || '').trim()));
+  return COMMUNITY_ADDONS.filter((addon) => STARTER_CATALOG_ADDONS.includes(addon.id) &&
+    !ids.has(addon.id) && !list.some((entry) => entry?.transportUrl === addon.url));
+}
+
+async function resolveNativeStarterCatalogOnboarding() {
+  const bridge = window.CineHubNative;
+  if (!bridge || store.get('catalogOnboardingDismissed', false)) return null;
+  if (bridge.starterCatalogOnboardingChecked) return bridge.starterCatalogOnboarding;
+  if (bridge.starterCatalogOnboardingPromise) return bridge.starterCatalogOnboardingPromise;
+  bridge.starterCatalogOnboardingPromise = (async () => {
+    try {
+      const missing = getStarterCatalogMissing(await call('list_addons'));
+      bridge.starterCatalogOnboarding = missing.length
+        ? { addons: missing.map(({ id, name }) => ({ id, name })), isInstalling: false, status: '' }
+        : null;
+      bridge.starterCatalogOnboardingChecked = true;
+      return bridge.starterCatalogOnboarding;
+    } catch (error) {
+      logEvent('WARN', 'não foi possível verificar catálogos iniciais para Compose', {
+        source: 'addon_install', component: 'catalog_onboarding', phase: 'check',
+        codeRef: 'web.app.catalog_onboarding.compose_check',
+        telemetryReported: error?.telemetryReported === true,
+      });
+      return null;
+    } finally {
+      bridge.starterCatalogOnboardingPromise = null;
+    }
+  })();
+  return bridge.starterCatalogOnboardingPromise;
+}
+
 async function renderCatalogOnboarding(alive) {
   const panel = $('#catalog-onboarding');
   if (!panel || !alive() || store.get('catalogOnboardingDismissed', false) || panel.dataset.checking === 'true') return;
@@ -2810,10 +2937,7 @@ async function renderCatalogOnboarding(alive) {
   try {
     const installed = await call('list_addons');
     if (!alive() || !panel.isConnected) return;
-    const list = Array.isArray(installed) ? installed : [];
-    const ids = new Set(list.map((entry) => String(entry?.manifest?.id || '').trim()));
-    const missing = COMMUNITY_ADDONS.filter((addon) => STARTER_CATALOG_ADDONS.includes(addon.id) &&
-      !ids.has(addon.id) && !list.some((entry) => entry?.transportUrl === addon.url));
+    const missing = getStarterCatalogMissing(installed);
     if (!missing.length) { panel.hidden = true; panel.replaceChildren(); return; }
     panel.hidden = false;
     panel.innerHTML = `

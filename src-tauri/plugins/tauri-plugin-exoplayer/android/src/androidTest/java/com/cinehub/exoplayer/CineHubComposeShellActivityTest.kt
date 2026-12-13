@@ -310,6 +310,93 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun catalogOnboardingUsesDpadAndEmitsInstallOrDismissIntent() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo",
+                        listOf(PreviewItem("tt-onboarding", "movie", "", "Filme", ""))
+                    )
+                ),
+                catalogOnboarding = ComposeCatalogOnboarding(
+                    addons = listOf("Anime Catalogs", "TMDB Collections", "Streaming Catalogs")
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-catalog-onboarding-install").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("install", composeRule.activity.lastCatalogOnboardingAction)
+        }
+        composeRule.onNodeWithTag("compose-tv-catalog-onboarding-dismiss").performClick()
+        composeRule.runOnIdle {
+            assertEquals("dismiss", composeRule.activity.lastCatalogOnboardingAction)
+        }
+    }
+
+    @Test
+    fun mobileCatalogOnboardingOffersExplicitActions() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogOnboarding = ComposeCatalogOnboarding(
+                    addons = listOf("Anime Catalogs", "TMDB Collections")
+                )
+            )
+        )
+        composeRule.onNodeWithTag("compose-mobile-catalog-onboarding").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-catalog-onboarding-install").performClick()
+        composeRule.runOnIdle {
+            assertEquals("install", composeRule.activity.lastCatalogOnboardingAction)
+        }
+        composeRule.onNodeWithTag("compose-mobile-catalog-onboarding-dismiss").performClick()
+        composeRule.runOnIdle {
+            assertEquals("dismiss", composeRule.activity.lastCatalogOnboardingAction)
+        }
+    }
+
+    @Test
+    fun catalogOnboardingParserAllowsOnlyKnownCatalogIdsAndBoundsStatus() {
+        val payload = """
+            {
+              "catalogOnboarding": {
+                "addons": [
+                  {"id":"org.stremio.animecatalogs"},
+                  {"id":"unknown.addon"},
+                  {"id":"pw.ers.netflix-catalog"}
+                ],
+                "status":"Teste"
+              }
+            }
+        """.trimIndent()
+        val parsed = parseComposeSessionSnapshot("home", payload)
+        assertTrue(parsed?.catalogOnboarding != null)
+        assertEquals(
+            listOf("Anime Catalogs", "Streaming Catalogs"),
+            parsed?.catalogOnboarding?.addons
+        )
+        assertTrue(
+            parseComposeSessionSnapshot(
+                "home",
+                """{"catalogOnboarding":{"addons":[{"id":"unknown.addon"}]}}"""
+            )?.catalogOnboarding == null
+        )
+    }
+
+    @Test
     fun catalogCardsRemainNavigableAfterLazyComposition() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()

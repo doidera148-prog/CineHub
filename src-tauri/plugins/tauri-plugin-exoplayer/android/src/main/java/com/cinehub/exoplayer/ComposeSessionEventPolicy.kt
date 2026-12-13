@@ -28,6 +28,8 @@ internal object ComposeSessionEventPolicy {
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
         "home_preferences_save" to setOf("preferences"),
+        "catalog_onboarding_install" to emptySet(),
+        "catalog_onboarding_dismiss" to emptySet(),
         "settings_save" to
             setOf(
                 "theme",
