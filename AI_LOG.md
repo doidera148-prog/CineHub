@@ -1,3 +1,4 @@
+[2026-12-13] [security] web/app.js, tests/web/smoke.mjs - remove Math.random do fallback do ID de correlação do player Android e cobre o cenário sem Web Crypto.
 [2026-12-13] [fix] web/app.js - torna idempotente a persistência do estado concluído durante a contagem regressiva do próximo episódio, evitando gravações locais repetidas.
 [2026-12-13] [feat] ComposeSessionBridge.kt, ExoPlayerPlugin.kt, web/app.js - transmite posição, pausa e término do Media3 durante a reprodução para persistência local periódica e marcação correta de títulos assistidos.
 [2026-12-13] [test] src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt, CineHubTvDpadTestHostActivity.kt - cobre contratos de seleção entre detalhes, episódios, fontes e ação de reprodução nas interfaces Compose Mobile e Google TV.
