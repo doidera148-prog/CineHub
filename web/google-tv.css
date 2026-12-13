@@ -698,3 +698,19 @@ body.tv-mode dialog { width: min(640px, 90vw); max-width: min(640px, 90vw); }
 .tv-mode #view .ep-duration { font-size: 15px; }
 .tv-mode #view .ep-description { font-size: 14px; -webkit-line-clamp: 2; }
 .tv-mode #view .ep-row .watch { min-width: 54px; min-height: 54px; }
+
+
+/* Hover preview on TV is focus-driven and metadata-only: never create a video iframe on TV Boxes. */
+.tv-mode .card.is-preview-open { z-index: 20; }
+.tv-mode .card-preview {
+  width: min(360px, calc(100vw - 48px));
+  max-width: min(360px, calc(100vw - 48px));
+  border-radius: 10px;
+  transition: none;
+}
+.tv-mode .card-preview-content { padding: 14px 16px 16px; }
+.tv-mode .card-preview-facts { font-size: 16px; }
+.tv-mode .card-preview-genres span { padding: 5px 9px; font-size: 13px; }
+.tv-mode .card-preview-content p { font-size: 14px; line-height: 1.45; }
+.tv-mode .card-preview-play,
+.tv-mode .card-preview-trailer-label { display: none; }
