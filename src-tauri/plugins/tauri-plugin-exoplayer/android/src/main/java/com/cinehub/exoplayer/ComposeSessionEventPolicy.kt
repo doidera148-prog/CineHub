@@ -112,7 +112,11 @@ internal object ComposeSessionEventPolicy {
         val maxValueChars = if (event.type == "home_preferences_save") 8_192 else MAX_VALUE_CHARS
         if (event.payload.values.any { it.length > maxValueChars }) return null
         val payloadSize = event.payload.entries.sumOf { it.key.length + it.value.length }
-        val maxPayloadChars = if (event.type == "home_preferences_save") 8_192 else MAX_PAYLOAD_CHARS
+        val maxPayloadChars = if (event.type == "home_preferences_save") {
+            8_192
+        } else {
+            MAX_PAYLOAD_CHARS
+        }
         if (payloadSize > maxPayloadChars) return null
         if (event.type == "addon_action" &&
             (
