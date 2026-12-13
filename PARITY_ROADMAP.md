@@ -1,6 +1,6 @@
 # Roadmap de Paridade — CineHub
 
-Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio`, adaptado à arquitetura nativa do repositório: `web/` (JS/CSS local), `src-tauri/src/` (Rust + `libmpv`), `src-tauri/plugins/tauri-plugin-exoplayer/` (Kotlin + Jetpack Compose no Android Mobile e Compose for TV com `androidx.tv.material3`, `LazyRow`, `LazyColumn`, `FocusRequester`, `AndroidView` + `ExoPlayer/Media3`) e `google-tv/` (manifesto e recursos de TV).
+Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio, https://github.com/notdxbi/dxbi-stremio/tree/main/tv`, adaptado à arquitetura nativa do repositório: `web/` (JS/CSS local), `src-tauri/src/` (Rust + `libmpv`), `src-tauri/plugins/tauri-plugin-exoplayer/` (Kotlin + Jetpack Compose no Android Mobile e Compose for TV com `androidx.tv.material3`, `LazyRow`, `LazyColumn`, `FocusRequester`, `AndroidView` + `ExoPlayer/Media3`) e `google-tv/` (manifesto e recursos de TV).
 
 **Regra:** Ao concluir 1 item, marque `[x]` no mesmo commit e registre no `AI_LOG.md`.
 
