@@ -3155,6 +3155,7 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
         });
         append(next);
         skip += next.length;
+        if (viewAll.isConnected) strip.append(viewAll);
         if (!next.length) {
           more.remove();
           if (contentKind === 'anime' && !strip.children.length) sec.remove();
