@@ -1082,8 +1082,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("call('player_composition_enabled')", app_js)
         self.assertIn("native-composition-mode", app_js)
         css = (ROOT / "web/style.css").read_text(encoding="utf-8")
-        self.assertIn(
-            "body.native-composition-mode { background: transparent !important; }", css
+        self.assertRegex(
+            css,
+            r"body\\.native-composition-mode\\s*\\{\\s*background:\\s*transparent\\s*!important;\\s*\\}",
         )
         self.assertIn("body.native-composition-mode #player .video-js", css)
 
