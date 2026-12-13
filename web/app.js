@@ -966,7 +966,12 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
   onEvent(event) {
     if (!event || event.sessionId !== this.sessionId ||
         !Number.isSafeInteger(event.sequence) || event.sequence <= this.lastSequence ||
-        !['navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove', 'settings_save', 'home_preferences_save', 'telemetry_consent', 'diagnostics_export', 'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action', 'focus_changed', 'exit'].includes(event.type)) {
+        ![
+          'navigate', 'search_submit', 'detail_open', 'stream_select', 'stream_pick', 'library_remove',
+          'settings_save', 'home_preferences_save', 'telemetry_consent', 'diagnostics_export',
+          'torrent_stats_refresh', 'addon_action', 'addon_manual_install', 'updater_action',
+          'focus_changed', 'exit',
+        ].includes(event.type)) {
       return false;
     }
     this.lastSequence = event.sequence;
@@ -4895,7 +4900,8 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     mediaProxyUrl: stream.mediaProxyUrl || null,
   };
   const progressSessionId = IS_ANDROID
-    ? (globalThis.crypto?.randomUUID?.() || `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
+    ? (globalThis.crypto?.randomUUID?.() ||
+      `android-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
     : null;
   let lastNativePaused = false;
   const onNativePlayerProgress = (event) => {
@@ -4960,7 +4966,10 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     }
     const res = await playback;
     completed = true;
-    saveProgress(true, { t: (res?.positionMs || 0) / 1000, duration: (res?.durationMs || 0) / 1000 });
+    saveProgress(true, {
+      t: (res?.positionMs || 0) / 1000,
+      duration: (res?.durationMs || 0) / 1000,
+    });
     // Ao rever um título concluído e sair antes do fim, ele volta a ser retomável.
     if (res?.ended === true) markWatched(id);
     else setWatched(id, false);
@@ -4985,7 +4994,9 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
     });
     return false;
   } finally {
-    if (IS_ANDROID) window.removeEventListener('cinehub:native-player-progress', onNativePlayerProgress);
+    if (IS_ANDROID) {
+      window.removeEventListener('cinehub:native-player-progress', onNativePlayerProgress);
+    }
     if (nativePlayerCompositionActive && nativeFullscreen) {
       await setNativeFullscreen(false, true);
     }
