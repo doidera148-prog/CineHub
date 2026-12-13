@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
 import android.webkit.WebView
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -40,6 +41,9 @@ internal object ComposeSessionBridge {
         // A Tauri WebView can be recreated while the Compose Activity survives.
         // Rebind the existing session instead of leaving emit() pointed at the old view.
         active?.webView = WeakReference(webView)
+        if (active?.activity?.get() != null) {
+            hideRuntimeWebView(webView)
+        }
         Log.i(TAG, "stage=webview_registered attached=true")
     }
 
@@ -150,6 +154,9 @@ internal object ComposeSessionBridge {
         // onCreate() runs on the main thread, so the Activity has its initial state
         // before setContent() and does not need a large payload in its launch Intent.
         current.activity = WeakReference(composeActivity)
+        // Tauri's WebView remains mounted as the data/JavaScript runtime, but must
+        // never draw a second UI underneath the full-screen native Compose shell.
+        hideRuntimeWebView(current.webView.get())
         Log.i(
             TAG,
             "stage=attach result=accepted revision=${initialSnapshot.revision} " +
@@ -239,6 +246,21 @@ internal object ComposeSessionBridge {
             current.activity = null
         } else {
             active = null
+        }
+    }
+
+    private fun hideRuntimeWebView(webView: WebView?) {
+        webView ?: return
+        val hide = Runnable {
+            val current = active
+            if (current?.webView?.get() === webView && current.activity?.get() != null) {
+                webView.visibility = View.INVISIBLE
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hide.run()
+        } else {
+            mainHandler.post(hide)
         }
     }
 
