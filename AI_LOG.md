@@ -1,5 +1,5 @@
-[2026-12-13] [style] Move a diretiva prettier-ignore para antes do primeiro registro, impedindo que o Prettier reformate o log cronológico. AI_LOG.md.
 <!-- prettier-ignore -->
+[2026-12-13] [style] Posiciona prettier-ignore antes de todo o bloco de registros para preservar o log cronológico sem reformatar as linhas. AI_LOG.md.
 [2026-12-13] [test] Sincroniza a troca para Addons no thread principal do Compose na jornada Google TV, preservando as verificações de conteúdo e rolagem. src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubFullJourneyTest.kt, AI_LOG.md.
 [2026-12-12] [fix] Corrige a formatação shfmt das duas condições aritméticas de espera do emulador Android, sem alterar os timeouts. tests/android/run-mobile-emulator.sh, AI_LOG.md.
 [2026-12-13] [fix] Aplica o diff canônico do Ruff 0.14.10 nos dois pontos de quebra de linha do teste de workflow Android, preservando as asserções. tests/python/test_build_workflow.py, AI_LOG.md.
