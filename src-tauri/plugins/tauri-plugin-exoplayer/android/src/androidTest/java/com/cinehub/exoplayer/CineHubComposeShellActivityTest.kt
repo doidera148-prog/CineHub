@@ -220,6 +220,40 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun tvComposeShellRendersEverySupportedSessionRouteNatively() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+
+        val routes = listOf(
+            "search" to """{"rows":[]}""",
+            "library" to """{"rows":[{"title":"Biblioteca","metas":[{"id":"tt-library-tv","name":"Item da biblioteca TV","type":"movie"}]}]}""",
+            "addons" to """{"installed":[],"community":[]}""",
+            "settings" to """{"title":"Configurações"}""",
+            "streams" to """{"heading":"Fontes","title":"Filme de teste","options":[{"name":"Fonte TV","title":"1080p","addon":"Addon TV","playable":true}]}""",
+            "details" to """{"id":"tt-tv","kind":"series","name":"Série TV de teste","description":"Sinopse TV","videos":[{"id":"tt-tv:1:1","title":"Piloto","season":1,"episode":1}]}""",
+            "home_customize" to """{"customizationRows":[{"id":"catalog-0123456789abcdef","title":"Fileira TV","order":0}]}"""
+        )
+
+        routes.forEach { (route, payload) ->
+            val snapshot = requireNotNull(parseComposeSessionSnapshot(route, payload)) {
+                "The TV $route route must accept its supported session payload"
+            }
+            composeRule.activity.showSnapshot(snapshot)
+            composeRule.waitForIdle()
+
+            when (route) {
+                "search" -> composeRule.onNodeWithText("Pesquisar em todos os catálogos").assertExists()
+                "library" -> composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
+                "addons" -> composeRule.onNodeWithText("Addons").assertExists()
+                "settings" -> composeRule.onNodeWithText("Configurações").assertExists()
+                "streams" -> composeRule.onNodeWithText("Fonte TV").assertExists()
+                "details" -> composeRule.onNodeWithText("Série TV de teste").assertExists()
+                "home_customize" -> composeRule.onNodeWithText("Personalizar Home").assertExists()
+            }
+        }
+    }
+
+    @Test
     fun mobileHomeFiltersMoviesSeriesAndAnimeInTheProductionComposable() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
