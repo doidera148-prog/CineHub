@@ -344,7 +344,12 @@ class CineHubComposeShellActivityTest {
                 "search" -> composeRule.onNodeWithText(
                     "Pesquisar em todos os catálogos"
                 ).assertExists()
-                "library" -> composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
+                "library" -> {
+                    composeRule.onNodeWithTag("compose-tv-library-root").assertExists()
+                    composeRule.onNodeWithText("Biblioteca").assertExists()
+                    composeRule.onNodeWithTag("compose-tv-library-item-0").assertExists()
+                    composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
+                }
                 "addons" -> composeRule.onNodeWithText("Addons instalados (0)").assertExists()
                 "settings" -> composeRule.onNodeWithText("Configurações").assertExists()
                 "streams" -> composeRule.onNodeWithText("Fonte TV").assertExists()
