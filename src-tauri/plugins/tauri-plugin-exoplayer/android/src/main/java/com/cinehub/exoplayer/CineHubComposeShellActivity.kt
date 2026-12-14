@@ -3861,6 +3861,9 @@ private fun CineHubTvLibraryScreen(
 ) {
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     val backFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(backFocusRequester) {
+        withFrameNanos { backFocusRequester.requestFocus() }
+    }
     Surface(
         modifier = Modifier.fillMaxSize().testTag("compose-tv-library-root"),
         color = Color(0xFF090B12)
