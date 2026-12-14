@@ -468,9 +468,16 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.showSnapshot(streams)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Fonte TV reproduzível").performClick()
-        assertEquals(0, composeRule.activity.selectedStreamIndex)
-        assertEquals("play", composeRule.activity.selectedStreamAction)
+        composeRule.onNodeWithText("Voltar").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-stream-option-0").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(0, composeRule.activity.selectedStreamIndex)
+            assertEquals("play", composeRule.activity.selectedStreamAction)
+        }
     }
 
     @Test
