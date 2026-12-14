@@ -1,3 +1,4 @@
+[2026-12-14] [style] PARITY_ROADMAP.md - aplica a formatação canônica do Prettier 3.6.2 pelo workflow de autofix e valida o Markdown sem ajustes manuais.
 [2026-12-14] [ci] .github/workflows/prettier-autofix.yml - habilita o autofix Prettier na branch da PR #365 e inclui PARITY_ROADMAP.md para aplicar a formatação canônica em vez de ajustar Markdown manualmente.
 [2026-12-14] [style] PARITY_ROADMAP.md - simplifica a checklist aninhada de Compose em uma única linha para evitar quebra de formatação Markdown.
 [2026-12-14] [style] PARITY_ROADMAP.md - alinha a continuação do item aninhado ao texto da checklist para corrigir o formato Markdown exigido pelo Prettier.
