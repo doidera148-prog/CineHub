@@ -1,3 +1,4 @@
+[2026-12-13] [style] src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt - quebra em múltiplas linhas os 11 fixtures JSON extensos, mantendo os payloads e as asserções dos testes instrumentados inalterados.
 [2026-12-13] [test] tests/python/test_build_workflow.py - valida a chamada checkUpdate com regex tolerante à formatação Prettier, sem perder a checagem do canal transmitido.
 [2026-12-13] [fix] tests/python/test_build_workflow.py, CineHubComposeShellActivityTest.kt, ComposeSessionBridge.kt - torna contratos do atualizador independentes da formatação e aplica correções KtLint reportadas pelo CI.
 [2026-12-13] [test] tests/web/android-updater-progress.test.mjs - aceita vírgula final do Prettier na asserção dos estados de progresso, eliminando falso negativo do web-smoke sem relaxar o contrato.
