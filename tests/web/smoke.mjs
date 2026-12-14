@@ -2927,7 +2927,7 @@ async function checkAndroidComposeStreamAndAddonContracts() {
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript(`\${fixturesWithConsent}
+    await page.addInitScript(`${fixturesWithConsent}
 (() => {
     const originalInvoke = window.__TAURI__.core.invoke;
     window.__streamCalls = 0;
@@ -3050,9 +3050,17 @@ async function checkAndroidComposeStreamAndAddonContracts() {
     if (!(await emit(2, "stream_pick", { index: -1, action: "retry" }))) {
         failures.push("[android-compose-streams] evento de retry rejeitado");
     }
-    await page.waitForFunction(() => window.__streamCalls >= 2, null, {
-        timeout: 10_000,
-    });
+    await page.waitForFunction(
+        () =>
+            window.__calls.filter(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session" &&
+                    call.args?.screen === "streams" &&
+                    JSON.parse(call.args.payload || "{}").options?.length,
+            ).length >= 2,
+        null,
+        { timeout: 10_000 },
+    );
     await page.evaluate(() => {
         window.__timeoutStreams = true;
     });
