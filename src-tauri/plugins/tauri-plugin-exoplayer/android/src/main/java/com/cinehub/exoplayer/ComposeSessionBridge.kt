@@ -22,6 +22,7 @@ internal object ComposeSessionBridge {
         val id: String,
         var webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
+        var isResumed: Boolean = false,
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
@@ -198,11 +199,27 @@ internal object ComposeSessionBridge {
         return true
     }
 
-    /** Activity Compose atualmente anexada; usada como host visual do player nativo. */
+    /** Atualiza o estado foreground somente para a Activity dona da sessão ativa. */
     @Synchronized
-    fun foregroundActivity(): CineHubComposeShellActivity? =
-        (active?.activity?.get() as? CineHubComposeShellActivity)
-            ?.takeUnless { it.isFinishing || it.isDestroyed }
+    fun setActivityResumed(activity: Activity, sessionId: String, isResumed: Boolean) {
+        val current = active?.takeIf { it.id == sessionId } ?: return
+        if (current.activity?.get() !== activity) return
+        current.isResumed = isResumed
+    }
+
+    /** Activity Compose atualmente retomada; usada como host visual do player nativo. */
+    @Synchronized
+    fun foregroundActivity(): CineHubComposeShellActivity? {
+        val current = active ?: return null
+        val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return null
+        return activity.takeIf {
+            ComposePlatformHooks.isForegroundEligible(
+                isResumed = current.isResumed,
+                isFinishing = it.isFinishing,
+                isDestroyed = it.isDestroyed
+            )
+        }
+    }
 
     @Synchronized
     fun cancelSession(sessionId: String) {
