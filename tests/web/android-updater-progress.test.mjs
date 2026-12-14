@@ -45,7 +45,7 @@ test("Android updater progress event contract reaches the Compose UI", () => {
     );
     assert.match(
         listener,
-        /listen\('plugin:android-updater\|download-progress'/,
+        /listen\s*\(\s*['"]plugin:android-updater\|download-progress['"]/,
     );
     assert.match(listener, /Number\(payload\.downloadedBytes\)/);
     assert.match(listener, /Number\(payload\.totalBytes\)/);
