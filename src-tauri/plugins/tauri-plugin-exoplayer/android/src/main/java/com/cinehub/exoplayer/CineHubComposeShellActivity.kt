@@ -4643,12 +4643,12 @@ internal fun CineHubTvSessionScreen(
                                 modifier = Modifier.fillMaxWidth()
                                     .testTag("compose-stream-option-$index")
                                     .then(
-                                    if (index == firstStreamFocusableIndex) {
-                                        Modifier.focusRequester(firstStreamFocusRequester)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                                        if (index == firstStreamFocusableIndex) {
+                                            Modifier.focusRequester(firstStreamFocusRequester)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             ) {
                                 Column(Modifier.fillMaxWidth()) {
                                     TvText(option.name)
