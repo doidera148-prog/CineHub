@@ -2591,13 +2591,6 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
         { timeout: 15_000 },
     );
 
-    const emit = (sequence, type, payload) =>
-        window.CineHubNative.onEvent({
-            sessionId: window.CineHubNative.sessionId,
-            sequence,
-            type,
-            payload,
-        });
     const settingsOpened = await page.evaluate(() =>
         window.CineHubNative.onEvent({
             sessionId: window.CineHubNative.sessionId,
