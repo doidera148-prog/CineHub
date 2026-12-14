@@ -1,3 +1,4 @@
+[2026-12-13] [test] src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt - valida seleção de episódio na TV pelo fluxo real de foco D-pad + Center, evitando clique sem foco no teste instrumentado.
 [2026-12-13] [style] src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt - quebra em múltiplas linhas os 11 fixtures JSON extensos, mantendo os payloads e as asserções dos testes instrumentados inalterados.
 [2026-12-13] [test] tests/python/test_build_workflow.py - valida a chamada checkUpdate com regex tolerante à formatação Prettier, sem perder a checagem do canal transmitido.
 [2026-12-13] [fix] tests/python/test_build_workflow.py, CineHubComposeShellActivityTest.kt, ComposeSessionBridge.kt - torna contratos do atualizador independentes da formatação e aplica correções KtLint reportadas pelo CI.
