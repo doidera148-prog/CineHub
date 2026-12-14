@@ -4640,7 +4640,9 @@ internal fun CineHubTvSessionScreen(
                                         if (option.playable) "play" else "external"
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth().then(
+                                modifier = Modifier.fillMaxWidth()
+                                    .testTag("compose-stream-option-$index")
+                                    .then(
                                     if (index == firstStreamFocusableIndex) {
                                         Modifier.focusRequester(firstStreamFocusRequester)
                                     } else {
