@@ -271,6 +271,7 @@ internal object ComposeSessionBridge {
         }
         return true
     }
+
     @Synchronized
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
