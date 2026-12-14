@@ -242,7 +242,9 @@ class CineHubComposeShellActivityTest {
             composeRule.waitForIdle()
 
             when (route) {
-                "search" -> composeRule.onNodeWithText("Pesquisar em todos os catálogos").assertExists()
+                "search" -> composeRule.onNodeWithText(
+                    "Pesquisar em todos os catálogos"
+                ).assertExists()
                 "library" -> composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
                 "addons" -> composeRule.onNodeWithText("Addons instalados (0)").assertExists()
                 "settings" -> composeRule.onNodeWithText("Configurações").assertExists()
