@@ -5,6 +5,14 @@ import org.junit.Test
 
 class ComposePlatformHooksTest {
     @Test
+    fun foregroundActivityRequiresResumedLifecycleAndLiveActivity() {
+        assertEquals(true, ComposePlatformHooks.isForegroundEligible(true, false, false))
+        assertEquals(false, ComposePlatformHooks.isForegroundEligible(false, false, false))
+        assertEquals(false, ComposePlatformHooks.isForegroundEligible(true, true, false))
+        assertEquals(false, ComposePlatformHooks.isForegroundEligible(true, false, true))
+    }
+
+    @Test
     fun backWithoutSessionFinishesOnlyTheComposeActivity() {
         assertEquals(
             ComposePlatformHooks.BackAction.FINISH_ACTIVITY,
