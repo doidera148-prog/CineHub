@@ -503,6 +503,16 @@ class CineHubComposeShellActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, true) }
+    }
+
+    override fun onPause() {
+        composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, false) }
+        super.onPause()
+    }
+
     override fun onDestroy() {
         Log.i(
             "CineHubComposeInit",
