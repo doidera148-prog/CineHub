@@ -20,6 +20,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar no smoke test o payload de progresso Media3 entre Kotlin e JavaScript para estados reproduzindo, pausado e concluído, rejeitando sessão/valores inválidos.
     - [x] Validar no smoke test a persistência das configurações Compose e a instalação manual de addon pelo contrato JS -> Tauri, sem expor a URL no snapshot.
     - [x] Validar no smoke test os modelos de catálogos e detalhes enviados à sessão Compose, incluindo metadados, episódios e pôsteres pelo proxy local, sem URLs de addons ou imagens originais.
+    - [ ] Validar contratos de streams e addons em sucesso, retry, timeout e falha de operação, incluindo rejeição de eventos de sessão/sequência inválidas e sanitização dos snapshots.
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
