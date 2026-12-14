@@ -1,3 +1,4 @@
+[2026-12-13] [security] tests/web/smoke.mjs - remove sobreposição de faixas no regex do fallback de ID do player Android, preservando dígitos base36 e letras iniciais.
 [2026-12-13] [security] web/app.js, tests/web/smoke.mjs - remove Math.random do fallback do ID de correlação do player Android e cobre o cenário sem Web Crypto.
 [2026-12-13] [fix] web/app.js - torna idempotente a persistência do estado concluído durante a contagem regressiva do próximo episódio, evitando gravações locais repetidas.
 [2026-12-13] [feat] ComposeSessionBridge.kt, ExoPlayerPlugin.kt, web/app.js - transmite posição, pausa e término do Media3 durante a reprodução para persistência local periódica e marcação correta de títulos assistidos.
