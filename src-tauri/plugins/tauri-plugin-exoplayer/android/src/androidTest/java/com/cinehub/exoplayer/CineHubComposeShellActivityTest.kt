@@ -347,6 +347,7 @@ class CineHubComposeShellActivityTest {
                 "library" -> {
                     composeRule.onNodeWithTag("compose-tv-library-root").assertExists()
                     composeRule.onNodeWithText("Biblioteca").assertExists()
+                    composeRule.onNodeWithTag("compose-tv-library-back").assertIsFocused()
                     composeRule.onNodeWithTag("compose-tv-library-item-0").assertExists()
                     composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
                 }
