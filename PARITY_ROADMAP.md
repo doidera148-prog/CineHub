@@ -18,6 +18,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [x] **Ponte de Eventos do Player (`ExoPlayer/Media3`):** Envia posição, pausa e término do player Media3 ao runtime WebView/JavaScript em intervalos de 1 segundo, persistindo _Continuar Assistindo_ localmente e marcando títulos concluídos sem depender do fechamento normal do player.
 - [ ] **Testes de Contrato da Ponte JS <-> Compose (`tests/web/`):** Validar via teste automatizado que todos os modelos JSON de catálogos, detalhes, streams e estados do player esperados pelas telas Jetpack Compose permanecem íntegros.
     - [x] Validar no smoke test o payload de progresso Media3 entre Kotlin e JavaScript para estados reproduzindo, pausado e concluído, rejeitando sessão/valores inválidos.
+    - [x] Validar no smoke test a persistência das configurações Compose e a instalação manual de addon pelo contrato JS -> Tauri, sem expor a URL no snapshot.
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
