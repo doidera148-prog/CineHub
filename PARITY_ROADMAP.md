@@ -12,7 +12,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar por testes instrumentados a renderização nativa de todas as rotas de sessão atualmente suportadas em Compose Mobile e TV.
     - [x] Cobrir navegação D-pad, foco inicial/restaurado, listas Lazy e retorno de detalhes/episódios na Google TV.
     - [x] Cobrir navegação por abas Mobile e seleção validada de detalhes/episódios/streams nos fluxos Compose.
-    - [x] Migrar a Biblioteca da Google TV para tela Compose própria, com estado vazio, lista focável, seleção de título e retorno instrumentados.
+    - [ ] Migrar a Biblioteca da Google TV para tela Compose própria, com estado vazio, lista focável, seleção de título e retorno instrumentados (aguardando CI).
 - [ ] **Hooks de Plataforma (`TvHooks` / `MobileHooks`):** Separar comportamentos específicos de controle remoto (D-pad com `FocusRequester` e interceptação do botão Voltar) e de celular (navegação por abas, gestos touch e PiP) sem duplicar regras de negócio.
     - [x] Extrair o Voltar para `ComposePlatformHooks` e testar navegação interna, saída da Home e fallback sem sessão.
     - [x] Rastrear `onResume`/`onPause` para impedir que uma Activity pausada seja usada como host do player, inclusive após recriação.
