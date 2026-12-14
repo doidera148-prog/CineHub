@@ -16,6 +16,12 @@ internal object ComposePlatformHooks {
         FINISH_ACTIVITY
     }
 
+    internal fun isForegroundEligible(
+        isResumed: Boolean,
+        isFinishing: Boolean,
+        isDestroyed: Boolean
+    ): Boolean = isResumed && !isFinishing && !isDestroyed
+
     internal fun resolveBackAction(sessionId: String?, screen: String): BackAction =
         when {
             sessionId == null -> BackAction.FINISH_ACTIVITY
