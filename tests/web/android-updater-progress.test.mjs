@@ -69,8 +69,8 @@ test("Android updater progress event contract reaches the Compose UI", () => {
         /updateDownloading:\s*androidUpdateInstallInProgress/,
     );
     assert.ok(
-        listener.includes(
-            "loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false })",
+        /loadComposeSettings\\(\\s*['\"]{2}\\s*,\\s*\\{\\s*refreshDiagnostics:\\s*false,\\s*refreshTorrentStats:\\s*false,\\s*\\}\\s*\\)/.test(
+            listener,
         ),
     );
 
