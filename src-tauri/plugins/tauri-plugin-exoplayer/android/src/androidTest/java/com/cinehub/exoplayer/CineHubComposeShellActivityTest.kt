@@ -189,12 +189,58 @@ class CineHubComposeShellActivityTest {
 
         val routes = listOf(
             "search" to """{"rows":[]}""",
-            "library" to """{"rows":[{"title":"Biblioteca","metas":[{"id":"tt-library","name":"Item da biblioteca","type":"movie"}]}]}""",
+"library" to """
+                {
+                  "rows": [
+                    {
+                      "title": "Biblioteca",
+                      "metas": [
+                        {
+                          "id": "tt-library",
+                          "name": "Item da biblioteca",
+                          "type": "movie"
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent(),
             "addons" to """{"installed":[],"community":[]}""",
             "settings" to """{"title":"Configurações"}""",
-            "streams" to """{"heading":"Fontes","title":"Filme de teste","options":[{"name":"Fonte de teste","title":"1080p","addon":"Addon de teste","playable":true}]}""",
-            "details" to """{"id":"tt123","kind":"series","name":"Série de teste","description":"Sinopse","videos":[]}""",
-            "home_customize" to """{"customizationRows":[{"id":"catalog-0123456789abcdef","title":"Fileira de teste","order":0}]}"""
+"streams" to """
+                {
+                  "heading": "Fontes",
+                  "title": "Filme de teste",
+                  "options": [
+                    {
+                      "name": "Fonte de teste",
+                      "title": "1080p",
+                      "addon": "Addon de teste",
+                      "playable": true
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"details" to """
+                {
+                  "id": "tt123",
+                  "kind": "series",
+                  "name": "Série de teste",
+                  "description": "Sinopse",
+                  "videos": []
+                }
+            """.trimIndent(),
+"home_customize" to """
+                {
+                  "customizationRows": [
+                    {
+                      "id": "catalog-0123456789abcdef",
+                      "title": "Fileira de teste",
+                      "order": 0
+                    }
+                  ]
+                }
+            """.trimIndent()
         )
 
         routes.forEach { (route, payload) ->
@@ -226,12 +272,65 @@ class CineHubComposeShellActivityTest {
 
         val routes = listOf(
             "search" to """{"rows":[]}""",
-            "library" to """{"rows":[{"title":"Biblioteca","metas":[{"id":"tt-library-tv","name":"Item da biblioteca TV","type":"movie"}]}]}""",
+"library" to """
+                {
+                  "rows": [
+                    {
+                      "title": "Biblioteca",
+                      "metas": [
+                        {
+                          "id": "tt-library-tv",
+                          "name": "Item da biblioteca TV",
+                          "type": "movie"
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent(),
             "addons" to """{"installed":[],"community":[]}""",
             "settings" to """{"title":"Configurações"}""",
-            "streams" to """{"heading":"Fontes","title":"Filme de teste","options":[{"name":"Fonte TV","title":"1080p","addon":"Addon TV","playable":true}]}""",
-            "details" to """{"id":"tt-tv","kind":"series","name":"Série TV de teste","description":"Sinopse TV","videos":[{"id":"tt-tv:1:1","title":"Piloto","season":1,"episode":1}]}""",
-            "home_customize" to """{"customizationRows":[{"id":"catalog-0123456789abcdef","title":"Fileira TV","order":0}]}"""
+"streams" to """
+                {
+                  "heading": "Fontes",
+                  "title": "Filme de teste",
+                  "options": [
+                    {
+                      "name": "Fonte TV",
+                      "title": "1080p",
+                      "addon": "Addon TV",
+                      "playable": true
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"details" to """
+                {
+                  "id": "tt-tv",
+                  "kind": "series",
+                  "name": "Série TV de teste",
+                  "description": "Sinopse TV",
+                  "videos": [
+                    {
+                      "id": "tt-tv:1:1",
+                      "title": "Piloto",
+                      "season": 1,
+                      "episode": 1
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"home_customize" to """
+                {
+                  "customizationRows": [
+                    {
+                      "id": "catalog-0123456789abcdef",
+                      "title": "Fileira TV",
+                      "order": 0
+                    }
+                  ]
+                }
+            """.trimIndent()
         )
 
         routes.forEach { (route, payload) ->
@@ -277,7 +376,25 @@ class CineHubComposeShellActivityTest {
         val streams = requireNotNull(
             parseComposeSessionSnapshot(
                 "streams",
-                """{"heading":"Fontes","title":"Filme de fluxo","options":[{"name":"Fonte reproduzível","title":"1080p","addon":"Addon","playable":true},{"name":"Player externo","addon":"Addon externo","external":true}]}"""
+"""
+                    {
+                      "heading": "Fontes",
+                      "title": "Filme de fluxo",
+                      "options": [
+                        {
+                          "name": "Fonte reproduzível",
+                          "title": "1080p",
+                          "addon": "Addon",
+                          "playable": true
+                        },
+                        {
+                          "name": "Player externo",
+                          "addon": "Addon externo",
+                          "external": true
+                        }
+                      ]
+                    }
+                """.trimIndent()
             )
         )
         composeRule.activity.showSnapshot(streams)
@@ -296,7 +413,21 @@ class CineHubComposeShellActivityTest {
         val detail = requireNotNull(
             parseComposeSessionSnapshot(
                 "details",
-                """{"id":"tt-flow-tv","kind":"series","name":"Série de fluxo","videos":[{"id":"tt-flow-tv:1:1","title":"Piloto","season":1,"episode":1}]}"""
+"""
+                    {
+                      "id": "tt-flow-tv",
+                      "kind": "series",
+                      "name": "Série de fluxo",
+                      "videos": [
+                        {
+                          "id": "tt-flow-tv:1:1",
+                          "title": "Piloto",
+                          "season": 1,
+                          "episode": 1
+                        }
+                      ]
+                    }
+                """.trimIndent()
             )
         )
         composeRule.activity.showSnapshot(detail)
@@ -310,7 +441,20 @@ class CineHubComposeShellActivityTest {
         val streams = requireNotNull(
             parseComposeSessionSnapshot(
                 "streams",
-                """{"heading":"Fontes","title":"Série de fluxo","options":[{"name":"Fonte TV reproduzível","title":"1080p","addon":"Addon TV","playable":true}]}"""
+"""
+                    {
+                      "heading": "Fontes",
+                      "title": "Série de fluxo",
+                      "options": [
+                        {
+                          "name": "Fonte TV reproduzível",
+                          "title": "1080p",
+                          "addon": "Addon TV",
+                          "playable": true
+                        }
+                      ]
+                    }
+                """.trimIndent()
             )
         )
         composeRule.activity.showSnapshot(streams)
