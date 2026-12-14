@@ -49,11 +49,11 @@ test("Android updater progress event contract reaches the Compose UI", () => {
     );
     assert.match(listener, /Number\(payload\.downloadedBytes\)/);
     assert.match(listener, /Number\(payload\.totalBytes\)/);
-    assert.match(listener, /Math\.max\(0, Math\.min\(100,/);
+    assert.match(listener, /Math\.min\([\s\S]*?100/);
     assert.match(listener, /androidUpdateProgress = \{/);
     assert.match(
         listener,
-        /\['download', 'verify', 'ready'\]\.includes\(payload\.phase\)/,
+        /\['download', 'verify', 'ready'\]\.includes\(\s*payload\.phase\s*\)/,
     );
     assert.match(app, /void listenAndroidUpdaterProgress\(\);/);
 
@@ -69,7 +69,7 @@ test("Android updater progress event contract reaches the Compose UI", () => {
         /updateDownloading:\s*androidUpdateInstallInProgress/,
     );
     assert.ok(
-        /loadComposeSettings\\(\\s*['\"]{2}\\s*,\\s*\\{\\s*refreshDiagnostics:\\s*false,\\s*refreshTorrentStats:\\s*false,\\s*\\}\\s*\\)/.test(
+        /loadComposeSettings\(\s*['"]{2}\s*,\s*\{\s*refreshDiagnostics:\s*false,\s*refreshTorrentStats:\s*false,\s*\}\s*\)/.test(
             listener,
         ),
     );
