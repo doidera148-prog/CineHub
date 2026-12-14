@@ -1,3 +1,4 @@
+[2026-12-14] [style] PARITY_ROADMAP.md - simplifica a checklist aninhada de Compose em uma única linha para evitar quebra de formatação Markdown.
 [2026-12-14] [style] PARITY_ROADMAP.md - alinha a continuação do item aninhado ao texto da checklist para corrigir o formato Markdown exigido pelo Prettier.
 [2026-12-14] [style] PARITY_ROADMAP.md - quebra a descrição do hook de Voltar em linha de continuação para satisfazer a formatação Markdown do Prettier.
 [2026-12-14] [refactor] src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposePlatformHooks.kt, src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/ComposePlatformHooksTest.kt, src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt, PARITY_ROADMAP.md - isola a política do botão Voltar por sessão e cobre navegação interna, saída da Home e fallback sem sessão com testes unitários.
