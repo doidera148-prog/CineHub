@@ -111,6 +111,28 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileHomeShowsExplicitEmptyCatalogAndErrorStates() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                title = "Início",
+                catalogs = emptyList(),
+                message = "Não foi possível atualizar os catálogos."
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
+        composeRule.onNodeWithText("Não foi possível atualizar os catálogos.").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Nenhum título disponível nesta categoria."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-mobile-bottom-nav").assertIsDisplayed()
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
