@@ -2919,6 +2919,276 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
     await page.close();
 }
 
+
+async function checkAndroidComposeStreamAndAddonContracts() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(`\${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    window.__streamCalls = 0;
+    window.__rejectAddonInstall = false;
+    window.__timeoutStreams = false;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "streams") {
+            window.__streamCalls += 1;
+            if (window.__timeoutStreams) {
+                throw new Error("request timeout: private stream endpoint");
+            }
+            return {
+                streams: [{
+                    name: "Addon privado",
+                    title: "1080p · H.264",
+                    addonName: "Provedor de teste",
+                    url: "https://stream.private.invalid/video.mkv",
+                    infoHash: "0123456789abcdef0123456789abcdef01234567",
+                    behaviorHints: { proxyHeaders: { request: { Authorization: "private-token" } } },
+                }],
+                subtitles: [{ lang: "pt", url: "https://subs.private.invalid/sub.vtt" }],
+                errors: [],
+            };
+        }
+        if (command === "list_addons") {
+            return [{
+                transportUrl: "https://addon.private.invalid/manifest.json",
+                manifest: {
+                    id: "addon.private",
+                    name: "Addon instalado",
+                    description: "Addon de contrato",
+                },
+            }];
+        }
+        if (command === "install_addon" && window.__rejectAddonInstall) {
+            throw new Error("private addon installation failure");
+        }
+        return originalInvoke(command, args);
+    };
+})();`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const emit = (sequence, type, payload = {}) =>
+        page.evaluate(
+            ({ sequence, type, payload }) =>
+                window.CineHubNative.onEvent({
+                    sessionId: window.CineHubNative.sessionId,
+                    sequence,
+                    type,
+                    payload,
+                }),
+            { sequence, type, payload },
+        );
+
+    if (!(await emit(1, "stream_select", {
+        action: "sources",
+        id: "tt1",
+        kind: "movie",
+        contentKind: "",
+    }))) {
+        failures.push("[android-compose-streams] evento de busca de fontes rejeitado");
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "streams"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.options?.[0]?.name === "Addon privado";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const streamSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls].reverse().find(
+            (entry) =>
+                entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                entry.args?.screen === "streams" &&
+                JSON.parse(entry.args?.payload || "{}").options?.length,
+        );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    const streamJson = JSON.stringify(streamSnapshot);
+    if (
+        streamSnapshot.options?.length !== 1 ||
+        streamSnapshot.options[0]?.title !== "1080p · H.264" ||
+        streamSnapshot.options[0]?.playable !== true ||
+        streamSnapshot.options[0]?.addon !== "Provedor de teste"
+    ) {
+        failures.push(
+            "[android-compose-streams] campos de apresentação ou disponibilidade da fonte foram perdidos",
+        );
+    }
+    if (
+        streamJson.includes("stream.private.invalid") ||
+        streamJson.includes("subs.private.invalid") ||
+        streamJson.includes("0123456789abcdef0123456789abcdef01234567") ||
+        streamJson.includes("private-token") ||
+        streamJson.includes("transportUrl")
+    ) {
+        failures.push(
+            "[android-compose-streams] snapshot expôs URL, hash, cabeçalho ou segredo de transporte",
+        );
+    }
+
+    if (!(await emit(2, "stream_pick", { index: -1, action: "retry" }))) {
+        failures.push("[android-compose-streams] evento de retry rejeitado");
+    }
+    await page.waitForFunction(() => window.__streamCalls >= 2, null, {
+        timeout: 10_000,
+    });
+    await page.evaluate(() => {
+        window.__timeoutStreams = true;
+    });
+    if (!(await emit(3, "stream_pick", { index: -1, action: "retry" }))) {
+        failures.push("[android-compose-streams] retry após falha foi rejeitado");
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "streams"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.message ===
+                    "A busca de fontes demorou demais. Tente novamente.";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const timeoutSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls].reverse().find(
+            (entry) =>
+                entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                entry.args?.screen === "streams",
+        );
+        return call?.args?.payload || "";
+    });
+    if (
+        timeoutSnapshot.includes("private stream endpoint") ||
+        timeoutSnapshot.includes("stream.private.invalid")
+    ) {
+        failures.push(
+            "[android-compose-streams] timeout expôs detalhes privados do erro",
+        );
+    }
+
+    if (!(await emit(4, "navigate", { route: "addons" }))) {
+        failures.push("[android-compose-addons] navegação para addons rejeitada");
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "addons"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.installed?.[0]?.name === "Addon instalado";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const addonSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls].reverse().find(
+            (entry) =>
+                entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                entry.args?.screen === "addons",
+        );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    const addonJson = JSON.stringify(addonSnapshot);
+    if (
+        addonSnapshot.installed?.[0]?.id !== "installed-0" ||
+        addonSnapshot.installed?.[0]?.description !== "Addon de contrato" ||
+        !Array.isArray(addonSnapshot.community)
+    ) {
+        failures.push(
+            "[android-compose-addons] modelo de addons instalados/comunidade incompleto",
+        );
+    }
+    if (
+        addonJson.includes("addon.private.invalid") ||
+        addonJson.includes("transportUrl")
+    ) {
+        failures.push(
+            "[android-compose-addons] snapshot expôs URL privada do manifesto",
+        );
+    }
+
+    await page.evaluate(() => {
+        window.__rejectAddonInstall = true;
+    });
+    if (!(await emit(5, "addon_action", {
+        action: "install",
+        addonId: "installed-0",
+    }))) {
+        failures.push("[android-compose-addons] evento de instalação rejeitado");
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "addons"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.message ===
+                    "Não foi possível concluir a operação do addon.";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const installFailure = await page.evaluate(() => {
+        const calls = window.__calls.filter(
+            (call) => call.cmd === "plugin:exoplayer|update_compose_session",
+        );
+        return calls.some((call) =>
+            (call.args?.payload || "").includes(
+                "private addon installation failure",
+            ),
+        );
+    });
+    if (installFailure) {
+        failures.push(
+            "[android-compose-addons] erro bruto de instalação vazou para snapshot Compose",
+        );
+    }
+
+    const rejectedSession = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: "session_from_another_activity",
+            sequence: 99,
+            type: "navigate",
+            payload: { route: "home" },
+        }),
+    );
+    const rejectedReplay = await emit(5, "navigate", { route: "home" });
+    if (rejectedSession || rejectedReplay) {
+        failures.push(
+            "[android-compose-session] evento de outra sessão ou sequência repetida foi aceito",
+        );
+    }
+    if (errors.length)
+        failures.push(...errors.map((error) => `[android-compose-streams-addons] ${error}`));
+    await page.close();
+}
+
 async function checkAndroidComposeDataErrors() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -3464,6 +3734,7 @@ try {
     await checkAndroidComposePlayerProgressContract();
     await checkAndroidComposeCatalogAndDetailContracts();
     await checkAndroidComposeSettingsAndAddonContracts();
+    await checkAndroidComposeStreamAndAddonContracts();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();
