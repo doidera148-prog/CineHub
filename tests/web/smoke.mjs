@@ -2603,7 +2603,7 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
                 return snapshot.rows?.some(
                     (row) =>
                         row.title === "Populares" &&
-                        row.metas?.some((meta) => meta.id === "tthome0"),
+                        row.metas?.some((meta) => meta.id === "ttcatalog0"),
                 );
             }),
         null,
@@ -2617,22 +2617,22 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
                     entry.cmd === "plugin:exoplayer|update_compose_session" &&
                     entry.args?.screen === "home" &&
                     JSON.parse(entry.args?.payload || "{}").rows?.some((row) =>
-                        row.metas?.some((meta) => meta.id === "tthome0"),
+                        row.metas?.some((meta) => meta.id === "ttcatalog0"),
                     ),
             );
         return JSON.parse(call?.args?.payload || "{}");
     });
     const catalog = home.rows?.find((row) =>
-        row.metas?.some((meta) => meta.id === "tthome0"),
+        row.metas?.some((meta) => meta.id === "ttcatalog0"),
     );
-    const catalogItem = catalog?.metas?.find((meta) => meta.id === "tthome0");
+    const catalogItem = catalog?.metas?.find((meta) => meta.id === "ttcatalog0");
     if (!/^catalog-[a-f0-9]{16}$/.test(catalog?.id || ""))
         failures.push(
             "[android-compose-catalog] ID estável da fileira não chegou ao snapshot",
         );
     if (
         catalogItem?.type !== "movie" ||
-        catalogItem?.name !== "home filme 0" ||
+        catalogItem?.name !== "catalog filme 0" ||
         catalogItem?.releaseInfo !== "2026"
     )
         failures.push(
