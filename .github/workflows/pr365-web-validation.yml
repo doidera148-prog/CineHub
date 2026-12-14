@@ -1,0 +1,52 @@
+name: PR 365 web lint and smoke repair
+
+on:
+  push:
+    branches: [fix/android-compose-shell-hide-webview]
+    paths:
+      - "tests/web/smoke.mjs"
+      - "tests/web/android-updater-progress.test.mjs"
+      - ".github/workflows/pr365-web-validation.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pr365-web-validation
+  cancel-in-progress: false
+
+jobs:
+  format-and-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+      - name: Format web smoke test
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --ignore-scripts prettier@3.6.2
+          prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
+          "$prettier" --write tests/web/smoke.mjs
+          "$prettier" --check tests/web/smoke.mjs
+          node --check tests/web/smoke.mjs
+      - name: Commit formatting only when needed
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -- tests/web/smoke.mjs; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add tests/web/smoke.mjs
+            git commit -m "style: format web smoke test"
+            git push
+          fi
+      - name: Run complete web smoke suite
+        working-directory: tests/web
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install chromium
+          npm test
