@@ -1,3 +1,4 @@
+[2026-12-14] [fix] tests/web/smoke.mjs - corrige a interpolação do fixture da suíte Compose e sincroniza o retry com a publicação do segundo snapshot, evitando timeout falso antes da abertura da sessão.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - amplia os contratos JS -> Compose para streams e addons, cobrindo seleção/retry, timeout, instalação com falha, payloads sanitizados e rejeição de eventos de sessão ou sequência inválidas.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - confirma no CI do SHA 9b068243 que os contratos JS -> Compose de catálogos e detalhes passam com metadados, episódios, IDs estáveis, pôsteres via proxy local e sem vazamento de URLs.
 [2026-12-14] [docs] PARITY_ROADMAP.md, PR #365 - mantém a validação de catálogo/detalhes pendente até o smoke test do SHA final concluir com sucesso; a primeira execução identificou e corrigiu um ID de fixture incompatível.
