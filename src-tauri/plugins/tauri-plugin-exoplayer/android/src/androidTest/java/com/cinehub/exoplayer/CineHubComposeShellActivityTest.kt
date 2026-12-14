@@ -433,10 +433,18 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.showSnapshot(detail)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("compose-tv-detail-episode-0").performClick()
-        assertEquals("episode", composeRule.activity.selectedDetailAction)
-        assertEquals("tt-flow-tv:1:1", composeRule.activity.selectedDetailId)
-        assertEquals("series", composeRule.activity.selectedDetailKind)
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("episode", composeRule.activity.selectedDetailAction)
+            assertEquals("tt-flow-tv:1:1", composeRule.activity.selectedDetailId)
+            assertEquals("series", composeRule.activity.selectedDetailKind)
+        }
 
         val streams = requireNotNull(
             parseComposeSessionSnapshot(
