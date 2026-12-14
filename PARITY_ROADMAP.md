@@ -19,7 +19,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [ ] **Testes de Contrato da Ponte JS <-> Compose (`tests/web/`):** Validar via teste automatizado que todos os modelos JSON de catálogos, detalhes, streams e estados do player esperados pelas telas Jetpack Compose permanecem íntegros.
     - [x] Validar no smoke test o payload de progresso Media3 entre Kotlin e JavaScript para estados reproduzindo, pausado e concluído, rejeitando sessão/valores inválidos.
     - [x] Validar no smoke test a persistência das configurações Compose e a instalação manual de addon pelo contrato JS -> Tauri, sem expor a URL no snapshot.
-    - [ ] Validar no smoke test os modelos de catálogos e detalhes enviados à sessão Compose, incluindo metadados, episódios e pôsteres pelo proxy local, sem URLs de addons ou imagens originais.
+    - [x] Validar no smoke test os modelos de catálogos e detalhes enviados à sessão Compose, incluindo metadados, episódios e pôsteres pelo proxy local, sem URLs de addons ou imagens originais.
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
