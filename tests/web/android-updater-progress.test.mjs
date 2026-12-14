@@ -53,7 +53,7 @@ test("Android updater progress event contract reaches the Compose UI", () => {
     assert.match(listener, /androidUpdateProgress = \{/);
     assert.match(
         listener,
-        /\['download', 'verify', 'ready'\]\.includes\(\s*payload\.phase\s*\)/,
+        /\['download', 'verify', 'ready'\]\.includes\(\s*payload\.phase\s*,?\s*\)/,
     );
     assert.match(app, /void listenAndroidUpdaterProgress\(\);/);
 
