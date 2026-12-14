@@ -1,3 +1,4 @@
+[2026-12-14] [fix] tests/web/smoke.mjs - alinha as asserções do contrato de catálogo aos IDs `ttcatalog` realmente produzidos pelo fixture de `catalog_page`, eliminando uma espera por dados que o cenário não gerava.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida contratos JS -> Compose de catálogos e detalhes com metadados/episódios, IDs estáveis e pôsteres via proxy local, impedindo vazamento de URLs de addons e imagens originais.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida o contrato JS -> Tauri das configurações Compose e instalação manual de addons, conferindo persistência dos valores e ausência da URL nos snapshots visuais.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - cobre o contrato de progresso Media3 Kotlin -> JavaScript nos estados reproduzindo, pausado e concluído, rejeitando sessões e valores inválidos sem alterar o payload de produção.
