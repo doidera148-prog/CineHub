@@ -3853,6 +3853,7 @@ private fun CineHubHomeCustomizationScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CineHubTvLibraryScreen(
     catalogs: List<PreviewCatalog>,
