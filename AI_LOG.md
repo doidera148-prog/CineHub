@@ -1,3 +1,4 @@
+[2026-12-13] [fix] tests/python/test_build_workflow.py, CineHubComposeShellActivityTest.kt, ComposeSessionBridge.kt - torna contratos do atualizador independentes da formatação e aplica correções KtLint reportadas pelo CI.
 [2026-12-13] [test] tests/web/android-updater-progress.test.mjs - aceita vírgula final do Prettier na asserção dos estados de progresso, eliminando falso negativo do web-smoke sem relaxar o contrato.
 [2026-12-13] [test] tests/web/android-updater-progress.test.mjs - torna asserções do contrato do atualizador independentes de quebras de linha do Prettier, corrigindo falso negativo no web-smoke.
 [2026-12-13] [security] web/app.js, tests/web/smoke.mjs - remove Math.random do fallback do ID de rastreamento da inicialização Compose e cobre a geração sem Web Crypto.
