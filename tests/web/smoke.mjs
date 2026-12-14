@@ -2081,6 +2081,145 @@ async function checkExpandableCatalogPreviews() {
     await tvPage.close();
 }
 
+async function checkAndroidComposePlayerProgressContract() {
+    const bridgePath = resolve(
+        WEB,
+        "../src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionBridge.kt",
+    );
+    const bridgeSource = await readFile(bridgePath, "utf8");
+    const progressMethod = bridgeSource.match(
+        /fun emitPlayerProgress\\([\\s\\S]*?\\n    }\\n\\n    @Synchronized/,
+    );
+    if (!progressMethod) {
+        failures.push(
+            "[android-compose-progress] método Kotlin de envio de progresso não foi encontrado",
+        );
+    } else {
+        for (const field of [
+            "sessionId",
+            "playbackId",
+            "positionMs",
+            "durationMs",
+            "paused",
+            "ended",
+        ]) {
+            if (!progressMethod[0].includes(`put("${field}"`)) {
+                failures.push(
+                    `[android-compose-progress] campo ${field} ausente no payload Kotlin`,
+                );
+            }
+        }
+        if (
+            !progressMethod[0].includes(
+                "window.CineHubNative?.onPlayerProgress?.($json)",
+            )
+        ) {
+            failures.push(
+                "[android-compose-progress] Kotlin não chama o endpoint JavaScript esperado",
+            );
+        }
+    }
+
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(`${fixturesWithConsent}
+window.__nativeProgressEvents = [];
+window.addEventListener("cinehub:native-player-progress", (event) => {
+    window.__nativeProgressEvents.push(event.detail);
+});
+`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const accepted = await page.evaluate(() => {
+        const progress = {
+            sessionId: window.CineHubNative.sessionId,
+            playbackId: "playback_0123456789",
+            positionMs: 12_345,
+            durationMs: 60_000,
+            paused: false,
+            ended: false,
+        };
+        const playing = window.CineHubNative.onPlayerProgress(progress);
+        const paused = window.CineHubNative.onPlayerProgress({
+            ...progress,
+            positionMs: 23_456,
+            paused: true,
+        });
+        const ended = window.CineHubNative.onPlayerProgress({
+            ...progress,
+            positionMs: 60_000,
+            paused: true,
+            ended: true,
+        });
+        return { playing, paused, ended };
+    });
+    await page.waitForFunction(
+        () => window.__nativeProgressEvents.length === 3,
+    );
+    const validEvents = await page.evaluate(
+        () => window.__nativeProgressEvents,
+    );
+    if (
+        !accepted.playing ||
+        !accepted.paused ||
+        !accepted.ended ||
+        validEvents[0]?.positionMs !== 12_345 ||
+        validEvents[1]?.paused !== true ||
+        validEvents[2]?.ended !== true
+    ) {
+        failures.push(
+            "[android-compose-progress] estados reproduzindo/pausado/concluído não atravessaram a ponte",
+        );
+    }
+
+    const rejected = await page.evaluate(() => {
+        const valid = {
+            sessionId: window.CineHubNative.sessionId,
+            playbackId: "playback_0123456789",
+            positionMs: 12_345,
+            durationMs: 60_000,
+            paused: false,
+            ended: false,
+        };
+        const invalidPayloads = [
+            { ...valid, sessionId: "foreign_session_012345" },
+            { ...valid, playbackId: "short" },
+            { ...valid, positionMs: -1 },
+            { ...valid, positionMs: Number.MAX_SAFE_INTEGER + 1 },
+            { ...valid, durationMs: -1 },
+            { ...valid, durationMs: Number.MAX_SAFE_INTEGER + 1 },
+            { ...valid, paused: "false" },
+            { ...valid, ended: 0 },
+        ];
+        return invalidPayloads.map((payload) =>
+            window.CineHubNative.onPlayerProgress(payload),
+        );
+    });
+    const eventCount = await page.evaluate(
+        () => window.__nativeProgressEvents.length,
+    );
+    if (rejected.some(Boolean) || eventCount !== 3) {
+        failures.push(
+            "[android-compose-progress] payload inválido ou de outra sessão foi aceito",
+        );
+    }
+    if (errors.length)
+        failures.push(
+            ...errors.map((error) => `[android-compose-progress] ${error}`),
+        );
+    await page.close();
+}
+
 async function checkAndroidComposeConsent() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -2978,6 +3117,7 @@ async function checkWatchButtonNavigatesToStreamOptions() {
 try {
     await checkBillboardAndSeriesFocus();
     await checkExpandableCatalogPreviews();
+    await checkAndroidComposePlayerProgressContract();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();
