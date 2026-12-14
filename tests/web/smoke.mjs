@@ -1027,6 +1027,17 @@ async function checkAndroidPlayer() {
             }),
         ),
     );
+    await page.waitForFunction(() =>
+        window.__calls.some((call) => call.cmd === "compose_init_trace"),
+    );
+    const traceArgs = await page.evaluate(
+        () => window.__calls.find((call) => call.cmd === "compose_init_trace")?.args,
+    );
+    if (!/^cinehub-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(traceArgs?.traceId || "")) {
+        failures.push(
+            "[compose-init] fallback sem crypto não gerou ID de rastreamento válido",
+        );
+    }
     // A seleção de fontes é alcançada pela mesma ponte usada pelos botões Compose:
     // Home -> detalhe -> fontes -> selecionar primeira fonte; nenhum hash Web é usado.
     await pickAndroidComposeStream(page);
