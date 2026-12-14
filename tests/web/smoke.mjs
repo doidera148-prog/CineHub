@@ -2600,7 +2600,9 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
         }),
     );
     if (!settingsOpened)
-        failures.push("[android-compose-contract] evento de abertura de configurações rejeitado");
+        failures.push(
+            "[android-compose-contract] evento de abertura de configurações rejeitado",
+        );
 
     const settingsSaved = await page.evaluate(() =>
         window.CineHubNative.onEvent({
@@ -2617,7 +2619,9 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
         }),
     );
     if (!settingsSaved)
-        failures.push("[android-compose-contract] evento settings_save rejeitado");
+        failures.push(
+            "[android-compose-contract] evento settings_save rejeitado",
+        );
 
     await page.waitForFunction(
         () =>
@@ -2650,7 +2654,9 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
         }),
     );
     if (!addonInstallAccepted)
-        failures.push("[android-compose-contract] evento addon_manual_install rejeitado");
+        failures.push(
+            "[android-compose-contract] evento addon_manual_install rejeitado",
+        );
 
     await page.waitForFunction(
         () =>
@@ -2686,11 +2692,17 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
             ),
     }));
     if (result.installCalls !== 1)
-        failures.push("[android-compose-contract] instalação manual acionou o backend mais de uma vez");
+        failures.push(
+            "[android-compose-contract] instalação manual acionou o backend mais de uma vez",
+        );
     if (result.rawUrlsInSnapshots)
-        failures.push("[android-compose-contract] URL de instalação vazou para snapshot visual Compose");
+        failures.push(
+            "[android-compose-contract] URL de instalação vazou para snapshot visual Compose",
+        );
     if (errors.length)
-        failures.push(...errors.map((error) => `[android-compose-contract] ${error}`));
+        failures.push(
+            ...errors.map((error) => `[android-compose-contract] ${error}`),
+        );
     await page.close();
 }
 
