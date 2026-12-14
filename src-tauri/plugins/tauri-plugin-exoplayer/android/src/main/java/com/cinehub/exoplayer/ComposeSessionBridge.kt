@@ -155,6 +155,7 @@ internal object ComposeSessionBridge {
         // onCreate() runs on the main thread, so the Activity has its initial state
         // before setContent() and does not need a large payload in its launch Intent.
         current.activity = WeakReference(composeActivity)
+        current.isResumed = false
         // Tauri's WebView remains mounted as the data/JavaScript runtime, but must
         // never draw a second UI underneath the full-screen native Compose shell.
         hideRuntimeWebView(current.webView.get())
