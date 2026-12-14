@@ -2616,8 +2616,8 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
                 (entry) =>
                     entry.cmd === "plugin:exoplayer|update_compose_session" &&
                     entry.args?.screen === "home" &&
-                    JSON.parse(entry.args?.payload || "{}").rows?.some(
-                        (row) => row.metas?.some((meta) => meta.id === "tthome0"),
+                    JSON.parse(entry.args?.payload || "{}").rows?.some((row) =>
+                        row.metas?.some((meta) => meta.id === "tthome0"),
                     ),
             );
         return JSON.parse(call?.args?.payload || "{}");
@@ -2677,7 +2677,9 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
                 )
                     return false;
                 const detail = JSON.parse(call.args.payload || "{}");
-                return detail.id === "series-test" && detail.videos?.length === 2;
+                return (
+                    detail.id === "series-test" && detail.videos?.length === 2
+                );
             }),
         null,
         { timeout: 10_000 },
@@ -2689,7 +2691,8 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
                 (entry) =>
                     entry.cmd === "plugin:exoplayer|update_compose_session" &&
                     entry.args?.screen === "details" &&
-                    JSON.parse(entry.args?.payload || "{}").id === "series-test",
+                    JSON.parse(entry.args?.payload || "{}").id ===
+                        "series-test",
             );
         return JSON.parse(call?.args?.payload || "{}");
     });
@@ -2768,7 +2771,9 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
         );
     if (errors.length)
         failures.push(
-            ...errors.map((error) => `[android-compose-catalog-details] ${error}`),
+            ...errors.map(
+                (error) => `[android-compose-catalog-details] ${error}`,
+            ),
         );
     await page.close();
 }
