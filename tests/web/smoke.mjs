@@ -2626,6 +2626,14 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
         row.metas?.some((meta) => meta.id === "ttcatalog0"),
     );
     const catalogItem = catalog?.metas?.find((meta) => meta.id === "ttcatalog0");
+    const catalogRowIds = (home.rows || []).map((row) => row.id);
+    if (
+        catalogRowIds.length === 0 ||
+        new Set(catalogRowIds).size !== catalogRowIds.length
+    )
+        failures.push(
+            "[android-compose-catalog] fileiras ausentes ou IDs estáveis duplicados no snapshot",
+        );
     if (!/^catalog-[a-f0-9]{16}$/.test(catalog?.id || ""))
         failures.push(
             "[android-compose-catalog] ID estável da fileira não chegou ao snapshot",
