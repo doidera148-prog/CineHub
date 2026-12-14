@@ -525,7 +525,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
         self.assertIn('id="android-update-channel"', app_js)
         self.assertIn("androidUpdatePendingKey(selectedAndroidUpdateChannel)", app_js)
-        self.assertIn("plugin:android-updater|checkUpdate', { channel }", app_js)
+        self.assertRegex(
+            app_js,
+            r"call\s*\(\s*['\"]plugin:android-updater\|checkUpdate['\"]\s*,\s*\{\s*channel\s*,?\s*\}\s*\)",
+        )
         self.assertIn("channel: selectedAndroidUpdateChannel", app_js)
         self.assertIn("fun selectLatestBetaRelease(releases: JSONArray)", updater)
         self.assertIn("AndroidUpdatePolicy.isTagForChannel(tagName, channel)", updater)
