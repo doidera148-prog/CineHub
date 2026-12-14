@@ -2088,7 +2088,7 @@ async function checkAndroidComposePlayerProgressContract() {
     );
     const bridgeSource = await readFile(bridgePath, "utf8");
     const progressMethod = bridgeSource.match(
-        /fun emitPlayerProgress\\([\\s\\S]*?\\n    }\\n\\n    @Synchronized/,
+        /fun emitPlayerProgress\([\s\S]*?\n    }\n\n    @Synchronized/,
     );
     if (!progressMethod) {
         failures.push(
