@@ -1,28 +1,28 @@
 // Teste de fumaça da interface: rotas, ações básicas e navegação de teclado/controle remoto.
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, join, normalize, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
 
-const WEB = resolve(fileURLToPath(new URL("../../web/", import.meta.url)));
+const WEB = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
 const TYPES = {
-    ".html": "text/html",
-    ".js": "text/javascript",
-    ".css": "text/css",
-    ".png": "image/png",
-    ".woff": "font/woff",
-    ".woff2": "font/woff2",
-    ".json": "application/json",
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.png': 'image/png',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.json': 'application/json',
 };
 const server = createServer(async (req, res) => {
     const path = normalize(
-        decodeURIComponent(new URL(req.url, "http://x").pathname),
+        decodeURIComponent(new URL(req.url, 'http://x').pathname),
     );
     if (/^\/image\/[a-f0-9]{32}$/.test(path)) {
         return res.writeHead(204).end();
     }
-    const file = join(WEB, path === "/" ? "index.html" : path);
+    const file = join(WEB, path === '/' ? 'index.html' : path);
     if (!file.startsWith(WEB)) {
         console.error(
             `Recurso bloqueado pelo servidor de teste: ${req.url} -> ${file}`,
@@ -36,25 +36,25 @@ const server = createServer(async (req, res) => {
         return res.writeHead(404).end();
     }
     res.writeHead(200, {
-        "Content-Type": TYPES[extname(file)] || "application/octet-stream",
+        'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
     });
     res.end(body);
 });
 await new Promise((resolveListen) =>
-    server.listen(0, "127.0.0.1", resolveListen),
+    server.listen(0, '127.0.0.1', resolveListen),
 );
 const base = `http://127.0.0.1:${server.address().port}`;
 const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',description:'Uma aventura de teste para a prévia do cartão.',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{}),logo:'https://images.test/title-logo.png',certification:'12',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'image_proxy_urls':return Object.fromEntries((args.urls||[]).map((url,i)=>[url,'http://127.0.0.1:${server.address().port}/image/'+String(i).padStart(32,'0')]));case'get_home_preferences':return window.__homePreferences || {rows:[]};case'save_home_preferences':window.__homePreferences=args.preferences;return{};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',releaseInfo:'2026',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],description:'Uma aventura de teste para a prévia do cartão.',...(args.id==='ttcatalog0'?{trailerStreams:[{ytId:'dQw4w9WgXcQ'}]}:{})}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); localStorage.setItem('cinematicIntro', 'false'); ${fixtures}`;
 const routes = [
-    "#/",
-    "#/movies",
-    "#/series",
-    "#/animes",
-    "#/search?q=filme",
-    "#/library",
-    "#/addons",
-    "#/detail/movie/tt1",
+    '#/',
+    '#/movies',
+    '#/series',
+    '#/animes',
+    '#/search?q=filme',
+    '#/library',
+    '#/addons',
+    '#/detail/movie/tt1',
 ];
 const failures = [];
 const browser = await chromium.launch();
@@ -66,26 +66,26 @@ async function checkTelemetryConsent() {
         `window.__telemetryRequests = []; const originalFetch = window.fetch.bind(window); window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
     );
     await denied.goto(base);
-    const dialog = denied.locator("#telemetry-consent-title");
+    const dialog = denied.locator('#telemetry-consent-title');
     if (!(await dialog.isVisible()))
         failures.push(
-            "[telemetria] pergunta de consentimento não apareceu na primeira abertura",
+            '[telemetria] pergunta de consentimento não apareceu na primeira abertura',
         );
-    await denied.locator("#telemetry-consent-no").click();
+    await denied.locator('#telemetry-consent-no').click();
     if (
         (await denied.evaluate(() =>
-            localStorage.getItem("cinehubTelemetryConsent"),
-        )) !== "false"
+            localStorage.getItem('cinehubTelemetryConsent'),
+        )) !== 'false'
     )
-        failures.push("[telemetria] recusa não foi persistida");
+        failures.push('[telemetria] recusa não foi persistida');
     await denied.evaluate(() =>
-        window.CineHubTelemetry.send("ERROR", "erro de teste"),
+        window.CineHubTelemetry.send('ERROR', 'erro de teste'),
     );
     if ((await denied.evaluate(() => window.__telemetryRequests.length)) !== 0)
-        failures.push("[telemetria] enviou diagnóstico após recusa");
+        failures.push('[telemetria] enviou diagnóstico após recusa');
     await denied.reload();
-    if (await denied.locator("#telemetry-consent-title").count())
-        failures.push("[telemetria] voltou a perguntar após a recusa salva");
+    if (await denied.locator('#telemetry-consent-title').count())
+        failures.push('[telemetria] voltou a perguntar após a recusa salva');
     await denied.close();
 
     const allowed = await browser.newPage({
@@ -95,19 +95,19 @@ async function checkTelemetryConsent() {
         `window.__telemetryRequests = []; window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
     );
     await allowed.goto(base);
-    if (!(await allowed.locator("#telemetry-consent-title").isVisible()))
+    if (!(await allowed.locator('#telemetry-consent-title').isVisible()))
         failures.push(
-            "[telemetria] pergunta de consentimento não apareceu para novo usuário",
+            '[telemetria] pergunta de consentimento não apareceu para novo usuário',
         );
-    await allowed.locator("#telemetry-consent-yes").click();
+    await allowed.locator('#telemetry-consent-yes').click();
     if (
         (await allowed.evaluate(() =>
-            localStorage.getItem("cinehubTelemetryConsent"),
-        )) !== "true"
+            localStorage.getItem('cinehubTelemetryConsent'),
+        )) !== 'true'
     )
-        failures.push("[telemetria] autorização não foi persistida");
+        failures.push('[telemetria] autorização não foi persistida');
     await allowed.evaluate(() =>
-        window.CineHubTelemetry.send("ERROR", "erro de teste"),
+        window.CineHubTelemetry.send('ERROR', 'erro de teste'),
     );
     await allowed.waitForFunction(
         () => window.__telemetryRequests.length === 1,
@@ -116,19 +116,19 @@ async function checkTelemetryConsent() {
         JSON.parse(window.__telemetryRequests[0][1].body),
     );
     if (
-        request.message !== "Erro técnico capturado pelo aplicativo." ||
-        request.event !== "frontend.error"
+        request.message !== 'Erro técnico capturado pelo aplicativo.' ||
+        request.event !== 'frontend.error'
     )
         failures.push(
-            "[telemetria] payload autorizado não respeitou a sanitização",
+            '[telemetria] payload autorizado não respeitou a sanitização',
         );
     await allowed.evaluate(() =>
-        window.CineHubTelemetry.report("WARN", {
-            source: "slow_operation",
-            operation: "catalog",
-            component: "web_catalog",
-            phase: "request_start",
-            codeRef: "web.app.catalog.anime",
+        window.CineHubTelemetry.report('WARN', {
+            source: 'slow_operation',
+            operation: 'catalog',
+            component: 'web_catalog',
+            phase: 'request_start',
+            codeRef: 'web.app.catalog.anime',
             durationMs: 3200,
         }),
     );
@@ -139,35 +139,35 @@ async function checkTelemetryConsent() {
         JSON.parse(window.__telemetryRequests[1][1].body),
     );
     if (
-        catalogRequest.event !== "performance.slow_operation" ||
-        catalogRequest.operation !== "catalog" ||
-        catalogRequest.component !== "web_catalog" ||
-        catalogRequest.code_ref !== "web.app.catalog.anime" ||
+        catalogRequest.event !== 'performance.slow_operation' ||
+        catalogRequest.operation !== 'catalog' ||
+        catalogRequest.component !== 'web_catalog' ||
+        catalogRequest.code_ref !== 'web.app.catalog.anime' ||
         catalogRequest.duration_ms !== 3200
     ) {
         failures.push(
-            "[telemetria] diagnóstico individual de catálogo não preservou os campos allowlisted",
+            '[telemetria] diagnóstico individual de catálogo não preservou os campos allowlisted',
         );
     }
     if (
-        JSON.stringify(catalogRequest).includes("transportUrl") ||
-        JSON.stringify(catalogRequest).includes("catalogId")
+        JSON.stringify(catalogRequest).includes('transportUrl') ||
+        JSON.stringify(catalogRequest).includes('catalogId')
     ) {
         failures.push(
-            "[telemetria] payload de catálogo vazou identificadores ou URLs",
+            '[telemetria] payload de catálogo vazou identificadores ou URLs',
         );
     }
     await allowed.evaluate(() =>
         window.CineHubTelemetry.send(
-            "WARN",
-            "falha ao carregar catálogo do provedor",
+            'WARN',
+            'falha ao carregar catálogo do provedor',
             {
-                source: "application_log",
-                operation: "catalog",
-                component: "web_catalog",
-                phase: "response_validation",
-                codeRef: "web.app.catalog.anime",
-                provider: "myanimelist",
+                source: 'application_log',
+                operation: 'catalog',
+                component: 'web_catalog',
+                phase: 'response_validation',
+                codeRef: 'web.app.catalog.anime',
+                provider: 'myanimelist',
             },
         ),
     );
@@ -178,22 +178,22 @@ async function checkTelemetryConsent() {
         JSON.parse(window.__telemetryRequests[2][1].body),
     );
     if (
-        providerRequest.provider !== "myanimelist" ||
-        providerRequest.operation !== "catalog" ||
-        providerRequest.code_ref !== "web.app.catalog.anime"
+        providerRequest.provider !== 'myanimelist' ||
+        providerRequest.operation !== 'catalog' ||
+        providerRequest.code_ref !== 'web.app.catalog.anime'
     ) {
         failures.push(
-            "[telemetria] falha de catálogo não foi segmentada pelo provedor allowlisted",
+            '[telemetria] falha de catálogo não foi segmentada pelo provedor allowlisted',
         );
     }
     await allowed.evaluate(() =>
-        window.CineHubTelemetry.send("WARN", "teste", {
-            source: "application_log",
-            operation: "catalog",
-            component: "web_catalog",
-            phase: "response_validation",
-            codeRef: "web.app.catalog.anime",
-            provider: "https://addon.example/private-token",
+        window.CineHubTelemetry.send('WARN', 'teste', {
+            source: 'application_log',
+            operation: 'catalog',
+            component: 'web_catalog',
+            phase: 'response_validation',
+            codeRef: 'web.app.catalog.anime',
+            provider: 'https://addon.example/private-token',
         }),
     );
     await allowed.waitForFunction(
@@ -202,26 +202,26 @@ async function checkTelemetryConsent() {
     const unsafeProviderRequest = await allowed.evaluate(() =>
         JSON.parse(window.__telemetryRequests[3][1].body),
     );
-    if (Object.hasOwn(unsafeProviderRequest, "provider")) {
+    if (Object.hasOwn(unsafeProviderRequest, 'provider')) {
         failures.push(
-            "[telemetria] identificador de provedor não allowlisted foi enviado",
+            '[telemetria] identificador de provedor não allowlisted foi enviado',
         );
     }
     await allowed.reload();
-    if (await allowed.locator("#telemetry-consent-title").count())
+    if (await allowed.locator('#telemetry-consent-title').count())
         failures.push(
-            "[telemetria] voltou a perguntar após a autorização salva",
+            '[telemetria] voltou a perguntar após a autorização salva',
         );
     await allowed.close();
 }
 
 async function dismissTelemetryConsent(page) {
-    const title = page.locator("#telemetry-consent-title");
+    const title = page.locator('#telemetry-consent-title');
     if ((await title.count()) && (await title.isVisible())) {
-        const deny = page.locator("#telemetry-consent-no");
-        await deny.waitFor({ state: "visible" });
+        const deny = page.locator('#telemetry-consent-no');
+        await deny.waitFor({ state: 'visible' });
         await deny.click();
-        await title.waitFor({ state: "detached" });
+        await title.waitFor({ state: 'detached' });
     }
 }
 
@@ -230,15 +230,15 @@ async function check(viewport, label) {
     const errors = [];
     // Fixtures use remote artwork URLs; fulfill external requests locally so CI does not
     // depend on DNS or third-party image hosts. App-local requests still hit the test server.
-    await page.route("https://**/*", (route) =>
-        route.fulfill({ status: 204, body: "" }),
+    await page.route('https://**/*', (route) =>
+        route.fulfill({ status: 204, body: '' }),
     );
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("response", (response) => {
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('response', (response) => {
         if (response.status() === 403)
             errors.push(`HTTP 403: ${response.url()}`);
     });
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.addInitScript(
         `localStorage.setItem('cinehubTelemetryConsent', 'false');\n${fixturesWithConsent}`,
     );
@@ -246,7 +246,7 @@ async function check(viewport, label) {
         await page.goto(`${base}/${hash}`);
         await dismissTelemetryConsent(page);
         await page.waitForTimeout(300);
-        const text = await page.locator("#view").innerText();
+        const text = await page.locator('#view').innerText();
         if (/Erro:/.test(text))
             failures.push(`[${label}] ${hash}: erro visível`);
         if (
@@ -260,9 +260,9 @@ async function check(viewport, label) {
     }
     await page.goto(`${base}/#/settings`);
     await page.waitForTimeout(150);
-    if (!(await page.locator("#view h1").innerText()).includes("Configurações"))
+    if (!(await page.locator('#view h1').innerText()).includes('Configurações'))
         failures.push(`[${label}] rota de configurações não abriu`);
-    const statsToggle = page.locator("#torrent-stats-pref");
+    const statsToggle = page.locator('#torrent-stats-pref');
     if (!(await statsToggle.count()))
         failures.push(`[${label}] opção de estatísticas torrent ausente`);
     else {
@@ -270,12 +270,12 @@ async function check(viewport, label) {
         await page.waitForTimeout(150);
         if (
             !(
-                await page.locator("#torrent-stats-content").innerText()
-            ).includes("1.2 MB/s")
+                await page.locator('#torrent-stats-content').innerText()
+            ).includes('1.2 MB/s')
         )
             failures.push(`[${label}] estatísticas torrent não foram exibidas`);
         await statsToggle.uncheck();
-        if (!(await page.locator("#torrent-stats-panel").isHidden()))
+        if (!(await page.locator('#torrent-stats-panel').isHidden()))
             failures.push(
                 `[${label}] painel não foi ocultado ao desligar a opção`,
             );
@@ -283,40 +283,40 @@ async function check(viewport, label) {
     await page.goto(`${base}/#/movies`);
     await page.waitForTimeout(300);
     const beforeSkip = await page.evaluate(() => location.hash);
-    await page.locator(".skip-link").focus();
-    await page.keyboard.press("Enter");
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
     if ((await page.evaluate(() => location.hash)) !== beforeSkip)
         failures.push(`[${label}] atalho acessível alterou a rota`);
-    if ((await page.evaluate(() => document.activeElement?.id)) !== "view")
+    if ((await page.evaluate(() => document.activeElement?.id)) !== 'view')
         failures.push(`[${label}] atalho acessível não focou o conteúdo`);
-    const cards = page.locator("#view .strip a");
+    const cards = page.locator('#view .strip a');
     await cards.first().focus();
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press('ArrowRight');
     if (
         (await page.evaluate(() =>
-            document.activeElement?.getAttribute("aria-label"),
-        )) !== (await cards.nth(1).getAttribute("aria-label"))
+            document.activeElement?.getAttribute('aria-label'),
+        )) !== (await cards.nth(1).getAttribute('aria-label'))
     )
         failures.push(`[${label}] setas não navegam entre cards`);
     await cards.first().focus();
-    await page.keyboard.press("Enter");
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(350);
-    if (!(await page.evaluate(() => location.hash.startsWith("#/detail/"))))
+    if (!(await page.evaluate(() => location.hash.startsWith('#/detail/'))))
         failures.push(`[${label}] Enter não ativou o card focado`);
-    if (label === "desktop") {
+    if (label === 'desktop') {
         await page.goto(`${base}/#/movies`);
         await page.waitForTimeout(250);
-        await page.locator("body").click({ position: { x: 2, y: 2 } });
-        await page.keyboard.press("/");
+        await page.locator('body').click({ position: { x: 2, y: 2 } });
+        await page.keyboard.press('/');
         if (
             (await page.evaluate(() => document.activeElement?.id)) !==
-            "catalog-search-input"
+            'catalog-search-input'
         )
             failures.push(
-                "[desktop] atalho / não focou a busca contextual do catálogo",
+                '[desktop] atalho / não focou a busca contextual do catálogo',
             );
     }
-    if (label === "celular") {
+    if (label === 'celular') {
         // Página nova: o teste acima usou teclado, e isso liga o modo controle remoto (foco vai para a lista).
         const fresh = await browser.newPage({ viewport });
         await fresh.addInitScript(fixturesWithConsent);
@@ -324,9 +324,9 @@ async function check(viewport, label) {
         await fresh.waitForTimeout(250);
         if (
             (await fresh.evaluate(() => document.activeElement?.tagName)) !==
-            "BODY"
+            'BODY'
         )
-            failures.push("[celular] foco inicial não esperado");
+            failures.push('[celular] foco inicial não esperado');
         await fresh.close();
     }
     failures.push(...errors.map((e) => `[${label}] ${e}`));
@@ -335,62 +335,62 @@ async function check(viewport, label) {
 
 async function checkWindowsPlayer() {
     const formats = [
-        ["MKV", "https://stream.test/movie.mkv", "video/x-matroska"],
-        ["MP4", "https://stream.test/movie.mp4", "video/mp4"],
-        ["WebM", "https://stream.test/movie.webm", "video/webm"],
-        ["AVI", "https://stream.test/movie.avi", "video/x-msvideo"],
-        ["MOV", "https://stream.test/movie.mov", "video/quicktime"],
-        ["MP3", "https://stream.test/audio.mp3", "audio/mpeg"],
-        ["FLAC", "https://stream.test/audio.flac", "audio/flac"],
-        ["HLS", "https://stream.test/master.m3u8", "application/x-mpegURL"],
-        ["sem extensão", "https://stream.test/play?id=42", ""],
+        ['MKV', 'https://stream.test/movie.mkv', 'video/x-matroska'],
+        ['MP4', 'https://stream.test/movie.mp4', 'video/mp4'],
+        ['WebM', 'https://stream.test/movie.webm', 'video/webm'],
+        ['AVI', 'https://stream.test/movie.avi', 'video/x-msvideo'],
+        ['MOV', 'https://stream.test/movie.mov', 'video/quicktime'],
+        ['MP3', 'https://stream.test/audio.mp3', 'audio/mpeg'],
+        ['FLAC', 'https://stream.test/audio.flac', 'audio/flac'],
+        ['HLS', 'https://stream.test/master.m3u8', 'application/x-mpegURL'],
+        ['sem extensão', 'https://stream.test/play?id=42', ''],
     ];
     for (const [label, url, mimeType] of formats) {
         const page = await browser.newPage({
             viewport: { width: 1280, height: 800 },
             userAgent:
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
         });
         const errors = [];
-        page.on("pageerror", (e) => errors.push(e.message));
+        page.on('pageerror', (e) => errors.push(e.message));
         await page.addInitScript(`window.__preserveMediaUrl = true;
-      window.__streamForTest = ${JSON.stringify({ name: "Fonte " + url, title: "Teste " + url, url, mimeType })};
+      window.__streamForTest = ${JSON.stringify({ name: 'Fonte ' + url, title: 'Teste ' + url, url, mimeType })};
       ${fixturesWithConsent}`);
         await page.goto(`${base}/#/detail/movie/tt1`);
-        await page.locator(".stream").waitFor({ state: "visible" });
+        await page.locator('.stream').waitFor({ state: 'visible' });
         await page.evaluate(() =>
             localStorage.setItem(
-                "progress",
+                'progress',
                 JSON.stringify({
                     tt1: {
                         t: 123,
                         duration: 600,
                         updated: Date.now(),
                         watched: false,
-                        label: "Teste",
-                        seriesId: "tt1",
-                        type: "movie",
-                        name: "Título de teste",
+                        label: 'Teste',
+                        seriesId: 'tt1',
+                        type: 'movie',
+                        name: 'Título de teste',
                     },
                 }),
             ),
         );
-        await page.locator(".stream").click();
+        await page.locator('.stream').click();
         await page.waitForFunction(() =>
-            window.__calls.some((call) => call.cmd === "player_play"),
+            window.__calls.some((call) => call.cmd === 'player_play'),
         );
         const result = await page.evaluate(() => ({
-            native: window.__calls.find((call) => call.cmd === "player_play"),
+            native: window.__calls.find((call) => call.cmd === 'player_play'),
             geometry: window.__calls.find(
-                (call) => call.cmd === "player_set_geometry",
+                (call) => call.cmd === 'player_set_geometry',
             )?.args,
             proxy: window.__calls.some(
-                (call) => call.cmd === "media_proxy_url",
+                (call) => call.cmd === 'media_proxy_url',
             ),
             htmlSource:
-                document.querySelector("video")?.currentSrc ||
-                document.querySelector("video")?.src ||
-                "",
+                document.querySelector('video')?.currentSrc ||
+                document.querySelector('video')?.src ||
+                '',
         }));
         if (result.native?.args?.url !== url)
             failures.push(
@@ -434,41 +434,41 @@ async function checkWindowsNativeOverlayClose() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
         userAgent:
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
     });
     await page.addInitScript(
         `window.__holdNativePlayer = true; ${fixturesWithConsent}`,
     );
     await page.goto(`${base}/#/detail/movie/tt1`);
-    await page.locator(".stream").waitFor({ state: "visible" });
+    await page.locator('.stream').waitFor({ state: 'visible' });
     await page.evaluate(() => {
-        localStorage.setItem("playerAudioLanguage", JSON.stringify("en"));
-        localStorage.setItem("playerSubtitleLanguage", JSON.stringify("en"));
-        localStorage.setItem("playerSubtitlesDisabled", JSON.stringify(false));
+        localStorage.setItem('playerAudioLanguage', JSON.stringify('en'));
+        localStorage.setItem('playerSubtitleLanguage', JSON.stringify('en'));
+        localStorage.setItem('playerSubtitlesDisabled', JSON.stringify(false));
     });
-    await page.locator(".stream").click();
+    await page.locator('.stream').click();
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "player_set_geometry"),
+        window.__calls.some((call) => call.cmd === 'player_set_geometry'),
     );
-    if (await page.locator("#player").isHidden())
+    if (await page.locator('#player').isHidden())
         failures.push(
-            "[windows-player-overlay] camada HTML não ficou visível durante a reprodução nativa",
+            '[windows-player-overlay] camada HTML não ficou visível durante a reprodução nativa',
         );
-    await page.locator("#native-controls").waitFor({ state: "visible" });
-    if (await page.locator("#native-play-pause").isHidden())
+    await page.locator('#native-controls').waitFor({ state: 'visible' });
+    if (await page.locator('#native-play-pause').isHidden())
         failures.push(
-            "[windows-player-overlay] botões HTML de reprodução não apareceram",
+            '[windows-player-overlay] botões HTML de reprodução não apareceram',
         );
-    await page.locator("#native-play-pause").click();
+    await page.locator('#native-play-pause').click();
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "toggle-pause",
+                call.cmd === 'player_control' &&
+                call.args?.action === 'toggle-pause',
         ),
     );
     await page.evaluate(() =>
-        window.__emitTauriEvent("player-state", {
+        window.__emitTauriEvent('player-state', {
             positionMs: 42000,
             durationMs: 100000,
             paused: true,
@@ -477,32 +477,32 @@ async function checkWindowsNativeOverlayClose() {
             audioTracks: [
                 {
                     id: 1,
-                    title: "English",
-                    language: "en",
-                    codec: "AAC",
+                    title: 'English',
+                    language: 'en',
+                    codec: 'AAC',
                     selected: false,
                 },
                 {
                     id: 2,
-                    title: "Português",
-                    language: "pt",
-                    codec: "AAC",
+                    title: 'Português',
+                    language: 'pt',
+                    codec: 'AAC',
                     selected: true,
                 },
             ],
             subtitleTracks: [
                 {
                     id: 3,
-                    title: "Português",
-                    language: "pt",
-                    codec: "SubRip",
+                    title: 'Português',
+                    language: 'pt',
+                    codec: 'SubRip',
                     selected: true,
                 },
                 {
                     id: 4,
-                    title: "English",
-                    language: "en",
-                    codec: "SubRip",
+                    title: 'English',
+                    language: 'en',
+                    codec: 'SubRip',
                     selected: false,
                 },
             ],
@@ -510,52 +510,52 @@ async function checkWindowsNativeOverlayClose() {
     );
     await page.waitForFunction(
         () =>
-            document.querySelector("#native-current-time")?.textContent ===
-                "0:42" &&
-            document.querySelector("#native-duration")?.textContent ===
-                "1:40" &&
-            document.querySelector("#native-play-pause")?.textContent ===
-                "Reproduzir" &&
-            document.querySelector("#native-audio-track")?.options.length ===
+            document.querySelector('#native-current-time')?.textContent ===
+                '0:42' &&
+            document.querySelector('#native-duration')?.textContent ===
+                '1:40' &&
+            document.querySelector('#native-play-pause')?.textContent ===
+                'Reproduzir' &&
+            document.querySelector('#native-audio-track')?.options.length ===
                 2 &&
-            document.querySelector("#native-audio-track")?.value === "2" &&
-            document.querySelector("#native-subtitle-track")?.options.length ===
+            document.querySelector('#native-audio-track')?.value === '2' &&
+            document.querySelector('#native-subtitle-track')?.options.length ===
                 3 &&
-            document.querySelector("#native-subtitle-track")?.value === "3",
+            document.querySelector('#native-subtitle-track')?.value === '3',
     );
-    if (await page.locator("#native-audio-track-control").isHidden())
-        failures.push("[windows-player-tracks] seletor de áudio não apareceu");
-    if (await page.locator("#native-subtitle-track-control").isHidden())
+    if (await page.locator('#native-audio-track-control').isHidden())
+        failures.push('[windows-player-tracks] seletor de áudio não apareceu');
+    if (await page.locator('#native-subtitle-track-control').isHidden())
         failures.push(
-            "[windows-player-tracks] seletor de legenda não apareceu",
+            '[windows-player-tracks] seletor de legenda não apareceu',
         );
     if (
         (await page
-            .locator("#native-subtitle-track option")
+            .locator('#native-subtitle-track option')
             .first()
-            .textContent()) !== "Desativada"
+            .textContent()) !== 'Desativada'
     ) {
         failures.push(
-            "[windows-player-tracks] opção de desligar legenda não apareceu",
+            '[windows-player-tracks] opção de desligar legenda não apareceu',
         );
     }
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "player_control" &&
-                    call.args?.action === "select-audio" &&
+                    call.cmd === 'player_control' &&
+                    call.args?.action === 'select-audio' &&
                     call.args?.value === 1,
             ) &&
             window.__calls.some(
                 (call) =>
-                    call.cmd === "player_control" &&
-                    call.args?.action === "select-subtitle" &&
+                    call.cmd === 'player_control' &&
+                    call.args?.action === 'select-subtitle' &&
                     call.args?.value === 4,
             ),
     );
     await page.evaluate(() =>
-        window.__emitTauriEvent("player-state", {
+        window.__emitTauriEvent('player-state', {
             positionMs: 43000,
             durationMs: 100000,
             paused: true,
@@ -564,32 +564,32 @@ async function checkWindowsNativeOverlayClose() {
             audioTracks: [
                 {
                     id: 1,
-                    title: "English",
-                    language: "en",
-                    codec: "AAC",
+                    title: 'English',
+                    language: 'en',
+                    codec: 'AAC',
                     selected: true,
                 },
                 {
                     id: 2,
-                    title: "Português",
-                    language: "pt",
-                    codec: "AAC",
+                    title: 'Português',
+                    language: 'pt',
+                    codec: 'AAC',
                     selected: false,
                 },
             ],
             subtitleTracks: [
                 {
                     id: 3,
-                    title: "Português",
-                    language: "pt",
-                    codec: "SubRip",
+                    title: 'Português',
+                    language: 'pt',
+                    codec: 'SubRip',
                     selected: false,
                 },
                 {
                     id: 4,
-                    title: "English",
-                    language: "en",
-                    codec: "SubRip",
+                    title: 'English',
+                    language: 'en',
+                    codec: 'SubRip',
                     selected: true,
                 },
             ],
@@ -597,179 +597,179 @@ async function checkWindowsNativeOverlayClose() {
     );
     await page.waitForFunction(
         () =>
-            document.querySelector("#native-audio-track")?.value === "1" &&
-            document.querySelector("#native-subtitle-track")?.value === "4",
+            document.querySelector('#native-audio-track')?.value === '1' &&
+            document.querySelector('#native-subtitle-track')?.value === '4',
     );
-    await page.locator("#native-audio-track").selectOption("2");
+    await page.locator('#native-audio-track').selectOption('2');
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "select-audio" &&
+                call.cmd === 'player_control' &&
+                call.args?.action === 'select-audio' &&
                 call.args?.value === 2,
         ),
     );
     await page.waitForFunction(
         () =>
             JSON.parse(
-                localStorage.getItem("playerAudioLanguage") || "null",
-            ) === "pt",
+                localStorage.getItem('playerAudioLanguage') || 'null',
+            ) === 'pt',
     );
-    await page.locator("#native-subtitle-track").selectOption("");
+    await page.locator('#native-subtitle-track').selectOption('');
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "select-subtitle" &&
-                !Object.hasOwn(call.args || {}, "value"),
+                call.cmd === 'player_control' &&
+                call.args?.action === 'select-subtitle' &&
+                !Object.hasOwn(call.args || {}, 'value'),
         ),
     );
     await page.waitForFunction(
         () =>
             JSON.parse(
-                localStorage.getItem("playerSubtitlesDisabled") || "false",
+                localStorage.getItem('playerSubtitlesDisabled') || 'false',
             ) === true,
     );
-    await page.locator("#native-subtitle-track").selectOption("3");
+    await page.locator('#native-subtitle-track').selectOption('3');
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "select-subtitle" &&
+                call.cmd === 'player_control' &&
+                call.args?.action === 'select-subtitle' &&
                 call.args?.value === 3,
         ),
     );
     await page.waitForFunction(
         () =>
             JSON.parse(
-                localStorage.getItem("playerSubtitleLanguage") || "null",
-            ) === "pt" &&
+                localStorage.getItem('playerSubtitleLanguage') || 'null',
+            ) === 'pt' &&
             JSON.parse(
-                localStorage.getItem("playerSubtitlesDisabled") || "true",
+                localStorage.getItem('playerSubtitlesDisabled') || 'true',
             ) === false,
     );
-    await page.locator("#native-mute").click();
+    await page.locator('#native-mute').click();
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "toggle-mute",
+                call.cmd === 'player_control' &&
+                call.args?.action === 'toggle-mute',
         ),
     );
-    await page.locator("#native-seek").evaluate((input) => {
-        input.value = "50";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
+    await page.locator('#native-seek').evaluate((input) => {
+        input.value = '50';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "seek-absolute" &&
+                call.cmd === 'player_control' &&
+                call.args?.action === 'seek-absolute' &&
                 call.args?.value === 50,
         ),
     );
-    await page.locator("#native-volume").evaluate((input) => {
-        input.value = "35";
-        input.dispatchEvent(new Event("change", { bubbles: true }));
+    await page.locator('#native-volume').evaluate((input) => {
+        input.value = '35';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_control" &&
-                call.args?.action === "set-volume" &&
+                call.cmd === 'player_control' &&
+                call.args?.action === 'set-volume' &&
                 call.args?.value === 35,
         ),
     );
-    await page.locator("#native-fullscreen").click();
+    await page.locator('#native-fullscreen').click();
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_set_fullscreen" &&
+                call.cmd === 'player_set_fullscreen' &&
                 call.args?.enabled === true,
         ),
     );
     if (
         !(await page.evaluate(() =>
-            document.body.classList.contains("native-player-fullscreen"),
+            document.body.classList.contains('native-player-fullscreen'),
         ))
     ) {
         failures.push(
-            "[windows-player-fullscreen] classe de tela cheia não foi ativada",
+            '[windows-player-fullscreen] classe de tela cheia não foi ativada',
         );
     }
-    await page.locator("#native-fullscreen").click();
+    await page.locator('#native-fullscreen').click();
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_set_fullscreen" &&
+                call.cmd === 'player_set_fullscreen' &&
                 call.args?.enabled === false,
         ),
     );
     if (
         await page.evaluate(() =>
-            document.body.classList.contains("native-player-fullscreen"),
+            document.body.classList.contains('native-player-fullscreen'),
         )
     ) {
         failures.push(
-            "[windows-player-fullscreen] classe de tela cheia não foi removida",
+            '[windows-player-fullscreen] classe de tela cheia não foi removida',
         );
     }
 
     await page.mouse.move(640, 360);
     await page.waitForFunction(
-        () => document.body.classList.contains("native-controls-idle"),
+        () => document.body.classList.contains('native-controls-idle'),
         null,
         { timeout: 5000 },
     );
     await page.waitForFunction(() =>
         window.__calls.some(
             (call) =>
-                call.cmd === "player_set_geometry" &&
+                call.cmd === 'player_set_geometry' &&
                 Array.isArray(call.args?.cutouts) &&
                 call.args.cutouts.length === 0,
         ),
     );
     await page.waitForTimeout(220);
     const hiddenControls = await page.evaluate(() => ({
-        visibility: getComputedStyle(document.querySelector("#native-controls"))
+        visibility: getComputedStyle(document.querySelector('#native-controls'))
             .visibility,
         geometry: window.__calls
-            .filter((call) => call.cmd === "player_set_geometry")
+            .filter((call) => call.cmd === 'player_set_geometry')
             .at(-1)?.args,
     }));
-    if (hiddenControls.visibility !== "hidden")
+    if (hiddenControls.visibility !== 'hidden')
         failures.push(
-            "[windows-player-auto-hide] barra não desapareceu após inatividade",
+            '[windows-player-auto-hide] barra não desapareceu após inatividade',
         );
     if (hiddenControls.geometry?.cutouts?.length)
         failures.push(
-            "[windows-player-auto-hide] superfície nativa ainda reserva recortes para controles ocultos",
+            '[windows-player-auto-hide] superfície nativa ainda reserva recortes para controles ocultos',
         );
     await page.mouse.move(660, 360);
     await page.waitForFunction(
-        () => !document.body.classList.contains("native-controls-idle"),
+        () => !document.body.classList.contains('native-controls-idle'),
     );
     await page.waitForFunction(() => {
         const geometry = window.__calls
-            .filter((call) => call.cmd === "player_set_geometry")
+            .filter((call) => call.cmd === 'player_set_geometry')
             .at(-1)?.args;
         return Array.isArray(geometry?.cutouts) && geometry.cutouts.length > 0;
     });
     await page.waitForTimeout(220);
-    if (await page.locator("#native-controls").isHidden())
+    if (await page.locator('#native-controls').isHidden())
         failures.push(
-            "[windows-player-auto-hide] barra não reapareceu ao mover o mouse",
+            '[windows-player-auto-hide] barra não reapareceu ao mover o mouse',
         );
 
-    await page.locator("#close-player").click();
+    await page.locator('#close-player').click();
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "player_close"),
+        window.__calls.some((call) => call.cmd === 'player_close'),
     );
     await page.evaluate(() =>
         window.__finishNativePlayer?.({ positionMs: 1000, durationMs: 5000 }),
     );
-    await page.locator("#player").waitFor({ state: "hidden" });
+    await page.locator('#player').waitFor({ state: 'hidden' });
     await page.close();
 }
 
@@ -777,50 +777,50 @@ async function checkWindowsNativePlayerSerialization() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
         userAgent:
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
     });
     await page.addInitScript(
         `window.__holdNativePlayer = true; ${fixturesWithConsent}`,
     );
     await page.goto(`${base}/#/detail/movie/tt1`);
-    await page.locator(".stream").waitFor({ state: "visible" });
-    await page.locator(".stream").click();
+    await page.locator('.stream').waitFor({ state: 'visible' });
+    await page.locator('.stream').click();
     await page.waitForFunction(
         () =>
-            window.__calls.filter((call) => call.cmd === "player_play")
+            window.__calls.filter((call) => call.cmd === 'player_play')
                 .length === 1,
     );
     await page.waitForFunction(
-        () => typeof window.__eventListeners["player-state"] === "function",
+        () => typeof window.__eventListeners['player-state'] === 'function',
     );
 
     // Trigger a second request while the first native session is still unresolved.
     await page.evaluate(() => {
         window.__secondNativePlayback = window.play(
             {
-                name: "Fonte do segundo título",
-                title: "720p",
-                url: "https://stream.test/second.mp4",
-                mimeType: "video/mp4",
+                name: 'Fonte do segundo título',
+                title: '720p',
+                url: 'https://stream.test/second.mp4',
+                mimeType: 'video/mp4',
             },
-            "Segundo título",
-            "tt-second",
-            { id: "tt-second", type: "movie", name: "Segundo título" },
+            'Segundo título',
+            'tt-second',
+            { id: 'tt-second', type: 'movie', name: 'Segundo título' },
             [],
         );
     });
     await page.waitForFunction(
         () =>
-            window.__calls.filter((call) => call.cmd === "skip_segments")
+            window.__calls.filter((call) => call.cmd === 'skip_segments')
                 .length >= 2,
     );
     const overlappingStarts = await page.evaluate(
         () =>
-            window.__calls.filter((call) => call.cmd === "player_play").length,
+            window.__calls.filter((call) => call.cmd === 'player_play').length,
     );
     if (overlappingStarts !== 1) {
         failures.push(
-            "[windows-player-session] uma segunda reprodução nativa foi iniciada antes do término da primeira",
+            '[windows-player-session] uma segunda reprodução nativa foi iniciada antes do término da primeira',
         );
     }
 
@@ -829,32 +829,32 @@ async function checkWindowsNativePlayerSerialization() {
     );
     await page.waitForFunction(
         () =>
-            window.__calls.filter((call) => call.cmd === "player_play")
+            window.__calls.filter((call) => call.cmd === 'player_play')
                 .length === 2,
     );
     await page.waitForFunction(
-        () => typeof window.__eventListeners["player-state"] === "function",
+        () => typeof window.__eventListeners['player-state'] === 'function',
     );
     try {
         await page.waitForFunction(() => {
-            const player = document.querySelector("#player");
+            const player = document.querySelector('#player');
             return (
-                document.querySelector("#player-title")?.textContent ===
-                    "Segundo título" &&
+                document.querySelector('#player-title')?.textContent ===
+                    'Segundo título' &&
                 player &&
-                !player.classList.contains("hidden") &&
+                !player.classList.contains('hidden') &&
                 history.state?.player === true
             );
         });
     } catch {
         failures.push(
-            "[windows-player-session] a limpeza da sessão antiga alterou o título, ocultou o player ou removeu seu estado de histórico",
+            '[windows-player-session] a limpeza da sessão antiga alterou o título, ocultou o player ou removeu seu estado de histórico',
         );
     }
     await page.evaluate(() =>
         window.__finishNativePlayer?.({ positionMs: 7000, durationMs: 10000 }),
     );
-    await page.locator("#player").waitFor({ state: "hidden" });
+    await page.locator('#player').waitFor({ state: 'hidden' });
     await page.close();
 }
 
@@ -862,39 +862,39 @@ async function checkWindowsOverlayFailureKeepsPlayback() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
         userAgent:
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
     });
     await page.addInitScript(`window.__holdNativePlayer = true;
     window.__rejectNativeGeometry = true; ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
-    await page.locator(".stream").waitFor({ state: "visible" });
-    await page.locator(".stream").click();
+    await page.locator('.stream').waitFor({ state: 'visible' });
+    await page.locator('.stream').click();
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "player_play"),
+        window.__calls.some((call) => call.cmd === 'player_play'),
     );
     await page.waitForFunction(() =>
-        document.body.innerText.includes("controles nativos do mpv"),
+        document.body.innerText.includes('controles nativos do mpv'),
     );
-    if (await page.locator("#player").isHidden())
+    if (await page.locator('#player').isHidden())
         failures.push(
-            "[windows-player-overlay-failure] falha na sobreposição encerrou ou ocultou o vídeo",
+            '[windows-player-overlay-failure] falha na sobreposição encerrou ou ocultou o vídeo',
         );
     if (
         await page.evaluate(() =>
-            window.__calls.some((call) => call.cmd === "player_close"),
+            window.__calls.some((call) => call.cmd === 'player_close'),
         )
     )
         failures.push(
-            "[windows-player-overlay-failure] player_close foi chamado apenas por falha da sobreposição",
+            '[windows-player-overlay-failure] player_close foi chamado apenas por falha da sobreposição',
         );
-    await page.locator("#close-player").click();
+    await page.locator('#close-player').click();
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "player_close"),
+        window.__calls.some((call) => call.cmd === 'player_close'),
     );
     await page.evaluate(() =>
         window.__finishNativePlayer?.({ positionMs: 1000, durationMs: 5000 }),
     );
-    await page.locator("#player").waitFor({ state: "hidden" });
+    await page.locator('#player').waitFor({ state: 'hidden' });
     await page.close();
 }
 
@@ -902,32 +902,32 @@ async function checkWindowsPlayerFailure() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
         userAgent:
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
     });
     await page.addInitScript(fixturesWithConsent);
     await page.addInitScript(() => {
         window.__rejectNativePlayer = true;
     });
     await page.goto(`${base}/#/detail/movie/tt1`);
-    await page.locator(".stream").waitFor({ state: "visible" });
-    await page.locator(".stream").click();
+    await page.locator('.stream').waitFor({ state: 'visible' });
+    await page.locator('.stream').click();
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "player_play"),
+        window.__calls.some((call) => call.cmd === 'player_play'),
     );
     const result = await page.evaluate(() => ({
         htmlSource:
-            document.querySelector("video")?.currentSrc ||
-            document.querySelector("video")?.src ||
-            "",
+            document.querySelector('video')?.currentSrc ||
+            document.querySelector('video')?.src ||
+            '',
         text: document.body.innerText,
     }));
     if (result.htmlSource)
         failures.push(
-            "[windows-player-failure] fallback HTML5 indevido após falha do mpv",
+            '[windows-player-failure] fallback HTML5 indevido após falha do mpv',
         );
-    if (!result.text.includes("falha mpv simulada"))
+    if (!result.text.includes('falha mpv simulada'))
         failures.push(
-            "[windows-player-failure] motivo real da falha do mpv não foi exibido",
+            '[windows-player-failure] motivo real da falha do mpv não foi exibido',
         );
     await page.close();
 }
@@ -935,48 +935,48 @@ async function checkWindowsPlayerFailure() {
 async function openAndroidComposeSourcePicker(page, beforeStreams = null) {
     await page.goto(`${base}/#/`);
     await page.waitForFunction(
-        () => window.CineHubNative?.sessionId === "session_0123456789",
+        () => window.CineHubNative?.sessionId === 'session_0123456789',
         null,
         { timeout: 15_000 },
     );
     if (beforeStreams) await page.evaluate(beforeStreams);
     const detailAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 1,
-            type: "detail_open",
-            payload: { id: "tt1", kind: "movie", contentKind: "" },
+            type: 'detail_open',
+            payload: { id: 'tt1', kind: 'movie', contentKind: '' },
         }),
     );
     if (!detailAccepted)
-        throw new Error("Compose detail_open event was rejected");
+        throw new Error('Compose detail_open event was rejected');
     await page.waitForFunction(
-        () => window.CineHubNative.currentScreen === "details",
+        () => window.CineHubNative.currentScreen === 'details',
         null,
         { timeout: 10_000 },
     );
     const streamsAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 2,
-            type: "stream_select",
+            type: 'stream_select',
             payload: {
-                action: "sources",
-                id: "tt1",
-                kind: "movie",
-                contentKind: "",
+                action: 'sources',
+                id: 'tt1',
+                kind: 'movie',
+                contentKind: '',
             },
         }),
     );
     if (!streamsAccepted)
-        throw new Error("Compose stream_select event was rejected");
+        throw new Error('Compose stream_select event was rejected');
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    call.args?.screen === "streams" &&
-                    JSON.parse(call.args?.payload || "{}").options?.length > 0,
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    call.args?.screen === 'streams' &&
+                    JSON.parse(call.args?.payload || '{}').options?.length > 0,
             ),
         null,
         { timeout: 30_000 },
@@ -986,97 +986,105 @@ async function openAndroidComposeSourcePicker(page, beforeStreams = null) {
 async function pickAndroidComposeStream(page) {
     const accepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 3,
-            type: "stream_pick",
-            payload: { index: "0", action: "play" },
+            type: 'stream_pick',
+            payload: { index: '0', action: 'play' },
         }),
     );
-    if (!accepted) throw new Error("Compose stream_pick event was rejected");
+    if (!accepted) throw new Error('Compose stream_pick event was rejected');
 }
 
 async function checkAndroidPlayer() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
     await page.addInitScript(() => {
-        Object.defineProperty(globalThis, "crypto", {
+        Object.defineProperty(globalThis, 'crypto', {
             configurable: true,
             value: undefined,
         });
     });
     await openAndroidComposeSourcePicker(page, () =>
         localStorage.setItem(
-            "progress",
+            'progress',
             JSON.stringify({
                 tt1: {
                     t: 123,
                     duration: 600,
                     updated: Date.now(),
                     watched: false,
-                    label: "Teste",
-                    seriesId: "tt1",
-                    type: "movie",
-                    name: "Título de teste",
+                    label: 'Teste',
+                    seriesId: 'tt1',
+                    type: 'movie',
+                    name: 'Título de teste',
                 },
             }),
         ),
     );
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "compose_init_trace"),
+        window.__calls.some((call) => call.cmd === 'compose_init_trace'),
     );
     const traceArgs = await page.evaluate(
-        () => window.__calls.find((call) => call.cmd === "compose_init_trace")?.args,
+        () =>
+            window.__calls.find((call) => call.cmd === 'compose_init_trace')
+                ?.args,
     );
-    if (!/^cinehub-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(traceArgs?.traceId || "")) {
+    if (
+        !/^cinehub-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(traceArgs?.traceId || '')
+    ) {
         failures.push(
-            "[compose-init] fallback sem crypto não gerou ID de rastreamento válido",
+            '[compose-init] fallback sem crypto não gerou ID de rastreamento válido',
         );
     }
     // A seleção de fontes é alcançada pela mesma ponte usada pelos botões Compose:
     // Home -> detalhe -> fontes -> selecionar primeira fonte; nenhum hash Web é usado.
     await pickAndroidComposeStream(page);
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "plugin:exoplayer|play"),
+        window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
     );
     const args = await page.evaluate(
         () =>
-            window.__calls.find((call) => call.cmd === "plugin:exoplayer|play")
+            window.__calls.find((call) => call.cmd === 'plugin:exoplayer|play')
                 ?.args,
     );
     if (args?.startMs !== 123000)
         failures.push(
-            "[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar",
+            '[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar',
         );
-    if (!/^android-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(args?.progressSessionId || ""))
+    if (
+        !/^android-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(
+            args?.progressSessionId || '',
+        )
+    )
         failures.push(
-            "[android-player] fallback sem crypto não gerou identificador de correlação válido",
+            '[android-player] fallback sem crypto não gerou identificador de correlação válido',
         );
-    const subtitles = JSON.parse(args?.subtitles || "[]");
+    const subtitles = JSON.parse(args?.subtitles || '[]');
     if (!Array.isArray(subtitles) || subtitles.length !== 1)
         failures.push(
-            "[android-player] legenda externa não foi enviada ao ExoPlayer",
+            '[android-player] legenda externa não foi enviada ao ExoPlayer',
         );
-    if (subtitles[0]?.language !== "pt" || subtitles[0]?.isDefault !== true)
+    if (subtitles[0]?.language !== 'pt' || subtitles[0]?.isDefault !== true)
         failures.push(
-            "[android-player] idioma/preferência da legenda não foi preservado",
+            '[android-player] idioma/preferência da legenda não foi preservado',
         );
     if (!subtitles[0]?.data?.length)
         failures.push(
-            "[android-player] conteúdo VTT não foi codificado para o ExoPlayer",
+            '[android-player] conteúdo VTT não foi codificado para o ExoPlayer',
         );
     if (args?.subtitlesDisabled !== false)
         failures.push(
-            "[android-player] preferência padrão de legendas foi enviada incorretamente",
+            '[android-player] preferência padrão de legendas foi enviada incorretamente',
         );
-    if (args?.subtitleLanguage !== "pt")
+    if (args?.subtitleLanguage !== 'pt')
         failures.push(
-            "[android-player] idioma de legenda preferido não foi enviado ao ExoPlayer",
+            '[android-player] idioma de legenda preferido não foi enviado ao ExoPlayer',
         );
     if (errors.length)
         failures.push(...errors.map((e) => `[android-player] ${e}`));
@@ -1087,10 +1095,10 @@ async function checkAndroidPlayerFallback() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
     await page.addInitScript(() => {
         window.__rejectNativePlayer = true;
@@ -1099,7 +1107,7 @@ async function checkAndroidPlayerFallback() {
     await pickAndroidComposeStream(page);
     await page.waitForFunction(
         () =>
-            window.__calls.some((call) => call.cmd === "plugin:exoplayer|play"),
+            window.__calls.some((call) => call.cmd === 'plugin:exoplayer|play'),
         null,
         { timeout: 30_000 },
     );
@@ -1107,60 +1115,60 @@ async function checkAndroidPlayerFallback() {
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    call.args?.screen === "streams" &&
-                    JSON.parse(call.args?.payload || "{}").message?.includes(
-                        "ExoPlayer não conseguiu iniciar",
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    call.args?.screen === 'streams' &&
+                    JSON.parse(call.args?.payload || '{}').message?.includes(
+                        'ExoPlayer não conseguiu iniciar',
                     ),
             ),
         { timeout: 10_000 },
     );
     const result = await page.evaluate(() => ({
         nativeAttempted: window.__calls.some(
-            (call) => call.cmd === "plugin:exoplayer|play",
+            (call) => call.cmd === 'plugin:exoplayer|play',
         ),
         webPlayerVisible: !document
-            .querySelector("#player")
-            ?.classList.contains("hidden"),
+            .querySelector('#player')
+            ?.classList.contains('hidden'),
         mediaProxy: window.__calls.some(
-            (call) => call.cmd === "media_proxy_url",
+            (call) => call.cmd === 'media_proxy_url',
         ),
         htmlVideoSource:
-            document.querySelector("video")?.currentSrc ||
-            document.querySelector("video")?.src ||
-            "",
+            document.querySelector('video')?.currentSrc ||
+            document.querySelector('video')?.src ||
+            '',
         nativeMessage:
             JSON.parse(
                 window.__calls
                     .filter(
                         (call) =>
                             call.cmd ===
-                                "plugin:exoplayer|update_compose_session" &&
-                            call.args?.screen === "streams",
+                                'plugin:exoplayer|update_compose_session' &&
+                            call.args?.screen === 'streams',
                     )
-                    .at(-1)?.args?.payload || "{}",
-            ).message || "",
+                    .at(-1)?.args?.payload || '{}',
+            ).message || '',
         activeScreen: window.CineHubNative.currentScreen,
     }));
     if (!result.nativeAttempted)
         failures.push(
-            "[android-player-failure] ExoPlayer nativo não foi tentado",
+            '[android-player-failure] ExoPlayer nativo não foi tentado',
         );
     if (result.webPlayerVisible || result.htmlVideoSource)
         failures.push(
-            "[android-player-failure] falha do ExoPlayer abriu o player HTML5 escondido",
+            '[android-player-failure] falha do ExoPlayer abriu o player HTML5 escondido',
         );
     if (!result.mediaProxy)
         failures.push(
-            "[android-player-failure] fonte HTTP não passou pela validação/proxy antes do player",
+            '[android-player-failure] fonte HTTP não passou pela validação/proxy antes do player',
         );
-    if (!result.nativeMessage.includes("ExoPlayer não conseguiu iniciar"))
+    if (!result.nativeMessage.includes('ExoPlayer não conseguiu iniciar'))
         failures.push(
-            "[android-player-failure] a falha não retornou à seleção Compose com mensagem",
+            '[android-player-failure] a falha não retornou à seleção Compose com mensagem',
         );
-    if (result.activeScreen !== "streams")
+    if (result.activeScreen !== 'streams')
         failures.push(
-            "[android-player-failure] a sessão Compose não retornou à lista de fontes",
+            '[android-player-failure] a sessão Compose não retornou à lista de fontes',
         );
     if (errors.length)
         failures.push(...errors.map((e) => `[android-player-failure] ${e}`));
@@ -1171,30 +1179,30 @@ async function checkUntrustedMetadataEscaping() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
     });
-    const payload = "<img src=x onerror=alert(1)>";
+    const payload = '<img src=x onerror=alert(1)>';
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
     await page.addInitScript((value) => {
         window.__maliciousMetaName = value;
     }, payload);
     await page.goto(`${base}/#/detail/movie/tt1`);
     await page.waitForFunction(() =>
-        document.querySelector("#view")?.textContent.includes("onerror"),
+        document.querySelector('#view')?.textContent.includes('onerror'),
     );
     const result = await page.evaluate(() => ({
-        injected: document.querySelector("#view img[onerror]") !== null,
+        injected: document.querySelector('#view img[onerror]') !== null,
         literal: document
-            .querySelector("#view")
-            ?.textContent.includes("<img src=x onerror=alert(1)>"),
+            .querySelector('#view')
+            ?.textContent.includes('<img src=x onerror=alert(1)>'),
     }));
     if (result.injected)
         failures.push(
-            "[security-xss] metadado de addon foi interpretado como HTML executável",
+            '[security-xss] metadado de addon foi interpretado como HTML executável',
         );
     if (!result.literal)
         failures.push(
-            "[security-xss] metadado não foi preservado como texto escapado",
+            '[security-xss] metadado não foi preservado como texto escapado',
         );
     if (errors.length)
         failures.push(...errors.map((e) => `[security-xss] ${e}`));
@@ -1206,73 +1214,73 @@ async function checkBackupImport() {
         viewport: { width: 1280, height: 800 },
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
     await page.goto(`${base}/#/library`);
     await page.waitForTimeout(200);
     const valid = JSON.stringify({
-        app: "CineHub",
+        app: 'CineHub',
         version: 1,
-        exportedAt: "2026-11-18T00:00:00.000Z",
+        exportedAt: '2026-11-18T00:00:00.000Z',
         favs: [
             {
-                id: "backup:movie",
-                type: "movie",
-                name: "Backup de teste",
-                poster: "",
-                releaseInfo: "",
+                id: 'backup:movie',
+                type: 'movie',
+                name: 'Backup de teste',
+                poster: '',
+                releaseInfo: '',
             },
         ],
         progress: {
-            "backup:movie": {
+            'backup:movie': {
                 t: 30,
                 duration: 100,
                 updated: 10,
-                name: "Backup de teste",
+                name: 'Backup de teste',
             },
         },
     });
-    await page.locator("#import-file").setInputFiles({
-        name: "backup.json",
-        mimeType: "application/json",
+    await page.locator('#import-file').setInputFiles({
+        name: 'backup.json',
+        mimeType: 'application/json',
         buffer: Buffer.from(valid),
     });
     await page.waitForFunction(() =>
         document
-            .querySelector("#toast")
-            ?.textContent.includes("Dados importados."),
+            .querySelector('#toast')
+            ?.textContent.includes('Dados importados.'),
     );
     const saved = await page.evaluate(() => ({
-        favs: JSON.parse(localStorage.getItem("favs") || "[]"),
-        progress: JSON.parse(localStorage.getItem("progress") || "{}"),
+        favs: JSON.parse(localStorage.getItem('favs') || '[]'),
+        progress: JSON.parse(localStorage.getItem('progress') || '{}'),
     }));
-    if (!saved.favs.some((item) => item.id === "backup:movie"))
-        errors.push("[backup] favorito não foi persistido após importação");
-    if (saved.progress["backup:movie"]?.t !== 30)
-        errors.push("[backup] progresso não foi persistido após importação");
+    if (!saved.favs.some((item) => item.id === 'backup:movie'))
+        errors.push('[backup] favorito não foi persistido após importação');
+    if (saved.progress['backup:movie']?.t !== 30)
+        errors.push('[backup] progresso não foi persistido após importação');
 
     const invalid = JSON.stringify({
-        app: "CineHub",
+        app: 'CineHub',
         version: 999,
         favs: [],
         progress: {},
     });
-    await page.locator("#import-file").setInputFiles({
-        name: "backup-invalido.json",
-        mimeType: "application/json",
+    await page.locator('#import-file').setInputFiles({
+        name: 'backup-invalido.json',
+        mimeType: 'application/json',
         buffer: Buffer.from(invalid),
     });
     await page.waitForFunction(() =>
         document
-            .querySelector("#toast")
-            ?.textContent.includes("Não consegui importar:"),
+            .querySelector('#toast')
+            ?.textContent.includes('Não consegui importar:'),
     );
     const afterInvalid = await page.evaluate(() => ({
-        favs: JSON.parse(localStorage.getItem("favs") || "[]"),
-        progress: JSON.parse(localStorage.getItem("progress") || "{}"),
+        favs: JSON.parse(localStorage.getItem('favs') || '[]'),
+        progress: JSON.parse(localStorage.getItem('progress') || '{}'),
     }));
     if (JSON.stringify(afterInvalid) !== JSON.stringify(saved))
-        errors.push("[backup] backup inválido alterou os dados existentes");
+        errors.push('[backup] backup inválido alterou os dados existentes');
     await page.close();
     if (errors.length) failures.push(...errors);
 }
@@ -1284,18 +1292,18 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         // Testa o layout 10-foot do frontend web em desktop; o Android de produção
         // usa a shell Compose e não deve validar a UI Web como fallback.
         userAgent:
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     const tvPageErrors = [];
-    page.on("pageerror", (error) => tvPageErrors.push(error.message));
+    page.on('pageerror', (error) => tvPageErrors.push(error.message));
     await page.addInitScript(() => {
         window.__tvShortcutKey = null;
         window.addEventListener(
-            "keydown",
+            'keydown',
             (event) => {
                 if (
-                    event.key === "/" ||
-                    event.code === "Slash" ||
+                    event.key === '/' ||
+                    event.code === 'Slash' ||
                     event.keyCode === 191
                 ) {
                     window.__tvShortcutKey = {
@@ -1303,7 +1311,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
                         code: event.code,
                         keyCode: event.keyCode,
                         shiftKey: event.shiftKey,
-                        target: event.target?.id || event.target?.tagName || "",
+                        target: event.target?.id || event.target?.tagName || '',
                     };
                 }
             },
@@ -1314,27 +1322,27 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     await page.addInitScript(() => {
         const applyTvMode = () => {
             if (!document.documentElement || !document.body) return false;
-            document.documentElement.classList.add("tv-mode");
-            document.body.classList.add("tv-mode");
+            document.documentElement.classList.add('tv-mode');
+            document.body.classList.add('tv-mode');
             const pixels = Math.max(screen.width || 0, screen.height || 0);
             if (pixels * Math.max(1, window.devicePixelRatio || 1) >= 3000) {
-                document.documentElement.classList.add("tv-4k");
-                document.body.classList.add("tv-4k");
+                document.documentElement.classList.add('tv-4k');
+                document.body.classList.add('tv-4k');
             }
             return true;
         };
         if (!applyTvMode()) {
             // addInitScript executa antes da criação de <body>; aguarda o DOM pronto
             // em vez de observar document.documentElement enquanto ele ainda é null.
-            document.addEventListener("DOMContentLoaded", applyTvMode, {
+            document.addEventListener('DOMContentLoaded', applyTvMode, {
                 once: true,
             });
         }
         const original = window.matchMedia.bind(window);
         window.matchMedia = (query) => {
             if (
-                query.includes("(pointer: none)") ||
-                query.includes("(hover: none)")
+                query.includes('(pointer: none)') ||
+                query.includes('(hover: none)')
             ) {
                 return {
                     matches: true,
@@ -1356,8 +1364,8 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     await page.waitForTimeout(350);
     if (
         !(await page
-            .locator("body")
-            .evaluate((el) => el.classList.contains("tv-mode")))
+            .locator('body')
+            .evaluate((el) => el.classList.contains('tv-mode')))
     )
         failures.push(`[${label}] interface dedicada não foi ativada`);
     const initialFocus = await page.evaluate(() => {
@@ -1365,10 +1373,10 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         return {
             insideContent: Boolean(
                 document
-                    .querySelector("#view")
+                    .querySelector('#view')
                     ?.contains(document.activeElement),
             ),
-            focusedSearch: document.activeElement?.id === "q",
+            focusedSearch: document.activeElement?.id === 'q',
             scrollY: window.scrollY,
             visible: Boolean(
                 rect &&
@@ -1396,7 +1404,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
             `[${label}] foco inicial não ficou visível dentro da viewport segura`,
         );
     const displayMode = await page.evaluate(() => ({
-        tv4k: document.body.classList.contains("tv-4k"),
+        tv4k: document.body.classList.contains('tv-4k'),
         screenPixels: Math.max(screen.width || 0, screen.height || 0),
         devicePixelRatio: Math.max(1, window.devicePixelRatio || 1),
     }));
@@ -1408,16 +1416,16 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         );
     const layout = await page.evaluate(() => {
         const cards = [
-            ...document.querySelectorAll("#view .strip .card"),
+            ...document.querySelectorAll('#view .strip .card'),
         ].slice(0, 6);
-        const heading = document.querySelector("#view > h1");
-        const sidebar = document.querySelector(".sidebar");
+        const heading = document.querySelector('#view > h1');
+        const sidebar = document.querySelector('.sidebar');
         const sidebarRect = sidebar.getBoundingClientRect();
         const sidebarStyle = getComputedStyle(sidebar);
-        const nav = document.querySelector("#nav-main");
+        const nav = document.querySelector('#nav-main');
         const navStyle = getComputedStyle(nav);
-        const topbar = document.querySelector(".topbar");
-        const main = document.querySelector("#main-content");
+        const topbar = document.querySelector('.topbar');
+        const main = document.querySelector('#main-content');
         const mainRect = main.getBoundingClientRect();
         const mainStyle = getComputedStyle(main);
         const headingRect = heading?.getBoundingClientRect();
@@ -1428,7 +1436,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
             headerSafeRight: parseFloat(sidebarStyle.paddingRight),
             navDirection: navStyle.flexDirection,
             navHeight: nav.getBoundingClientRect().height,
-            topbarHidden: getComputedStyle(topbar).display === "none",
+            topbarHidden: getComputedStyle(topbar).display === 'none',
             headingTop: headingRect?.top ?? Infinity,
             mainPaddingTop: parseFloat(mainStyle.paddingTop),
             contentLeft: mainRect.left + parseFloat(mainStyle.paddingLeft),
@@ -1444,17 +1452,17 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
             cardWidths: cards.map((card) => card.offsetWidth),
             posterRatios: cards.map((card) => {
                 const poster = card
-                    .querySelector(".poster")
+                    .querySelector('.poster')
                     ?.getBoundingClientRect();
                 return poster?.height ? poster.width / poster.height : 0;
             }),
             tvFont: getComputedStyle(document.body).fontFamily,
-            navLabels: [...document.querySelectorAll("#nav-main .lbl")].map(
+            navLabels: [...document.querySelectorAll('#nav-main .lbl')].map(
                 (label) => {
                     const range = document.createRange();
                     range.selectNodeContents(label);
                     const textRect = range.getBoundingClientRect();
-                    const linkRect = label.closest("a").getBoundingClientRect();
+                    const linkRect = label.closest('a').getBoundingClientRect();
                     return {
                         text: label.textContent.trim(),
                         clipped:
@@ -1468,7 +1476,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     });
     if (layout.headerBottom > layout.headerHeight + 1)
         failures.push(`[${label}] barra superior excede a altura definida`);
-    if (layout.navDirection !== "row")
+    if (layout.navDirection !== 'row')
         failures.push(
             `[${label}] destinos principais não estão organizados em uma TabRow horizontal`,
         );
@@ -1502,7 +1510,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         layout.contentRight > layout.viewportWidth - expectedSafeMargin + 1
     )
         failures.push(`[${label}] conteúdo fora da área segura horizontal`);
-    if (!layout.tvFont.toLowerCase().includes("roboto"))
+    if (!layout.tvFont.toLowerCase().includes('roboto'))
         failures.push(
             `[${label}] interface de TV não prioriza Roboto para textos utilitários`,
         );
@@ -1524,7 +1532,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         failures.push(
             `[${label}] catálogo não renderizou cartazes suficientes para validar o layout`,
         );
-    if (layout.cardFlexBasis === "auto")
+    if (layout.cardFlexBasis === 'auto')
         failures.push(
             `[${label}] cartazes do trilho perderam a largura fixa da interface de TV`,
         );
@@ -1547,41 +1555,41 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         )
     )
         failures.push(`[${label}] layout TV apresenta overflow horizontal`);
-    const first = page.locator("#view .strip a").first();
+    const first = page.locator('#view .strip a').first();
     await first.focus();
     const focusStyle = await first.evaluate((el) => ({
         transform: getComputedStyle(el).transform,
         outlineWidth: getComputedStyle(el).outlineWidth,
     }));
-    if (focusStyle.transform !== "none")
+    if (focusStyle.transform !== 'none')
         failures.push(
             `[${label}] cartão focado está sendo ampliado em vez de usar o contorno padrão de TV`,
         );
-    if (focusStyle.outlineWidth !== "3px")
+    if (focusStyle.outlineWidth !== '3px')
         failures.push(`[${label}] cartão focado não apresenta contorno de 3px`);
-    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press('ArrowLeft');
     if (
         await page.evaluate(
             () =>
                 document.activeElement !==
-                document.querySelector("#view .strip a"),
+                document.querySelector('#view .strip a'),
         )
     )
         failures.push(`[${label}] início do trilho deve manter foco sem wrap`);
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press('ArrowUp');
     if (
         (await page.evaluate(() => document.activeElement?.id)) !==
-        "catalog-search-input"
+        'catalog-search-input'
     ) {
         failures.push(
             `[${label}] UP no primeiro trilho não alcançou a busca contextual do catálogo`,
         );
     }
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press('ArrowUp');
     if (
         !(await page.evaluate(() =>
             document
-                .querySelector("#nav-main")
+                .querySelector('#nav-main')
                 .contains(document.activeElement),
         ))
     ) {
@@ -1591,10 +1599,10 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
     }
 
     const secondaryScreens = [
-        ["#/library", "#view > h1", "biblioteca"],
-        ["#/settings", ".settings-page", "configurações"],
-        ["#/search?q=teste", "#sf", "pesquisa"],
-        ["#/detail/movie/tt1", ".hero h1", "detalhes"],
+        ['#/library', '#view > h1', 'biblioteca'],
+        ['#/settings', '.settings-page', 'configurações'],
+        ['#/search?q=teste', '#sf', 'pesquisa'],
+        ['#/detail/movie/tt1', '.hero h1', 'detalhes'],
     ];
     for (const [route, readySelector, screenName] of secondaryScreens) {
         await page.evaluate((nextRoute) => {
@@ -1602,13 +1610,13 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         }, route);
         await page
             .locator(readySelector)
-            .waitFor({ state: "visible", timeout: 8000 });
+            .waitFor({ state: 'visible', timeout: 8000 });
         const screenLayout = await page.evaluate(() => {
             const visible = (el) => {
                 const style = getComputedStyle(el);
                 return (
-                    style.display !== "none" &&
-                    style.visibility !== "hidden" &&
+                    style.display !== 'none' &&
+                    style.visibility !== 'hidden' &&
                     el.getClientRects().length > 0
                 );
             };
@@ -1624,7 +1632,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
                 shortControls: controls
                     .filter((el) => el.getBoundingClientRect().height < 48)
                     .map((el) => el.id || el.className || el.tagName),
-                tvMode: document.body.classList.contains("tv-mode"),
+                tvMode: document.body.classList.contains('tv-mode'),
             };
         });
         if (!screenLayout.tvMode)
@@ -1637,45 +1645,45 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
             );
         if (screenLayout.shortControls.length)
             failures.push(
-                `[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(", ")}`,
+                `[${label}] controles pequenos na tela de ${screenName}: ${screenLayout.shortControls.join(', ')}`,
             );
     }
 
     // Regressão: a proporção fixa do cartão dos trilhos não pode virar altura na grade da Biblioteca.
     await page.evaluate(() => {
         localStorage.setItem(
-            "favs",
+            'favs',
             JSON.stringify([
                 {
-                    id: "tv-library-regression-1",
-                    type: "movie",
-                    name: "Favorito de teste um",
-                    poster: "",
-                    releaseInfo: "2026",
+                    id: 'tv-library-regression-1',
+                    type: 'movie',
+                    name: 'Favorito de teste um',
+                    poster: '',
+                    releaseInfo: '2026',
                 },
                 {
-                    id: "tv-library-regression-2",
-                    type: "movie",
-                    name: "Favorito de teste dois",
-                    poster: "",
-                    releaseInfo: "2025",
+                    id: 'tv-library-regression-2',
+                    type: 'movie',
+                    name: 'Favorito de teste dois',
+                    poster: '',
+                    releaseInfo: '2025',
                 },
             ]),
         );
-        location.hash = "#/library";
+        location.hash = '#/library';
     });
     await page
-        .locator(".favcell .card")
+        .locator('.favcell .card')
         .first()
-        .waitFor({ state: "visible", timeout: 8000 });
+        .waitFor({ state: 'visible', timeout: 8000 });
     const libraryCardLayout = await page.evaluate(() => {
-        const card = document.querySelector(".grid .favcell > .card");
-        const cell = card?.closest(".favcell");
-        const remove = cell?.querySelector("[data-remove]");
+        const card = document.querySelector('.grid .favcell > .card');
+        const cell = card?.closest('.favcell');
+        const remove = cell?.querySelector('[data-remove]');
         const cardRect = card?.getBoundingClientRect();
         const cellRect = cell?.getBoundingClientRect();
         const contentBottom =
-            card?.querySelector(".small")?.getBoundingClientRect().bottom ??
+            card?.querySelector('.small')?.getBoundingClientRect().bottom ??
             cardRect?.bottom;
         const removeRect = remove?.getBoundingClientRect();
         return {
@@ -1689,7 +1697,7 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
             ),
         };
     });
-    if (libraryCardLayout.flexBasis !== "auto")
+    if (libraryCardLayout.flexBasis !== 'auto')
         failures.push(
             `[${label}] cartão da Biblioteca herdou flex-basis fixo dos trilhos TV`,
         );
@@ -1707,67 +1715,67 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
 
     // Regressão: em Google TV, / deve abrir e focar a pesquisa visível da TabRow.
     await page.evaluate(() => {
-        location.hash = "#/movies";
+        location.hash = '#/movies';
     });
     await page
-        .locator("#view .strip a")
+        .locator('#view .strip a')
         .first()
-        .waitFor({ state: "visible", timeout: 8000 });
-    await page.locator("#view .strip a").first().focus();
+        .waitFor({ state: 'visible', timeout: 8000 });
+    await page.locator('#view .strip a').first().focus();
     if (
         await page.evaluate(
             () =>
                 document.activeElement !==
-                document.querySelector("#view .strip a"),
+                document.querySelector('#view .strip a'),
         )
     ) {
         failures.push(
             `[${label}] o foco do cartão deve permanecer no conteúdo antes do atalho global`,
         );
     }
-    await page.keyboard.press("/");
+    await page.keyboard.press('/');
     await page.waitForTimeout(100);
     const slashSearchFocus = await page.evaluate(() => {
-        const input = document.querySelector("#sq");
+        const input = document.querySelector('#sq');
         const rect = input?.getBoundingClientRect();
         const style = input ? getComputedStyle(input) : null;
         return {
-            route: location.hash.split("?")[0],
-            focused: document.activeElement?.id === "sq",
+            route: location.hash.split('?')[0],
+            focused: document.activeElement?.id === 'sq',
             visible: Boolean(
                 rect &&
                     rect.width > 0 &&
                     rect.height > 0 &&
-                    style?.display !== "none" &&
-                    style?.visibility !== "hidden" &&
+                    style?.display !== 'none' &&
+                    style?.visibility !== 'hidden' &&
                     input?.getClientRects().length,
             ),
             inputExists: Boolean(input),
-            bodyTvMode: document.body.classList.contains("tv-mode"),
-            htmlTvMode: document.documentElement.classList.contains("tv-mode"),
+            bodyTvMode: document.body.classList.contains('tv-mode'),
+            htmlTvMode: document.documentElement.classList.contains('tv-mode'),
             activeElement: {
-                id: document.activeElement?.id || "",
-                tag: document.activeElement?.tagName || "",
+                id: document.activeElement?.id || '',
+                tag: document.activeElement?.tagName || '',
                 className:
-                    typeof document.activeElement?.className === "string"
+                    typeof document.activeElement?.className === 'string'
                         ? document.activeElement.className
-                        : "",
+                        : '',
             },
-            topSearchFocused: document.activeElement?.id === "q",
+            topSearchFocused: document.activeElement?.id === 'q',
             catalogSearchExists: Boolean(
-                document.querySelector("#catalog-search-input"),
+                document.querySelector('#catalog-search-input'),
             ),
             playerHidden:
                 document
-                    .querySelector("#player")
-                    ?.classList.contains("hidden") ?? null,
-            confirmOpen: document.querySelector("#confirm")?.open ?? null,
+                    .querySelector('#player')
+                    ?.classList.contains('hidden') ?? null,
+            confirmOpen: document.querySelector('#confirm')?.open ?? null,
             key: window.__tvShortcutKey,
             viewText:
-                document.querySelector("#view")?.innerText?.slice(0, 300) || "",
+                document.querySelector('#view')?.innerText?.slice(0, 300) || '',
         };
     });
-    if (slashSearchFocus.route !== "#/search")
+    if (slashSearchFocus.route !== '#/search')
         failures.push(
             `[${label}] atalho / não abriu a pesquisa da TabRow: ${JSON.stringify({ ...slashSearchFocus, pageErrors: tvPageErrors })}`,
         );
@@ -1777,9 +1785,9 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         );
 
     const compactLayout = await page.evaluate(() => {
-        const main = document.querySelector("#main-content");
-        const billboard = document.createElement("section");
-        billboard.className = "billboard";
+        const main = document.querySelector('#main-content');
+        const billboard = document.createElement('section');
+        billboard.className = 'billboard';
         billboard.innerHTML = `<div class="billboard-slide is-active">
       <div class="billboard-info">
         <h2>Um título de destaque propositalmente longo para validar duas linhas completas</h2>
@@ -1789,11 +1797,11 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
       </div>
     </div>`;
         main.prepend(billboard);
-        billboard.style.animation = "none";
-        const slide = billboard.querySelector(".billboard-slide");
-        const info = billboard.querySelector(".billboard-info");
-        slide.style.transition = "none";
-        info.style.animation = "none";
+        billboard.style.animation = 'none';
+        const slide = billboard.querySelector('.billboard-slide');
+        const info = billboard.querySelector('.billboard-info');
+        slide.style.transition = 'none';
+        info.style.animation = 'none';
         const slideRect = slide.getBoundingClientRect();
         const infoRect = info.getBoundingClientRect();
         const billboardResult = {
@@ -1806,14 +1814,14 @@ async function checkTv(viewport, label, deviceScaleFactor = 1) {
         };
         billboard.remove();
 
-        const dialog = document.createElement("dialog");
+        const dialog = document.createElement('dialog');
         dialog.innerHTML =
             '<form method="dialog" class="dialog-box"><p>Confirme esta ação</p><div class="dialog-actions"><button value="cancel">Cancelar</button></div></form>';
         document.body.append(dialog);
         dialog.showModal();
         const dialogRect = dialog.getBoundingClientRect();
         const formRect = dialog
-            .querySelector(".dialog-box")
+            .querySelector('.dialog-box')
             .getBoundingClientRect();
         const dialogResult = {
             width: dialogRect.width,
@@ -1844,56 +1852,56 @@ async function checkBillboardAndSeriesFocus() {
     });
     await billboardPage.addInitScript(fixturesWithConsent);
     await billboardPage.goto(`${base}/#/`);
-    const toggle = billboardPage.locator("#billboard .billboard-toggle");
-    await toggle.waitFor({ state: "visible", timeout: 8000 });
+    const toggle = billboardPage.locator('#billboard .billboard-toggle');
+    await toggle.waitFor({ state: 'visible', timeout: 8000 });
     const activeSlide = billboardPage.locator(
-        "#billboard .billboard-slide.is-active",
+        '#billboard .billboard-slide.is-active',
     );
-    const primaryAction = activeSlide.locator(".btn-light");
-    if (!(await primaryAction.textContent())?.includes("Assistir agora"))
-        failures.push("[UX] CTA principal do destaque não está disponível");
-    if (!(await primaryAction.getAttribute("href"))?.startsWith("#/detail/"))
-        failures.push("[UX] CTA do destaque não abre a página de detalhes");
+    const primaryAction = activeSlide.locator('.btn-light');
+    if (!(await primaryAction.textContent())?.includes('Assistir agora'))
+        failures.push('[UX] CTA principal do destaque não está disponível');
+    if (!(await primaryAction.getAttribute('href'))?.startsWith('#/detail/'))
+        failures.push('[UX] CTA do destaque não abre a página de detalhes');
     const certification = await activeSlide
-        .locator(".billboard-certification")
+        .locator('.billboard-certification')
         .textContent();
-    if (!certification?.includes("12")) {
+    if (!certification?.includes('12')) {
         failures.push(
-            "[UX] classificação indicativa não foi exibida no destaque",
+            '[UX] classificação indicativa não foi exibida no destaque',
         );
     }
-    const rating = await activeSlide.locator(".billboard-rating").textContent();
-    if (!rating?.includes("8.4")) {
-        failures.push("[UX] nota IMDb não foi exibida no destaque");
+    const rating = await activeSlide.locator('.billboard-rating').textContent();
+    if (!rating?.includes('8.4')) {
+        failures.push('[UX] nota IMDb não foi exibida no destaque');
     }
-    if ((await activeSlide.locator(".billboard-genre").count()) !== 3) {
-        failures.push("[UX] gêneros do destaque não foram renderizados");
+    if ((await activeSlide.locator('.billboard-genre').count()) !== 3) {
+        failures.push('[UX] gêneros do destaque não foram renderizados');
     }
-    const logo = activeSlide.locator(".billboard-logo");
-    await logo.waitFor({ state: "attached" });
+    const logo = activeSlide.locator('.billboard-logo');
+    await logo.waitFor({ state: 'attached' });
     await billboardPage.waitForFunction(() =>
         document
             .querySelector(
-                "#billboard .billboard-slide.is-active .billboard-logo",
+                '#billboard .billboard-slide.is-active .billboard-logo',
             )
-            ?.getAttribute("src")
-            ?.includes("/image/"),
+            ?.getAttribute('src')
+            ?.includes('/image/'),
     );
-    const logoSource = await logo.getAttribute("src");
-    if (!logoSource?.includes("/image/")) {
+    const logoSource = await logo.getAttribute('src');
+    if (!logoSource?.includes('/image/')) {
         failures.push(
-            "[UX] logo do addon não foi restaurado após validação pelo proxy de imagens",
+            '[UX] logo do addon não foi restaurado após validação pelo proxy de imagens',
         );
     }
     await toggle.click();
     if (
-        (await toggle.getAttribute("aria-pressed")) !== "true" ||
-        (await toggle.textContent())?.trim() !== "Retomar"
+        (await toggle.getAttribute('aria-pressed')) !== 'true' ||
+        (await toggle.textContent())?.trim() !== 'Retomar'
     )
-        failures.push("[UX] botão não pausou ou não anunciou o estado");
+        failures.push('[UX] botão não pausou ou não anunciou o estado');
     await toggle.click();
-    if ((await toggle.getAttribute("aria-pressed")) !== "false")
-        failures.push("[UX] botão não retomou a rotação");
+    if ((await toggle.getAttribute('aria-pressed')) !== 'false')
+        failures.push('[UX] botão não retomou a rotação');
     await billboardPage.close();
 
     // A rota de série é exercitada em um contexto limpo para que o teste de foco
@@ -1902,9 +1910,9 @@ async function checkBillboardAndSeriesFocus() {
         viewport: { width: 1280, height: 800 },
     });
     const seriesPageErrors = [];
-    seriesPage.on("pageerror", (error) => seriesPageErrors.push(error.message));
-    seriesPage.on("console", (message) => {
-        if (message.type() === "error") seriesPageErrors.push(message.text());
+    seriesPage.on('pageerror', (error) => seriesPageErrors.push(error.message));
+    seriesPage.on('console', (message) => {
+        if (message.type() === 'error') seriesPageErrors.push(message.text());
     });
     await seriesPage.addInitScript(fixturesWithConsent);
     await seriesPage.goto(`${base}/#/detail/series/series-test`);
@@ -1912,7 +1920,7 @@ async function checkBillboardAndSeriesFocus() {
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "meta" && call.args?.id === "series-test",
+                    call.cmd === 'meta' && call.args?.id === 'series-test',
             ),
         null,
         { timeout: 8000 },
@@ -1925,14 +1933,14 @@ async function checkBillboardAndSeriesFocus() {
             userAgent: navigator.userAgent,
             title: document.title,
             viewText:
-                document.querySelector("#view")?.innerText?.slice(0, 800) || "",
+                document.querySelector('#view')?.innerText?.slice(0, 800) || '',
             viewHtml:
-                document.querySelector("#view")?.innerHTML?.slice(0, 2400) ||
-                "",
+                document.querySelector('#view')?.innerHTML?.slice(0, 2400) ||
+                '',
             hasCineHubLib: Boolean(window.CineHubLib),
-            isSeriesLike: window.CineHubLib?.isSeriesLike?.("series") ?? null,
+            isSeriesLike: window.CineHubLib?.isSeriesLike?.('series') ?? null,
             metaCalls: window.__calls
-                .filter((call) => call.cmd === "meta")
+                .filter((call) => call.cmd === 'meta')
                 .map((call) => ({
                     args: call.args,
                     result: window.__lastMetaResult || null,
@@ -1946,15 +1954,15 @@ async function checkBillboardAndSeriesFocus() {
     if (
         (await seriesPage.evaluate(
             () => document.activeElement?.dataset.watch,
-        )) !== "episode-1"
+        )) !== 'episode-1'
     )
-        failures.push("[UX] marcar episódio como assistido perdeu o foco");
+        failures.push('[UX] marcar episódio como assistido perdeu o foco');
     await seriesPage.locator('.seasons .chip[data-s="2"]').click();
     if (
         (await seriesPage.evaluate(() => document.activeElement?.dataset.s)) !==
-        "2"
+        '2'
     )
-        failures.push("[UX] trocar temporada perdeu o foco");
+        failures.push('[UX] trocar temporada perdeu o foco');
     await seriesPage.close();
 }
 
@@ -1967,12 +1975,12 @@ async function checkExpandableCatalogPreviews() {
         const nativeMatchMedia = window.matchMedia.bind(window);
         window.matchMedia = (query) => {
             const mediaQuery = nativeMatchMedia(query);
-            if (query !== "(hover: hover) and (pointer: fine)") {
+            if (query !== '(hover: hover) and (pointer: fine)') {
                 return mediaQuery;
             }
             return new Proxy(mediaQuery, {
                 get(target, property, receiver) {
-                    if (property === "matches") return true;
+                    if (property === 'matches') return true;
                     return Reflect.get(target, property, receiver);
                 },
             });
@@ -1982,56 +1990,56 @@ async function checkExpandableCatalogPreviews() {
     // O primeiro cartão visual pode variar com fileiras de progresso/biblioteca.
     // Selecione o ID conhecido pelo fixture para validar especificamente o meta lazy.
     const firstCard = page.locator('#view .card[data-meta-id="ttcatalog0"]');
-    await firstCard.waitFor({ state: "visible", timeout: 8000 });
+    await firstCard.waitFor({ state: 'visible', timeout: 8000 });
     await firstCard.hover();
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (entry) =>
-                    entry.cmd === "meta" &&
-                    entry.args?.id === "ttcatalog0" &&
-                    entry.args?.kind === "movie",
+                    entry.cmd === 'meta' &&
+                    entry.args?.id === 'ttcatalog0' &&
+                    entry.args?.kind === 'movie',
             ),
         null,
         { timeout: 5000 },
     );
-    const preview = page.locator("body > .card-preview");
-    await preview.waitFor({ state: "visible", timeout: 5000 });
-    if (!(await preview.innerText()).includes("2026"))
-        failures.push("[hover-card] ano não foi exibido na prévia");
-    if (!(await preview.innerText()).includes("8.4"))
-        failures.push("[hover-card] nota IMDb não foi exibida na prévia");
-    if (!(await preview.innerText()).includes("Ação"))
-        failures.push("[hover-card] gêneros não foram exibidos na prévia");
-    if (!(await preview.innerText()).includes("aventura de teste"))
-        failures.push("[hover-card] descrição não foi exibida na prévia");
-    const trailer = preview.locator(".card-preview-video iframe");
-    await trailer.waitFor({ state: "attached", timeout: 5000 });
-    const trailerSrc = await trailer.getAttribute("src");
+    const preview = page.locator('body > .card-preview');
+    await preview.waitFor({ state: 'visible', timeout: 5000 });
+    if (!(await preview.innerText()).includes('2026'))
+        failures.push('[hover-card] ano não foi exibido na prévia');
+    if (!(await preview.innerText()).includes('8.4'))
+        failures.push('[hover-card] nota IMDb não foi exibida na prévia');
+    if (!(await preview.innerText()).includes('Ação'))
+        failures.push('[hover-card] gêneros não foram exibidos na prévia');
+    if (!(await preview.innerText()).includes('aventura de teste'))
+        failures.push('[hover-card] descrição não foi exibida na prévia');
+    const trailer = preview.locator('.card-preview-video iframe');
+    await trailer.waitFor({ state: 'attached', timeout: 5000 });
+    const trailerSrc = await trailer.getAttribute('src');
     if (
-        !trailerSrc?.startsWith("https://www.youtube-nocookie.com/embed/") ||
-        !trailerSrc.includes("mute=1")
+        !trailerSrc?.startsWith('https://www.youtube-nocookie.com/embed/') ||
+        !trailerSrc.includes('mute=1')
     )
         failures.push(
-            "[hover-card] trailer não foi carregado em modo sem som e com domínio privacy-enhanced",
+            '[hover-card] trailer não foi carregado em modo sem som e com domínio privacy-enhanced',
         );
     await page.mouse.move(5, 5);
-    await trailer.waitFor({ state: "detached", timeout: 3000 });
-    if ((await firstCard.getAttribute("aria-expanded")) !== "false")
-        failures.push("[hover-card] cartão não fechou ao sair do pôster");
+    await trailer.waitFor({ state: 'detached', timeout: 3000 });
+    if ((await firstCard.getAttribute('aria-expanded')) !== 'false')
+        failures.push('[hover-card] cartão não fechou ao sair do pôster');
 
-    const noTrailerCard = page.locator("#view .card").nth(1);
+    const noTrailerCard = page.locator('#view .card').nth(1);
     await noTrailerCard.hover();
     await page
-        .locator("body > .card-preview")
-        .waitFor({ state: "visible", timeout: 5000 });
+        .locator('body > .card-preview')
+        .waitFor({ state: 'visible', timeout: 5000 });
     if (
         await page
-            .locator("body > .card-preview .card-preview-video iframe")
+            .locator('body > .card-preview .card-preview-video iframe')
             .count()
     )
         failures.push(
-            "[hover-card] fallback sem trailer criou um iframe indevido",
+            '[hover-card] fallback sem trailer criou um iframe indevido',
         );
     await page.close();
 
@@ -2040,36 +2048,36 @@ async function checkExpandableCatalogPreviews() {
     const tvPage = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await tvPage.addInitScript(fixturesWithConsent);
     await tvPage.addInitScript(() => {
         document.addEventListener(
-            "DOMContentLoaded",
+            'DOMContentLoaded',
             () => {
-                document.body.classList.add("tv-mode");
-                document.documentElement.classList.add("tv-mode");
+                document.body.classList.add('tv-mode');
+                document.documentElement.classList.add('tv-mode');
             },
             { once: true },
         );
     });
     await tvPage.goto(`${base}/#/`);
-    const tvCard = tvPage.locator("#view .card").first();
-    await tvCard.waitFor({ state: "visible", timeout: 8000 });
+    const tvCard = tvPage.locator('#view .card').first();
+    await tvCard.waitFor({ state: 'visible', timeout: 8000 });
     await tvCard.focus();
     await tvPage
-        .locator("body > .card-preview")
-        .waitFor({ state: "visible", timeout: 5000 });
+        .locator('body > .card-preview')
+        .waitFor({ state: 'visible', timeout: 5000 });
     if (
         await tvPage
-            .locator("body > .card-preview .card-preview-video iframe")
+            .locator('body > .card-preview .card-preview-video iframe')
             .count()
     )
         failures.push(
-            "[hover-card-tv] foco D-pad carregou iframe de trailer no modo TV",
+            '[hover-card-tv] foco D-pad carregou iframe de trailer no modo TV',
         );
-    if (!((await tvCard.getAttribute("aria-expanded")) === "true"))
-        failures.push("[hover-card-tv] foco não anunciou prévia expandida");
+    if (!((await tvCard.getAttribute('aria-expanded')) === 'true'))
+        failures.push('[hover-card-tv] foco não anunciou prévia expandida');
     await tvPage.close();
 }
 
@@ -2077,72 +2085,72 @@ async function checkAndroidComposeConsent() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await page.addInitScript(fixtures);
     await page.goto(`${base}/#/`);
     await page.waitForFunction(
         () =>
             window.__calls.some(
-                (call) => call.cmd === "plugin:exoplayer|open_compose_session",
+                (call) => call.cmd === 'plugin:exoplayer|open_compose_session',
             ),
         null,
         { timeout: 15_000 },
     );
     const initial = await page.evaluate(() => {
         const call = window.__calls.find(
-            (entry) => entry.cmd === "plugin:exoplayer|open_compose_session",
+            (entry) => entry.cmd === 'plugin:exoplayer|open_compose_session',
         );
         return {
-            payload: JSON.parse(call?.args?.payload || "{}"),
+            payload: JSON.parse(call?.args?.payload || '{}'),
             consentDialog:
-                document.querySelector("#telemetry-consent-title") !== null,
-            consentStored: localStorage.getItem("cinehubTelemetryConsent"),
+                document.querySelector('#telemetry-consent-title') !== null,
+            consentStored: localStorage.getItem('cinehubTelemetryConsent'),
         };
     });
     if (initial.payload.telemetryConsentRequired !== true) {
         failures.push(
-            "[android-consent] primeiro início não abriu a decisão de consentimento na sessão Compose",
+            '[android-consent] primeiro início não abriu a decisão de consentimento na sessão Compose',
         );
     }
     if (initial.consentDialog)
         failures.push(
-            "[android-consent] diálogo HTML antigo ainda aparece no Android",
+            '[android-consent] diálogo HTML antigo ainda aparece no Android',
         );
     if (initial.consentStored !== null)
         failures.push(
-            "[android-consent] consentimento foi gravado sem decisão do usuário",
+            '[android-consent] consentimento foi gravado sem decisão do usuário',
         );
 
     const accepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 1,
-            type: "telemetry_consent",
-            payload: { allowed: "false" },
+            type: 'telemetry_consent',
+            payload: { allowed: 'false' },
         }),
     );
     if (!accepted)
         failures.push(
-            "[android-consent] a ponte rejeitou a decisão explícita do usuário",
+            '[android-consent] a ponte rejeitou a decisão explícita do usuário',
         );
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    JSON.parse(call.args?.payload || "{}")
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    JSON.parse(call.args?.payload || '{}')
                         .telemetryConsentRequired === false,
             ),
         { timeout: 8_000 },
     );
     const finalState = await page.evaluate(() => ({
         enabled: window.CineHubTelemetry.isEnabled(),
-        decision: localStorage.getItem("cinehubTelemetryConsent"),
+        decision: localStorage.getItem('cinehubTelemetryConsent'),
     }));
-    if (finalState.enabled || finalState.decision !== "false") {
+    if (finalState.enabled || finalState.decision !== 'false') {
         failures.push(
-            "[android-consent] recusa não persistiu com telemetria desativada",
+            '[android-consent] recusa não persistiu com telemetria desativada',
         );
     }
     await page.close();
@@ -2150,14 +2158,14 @@ async function checkAndroidComposeConsent() {
     const storageFailurePage = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await storageFailurePage.addInitScript(fixtures);
     await storageFailurePage.goto(`${base}/#/`);
     await storageFailurePage.waitForFunction(
         () =>
             window.__calls.some(
-                (call) => call.cmd === "plugin:exoplayer|open_compose_session",
+                (call) => call.cmd === 'plugin:exoplayer|open_compose_session',
             ),
         null,
         { timeout: 15_000 },
@@ -2165,29 +2173,29 @@ async function checkAndroidComposeConsent() {
     await storageFailurePage.evaluate(() => {
         const originalSetItem = Storage.prototype.setItem;
         Storage.prototype.setItem = function (key, value) {
-            if (key === "cinehubTelemetryConsent")
-                throw new Error("storage indisponível");
+            if (key === 'cinehubTelemetryConsent')
+                throw new Error('storage indisponível');
             return originalSetItem.call(this, key, value);
         };
     });
     const failureAccepted = await storageFailurePage.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 1,
-            type: "telemetry_consent",
-            payload: { allowed: "true" },
+            type: 'telemetry_consent',
+            payload: { allowed: 'true' },
         }),
     );
     if (!failureAccepted)
         failures.push(
-            "[android-consent] a ponte rejeitou o evento de consentimento com storage indisponível",
+            '[android-consent] a ponte rejeitou o evento de consentimento com storage indisponível',
         );
     await storageFailurePage.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    JSON.parse(call.args?.payload || "{}")
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    JSON.parse(call.args?.payload || '{}')
                         .telemetryConsentRequired === true,
             ),
         { timeout: 8_000 },
@@ -2199,9 +2207,9 @@ async function checkAndroidComposeConsent() {
             window.__calls
                 .filter(
                     (call) =>
-                        call.cmd === "plugin:exoplayer|update_compose_session",
+                        call.cmd === 'plugin:exoplayer|update_compose_session',
                 )
-                .at(-1)?.args?.payload || "{}",
+                .at(-1)?.args?.payload || '{}',
         ).telemetryConsentRequired,
         notice:
             JSON.parse(
@@ -2209,10 +2217,10 @@ async function checkAndroidComposeConsent() {
                     .filter(
                         (call) =>
                             call.cmd ===
-                            "plugin:exoplayer|update_compose_session",
+                            'plugin:exoplayer|update_compose_session',
                     )
-                    .at(-1)?.args?.payload || "{}",
-            ).message || "",
+                    .at(-1)?.args?.payload || '{}',
+            ).message || '',
     }));
     if (
         failedPersistence.enabled ||
@@ -2220,12 +2228,12 @@ async function checkAndroidComposeConsent() {
         !failedPersistence.promptPending
     ) {
         failures.push(
-            "[android-consent] falha ao persistir não manteve a telemetria bloqueada e o consentimento pendente",
+            '[android-consent] falha ao persistir não manteve a telemetria bloqueada e o consentimento pendente',
         );
     }
-    if (!failedPersistence.notice.includes("consentimento continua pendente")) {
+    if (!failedPersistence.notice.includes('consentimento continua pendente')) {
         failures.push(
-            "[android-consent] falha de persistência não foi explicada ao usuário",
+            '[android-consent] falha de persistência não foi explicada ao usuário',
         );
     }
     await storageFailurePage.close();
@@ -2235,7 +2243,7 @@ async function checkAndroidComposeBootstrapIsSingleFlight() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await page.addInitScript(`${fixturesWithConsent}
 (() => {
@@ -2258,16 +2266,16 @@ async function checkAndroidComposeBootstrapIsSingleFlight() {
         timeout: 8_000,
     });
     await page.evaluate(() => {
-        location.hash = "#/movies";
+        location.hash = '#/movies';
     });
     await page.waitForTimeout(100);
     const state = await page.evaluate(() => ({
         homeCatalogCalls: window.__homeCatalogCalls,
         hash: location.hash,
     }));
-    if (state.homeCatalogCalls !== 3 || state.hash !== "#/") {
+    if (state.homeCatalogCalls !== 3 || state.hash !== '#/') {
         failures.push(
-            "[android-compose] hashchange durante bootstrap iniciou carga duplicada ou manteve rota Web: " +
+            '[android-compose] hashchange durante bootstrap iniciou carga duplicada ou manteve rota Web: ' +
                 JSON.stringify(state),
         );
     }
@@ -2279,42 +2287,42 @@ async function checkAndroidComposeNavigationStack() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await page.addInitScript(fixturesWithConsent);
     await page.goto(`${base}/#/`);
     await page.waitForFunction(
-        () => window.CineHubNative?.sessionId === "session_0123456789",
+        () => window.CineHubNative?.sessionId === 'session_0123456789',
         null,
         { timeout: 15_000 },
     );
     await page.waitForFunction(
-        () => document.body.classList.contains("android-compose-native-active"),
+        () => document.body.classList.contains('android-compose-native-active'),
         null,
         { timeout: 8_000 },
     );
     const surfaceState = await page.evaluate(() => ({
         nativeActive: document.body.classList.contains(
-            "android-compose-native-active",
+            'android-compose-native-active',
         ),
         nativeHostMarker: window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true,
         legacyHomeDomRendered: Boolean(
-            document.querySelector("#billboard, #rows, #catalog-health"),
+            document.querySelector('#billboard, #rows, #catalog-health'),
         ),
         legacyNavigationHidden:
-            getComputedStyle(document.querySelector(".sidebar")).display ===
-            "none",
+            getComputedStyle(document.querySelector('.sidebar')).display ===
+            'none',
         mainHidden:
-            getComputedStyle(document.querySelector("#main-content"))
-                .display === "none",
+            getComputedStyle(document.querySelector('#main-content'))
+                .display === 'none',
         legacyFocusControllerInstalled:
-            typeof window.CineHubFocus?.isVisible === "function",
+            typeof window.CineHubFocus?.isVisible === 'function',
         legacyBackControllerInstalled:
-            typeof window.__cinehubBack === "function",
-        legacyTvModeEnabled: document.body.classList.contains("tv-mode"),
-        videoJsGlobalAvailable: typeof window.videojs === "function",
+            typeof window.__cinehubBack === 'function',
+        legacyTvModeEnabled: document.body.classList.contains('tv-mode'),
+        videoJsGlobalAvailable: typeof window.videojs === 'function',
         legacyAssetsFetched: performance
-            .getEntriesByType("resource")
+            .getEntriesByType('resource')
             .some(
                 (entry) =>
                     /\/(?:tv-mode|remote-navigation|accessibility)\.js(?:\?|$)/.test(
@@ -2322,7 +2330,7 @@ async function checkAndroidComposeNavigationStack() {
                     ) || /\/vendor\/video\.min\.js(?:\?|$)/.test(entry.name),
             ),
         legacyStylesheetsFetched: performance
-            .getEntriesByType("resource")
+            .getEntriesByType('resource')
             .some(
                 (entry) =>
                     /\/(?:accessibility|remote-navigation|google-tv|cinematic-home)\.css(?:\?|$)/.test(
@@ -2345,7 +2353,7 @@ async function checkAndroidComposeNavigationStack() {
         surfaceState.legacyStylesheetsFetched
     ) {
         failures.push(
-            "[android-compose] superfície WebView legada permaneceu ativa: " +
+            '[android-compose] superfície WebView legada permaneceu ativa: ' +
                 JSON.stringify(surfaceState),
         );
     }
@@ -2354,32 +2362,32 @@ async function checkAndroidComposeNavigationStack() {
         page.evaluate(
             ({ sequence, route }) =>
                 window.CineHubNative.onEvent({
-                    sessionId: "session_0123456789",
+                    sessionId: 'session_0123456789',
                     sequence,
-                    type: "navigate",
+                    type: 'navigate',
                     payload: { route },
                 }),
             { sequence, route },
         );
 
-    if (!(await emit(1, "settings")))
-        failures.push("[android-navigation] settings event was rejected");
+    if (!(await emit(1, 'settings')))
+        failures.push('[android-navigation] settings event was rejected');
     await page.waitForFunction(
-        () => window.CineHubNative.currentScreen === "settings",
+        () => window.CineHubNative.currentScreen === 'settings',
         null,
         { timeout: 8_000 },
     );
-    if (!(await emit(2, "library")))
-        failures.push("[android-navigation] library event was rejected");
+    if (!(await emit(2, 'library')))
+        failures.push('[android-navigation] library event was rejected');
     await page.waitForFunction(
-        () => window.CineHubNative.currentScreen === "library",
+        () => window.CineHubNative.currentScreen === 'library',
         null,
         { timeout: 8_000 },
     );
-    if (!(await emit(3, "back")))
-        failures.push("[android-navigation] back event was rejected");
+    if (!(await emit(3, 'back')))
+        failures.push('[android-navigation] back event was rejected');
     await page.waitForFunction(
-        () => window.CineHubNative.currentScreen === "settings",
+        () => window.CineHubNative.currentScreen === 'settings',
         null,
         { timeout: 8_000 },
     );
@@ -2387,42 +2395,42 @@ async function checkAndroidComposeNavigationStack() {
     const restored = await page.evaluate(() => ({
         depth: window.CineHubNative.navigationStack.length,
         settingsTitle: JSON.parse(
-            window.CineHubNative.snapshots.settings || "{}",
+            window.CineHubNative.snapshots.settings || '{}',
         ).title,
         screen: window.CineHubNative.currentScreen,
     }));
     if (
-        restored.screen !== "settings" ||
-        restored.settingsTitle !== "Configurações"
+        restored.screen !== 'settings' ||
+        restored.settingsTitle !== 'Configurações'
     ) {
         failures.push(
-            "[android-navigation] Back did not restore the previous settings snapshot",
+            '[android-navigation] Back did not restore the previous settings snapshot',
         );
     }
     if (restored.depth !== 1)
         failures.push(
-            "[android-navigation] restored history depth is not bounded/consistent",
+            '[android-navigation] restored history depth is not bounded/consistent',
         );
 
     await page.evaluate(() => {
-        document.querySelector("#view").innerHTML =
+        document.querySelector('#view').innerHTML =
             '<p id="legacy-route-sentinel">legacy web route</p>';
-        location.hash = "#/movies";
+        location.hash = '#/movies';
     });
     await page.waitForTimeout(250);
     const routeGuard = await page.evaluate(() => ({
         currentScreen: window.CineHubNative.currentScreen,
         sentinelStillPresent:
-            document.querySelector("#legacy-route-sentinel") !== null,
+            document.querySelector('#legacy-route-sentinel') !== null,
         hash: location.hash,
     }));
     if (
-        routeGuard.currentScreen !== "settings" ||
+        routeGuard.currentScreen !== 'settings' ||
         !routeGuard.sentinelStillPresent ||
-        routeGuard.hash !== "#/"
+        routeGuard.hash !== '#/'
     ) {
         failures.push(
-            "[android-navigation] hashchange reativou a rota visual legada da WebView ou não foi normalizado para Home",
+            '[android-navigation] hashchange reativou a rota visual legada da WebView ou não foi normalizado para Home',
         );
     }
     await page.close();
@@ -2432,10 +2440,10 @@ async function checkAndroidComposeDataErrors() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(`${fixtures}
 (() => {
   const originalInvoke = window.__TAURI__.core.invoke;
@@ -2448,31 +2456,31 @@ async function checkAndroidComposeDataErrors() {
 `);
     await page.goto(`${base}/#/`);
     await page.waitForFunction(
-        () => window.CineHubNative?.sessionId === "session_0123456789",
+        () => window.CineHubNative?.sessionId === 'session_0123456789',
         null,
         { timeout: 15_000 },
     );
 
     const detailAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 1,
-            type: "detail_open",
-            payload: { id: "tt1", kind: "movie", contentKind: "" },
+            type: 'detail_open',
+            payload: { id: 'tt1', kind: 'movie', contentKind: '' },
         }),
     );
     if (!detailAccepted)
-        failures.push("[android-compose-errors] detail_open event rejected");
+        failures.push('[android-compose-errors] detail_open event rejected');
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    call.args?.screen === "details" &&
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    call.args?.screen === 'details' &&
                     JSON.parse(
-                        call.args?.payload || "{}",
+                        call.args?.payload || '{}',
                     ).description?.includes(
-                        "Não foi possível carregar os detalhes",
+                        'Não foi possível carregar os detalhes',
                     ),
             ),
         { timeout: 10_000 },
@@ -2480,27 +2488,27 @@ async function checkAndroidComposeDataErrors() {
 
     const sourcesAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 2,
-            type: "stream_select",
+            type: 'stream_select',
             payload: {
-                action: "sources",
-                id: "tt1",
-                kind: "movie",
-                contentKind: "",
+                action: 'sources',
+                id: 'tt1',
+                kind: 'movie',
+                contentKind: '',
             },
         }),
     );
     if (!sourcesAccepted)
-        failures.push("[android-compose-errors] stream_select event rejected");
+        failures.push('[android-compose-errors] stream_select event rejected');
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    call.args?.screen === "streams" &&
-                    JSON.parse(call.args?.payload || "{}").message?.includes(
-                        "Não foi possível preparar a busca de fontes",
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    call.args?.screen === 'streams' &&
+                    JSON.parse(call.args?.payload || '{}').message?.includes(
+                        'Não foi possível preparar a busca de fontes',
                     ),
             ),
         { timeout: 10_000 },
@@ -2508,24 +2516,24 @@ async function checkAndroidComposeDataErrors() {
 
     const addonsAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
-            sessionId: "session_0123456789",
+            sessionId: 'session_0123456789',
             sequence: 3,
-            type: "navigate",
-            payload: { route: "addons" },
+            type: 'navigate',
+            payload: { route: 'addons' },
         }),
     );
     if (!addonsAccepted)
         failures.push(
-            "[android-compose-errors] addons navigation event rejected",
+            '[android-compose-errors] addons navigation event rejected',
         );
     await page.waitForFunction(
         () =>
             window.__calls.some(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session" &&
-                    call.args?.screen === "addons" &&
-                    JSON.parse(call.args?.payload || "{}").message?.includes(
-                        "Não foi possível carregar os addons",
+                    call.cmd === 'plugin:exoplayer|update_compose_session' &&
+                    call.args?.screen === 'addons' &&
+                    JSON.parse(call.args?.payload || '{}').message?.includes(
+                        'Não foi possível carregar os addons',
                     ),
             ),
         { timeout: 10_000 },
@@ -2534,15 +2542,15 @@ async function checkAndroidComposeDataErrors() {
         const payloads = window.__calls
             .filter(
                 (call) =>
-                    call.cmd === "plugin:exoplayer|update_compose_session",
+                    call.cmd === 'plugin:exoplayer|update_compose_session',
             )
-            .map((call) => call.args?.payload || "{}")
-            .join("\n");
+            .map((call) => call.args?.payload || '{}')
+            .join('\n');
         return {
             rawMetadataErrorLeaked: payloads.includes(
-                "metadata private failure",
+                'metadata private failure',
             ),
-            rawAddonErrorLeaked: payloads.includes("addon private failure"),
+            rawAddonErrorLeaked: payloads.includes('addon private failure'),
         };
     });
     if (
@@ -2550,7 +2558,7 @@ async function checkAndroidComposeDataErrors() {
         safeMessages.rawAddonErrorLeaked
     ) {
         failures.push(
-            "[android-compose-errors] texto bruto de erro do backend vazou para snapshots Compose",
+            '[android-compose-errors] texto bruto de erro do backend vazou para snapshots Compose',
         );
     }
     if (errors.length)
@@ -2562,43 +2570,43 @@ async function checkAndroidComposeStartupFailure() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
         userAgent:
-            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+            'Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
     });
     await page.addInitScript(fixtures);
     await page.addInitScript(() => {
         window.__rejectComposeSession = true;
     });
     await page.goto(`${base}/#/`);
-    const fatal = await page.waitForSelector("#android-compose-fatal", {
+    const fatal = await page.waitForSelector('#android-compose-fatal', {
         timeout: 15_000,
     });
     const state = await page.evaluate(() => ({
         unavailable: document.body.classList.contains(
-            "android-compose-unavailable",
+            'android-compose-unavailable',
         ),
         fatalDisplay: getComputedStyle(
-            document.querySelector("#android-compose-fatal"),
+            document.querySelector('#android-compose-fatal'),
         ).display,
         sidebarHidden:
-            getComputedStyle(document.querySelector(".sidebar")).display ===
-            "none",
+            getComputedStyle(document.querySelector('.sidebar')).display ===
+            'none',
         mainHidden:
-            getComputedStyle(document.querySelector("#main-content"))
-                .display === "none",
+            getComputedStyle(document.querySelector('#main-content'))
+                .display === 'none',
         message:
-            document.querySelector("#android-compose-fatal-message")
-                ?.textContent || "",
+            document.querySelector('#android-compose-fatal-message')
+                ?.textContent || '',
     }));
     if (
         !fatal ||
         !state.unavailable ||
-        state.fatalDisplay === "none" ||
+        state.fatalDisplay === 'none' ||
         !state.sidebarHidden ||
         !state.mainHidden ||
-        !state.message.includes("interface Web foi bloqueada")
+        !state.message.includes('interface Web foi bloqueada')
     ) {
         failures.push(
-            "[android-compose] falha ao iniciar Compose expôs a interface Web como fallback",
+            '[android-compose] falha ao iniciar Compose expôs a interface Web como fallback',
         );
     }
     await page.close();
@@ -2610,63 +2618,63 @@ async function checkAddonAccessibilityAndOnboarding() {
     });
     await page.addInitScript(fixturesWithConsent);
     await page.goto(`${base}/#/addons`);
-    const community = page.locator("#community-tab");
-    const installed = page.locator("#installed-tab");
-    await community.waitFor({ state: "visible", timeout: 8000 });
+    const community = page.locator('#community-tab');
+    const installed = page.locator('#installed-tab');
+    await community.waitFor({ state: 'visible', timeout: 8000 });
     const initial = await page.evaluate(() => ({
         communityControls: document
-            .querySelector("#community-tab")
-            ?.getAttribute("aria-controls"),
+            .querySelector('#community-tab')
+            ?.getAttribute('aria-controls'),
         installedControls: document
-            .querySelector("#installed-tab")
-            ?.getAttribute("aria-controls"),
+            .querySelector('#installed-tab')
+            ?.getAttribute('aria-controls'),
         communityLabel: document
-            .querySelector("#community-panel")
-            ?.getAttribute("aria-labelledby"),
+            .querySelector('#community-panel')
+            ?.getAttribute('aria-labelledby'),
         installedLabel: document
-            .querySelector("#installed-panel")
-            ?.getAttribute("aria-labelledby"),
+            .querySelector('#installed-panel')
+            ?.getAttribute('aria-labelledby'),
         selected: document.querySelector('[role="tab"][aria-selected="true"]')
             ?.id,
         manualGuide:
-            document.querySelector(".addon-install-guide")?.textContent || "",
+            document.querySelector('.addon-install-guide')?.textContent || '',
     }));
     if (
-        initial.communityControls !== "community-panel" ||
-        initial.communityLabel !== "community-tab"
+        initial.communityControls !== 'community-panel' ||
+        initial.communityLabel !== 'community-tab'
     )
         failures.push(
-            "[addons] aba Comunidade sem associação ARIA bidirecional",
+            '[addons] aba Comunidade sem associação ARIA bidirecional',
         );
     if (
-        initial.installedControls !== "installed-panel" ||
-        initial.installedLabel !== "installed-tab"
+        initial.installedControls !== 'installed-panel' ||
+        initial.installedLabel !== 'installed-tab'
     )
         failures.push(
-            "[addons] aba Instalados sem associação ARIA bidirecional",
+            '[addons] aba Instalados sem associação ARIA bidirecional',
         );
-    if (initial.selected !== "community-tab")
-        failures.push("[addons] aba inicial não está selecionada");
+    if (initial.selected !== 'community-tab')
+        failures.push('[addons] aba inicial não está selecionada');
     if (
-        !initial.manualGuide.includes("manifest.json") ||
-        !initial.manualGuide.includes("Instalados")
+        !initial.manualGuide.includes('manifest.json') ||
+        !initial.manualGuide.includes('Instalados')
     )
-        failures.push("[addons] orientação de instalação manual incompleta");
+        failures.push('[addons] orientação de instalação manual incompleta');
     await community.focus();
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press('ArrowRight');
     if (
         (await page.evaluate(() => document.activeElement?.id)) !==
-        "installed-tab"
+        'installed-tab'
     )
-        failures.push("[addons] ArrowRight não moveu foco para Instalados");
-    if ((await installed.getAttribute("aria-selected")) !== "true")
-        failures.push("[addons] ArrowRight não selecionou Instalados");
-    await page.keyboard.press("Home");
+        failures.push('[addons] ArrowRight não moveu foco para Instalados');
+    if ((await installed.getAttribute('aria-selected')) !== 'true')
+        failures.push('[addons] ArrowRight não selecionou Instalados');
+    await page.keyboard.press('Home');
     if (
         (await page.evaluate(() => document.activeElement?.id)) !==
-        "community-tab"
+        'community-tab'
     )
-        failures.push("[addons] Home não retornou foco à primeira aba");
+        failures.push('[addons] Home não retornou foco à primeira aba');
     await page.close();
 }
 
@@ -2682,63 +2690,63 @@ async function checkHdrStreamFilterRendersFilteredRows() {
     ];
     ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
-    const rows = page.locator("#view .stream");
-    await rows.first().waitFor({ state: "visible" });
+    const rows = page.locator('#view .stream');
+    await rows.first().waitFor({ state: 'visible' });
     const hdr = page.locator(
         '.stream-bar button[data-group="hdr"][data-value="HDR"]',
     );
     await hdr.click();
     if ((await rows.count()) !== 2)
-        failures.push("[HDR] filtro não removeu visualmente os streams SDR");
-    if (!(await page.locator(".stream-bar").innerText()).includes("2 de 4"))
-        failures.push("[HDR] contagem não refletiu os streams visíveis");
-    if (await page.locator("#view .stream").filter({ hasText: "SDR" }).count())
-        failures.push("[HDR] stream SDR permaneceu na lista após filtrar HDR");
+        failures.push('[HDR] filtro não removeu visualmente os streams SDR');
+    if (!(await page.locator('.stream-bar').innerText()).includes('2 de 4'))
+        failures.push('[HDR] contagem não refletiu os streams visíveis');
+    if (await page.locator('#view .stream').filter({ hasText: 'SDR' }).count())
+        failures.push('[HDR] stream SDR permaneceu na lista após filtrar HDR');
     await page
         .locator('.stream-bar button[data-group="quality"][data-value="720p"]')
         .click();
     if ((await rows.count()) !== 0)
         failures.push(
-            "[HDR] combinação sem resultados não limpou as linhas antigas",
+            '[HDR] combinação sem resultados não limpou as linhas antigas',
         );
-    if (!(await page.locator(".stream-bar").innerText()).includes("0 de 4"))
-        failures.push("[HDR] contagem do estado vazio não corresponde a zero");
+    if (!(await page.locator('.stream-bar').innerText()).includes('0 de 4'))
+        failures.push('[HDR] contagem do estado vazio não corresponde a zero');
     if (
-        !(await page.locator("#view").innerText()).includes(
-            "Nenhuma fonte corresponde",
+        !(await page.locator('#view').innerText()).includes(
+            'Nenhuma fonte corresponde',
         )
     )
-        failures.push("[HDR] estado vazio não foi apresentado");
+        failures.push('[HDR] estado vazio não foi apresentado');
     await page
-        .locator("#view button")
-        .filter({ hasText: "Limpar filtros e mostrar todas" })
+        .locator('#view button')
+        .filter({ hasText: 'Limpar filtros e mostrar todas' })
         .click();
     if ((await rows.count()) !== 4)
-        failures.push("[HDR] limpar filtros não restaurou todas as fontes");
-    if (!(await page.locator(".stream-bar").innerText()).includes("4 fontes"))
-        failures.push("[HDR] contagem não foi restaurada após limpar filtros");
+        failures.push('[HDR] limpar filtros não restaurou todas as fontes');
+    if (!(await page.locator('.stream-bar').innerText()).includes('4 fontes'))
+        failures.push('[HDR] contagem não foi restaurada após limpar filtros');
 
     await page
         .locator('.stream-bar button[data-group="hdr"][data-value="Sem HDR"]')
         .click();
     if ((await rows.count()) !== 2)
-        failures.push("[HDR] filtro Sem HDR não manteve apenas fontes SDR");
+        failures.push('[HDR] filtro Sem HDR não manteve apenas fontes SDR');
     if (
         await page
-            .locator("#view .stream")
+            .locator('#view .stream')
             .filter({ hasText: /HDR|Dolby Vision/i })
             .count()
     ) {
         failures.push(
-            "[HDR] fonte HDR permaneceu na lista após selecionar Sem HDR",
+            '[HDR] fonte HDR permaneceu na lista após selecionar Sem HDR',
         );
     }
-    if (!(await page.locator(".stream-bar").innerText()).includes("2 de 4"))
-        failures.push("[HDR] contagem não refletiu a seleção Sem HDR");
+    if (!(await page.locator('.stream-bar').innerText()).includes('2 de 4'))
+        failures.push('[HDR] contagem não refletiu a seleção Sem HDR');
 
     await page.locator('.stream-bar button[data-reset="1"]').click();
     if ((await rows.count()) !== 4)
-        failures.push("[HDR] limpar Sem HDR não restaurou todas as fontes");
+        failures.push('[HDR] limpar Sem HDR não restaurou todas as fontes');
     await page.close();
 }
 
@@ -2775,28 +2783,28 @@ async function checkSourceStreamFilterRendersFilteredRows() {
     ];
     ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
-    const rows = page.locator("#view .stream");
-    await rows.first().waitFor({ state: "visible" });
+    const rows = page.locator('#view .stream');
+    await rows.first().waitFor({ state: 'visible' });
     await page
         .locator('.stream-bar button[data-group="source"][data-value="WEB-DL"]')
         .click();
     if (
         (await rows.count()) !== 1 ||
-        !(await rows.first().innerText()).includes("WEB-DL")
+        !(await rows.first().innerText()).includes('WEB-DL')
     )
-        failures.push("[origem] filtro WEB-DL não restringiu a lista visível");
-    if (!(await page.locator(".stream-bar").innerText()).includes("1 de 5"))
-        failures.push("[origem] contagem não refletiu o filtro aplicado");
+        failures.push('[origem] filtro WEB-DL não restringiu a lista visível');
+    if (!(await page.locator('.stream-bar').innerText()).includes('1 de 5'))
+        failures.push('[origem] contagem não refletiu o filtro aplicado');
     await page
         .locator('.stream-bar button[data-group="hdr"][data-value="Sem HDR"]')
         .click();
     if ((await rows.count()) !== 1)
         failures.push(
-            "[origem] combinação com HDR alterou incorretamente a seleção WEB-DL",
+            '[origem] combinação com HDR alterou incorretamente a seleção WEB-DL',
         );
     await page.locator('.stream-bar button[data-reset="1"]').click();
     if ((await rows.count()) !== 5)
-        failures.push("[origem] limpar filtros não restaurou todas as fontes");
+        failures.push('[origem] limpar filtros não restaurou todas as fontes');
     await page.close();
 }
 
@@ -2805,57 +2813,57 @@ async function checkHomeCustomizationPersistsCatalogRows() {
         viewport: { width: 1280, height: 800 },
     });
     await page.addInitScript(fixturesWithConsent);
-    await page.route("https://**/*", (route) =>
-        route.fulfill({ status: 204, body: "" }),
+    await page.route('https://**/*', (route) =>
+        route.fulfill({ status: 204, body: '' }),
     );
     await page.goto(base);
-    await page.locator("#home-customize").waitFor({ state: "visible" });
-    await page.locator(".row").first().waitFor({ state: "visible" });
-    const customizeButton = page.locator("#home-customize");
+    await page.locator('#home-customize').waitFor({ state: 'visible' });
+    await page.locator('.row').first().waitFor({ state: 'visible' });
+    const customizeButton = page.locator('#home-customize');
     await customizeButton.focus();
-    await page.keyboard.press("Enter");
-    const entries = page.locator(".home-customize-item");
+    await page.keyboard.press('Enter');
+    const entries = page.locator('.home-customize-item');
     if ((await entries.count()) < 2) {
-        failures.push("[home] editor não recebeu as fileiras dos catálogos");
+        failures.push('[home] editor não recebeu as fileiras dos catálogos');
         await page.close();
         return;
     }
-    await entries.nth(0).locator("input").fill("Minha fileira");
+    await entries.nth(0).locator('input').fill('Minha fileira');
     await entries
         .nth(0)
-        .locator(".home-customize-controls button")
+        .locator('.home-customize-controls button')
         .nth(1)
         .click();
     await entries
         .nth(0)
-        .locator(".home-customize-controls button")
+        .locator('.home-customize-controls button')
         .nth(2)
         .click();
-    const saveButton = page.getByRole("button", { name: "Salvar alterações" });
+    const saveButton = page.getByRole('button', { name: 'Salvar alterações' });
     await saveButton.focus();
-    await page.keyboard.press("Enter");
+    await page.keyboard.press('Enter');
     await page.waitForFunction(() =>
-        window.__calls.some((call) => call.cmd === "save_home_preferences"),
+        window.__calls.some((call) => call.cmd === 'save_home_preferences'),
     );
     const saved = await page.evaluate(
         () =>
             window.__calls.findLast(
-                (call) => call.cmd === "save_home_preferences",
+                (call) => call.cmd === 'save_home_preferences',
             )?.args?.preferences,
     );
     if (!saved || saved.rows.length < 2)
-        failures.push("[home] preferências não foram enviadas ao backend");
+        failures.push('[home] preferências não foram enviadas ao backend');
     if (
-        saved?.rows[1]?.title !== "Minha fileira" ||
+        saved?.rows[1]?.title !== 'Minha fileira' ||
         saved?.rows[1]?.order !== 1
     )
         failures.push(
-            "[home] renomear/reordenar fileiras não foi persistido corretamente",
+            '[home] renomear/reordenar fileiras não foi persistido corretamente',
         );
     if (saved?.rows[0]?.hidden !== true)
-        failures.push("[home] ocultação de fileira não foi persistida");
-    if (!(await page.locator(".home-customize-panel").isHidden()))
-        failures.push("[home] editor não fechou após salvar");
+        failures.push('[home] ocultação de fileira não foi persistida');
+    if (!(await page.locator('.home-customize-panel').isHidden()))
+        failures.push('[home] editor não fechou após salvar');
     await page.close();
 }
 
@@ -2867,37 +2875,37 @@ async function checkCinematicIntroAndSoundPreferences() {
         `localStorage.setItem("cinehubTelemetryConsent", "false"); ${fixtures}`,
     );
     await page.goto(base);
-    const intro = page.locator(".cinematic-intro");
-    await intro.waitFor({ state: "visible" });
-    if (!(await page.locator("#intro-skip").isVisible()))
-        failures.push("[intro] botão para pular a abertura não foi exibido");
-    await page.locator("#intro-enable-sound").click();
+    const intro = page.locator('.cinematic-intro');
+    await intro.waitFor({ state: 'visible' });
+    if (!(await page.locator('#intro-skip').isVisible()))
+        failures.push('[intro] botão para pular a abertura não foi exibido');
+    await page.locator('#intro-enable-sound').click();
     if (
-        (await page.evaluate(() => localStorage.getItem("introSound"))) !==
-        "true"
+        (await page.evaluate(() => localStorage.getItem('introSound'))) !==
+        'true'
     )
-        failures.push("[intro] ativação do som não foi persistida localmente");
-    await page.keyboard.press("Escape");
-    await intro.waitFor({ state: "detached" });
+        failures.push('[intro] ativação do som não foi persistida localmente');
+    await page.keyboard.press('Escape');
+    await intro.waitFor({ state: 'detached' });
     await page.locator('[data-nav="settings"]').click();
-    await page.locator("#cinematic-intro-pref").waitFor({ state: "visible" });
+    await page.locator('#cinematic-intro-pref').waitFor({ state: 'visible' });
     const defaults = await page.evaluate(() => ({
-        intro: document.querySelector("#cinematic-intro-pref").checked,
-        introSound: document.querySelector("#intro-sound-pref").checked,
-        navigationSounds: document.querySelector("#navigation-sounds-pref")
+        intro: document.querySelector('#cinematic-intro-pref').checked,
+        introSound: document.querySelector('#intro-sound-pref').checked,
+        navigationSounds: document.querySelector('#navigation-sounds-pref')
             .checked,
     }));
     if (!defaults.intro || !defaults.introSound || defaults.navigationSounds)
         failures.push(
-            "[intro] preferências padrão ou persistidas não correspondem ao esperado",
+            '[intro] preferências padrão ou persistidas não correspondem ao esperado',
         );
-    await page.locator("#cinematic-intro-pref").uncheck();
-    await page.locator("#intro-sound-pref").uncheck();
-    await page.locator("#navigation-sounds-pref").check();
+    await page.locator('#cinematic-intro-pref').uncheck();
+    await page.locator('#intro-sound-pref').uncheck();
+    await page.locator('#navigation-sounds-pref').check();
     const saved = await page.evaluate(() => ({
-        intro: JSON.parse(localStorage.getItem("cinematicIntro")),
-        introSound: JSON.parse(localStorage.getItem("introSound")),
-        navigationSounds: JSON.parse(localStorage.getItem("navigationSounds")),
+        intro: JSON.parse(localStorage.getItem('cinematicIntro')),
+        introSound: JSON.parse(localStorage.getItem('introSound')),
+        navigationSounds: JSON.parse(localStorage.getItem('navigationSounds')),
     }));
     if (
         saved.intro !== false ||
@@ -2905,7 +2913,7 @@ async function checkCinematicIntroAndSoundPreferences() {
         saved.navigationSounds !== true
     )
         failures.push(
-            "[intro] alterações das preferências não foram salvas no armazenamento local",
+            '[intro] alterações das preferências não foram salvas no armazenamento local',
         );
     await page.close();
 
@@ -2917,8 +2925,8 @@ async function checkCinematicIntroAndSoundPreferences() {
     );
     await disabled.goto(base);
     await disabled.waitForTimeout(150);
-    if (await disabled.locator(".cinematic-intro").count())
-        failures.push("[intro] abertura foi exibida mesmo após ser desativada");
+    if (await disabled.locator('.cinematic-intro').count())
+        failures.push('[intro] abertura foi exibida mesmo após ser desativada');
     await disabled.close();
 }
 
@@ -2933,36 +2941,36 @@ async function checkWatchButtonNavigatesToStreamOptions() {
   };
   ${fixturesWithConsent}`);
     await page.goto(`${base}/#/detail/movie/tt1`);
-    await page.locator(".stream").waitFor({ state: "visible" });
-    await page.locator(".primary-play").click();
+    await page.locator('.stream').waitFor({ state: 'visible' });
+    await page.locator('.primary-play').click();
     const result = await page.evaluate(() => ({
-        focusedStream: document.activeElement?.classList.contains("stream"),
+        focusedStream: document.activeElement?.classList.contains('stream'),
         streamName:
-            document.activeElement?.querySelector("strong")?.textContent,
+            document.activeElement?.querySelector('strong')?.textContent,
         playbackStarted: window.__calls.some((call) =>
             [
-                "player_play",
-                "plugin:exoplayer|play",
-                "media_proxy_url",
+                'player_play',
+                'plugin:exoplayer|play',
+                'media_proxy_url',
             ].includes(call.cmd),
         ),
         label: document
-            .querySelector(".primary-play")
-            ?.getAttribute("aria-label"),
+            .querySelector('.primary-play')
+            ?.getAttribute('aria-label'),
     }));
     if (!result.focusedStream)
         failures.push(
-            "[assistir] botão não moveu o foco para a primeira opção de fonte",
+            '[assistir] botão não moveu o foco para a primeira opção de fonte',
         );
-    if (result.streamName !== "Torrentio")
-        failures.push("[assistir] foco não chegou à opção Torrentio esperada");
+    if (result.streamName !== 'Torrentio')
+        failures.push('[assistir] foco não chegou à opção Torrentio esperada');
     if (result.playbackStarted)
         failures.push(
-            "[assistir] botão iniciou reprodução automaticamente em vez de mostrar as opções",
+            '[assistir] botão iniciou reprodução automaticamente em vez de mostrar as opções',
         );
-    if (result.label !== "Ir para as opções de reprodução")
+    if (result.label !== 'Ir para as opções de reprodução')
         failures.push(
-            "[assistir] botão não expõe rótulo acessível de navegação",
+            '[assistir] botão não expõe rótulo acessível de navegação',
         );
     await page.close();
 }
@@ -2980,17 +2988,17 @@ try {
     await checkHdrStreamFilterRendersFilteredRows();
     await checkSourceStreamFilterRendersFilteredRows();
     await checkTelemetryConsent();
-    await check({ width: 360, height: 800 }, "celular");
-    await check({ width: 1280, height: 800 }, "desktop");
-    await checkTv({ width: 960, height: 540 }, "Google TV layout compacto");
-    await checkTv({ width: 1280, height: 720 }, "Google TV 720p");
-    await checkTv({ width: 1920, height: 1080 }, "Google TV 1080p");
+    await check({ width: 360, height: 800 }, 'celular');
+    await check({ width: 1280, height: 800 }, 'desktop');
+    await checkTv({ width: 960, height: 540 }, 'Google TV layout compacto');
+    await checkTv({ width: 1280, height: 720 }, 'Google TV 720p');
+    await checkTv({ width: 1920, height: 1080 }, 'Google TV 1080p');
     await checkTv(
         { width: 960, height: 540 },
-        "Google TV 4K com escala lógica",
+        'Google TV 4K com escala lógica',
         4,
     );
-    await checkTv({ width: 3840, height: 2160 }, "Google TV 4K nativo");
+    await checkTv({ width: 3840, height: 2160 }, 'Google TV 4K nativo');
     await checkBackupImport();
     await checkUntrustedMetadataEscaping();
     await checkWindowsPlayer();
@@ -3007,9 +3015,9 @@ try {
     server.close();
 }
 if (failures.length) {
-    console.error("Falhas:\n- " + failures.join("\n- "));
+    console.error('Falhas:\n- ' + failures.join('\n- '));
     process.exit(1);
 }
 console.log(
-    "Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.",
+    'Smoke test ok: rotas, acessibilidade e navegação em celular, desktop e Google TV.',
 );
