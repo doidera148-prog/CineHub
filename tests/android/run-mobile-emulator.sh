@@ -3,23 +3,15 @@ set -euo pipefail
 
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
 MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
-RECORD_STOP="$RUNNER_TEMP/cinehub-mobile-screenrecord.stop"
-RECORD_LOG="$RUNNER_TEMP/cinehub-mobile-screenrecord.log"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
-RECORD_PID=""
 
 mkdir -p "$EVIDENCE"
-rm -f "$RECORD_STOP"
 
 cleanup() {
   set +e
-  touch "$RECORD_STOP"
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1
-  fi
-  if [ -n "$RECORD_PID" ]; then
-    wait "$RECORD_PID" 2>/dev/null
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" logcat -d -b all -v threadtime >"$EVIDENCE/logcat-full.txt" 2>&1
@@ -31,17 +23,10 @@ cleanup() {
     adb -s "$MOBILE_SERIAL" shell dumpsys activity activities >"$EVIDENCE/activity.txt" 2>&1
     adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app >"$EVIDENCE/app-meminfo.txt" 2>&1
   fi
-  if [ -f "$RECORD_LOG" ]; then
-    cp "$RECORD_LOG" "$EVIDENCE/recording.log"
-  fi
   if [ -f "$EMULATOR_LOG" ]; then
     cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
   fi
-  if compgen -G "$EVIDENCE/segment-*.mp4" >/dev/null; then
-    find "$EVIDENCE" -maxdepth 1 -name 'segment-*.mp4' -printf '%f %s bytes\n' | sort >"$EVIDENCE/recording-index.txt"
-  else
-    echo "Nenhum segmento MP4 mobile válido foi capturado." >"$EVIDENCE/recording-index.txt"
-  fi
+  find "$EVIDENCE" -maxdepth 1 -name '*.png' -printf '%f %s bytes\n' | sort >"$EVIDENCE/screen-capture-index.txt"
   if [ -s "$MOBILE_LOG" ]; then
     cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
   fi
@@ -158,51 +143,13 @@ adb -s "$MOBILE_SERIAL" shell settings put system accelerometer_rotation 0
 adb -s "$MOBILE_SERIAL" shell settings put system user_rotation 0
 adb -s "$MOBILE_SERIAL" logcat -b main -b system -b events -c
 
-record_mobile_screen() {
-  local segment=0 remote status
-  while [ ! -f "$RECORD_STOP" ]; do
-    segment=$((segment + 1))
-    remote="/sdcard/cinehub-mobile-tests-$(printf '%03d' "$segment").mp4"
-    adb -s "$MOBILE_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
-    status=0
-    adb -s "$MOBILE_SERIAL" shell screenrecord --time-limit 170 --bit-rate 2500000 --size 720x1280 "$remote" >/dev/null 2>&1 || status=$?
-    if adb -s "$MOBILE_SERIAL" pull "$remote" "$EVIDENCE/segment-$(printf '%03d' "$segment").mp4" >/dev/null 2>&1; then
-      if [ ! -s "$EVIDENCE/segment-$(printf '%03d' "$segment").mp4" ] || ! file "$EVIDENCE/segment-$(printf '%03d' "$segment").mp4" | grep -Eqi 'ISO Media|MP4'; then
-        rm -f "$EVIDENCE/segment-$(printf '%03d' "$segment").mp4"
-      fi
-    else
-      echo "Falha ao recuperar segmento mobile $segment (screenrecord status=$status)."
-    fi
-    adb -s "$MOBILE_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
-    [ -f "$RECORD_STOP" ] && break
-    [ "$status" -ne 0 ] && sleep 2
-  done
-}
-record_mobile_screen >"$RECORD_LOG" 2>&1 &
-RECORD_PID=$!
-sleep 2
-if ! kill -0 "$RECORD_PID" 2>/dev/null; then
-  echo "::error::O processo local de gravação da tela mobile não iniciou."
-  cat "$RECORD_LOG" || true
-  exit 1
-fi
-
-recording_started=false
-for attempt in $(seq 1 10); do
-  if adb -s "$MOBILE_SERIAL" shell pidof screenrecord >/dev/null 2>&1; then
-    recording_started=true
-    break
-  fi
-  sleep 1
-done
-if [ "$recording_started" != true ]; then
-  echo "::error::O screenrecord remoto não iniciou no emulador mobile."
-  cat "$RECORD_LOG" || true
-  touch "$RECORD_STOP"
-  adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
-  wait "$RECORD_PID" 2>/dev/null || true
-  exit 1
-fi
+# Capturas pontuais preservam evidência visual sem manter o encoder ativo
+# durante a suíte instrumentada, reduzindo pressão de memória no AVD.
+adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/pre-instrumentation-screen.png"
+test -s "$EVIDENCE/pre-instrumentation-screen.png"
+file "$EVIDENCE/pre-instrumentation-screen.png" | grep -Fq 'PNG image data'
+adb -s "$MOBILE_SERIAL" shell dumpsys meminfo >"$EVIDENCE/pre-instrumentation-device-meminfo.txt"
+adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app >"$EVIDENCE/pre-instrumentation-app-meminfo.txt" 2>&1 || true
 
 # Preserve o resultado dos testes, mas sempre tente abrir o app real para
 # capturar a Home/consentimento mesmo quando alguma asserção instrumentada falhar.
@@ -217,6 +164,15 @@ else
   test_status=$?
   echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
 fi
+
+# A captura acontece depois da instrumentação: nenhum screenrecord ou encoder
+# permanece ativo enquanto os testes Compose/Media3 consomem memória do AVD.
+adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/post-instrumentation-screen.png" 2>/dev/null || true
+if [ -s "$EVIDENCE/post-instrumentation-screen.png" ] && ! file "$EVIDENCE/post-instrumentation-screen.png" | grep -Fq 'PNG image data'; then
+  rm -f "$EVIDENCE/post-instrumentation-screen.png"
+fi
+adb -s "$MOBILE_SERIAL" shell dumpsys meminfo >"$EVIDENCE/post-instrumentation-device-meminfo.txt" 2>&1 || true
+adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app >"$EVIDENCE/post-instrumentation-app-meminfo.txt" 2>&1 || true
 
 launch_status=0
 APP_APK="$GITHUB_WORKSPACE/signed/app-x86_64-release.apk"
