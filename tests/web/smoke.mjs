@@ -2575,6 +2575,132 @@ async function checkAndroidComposeNavigationStack() {
     await page.close();
 }
 
+async function checkAndroidComposeSettingsAndAddonContracts() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(fixturesWithConsent);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const emit = (sequence, type, payload) =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence,
+            type,
+            payload,
+        });
+    const settingsOpened = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "settings" },
+        }),
+    );
+    if (!settingsOpened)
+        failures.push("[android-compose-contract] evento de abertura de configurações rejeitado");
+
+    const settingsSaved = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "settings_save",
+            payload: {
+                theme: "dark",
+                subtitleLanguage: "en",
+                skipSegments: "false",
+                telemetryEnabled: "false",
+                showTorrentStats: "true",
+            },
+        }),
+    );
+    if (!settingsSaved)
+        failures.push("[android-compose-contract] evento settings_save rejeitado");
+
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "settings"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return (
+                    snapshot.theme === "dark" &&
+                    snapshot.subtitleLanguage === "en" &&
+                    snapshot.skipSegments === false &&
+                    snapshot.telemetryEnabled === false &&
+                    snapshot.showTorrentStats === true &&
+                    snapshot.message === "Configurações salvas."
+                );
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+
+    const addonInstallAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 3,
+            type: "addon_manual_install",
+            payload: { url: "https://addons.example/manifest.json" },
+        }),
+    );
+    if (!addonInstallAccepted)
+        failures.push("[android-compose-contract] evento addon_manual_install rejeitado");
+
+    await page.waitForFunction(
+        () =>
+            window.__calls.some(
+                (call) =>
+                    call.cmd === "install_addon" &&
+                    call.args?.url === "https://addons.example/manifest.json",
+            ) &&
+            window.__calls.some(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session" &&
+                    call.args?.screen === "addons" &&
+                    JSON.parse(call.args.payload || "{}").message ===
+                        "Addon instalado.",
+            ),
+        null,
+        { timeout: 10_000 },
+    );
+
+    const result = await page.evaluate(() => ({
+        installCalls: window.__calls.filter(
+            (call) => call.cmd === "install_addon",
+        ).length,
+        rawUrlsInSnapshots: window.__calls
+            .filter(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session",
+            )
+            .some((call) =>
+                (call.args?.payload || "").includes(
+                    "https://addons.example/manifest.json",
+                ),
+            ),
+    }));
+    if (result.installCalls !== 1)
+        failures.push("[android-compose-contract] instalação manual acionou o backend mais de uma vez");
+    if (result.rawUrlsInSnapshots)
+        failures.push("[android-compose-contract] URL de instalação vazou para snapshot visual Compose");
+    if (errors.length)
+        failures.push(...errors.map((error) => `[android-compose-contract] ${error}`));
+    await page.close();
+}
+
 async function checkAndroidComposeDataErrors() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -3118,6 +3244,7 @@ try {
     await checkBillboardAndSeriesFocus();
     await checkExpandableCatalogPreviews();
     await checkAndroidComposePlayerProgressContract();
+    await checkAndroidComposeSettingsAndAddonContracts();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();
