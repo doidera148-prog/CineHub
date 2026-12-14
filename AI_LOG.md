@@ -1,3 +1,4 @@
+[2026-12-14] [docs] PARITY_ROADMAP.md, PR #365 - mantém a validação de catálogo/detalhes pendente até o smoke test do SHA final concluir com sucesso; a primeira execução identificou e corrigiu um ID de fixture incompatível.
 [2026-12-14] [fix] tests/web/smoke.mjs - alinha as asserções do contrato de catálogo aos IDs `ttcatalog` realmente produzidos pelo fixture de `catalog_page`, eliminando uma espera por dados que o cenário não gerava.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida contratos JS -> Compose de catálogos e detalhes com metadados/episódios, IDs estáveis e pôsteres via proxy local, impedindo vazamento de URLs de addons e imagens originais.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida o contrato JS -> Tauri das configurações Compose e instalação manual de addons, conferindo persistência dos valores e ausência da URL nos snapshots visuais.
