@@ -1,3 +1,4 @@
+[2026-12-13] [test] tests/web/android-updater-progress.test.mjs - torna asserções do contrato do atualizador independentes de quebras de linha do Prettier, corrigindo falso negativo no web-smoke.
 [2026-12-13] [security] web/app.js, tests/web/smoke.mjs - remove Math.random do fallback do ID de rastreamento da inicialização Compose e cobre a geração sem Web Crypto.
 [2026-12-13] [security] tests/web/smoke.mjs - remove sobreposição de faixas no regex do fallback de ID do player Android, preservando dígitos base36 e letras iniciais.
 [2026-12-13] [security] web/app.js, tests/web/smoke.mjs - remove Math.random do fallback do ID de correlação do player Android e cobre o cenário sem Web Crypto.
