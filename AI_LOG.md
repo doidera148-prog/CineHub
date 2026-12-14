@@ -1,3 +1,4 @@
+[2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida contratos JS -> Compose de catálogos e detalhes com metadados/episódios, IDs estáveis e pôsteres via proxy local, impedindo vazamento de URLs de addons e imagens originais.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - valida o contrato JS -> Tauri das configurações Compose e instalação manual de addons, conferindo persistência dos valores e ausência da URL nos snapshots visuais.
 [2026-12-14] [test] tests/web/smoke.mjs, PARITY_ROADMAP.md - cobre o contrato de progresso Media3 Kotlin -> JavaScript nos estados reproduzindo, pausado e concluído, rejeitando sessões e valores inválidos sem alterar o payload de produção.
 [2026-12-14] [test] PARITY_ROADMAP.md - registra como concluídas somente as coberturas instrumentadas comprovadas para rotas Compose Mobile/TV, foco D-pad, listas Lazy e seleções de reprodução, mantendo a migração Full Compose pendente.
