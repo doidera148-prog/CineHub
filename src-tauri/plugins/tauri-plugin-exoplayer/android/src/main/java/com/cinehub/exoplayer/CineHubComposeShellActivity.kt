@@ -224,23 +224,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
             ?.getString(STATE_LAST_FOCUSED_NODE)
             ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
             ?: ComposeShellFocusPolicy.Node.FEATURED.name
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : androidx.activity.OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    val sessionId = composeSessionId
-                    if (sessionId != null && sessionSnapshot.screen != "home") {
-                        ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "back"))
-                    } else if (sessionId != null) {
-                        ComposeSessionBridge.emit(sessionId, "exit")
-                        // A WebView Tauri Activity fica abaixo desta shell como runtime técnico.
-                        // Encerrar somente a shell revelaria a UI Web antiga; feche o task inteiro.
-                        finishAffinity()
-                    } else {
-                        finish()
-                    }
-                }
-            }
+        ComposePlatformHooks.installBackHandler(
+            activity = this,
+            sessionId = { composeSessionId },
+            screen = { sessionSnapshot.screen },
+            emit = ComposeSessionBridge::emit
         )
         if (composeSessionId != null) {
             Log.i(
