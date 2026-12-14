@@ -2625,7 +2625,9 @@ async function checkAndroidComposeCatalogAndDetailContracts() {
     const catalog = home.rows?.find((row) =>
         row.metas?.some((meta) => meta.id === "ttcatalog0"),
     );
-    const catalogItem = catalog?.metas?.find((meta) => meta.id === "ttcatalog0");
+    const catalogItem = catalog?.metas?.find(
+        (meta) => meta.id === "ttcatalog0",
+    );
     const catalogRowIds = (home.rows || []).map((row) => row.id);
     if (
         catalogRowIds.length === 0 ||
