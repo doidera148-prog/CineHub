@@ -3260,17 +3260,25 @@ internal fun CineHubPlatformSessionScreen(
     }
     if (isGoogleTv) {
         CineHubTvTheme {
-            CineHubTvSessionScreen(
-                snapshot = snapshot,
-                onNavigate = onNavigate,
-                onSearch = onSearch,
-                onSelect = onSelect,
-                onStreamSelect = onStreamSelect,
-                onStreamPick = onStreamPick,
-                onAddonAction = onAddonAction,
-                onAddonManualInstall = onAddonManualInstall,
-                onTelemetryConsent = onTelemetryConsent
-            )
+            if (snapshot.screen == "library") {
+                CineHubTvLibraryScreen(
+                    catalogs = snapshot.catalogs,
+                    onClose = { onNavigate("back") },
+                    onSelect = onSelect
+                )
+            } else {
+                CineHubTvSessionScreen(
+                    snapshot = snapshot,
+                    onNavigate = onNavigate,
+                    onSearch = onSearch,
+                    onSelect = onSelect,
+                    onStreamSelect = onStreamSelect,
+                    onStreamPick = onStreamPick,
+                    onAddonAction = onAddonAction,
+                    onAddonManualInstall = onAddonManualInstall,
+                    onTelemetryConsent = onTelemetryConsent
+                )
+            }
         }
         return
     }
@@ -3840,6 +3848,100 @@ private fun CineHubHomeCustomizationScreen(
                         onSave(payload)
                     }
                 ) { Text("Salvar") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CineHubTvLibraryScreen(
+    catalogs: List<PreviewCatalog>,
+    onClose: () -> Unit,
+    onSelect: (PreviewItem) -> Unit
+) {
+    val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    val backFocusRequester = remember { FocusRequester() }
+    Surface(
+        modifier = Modifier.fillMaxSize().testTag("compose-tv-library-root"),
+        color = Color(0xFF090B12)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    TvText(
+                        "Biblioteca",
+                        style = TvMaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    TvText(
+                        if (items.isEmpty()) {
+                            "Sua biblioteca está vazia."
+                        } else {
+                            "${items.size} títulos salvos neste aparelho"
+                        },
+                        color = Color(0xFFCBD5E1)
+                    )
+                }
+                TvButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .focusRequester(backFocusRequester)
+                        .testTag("compose-tv-library-back")
+                ) { TvText("Voltar") }
+            }
+            if (items.isEmpty()) {
+                TvText(
+                    "Adicione títulos à biblioteca a partir dos detalhes.",
+                    color = Color(0xFF9CA3AF),
+                    modifier = Modifier.testTag("compose-tv-library-empty")
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .focusRestorer { backFocusRequester },
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(items, key = { index, item -> "${item.id}-$index" }) { index, item ->
+                        TvButton(
+                            onClick = { onSelect(item) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("compose-tv-library-item-$index")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                if (item.poster != null) {
+                                    AsyncImage(
+                                        model = item.poster,
+                                        contentDescription = "Pôster de ${item.title}",
+                                        modifier = Modifier
+                                            .width(64.dp)
+                                            .height(92.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    TvText(item.title)
+                                    if (item.subtitle.isNotBlank()) {
+                                        TvText(item.subtitle, color = Color.LightGray)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
