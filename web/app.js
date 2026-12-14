@@ -210,8 +210,9 @@ if (document.readyState === 'loading') {
 }
 
 // Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
+let composeInitTraceSequence = 0;
 const composeInitTraceId = globalThis.crypto?.randomUUID?.() ||
-  Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  `cinehub-${Date.now().toString(36)}-${(++composeInitTraceSequence).toString(36)}`;
 const traceComposeInit = async (stage) => {
   if (!IS_TAURI || !/Android/i.test(navigator.userAgent)) return;
   try {
