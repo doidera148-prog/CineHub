@@ -1042,7 +1042,7 @@ async function checkAndroidPlayer() {
         failures.push(
             "[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar",
         );
-    if (!/^android-[a-z0-9]+-[1-9a-z0-9]+$/.test(args?.progressSessionId || ""))
+    if (!/^android-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(args?.progressSessionId || ""))
         failures.push(
             "[android-player] fallback sem crypto não gerou identificador de correlação válido",
         );
