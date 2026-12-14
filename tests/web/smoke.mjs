@@ -2919,7 +2919,6 @@ async function checkAndroidComposeSettingsAndAddonContracts() {
     await page.close();
 }
 
-
 async function checkAndroidComposeStreamAndAddonContracts() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -2988,13 +2987,17 @@ async function checkAndroidComposeStreamAndAddonContracts() {
             { sequence, type, payload },
         );
 
-    if (!(await emit(1, "stream_select", {
-        action: "sources",
-        id: "tt1",
-        kind: "movie",
-        contentKind: "",
-    }))) {
-        failures.push("[android-compose-streams] evento de busca de fontes rejeitado");
+    if (
+        !(await emit(1, "stream_select", {
+            action: "sources",
+            id: "tt1",
+            kind: "movie",
+            contentKind: "",
+        }))
+    ) {
+        failures.push(
+            "[android-compose-streams] evento de busca de fontes rejeitado",
+        );
     }
     await page.waitForFunction(
         () =>
@@ -3011,12 +3014,14 @@ async function checkAndroidComposeStreamAndAddonContracts() {
         { timeout: 10_000 },
     );
     const streamSnapshot = await page.evaluate(() => {
-        const call = [...window.__calls].reverse().find(
-            (entry) =>
-                entry.cmd === "plugin:exoplayer|update_compose_session" &&
-                entry.args?.screen === "streams" &&
-                JSON.parse(entry.args?.payload || "{}").options?.length,
-        );
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "streams" &&
+                    JSON.parse(entry.args?.payload || "{}").options?.length,
+            );
         return JSON.parse(call?.args?.payload || "{}");
     });
     const streamJson = JSON.stringify(streamSnapshot);
@@ -3052,7 +3057,9 @@ async function checkAndroidComposeStreamAndAddonContracts() {
         window.__timeoutStreams = true;
     });
     if (!(await emit(3, "stream_pick", { index: -1, action: "retry" }))) {
-        failures.push("[android-compose-streams] retry após falha foi rejeitado");
+        failures.push(
+            "[android-compose-streams] retry após falha foi rejeitado",
+        );
     }
     await page.waitForFunction(
         () =>
@@ -3063,18 +3070,22 @@ async function checkAndroidComposeStreamAndAddonContracts() {
                 )
                     return false;
                 const snapshot = JSON.parse(call.args.payload || "{}");
-                return snapshot.message ===
-                    "A busca de fontes demorou demais. Tente novamente.";
+                return (
+                    snapshot.message ===
+                    "A busca de fontes demorou demais. Tente novamente."
+                );
             }),
         null,
         { timeout: 10_000 },
     );
     const timeoutSnapshot = await page.evaluate(() => {
-        const call = [...window.__calls].reverse().find(
-            (entry) =>
-                entry.cmd === "plugin:exoplayer|update_compose_session" &&
-                entry.args?.screen === "streams",
-        );
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "streams",
+            );
         return call?.args?.payload || "";
     });
     if (
@@ -3087,7 +3098,9 @@ async function checkAndroidComposeStreamAndAddonContracts() {
     }
 
     if (!(await emit(4, "navigate", { route: "addons" }))) {
-        failures.push("[android-compose-addons] navegação para addons rejeitada");
+        failures.push(
+            "[android-compose-addons] navegação para addons rejeitada",
+        );
     }
     await page.waitForFunction(
         () =>
@@ -3104,11 +3117,13 @@ async function checkAndroidComposeStreamAndAddonContracts() {
         { timeout: 10_000 },
     );
     const addonSnapshot = await page.evaluate(() => {
-        const call = [...window.__calls].reverse().find(
-            (entry) =>
-                entry.cmd === "plugin:exoplayer|update_compose_session" &&
-                entry.args?.screen === "addons",
-        );
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "addons",
+            );
         return JSON.parse(call?.args?.payload || "{}");
     });
     const addonJson = JSON.stringify(addonSnapshot);
@@ -3133,11 +3148,15 @@ async function checkAndroidComposeStreamAndAddonContracts() {
     await page.evaluate(() => {
         window.__rejectAddonInstall = true;
     });
-    if (!(await emit(5, "addon_action", {
-        action: "install",
-        addonId: "installed-0",
-    }))) {
-        failures.push("[android-compose-addons] evento de instalação rejeitado");
+    if (
+        !(await emit(5, "addon_action", {
+            action: "install",
+            addonId: "installed-0",
+        }))
+    ) {
+        failures.push(
+            "[android-compose-addons] evento de instalação rejeitado",
+        );
     }
     await page.waitForFunction(
         () =>
@@ -3148,8 +3167,10 @@ async function checkAndroidComposeStreamAndAddonContracts() {
                 )
                     return false;
                 const snapshot = JSON.parse(call.args.payload || "{}");
-                return snapshot.message ===
-                    "Não foi possível concluir a operação do addon.";
+                return (
+                    snapshot.message ===
+                    "Não foi possível concluir a operação do addon."
+                );
             }),
         null,
         { timeout: 10_000 },
@@ -3185,7 +3206,11 @@ async function checkAndroidComposeStreamAndAddonContracts() {
         );
     }
     if (errors.length)
-        failures.push(...errors.map((error) => `[android-compose-streams-addons] ${error}`));
+        failures.push(
+            ...errors.map(
+                (error) => `[android-compose-streams-addons] ${error}`,
+            ),
+        );
     await page.close();
 }
 
