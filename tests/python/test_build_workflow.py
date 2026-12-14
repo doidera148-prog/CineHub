@@ -517,9 +517,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('id="android-update-check"', app_js)
         self.assertIn("Baixar e instalar", app_js)
         self.assertIn("const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;", app_js)
-        self.assertIn(
-            "function checkAndroidUpdate({ manual = false, channel = selectedAndroidUpdateChannel } = {})",
+        self.assertRegex(
             app_js,
+            r"function\\s+checkAndroidUpdate\\s*\\(\\s*\\{\\s*manual\\s*=\\s*false\\s*,\\s*channel\\s*=\\s*selectedAndroidUpdateChannel\\s*,?\\s*\\}\\s*=\\s*\\{\\s*\\}\\s*\\)",
         )
         self.assertIn("store.get(androidUpdateLastCheckKey(channel), 0)", app_js)
         self.assertIn("checkAndroidUpdate({ manual: true })", app_js)
@@ -1538,15 +1538,23 @@ inspect_node(root)
         channel_action = app_js.split("case 'updater_action':", 1)[1].split(
             "case 'telemetry_consent':", 1
         )[0]
-        self.assertLess(
-            channel_action.index(
-                "await loadComposeSettings('', { refreshDiagnostics: false, "
-                "refreshTorrentStats: false });"
-            ),
-            channel_action.index(
-                "await checkAndroidUpdate({ manual: true, channel: value });"
-            ),
+        load_settings = re.search(
+            r"await\\s+loadComposeSettings\\s*\\(",
+            channel_action,
         )
+        configure_notifications = re.search(
+            r"await\\s+call\\s*\\(\\s*['\"]plugin:android-updater\\|configureNotifications['\"]",
+            channel_action,
+        )
+        check_update = re.search(
+            r"await\\s+checkAndroidUpdate\\s*\\(\\s*\\{\\s*manual:\\s*true\\s*,\\s*channel:\\s*value\\s*\\}\\s*\\)",
+            channel_action,
+        )
+        self.assertIsNotNone(load_settings)
+        self.assertIsNotNone(configure_notifications)
+        self.assertIsNotNone(check_update)
+        self.assertLess(load_settings.start(), configure_notifications.start())
+        self.assertLess(configure_notifications.start(), check_update.start())
 
 
 if __name__ == "__main__":
