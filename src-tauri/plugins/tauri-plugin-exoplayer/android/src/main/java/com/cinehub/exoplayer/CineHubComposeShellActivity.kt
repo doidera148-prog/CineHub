@@ -132,6 +132,19 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var lastFocusedNodeName by mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
         private set
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        PlayerPictureInPictureBridge.onUserLeaveHint(this)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PlayerPictureInPictureBridge.onPictureInPictureModeChanged(this, isInPictureInPictureMode)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_LAST_FOCUSED_NODE, lastFocusedNodeName)
