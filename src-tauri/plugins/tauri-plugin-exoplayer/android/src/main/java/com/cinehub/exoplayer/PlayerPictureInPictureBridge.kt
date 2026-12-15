@@ -27,8 +27,10 @@ internal object PlayerPictureInPicturePolicy {
     }
 }
 
-/** Encaminha callbacks da Activity Compose para o player ativo sem reter referências após dismiss. */
-@UnstableApi
+/**
+ * Encaminha callbacks da Activity Compose para o player ativo sem reter referências após dismiss.
+ */
+@OptIn(UnstableApi::class)
 internal object PlayerPictureInPictureBridge {
     private data class ActivePlayer(
         val activity: Activity,
