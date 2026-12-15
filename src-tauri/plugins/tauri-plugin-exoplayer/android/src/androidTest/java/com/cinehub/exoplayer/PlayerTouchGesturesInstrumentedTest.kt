@@ -49,7 +49,7 @@ class PlayerTouchGesturesInstrumentedTest {
             val activity = composeRule.activity
             player = ExoPlayer.Builder(activity).build()
             playerView = PlayerView(activity).apply {
-                useController = false
+                useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 measure(
                     android.view.View.MeasureSpec.makeMeasureSpec(
