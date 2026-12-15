@@ -93,8 +93,14 @@ class PlayerTouchGesturesInstrumentedTest {
         }
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            assertTrue("PlayerView must be attached to the Activity window", playerView.isAttachedToWindow)
-            assertTrue("PlayerView must have real measured bounds", playerView.width > 0 && playerView.height > 0)
+            assertTrue(
+                "PlayerView must be attached to the Activity window",
+                playerView.isAttachedToWindow
+            )
+            assertTrue(
+                "PlayerView must have real measured bounds",
+                playerView.width > 0 && playerView.height > 0
+            )
         }
         return Fixture(container, player, playerView, feedback, gestures, seeks)
     }
@@ -191,8 +197,8 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                100f,
-                holdY,
+                leftX,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -206,8 +212,8 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                500f,
-                holdY,
+                rightX,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -217,8 +223,8 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                500f,
-                holdY,
+                rightX,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -232,16 +238,16 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
-                450f,
-                holdY,
+                fixture.playerView.width * 0.75f,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                450f,
-                holdY,
+                fixture.playerView.width * 0.75f,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -367,8 +373,10 @@ class PlayerTouchGesturesInstrumentedTest {
                     screenBrightness = 0.5f
                 }
             }
+            val swipeX = fixture.playerView.width * 0.15f
+            val swipeY = fixture.playerView.height * 0.5f
             val downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, swipeX, swipeY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
@@ -385,7 +393,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 fixture,
                 MotionEvent.ACTION_UP,
                 swipeX,
-                swipeY - fixture.playerView.height * 0.18f,
+                swipeY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
