@@ -1788,6 +1788,23 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         nextEpisodePanelParams.setMargins(margin, 0, margin, (104 * density).toInt())
         frame.addView(nextEpisodePanel, nextEpisodePanelParams)
+        val gestureFeedback = TextView(playerActivity).apply {
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0x99000000.toInt())
+            gravity = Gravity.CENTER
+            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
+            visibility = View.GONE
+            isFocusable = false
+        }
+        frame.addView(
+            gestureFeedback,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
         dialog.setContentView(
             frame,
             FrameLayout.LayoutParams(
@@ -1807,6 +1824,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             publishPlayerProgress(playbackEnded)
             progressPublishingActive = false
             PlayerPictureInPictureBridge.detach(player)
+            view.setOnTouchListener(null)
+            touchGestures?.release()
             handler.removeCallbacks(progressTick)
             if (activityLifecycleCallbacksRegistered) {
                 playerActivity.application.unregisterActivityLifecycleCallbacks(
@@ -1887,6 +1906,14 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         dialog.show()
         dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
+        val touchGestures = dialog.window?.let { window ->
+            PlayerTouchGestures(
+                window = window,
+                playerView = view,
+                player = player,
+                feedback = gestureFeedback
+            ).also { view.setOnTouchListener(it) }
+        }
         view.requestFocus()
         handler.post(skipTick)
 
