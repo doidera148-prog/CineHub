@@ -240,7 +240,7 @@ internal class PlayerTouchGestures(
     }
 
     private fun seekBy(deltaMs: Long) {
-        val duration = player.duration
+        val duration = mediaDurationMs()
         if (duration == C.TIME_UNSET || duration <= 0L) return
         val target = PlayerTouchGesturePolicy.seekTarget(mediaPositionMs(), duration, deltaMs)
         seekTo(target)
