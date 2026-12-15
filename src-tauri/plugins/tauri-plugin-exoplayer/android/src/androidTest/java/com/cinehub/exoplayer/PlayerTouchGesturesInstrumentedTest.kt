@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -118,7 +119,9 @@ class PlayerTouchGesturesInstrumentedTest {
         downTime: Long,
         eventTime: Long
     ) {
-        val event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
+        val event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0).apply {
+            source = InputDevice.SOURCE_TOUCHSCREEN
+        }
         composeRule.runOnIdle {
             fixture.playerView.dispatchTouchEvent(event)
             event.recycle()
@@ -159,7 +162,7 @@ class PlayerTouchGesturesInstrumentedTest {
             1f,
             0,
             0,
-            0,
+            InputDevice.SOURCE_TOUCHSCREEN,
             0
         )
         composeRule.runOnIdle {
