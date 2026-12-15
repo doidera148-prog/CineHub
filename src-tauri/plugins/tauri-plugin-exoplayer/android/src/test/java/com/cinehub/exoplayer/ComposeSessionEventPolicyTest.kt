@@ -334,6 +334,27 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun sessionScreenAllowlistIncludesEverySupportedComposeRoute() {
+        listOf(
+            "home",
+            "search",
+            "details",
+            "streams",
+            "library",
+            "addons",
+            "settings",
+            "home_customize"
+        ).forEach { screen ->
+            assertTrue(
+                "Expected supported session screen: $screen",
+                ComposeSessionScreenPolicy.accepts(screen)
+            )
+        }
+        assertFalse(ComposeSessionScreenPolicy.accepts("open_url"))
+        assertFalse(ComposeSessionScreenPolicy.accepts("unknown"))
+    }
+
+    @Test
     fun sequenceGuardRejectsDuplicatesOldEventsAndForeignSessions() {
         val guard = ComposeSessionSequenceGuard("session_0123456789")
         assertTrue(guard.accept(event(sequence = 1)))
