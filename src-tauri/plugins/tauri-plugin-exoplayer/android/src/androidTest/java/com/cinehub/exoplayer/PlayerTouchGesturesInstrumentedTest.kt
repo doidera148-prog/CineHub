@@ -102,7 +102,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 "PlayerView must have real measured bounds",
                 playerView.width > 0 && playerView.height > 0
             )
-            assertTrue("Fixture must bind the same ExoPlayer instance", playerView.player === player)
+            assertTrue(
+                "Fixture must bind the same ExoPlayer instance",
+                playerView.player === player
+            )
         }
         return Fixture(container, player, playerView, feedback, gestures, seeks)
     }
