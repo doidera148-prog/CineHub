@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -595,6 +596,8 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("compose-mobile-nav-home").assertIsSelected()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertIsNotSelected()
         composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
         composeRule.waitForIdle()
 
@@ -603,7 +606,8 @@ class CineHubComposeShellActivityTest {
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
         composeRule.onNodeWithText("Pesquisar").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertIsSelected()
+        composeRule.onNodeWithTag("compose-mobile-nav-home").assertIsNotSelected()
     }
 
     @Test
