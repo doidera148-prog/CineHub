@@ -58,7 +58,7 @@ class PlayerTouchGesturesInstrumentedTest {
             feedback = feedback,
             mediaDurationMs = { 120_000L },
             mediaPositionMs = { 30_000L },
-            seekTo = seeks::add
+            seekTo = { position -> seeks.add(position) }
         )
         playerView.setOnTouchListener(gestures)
         return Fixture(player, playerView, feedback, gestures, seeks)
@@ -135,7 +135,7 @@ class PlayerTouchGesturesInstrumentedTest {
         try {
             var downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, downTime + 40L)
+            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, SystemClock.uptimeMillis())
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
@@ -165,7 +165,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 450f,
                 400f,
                 downTime,
-                downTime + 80L
+                SystemClock.uptimeMillis()
             )
             dispatchSingle(
                 fixture,
@@ -173,7 +173,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 450f,
                 400f,
                 downTime,
-                downTime + 120L
+                SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L, 40_000L, 60_000L), fixture.seeks)
@@ -195,21 +195,21 @@ class PlayerTouchGesturesInstrumentedTest {
                 MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
                 listOf(200f to 400f, 400f to 400f),
                 downTime,
-                downTime + 20L
+                SystemClock.uptimeMillis()
             )
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_MOVE,
                 listOf(200f to 400f, 520f to 400f),
                 downTime,
-                downTime + 60L
+                SystemClock.uptimeMillis()
             )
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
                 listOf(200f to 400f, 520f to 400f),
                 downTime,
-                downTime + 80L
+                SystemClock.uptimeMillis()
             )
             dispatchSingle(
                 fixture,
@@ -217,7 +217,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 200f,
                 400f,
                 downTime,
-                downTime + 100L
+                SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
                 assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, fixture.playerView.resizeMode)
@@ -227,7 +227,7 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 250f, 400f, downTime, downTime)
             Thread.sleep((ViewConfiguration.getLongPressTimeout() + 150).toLong())
             composeRule.runOnIdle {
-                assertEquals(2f, fixture.player.playbackParameters.speed)
+                assertEquals(2f, fixture.player.playbackParameters.speed, 0.001f)
                 assertEquals(android.view.View.VISIBLE, fixture.feedback.visibility)
             }
             dispatchSingle(
@@ -239,7 +239,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(2.5f, fixture.player.playbackParameters.speed)
+                assertEquals(2.5f, fixture.player.playbackParameters.speed, 0.001f)
             }
             dispatchSingle(
                 fixture,
@@ -247,10 +247,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 322f,
                 400f,
                 downTime,
-                SystemClock.uptimeMillis() + 20L
+                SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(1f, fixture.player.playbackParameters.speed)
+                assertEquals(1f, fixture.player.playbackParameters.speed, 0.001f)
                 assertEquals(android.view.View.GONE, fixture.feedback.visibility)
             }
         } finally {
