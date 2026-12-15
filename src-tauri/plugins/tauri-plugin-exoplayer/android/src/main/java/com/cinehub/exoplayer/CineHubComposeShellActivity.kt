@@ -3434,13 +3434,13 @@ internal fun CineHubPlatformSessionScreen(
                                     ) {
                                         Text(
                                             label,
-                                            color = if (isSelected) {
+                                            color = if (selected) {
                                                 Color.White
                                             } else {
                                                 Color(0xFFAAAAB5)
                                             },
                                             fontSize = 14.sp,
-                                            fontWeight = if (isSelected) {
+                                            fontWeight = if (selected) {
                                                 FontWeight.Bold
                                             } else {
                                                 FontWeight.Medium
@@ -3670,13 +3670,13 @@ internal fun CineHubPlatformSessionScreen(
                                     color = if (isSelected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
                                     fontSize = 9.sp,
                                     maxLines = 1,
-                                    fontWeight = if (selected) {
+                                    fontWeight = if (isSelected) {
                                         FontWeight.Bold
                                     } else {
                                         FontWeight.Normal
                                     }
                                 )
-                                if (selected) {
+                                if (isSelected) {
                                     Box(
                                         Modifier
                                             .width(18.dp)
