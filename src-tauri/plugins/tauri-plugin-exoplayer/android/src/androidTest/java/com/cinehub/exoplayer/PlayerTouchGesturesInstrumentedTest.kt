@@ -243,10 +243,11 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertEquals(2f, fixture.player.playbackParameters.speed, 0.001f)
                 assertEquals(android.view.View.VISIBLE, fixture.feedback.visibility)
             }
+            val speedMoveX = 250f + 72f * composeRule.activity.resources.displayMetrics.density
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
-                322f,
+                speedMoveX,
                 400f,
                 downTime,
                 SystemClock.uptimeMillis()
@@ -257,7 +258,7 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                322f,
+                speedMoveX,
                 400f,
                 downTime,
                 SystemClock.uptimeMillis()
