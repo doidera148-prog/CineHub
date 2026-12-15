@@ -1106,17 +1106,17 @@ async function playIntroSoundtrack() {
   if (!context) return false;
   try {
     if (context.state === 'suspended') await context.resume();
+    if (context.state !== 'running') return false;
+    const startAt = context.currentTime + 0.025;
+    // Motivo original curto, sintetizado localmente: sem assets, rede ou dependências.
+    [[196, 0], [261.63, 0.24], [329.63, 0.48], [392, 0.78], [523.25, 1.04]].forEach(([frequency, offset], index) => {
+      scheduleCineHubTone(context, frequency, startAt + offset, index === 4 ? 0.62 : 0.42, 0.035 - index * 0.003);
+    });
+    scheduleCineHubTone(context, 98, startAt + 0.48, 1.05, 0.018, 'triangle');
+    return true;
   } catch {
     return false;
   }
-  if (context.state !== 'running') return false;
-  const startAt = context.currentTime + 0.025;
-  // Motivo original curto, sintetizado localmente: sem assets, rede ou dependências.
-  [[196, 0], [261.63, 0.24], [329.63, 0.48], [392, 0.78], [523.25, 1.04]].forEach(([frequency, offset], index) => {
-    scheduleCineHubTone(context, frequency, startAt + offset, index === 4 ? 0.62 : 0.42, 0.035 - index * 0.003);
-  });
-  scheduleCineHubTone(context, 98, startAt + 0.48, 1.05, 0.018, 'triangle');
-  return true;
 }
 async function playNavigationSound() {
   const context = getCineHubAudioContext();
@@ -1127,7 +1127,11 @@ async function playNavigationSound() {
     return;
   }
   if (context.state === 'running') {
-    scheduleCineHubTone(context, 660, context.currentTime + 0.005, 0.055, 0.012);
+    try {
+      scheduleCineHubTone(context, 660, context.currentTime + 0.005, 0.055, 0.012);
+    } catch {
+      // Efeitos de navegação nunca devem interromper a interação.
+    }
   }
 }
 function installNavigationSounds() {
@@ -1156,11 +1160,11 @@ function markCinematicIntroRouteReady() {
   state.routeReady = true;
   if (state.minimumElapsed) state.finish();
 }
-function startCinematicIntro() {
-  if (!IS_TAURI || IS_ANDROID || !cinematicIntroEnabled()) return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+function startCinematicIntro(onFinish = null) {
+  if (!IS_TAURI || IS_ANDROID || !cinematicIntroEnabled()) return false;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
   try {
-    if (sessionStorage.getItem('cinehub.cinematicIntroShown') === '1') return;
+    if (sessionStorage.getItem('cinehub.cinematicIntroShown') === '1') return false;
     sessionStorage.setItem('cinehub.cinematicIntroShown', '1');
   } catch {
     // O app continua normalmente se o WebView bloquear sessionStorage.
@@ -1208,8 +1212,11 @@ function startCinematicIntro() {
     document.removeEventListener('keydown', onIntroGesture, true);
     document.body.classList.remove('cinematic-intro-active');
     inertTargets.forEach(({ element, wasInert }) => { element.inert = wasInert; });
-    overlay.classList.add('is-leaving');
-    setTimeout(() => overlay.remove(), 380);
+    overlay.classList.add('is-completing', 'is-leaving');
+    setTimeout(() => {
+      overlay.remove();
+      if (typeof onFinish === 'function') onFinish();
+    }, 380);
     if (cinematicIntroState === state) cinematicIntroState = null;
     if (usingKeys) setTimeout(focusContent, 0);
   };
@@ -1248,16 +1255,26 @@ function startCinematicIntro() {
   overlay.querySelector('#intro-skip').addEventListener('click', finish);
   soundButton.addEventListener('click', async (event) => {
     event.stopPropagation();
+    if (finished || soundButton.disabled) return;
+    soundButton.disabled = true;
+    soundButton.textContent = 'Ativando…';
     store.set('introSound', true);
     const played = await playIntroSoundtrack();
-    soundButton.textContent = played ? 'Som ativado' : 'Áudio indisponível';
-    soundButton.disabled = true;
+    if (finished) return;
+    if (!played) {
+      store.set('introSound', false);
+      soundButton.disabled = false;
+      soundButton.textContent = 'Tentar novamente';
+      return;
+    }
+    introSoundPlayed = true;
+    soundButton.textContent = 'Som ativado';
   });
   if (document.body.classList.contains('tv-mode')) {
     setTimeout(() => overlay.querySelector('#intro-skip')?.focus({ preventScroll: true }), 50);
   }
+  return true;
 }
-
 const setView = (html) => {
   view.classList.remove('detail-with-panel');
   view.innerHTML = html;
@@ -6274,9 +6291,11 @@ function requestTelemetryConsent() {
   dialog.showModal();
 }
 
-if (!IS_ANDROID) requestTelemetryConsent();
+const showInitialTelemetryConsent = () => {
+  if (!IS_ANDROID) requestTelemetryConsent();
+};
 installNavigationSounds();
-startCinematicIntro();
+if (!startCinematicIntro(showInitialTelemetryConsent)) showInitialTelemetryConsent();
 
 logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
