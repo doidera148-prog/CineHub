@@ -63,7 +63,7 @@ async function checkTelemetryConsent() {
         viewport: { width: 360, height: 800 },
     });
     await denied.addInitScript(
-        `window.__telemetryRequests = []; const originalFetch = window.fetch.bind(window); window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
+        `localStorage.setItem("cinematicIntro", "false"); window.__telemetryRequests = []; const originalFetch = window.fetch.bind(window); window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
     );
     await denied.goto(base);
     const dialog = denied.locator("#telemetry-consent-title");
@@ -92,7 +92,7 @@ async function checkTelemetryConsent() {
         viewport: { width: 360, height: 800 },
     });
     await allowed.addInitScript(
-        `window.__telemetryRequests = []; window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
+        `localStorage.setItem("cinematicIntro", "false"); window.__telemetryRequests = []; window.fetch = (...args) => { window.__telemetryRequests.push(args); return Promise.resolve({ ok: true, status: 202 }); }; ${fixtures}`,
     );
     await allowed.goto(base);
     if (!(await allowed.locator("#telemetry-consent-title").isVisible()))
@@ -2888,6 +2888,58 @@ async function checkCinematicIntroAndSoundPreferences() {
         );
     await page.close();
 
+    const deferredConsent = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await deferredConsent.addInitScript(fixtures);
+    await deferredConsent.goto(base);
+    await deferredConsent.locator(".cinematic-intro").waitFor({ state: "visible" });
+    if (await deferredConsent.locator("#telemetry-consent-title").isVisible())
+        failures.push("[intro] consentimento de telemetria sobrepôs a abertura");
+    await deferredConsent.locator("#intro-skip").click();
+    await deferredConsent.locator(".cinematic-intro").waitFor({ state: "detached" });
+    if (!(await deferredConsent.locator("#telemetry-consent-title").isVisible()))
+        failures.push("[intro] consentimento não apareceu após o encerramento da abertura");
+    await deferredConsent.close();
+
+    const blockedAudio = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await blockedAudio.addInitScript(() => {
+        localStorage.setItem("cinehubTelemetryConsent", "false");
+        Object.defineProperty(window, "AudioContext", {
+            configurable: true,
+            value: class {
+                constructor() {
+                    this.state = "suspended";
+                    this.currentTime = 0;
+                }
+                async resume() {
+                    throw new Error("reprodução bloqueada no teste");
+                }
+            },
+        });
+    });
+    await blockedAudio.addInitScript(fixtures);
+    await blockedAudio.goto(base);
+    await blockedAudio.locator(".cinematic-intro").waitFor({ state: "visible" });
+    const retryButton = blockedAudio.locator("#intro-enable-sound");
+    await retryButton.click();
+    await blockedAudio.waitForFunction(
+        () => document.querySelector("#intro-enable-sound")?.textContent === "Tentar novamente",
+    );
+    const retryState = await blockedAudio.evaluate(() => ({
+        preference: JSON.parse(localStorage.getItem("introSound")),
+        disabled: document.querySelector("#intro-enable-sound").disabled,
+    }));
+    if (retryState.preference !== false || retryState.disabled)
+        failures.push("[intro] falha de áudio deixou preferência ou botão em estado inconsistente");
+    await retryButton.click();
+    if (await retryButton.isDisabled())
+        failures.push("[intro] botão de áudio não permitiu uma nova tentativa");
+    await blockedAudio.locator("#intro-skip").click();
+    await blockedAudio.close();
+
     const disabled = await browser.newPage({
         viewport: { width: 1280, height: 800 },
     });
@@ -2900,7 +2952,6 @@ async function checkCinematicIntroAndSoundPreferences() {
         failures.push("[intro] abertura foi exibida mesmo após ser desativada");
     await disabled.close();
 }
-
 async function checkWatchButtonNavigatesToStreamOptions() {
     const page = await browser.newPage({
         viewport: { width: 360, height: 800 },

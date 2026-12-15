@@ -3650,6 +3650,11 @@ body.android-compose-unavailable > #android-compose-fatal {
     transform-origin: left center;
     animation: cinematic-intro-progress 3.2s linear forwards;
 }
+.cinematic-intro.is-completing .cinematic-intro-progress span {
+    animation: none;
+    transform: scaleX(1);
+    transition: transform 160ms ease-out;
+}
 .cinematic-intro.is-leaving {
     visibility: hidden;
     opacity: 0;
@@ -3712,7 +3717,7 @@ body.android-compose-unavailable > #android-compose-fatal {
 }
 @keyframes cinematic-intro-progress {
     to {
-        transform: scaleX(1);
+        transform: scaleX(0.82);
     }
 }
 @media (max-width: 600px) {
