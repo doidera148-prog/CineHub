@@ -152,7 +152,7 @@ class PlayerTouchGesturesInstrumentedTest {
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, downTime + 40L)
+            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, SystemClock.uptimeMillis())
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L), fixture.seeks)
             }
@@ -160,11 +160,11 @@ class PlayerTouchGesturesInstrumentedTest {
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, downTime + 40L)
+            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, SystemClock.uptimeMillis())
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, downTime + 40L)
+            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, SystemClock.uptimeMillis())
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L, 40_000L), fixture.seeks)
             }
@@ -280,7 +280,7 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 250f, 400f, downTime, downTime)
             Thread.sleep((ViewConfiguration.getLongPressTimeout() + 150).toLong())
             composeRule.runOnIdle {
-                assertEquals(2f, fixture.player.playbackParameters.speed)
+                assertEquals(2f, fixture.player.playbackParameters.speed, 0.001f)
                 fixture.gestures.release()
                 assertEquals(1f, fixture.player.playbackParameters.speed)
                 assertEquals(android.view.View.GONE, fixture.feedback.visibility)
@@ -294,10 +294,12 @@ class PlayerTouchGesturesInstrumentedTest {
     fun verticalSwipeChangesWindowBrightnessAndKeepsPlayerSeekPositionUntouched() {
         assumeMobileDevice()
         val fixture = createFixture()
-        val originalAttributes = composeRule.activity.window.attributes
+        var originalBrightness = -1f
         try {
             composeRule.runOnIdle {
-                composeRule.activity.window.attributes = composeRule.activity.window.attributes.apply {
+                val attributes = composeRule.activity.window.attributes
+                originalBrightness = attributes.screenBrightness
+                composeRule.activity.window.attributes = attributes.apply {
                     screenBrightness = 0.5f
                 }
             }
@@ -309,7 +311,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 100f,
                 250f,
                 downTime,
-                downTime + 80L
+                SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
                 assertTrue(composeRule.activity.window.attributes.screenBrightness > 0.5f)
@@ -321,11 +323,14 @@ class PlayerTouchGesturesInstrumentedTest {
                 100f,
                 250f,
                 downTime,
-                downTime + 120L
+                SystemClock.uptimeMillis()
             )
         } finally {
             composeRule.runOnIdle {
-                composeRule.activity.window.attributes = originalAttributes
+                composeRule.activity.window.attributes =
+                    composeRule.activity.window.attributes.apply {
+                        screenBrightness = originalBrightness
+                    }
             }
             release(fixture)
         }
