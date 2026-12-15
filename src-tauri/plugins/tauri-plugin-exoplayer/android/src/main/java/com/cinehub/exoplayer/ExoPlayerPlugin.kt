@@ -1806,6 +1806,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             answered = true
             publishPlayerProgress(playbackEnded)
             progressPublishingActive = false
+            PlayerPictureInPictureBridge.detach(player)
             handler.removeCallbacks(progressTick)
             if (activityLifecycleCallbacksRegistered) {
                 playerActivity.application.unregisterActivityLifecycleCallbacks(
@@ -1878,6 +1879,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         })
         dialog.setOnDismissListener { answer() }
+        PlayerPictureInPictureBridge.attach(
+            activity = playerActivity,
+            player = player,
+            playerView = view,
+            overlayControls = listOf(skipButton, audioButton, subtitleButton, nextEpisodePanel)
+        )
         dialog.show()
         dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
         view.requestFocus()
