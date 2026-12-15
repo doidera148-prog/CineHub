@@ -11,7 +11,6 @@ import android.view.View
 import android.view.Window
 import android.widget.TextView
 import androidx.media3.common.C
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -20,8 +19,16 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal object PlayerTouchGesturePolicy {
-    fun seekTarget(positionMs: Long, durationMs: Long, deltaMs: Long): Long =
-        (positionMs + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
+    fun seekTarget(positionMs: Long, durationMs: Long, deltaMs: Long): Long {
+        val duration = durationMs.coerceAtLeast(0L)
+        val position = positionMs.coerceIn(0L, duration)
+        val target = when {
+            deltaMs > 0L && position > Long.MAX_VALUE - deltaMs -> Long.MAX_VALUE
+            deltaMs < 0L && position < Long.MIN_VALUE - deltaMs -> Long.MIN_VALUE
+            else -> position + deltaMs
+        }
+        return target.coerceIn(0L, duration)
+    }
 
     fun speedFromDelta(deltaX: Float, stepPx: Float): Float {
         if (stepPx <= 0f) return 2f
@@ -37,7 +44,7 @@ internal object PlayerTouchGesturePolicy {
 }
 
 /** Gestos exclusivos do player Mobile; os controles padrão Media3 e o D-pad continuam disponíveis. */
-@UnstableApi
+@OptIn(UnstableApi::class)
 internal class PlayerTouchGestures(
     private val window: Window,
     private val playerView: PlayerView,
@@ -78,9 +85,7 @@ internal class PlayerTouchGestures(
             }
 
             override fun onLongPress(event: MotionEvent) {
-                if (drag != Drag.NONE || scale.isInProgress ||
-                    !player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)
-                ) return
+                if (drag != Drag.NONE || scale.isInProgress) return
                 holdingForSpeed = true
                 originalSpeed = player.playbackParameters.speed
                 currentSpeed = 2f
