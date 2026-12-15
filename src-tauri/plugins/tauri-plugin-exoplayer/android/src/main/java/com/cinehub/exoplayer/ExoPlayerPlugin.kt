@@ -1816,6 +1816,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         var errorMessage: String? = null
         val subtitleFiles = mutableListOf<File>()
         var answered = false
+        var touchGestures: PlayerTouchGestures? = null
         var activityLifecycleCallbacksRegistered = false
         lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
         fun answer() {
@@ -1906,7 +1907,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         dialog.show()
         dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
-        val touchGestures = dialog.window?.let { window ->
+        touchGestures = dialog.window?.let { window ->
             PlayerTouchGestures(
                 window = window,
                 playerView = view,
