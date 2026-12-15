@@ -21,6 +21,9 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var selectedDetailContentKind by mutableStateOf<String?>(null)
     internal var selectedStreamIndex by mutableStateOf<Int?>(null)
     internal var selectedStreamAction by mutableStateOf<String?>(null)
+    internal var lastBackEvent by mutableStateOf<String?>(null)
+    internal var lastBackPayload by mutableStateOf<Map<String, String>>(emptyMap())
+    internal var backSessionId: String? = "compose-test-session-1234567890"
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -49,6 +52,20 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ComposePlatformHooks.installBackHandler(
+            activity = this,
+            sessionId = { backSessionId },
+            screen = { snapshot.screen },
+            emit = { sessionId, event, payload ->
+                if (sessionId != backSessionId) {
+                    false
+                } else {
+                    lastBackEvent = event
+                    lastBackPayload = payload
+                    true
+                }
+            }
+        )
         setContent {
             if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
                 CineHubTvTheme {

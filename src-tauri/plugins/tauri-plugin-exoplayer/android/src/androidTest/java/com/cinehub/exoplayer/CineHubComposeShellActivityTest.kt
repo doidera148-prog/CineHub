@@ -1047,4 +1047,36 @@ class CineHubComposeShellActivityTest {
             }
         }
     }
+
+    @Test
+    fun backHandlerDispatchesNestedNavigationThroughTheActiveComposeSession() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "settings", title = "Configurações")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("navigate", composeRule.activity.lastBackEvent)
+            assertEquals(mapOf("route" to "back"), composeRule.activity.lastBackPayload)
+            assertFalse("Nested Back must not finish the Compose host", composeRule.activity.isFinishing)
+        }
+    }
+
+    @Test
+    fun backHandlerReadsTheCurrentScreenInsteadOfTheScreenAtInstallationTime() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "details", title = "Detalhes")
+        )
+        composeRule.waitForIdle()
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("navigate", composeRule.activity.lastBackEvent)
+            assertEquals("back", composeRule.activity.lastBackPayload["route"])
+        }
+    }
 }
