@@ -1065,7 +1065,14 @@ class CineHubComposeShellActivityTest {
                 }
                 loadDataWithBaseURL(
                     "https://cinehub.test/",
-                    "<html><script>window.__events=[];window.CineHubNative={onEvent:function(event){window.__events.push(event);}};</script></html>",
+                    """
+<html>
+  <script>
+    window.__events = [];
+    window.CineHubNative = { onEvent: function(event) { window.__events.push(event); } };
+  </script>
+</html>
+""".trimIndent(),
                     "text/html",
                     "UTF-8",
                     null
