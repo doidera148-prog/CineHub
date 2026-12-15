@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.util.UnstableApi
@@ -23,6 +25,7 @@ class PlayerTouchGesturesInstrumentedTest {
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     private data class Fixture(
+        val container: FrameLayout,
         val player: ExoPlayer,
         val playerView: PlayerView,
         val feedback: TextView,
@@ -40,6 +43,7 @@ class PlayerTouchGesturesInstrumentedTest {
     }
 
     private fun createFixture(): Fixture {
+        lateinit var container: FrameLayout
         lateinit var player: ExoPlayer
         lateinit var playerView: PlayerView
         lateinit var feedback: TextView
@@ -51,19 +55,31 @@ class PlayerTouchGesturesInstrumentedTest {
             playerView = PlayerView(activity).apply {
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                measure(
-                    android.view.View.MeasureSpec.makeMeasureSpec(
-                        600,
-                        android.view.View.MeasureSpec.EXACTLY
-                    ),
-                    android.view.View.MeasureSpec.makeMeasureSpec(
-                        800,
-                        android.view.View.MeasureSpec.EXACTLY
-                    )
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                layout(0, 0, 600, 800)
             }
             feedback = TextView(activity)
+            container = FrameLayout(activity).apply {
+                addView(playerView)
+                addView(
+                    feedback,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        android.view.Gravity.CENTER
+                    )
+                )
+            }
+            activity.addContentView(
+                container,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            playerView.requestFocus()
             gestures = PlayerTouchGestures(
                 window = activity.window,
                 playerView = playerView,
@@ -75,7 +91,12 @@ class PlayerTouchGesturesInstrumentedTest {
             )
             playerView.setOnTouchListener(gestures)
         }
-        return Fixture(player, playerView, feedback, gestures, seeks)
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertTrue("PlayerView must be attached to the Activity window", playerView.isAttachedToWindow)
+            assertTrue("PlayerView must have real measured bounds", playerView.width > 0 && playerView.height > 0)
+        }
+        return Fixture(container, player, playerView, feedback, gestures, seeks)
     }
 
     private fun dispatchSingle(
@@ -140,6 +161,7 @@ class PlayerTouchGesturesInstrumentedTest {
         composeRule.runOnIdle {
             fixture.gestures.release()
             fixture.playerView.setOnTouchListener(null)
+            (fixture.container.parent as? ViewGroup)?.removeView(fixture.container)
             fixture.player.release()
         }
     }
@@ -149,24 +171,28 @@ class PlayerTouchGesturesInstrumentedTest {
         assumeMobileDevice()
         val fixture = createFixture()
         try {
+            val leftX = fixture.playerView.width * 0.15f
+            val rightX = fixture.playerView.width * 0.85f
+            val centerX = fixture.playerView.width * 0.5f
+            val centerY = fixture.playerView.height * 0.5f
             var downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                100f,
-                400f,
+                leftX,
+                centerY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
                 100f,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -176,23 +202,23 @@ class PlayerTouchGesturesInstrumentedTest {
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, rightX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
                 500f,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, rightX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
                 500f,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -202,12 +228,12 @@ class PlayerTouchGesturesInstrumentedTest {
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 300f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, centerX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
                 450f,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -215,7 +241,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 fixture,
                 MotionEvent.ACTION_UP,
                 450f,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -232,34 +258,38 @@ class PlayerTouchGesturesInstrumentedTest {
         assumeMobileDevice()
         val fixture = createFixture()
         try {
+            val startX = fixture.playerView.width * 0.25f
+            val startY = fixture.playerView.height * 0.5f
+            val secondStartX = fixture.playerView.width * 0.55f
+            val secondEndX = fixture.playerView.width * 0.75f
             var downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 200f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, startX, startY, downTime, downTime)
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-                listOf(200f to 400f, 400f to 400f),
+                listOf(startX to startY, secondStartX to startY),
                 downTime,
                 SystemClock.uptimeMillis()
             )
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_MOVE,
-                listOf(200f to 400f, 520f to 400f),
+                listOf(startX to startY, secondEndX to startY),
                 downTime,
                 SystemClock.uptimeMillis()
             )
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-                listOf(200f to 400f, 520f to 400f),
+                listOf(startX to startY, secondEndX to startY),
                 downTime,
                 SystemClock.uptimeMillis()
             )
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                200f,
-                400f,
+                startX,
+                startY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -268,18 +298,20 @@ class PlayerTouchGesturesInstrumentedTest {
             }
 
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 250f, 400f, downTime, downTime)
+            val holdX = fixture.playerView.width * 0.4f
+            val holdY = fixture.playerView.height * 0.5f
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, holdX, holdY, downTime, downTime)
             Thread.sleep((ViewConfiguration.getLongPressTimeout() + 150).toLong())
             composeRule.runOnIdle {
                 assertEquals(2f, fixture.player.playbackParameters.speed, 0.001f)
                 assertEquals(android.view.View.VISIBLE, fixture.feedback.visibility)
             }
-            val speedMoveX = 250f + 72f * composeRule.activity.resources.displayMetrics.density
+            val speedMoveX = holdX + 72f * composeRule.activity.resources.displayMetrics.density
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
                 speedMoveX,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -290,7 +322,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 fixture,
                 MotionEvent.ACTION_UP,
                 speedMoveX,
-                400f,
+                holdY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -336,12 +368,12 @@ class PlayerTouchGesturesInstrumentedTest {
                 }
             }
             val downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
-                100f,
-                250f,
+                swipeX,
+                swipeY - fixture.playerView.height * 0.18f,
                 downTime,
                 SystemClock.uptimeMillis()
             )
@@ -352,8 +384,8 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                100f,
-                250f,
+                swipeX,
+                swipeY - fixture.playerView.height * 0.18f,
                 downTime,
                 SystemClock.uptimeMillis()
             )
