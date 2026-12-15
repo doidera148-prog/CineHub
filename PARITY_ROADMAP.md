@@ -13,6 +13,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Cobrir navegação D-pad, foco inicial/restaurado, listas Lazy e retorno de detalhes/episódios na Google TV.
     - [x] Cobrir navegação por abas Mobile e seleção validada de detalhes/episódios/streams nos fluxos Compose.
     - [x] Cobrir por teste instrumentado que a WebView de runtime permanece `INVISIBLE` enquanto a Activity Compose assume a sessão e após recriação, preservando o canal de eventos nativo (CI Android aprovado no SHA `a63e6534e6d5faa52b870e1663a377e4feb0375d`).
+    - [ ] Cobrir estados vazios e erro de carregamento da Home Mobile, incluindo mensagem de falha, estado sem títulos e navegação inferior (teste instrumentado adicionado; aguarda CI Android).
     - [x] Migrar a Biblioteca da Google TV para tela Compose própria, com estado vazio, lista focável, seleção de título e retorno instrumentados (CI Android aprovado no SHA `3a83135b37f2f0d502ef41618f921bd7726edab6`).
     - [x] Validar por teste instrumentado o estado vazio da Biblioteca na Google TV e a restauração do foco no botão Voltar (CI aprovado no SHA `aa8e4e28be08a651ace431c7414ae55efef8e2ff`, workflow `49426021356`).
 - [ ] **Hooks de Plataforma (`TvHooks` / `MobileHooks`):** Separar comportamentos específicos de controle remoto (D-pad com `FocusRequester` e interceptação do botão Voltar) e de celular (navegação por abas, gestos touch e PiP) sem duplicar regras de negócio.
@@ -37,6 +38,9 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [ ] **Continuar Assistindo e Minha Lista:** Fileiras horizontais (`LazyRow` + `androidx.tv.material3`) com miniaturas largas e barra de progresso sincronizada.
 - [ ] **Selos de Episódios e No Ar Esta Semana:** Badges de novos episódios e fileira (`LazyRow`) com contagem regressiva para próximos lançamentos.
 - [ ] **Personalização da Home:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar, ocultar e renomear fileiras, salvando por perfil em `src-tauri/src/store.rs`.
+    - [x] Implementar editor nativo `CineHubHomeCustomizationScreen` para Mobile e Google TV, com carregamento das fileiras, edição de nome, ordem e visibilidade, integrado ao evento `home_preferences_save`.
+    - [x] Incluir a rota `home_customize` nos testes instrumentados de renderização nativa para Mobile e Google TV.
+    - [ ] Validar interação completa D-pad/toque, salvamento e restauração após recriação com testes instrumentados; validar também isolamento por perfil (a persistência atual é local à instalação, não por perfil).
 - [ ] **Temas, Cor Dinâmica e Zoom:** Cores de destaque, extração de cor da capa mantendo contraste no tema Jetpack Compose e CSS local, grade clássica e zoom de interface.
 - [ ] **Títulos Já Assistidos:** Opção para esmaecer ou ocultar obras concluídas nas listas e buscas (`LazyRow`/`LazyColumn`).
 - [ ] **Navegação Horizontal e Ver Todos:** Rolagem fluida (`LazyRow` + `LazyColumn` com `FocusRequester`), pôsteres adaptativos e tela nativa "Ver Todos" em Compose.
