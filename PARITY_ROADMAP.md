@@ -12,6 +12,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar por testes instrumentados a renderização nativa de todas as rotas de sessão atualmente suportadas em Compose Mobile e TV.
     - [x] Cobrir navegação D-pad, foco inicial/restaurado, listas Lazy e retorno de detalhes/episódios na Google TV.
     - [x] Cobrir navegação por abas Mobile e seleção validada de detalhes/episódios/streams nos fluxos Compose.
+    - [ ] Expor papel semântico de aba e estado selecionado na navegação inferior Mobile, com regressão instrumentada para a aba ativa (implementado; aguarda CI Android).
     - [x] Cobrir por teste instrumentado que a WebView de runtime permanece `INVISIBLE` enquanto a Activity Compose assume a sessão e após recriação, preservando o canal de eventos nativo (CI Android aprovado no SHA `a63e6534e6d5faa52b870e1663a377e4feb0375d`).
     - [x] Cobrir estados vazios e erro de carregamento da Home Mobile, incluindo mensagem de falha, estado sem títulos e navegação inferior (teste instrumentado aprovado no CI Android, workflow `49534740547`, SHA `96631b9245597b496793220b7cd1a308365cfefa`).
     - [x] Migrar a Biblioteca da Google TV para tela Compose própria, com estado vazio, lista focável, seleção de título e retorno instrumentados (CI Android aprovado no SHA `3a83135b37f2f0d502ef41618f921bd7726edab6`).
