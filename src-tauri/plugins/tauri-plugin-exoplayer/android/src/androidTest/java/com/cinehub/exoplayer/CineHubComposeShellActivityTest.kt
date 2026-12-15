@@ -133,6 +133,25 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvLibraryShowsExplicitEmptyStateAndRestoresBackFocus() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "library",
+                title = "Biblioteca",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-library-root").assertIsDisplayed()
+        composeRule.onNodeWithText("Sua biblioteca está vazia.").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-library-empty").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-library-back").assertIsFocused()
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
