@@ -103,6 +103,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -3433,13 +3434,13 @@ internal fun CineHubPlatformSessionScreen(
                                     ) {
                                         Text(
                                             label,
-                                            color = if (selected) {
+                                            color = if (isSelected) {
                                                 Color.White
                                             } else {
                                                 Color(0xFFAAAAB5)
                                             },
                                             fontSize = 14.sp,
-                                            fontWeight = if (selected) {
+                                            fontWeight = if (isSelected) {
                                                 FontWeight.Bold
                                             } else {
                                                 FontWeight.Medium
@@ -3643,12 +3644,16 @@ internal fun CineHubPlatformSessionScreen(
                             Triple("addons", "⊞", "Addons"),
                             Triple("settings", "⚙", "Ajustes")
                         ).forEach { (route, symbol, label) ->
-                            val selected = snapshot.screen == route
+                            val isSelected = snapshot.screen == route
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(13.dp))
                                     .clickable { onNavigate(route) }
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
                                     .padding(vertical = 5.dp)
                                     .testTag("compose-mobile-nav-$route"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -3656,13 +3661,13 @@ internal fun CineHubPlatformSessionScreen(
                             ) {
                                 Text(
                                     symbol,
-                                    color = if (selected) Color(0xFFA88BFA) else Color(0xFF858092),
+                                    color = if (isSelected) Color(0xFFA88BFA) else Color(0xFF858092),
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     label,
-                                    color = if (selected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
+                                    color = if (isSelected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
                                     fontSize = 9.sp,
                                     maxLines = 1,
                                     fontWeight = if (selected) {
