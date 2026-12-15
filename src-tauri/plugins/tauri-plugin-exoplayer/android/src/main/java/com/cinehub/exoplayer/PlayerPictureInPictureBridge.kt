@@ -58,9 +58,11 @@ internal object PlayerPictureInPictureBridge {
 
     fun onUserLeaveHint(activity: Activity) {
         val current = active ?: return
-        if (current.activity !== activity ||
-            !PlayerPictureInPicturePolicy.shouldEnter(Build.VERSION.SDK_INT, current.player.isPlaying)
-        ) {
+        val shouldEnter = PlayerPictureInPicturePolicy.shouldEnter(
+            Build.VERSION.SDK_INT,
+            current.player.isPlaying
+        )
+        if (current.activity !== activity || !shouldEnter) {
             return
         }
         val size = current.player.videoSize
