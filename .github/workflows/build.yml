@@ -297,12 +297,38 @@ jobs:
         run: |
           sudo bash .github/scripts/select-ubuntu-mirror.sh
           printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99cinehub-network > /dev/null
-      - name: Instalar Chromium do Playwright
+      - name: Instalar navegadores e dependências do Playwright
         working-directory: tests/web
-        run: npx playwright install --with-deps chromium
-      - name: Instalar WebKit do Playwright para compatibilidade iOS
-        working-directory: tests/web
-        run: npx playwright install --with-deps webkit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # O runner Ubuntu pode disponibilizar um repositório Microsoft externo
+          # que responde 403 e bloqueia o apt-get update do Playwright. Ele não
+          # fornece dependências necessárias aos browsers; desabilitá-lo apenas
+          # durante esta instalação mantém as fontes Ubuntu e o restante do job.
+          mapfile -d '' microsoft_sources < <(
+            grep -IlZ 'packages.microsoft.com/ubuntu/24.04/prod' \
+              /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+          )
+          disabled_sources=()
+
+          restore_microsoft_sources() {
+            local source
+            for source in "${disabled_sources[@]}"; do
+              if [[ -f "${source}.cinehub-disabled" ]]; then
+                sudo mv "${source}.cinehub-disabled" "$source"
+              fi
+            done
+          }
+          trap restore_microsoft_sources EXIT
+
+          for source in "${microsoft_sources[@]}"; do
+            sudo mv "$source" "${source}.cinehub-disabled"
+            disabled_sources+=("$source")
+          done
+
+          npx playwright install --with-deps chromium webkit
       - name: Teste de fumaça da interface
         working-directory: tests/web
         run: npm test
