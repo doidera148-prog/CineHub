@@ -1049,6 +1049,97 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun productionBackDispatcherSendsCurrentRouteToHiddenRuntimeWebView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-back-integration-01"
+        val webView = arrayOfNulls<android.webkit.WebView>(1)
+        val pageReady = java.util.concurrent.CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            webView[0] = android.webkit.WebView(context).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                        pageReady.countDown()
+                    }
+                }
+                loadDataWithBaseURL(
+                    "https://cinehub.test/",
+                    "<html><script>window.__events=[];window.CineHubNative={onEvent:function(event){window.__events.push(event);}};</script></html>",
+                    "text/html",
+                    "UTF-8",
+                    null
+                )
+            }
+            ComposeSessionBridge.registerWebView(webView[0]!!)
+        }
+
+        try {
+            assertTrue(
+                "The test runtime must finish loading before native events are dispatched",
+                pageReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            )
+            assertTrue(
+                "The production session must reserve its initial snapshot",
+                ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+            )
+            val intent = Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+            ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertEquals(
+                        "The production Activity must hide the runtime WebView",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
+                    )
+                    assertTrue(
+                        "The active production route must accept a settings snapshot",
+                        activity.updateComposeSnapshot(
+                            "settings",
+                            """{"title":"Configurações"}"""
+                        )
+                    )
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertFalse(
+                        "Back from a nested production route must not finish the Activity",
+                        activity.isFinishing
+                    )
+                }
+
+                val eventJson = arrayOfNulls<String>(1)
+                val eventReady = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    webView[0]?.evaluateJavascript(
+                        "JSON.stringify(window.__events || [])"
+                    ) { value ->
+                        eventJson[0] = value
+                        eventReady.countDown()
+                    }
+                }
+                assertTrue(
+                    "The hidden runtime must receive the production Back event",
+                    eventReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                )
+                assertTrue(
+                    "Back must be translated into a session navigate event",
+                    eventJson[0].orEmpty().contains("navigate")
+                )
+                assertTrue(
+                    "Back must preserve the route=back contract",
+                    eventJson[0].orEmpty().contains("back")
+                )
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                webView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+        }
+    }
+
+    @Test
     fun backHandlerDispatchesNestedNavigationThroughTheActiveComposeSession() {
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(screen = "settings", title = "Configurações")
