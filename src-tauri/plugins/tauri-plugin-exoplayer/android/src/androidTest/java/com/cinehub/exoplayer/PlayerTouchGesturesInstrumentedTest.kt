@@ -53,6 +53,7 @@ class PlayerTouchGesturesInstrumentedTest {
             val activity = composeRule.activity
             player = ExoPlayer.Builder(activity).build()
             playerView = PlayerView(activity).apply {
+                this.player = player
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 layoutParams = FrameLayout.LayoutParams(
@@ -101,6 +102,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 "PlayerView must have real measured bounds",
                 playerView.width > 0 && playerView.height > 0
             )
+            assertTrue("Fixture must bind the same ExoPlayer instance", playerView.player === player)
         }
         return Fixture(container, player, playerView, feedback, gestures, seeks)
     }
@@ -300,7 +302,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, fixture.playerView.resizeMode)
+                assertEquals(
+                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                    fixture.playerView.resizeMode
+                )
             }
 
             downTime = SystemClock.uptimeMillis()
