@@ -31,7 +31,8 @@ class PlayerTouchGesturesInstrumentedTest {
     )
 
     private fun assumeMobileDevice() {
-        val packageManager = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+        val packageManager =
+            InstrumentationRegistry.getInstrumentation().targetContext.packageManager
         assumeFalse(
             "Player touch gesture tests require a non-Leanback device",
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
@@ -148,11 +149,25 @@ class PlayerTouchGesturesInstrumentedTest {
         try {
             var downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, SystemClock.uptimeMillis())
+            dispatchSingle(
+                fixture,
+                MotionEvent.ACTION_UP,
+                100f,
+                400f,
+                downTime,
+                SystemClock.uptimeMillis()
+            )
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 100f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 100f, 400f, downTime, SystemClock.uptimeMillis())
+            dispatchSingle(
+                fixture,
+                MotionEvent.ACTION_UP,
+                100f,
+                400f,
+                downTime,
+                SystemClock.uptimeMillis()
+            )
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L), fixture.seeks)
             }
@@ -160,11 +175,25 @@ class PlayerTouchGesturesInstrumentedTest {
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, SystemClock.uptimeMillis())
+            dispatchSingle(
+                fixture,
+                MotionEvent.ACTION_UP,
+                500f,
+                400f,
+                downTime,
+                SystemClock.uptimeMillis()
+            )
             Thread.sleep(70L)
             downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, 500f, 400f, downTime, downTime)
-            dispatchSingle(fixture, MotionEvent.ACTION_UP, 500f, 400f, downTime, SystemClock.uptimeMillis())
+            dispatchSingle(
+                fixture,
+                MotionEvent.ACTION_UP,
+                500f,
+                400f,
+                downTime,
+                SystemClock.uptimeMillis()
+            )
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L, 40_000L), fixture.seeks)
             }
