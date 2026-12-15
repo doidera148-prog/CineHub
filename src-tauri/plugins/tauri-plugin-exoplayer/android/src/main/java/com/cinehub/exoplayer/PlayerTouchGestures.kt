@@ -49,7 +49,10 @@ internal class PlayerTouchGestures(
     private val window: Window,
     private val playerView: PlayerView,
     private val player: ExoPlayer,
-    private val feedback: TextView
+    private val feedback: TextView,
+    private val mediaDurationMs: () -> Long = { player.duration },
+    private val mediaPositionMs: () -> Long = { player.currentPosition },
+    private val seekTo: (Long) -> Unit = { position -> player.seekTo(position) }
 ) : View.OnTouchListener {
     private enum class Drag { NONE, SEEK, BRIGHTNESS, VOLUME }
 
@@ -113,7 +116,7 @@ internal class PlayerTouchGestures(
                         start.x < playerView.width / 2f -> Drag.BRIGHTNESS
                         else -> Drag.VOLUME
                     }
-                    startPosition = player.currentPosition.coerceAtLeast(0L)
+                    startPosition = mediaPositionMs().coerceAtLeast(0L)
                     targetPosition = startPosition
                     startBrightness = window.attributes.screenBrightness.takeIf { it >= 0f }
                         ?: systemBrightness()
@@ -121,7 +124,7 @@ internal class PlayerTouchGestures(
                 }
                 when (drag) {
                     Drag.SEEK -> {
-                        val duration = player.duration
+                        val duration = mediaDurationMs()
                         if (duration == C.TIME_UNSET || duration <= 0L || playerView.width <= 0) {
                             return true
                         }
@@ -222,7 +225,7 @@ internal class PlayerTouchGestures(
             when (drag) {
                 Drag.SEEK -> {
                     if (event.actionMasked == MotionEvent.ACTION_UP) {
-                        player.seekTo(targetPosition)
+                        seekTo(targetPosition)
                         showFeedback(clock(targetPosition), 800L)
                     } else {
                         clearFeedback()
@@ -239,8 +242,8 @@ internal class PlayerTouchGestures(
     private fun seekBy(deltaMs: Long) {
         val duration = player.duration
         if (duration == C.TIME_UNSET || duration <= 0L) return
-        val target = PlayerTouchGesturePolicy.seekTarget(player.currentPosition, duration, deltaMs)
-        player.seekTo(target)
+        val target = PlayerTouchGesturePolicy.seekTarget(mediaPositionMs(), duration, deltaMs)
+        seekTo(target)
         showFeedback(if (deltaMs < 0) "−10 segundos" else "+10 segundos", 800L)
     }
 
