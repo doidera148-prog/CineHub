@@ -1255,6 +1255,16 @@ jobs:
           # incluí-lo causa "file changed as we read it" no tar do post-job.
           path: /usr/local/lib/android/sdk/system-images/android-34/google-tv/x86
           key: ${{ runner.os }}-google-tv-api34-x86-system-image-v2
+      - name: Liberar daemon Gradle antes do emulador Google TV
+        run: |
+          set -euo pipefail
+          gradle_wrapper="src-tauri/gen/android/gradlew"
+          if [[ ! -x "$gradle_wrapper" ]]; then
+            echo "::error::Gradle wrapper gerado não encontrado antes do emulador Google TV."
+            exit 1
+          fi
+          (cd src-tauri/gen/android && ./gradlew --stop)
+          echo "Daemons Gradle encerrados para liberar memória do runner antes do boot do AVD."
       - name: Instalar e iniciar CineHub em emulador Google TV
         timeout-minutes: 18
         run: |
