@@ -126,6 +126,8 @@ class PlayerTouchGesturesInstrumentedTest {
             1f,
             1f,
             0,
+            0,
+            0,
             0
         )
         composeRule.runOnIdle {
