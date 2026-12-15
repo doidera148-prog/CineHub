@@ -1,15 +1,16 @@
 package com.cinehub.exoplayer
 
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.TextView
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -33,34 +34,46 @@ class PlayerTouchGesturesInstrumentedTest {
         val packageManager = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
         assumeFalse(
             "Player touch gesture tests require a non-Leanback device",
-            packageManager.hasSystemFeature("android.software.leanback")
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         )
     }
 
     private fun createFixture(): Fixture {
-        val activity = composeRule.activity
-        val player = ExoPlayer.Builder(activity).build()
-        val playerView = PlayerView(activity).apply {
-            useController = false
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-            measure(
-                android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY),
-                android.view.View.MeasureSpec.makeMeasureSpec(800, android.view.View.MeasureSpec.EXACTLY)
-            )
-            layout(0, 0, 600, 800)
-        }
-        val feedback = TextView(activity)
+        lateinit var player: ExoPlayer
+        lateinit var playerView: PlayerView
+        lateinit var feedback: TextView
+        lateinit var gestures: PlayerTouchGestures
         val seeks = mutableListOf<Long>()
-        val gestures = PlayerTouchGestures(
-            window = activity.window,
-            playerView = playerView,
-            player = player,
-            feedback = feedback,
-            mediaDurationMs = { 120_000L },
-            mediaPositionMs = { 30_000L },
-            seekTo = { position -> seeks.add(position) }
-        )
-        playerView.setOnTouchListener(gestures)
+        composeRule.runOnIdle {
+            val activity = composeRule.activity
+            player = ExoPlayer.Builder(activity).build()
+            playerView = PlayerView(activity).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(
+                        600,
+                        android.view.View.MeasureSpec.EXACTLY
+                    ),
+                    android.view.View.MeasureSpec.makeMeasureSpec(
+                        800,
+                        android.view.View.MeasureSpec.EXACTLY
+                    )
+                )
+                layout(0, 0, 600, 800)
+            }
+            feedback = TextView(activity)
+            gestures = PlayerTouchGestures(
+                window = activity.window,
+                playerView = playerView,
+                player = player,
+                feedback = feedback,
+                mediaDurationMs = { 120_000L },
+                mediaPositionMs = { 30_000L },
+                seekTo = { position -> seeks.add(position) }
+            )
+            playerView.setOnTouchListener(gestures)
+        }
         return Fixture(player, playerView, feedback, gestures, seeks)
     }
 
