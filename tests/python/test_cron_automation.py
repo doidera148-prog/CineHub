@@ -36,8 +36,8 @@ class CronWorkflowTests(unittest.TestCase):
                     self.assertNotEqual(fields[0], "0", path.name)
         self.assertEqual(
             scheduled,
-            ["build.yml", "cleanup-actions.yml"],
-            "Revise explicitamente este teste quando outro workflow ganhar schedule.",
+            ["build.yml", "cleanup-actions.yml", "codeql.yml"],
+            "Atualize esta lista quando um workflow ganhar ou perder schedule.",
         )
 
     def test_build_schedule_and_external_fallback_are_present(self):
@@ -87,7 +87,7 @@ class CronWorkflowTests(unittest.TestCase):
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
         self.assertIn('RELEASE_CHANNEL: ${{ github.event_name == \'push\' && \'beta\' || \'stable\' }}', workflow)
         self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
-        self.assertEqual(workflow.count('python3 .github/scripts/prune_release_tags.py'), 1)
+        self.assertEqual(workflow.count("python3 .github/scripts/prune_release_tags.py"), 1)
         self.assertIn("git/ref/tags/$tag", workflow)
         self.assertIn("HTTP 404|Not Found", workflow)
         self.assertNotIn("--cleanup-tag", workflow)
