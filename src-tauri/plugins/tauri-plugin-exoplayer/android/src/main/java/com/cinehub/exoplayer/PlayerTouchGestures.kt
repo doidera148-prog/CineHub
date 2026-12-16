@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal object PlayerTouchGesturePolicy {
@@ -68,6 +69,7 @@ internal class PlayerTouchGestures(
     private var startBrightness = 0.5f
     private var startVolume = 0
     private var pinchScale = 1f
+    private var initialPinchSpan = 0f
     private var holdingForSpeed = false
     private var originalSpeed = 1f
     private var currentSpeed = 2f
@@ -175,6 +177,7 @@ internal class PlayerTouchGestures(
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                 onGestureTrace("ScaleGestureDetector.onScaleBegin")
                 gestureOwnsSequence = true
+                initialPinchSpan = detector.currentSpan
                 pinchScale = 1f
                 drag = Drag.NONE
                 return true
@@ -182,8 +185,15 @@ internal class PlayerTouchGestures(
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 onGestureTrace("ScaleGestureDetector.onScale")
-                pinchScale *= detector.scaleFactor
-                onGestureTrace("ScaleGestureDetector.totalScale=$pinchScale")
+                val span = detector.currentSpan
+                if (initialPinchSpan > 0f && span > 0f) {
+                    pinchScale = span / initialPinchSpan
+                }
+                onGestureTrace(
+                    "ScaleGestureDetector.totalScale=$pinchScale " +
+                        "currentSpan=$span initialSpan=$initialPinchSpan " +
+                        "detectorFactor=${detector.scaleFactor}"
+                )
                 return true
             }
 
@@ -233,6 +243,21 @@ internal class PlayerTouchGestures(
             return true
         }
 
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount >= 2) {
+            initialPinchSpan = pointerSpan(event)
+            pinchScale = 1f
+            onGestureTrace("Pinch.initialSpan=$initialPinchSpan")
+        } else if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount >= 2) {
+            val currentSpan = pointerSpan(event)
+            if (initialPinchSpan > 0f && currentSpan > 0f) {
+                pinchScale = currentSpan / initialPinchSpan
+                onGestureTrace(
+                    "Pinch.totalScale=$pinchScale currentSpan=$currentSpan " +
+                        "initialSpan=$initialPinchSpan"
+                )
+            }
+        }
+
         scale.onTouchEvent(event)
         if (!scale.isInProgress && event.pointerCount == 1) taps.onTouchEvent(event)
 
@@ -257,10 +282,24 @@ internal class PlayerTouchGestures(
             gestureOwnsSequence = false
         }
 
-        // Let View.dispatchTouchEvent invoke PlayerView.onTouchEvent for ordinary input.
-        // Calling it manually here re-enters the view's touch handling and can make the
-        // parent stop delivering the next pointer sequence to this listener.
-        return consumedByGesture
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL ||
+            event.actionMasked == MotionEvent.ACTION_UP
+        ) {
+            if (!scale.isInProgress) initialPinchSpan = 0f
+        }
+
+        // Consume ACTION_DOWN so Android retains this listener for the complete pointer
+        // sequence. Forward ordinary events explicitly to preserve Media3 controller taps.
+        if (!consumedByGesture) playerView.onTouchEvent(event)
+        return true
+    }
+
+    private fun pointerSpan(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 0f
+        val deltaX = event.getX(1) - event.getX(0)
+        val deltaY = event.getY(1) - event.getY(0)
+        return hypot(deltaX, deltaY)
     }
 
     private fun seekBy(deltaMs: Long) {

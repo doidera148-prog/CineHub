@@ -305,6 +305,12 @@ class PlayerTouchGesturesInstrumentedTest {
                     } >= 4
                 )
                 assertTrue(
+                    "Ordinary DOWN was not forwarded to Media3: ${fixture.eventTrace}",
+                    fixture.eventTrace.any {
+                        it.startsWith("PlayerView.onTouchEvent action=${MotionEvent.ACTION_DOWN}")
+                    }
+                )
+                assertTrue(
                     "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
                     fixture.eventTrace.count {
                         it.startsWith(
@@ -444,8 +450,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "Pinch scale did not cross the zoom threshold: ${fixture.eventTrace}",
                     fixture.eventTrace.any { trace ->
-                        trace.startsWith("ScaleGestureDetector.totalScale=") &&
-                            trace.substringAfter("=").toFloatOrNull()?.let { it > 1.12f } == true
+                        (trace.startsWith("Pinch.totalScale=") ||
+                            trace.startsWith("ScaleGestureDetector.totalScale=")) &&
+                            trace.substringAfter("=").substringBefore(" ").toFloatOrNull()
+                                ?.let { it > 1.12f } == true
                     }
                 )
             }
