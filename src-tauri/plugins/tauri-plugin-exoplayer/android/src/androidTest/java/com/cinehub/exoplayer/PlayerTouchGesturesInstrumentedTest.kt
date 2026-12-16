@@ -305,12 +305,6 @@ class PlayerTouchGesturesInstrumentedTest {
                     } >= 4
                 )
                 assertTrue(
-                    "Ordinary DOWN was not forwarded to Media3: ${fixture.eventTrace}",
-                    fixture.eventTrace.any {
-                        it.startsWith("PlayerView.onTouchEvent action=${MotionEvent.ACTION_DOWN}")
-                    }
-                )
-                assertTrue(
                     "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
                     fixture.eventTrace.count {
                         it.startsWith(
@@ -379,6 +373,45 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "GestureDetector did not recognize horizontal drag: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("GestureDetector.onScroll")
+                )
+            }
+        } finally {
+            release(fixture)
+        }
+    }
+
+    @Test
+    fun confirmedSingleTapShowsMedia3ControllerWithoutReentrantTouchDispatch() {
+        assumeMobileDevice()
+        val fixture = createFixture()
+        try {
+            val downTime = SystemClock.uptimeMillis()
+            val x = fixture.playerView.width * 0.5f
+            val y = fixture.playerView.height * 0.5f
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, x, y, downTime, downTime)
+            dispatchSingle(
+                fixture,
+                MotionEvent.ACTION_UP,
+                x,
+                y,
+                downTime,
+                SystemClock.uptimeMillis()
+            )
+            Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 100).toLong())
+            composeRule.runOnIdle {
+                assertTrue(
+                    "A confirmed single tap must show the Media3 controller",
+                    fixture.playerView.isControllerVisible
+                )
+                assertEquals(
+                    "Single tap must be delivered once to the gesture listener",
+                    1,
+                    fixture.eventTrace.count {
+                        it.startsWith(
+                            "PlayerView.OnTouchListener action=" +
+                                "${MotionEvent.ACTION_DOWN}"
+                        )
+                    }
                 )
             }
         } finally {
