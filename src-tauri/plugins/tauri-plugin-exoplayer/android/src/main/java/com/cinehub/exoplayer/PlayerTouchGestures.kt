@@ -177,8 +177,10 @@ internal class PlayerTouchGestures(
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                 onGestureTrace("ScaleGestureDetector.onScaleBegin")
                 gestureOwnsSequence = true
-                initialPinchSpan = detector.currentSpan
-                pinchScale = 1f
+                if (initialPinchSpan <= 0f) {
+                    initialPinchSpan = detector.currentSpan
+                    pinchScale = 1f
+                }
                 drag = Drag.NONE
                 return true
             }
@@ -299,7 +301,7 @@ internal class PlayerTouchGestures(
         if (event.pointerCount < 2) return 0f
         val deltaX = event.getX(1) - event.getX(0)
         val deltaY = event.getY(1) - event.getY(0)
-        return hypot(deltaX, deltaY)
+        return hypot(deltaX.toDouble(), deltaY.toDouble()).toFloat()
     }
 
     private fun seekBy(deltaMs: Long) {
