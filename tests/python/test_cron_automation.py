@@ -103,10 +103,11 @@ class CronWorkflowTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
-        self.assertIn(
-            'RELEASE_CHANNEL: ${{ github.event_name == \'push\' && \'beta\' || \'stable\' }}',
-            workflow,
+        expected_release_channel = (
+            "RELEASE_CHANNEL: ${{ github.event_name == 'push' "
+            "&& 'beta' || 'stable' }}"
         )
+        self.assertIn(expected_release_channel, workflow)
         self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
         self.assertEqual(
             workflow.count("python3 .github/scripts/prune_release_tags.py"), 1
@@ -145,7 +146,11 @@ class CronWorkflowTests(unittest.TestCase):
             },
             {
                 "workflow_runs": [
-                    {"id": 1, "status": "completed", "created_at": "2026-10-01T00:00:00Z"},
+                    {
+                        "id": 1,
+                        "status": "completed",
+                        "created_at": "2026-10-01T00:00:00Z",
+                    },
                     {"id": 4, "status": "queued", "created_at": "2026-01-01T00:00:00Z"},
                 ]
             },
