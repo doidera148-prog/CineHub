@@ -81,6 +81,7 @@ internal class PlayerTouchGestures(
             override fun onDown(event: MotionEvent): Boolean = true
 
             override fun onDoubleTap(event: MotionEvent): Boolean {
+                gestureOwnsSequence = true
                 onGestureTrace("GestureDetector.onDoubleTap")
                 if (event.x < playerView.width * 0.35f) {
                     seekBy(-10_000L)
@@ -182,6 +183,7 @@ internal class PlayerTouchGestures(
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 onGestureTrace("ScaleGestureDetector.onScale")
                 pinchScale *= detector.scaleFactor
+                onGestureTrace("ScaleGestureDetector.totalScale=$pinchScale")
                 return true
             }
 
@@ -255,12 +257,10 @@ internal class PlayerTouchGestures(
             gestureOwnsSequence = false
         }
 
-        if (!consumedByGesture) {
-            // Keep ordinary PlayerView taps working while retaining ACTION_DOWN so this
-            // listener receives the rest of the pointer sequence from Android.
-            playerView.onTouchEvent(event)
-        }
-        return true
+        // Let View.dispatchTouchEvent invoke PlayerView.onTouchEvent for ordinary input.
+        // Calling it manually here re-enters the view's touch handling and can make the
+        // parent stop delivering the next pointer sequence to this listener.
+        return consumedByGesture
     }
 
     private fun seekBy(deltaMs: Long) {

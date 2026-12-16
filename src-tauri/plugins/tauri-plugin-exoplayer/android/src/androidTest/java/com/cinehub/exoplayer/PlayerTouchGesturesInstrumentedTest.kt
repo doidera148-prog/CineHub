@@ -61,7 +61,9 @@ class PlayerTouchGesturesInstrumentedTest {
         fun trace(stage: String, event: MotionEvent) {
             eventTrace.add(
                 "$stage action=${event.actionMasked} pointers=${event.pointerCount} " +
-                    "x=${event.getX(0)} y=${event.getY(0)} source=${event.source}"
+                    "coords=${(0 until event.pointerCount).joinToString { index ->
+                        "${event.getX(index)},${event.getY(index)}"
+                    }} source=${event.source}"
             )
         }
 
@@ -399,6 +401,13 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchPointers(
                 fixture,
                 MotionEvent.ACTION_MOVE,
+                listOf(startX to startY, (secondStartX + secondEndX) / 2f to startY),
+                downTime,
+                SystemClock.uptimeMillis()
+            )
+            dispatchPointers(
+                fixture,
+                MotionEvent.ACTION_MOVE,
                 listOf(startX to startY, secondEndX to startY),
                 downTime,
                 SystemClock.uptimeMillis()
@@ -431,6 +440,12 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "ScaleGestureDetector did not end: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("ScaleGestureDetector.onScaleEnd")
+                )                assertTrue(
+                    "Pinch scale did not cross the zoom threshold: ${fixture.eventTrace}",
+                    fixture.eventTrace.any { trace ->
+                        trace.startsWith("ScaleGestureDetector.totalScale=") &&
+                            trace.substringAfter("=").toFloatOrNull()?.let { it > 1.12f } == true
+                    }
                 )
             }
 
@@ -498,9 +513,10 @@ class PlayerTouchGesturesInstrumentedTest {
         var originalBrightness = -1f
         try {
             composeRule.runOnIdle {
-                val attributes = composeRule.activity.window.attributes
+                val window = requireNotNull(fixture.dialog.window)
+                val attributes = window.attributes
                 originalBrightness = attributes.screenBrightness
-                composeRule.activity.window.attributes = attributes.apply {
+                window.attributes = attributes.apply {
                     screenBrightness = 0.5f
                 }
             }
@@ -517,7 +533,8 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertTrue(composeRule.activity.window.attributes.screenBrightness > 0.5f)
+                val window = requireNotNull(fixture.dialog.window)
+                assertTrue(window.attributes.screenBrightness > 0.5f)
                 assertTrue(fixture.seeks.isEmpty())
             }
             dispatchSingle(
@@ -530,10 +547,11 @@ class PlayerTouchGesturesInstrumentedTest {
             )
         } finally {
             composeRule.runOnIdle {
-                composeRule.activity.window.attributes =
-                    composeRule.activity.window.attributes.apply {
+                fixture.dialog.window?.let { window ->
+                    window.attributes = window.attributes.apply {
                         screenBrightness = originalBrightness
                     }
+                }
             }
             release(fixture)
         }
