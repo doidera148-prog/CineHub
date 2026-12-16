@@ -23,7 +23,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar por teste instrumentado o despacho real do botão Voltar pelo `OnBackPressedDispatcher`, confirmando que o evento usa a rota atual da sessão e não finaliza a Activity em telas internas (workflow `49534740547`, SHA `96631b9245597b496793220b7cd1a308365cfefa`).
     - [x] Teste instrumentado de integração na Activity de produção adicionado no SHA `33ec6399e7345e0d5fefa7d5f0a549244f61015f`; aprovado no job Android do workflow `49534740547` no SHA `96631b9245597b496793220b7cd1a308365cfefa`.
     - [x] Rastrear `onResume`/`onPause` para impedir que uma Activity pausada seja usada como host do player, inclusive após recriação.
-    - [ ] Gestos touch Mobile no PlayerView: toque duplo ±10 s, seek por arraste, brilho/volume verticais, pinça para ajustar enquadramento e pressão longa para velocidade temporária (listener consome ACTION_DOWN e mantém a sequência sem reentrada em PlayerView.onTouchEvent; toque simples confirmado mostra explicitamente os controles Media3; pinch calcula a razão entre spans reais dos ponteiros; aguarda aprovação dos testes instrumentados no CI Android).
+    - [x] Gestos touch Mobile no PlayerView: toque duplo ±10 s, seek por arraste, brilho/volume verticais, pinça para ajustar enquadramento e pressão longa para velocidade temporária (listener consome ACTION_DOWN e mantém a sequência sem reentrada em PlayerView.onTouchEvent; toque simples confirmado mostra explicitamente os controles Media3; pinch calcula a razão entre spans reais dos ponteiros; testes instrumentados executados no AVD Mobile API 34 e aprovados no CI Android #3245, run 49914800307; a suíte Google TV ignora esses testes intencionalmente por FEATURE_LEANBACK).
 - [x] **Ponte de Eventos do Player (`ExoPlayer/Media3`):** Envia posição, pausa e término do player Media3 ao runtime WebView/JavaScript em intervalos de 1 segundo, persistindo _Continuar Assistindo_ localmente e marcando títulos concluídos sem depender do fechamento normal do player.
 - [ ] **Testes de Contrato da Ponte JS <-> Compose (`tests/web/`):** Validar via teste automatizado que todos os modelos JSON de catálogos, detalhes, streams e estados do player esperados pelas telas Jetpack Compose permanecem íntegros.
     - [x] Validar no smoke test o payload de progresso Media3 entre Kotlin e JavaScript para estados reproduzindo, pausado e concluído, rejeitando sessão/valores inválidos.
@@ -166,7 +166,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Testar sucesso, vazio, erro, offline, timeout, retry e payload inválido.
 - [ ] Testar contratos JS ↔ Kotlin ↔ Tauri, sessão e sequência.
 - [ ] Testar D-pad, foco, Back e acessibilidade.
-- [ ] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade.
+- [x] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade; executados no AVD Mobile API 34 e aprovados no CI Android #3245, run 49914800307 (os testes são ignorados no AVD Google TV por FEATURE_LEANBACK).
 - [ ] Testar ciclo de vida ExoPlayer/MediaSession e cleanup.
 - [ ] Testar persistência e restauração.
 - [ ] Executar suítes Mobile e TV separadamente e identificar flavor/API.
