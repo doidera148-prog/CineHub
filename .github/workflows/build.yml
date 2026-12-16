@@ -262,11 +262,23 @@ jobs:
       # repetia a mesma compilação sem acrescentar cobertura de lint.
       - name: Clippy (avisos viram erro)
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
-      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+      - name: Restaurar cache do cargo-deny
+        id: cargo-deny-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          manifest-path: src-tauri/Cargo.toml
-          command: check advisories bans licenses sources
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1
+      - name: Instalar cargo-deny sem Docker
+        if: steps.cargo-deny-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --version 0.22.2 --locked
+      - name: Salvar cache do cargo-deny
+        if: success() && steps.cargo-deny-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1
+      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)
+        run: cargo deny --log-level warn --manifest-path src-tauri/Cargo.toml --all-features check advisories bans licenses sources
 
   web-smoke:
     needs: [prepare-release]
