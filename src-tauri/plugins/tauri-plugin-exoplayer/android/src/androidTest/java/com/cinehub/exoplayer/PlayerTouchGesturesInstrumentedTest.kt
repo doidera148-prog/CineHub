@@ -305,7 +305,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
                     fixture.eventTrace.count {
-                        it.startsWith("PlayerView.OnTouchListener action=${MotionEvent.ACTION_DOWN}")
+                        it.startsWith(
+                            "PlayerView.OnTouchListener action=" +
+                                "${MotionEvent.ACTION_DOWN}"
+                        )
                     } >= 4
                 )
             }
