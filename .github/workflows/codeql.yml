@@ -112,14 +112,21 @@ jobs:
           gradle_wrapper="$(find src-tauri/gen -type f -name gradlew -print -quit)"
           test -n "$gradle_wrapper" || {
             echo "::error::Não foi encontrado gradlew no projeto Android gerado em src-tauri/gen."
-            find src-tauri/gen -maxdepth 5 -type f -name 'settings.gradle*' -o -name 'tauri.settings.gradle' -print
+            find src-tauri/gen -maxdepth 5 -type f \\( -name 'settings.gradle*' -o -name 'tauri.settings.gradle' \\) -print
             exit 1
           }
           gradle_root="$(dirname "$gradle_wrapper")"
           echo "Projeto Gradle gerado localizado em: $gradle_root"
           cd "$gradle_root"
-          test -x ./gradlew
-          test -f tauri.settings.gradle
+          test -f ./gradlew || {
+            echo "::error::O wrapper Gradle não existe em $gradle_root/gradlew."
+            exit 1
+          }
+          test -f ./tauri.settings.gradle || {
+            echo "::error::tauri.settings.gradle não existe em $gradle_root."
+            find . -maxdepth 3 -type f \\( -name 'settings.gradle*' -o -name 'tauri.settings.gradle' \\) -print
+            exit 1
+          }
           bash -x ./gradlew --version
           bash -x ./gradlew --no-daemon --no-configuration-cache --stacktrace --info \
             :tauri-plugin-exoplayer:compileDebugKotlin \
