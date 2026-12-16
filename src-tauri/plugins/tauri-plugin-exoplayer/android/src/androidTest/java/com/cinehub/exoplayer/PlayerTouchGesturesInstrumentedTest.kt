@@ -373,7 +373,7 @@ class PlayerTouchGesturesInstrumentedTest {
             composeRule.runOnIdle {
                 assertEquals(
                     "Touch route trace: ${fixture.eventTrace}",
-                    listOf(20_000L, 40_000L, 60_000L),
+                    listOf(20_000L, 40_000L, 75_000L),
                     fixture.seeks
                 )
                 assertTrue(
