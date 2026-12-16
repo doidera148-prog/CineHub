@@ -31,6 +31,7 @@ class PlayerTouchGesturesInstrumentedTest {
         val playerView: PlayerView,
         val feedback: TextView,
         val gestures: PlayerTouchGestures,
+        val screenOrigin: Pair<Int, Int>,
         val seeks: MutableList<Long>
     )
 
@@ -49,6 +50,7 @@ class PlayerTouchGesturesInstrumentedTest {
         lateinit var playerView: PlayerView
         lateinit var feedback: TextView
         lateinit var gestures: PlayerTouchGestures
+        var screenOrigin = 0 to 0
         val seeks = mutableListOf<Long>()
         composeRule.runOnIdle {
             val activity = composeRule.activity
@@ -107,8 +109,11 @@ class PlayerTouchGesturesInstrumentedTest {
                 "Fixture must bind the same ExoPlayer instance",
                 playerView.player === player
             )
+            val location = IntArray(2)
+            playerView.getLocationOnScreen(location)
+            screenOrigin = location[0] to location[1]
         }
-        return Fixture(container, player, playerView, feedback, gestures, seeks)
+        return Fixture(container, player, playerView, feedback, gestures, screenOrigin, seeks)
     }
 
     private fun dispatchSingle(
@@ -121,9 +126,14 @@ class PlayerTouchGesturesInstrumentedTest {
     ) {
         val event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0).apply {
             source = InputDevice.SOURCE_TOUCHSCREEN
+            offsetLocation(
+                fixture.screenOrigin.first.toFloat(),
+                fixture.screenOrigin.second.toFloat()
+            )
         }
-        composeRule.runOnIdle {
-            fixture.playerView.dispatchTouchEvent(event)
+        try {
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+        } finally {
             event.recycle()
         }
     }
@@ -164,9 +174,15 @@ class PlayerTouchGesturesInstrumentedTest {
             0,
             InputDevice.SOURCE_TOUCHSCREEN,
             0
-        )
-        composeRule.runOnIdle {
-            fixture.playerView.dispatchTouchEvent(event)
+        ).apply {
+            offsetLocation(
+                fixture.screenOrigin.first.toFloat(),
+                fixture.screenOrigin.second.toFloat()
+            )
+        }
+        try {
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+        } finally {
             event.recycle()
         }
     }
