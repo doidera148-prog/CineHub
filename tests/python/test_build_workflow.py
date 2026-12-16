@@ -142,14 +142,36 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
             "python3 -m unittest discover -s tests/python -v",
             "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
-            "uses: EmbarkStudios/cargo-deny-action@",
+            "cargo install cargo-deny --version 0.22.2 --locked",
+            "cargo deny --log-level warn --manifest-path src-tauri/Cargo.toml --all-features check advisories bans licenses sources",
         )
         for command in checks:
             with self.subTest(command=command):
                 self.assertIn(command, lint)
-        self.assertRegex(
+
+        self.assertNotIn(
+            "EmbarkStudios/cargo-deny-action",
             lint,
-            r"(?m)^\s*uses: EmbarkStudios/cargo-deny-action@[0-9a-f]{40}\s+# v2$",
+            "O lint não deve depender da action Docker removida.",
+        )
+        self.assertIn("id: cargo-deny-cache", lint)
+        self.assertIn("path: ~/.cargo/bin/cargo-deny", lint)
+        self.assertIn(
+            "key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1",
+            lint,
+        )
+        self.assertIn(
+            "if: steps.cargo-deny-cache.outputs.cache-hit != 'true'",
+            lint,
+        )
+        self.assertIn(
+            "if: success() && steps.cargo-deny-cache.outputs.cache-hit != 'true'",
+            lint,
+        )
+        self.assertLess(
+            lint.find("cargo install cargo-deny --version 0.22.2 --locked"),
+            lint.find("cargo deny --log-level warn"),
+            "O cargo-deny deve ser instalado antes da execução das auditorias.",
         )
         self.assertEqual(
             lint.count("python3 -m unittest discover -s tests/python -v"),
