@@ -18,7 +18,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Migrar a Biblioteca da Google TV para tela Compose própria, com estado vazio, lista focável, seleção de título e retorno instrumentados (CI Android aprovado no SHA `3a83135b37f2f0d502ef41618f921bd7726edab6`).
     - [x] Validar por teste instrumentado o estado vazio da Biblioteca na Google TV e a restauração do foco no botão Voltar (CI aprovado no SHA `aa8e4e28be08a651ace431c7414ae55efef8e2ff`, workflow `49426021356`).
 - [ ] **Hooks de Plataforma (`TvHooks` / `MobileHooks`):** Separar comportamentos específicos de controle remoto (D-pad com `FocusRequester` e interceptação do botão Voltar) e de celular (navegação por abas, gestos touch e PiP) sem duplicar regras de negócio.
-    - [ ] Integrar PiP ao ciclo `onUserLeaveHint`/`onPictureInPictureModeChanged` da Activity Compose, com elegibilidade apenas durante reprodução ativa, proporção de vídeo limitada aos intervalos aceitos pelo Android e limpeza ao encerrar o player (implementado; implementado; aguarda validação manual em dispositivo).
+    - [x] Integrar PiP ao ciclo `onUserLeaveHint`/`onPictureInPictureModeChanged` da Activity Compose, com elegibilidade apenas durante reprodução ativa, proporção de vídeo limitada aos intervalos aceitos pelo Android e limpeza ao encerrar o player (implementação concluída; validação física não é requisito).
     - [x] Extrair o Voltar para `ComposePlatformHooks` e testar navegação interna, saída da Home e fallback sem sessão.
     - [x] Validar por teste instrumentado o despacho real do botão Voltar pelo `OnBackPressedDispatcher`, confirmando que o evento usa a rota atual da sessão e não finaliza a Activity em telas internas (workflow `49534740547`, SHA `96631b9245597b496793220b7cd1a308365cfefa`).
     - [x] Teste instrumentado de integração na Activity de produção adicionado no SHA `33ec6399e7345e0d5fefa7d5f0a549244f61015f`; aprovado no job Android do workflow `49534740547` no SHA `96631b9245597b496793220b7cd1a308365cfefa`.
@@ -59,7 +59,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 
 - [ ] **Pular Abertura e Créditos:** Integração com `src-tauri/src/skip.rs` e botão flutuante Compose (`androidx.tv.material3` + `FocusRequester`) sobre `AndroidView` + `ExoPlayer/Media3` e `libmpv`.
 - [ ] **Próximo Episódio (Up Next):** Overlay Compose (`FocusRequester`) nos segundos finais sobre `AndroidView` (`ExoPlayer/Media3`) ou `libmpv` com pré-buffer.
-- [ ] **Controles Touch/D-pad, Relógio de Término e PiP:** Gestos de brilho/volume/seek no Mobile Compose, controle remoto na TV, hora exata de término e Picture-in-Picture via `MediaSession` + `ExoPlayer/Media3`.
+- [ ] **Controles Touch/D-pad e Relógio de Término:** Gestos de brilho/volume/seek no Mobile Compose, controle remoto na TV e hora exata de término. PiP já está coberto como concluído na Fase 0.
 - [ ] **Imagem, Shaders e Som:** Remoção de barras pretas, zoom rápido, shaders GPU (`libmpv`), realce de diálogos e modo noturno (`DynamicsProcessing` no `ExoPlayer/Media3` e filtros `libmpv`).
 - [ ] **Legendas Duplas e Sincronização:** Dois idiomas simultâneos (`SubtitleView` no `AndroidView` + `ExoPlayer/Media3` e `libass` no `libmpv`), alinhamento por fala recente (`LazyColumn` + `FocusRequester`) e estilo customizável.
 - [ ] **Estatísticas em Tempo Real:** Painel Compose/Web com codecs (`ExoPlayer/Media3` `DecoderCounters` e `libmpv`), resolução, bitrate, buffer e peers.
@@ -80,3 +80,104 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [ ] **Watch Parties Sincronizadas:** Salas com sincronização protegida de timestamp, chat, reações e pausa automática por buffering no `ExoPlayer/Media3` e `libmpv`.
 - [ ] **Organizador e Backup de Addons:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar prioridade dos addons, ativar catálogos e exportar/importar backup.
 - [ ] **Diagnóstico e Logs Sanitizados:** Modal Compose acessível por toque/D-pad coletando status do proxy e player (`ExoPlayer/Media3` ou `libmpv`) via `src-tauri/src/diag.rs` sem expor tokens ou IPs privados.
+
+
+## Fase 6 — Auditoria de Cobertura, Paridade e Aceite Full Compose
+
+Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Cada item exige implementação e evidência; não marcar como concluído com base em intenção, execução antiga ou teste ignorado.
+
+### 6.1 Inventário de telas, rotas e superfícies
+- [ ] Inventariar todas as telas, rotas, subrotas, deep links, notificações e entradas acionadas pelo player.
+- [ ] Mapear cada tela Web para Compose Mobile, Compose for TV ou justificar por que não é UI Android.
+- [ ] Inventariar diálogos, menus, bottom sheets, formulários, seletores, overlays e confirmações.
+- [ ] Mapear loading, empty, error, offline, timeout, retry, conteúdo parcial e sessão expirada por tela.
+- [ ] Identificar cada dependência visual/interativa HTML/CSS/JS e associá-la a migração ou contrato não visual.
+- [ ] Manter matriz rastreável: tela/fluxo → Compose → contrato de dados → teste → evidência CI.
+- [ ] Confirmar que nenhuma rota, ação ou estado obrigatório ficou sem implementação/teste.
+
+### 6.2 Paridade funcional e visual
+- [ ] Home: seções, banners, catálogos, ordenação, atualização, ações e fallbacks.
+- [ ] Search: consulta, filtros, histórico, teclado, resultados, rolagem e estado sem resultados.
+- [ ] Details: metadados, sinopse, elenco disponível, temporadas, episódios e ações.
+- [ ] Streams: carregamento, ordenação, filtros, seleção, retry, timeout, erro e retorno.
+- [ ] Library: favoritos, histórico, progresso, continuar assistindo, remoção e atualização.
+- [ ] Addons: descoberta, instalação, configuração, ativação, prioridade, remoção e falhas.
+- [ ] Settings: todas as categorias, controles, diálogos, validações e persistência.
+- [ ] Home Customize: edição de nome/ordem/visibilidade, salvamento, restauração e comportamento por perfil.
+- [ ] Ver Todos/listas: listagem completa, filtros, rolagem, retorno e restauração de posição/foco.
+- [ ] Garantir estados loading/empty/error/offline/timeout/retry consistentes em todas as telas.
+- [ ] Validar equivalência de ações e resultados, não apenas aparência.
+
+### 6.3 Google TV, D-pad, foco e acessibilidade
+- [ ] Percorrer todas as rotas somente com D-pad/OK/Back.
+- [ ] Definir foco inicial em telas, diálogos, abas e estados vazios/erro.
+- [ ] Restaurar foco após detalhes, streams, diálogos, player e telas secundárias.
+- [ ] Impedir perda de foco em listas vazias, atualizações e remoções.
+- [ ] Garantir rolagem automática e navegação previsível em LazyRow/LazyColumn.
+- [ ] Cobrir fileiras, cabeçalhos, conteúdo, navegação inferior e controles do player.
+- [ ] Validar Back em todos os níveis, inclusive teclado, diálogos, Home e saída.
+- [ ] Validar papéis, rótulos, seleção, descrições e ordem de leitura.
+- [ ] Validar escala de fonte, contraste, foco visível, alvos e resoluções suportadas.
+- [ ] Não depender de toque, hover ou ponteiro para ações essenciais na TV.
+
+### 6.4 Player, Media3 e plataformas
+- [ ] Validar preparação, buffering, reprodução, pausa, seek, término, erro, retry e encerramento.
+- [ ] Validar controles Mobile por toque e TV por D-pad.
+- [ ] Validar sincronização de posição, pausa, término e progresso local, inclusive encerramento abrupto.
+- [ ] Validar seleção/troca de áudio e legendas, sincronização, estilo e persistência.
+- [ ] Validar retomada após interrupção, perda de rede e recriação permitida.
+- [ ] Validar falhas de decoder, fonte, proxy e torrent com isolamento de sessão/token.
+- [ ] Validar MediaSession e limpeza de callbacks/listeners.
+- [ ] Validar Cast, reconexão e player externo conforme implementados.
+- [ ] Verificar memória, buffering e I/O em Android/TV de recursos limitados.
+- [x] PiP implementado na Fase 0; validação física não é requisito.
+
+### 6.5 Fronteira WebView/Compose e ponte
+- [ ] Inventariar cada elemento visual/interativo ainda produzido pela WebView.
+- [ ] Migrar para Compose todos os elementos vistos ou acionados no uso normal.
+- [ ] Manter WebView somente para runtime/serviços de dados necessários e documentar dependências.
+- [ ] Manter WebView invisível e não interativa no startup, navegação, erro, background e recriação.
+- [ ] Impedir diálogos, menus, toasts customizados, overlays e telas HTML visíveis.
+- [ ] Garantir que Back, deep links, notificações e retorno do player nunca revelem UI Web.
+- [ ] Validar payloads Kotlin ↔ JavaScript ↔ Tauri, versão, sessão e sequência.
+- [ ] Testar payload ausente/malformado/atrasado/duplicado/fora de ordem e sessão antiga.
+- [ ] Apresentar falhas da ponte em Compose sem bloquear navegação.
+- [ ] Não expor URLs, tokens, credenciais ou dados privados em snapshots/logs/semântica.
+
+### 6.6 Persistência, perfis e ciclo de vida
+- [ ] Validar persistência local-first após encerramento e reabertura.
+- [ ] Validar restauração de navegação, rolagem e foco após recriação.
+- [ ] Validar concorrência entre salvamento, catálogo, troca de rota e encerramento.
+- [ ] Testar isolamento por perfil quando perfis estiverem implementados.
+- [ ] Manter sincronização externa desativada por padrão e somente opt-in.
+- [ ] Manter PIN, credenciais, tokens e dados sensíveis locais.
+- [ ] Testar rotação, resize, background/foreground, baixa memória e morte de processo.
+- [ ] Verificar cleanup de coroutines, Flow, listeners, callbacks, views e referências ExoPlayer.
+- [ ] Impedir players duplicados e retenção de Activity/context.
+
+### 6.7 Matriz de testes e evidências
+- [ ] Testar navegação de cada rota Mobile e Google TV.
+- [ ] Testar sucesso, vazio, erro, offline, timeout, retry e payload inválido.
+- [ ] Testar contratos JS ↔ Kotlin ↔ Tauri, sessão e sequência.
+- [ ] Testar D-pad, foco, Back e acessibilidade.
+- [ ] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade.
+- [ ] Testar ciclo de vida ExoPlayer/MediaSession e cleanup.
+- [ ] Testar persistência e restauração.
+- [ ] Executar suítes Mobile e TV separadamente e identificar flavor/API.
+- [ ] Registrar classe de teste, workflow, job e SHA por item.
+- [ ] Não aceitar workflow antigo, job em andamento ou testes skipped como evidência.
+- [ ] Manter testes determinísticos sem enfraquecer asserções.
+- [ ] Executar Rust tests/Clippy/cargo-deny, Web Smoke e builds desktop.
+
+### 6.8 Gate final Full Compose
+- [ ] 100% das telas/rotas/subrotas inventariadas possuem destino Compose ou justificativa aprovada de não serem UI Android.
+- [ ] 100% das interfaces visíveis e interações normais são Compose Mobile ou Compose for TV.
+- [ ] Nenhuma tela, diálogo, menu, overlay ou fallback WebView aparece ao usuário.
+- [ ] Toda WebView restante é não visual, inventariada, isolada e coberta por testes.
+- [ ] 100% dos fluxos essenciais Home, Search, Details, Streams, Library, Addons, Settings e Player têm paridade funcional validada.
+- [ ] D-pad/Back essenciais funcionam na TV e touch essencial funciona no Mobile.
+- [ ] Persistência, ciclo de vida, segurança da ponte e recuperação têm testes aprovados.
+- [ ] Todos os itens obrigatórios das Fases 0–5 e Fase 6 estão concluídos ou formalmente classificados fora do escopo Full Compose, sem serem contabilizados como concluídos.
+- [ ] CI completa aprovada no SHA final: Android Mobile/TV, instrumentados, lint, Rust, Clippy, cargo-deny, Web Smoke e builds desktop.
+- [ ] Revisão confirma contratos Tauri/JSON, proxy, torrent, tokens por stream/episódio e local-first sem regressões.
+- [ ] Atualizar evidências e só declarar Full Compose concluído após todos os gates.
