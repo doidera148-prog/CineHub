@@ -281,22 +281,32 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L), fixture.seeks)
+                assertEquals(
+                    "Touch route trace: ${fixture.eventTrace}",
+                    listOf(20_000L),
+                    fixture.seeks
+                )
                 assertTrue(
                     "GestureDetector did not recognize double tap: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("GestureDetector.onDoubleTap")
                 )
                 assertTrue(
                     "Dialog content did not receive all four DOWN events: ${fixture.eventTrace}",
-                    fixture.eventTrace.count { it.startsWith("Dialog.content action=${MotionEvent.ACTION_DOWN}") } >= 4
+                    fixture.eventTrace.count {
+                        it.startsWith("Dialog.content action=${MotionEvent.ACTION_DOWN}")
+                    } >= 4
                 )
                 assertTrue(
                     "PlayerView did not receive all four DOWN events: ${fixture.eventTrace}",
-                    fixture.eventTrace.count { it.startsWith("PlayerView.dispatch action=${MotionEvent.ACTION_DOWN}") } >= 4
+                    fixture.eventTrace.count {
+                        it.startsWith("PlayerView.dispatch action=${MotionEvent.ACTION_DOWN}")
+                    } >= 4
                 )
                 assertTrue(
                     "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
-                    fixture.eventTrace.count { it.startsWith("PlayerView.OnTouchListener action=${MotionEvent.ACTION_DOWN}") } >= 4
+                    fixture.eventTrace.count {
+                        it.startsWith("PlayerView.OnTouchListener action=${MotionEvent.ACTION_DOWN}")
+                    } >= 4
                 )
             }
 
@@ -323,7 +333,11 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L, 40_000L), fixture.seeks)
+                assertEquals(
+                    "Touch route trace: ${fixture.eventTrace}",
+                    listOf(20_000L, 40_000L),
+                    fixture.seeks
+                )
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
@@ -346,7 +360,11 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L, 40_000L, 60_000L), fixture.seeks)
+                assertEquals(
+                    "Touch route trace: ${fixture.eventTrace}",
+                    listOf(20_000L, 40_000L, 60_000L),
+                    fixture.seeks
+                )
                 assertTrue(
                     "GestureDetector did not recognize horizontal drag: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("GestureDetector.onScroll")
