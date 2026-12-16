@@ -401,7 +401,7 @@ class PlayerTouchGesturesInstrumentedTest {
             composeRule.runOnIdle {
                 assertTrue(
                     "A confirmed single tap must show the Media3 controller",
-                    fixture.playerView.isControllerVisible
+                    fixture.playerView.isControllerFullyVisible()
                 )
                 assertEquals(
                     "Single tap must be delivered once to the gesture listener",
