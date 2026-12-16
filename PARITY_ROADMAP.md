@@ -31,7 +31,6 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar no smoke test os modelos de catálogos e detalhes enviados à sessão Compose, incluindo metadados, episódios e pôsteres pelo proxy local, sem URLs de addons ou imagens originais.
     - [x] Validar contratos de streams e addons em sucesso, retry, timeout e falha de operação, incluindo rejeição de eventos de sessão/sequência inválidas e sanitização dos snapshots.
     - [x] Cobrir a allowlist do comando `updateComposeSession` com todas as rotas de snapshot suportadas, incluindo `home_customize`, evitando divergência entre navegação, parser e ponte (teste unitário aprovado no CI do SHA `4c1f7be66354466e3c6bc43da6178bd875d6e37`, workflow `49441906969`).
-    - [ ] Deduplicar IDs de fileiras em snapshots `home_customize`, preservando a primeira ocorrência válida e cobrindo IDs duplicados/inválidos com teste unitário.
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
