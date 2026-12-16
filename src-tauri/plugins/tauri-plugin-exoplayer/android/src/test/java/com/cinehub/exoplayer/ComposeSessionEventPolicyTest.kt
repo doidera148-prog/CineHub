@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +86,46 @@ class ComposeSessionEventPolicyTest {
                 )
             ) != null
         )
+    }
+
+    @Test
+    fun homeCustomizationSnapshotDropsDuplicateIdsAndKeepsFirstValidRow() {
+        val payload = """
+            {
+              "customizationRows": [
+                {
+                  "id": "catalog-0123456789abcdef",
+                  "title": "Primeira fileira",
+                  "order": 1
+                },
+                {
+                  "id": "catalog-0123456789abcdef",
+                  "title": "Duplicada",
+                  "order": 0
+                },
+                {
+                  "id": "catalog-fedcba9876543210",
+                  "title": "Segunda fileira",
+                  "order": 2
+                },
+                {
+                  "id": "invalid-id",
+                  "title": "ID inválido",
+                  "order": 3
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val snapshot = requireNotNull(parseComposeSessionSnapshot("home_customize", payload))
+        val rows = snapshot.homeCustomizationRows
+
+        assertEquals(2, rows.size)
+        assertEquals(
+            listOf("catalog-0123456789abcdef", "catalog-fedcba9876543210"),
+            rows.map { it.id }
+        )
+        assertEquals("Primeira fileira", rows.first().title)
     }
 
     @Test
