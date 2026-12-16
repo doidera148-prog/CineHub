@@ -37,7 +37,7 @@ jobs:
           - language: python
             build-mode: none
           - language: rust
-            build-mode: autobuild
+            build-mode: none
 
     steps:
       - name: Checkout repository
@@ -106,7 +106,8 @@ jobs:
           set -euo pipefail
           test -x ./gradlew
           test -f tauri.settings.gradle
-          ./gradlew --no-daemon --no-configuration-cache \
+          bash -x ./gradlew --version
+          bash -x ./gradlew --no-daemon --no-configuration-cache --stacktrace --info \
             :tauri-plugin-exoplayer:compileDebugKotlin \
             :tauri-plugin-android-updater:compileDebugKotlin
 
