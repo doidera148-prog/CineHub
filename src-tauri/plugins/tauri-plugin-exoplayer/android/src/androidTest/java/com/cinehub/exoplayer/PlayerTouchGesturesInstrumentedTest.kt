@@ -292,26 +292,32 @@ class PlayerTouchGesturesInstrumentedTest {
                     "GestureDetector did not recognize double tap: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("GestureDetector.onDoubleTap")
                 )
-                assertTrue(
-                    "Dialog content did not receive all four DOWN events: ${fixture.eventTrace}",
+                assertEquals(
+                    "Dialog content must receive exactly two DOWN events for a double tap: " +
+                        fixture.eventTrace,
+                    2,
                     fixture.eventTrace.count {
                         it.startsWith("Dialog.content action=${MotionEvent.ACTION_DOWN}")
-                    } >= 4
+                    }
                 )
-                assertTrue(
-                    "PlayerView did not receive all four DOWN events: ${fixture.eventTrace}",
+                assertEquals(
+                    "PlayerView must dispatch exactly two DOWN events for a double tap: " +
+                        fixture.eventTrace,
+                    2,
                     fixture.eventTrace.count {
                         it.startsWith("PlayerView.dispatch action=${MotionEvent.ACTION_DOWN}")
-                    } >= 4
+                    }
                 )
-                assertTrue(
-                    "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
+                assertEquals(
+                    "OnTouchListener must receive exactly two DOWN events for a double tap: " +
+                        fixture.eventTrace,
+                    2,
                     fixture.eventTrace.count {
                         it.startsWith(
                             "PlayerView.OnTouchListener action=" +
                                 "${MotionEvent.ACTION_DOWN}"
                         )
-                    } >= 4
+                    }
                 )
             }
 
