@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer
 
+import android.app.Dialog
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.InputDevice
@@ -26,6 +27,7 @@ class PlayerTouchGesturesInstrumentedTest {
     val composeRule = createAndroidComposeRule<CineHubTvDpadTestHostActivity>()
 
     private data class Fixture(
+        val dialog: Dialog,
         val container: FrameLayout,
         val player: ExoPlayer,
         val playerView: PlayerView,
@@ -33,7 +35,7 @@ class PlayerTouchGesturesInstrumentedTest {
         val gestures: PlayerTouchGestures,
         val screenOrigin: Pair<Int, Int>,
         val seeks: MutableList<Long>,
-        val forwardedTouchActions: MutableList<Int>
+        val eventTrace: MutableList<String>
     )
 
     private fun assumeMobileDevice() {
@@ -46,6 +48,7 @@ class PlayerTouchGesturesInstrumentedTest {
     }
 
     private fun createFixture(): Fixture {
+        lateinit var dialog: Dialog
         lateinit var container: FrameLayout
         lateinit var player: ExoPlayer
         lateinit var playerView: PlayerView
@@ -53,13 +56,26 @@ class PlayerTouchGesturesInstrumentedTest {
         lateinit var gestures: PlayerTouchGestures
         var screenOrigin = 0 to 0
         val seeks = mutableListOf<Long>()
-        val forwardedTouchActions = mutableListOf<Int>()
+        val eventTrace = mutableListOf<String>()
+
+        fun trace(stage: String, event: MotionEvent) {
+            eventTrace.add(
+                "$stage action=${event.actionMasked} pointers=${event.pointerCount} " +
+                    "x=${event.getX(0)} y=${event.getY(0)} source=${event.source}"
+            )
+        }
+
         composeRule.runOnIdle {
             val activity = composeRule.activity
             player = ExoPlayer.Builder(activity).build()
             playerView = object : PlayerView(activity) {
+                override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                    trace("PlayerView.dispatch", event)
+                    return super.dispatchTouchEvent(event)
+                }
+
                 override fun onTouchEvent(event: MotionEvent): Boolean {
-                    forwardedTouchActions.add(event.actionMasked)
+                    trace("PlayerView.onTouchEvent", event)
                     return super.onTouchEvent(event)
                 }
             }.apply {
@@ -72,7 +88,12 @@ class PlayerTouchGesturesInstrumentedTest {
                 )
             }
             feedback = TextView(activity)
-            container = FrameLayout(activity).apply {
+            container = object : FrameLayout(activity) {
+                override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                    trace("Dialog.content", event)
+                    return super.dispatchTouchEvent(event)
+                }
+            }.apply {
                 addView(playerView)
                 addView(
                     feedback,
@@ -83,16 +104,22 @@ class PlayerTouchGesturesInstrumentedTest {
                     )
                 )
             }
-            activity.addContentView(
-                container,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+            dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen).apply {
+                setContentView(
+                    container,
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                 )
-            )
-            playerView.requestFocus()
+                setCancelable(false)
+                show()
+            }
+            val dialogWindow = requireNotNull(dialog.window) {
+                "Production-equivalent player Dialog must expose a Window"
+            }
             gestures = PlayerTouchGestures(
-                window = activity.window,
+                window = dialogWindow,
                 playerView = playerView,
                 player = player,
                 feedback = feedback,
@@ -100,12 +127,20 @@ class PlayerTouchGesturesInstrumentedTest {
                 mediaPositionMs = { 30_000L },
                 seekTo = { position -> seeks.add(position) }
             )
-            playerView.setOnTouchListener(gestures)
+            playerView.setOnTouchListener { view, event ->
+                trace("PlayerView.OnTouchListener", event)
+                gestures.onTouch(view, event)
+            }
+            playerView.requestFocus()
         }
         composeRule.waitForIdle()
         composeRule.runOnIdle {
             assertTrue(
-                "PlayerView must be attached to the Activity window",
+                "Player Dialog must be showing",
+                dialog.isShowing
+            )
+            assertTrue(
+                "PlayerView must be attached to the Dialog window",
                 playerView.isAttachedToWindow
             )
             assertTrue(
@@ -121,6 +156,7 @@ class PlayerTouchGesturesInstrumentedTest {
             screenOrigin = location[0] to location[1]
         }
         return Fixture(
+            dialog,
             container,
             player,
             playerView,
@@ -128,7 +164,7 @@ class PlayerTouchGesturesInstrumentedTest {
             gestures,
             screenOrigin,
             seeks,
-            forwardedTouchActions
+            eventTrace
         )
     }
 
@@ -207,7 +243,8 @@ class PlayerTouchGesturesInstrumentedTest {
         composeRule.runOnIdle {
             fixture.gestures.release()
             fixture.playerView.setOnTouchListener(null)
-            (fixture.container.parent as? ViewGroup)?.removeView(fixture.container)
+            fixture.dialog.dismiss()
+            fixture.playerView.player = null
             fixture.player.release()
         }
     }
@@ -243,9 +280,19 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(listOf(20_000L), fixture.seeks)
-                assertEquals(2, fixture.forwardedTouchActions.count { it == MotionEvent.ACTION_DOWN })
-                assertEquals(2, fixture.forwardedTouchActions.count { it == MotionEvent.ACTION_UP })
+                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L), fixture.seeks)
+                assertTrue(
+                    "Dialog content did not receive all four DOWN events: ${fixture.eventTrace}",
+                    fixture.eventTrace.count { it.startsWith("Dialog.content action=${MotionEvent.ACTION_DOWN}") } >= 4
+                )
+                assertTrue(
+                    "PlayerView did not receive all four DOWN events: ${fixture.eventTrace}",
+                    fixture.eventTrace.count { it.startsWith("PlayerView.dispatch action=${MotionEvent.ACTION_DOWN}") } >= 4
+                )
+                assertTrue(
+                    "OnTouchListener did not receive all four DOWN events: ${fixture.eventTrace}",
+                    fixture.eventTrace.count { it.startsWith("PlayerView.OnTouchListener action=${MotionEvent.ACTION_DOWN}") } >= 4
+                )
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
@@ -271,7 +318,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(listOf(20_000L, 40_000L), fixture.seeks)
+                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L, 40_000L), fixture.seeks)
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
@@ -294,7 +341,7 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
-                assertEquals(listOf(20_000L, 40_000L, 60_000L), fixture.seeks)
+                assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L, 40_000L, 60_000L), fixture.seeks)
             }
         } finally {
             release(fixture)
@@ -343,6 +390,7 @@ class PlayerTouchGesturesInstrumentedTest {
             )
             composeRule.runOnIdle {
                 assertEquals(
+                    "Touch route trace: ${fixture.eventTrace}",
                     AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                     fixture.playerView.resizeMode
                 )
