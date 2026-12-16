@@ -32,7 +32,8 @@ class PlayerTouchGesturesInstrumentedTest {
         val feedback: TextView,
         val gestures: PlayerTouchGestures,
         val screenOrigin: Pair<Int, Int>,
-        val seeks: MutableList<Long>
+        val seeks: MutableList<Long>,
+        val forwardedTouchActions: MutableList<Int>
     )
 
     private fun assumeMobileDevice() {
@@ -52,10 +53,16 @@ class PlayerTouchGesturesInstrumentedTest {
         lateinit var gestures: PlayerTouchGestures
         var screenOrigin = 0 to 0
         val seeks = mutableListOf<Long>()
+        val forwardedTouchActions = mutableListOf<Int>()
         composeRule.runOnIdle {
             val activity = composeRule.activity
             player = ExoPlayer.Builder(activity).build()
-            playerView = PlayerView(activity).apply {
+            playerView = object : PlayerView(activity) {
+                override fun onTouchEvent(event: MotionEvent): Boolean {
+                    forwardedTouchActions.add(event.actionMasked)
+                    return super.onTouchEvent(event)
+                }
+            }.apply {
                 this.player = player
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -113,7 +120,16 @@ class PlayerTouchGesturesInstrumentedTest {
             playerView.getLocationOnScreen(location)
             screenOrigin = location[0] to location[1]
         }
-        return Fixture(container, player, playerView, feedback, gestures, screenOrigin, seeks)
+        return Fixture(
+            container,
+            player,
+            playerView,
+            feedback,
+            gestures,
+            screenOrigin,
+            seeks,
+            forwardedTouchActions
+        )
     }
 
     private fun dispatchSingle(
@@ -228,6 +244,8 @@ class PlayerTouchGesturesInstrumentedTest {
             )
             composeRule.runOnIdle {
                 assertEquals(listOf(20_000L), fixture.seeks)
+                assertEquals(2, fixture.forwardedTouchActions.count { it == MotionEvent.ACTION_DOWN })
+                assertEquals(2, fixture.forwardedTouchActions.count { it == MotionEvent.ACTION_UP })
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())

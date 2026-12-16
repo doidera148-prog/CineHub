@@ -72,6 +72,7 @@ internal class PlayerTouchGestures(
     private var currentSpeed = 2f
     private var holdStartX = 0f
     private var feedbackGeneration = 0
+    private var gestureOwnsSequence = false
 
     private val taps = GestureDetector(
         window.context,
@@ -90,6 +91,7 @@ internal class PlayerTouchGestures(
             override fun onLongPress(event: MotionEvent) {
                 if (drag != Drag.NONE || scale.isInProgress) return
                 holdingForSpeed = true
+                gestureOwnsSequence = true
                 originalSpeed = player.playbackParameters.speed
                 currentSpeed = 2f
                 holdStartX = event.x
@@ -166,6 +168,7 @@ internal class PlayerTouchGestures(
         window.context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                gestureOwnsSequence = true
                 pinchScale = 1f
                 drag = Drag.NONE
                 return true
@@ -193,6 +196,10 @@ internal class PlayerTouchGestures(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(view: View, event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureOwnsSequence = false
+        }
+
         if (holdingForSpeed) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
@@ -209,6 +216,7 @@ internal class PlayerTouchGestures(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     holdingForSpeed = false
+                    gestureOwnsSequence = false
                     player.setPlaybackSpeed(originalSpeed)
                     clearFeedback()
                 }
@@ -219,9 +227,11 @@ internal class PlayerTouchGestures(
         scale.onTouchEvent(event)
         if (!scale.isInProgress && event.pointerCount == 1) taps.onTouchEvent(event)
 
-        if (event.actionMasked == MotionEvent.ACTION_UP ||
+        val terminalEvent = event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
-        ) {
+        val consumedByGesture = gestureOwnsSequence || drag != Drag.NONE || scale.isInProgress
+
+        if (terminalEvent) {
             when (drag) {
                 Drag.SEEK -> {
                     if (event.actionMasked == MotionEvent.ACTION_UP) {
@@ -235,8 +245,15 @@ internal class PlayerTouchGestures(
                 Drag.NONE -> Unit
             }
             drag = Drag.NONE
+            gestureOwnsSequence = false
         }
-        return drag != Drag.NONE || scale.isInProgress
+
+        if (!consumedByGesture) {
+            // Keep ordinary PlayerView taps working while retaining ACTION_DOWN so this
+            // listener receives the rest of the pointer sequence from Android.
+            playerView.onTouchEvent(event)
+        }
+        return true
     }
 
     private fun seekBy(deltaMs: Long) {
