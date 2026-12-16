@@ -259,7 +259,6 @@ class PlayerTouchGesturesInstrumentedTest {
         try {
             val leftX = fixture.playerView.width * 0.15f
             val rightX = fixture.playerView.width * 0.85f
-            val centerX = fixture.playerView.width * 0.5f
             val centerY = fixture.playerView.height * 0.5f
             var downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
@@ -352,21 +351,28 @@ class PlayerTouchGesturesInstrumentedTest {
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
+            // Snapshot the measured bounds once: controller/layout updates after the
+            // double taps must not change coordinates halfway through this drag.
+            val dragWidth = fixture.playerView.width.toFloat()
+            val dragHeight = fixture.playerView.height.toFloat()
+            val dragStartX = dragWidth * 0.5f
+            val dragEndX = dragWidth * 0.75f
+            val dragY = dragHeight * 0.5f
             downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, centerX, centerY, downTime, downTime)
+            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, dragStartX, dragY, downTime, downTime)
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_MOVE,
-                fixture.playerView.width * 0.75f,
-                centerY,
+                dragEndX,
+                dragY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
-                fixture.playerView.width * 0.75f,
-                centerY,
+                dragEndX,
+                dragY,
                 downTime,
                 SystemClock.uptimeMillis()
             )
