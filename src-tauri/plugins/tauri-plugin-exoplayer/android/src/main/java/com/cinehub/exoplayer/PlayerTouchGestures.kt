@@ -82,6 +82,11 @@ internal class PlayerTouchGestures(
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(event: MotionEvent): Boolean = true
 
+            override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+                playerView.showController()
+                return true
+            }
+
             override fun onDoubleTap(event: MotionEvent): Boolean {
                 gestureOwnsSequence = true
                 onGestureTrace("GestureDetector.onDoubleTap")
@@ -291,9 +296,10 @@ internal class PlayerTouchGestures(
             if (!scale.isInProgress) initialPinchSpan = 0f
         }
 
-        // Consume ACTION_DOWN so Android retains this listener for the complete pointer
-        // sequence. Forward ordinary events explicitly to preserve Media3 controller taps.
-        if (!consumedByGesture) playerView.onTouchEvent(event)
+        // Keep this listener as the owner of the pointer stream. Calling onTouchEvent()
+        // directly from inside dispatchTouchEvent() re-enters PlayerView and can prevent
+        // subsequent taps from being delivered to this listener. A confirmed single tap
+        // shows the Media3 controller explicitly; child controls still receive their events.
         return true
     }
 
