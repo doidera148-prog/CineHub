@@ -81,12 +81,12 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [ ] **Organizador e Backup de Addons:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar prioridade dos addons, ativar catálogos e exportar/importar backup.
 - [ ] **Diagnóstico e Logs Sanitizados:** Modal Compose acessível por toque/D-pad coletando status do proxy e player (`ExoPlayer/Media3` ou `libmpv`) via `src-tauri/src/diag.rs` sem expor tokens ou IPs privados.
 
-
 ## Fase 6 — Auditoria de Cobertura, Paridade e Aceite Full Compose
 
 Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Cada item exige implementação e evidência; não marcar como concluído com base em intenção, execução antiga ou teste ignorado.
 
 ### 6.1 Inventário de telas, rotas e superfícies
+
 - [ ] Inventariar todas as telas, rotas, subrotas, deep links, notificações e entradas acionadas pelo player.
 - [ ] Mapear cada tela Web para Compose Mobile, Compose for TV ou justificar por que não é UI Android.
 - [ ] Inventariar diálogos, menus, bottom sheets, formulários, seletores, overlays e confirmações.
@@ -96,6 +96,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Confirmar que nenhuma rota, ação ou estado obrigatório ficou sem implementação/teste.
 
 ### 6.2 Paridade funcional e visual
+
 - [ ] Home: seções, banners, catálogos, ordenação, atualização, ações e fallbacks.
 - [ ] Search: consulta, filtros, histórico, teclado, resultados, rolagem e estado sem resultados.
 - [ ] Details: metadados, sinopse, elenco disponível, temporadas, episódios e ações.
@@ -109,6 +110,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Validar equivalência de ações e resultados, não apenas aparência.
 
 ### 6.3 Google TV, D-pad, foco e acessibilidade
+
 - [ ] Percorrer todas as rotas somente com D-pad/OK/Back.
 - [ ] Definir foco inicial em telas, diálogos, abas e estados vazios/erro.
 - [ ] Restaurar foco após detalhes, streams, diálogos, player e telas secundárias.
@@ -121,6 +123,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Não depender de toque, hover ou ponteiro para ações essenciais na TV.
 
 ### 6.4 Player, Media3 e plataformas
+
 - [ ] Validar preparação, buffering, reprodução, pausa, seek, término, erro, retry e encerramento.
 - [ ] Validar controles Mobile por toque e TV por D-pad.
 - [ ] Validar sincronização de posição, pausa, término e progresso local, inclusive encerramento abrupto.
@@ -133,6 +136,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [x] PiP implementado na Fase 0; validação física não é requisito.
 
 ### 6.5 Fronteira WebView/Compose e ponte
+
 - [ ] Inventariar cada elemento visual/interativo ainda produzido pela WebView.
 - [ ] Migrar para Compose todos os elementos vistos ou acionados no uso normal.
 - [ ] Manter WebView somente para runtime/serviços de dados necessários e documentar dependências.
@@ -145,6 +149,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Não expor URLs, tokens, credenciais ou dados privados em snapshots/logs/semântica.
 
 ### 6.6 Persistência, perfis e ciclo de vida
+
 - [ ] Validar persistência local-first após encerramento e reabertura.
 - [ ] Validar restauração de navegação, rolagem e foco após recriação.
 - [ ] Validar concorrência entre salvamento, catálogo, troca de rota e encerramento.
@@ -156,6 +161,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Impedir players duplicados e retenção de Activity/context.
 
 ### 6.7 Matriz de testes e evidências
+
 - [ ] Testar navegação de cada rota Mobile e Google TV.
 - [ ] Testar sucesso, vazio, erro, offline, timeout, retry e payload inválido.
 - [ ] Testar contratos JS ↔ Kotlin ↔ Tauri, sessão e sequência.
@@ -170,6 +176,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Executar Rust tests/Clippy/cargo-deny, Web Smoke e builds desktop.
 
 ### 6.8 Gate final Full Compose
+
 - [ ] 100% das telas/rotas/subrotas inventariadas possuem destino Compose ou justificativa aprovada de não serem UI Android.
 - [ ] 100% das interfaces visíveis e interações normais são Compose Mobile ou Compose for TV.
 - [ ] Nenhuma tela, diálogo, menu, overlay ou fallback WebView aparece ao usuário.
