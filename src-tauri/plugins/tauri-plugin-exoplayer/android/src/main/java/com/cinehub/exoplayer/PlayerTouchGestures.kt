@@ -52,7 +52,8 @@ internal class PlayerTouchGestures(
     private val feedback: TextView,
     private val mediaDurationMs: () -> Long = { player.duration },
     private val mediaPositionMs: () -> Long = { player.currentPosition },
-    private val seekTo: (Long) -> Unit = { position -> player.seekTo(position) }
+    private val seekTo: (Long) -> Unit = { position -> player.seekTo(position) },
+    private val onGestureTrace: (String) -> Unit = {}
 ) : View.OnTouchListener {
     private enum class Drag { NONE, SEEK, BRIGHTNESS, VOLUME }
 
@@ -80,6 +81,7 @@ internal class PlayerTouchGestures(
             override fun onDown(event: MotionEvent): Boolean = true
 
             override fun onDoubleTap(event: MotionEvent): Boolean {
+                onGestureTrace("GestureDetector.onDoubleTap")
                 if (event.x < playerView.width * 0.35f) {
                     seekBy(-10_000L)
                 } else if (event.x > playerView.width * 0.65f) {
@@ -89,6 +91,7 @@ internal class PlayerTouchGestures(
             }
 
             override fun onLongPress(event: MotionEvent) {
+                onGestureTrace("GestureDetector.onLongPress")
                 if (drag != Drag.NONE || scale.isInProgress) return
                 holdingForSpeed = true
                 gestureOwnsSequence = true
@@ -106,6 +109,7 @@ internal class PlayerTouchGestures(
                 distanceX: Float,
                 distanceY: Float
             ): Boolean {
+                onGestureTrace("GestureDetector.onScroll")
                 val start = first ?: return false
                 val moveX = current.x - start.x
                 val moveY = current.y - start.y
@@ -168,6 +172,7 @@ internal class PlayerTouchGestures(
         window.context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                onGestureTrace("ScaleGestureDetector.onScaleBegin")
                 gestureOwnsSequence = true
                 pinchScale = 1f
                 drag = Drag.NONE
@@ -175,11 +180,13 @@ internal class PlayerTouchGestures(
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
+                onGestureTrace("ScaleGestureDetector.onScale")
                 pinchScale *= detector.scaleFactor
                 return true
             }
 
             override fun onScaleEnd(detector: ScaleGestureDetector) {
+                onGestureTrace("ScaleGestureDetector.onScaleEnd")
                 val mode = PlayerTouchGesturePolicy.zoomTarget(pinchScale) ?: return
                 playerView.resizeMode = mode
                 showFeedback(

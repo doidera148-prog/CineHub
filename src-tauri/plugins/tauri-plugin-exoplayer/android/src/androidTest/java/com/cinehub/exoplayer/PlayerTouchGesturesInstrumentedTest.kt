@@ -125,7 +125,8 @@ class PlayerTouchGesturesInstrumentedTest {
                 feedback = feedback,
                 mediaDurationMs = { 120_000L },
                 mediaPositionMs = { 30_000L },
-                seekTo = { position -> seeks.add(position) }
+                seekTo = { position -> seeks.add(position) },
+                onGestureTrace = { event -> eventTrace.add(event) }
             )
             playerView.setOnTouchListener { view, event ->
                 trace("PlayerView.OnTouchListener", event)
@@ -282,6 +283,10 @@ class PlayerTouchGesturesInstrumentedTest {
             composeRule.runOnIdle {
                 assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L), fixture.seeks)
                 assertTrue(
+                    "GestureDetector did not recognize double tap: ${fixture.eventTrace}",
+                    fixture.eventTrace.contains("GestureDetector.onDoubleTap")
+                )
+                assertTrue(
                     "Dialog content did not receive all four DOWN events: ${fixture.eventTrace}",
                     fixture.eventTrace.count { it.startsWith("Dialog.content action=${MotionEvent.ACTION_DOWN}") } >= 4
                 )
@@ -342,6 +347,10 @@ class PlayerTouchGesturesInstrumentedTest {
             )
             composeRule.runOnIdle {
                 assertEquals("Touch route trace: ${fixture.eventTrace}", listOf(20_000L, 40_000L, 60_000L), fixture.seeks)
+                assertTrue(
+                    "GestureDetector did not recognize horizontal drag: ${fixture.eventTrace}",
+                    fixture.eventTrace.contains("GestureDetector.onScroll")
+                )
             }
         } finally {
             release(fixture)
@@ -393,6 +402,14 @@ class PlayerTouchGesturesInstrumentedTest {
                     "Touch route trace: ${fixture.eventTrace}",
                     AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
                     fixture.playerView.resizeMode
+                )
+                assertTrue(
+                    "ScaleGestureDetector did not begin: ${fixture.eventTrace}",
+                    fixture.eventTrace.contains("ScaleGestureDetector.onScaleBegin")
+                )
+                assertTrue(
+                    "ScaleGestureDetector did not end: ${fixture.eventTrace}",
+                    fixture.eventTrace.contains("ScaleGestureDetector.onScaleEnd")
                 )
             }
 
