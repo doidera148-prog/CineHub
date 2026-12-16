@@ -440,7 +440,8 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "ScaleGestureDetector did not end: ${fixture.eventTrace}",
                     fixture.eventTrace.contains("ScaleGestureDetector.onScaleEnd")
-                )                assertTrue(
+                )
+                assertTrue(
                     "Pinch scale did not cross the zoom threshold: ${fixture.eventTrace}",
                     fixture.eventTrace.any { trace ->
                         trace.startsWith("ScaleGestureDetector.totalScale=") &&
