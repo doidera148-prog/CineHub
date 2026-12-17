@@ -13,8 +13,7 @@ import androidx.media3.ui.PlayerView
 internal object PlayerPictureInPicturePolicy {
     fun isSupported(apiLevel: Int): Boolean = apiLevel >= Build.VERSION_CODES.O
 
-    fun shouldEnter(apiLevel: Int, isPlaying: Boolean): Boolean =
-        isSupported(apiLevel) && isPlaying
+    fun shouldEnter(apiLevel: Int, isPlaying: Boolean): Boolean = isSupported(apiLevel) && isPlaying
 
     fun aspectRatio(width: Int, height: Int): Pair<Int, Int> {
         if (width <= 0 || height <= 0) return 16 to 9
