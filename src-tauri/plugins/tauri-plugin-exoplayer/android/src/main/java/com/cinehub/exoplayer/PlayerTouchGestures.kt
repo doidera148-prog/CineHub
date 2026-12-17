@@ -149,10 +149,13 @@ internal class PlayerTouchGestures(
                             (moveX / playerView.width * span).toLong()
                         )
                         val delta = targetPosition - startPosition
-                        showFeedback(
-                            "${clock(targetPosition)}   ${if (delta >= 0) "+" else "−"}${clock(abs(delta))}",
-                            60_000L
-                        )
+                        val feedback = buildString {
+                            append(clock(targetPosition))
+                            append("   ")
+                            append(if (delta >= 0) "+" else "−")
+                            append(clock(abs(delta)))
+                        }
+                        showFeedback(feedback, 60_000L)
                     }
                     Drag.BRIGHTNESS -> {
                         val level = (startBrightness - moveY / (playerView.height * 0.8f))
@@ -236,7 +239,9 @@ internal class PlayerTouchGestures(
                     if (speed != currentSpeed) {
                         currentSpeed = speed
                         player.setPlaybackSpeed(speed)
-                        playerView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        playerView.performHapticFeedback(
+                            android.view.HapticFeedbackConstants.CLOCK_TICK
+                        )
                         showFeedback(speedLabel(speed), 60_000L)
                     }
                 }
