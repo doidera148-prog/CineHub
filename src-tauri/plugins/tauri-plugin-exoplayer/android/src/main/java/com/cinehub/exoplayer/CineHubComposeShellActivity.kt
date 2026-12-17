@@ -3179,6 +3179,7 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
             homeCustomizationRows = if (screen == "home_customize") {
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
+                    val seenIds = mutableSetOf<String>()
                     if (rows != null) {
                         for (index in 0 until minOf(
                             rows.length(),
@@ -3187,7 +3188,11 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
                             val item = rows.optJSONObject(index) ?: continue
                             val id = item.optString("id").trim()
                             val title = item.optString("title").trim().take(100)
-                            if (id.matches(Regex("catalog-[a-f0-9]{16}")) && title.isNotBlank()) {
+                            if (
+                                id.matches(Regex("catalog-[a-f0-9]{16}")) &&
+                                title.isNotBlank() &&
+                                seenIds.add(id)
+                            ) {
                                 add(
                                     HomeCustomizationRow(
                                         id = id,
