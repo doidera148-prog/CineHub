@@ -23,7 +23,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
     - [x] Validar por teste instrumentado o despacho real do botão Voltar pelo `OnBackPressedDispatcher`, confirmando que o evento usa a rota atual da sessão e não finaliza a Activity em telas internas (workflow `49534740547`, SHA `96631b9245597b496793220b7cd1a308365cfefa`).
     - [x] Teste instrumentado de integração na Activity de produção adicionado no SHA `33ec6399e7345e0d5fefa7d5f0a549244f61015f`; aprovado no job Android do workflow `49534740547` no SHA `96631b9245597b496793220b7cd1a308365cfefa`.
     - [x] Rastrear `onResume`/`onPause` para impedir que uma Activity pausada seja usada como host do player, inclusive após recriação.
-    - [ ] Gestos touch Mobile no PlayerView: toque duplo ±10 s, seek por arraste, brilho/volume verticais, pinça para ajustar enquadramento e pressão longa para velocidade temporária (listener consome ACTION_DOWN e mantém a sequência sem reentrada em PlayerView.onTouchEvent; toque simples confirmado mostra explicitamente os controles Media3; pinch calcula a razão entre spans reais dos ponteiros; revalidar o seek por arraste após corrigir a expectativa do InputDispatcher no teste instrumentado Mobile API 34; a suíte Google TV ignora esses testes intencionalmente por FEATURE_LEANBACK).
+    - [x] Gestos touch Mobile no PlayerView: toque duplo ±10 s, seek por arraste, brilho/volume verticais, pinça para ajustar enquadramento e pressão longa para velocidade temporária; os cinco testes instrumentados passaram no AVD Mobile API 34 via InputDispatcher no workflow `50176884652`, SHA `6ec62b1e43754ac337ddd6e62186f5c2435adb6f`. Os testes Mobile são ignorados intencionalmente no AVD Google TV por `FEATURE_LEANBACK`.
 - [x] **Ponte de Eventos do Player (`ExoPlayer/Media3`):** Envia posição, pausa e término do player Media3 ao runtime WebView/JavaScript em intervalos de 1 segundo, persistindo _Continuar Assistindo_ localmente e marcando títulos concluídos sem depender do fechamento normal do player.
 - [ ] **Testes de Contrato da Ponte JS <-> Compose (`tests/web/`):** Validar via teste automatizado que todos os modelos JSON de catálogos, detalhes, streams e estados do player esperados pelas telas Jetpack Compose permanecem íntegros.
     - [x] Validar no smoke test o payload de progresso Media3 entre Kotlin e JavaScript para estados reproduzindo, pausado e concluído, rejeitando sessão/valores inválidos.
@@ -43,6 +43,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 - [ ] **Personalização da Home:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar, ocultar e renomear fileiras, salvando por perfil em `src-tauri/src/store.rs`.
     - [x] Implementar editor nativo `CineHubHomeCustomizationScreen` para Mobile e Google TV, com carregamento das fileiras, edição de nome, ordem e visibilidade, integrado ao evento `home_preferences_save`.
     - [x] Incluir a rota `home_customize` nos testes instrumentados de renderização nativa para Mobile e Google TV.
+    - [x] Deduplicar IDs das fileiras nos snapshots `home_customize`, preservando a primeira ocorrência válida e rejeitando IDs inválidos; regressão instrumentada `homeCustomizationSnapshotDropsDuplicateIdsAndKeepsFirstValidRow` aprovada no AVD Mobile API 34, workflow `50176884652`, SHA `6ec62b1e43754ac337ddd6e62186f5c2435adb6f`.
     - [ ] Validar interação completa D-pad/toque, salvamento e restauração após recriação com testes instrumentados; validar também isolamento por perfil (a persistência atual é local à instalação, não por perfil).
 - [ ] **Temas, Cor Dinâmica e Zoom:** Cores de destaque, extração de cor da capa mantendo contraste no tema Jetpack Compose e CSS local, grade clássica e zoom de interface.
 - [ ] **Títulos Já Assistidos:** Opção para esmaecer ou ocultar obras concluídas nas listas e buscas (`LazyRow`/`LazyColumn`).
@@ -166,10 +167,10 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Testar sucesso, vazio, erro, offline, timeout, retry e payload inválido.
 - [ ] Testar contratos JS ↔ Kotlin ↔ Tauri, sessão e sequência.
 - [ ] Testar D-pad, foco, Back e acessibilidade.
-- [ ] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade; reexecutar no AVD Mobile API 34 após alinhar a asserção do seek às coordenadas efetivamente entregues pelo InputDispatcher (os testes são ignorados no AVD Google TV por FEATURE_LEANBACK).
+- [x] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade; cinco testes aprovados no AVD Mobile API 34, workflow `50176884652`, SHA `6ec62b1e43754ac337ddd6e62186f5c2435adb6f`. No AVD Google TV, esses testes são ignorados intencionalmente por `FEATURE_LEANBACK`.
 - [ ] Testar ciclo de vida ExoPlayer/MediaSession e cleanup.
 - [ ] Testar persistência e restauração.
-- [ ] Executar suítes Mobile e TV separadamente e identificar flavor/API.
+- [x] Executar suítes Mobile e TV separadamente e identificar flavor/API; Mobile API 34 e Google TV API 34 executados em emuladores distintos no workflow `50176884652`.
 - [ ] Registrar classe de teste, workflow, job e SHA por item.
 - [ ] Não aceitar workflow antigo, job em andamento ou testes skipped como evidência.
 - [ ] Manter testes determinísticos sem enfraquecer asserções.
