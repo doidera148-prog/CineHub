@@ -8,9 +8,18 @@ import org.junit.Test
 class PlayerTouchGesturePolicyTest {
     @Test
     fun seekTargetClampsToMediaBounds() {
-        assertEquals(0L, PlayerTouchGesturePolicy.seekTarget(5_000L, 20_000L, -10_000L))
-        assertEquals(20_000L, PlayerTouchGesturePolicy.seekTarget(15_000L, 20_000L, 10_000L))
-        assertEquals(12_000L, PlayerTouchGesturePolicy.seekTarget(10_000L, 20_000L, 2_000L))
+        assertEquals(
+            0L,
+            PlayerTouchGesturePolicy.seekTarget(5_000L, 20_000L, -10_000L),
+        )
+        assertEquals(
+            20_000L,
+            PlayerTouchGesturePolicy.seekTarget(15_000L, 20_000L, 10_000L),
+        )
+        assertEquals(
+            12_000L,
+            PlayerTouchGesturePolicy.seekTarget(10_000L, 20_000L, 2_000L),
+        )
     }
 
     @Test
@@ -23,8 +32,14 @@ class PlayerTouchGesturePolicyTest {
 
     @Test
     fun pinchRequiresIntentionalScaleAndSelectsFitOrZoom() {
-        assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, PlayerTouchGesturePolicy.zoomTarget(1.2f))
-        assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, PlayerTouchGesturePolicy.zoomTarget(0.8f))
+        assertEquals(
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            PlayerTouchGesturePolicy.zoomTarget(1.2f),
+        )
+        assertEquals(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            PlayerTouchGesturePolicy.zoomTarget(0.8f),
+        )
         assertNull(PlayerTouchGesturePolicy.zoomTarget(1.05f))
     }
 }
