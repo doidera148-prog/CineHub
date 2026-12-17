@@ -98,48 +98,19 @@ jobs:
         working-directory: src-tauri
         run: cargo tauri android init
 
-      - name: Build Kotlin modules for CodeQL extraction
+      - name: Build Android APK and capture Kotlin compilation for CodeQL
         if: matrix.language == 'java-kotlin'
+        working-directory: src-tauri
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         shell: bash
         run: |
           set -euo pipefail
-          test -d src-tauri/gen || {
-            echo "::error::Tauri não criou src-tauri/gen; não há projeto Android para analisar."
+          cargo tauri android build --apk --split-per-abi
+          test -f gen/android/tauri.settings.gradle || {
+            echo "::error::O build Android não gerou gen/android/tauri.settings.gradle."
             exit 1
           }
-          gradle_wrapper="$(find src-tauri/gen -type f -name gradlew -print -quit)"
-          test -n "$gradle_wrapper" || {
-            echo "::error::Não foi encontrado gradlew no projeto Android gerado em src-tauri/gen."
-            find src-tauri/gen -maxdepth 5 -type f -name 'settings.gradle*' -print
-            find src-tauri/gen -maxdepth 5 -type f -name 'tauri.settings.gradle' -print
-            exit 1
-          }
-          gradle_root="$(dirname "$gradle_wrapper")"
-          echo "Projeto Gradle gerado localizado em: $gradle_root"
-          cd "$gradle_root"
-          test -f ./gradlew || {
-            echo "::error::O wrapper Gradle não existe em $gradle_root/gradlew."
-            exit 1
-          }
-          settings_file=""
-          for candidate in ./settings.gradle ./settings.gradle.kts; do
-            if [[ -f "$candidate" ]]; then
-              settings_file="$candidate"
-              break
-            fi
-          done
-          test -n "$settings_file" || {
-            echo "::error::Nenhum settings.gradle ou settings.gradle.kts foi encontrado em $gradle_root."
-            find . -maxdepth 3 -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print
-            exit 1
-          }
-          echo "Configuração Gradle encontrada: $settings_file"
-          bash -x ./gradlew --version
-          bash -x ./gradlew --no-daemon --no-configuration-cache --stacktrace --info \
-            :tauri-plugin-exoplayer:compileDebugKotlin \
-            :tauri-plugin-android-updater:compileDebugKotlin
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
