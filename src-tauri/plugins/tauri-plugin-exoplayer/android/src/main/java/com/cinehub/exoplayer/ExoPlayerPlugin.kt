@@ -1793,7 +1793,12 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             setTextColor(Color.WHITE)
             setBackgroundColor(0x99000000.toInt())
             gravity = Gravity.CENTER
-            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
+            setPadding(
+                (16 * density).toInt(),
+                (8 * density).toInt(),
+                (16 * density).toInt(),
+                (8 * density).toInt()
+            )
             visibility = View.GONE
             isFocusable = false
         }
