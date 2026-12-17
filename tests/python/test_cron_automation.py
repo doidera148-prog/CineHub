@@ -73,8 +73,14 @@ class CronWorkflowTests(unittest.TestCase):
             interleaved.extend((left, right))
         interleaved.extend(
             [
-                {"tagName": "ffmpeg-ext-1.4.1", "isPrerelease": True},
-                {"tagName": "other-build-999", "isPrerelease": False},
+                {
+                    "tagName": "ffmpeg-ext-1.4.1",
+                    "isPrerelease": True,
+                },
+                {
+                    "tagName": "other-build-999",
+                    "isPrerelease": False,
+                },
             ]
         )
 
@@ -151,7 +157,11 @@ class CronWorkflowTests(unittest.TestCase):
                         "status": "completed",
                         "created_at": "2026-10-01T00:00:00Z",
                     },
-                    {"id": 4, "status": "queued", "created_at": "2026-01-01T00:00:00Z"},
+                    {
+                        "id": 4,
+                        "status": "queued",
+                        "created_at": "2026-01-01T00:00:00Z",
+                    },
                 ]
             },
         ]

@@ -123,12 +123,19 @@ jobs:
             echo "::error::O wrapper Gradle não existe em $gradle_root/gradlew."
             exit 1
           }
-          test -f ./tauri.settings.gradle || {
-            echo "::error::tauri.settings.gradle não existe em $gradle_root."
-            find . -maxdepth 3 -type f -name 'settings.gradle*' -print
-            find . -maxdepth 3 -type f -name 'tauri.settings.gradle' -print
+          settings_file=""
+          for candidate in ./settings.gradle ./settings.gradle.kts; do
+            if [[ -f "$candidate" ]]; then
+              settings_file="$candidate"
+              break
+            fi
+          done
+          test -n "$settings_file" || {
+            echo "::error::Nenhum settings.gradle ou settings.gradle.kts foi encontrado em $gradle_root."
+            find . -maxdepth 3 -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print
             exit 1
           }
+          echo "Configuração Gradle encontrada: $settings_file"
           bash -x ./gradlew --version
           bash -x ./gradlew --no-daemon --no-configuration-cache --stacktrace --info \
             :tauri-plugin-exoplayer:compileDebugKotlin \
