@@ -61,8 +61,7 @@ class CronWorkflowTests(unittest.TestCase):
 
     def test_release_cleanup_keeps_ten_per_channel_and_filters_exact_tag_prefixes(self):
         stable = [
-            {"tagName": f"build-{index}", "isPrerelease": False}
-            for index in range(12)
+            {"tagName": f"build-{index}", "isPrerelease": False} for index in range(12)
         ]
         beta = [
             {"tagName": f"beta-build-{index}", "isPrerelease": True}
@@ -110,8 +109,7 @@ class CronWorkflowTests(unittest.TestCase):
         )
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
         expected_release_channel = (
-            "RELEASE_CHANNEL: ${{ github.event_name == 'push' "
-            "&& 'beta' || 'stable' }}"
+            "RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}"
         )
         self.assertIn(expected_release_channel, workflow)
         self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
