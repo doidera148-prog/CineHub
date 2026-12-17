@@ -6,6 +6,19 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 
 ---
 
+## Protocolo permanente de retomada (obrigatório em todo ciclo)
+
+Este protocolo evita depender do histórico da conversa. Sempre que o trabalho for iniciado ou retomado, inclusive após dias/semanas ou perda do contexto do chat:
+
+1. Consultar a descrição atual da PR #365 e ler integralmente a seção **Rota obrigatória de execução até a integração** e o **Protocolo de retomada após qualquer intervalo**.
+2. Confirmar branch, estado da PR, HEAD e os últimos 15 commits; não assumir que o SHA ou a etapa registrados anteriormente continuam atuais.
+3. Ler este `PARITY_ROADMAP.md` e o topo do `AI_LOG.md`; identificar a próxima tarefa realmente pendente e conferir evidências/CI antes de reutilizar qualquer conclusão.
+4. Inspecionar os arquivos da camada da tarefa e a referência correspondente em `notdxbi/dxbi-stremio` antes de alterar código.
+5. Executar uma única melhoria coesa por ciclo; atualizar roadmap e log no mesmo commit e preservar checklists/evidências existentes.
+6. Não marcar itens como concluídos sem teste/evidência verificável. Não integrar a PR enquanto todos os gates obrigatórios não estiverem concluídos e a CI integral estiver verde no HEAD final.
+
+**Regra de recuperação:** se o histórico da conversa estiver ausente ou incompleto, reconstruir o estado a partir da PR #365, deste roadmap, do `AI_LOG.md`, dos commits e das execuções/evidências do GitHub. Em caso de divergência, o código, os estados atuais do GitHub e as evidências verificáveis prevalecem sobre resumos antigos do chat.
+
 ## Fase 0 — Arquitetura Full Compose & Ponte Reativa (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
 - [ ] **Shell 100% Jetpack Compose (TV & Mobile):** Substituir superfícies WebView visíveis no Android por telas nativas em **Kotlin + Jetpack Compose** (Mobile) e **Compose for TV** (`androidx.tv.material3`), mantendo o motor de dados/addons em segundo plano sem UI web sobreposta.
