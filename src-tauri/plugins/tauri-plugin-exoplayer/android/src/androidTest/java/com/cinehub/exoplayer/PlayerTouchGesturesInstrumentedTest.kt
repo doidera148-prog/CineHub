@@ -377,9 +377,26 @@ class PlayerTouchGesturesInstrumentedTest {
                 SystemClock.uptimeMillis()
             )
             composeRule.runOnIdle {
+                // InputDispatcher may interpolate/resample the synthetic MOVE event.
+                // Assert the seek against the coordinate that PlayerView actually delivered,
+                // not the coordinate requested by the test helper.
+                val deliveredMoveX = fixture.eventTrace.lastOrNull {
+                    it.startsWith(
+                        "PlayerView.OnTouchListener action=${MotionEvent.ACTION_MOVE}"
+                    )
+                }?.substringAfter("coords=")
+                    ?.substringBefore(",")
+                    ?.toFloatOrNull()
+                assertTrue(
+                    "Horizontal drag MOVE was not delivered: ${fixture.eventTrace}",
+                    deliveredMoveX != null
+                )
+                val expectedDragTarget = 30_000L +
+                    (((requireNotNull(deliveredMoveX) - dragStartX) / dragWidth) * 120_000f)
+                        .toLong()
                 assertEquals(
                     "Touch route trace: ${fixture.eventTrace}",
-                    listOf(20_000L, 40_000L, 60_000L),
+                    listOf(20_000L, 40_000L, expectedDragTarget),
                     fixture.seeks
                 )
                 assertTrue(

@@ -142,37 +142,21 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "python3 -m compileall -q .github/scripts src-tauri/google-tv tests/python",
             "python3 -m unittest discover -s tests/python -v",
             "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
-            "cargo install cargo-deny --version 0.22.2 --locked",
-            "cargo deny --log-level warn --manifest-path src-tauri/Cargo.toml --all-features check advisories bans licenses sources",
         )
         for command in checks:
             with self.subTest(command=command):
                 self.assertIn(command, lint)
 
-        self.assertNotIn(
-            "EmbarkStudios/cargo-deny-action",
-            lint,
-            "O lint não deve depender da action Docker removida.",
+        cargo_deny_step = (
+            "      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)"
         )
-        self.assertIn("id: cargo-deny-cache", lint)
-        self.assertIn("path: ~/.cargo/bin/cargo-deny", lint)
-        self.assertIn(
-            "key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1",
-            lint,
-        )
-        self.assertIn(
-            "if: steps.cargo-deny-cache.outputs.cache-hit != 'true'",
-            lint,
-        )
-        self.assertIn(
-            "if: success() && steps.cargo-deny-cache.outputs.cache-hit != 'true'",
-            lint,
-        )
-        self.assertLess(
-            lint.find("cargo install cargo-deny --version 0.22.2 --locked"),
-            lint.find("cargo deny --log-level warn"),
-            "O cargo-deny deve ser instalado antes da execução das auditorias.",
-        )
+        self.assertIn(cargo_deny_step, lint)
+        cargo_deny = lint.split(cargo_deny_step, 1)[1].split("      - ", 1)[0]
+        self.assertIn("uses: EmbarkStudios/cargo-deny-action@", cargo_deny)
+        self.assertIn("manifest-path: src-tauri/Cargo.toml", cargo_deny)
+        self.assertIn("command: check advisories bans licenses sources", cargo_deny)
+        self.assertNotIn("cargo install cargo-deny", lint)
+        self.assertNotIn("cargo deny --log-level warn", lint)
         self.assertEqual(
             lint.count("python3 -m unittest discover -s tests/python -v"),
             1,
