@@ -18,7 +18,9 @@ import prune_release_tags
 
 
 class CronWorkflowTests(unittest.TestCase):
-    def test_all_scheduled_workflows_use_explicit_maceio_timezone_and_nonzero_minute(self):
+    def test_all_scheduled_workflows_use_explicit_maceio_timezone_and_nonzero_minute(
+        self,
+    ):
         workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
         scheduled = []
         for path in workflows:
@@ -36,12 +38,14 @@ class CronWorkflowTests(unittest.TestCase):
                     self.assertNotEqual(fields[0], "0", path.name)
         self.assertEqual(
             scheduled,
-            ["build.yml", "cleanup-actions.yml"],
-            "Revise explicitamente este teste quando outro workflow ganhar schedule.",
+            ["build.yml", "cleanup-actions.yml", "codeql.yml"],
+            "Atualize esta lista quando um workflow ganhar ou perder schedule.",
         )
 
     def test_build_schedule_and_external_fallback_are_present(self):
-        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('- cron: "37 3 * * *"', workflow)
         self.assertIn('timezone: "America/Maceio"', workflow)
         self.assertIn("repository_dispatch:", workflow)
@@ -49,20 +53,33 @@ class CronWorkflowTests(unittest.TestCase):
         self.assertIn("github.event_name == 'repository_dispatch'", workflow)
 
     def test_weekly_cleanup_schedule_is_monday_at_0223_maceio(self):
-        workflow = (ROOT / ".github" / "workflows" / "cleanup-actions.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "cleanup-actions.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('- cron: "23 2 * * 1"', workflow)
         self.assertIn('timezone: "America/Maceio"', workflow)
 
     def test_release_cleanup_keeps_ten_per_channel_and_filters_exact_tag_prefixes(self):
-        stable = [{"tagName": f"build-{index}", "isPrerelease": False} for index in range(12)]
-        beta = [{"tagName": f"beta-build-{index}", "isPrerelease": True} for index in range(12)]
+        stable = [
+            {"tagName": f"build-{index}", "isPrerelease": False} for index in range(12)
+        ]
+        beta = [
+            {"tagName": f"beta-build-{index}", "isPrerelease": True}
+            for index in range(12)
+        ]
         interleaved = []
         for left, right in zip(stable, beta):
             interleaved.extend((left, right))
         interleaved.extend(
             [
-                {"tagName": "ffmpeg-ext-1.4.1", "isPrerelease": True},
-                {"tagName": "other-build-999", "isPrerelease": False},
+                {
+                    "tagName": "ffmpeg-ext-1.4.1",
+                    "isPrerelease": True,
+                },
+                {
+                    "tagName": "other-build-999",
+                    "isPrerelease": False,
+                },
             ]
         )
 
@@ -75,19 +92,30 @@ class CronWorkflowTests(unittest.TestCase):
             ["beta-build-10", "beta-build-11"],
         )
 
-    def test_actions_cleanup_paginates_before_invoking_pruner_and_never_streams_from_process_substitution(self):
-        workflow = (ROOT / ".github" / "workflows" / "cleanup-actions.yml").read_text(encoding="utf-8")
+    def test_actions_cleanup_paginates_before_invoking_pruner_and_never_streams(
+        self,
+    ):
+        workflow = (ROOT / ".github" / "workflows" / "cleanup-actions.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("--paginate --slurp", workflow)
         self.assertIn('> "$runs_file"', workflow)
         self.assertIn("python3 .github/scripts/prune_actions_runs.py", workflow)
         self.assertNotIn("< <(gh api", workflow)
 
     def test_release_cleanup_does_not_use_cleanup_tag_and_handles_absent_refs(self):
-        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
-        self.assertIn('RELEASE_CHANNEL: ${{ github.event_name == \'push\' && \'beta\' || \'stable\' }}', workflow)
+        expected_release_channel = (
+            "RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}"
+        )
+        self.assertIn(expected_release_channel, workflow)
         self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
-        self.assertEqual(workflow.count('python3 .github/scripts/prune_release_tags.py'), 1)
+        self.assertEqual(
+            workflow.count("python3 .github/scripts/prune_release_tags.py"), 1
+        )
         self.assertIn("git/ref/tags/$tag", workflow)
         self.assertIn("HTTP 404|Not Found", workflow)
         self.assertNotIn("--cleanup-tag", workflow)
@@ -103,15 +131,35 @@ class CronWorkflowTests(unittest.TestCase):
         payload = [
             {
                 "workflow_runs": [
-                    {"id": 1, "status": "completed", "created_at": "2026-10-01T00:00:00Z"},
-                    {"id": 2, "status": "completed", "created_at": "2026-11-01T00:00:00Z"},
-                    {"id": 3, "status": "in_progress", "created_at": "2026-01-01T00:00:00Z"},
+                    {
+                        "id": 1,
+                        "status": "completed",
+                        "created_at": "2026-10-01T00:00:00Z",
+                    },
+                    {
+                        "id": 2,
+                        "status": "completed",
+                        "created_at": "2026-11-01T00:00:00Z",
+                    },
+                    {
+                        "id": 3,
+                        "status": "in_progress",
+                        "created_at": "2026-01-01T00:00:00Z",
+                    },
                 ]
             },
             {
                 "workflow_runs": [
-                    {"id": 1, "status": "completed", "created_at": "2026-10-01T00:00:00Z"},
-                    {"id": 4, "status": "queued", "created_at": "2026-01-01T00:00:00Z"},
+                    {
+                        "id": 1,
+                        "status": "completed",
+                        "created_at": "2026-10-01T00:00:00Z",
+                    },
+                    {
+                        "id": 4,
+                        "status": "queued",
+                        "created_at": "2026-01-01T00:00:00Z",
+                    },
                 ]
             },
         ]
@@ -142,7 +190,9 @@ class CronWorkflowTests(unittest.TestCase):
         self.assertEqual(deleted, [])
         runner.assert_not_called()
 
-    def test_actions_pruning_ignores_already_deleted_run_but_tracks_successful_deletes(self):
+    def test_actions_pruning_ignores_already_deleted_run_but_tracks_successful_deletes(
+        self,
+    ):
         payload = {
             "workflow_runs": [
                 {"id": 10, "status": "completed", "created_at": "2026-01-01T00:00:00Z"},
