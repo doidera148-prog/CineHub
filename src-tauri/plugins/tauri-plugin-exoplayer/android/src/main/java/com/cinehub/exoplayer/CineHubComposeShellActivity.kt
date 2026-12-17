@@ -102,8 +102,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -3680,13 +3680,21 @@ internal fun CineHubPlatformSessionScreen(
                             ) {
                                 Text(
                                     symbol,
-                                    color = if (isSelected) Color(0xFFA88BFA) else Color(0xFF858092),
+                                    color = if (isSelected) {
+                                        Color(0xFFA88BFA)
+                                    } else {
+                                        Color(0xFF858092)
+                                    },
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     label,
-                                    color = if (isSelected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
+                                    color = if (isSelected) {
+                                        Color(0xFFE9E1F7)
+                                    } else {
+                                        Color(0xFF9691A2)
+                                    },
                                     fontSize = 9.sp,
                                     maxLines = 1,
                                     fontWeight = if (isSelected) {
@@ -3937,7 +3945,10 @@ private fun CineHubTvLibraryScreen(
                         .focusRestorer { backFocusRequester },
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    itemsIndexed(items, key = { index, item -> "${item.id}-$index" }) { index, item ->
+                    itemsIndexed(
+                        items,
+                        key = { index, item -> "${item.id}-$index" }
+                    ) { index, item ->
                         TvButton(
                             onClick = { onSelect(item) },
                             modifier = Modifier
