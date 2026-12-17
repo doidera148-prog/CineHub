@@ -22,8 +22,7 @@ internal object ComposePlatformHooks {
         isDestroyed: Boolean
     ): Boolean = isResumed && !isFinishing && !isDestroyed
 
-    internal fun resolveBackAction(sessionId: String?, screen: String): BackAction =
-        when {
+    internal fun resolveBackAction(sessionId: String?, screen: String): BackAction = when {
             sessionId == null -> BackAction.FINISH_ACTIVITY
             screen != "home" -> BackAction.NAVIGATE_BACK
             else -> BackAction.EXIT_SESSION
