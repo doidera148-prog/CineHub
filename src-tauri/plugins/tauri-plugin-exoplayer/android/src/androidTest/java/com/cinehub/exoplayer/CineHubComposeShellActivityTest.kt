@@ -660,6 +660,18 @@ class CineHubComposeShellActivityTest {
             "O billboard da TV deve manter proporção horizontal, sem assumir o formato circular padrão do TvButton",
             heroBounds.width > heroBounds.height * 2f
         )
+        val copyBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-copy",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val artBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-art",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "O texto do destaque deve ficar em uma coluna separada da arte, sem sobreposição",
+            copyBounds.right <= artBounds.left + 1f
+        )
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()

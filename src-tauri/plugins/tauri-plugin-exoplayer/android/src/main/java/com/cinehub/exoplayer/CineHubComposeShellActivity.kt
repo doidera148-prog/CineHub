@@ -4136,61 +4136,91 @@ private fun CineHubTvFeaturedHero(
         ),
         contentPadding = PaddingValues(0.dp)
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF171B2A))
+                .background(Color(0xFF111827))
         ) {
-            if (!item.poster.isNullOrBlank()) {
-                AsyncImage(
-                    model = item.poster,
-                    contentDescription = "Imagem de destaque de ${item.title}",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(0.58f)
+                    .fillMaxHeight()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x22090B12),
-                                Color(0xE6090B12),
+                                Color(0xFF202B43),
+                                Color(0xFF111827),
                                 Color(0xFF090B12)
                             )
                         )
                     )
-                    .padding(horizontal = 28.dp, vertical = 22.dp),
-                contentAlignment = Alignment.BottomStart
+                    .padding(horizontal = 30.dp, vertical = 24.dp)
+                    .testTag("compose-tv-featured-copy"),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
+                TvText(
+                    "DESTAQUE",
+                    color = Color(0xFFC4B5FD),
+                    style = TvMaterialTheme.typography.labelLarge
+                )
+                Spacer(Modifier.height(10.dp))
+                TvText(
+                    item.title,
+                    color = Color.White,
+                    style = TvMaterialTheme.typography.headlineMedium,
+                    maxLines = 2
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
                     TvText(
-                        "DESTAQUE",
-                        color = Color(0xFFC4B5FD),
-                        style = TvMaterialTheme.typography.labelLarge
+                        item.subtitle,
+                        color = Color(0xFFE2E8F0),
+                        style = TvMaterialTheme.typography.bodyLarge,
+                        maxLines = 1
                     )
-                    TvText(
-                        item.title,
-                        color = Color.White,
-                        style = TvMaterialTheme.typography.headlineMedium,
-                        maxLines = 2
+                }
+                Spacer(Modifier.height(12.dp))
+                TvText(
+                    "Ver detalhes",
+                    color = Color(0xFFDDD6FE),
+                    style = TvMaterialTheme.typography.labelLarge
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight()
+                    .background(Color(0xFF171B2A))
+                    .testTag("compose-tv-featured-art"),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!item.poster.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.poster,
+                        contentDescription = "Arte de ${item.title}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
-                    if (item.subtitle.isNotBlank()) {
-                        TvText(
-                            item.subtitle,
-                            color = Color(0xFFE2E8F0),
-                            style = TvMaterialTheme.typography.bodyLarge
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF111827),
+                                        Color(0x33111827),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                } else {
                     TvText(
-                        "Ver detalhes",
-                        color = Color(0xFFDDD6FE),
-                        style = TvMaterialTheme.typography.labelLarge
+                        item.title.take(1).uppercase(),
+                        color = Color(0xFFCBD5E1),
+                        style = TvMaterialTheme.typography.displayLarge
                     )
                 }
             }

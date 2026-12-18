@@ -51,6 +51,7 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 - [x] **Abertura e Sons:** Animação rápida inicial com som opcional e efeitos sonoros configuráveis na interface.
 - [ ] **Onboarding de Catálogos em Compose:** Tela inicial nativa em Jetpack Compose oferecendo adição em 1 clique de catálogos gratuitos padrão quando não houver addons instalados.
 - [ ] **Hero Billboard Rotativo em Compose:** Banner principal em tela cheia com logo/fallback em texto, sinopse, classificação, botões de ação e rotação via toque ou D-pad (`FocusRequester` e `androidx.tv.material3`).
+    - [x] Separar arte e conteúdo textual do Hero Google TV em colunas independentes (58% texto / 42% imagem), evitando que títulos embutidos no pôster fiquem atrás do título Compose; teste instrumentado verifica que as áreas não se sobrepõem. A rotação automática e a paridade completa do Billboard permanecem pendentes.
     - [x] Corrigir a geometria do foco do Hero na Google TV: shape retangular de 18 dp, sem escala de foco ou borda branca circular, com contorno lavanda; teste instrumentado verifica proporção horizontal e mantém seleção via D-pad.
 - [ ] **Cards Expansíveis com Prévia de Trailer:** Expansão suave ao focar pôster na `LazyRow` (`FocusRequester`) com gêneros, nota e trailer sem som via `AndroidView` + `ExoPlayer/Media3`.
 - [ ] **Continuar Assistindo e Minha Lista:** Fileiras horizontais (`LazyRow` + `androidx.tv.material3`) com miniaturas largas e barra de progresso sincronizada.
