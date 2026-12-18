@@ -181,7 +181,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 - [ ] Testar sucesso, vazio, erro, offline, timeout, retry e payload inválido.
 - [ ] Testar contratos JS ↔ Kotlin ↔ Tauri, sessão e sequência.
 - [ ] Testar D-pad, foco, Back e acessibilidade.
-- [x] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade; cinco testes aprovados no AVD Mobile API 34, workflow `50176884652`, SHA `6ec62b1e43754ac337ddd6e62186f5c2435adb6f`. No AVD Google TV, esses testes são ignorados intencionalmente por `FEATURE_LEANBACK`.
+- [x] Testar gestos no PlayerView real via InputDispatcher: seek, brilho, volume, zoom e velocidade; cinco testes aprovados no AVD Mobile API 34, workflow `50195471217`, job Android `154803349127`, SHA `cb7a6e55c55c3c4bac869b592e314bb21ae83153` (artefato `17184050015`: XML com 59 testes, 0 falhas, 0 erros, 13 skips; os cinco testes `PlayerTouchGesturesInstrumentedTest` passaram). A suíte Google TV foi executada separadamente e ignorou intencionalmente esses testes por `FEATURE_LEANBACK`.
 - [ ] Testar ciclo de vida ExoPlayer/MediaSession e cleanup.
 - [ ] Testar persistência e restauração.
 - [x] Executar suítes Mobile e TV separadamente e identificar flavor/API; Mobile API 34 e Google TV API 34 executados em emuladores distintos no workflow `50176884652`.
