@@ -147,6 +147,7 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 ### 6.3 Google TV, D-pad, foco e acessibilidade
 
 - [ ] Percorrer todas as rotas somente com D-pad/OK/Back.
+- [ ] Google TV Streams: validar navegação explícita Voltar ↔ primeira fonte reproduzível por D-pad, sem depender da heurística espacial; teste instrumentado aguarda CI no SHA da correção.
 - [ ] Definir foco inicial em telas, diálogos, abas e estados vazios/erro.
 - [ ] Restaurar foco após detalhes, streams, diálogos, player e telas secundárias.
 - [ ] Impedir perda de foco em listas vazias, atualizações e remoções.

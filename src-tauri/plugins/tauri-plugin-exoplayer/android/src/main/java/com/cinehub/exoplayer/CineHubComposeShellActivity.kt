@@ -4700,6 +4700,11 @@ internal fun CineHubTvSessionScreen(
                                 snapshot.screen == "details" &&
                                     snapshot.detail?.episodes?.isNotEmpty() == true ->
                                     firstEpisodeFocusRequester
+                                snapshot.screen == "streams" &&
+                                    snapshot.streams?.let { streams ->
+                                        !streams.isBusy &&
+                                            streams.options.any { it.playable || it.external }
+                                    } == true -> firstStreamFocusRequester
                                 else -> null
                             }
                         )
@@ -4987,7 +4992,9 @@ internal fun CineHubTvSessionScreen(
                                     .testTag("compose-stream-option-$index")
                                     .then(
                                         if (index == firstStreamFocusableIndex) {
-                                            Modifier.focusRequester(firstStreamFocusRequester)
+                                            Modifier
+                                                .focusRequester(firstStreamFocusRequester)
+                                                .dpadRoute(up = firstFocusRequester)
                                         } else {
                                             Modifier
                                         }

@@ -521,6 +521,12 @@ class CineHubComposeShellActivityTest {
         device.pressDPadDown()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-stream-option-0").assertIsFocused()
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Voltar").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-stream-option-0").assertIsFocused()
         device.pressDPadCenter()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
