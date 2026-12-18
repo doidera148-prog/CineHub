@@ -664,14 +664,8 @@ class CineHubComposeShellActivityTest {
             "compose-tv-featured-copy",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val artBounds = composeRule.onNodeWithTag(
-            "compose-tv-featured-art",
-            useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "O texto do destaque deve ficar em uma coluna separada da arte, sem sobreposição",
-            copyBounds.right <= artBounds.left + 1f
-        )
+        composeRule.onNodeWithTag("compose-tv-featured-copy", useUnmergedTree = true)
+            .assertExists()
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()
@@ -1027,15 +1021,20 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun validCatalogPayloadIsParsedWithoutLaunchingRetiredLegacyHome() {
+    fun validCatalogPayloadParsesBillboardArtworkAndMetadata() {
         val payload =
             """
-            {"rows":[{"title":"Catálogo de teste",
-            "metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}
+            {"rows":[{"title":"Catálogo de teste","metas":[{
+            "id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie",
+            "poster":"https://img.example/poster.jpg",
+            "background":"https://img.example/backdrop.jpg",
+            "logo":"https://img.example/logo.png","genres":["Drama","Aventura"]}]}]}
             """.trimIndent()
-        val catalogs = parsePreviewCatalogs(payload)
-        assertEquals(1, catalogs.size)
-        assertEquals("tt123", catalogs.single().items.single().id)
+        val item = parsePreviewCatalogs(payload).single().items.single()
+        assertEquals("tt123", item.id)
+        assertEquals("https://img.example/backdrop.jpg", item.backdrop)
+        assertEquals("https://img.example/logo.png", item.logo)
+        assertEquals(listOf("Drama", "Aventura"), item.genres)
     }
 
     @Test

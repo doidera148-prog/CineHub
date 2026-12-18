@@ -78,6 +78,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +120,7 @@ import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
@@ -718,7 +720,10 @@ internal data class PreviewItem(
     val contentKind: String,
     val title: String,
     val subtitle: String,
-    val poster: String? = null
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val genres: List<String> = emptyList()
 )
 
 internal data class PreviewCatalog(
@@ -855,6 +860,22 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                     .trim()
                                     .take(2_048)
                                     .takeIf(::isAllowedPosterUrl)
+                                ,backdrop = meta.optString("background")
+                                    .trim()
+                                    .take(2_048)
+                                    .takeIf(::isAllowedPosterUrl)
+                                ,logo = meta.optString("logo")
+                                    .trim()
+                                    .take(2_048)
+                                    .takeIf(::isAllowedPosterUrl)
+                                ,genres = meta.optJSONArray("genres")?.let { values ->
+                                    buildList {
+                                        for (genreIndex in 0 until minOf(values.length(), 8)) {
+                                            values.optString(genreIndex).trim().take(40)
+                                                .takeIf(String::isNotBlank)?.let(::add)
+                                        }
+                                    }
+                                }.orEmpty()
                             )
                         )
                     }
@@ -4088,6 +4109,8 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
 @Composable
 private fun CineHubTvFeaturedHero(
     item: PreviewItem,
+    slideIndex: Int,
+    slideCount: Int,
     focusRequester: FocusRequester,
     onFocusUp: FocusRequester,
     onFocusDown: FocusRequester,
@@ -4095,132 +4118,149 @@ private fun CineHubTvFeaturedHero(
     onTargetPositioned: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
-    TvButton(
-        onClick = { onSelect(item) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp)
-            .focusRequester(focusRequester)
-            .onGloballyPositioned { onTargetPositioned() }
-            .dpadInputTrace("hero")
-            .dpadRoute(up = onFocusUp, down = onFocusDown)
-            .onFocusChanged { state ->
-                Log.i(
-                    "CineHubFocusDiag",
-                    "tv focus state target=hero " +
-                        "focused=${state.isFocused} hasFocus=${state.hasFocus}"
-                )
-                if (state.isFocused) onFocused()
-            }
-            .testTag("compose-tv-featured-hero"),
-        scale = TvButtonDefaults.scale(focusedScale = 1f),
-        shape = TvButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-        colors = TvButtonDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            focusedContainerColor = Color.Transparent,
-            focusedContentColor = Color.White,
-            pressedContainerColor = Color.Transparent,
-            pressedContentColor = Color.White
-        ),
-        border = TvButtonDefaults.border(
-            border = TvBorder.None,
-            focusedBorder = TvBorder(
-                border = BorderStroke(2.dp, Color(0xFFA88BFA)),
-                shape = RoundedCornerShape(18.dp)
-            ),
-            pressedBorder = TvBorder(
-                border = BorderStroke(2.dp, Color(0xFFC4B5FD)),
-                shape = RoundedCornerShape(18.dp)
-            )
-        ),
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Row(
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TvButton(
+            onClick = { onSelect(item) },
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF111827))
+                .fillMaxWidth()
+                .height(300.dp)
+                .focusRequester(focusRequester)
+                .onGloballyPositioned { onTargetPositioned() }
+                .dpadInputTrace("hero")
+                .dpadRoute(up = onFocusUp, down = onFocusDown)
+                .onFocusChanged { state ->
+                    Log.i(
+                        "CineHubFocusDiag",
+                        "tv focus state target=hero " +
+                            "focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                    )
+                    if (state.isFocused) onFocused()
+                }
+                .testTag("compose-tv-featured-hero"),
+            scale = TvButtonDefaults.scale(focusedScale = 1f),
+            shape = TvButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
+            colors = TvButtonDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+                focusedContainerColor = Color.Transparent,
+                focusedContentColor = Color.White,
+                pressedContainerColor = Color.Transparent,
+                pressedContentColor = Color.White
+            ),
+            border = TvButtonDefaults.border(
+                border = TvBorder.None,
+                focusedBorder = TvBorder(
+                    border = BorderStroke(2.dp, Color(0xFFA88BFA)),
+                    shape = RoundedCornerShape(18.dp)
+                ),
+                pressedBorder = TvBorder(
+                    border = BorderStroke(2.dp, Color(0xFFC4B5FD)),
+                    shape = RoundedCornerShape(18.dp)
+                )
+            ),
+            contentPadding = PaddingValues(0.dp)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .weight(0.58f)
-                    .fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF202B43),
-                                Color(0xFF111827),
-                                Color(0xFF090B12)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111827))
+            ) {
+                val artwork = item.backdrop ?: item.poster
+                if (!artwork.isNullOrBlank()) {
+                    AsyncImage(
+                        model = artwork,
+                        contentDescription = "Imagem de destaque de ${item.title}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                0f to Color(0xF0090B12),
+                                0.52f to Color(0xCC090B12),
+                                1f to Color(0x22090B12)
                             )
                         )
-                    )
-                    .padding(horizontal = 30.dp, vertical = 24.dp)
-                    .testTag("compose-tv-featured-copy"),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start
-            ) {
-                TvText(
-                    "DESTAQUE",
-                    color = Color(0xFFC4B5FD),
-                    style = TvMaterialTheme.typography.labelLarge
                 )
-                Spacer(Modifier.height(10.dp))
-                TvText(
-                    item.title,
-                    color = Color.White,
-                    style = TvMaterialTheme.typography.headlineMedium,
-                    maxLines = 2
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.55f to Color(0x22090B12),
+                                1f to Color(0xCC090B12)
+                            )
+                        )
                 )
-                if (item.subtitle.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(0.62f)
+                        .padding(horizontal = 32.dp, vertical = 26.dp)
+                        .testTag("compose-tv-featured-copy"),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
                     TvText(
-                        item.subtitle,
+                        "DESTAQUE",
+                        color = Color(0xFFC4B5FD),
+                        style = TvMaterialTheme.typography.labelLarge
+                    )
+                    if (!item.logo.isNullOrBlank()) {
+                        AsyncImage(
+                            model = item.logo,
+                            contentDescription = "Logo de ${item.title}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(76.dp),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart
+                        )
+                    } else {
+                        TvText(
+                            item.title,
+                            color = Color.White,
+                            style = TvMaterialTheme.typography.headlineMedium,
+                            maxLines = 2
+                        )
+                    }
+                    TvText(
+                        item.genres.take(3).joinToString("  ·  ").ifBlank { item.subtitle },
                         color = Color(0xFFE2E8F0),
                         style = TvMaterialTheme.typography.bodyLarge,
                         maxLines = 1
                     )
-                }
-                Spacer(Modifier.height(12.dp))
-                TvText(
-                    "Ver detalhes",
-                    color = Color(0xFFDDD6FE),
-                    style = TvMaterialTheme.typography.labelLarge
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(0.42f)
-                    .fillMaxHeight()
-                    .background(Color(0xFF171B2A))
-                    .testTag("compose-tv-featured-art"),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!item.poster.isNullOrBlank()) {
-                    AsyncImage(
-                        model = item.poster,
-                        contentDescription = "Arte de ${item.title}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                    TvText(
+                        "Ver detalhes",
+                        color = Color(0xFFDDD6FE),
+                        style = TvMaterialTheme.typography.labelLarge
                     )
+                }
+            }
+        }
+        if (slideCount > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compose-tv-featured-indicators"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(slideCount) { index ->
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .padding(horizontal = 3.dp)
+                            .width(if (index == slideIndex) 22.dp else 7.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
                             .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFF111827),
-                                        Color(0x33111827),
-                                        Color.Transparent
-                                    )
-                                )
+                                if (index == slideIndex) Color.White else Color(0xFF64748B)
                             )
-                    )
-                } else {
-                    TvText(
-                        item.title.take(1).uppercase(),
-                        color = Color(0xFFCBD5E1),
-                        style = TvMaterialTheme.typography.displayLarge
                     )
                 }
             }
@@ -4259,9 +4299,22 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
-    val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog ->
-        catalog.items.firstOrNull()
+    val featuredItems = remember(visibleCatalogs) {
+        visibleCatalogs.flatMap { it.items }.take(5)
     }
+    var featuredIndex by remember(snapshot.screen, selectedCategory) { mutableIntStateOf(0) }
+    LaunchedEffect(featuredItems) {
+        if (featuredItems.size > 1) {
+            while (true) {
+                delay(8_000)
+                featuredIndex = (featuredIndex + 1) % featuredItems.size
+            }
+        } else {
+            featuredIndex = 0
+        }
+    }
+    val featuredItem = featuredItems.getOrNull(featuredIndex)
+        ?: featuredItems.firstOrNull()
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
@@ -4585,6 +4638,8 @@ internal fun CineHubTvSessionScreen(
             if (snapshot.screen == "home" && featuredItem != null) {
                 CineHubTvFeaturedHero(
                     item = featuredItem,
+                    slideIndex = featuredIndex,
+                    slideCount = featuredItems.size,
                     focusRequester = featuredFocusRequester,
                     onFocusUp = firstFocusRequester,
                     onFocusDown = categoryFocusRequesters[
