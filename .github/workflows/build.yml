@@ -974,14 +974,14 @@ jobs:
             echo "KtLint não produziu alterações."
             exit 0
           fi
-          git apply --check "$patch_file"
-          git apply "$patch_file"
           while IFS= read -r path; do
             case "$path" in
               src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
               *) echo "::error::Patch KtLint tentou alterar caminho fora da allowlist: $path"; exit 1 ;;
             esac
-          done < <(git diff --name-only)
+          done < <(git apply --numstat "$patch_file" | cut -f3)
+          git apply --check "$patch_file"
+          git apply "$patch_file"
           git diff --check
           echo "Formatação KtLint aplicada; o ktlintCheck e os testes Android validarão o resultado antes do commit."
       - name: Detectar arquivos Kotlin alterados do ExoPlayer
