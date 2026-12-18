@@ -192,6 +192,30 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "if: success() && steps.machete-cache.outputs.cache-hit != 'true'", lint
         )
 
+    def test_prettier_autofix_formats_execution_route_end_to_end(self):
+        workflow_path = ROOT / ".github" / "workflows" / "prettier-autofix.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        route = "docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md"
+
+        format_step = workflow.split(
+            "- name: Aplicar formatação nos arquivos web, inventário Android e manifesto",
+            1,
+        )[1].split("- name: Validar formatação e integridade do diff", 1)[0]
+        validation_step = workflow.split(
+            "- name: Validar formatação e integridade do diff", 1
+        )[1].split("- name: Commitar somente se houver alterações", 1)[0]
+        commit_step = workflow.split(
+            "- name: Commitar somente se houver alterações", 1
+        )[1].split("- name: Executar smoke tests web", 1)[0]
+
+        for step_name, step in (
+            ("formatação", format_step),
+            ("validação", validation_step),
+            ("detecção de diff e commit", commit_step),
+        ):
+            with self.subTest(step=step_name):
+                self.assertIn(route, step)
+
     def test_powershell_format_base_supports_scheduled_and_repository_dispatch_releases(
         self,
     ):

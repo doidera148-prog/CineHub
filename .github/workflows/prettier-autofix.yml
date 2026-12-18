@@ -49,6 +49,7 @@ jobs:
           files=(
             PARITY_ROADMAP.md
             docs/ANDROID_COMPOSE_INVENTORY.md
+            docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md
             README.md
             tests/web/smoke.mjs
             web/cinematic-home.css
@@ -79,6 +80,7 @@ jobs:
           "$prettier" --plugin "$plugin" --check \
             PARITY_ROADMAP.md \
             docs/ANDROID_COMPOSE_INVENTORY.md \
+            docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md \
             README.md \
             tests/web/smoke.mjs \
             web/cinematic-home.css \
@@ -96,13 +98,13 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- PARITY_ROADMAP.md docs/ANDROID_COMPOSE_INVENTORY.md README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
+          if git diff --quiet -- PARITY_ROADMAP.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
             echo "Os arquivos selecionados já estão formatados; nenhum commit necessário."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- PARITY_ROADMAP.md docs/ANDROID_COMPOSE_INVENTORY.md README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git add -- PARITY_ROADMAP.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git commit -m "style: format web files and Android manifest"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 # Trigger inicial do autofix

@@ -12,6 +12,8 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 
 A rota canônica complementa este roadmap; não substitui nem remove nenhuma tarefa já listada. Em caso de divergência, preservar o escopo mais completo e registrar a reconciliação antes de alterar checklists.
 
+**Regra de CI da rota:** `.github/workflows/prettier-autofix.yml` deve incluir `docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md` nas etapas de formatação, verificação e commit; `tests/python/test_build_workflow.py` mantém esse contrato coberto para evitar que a própria rota volte a falhar no Prettier.
+
 ---
 
 ## Protocolo permanente de retomada (obrigatório em todo ciclo)
