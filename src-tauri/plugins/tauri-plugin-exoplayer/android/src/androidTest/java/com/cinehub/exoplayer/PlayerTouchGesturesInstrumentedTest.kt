@@ -520,6 +520,11 @@ class PlayerTouchGesturesInstrumentedTest {
                 )
             }
 
+            // The pinch ends with a tap-like ACTION_UP. Let GestureDetector's double-tap
+            // window expire before starting an independent long-press gesture; otherwise
+            // this DOWN is intentionally classified as a possible second tap and long-press
+            // recognition is suppressed by Android.
+            Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 100).toLong())
             downTime = SystemClock.uptimeMillis()
             val holdX = fixture.playerView.width * 0.4f
             val holdY = fixture.playerView.height * 0.5f
