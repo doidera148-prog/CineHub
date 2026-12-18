@@ -959,7 +959,7 @@ jobs:
           path: ${{ runner.temp }}/ktlint-format.patch
           if-no-files-found: warn
           retention-days: 7
-      - name: Aplicar formatação KtLint gerada no runner
+      - name: Validar escopo da formatação KtLint no runner
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         shell: bash
         run: |
@@ -976,10 +976,11 @@ jobs:
               *) echo "::error::Patch KtLint tentou alterar caminho fora da allowlist: $path"; exit 1 ;;
             esac
           done < <(git apply --numstat "$patch_file" | cut -f3)
-          git apply --check "$patch_file"
-          git apply "$patch_file"
+          # ktlintFormat já modifica os arquivos-fonte no workspace. O patch é
+          # apenas um artefato revisável; reaplicá-lo aqui duplica as mudanças
+          # e falha por definição porque seu contexto já está formatado.
           git diff --check
-          echo "Formatação KtLint aplicada; o ktlintCheck e os testes Android validarão o resultado antes do commit."
+          echo "Escopo do patch KtLint validado; as alterações já estão no workspace e serão verificadas por ktlintCheck."
       - name: Detectar arquivos Kotlin alterados do ExoPlayer
         id: exoplayer-kotlin
         shell: bash
