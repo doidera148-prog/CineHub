@@ -859,16 +859,16 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                 poster = meta.optString("poster")
                                     .trim()
                                     .take(2_048)
-                                    .takeIf(::isAllowedPosterUrl)
-                                ,backdrop = meta.optString("background")
+                                    .takeIf(::isAllowedPosterUrl),
+                                backdrop = meta.optString("background")
                                     .trim()
                                     .take(2_048)
-                                    .takeIf(::isAllowedPosterUrl)
-                                ,logo = meta.optString("logo")
+                                    .takeIf(::isAllowedPosterUrl),
+                                logo = meta.optString("logo")
                                     .trim()
                                     .take(2_048)
-                                    .takeIf(::isAllowedPosterUrl)
-                                ,genres = meta.optJSONArray("genres")?.let { values ->
+                                    .takeIf(::isAllowedPosterUrl),
+                                genres = meta.optJSONArray("genres")?.let { values ->
                                     buildList {
                                         for (genreIndex in 0 until minOf(values.length(), 8)) {
                                             values.optString(genreIndex).trim().take(40)
@@ -4166,14 +4166,28 @@ private fun CineHubTvFeaturedHero(
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF111827))
             ) {
-                val artwork = item.backdrop ?: item.poster
-                if (!artwork.isNullOrBlank()) {
+                if (!item.backdrop.isNullOrBlank()) {
                     AsyncImage(
-                        model = artwork,
-                        contentDescription = "Imagem de destaque de ${item.title}",
+                        model = item.backdrop,
+                        contentDescription = "Imagem de fundo de ${item.title}",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
+                } else if (!item.poster.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxWidth(0.42f)
+                            .fillMaxHeight()
+                            .testTag("compose-tv-featured-art")
+                    ) {
+                        AsyncImage(
+                            model = item.poster,
+                            contentDescription = "Pôster de ${item.title}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier

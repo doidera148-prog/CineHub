@@ -664,8 +664,14 @@ class CineHubComposeShellActivityTest {
             "compose-tv-featured-copy",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithTag("compose-tv-featured-copy", useUnmergedTree = true)
-            .assertExists()
+        val artBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-art",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "O pôster fallback deve ficar à direita, sem invadir a coluna de texto",
+            copyBounds.right <= artBounds.left + 1f
+        )
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()
