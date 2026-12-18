@@ -649,6 +649,21 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomeNavigationRailOpensNativeRoutes() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
+        composeRule.onNodeWithTag("compose-tv-nav-home").assertExists()
+        composeRule.onNodeWithTag("compose-tv-nav-search").assertExists().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
     fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()

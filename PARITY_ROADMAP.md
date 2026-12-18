@@ -65,6 +65,7 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 - [ ] **Temas, Cor Dinâmica e Zoom:** Cores de destaque, extração de cor da capa mantendo contraste no tema Jetpack Compose e CSS local, grade clássica e zoom de interface.
 - [ ] **Títulos Já Assistidos:** Opção para esmaecer ou ocultar obras concluídas nas listas e buscas (`LazyRow`/`LazyColumn`).
 - [ ] **Navegação Horizontal e Ver Todos:** Rolagem fluida (`LazyRow` + `LazyColumn` com `FocusRequester`), pôsteres adaptativos e tela nativa "Ver Todos" em Compose.
+    - [ ] Google TV: substituir a navegação inferior por rail lateral persistente (Início, Pesquisa, Biblioteca, Addons e Configurações), manter Personalizar Home como ação separada e cobrir abertura das rotas/foco D-pad em teste instrumentado; implementação publicada, aguardando CI do HEAD.
 
 ## Fase 2 — Detalhes, Metadados e Streams em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
 

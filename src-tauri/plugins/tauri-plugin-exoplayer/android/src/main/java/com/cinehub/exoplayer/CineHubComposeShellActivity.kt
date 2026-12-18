@@ -4586,21 +4586,61 @@ internal fun CineHubTvSessionScreen(
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 56.dp, vertical = 32.dp)
-                .focusRequester(rootFocusRequester)
-                .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 36.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .width(164.dp)
+                    .fillMaxHeight()
+                    .focusGroup()
+                    .testTag("compose-tv-navigation-rail"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 TvText(
                     "CineHub",
-                    style = TvMaterialTheme.typography.headlineLarge,
-                    color = Color.White
+                    style = TvMaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 18.dp)
                 )
-                Spacer(Modifier.width(20.dp))
+                listOf(
+                    "home" to "Início",
+                    "search" to "Pesquisar",
+                    "library" to "Biblioteca",
+                    "addons" to "Addons",
+                    "settings" to "Configurações"
+                ).forEach { (route, label) ->
+                    TvButton(
+                        onClick = { onNavigate(route) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose-tv-nav-$route")
+                    ) {
+                        TvText(if (snapshot.screen == route) "●  $label" else label)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TvButton(
+                    onClick = { onNavigate("home_customize") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("compose-tv-nav-home-customize")
+                ) {
+                    TvText("Personalizar Home")
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(rootFocusRequester)
+                    .focusGroup(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 TvText(
                     snapshot.title,
                     style = TvMaterialTheme.typography.titleLarge,
@@ -5390,32 +5430,6 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "home",
-                    "search",
-                    "library",
-                    "addons",
-                    "settings",
-                    "home_customize"
-                ).forEach { route ->
-                    TvButton(
-                        onClick = {
-                            rootFocusRequester.saveFocusedChild()
-                            onNavigate(route)
-                        }
-                    ) {
-                        val label = if (route == "home_customize") {
-                            "Personalizar Home"
-                        } else {
-                            route.replaceFirstChar { it.uppercase() }
-                        }
-                        TvText(label)
-                    }
-                }
             }
         }
     }
