@@ -9,6 +9,7 @@
 ## 1. Objetivo e limites
 
 Concluir a migração da interface Android do CineHub para:
+
 - **Mobile:** Jetpack Compose nativo.
 - **Google TV / Android TV:** Compose for TV nativo, com D-pad/OK/Back e foco previsível.
 - **Motor de dados:** Rust + Tauri e os contratos existentes Kotlin ↔ JavaScript ↔ Tauri.
@@ -17,6 +18,7 @@ Concluir a migração da interface Android do CineHub para:
 Nenhuma tela, diálogo, menu, overlay ou fallback Web pode ficar visível/interativo no uso normal Android. WebView só pode permanecer invisível como runtime não visual enquanto houver dependência real, documentada e testada.
 
 Restrições permanentes:
+
 - Não introduzir React/Vue, Node/npm ou dependências novas.
 - Não alterar `Cargo.toml`, `deny.toml`, `tests/web/package.json` ou `web/vendor/`.
 - Não afrouxar SSRF, bloqueio de IP privado/loopback (exceto fluxos Kodi existentes), limites de payload, tokens por stream/episódio ou segurança da ponte.
@@ -28,6 +30,7 @@ Restrições permanentes:
 ## 2. Protocolo obrigatório de retomada
 
 Executar esta sequência **antes de cada alteração**:
+
 1. Ler esta rota integralmente.
 2. Ler a descrição atual da PR #365 integralmente; preservar todas as checklists/evidências e confirmar estado, branch, base, HEAD e SHA.
 3. Ler `PARITY_ROADMAP.md`, o topo e entradas relevantes do `AI_LOG.md`, e `docs/ANDROID_COMPOSE_INVENTORY.md`.
