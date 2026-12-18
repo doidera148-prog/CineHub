@@ -58,6 +58,9 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
+- [ ] **Topbar Compose for TV:** identidade CineHub e ação Pesquisar nativa com destino Search e foco D-pad; sem perfil fictício.
+  - [ ] Validar foco e abertura da rota Search por D-pad/OK em teste instrumentado; implementação aguarda CI no HEAD atual.
+
 - [x] **Abertura e Sons:** Animação rápida inicial com som opcional e efeitos sonoros configuráveis na interface.
 - [ ] **Onboarding de Catálogos em Compose:** Tela inicial nativa em Jetpack Compose oferecendo adição em 1 clique de catálogos gratuitos padrão quando não houver addons instalados.
 - [ ] **Hero Billboard Rotativo em Compose:** Banner principal em tela cheia com logo/fallback em texto, sinopse, classificação, botões de ação e rotação via toque ou D-pad (`FocusRequester` e `androidx.tv.material3`).
