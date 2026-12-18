@@ -4729,16 +4729,15 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(
-                        "Você permite o envio de diagnósticos técnicos para ajudar a identificar " +
-                            "erros e melhorar o aplicativo?"
+                        "Você permite o envio de diagnósticos técnicos para ajudar a " +
+                            "identificar erros e melhorar o aplicativo?"
                     )
                     TvText(
                         "A participação é opcional e fica desativada por padrão. São enviados " +
-                            "somente categorias técnicas de erros, versão do app " +
-                            "quando disponível " +
-                            "e plataforma. Não enviamos títulos assistidos, histórico, addons, " +
-                            "URLs, magnets, arquivos, mensagens brutas ou seu endereço IP " +
-                            "para o GitHub."
+                            "somente categorias técnicas de erros, versão do app quando " +
+                            "disponível e plataforma. Não enviamos títulos assistidos, " +
+                            "histórico, addons, URLs, magnets, arquivos, mensagens brutas " +
+                            "ou seu endereço IP para o GitHub."
                     )
                     TvText(
                         "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
@@ -4751,8 +4750,12 @@ internal fun CineHubTvSessionScreen(
                         color = Color(0xFF9CA3AF)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TvButton(onClick = { onTelemetryConsent(false) }) { TvText("Não permitir") }
-                        TvButton(onClick = { onTelemetryConsent(true) }) { TvText("Permitir") }
+                        TvButton(onClick = { onTelemetryConsent(false) }) {
+                            TvText("Não permitir")
+                        }
+                        TvButton(onClick = { onTelemetryConsent(true) }) {
+                            TvText("Permitir")
+                        }
                     }
                 }
 
@@ -4784,7 +4787,8 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.titleLarge
                     )
                     LazyColumn(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
                             .focusRequester(addonsListFocusRequester)
                             .then(
                                 if (hasAddonFocusTarget) {
@@ -5188,7 +5192,7 @@ internal fun CineHubTvSessionScreen(
                                                     Log.i(
                                                         "CineHubFocusDiag",
                                                         "tv focus target=category_$category " +
-                                                            "focused=true"
+                                                                "focused=true"
                                                     )
                                                 }
                                             }
@@ -5227,7 +5231,8 @@ internal fun CineHubTvSessionScreen(
                     }
                     LazyColumn(
                         state = catalogListState,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
                             .focusRequester(catalogListFocusRequester)
                             .then(
                                 if (firstVisibleCatalogIndex >= 0) {
@@ -5377,14 +5382,14 @@ internal fun CineHubTvSessionScreen(
                                                 Column(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalArrangement =
-                                                    Arrangement.spacedBy(8.dp),
+                                                        Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
                                                     if (!item.poster.isNullOrBlank()) {
                                                         AsyncImage(
                                                             model = item.poster,
                                                             contentDescription =
-                                                            "Pôster de ${item.title}",
+                                                                "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(176.dp)
