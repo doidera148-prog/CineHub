@@ -102,7 +102,7 @@ Esta fase é o gate final e não substitui nem apaga tarefas das Fases 0–5. Ca
 
 ### 6.1 Inventário de telas, rotas e superfícies
 
-Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de auditoria f62007b9c2d4cd58f596ac51d7815312c216154c). O documento mapeia rotas Web, oito IDs de snapshot Compose, entradas ActivityResult, superfícies HTML globais, estados candidatos, testes existentes e a referência dxbi-stremio/tv. A etapa permanece aberta: manifest merged do APK, inventário exaustivo de overlays/diálogos, matriz de estados e evidências por fluxo ainda precisam ser fechados. Nenhum item desta fase foi marcado como concluído nesta entrega.
+Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de auditoria f62007b9c2d4cd58f596ac51d7815312c216154c). O documento mapeia rotas Web, oito IDs de snapshot Compose, entradas ActivityResult, superfícies HTML globais, estados candidatos, testes existentes e a referência dxbi-stremio/tv. A validação do workflow `50207604063`, job Android `154843987574`, SHA `b49e9c706921f64b24eb26596897f647e81c2411`, confirmou por `aapt dump xmltree` as categorias `LAUNCHER` e `LEANBACK_LAUNCHER` e `MainActivity` nos quatro APKs finais (artefato `17186859836`). A etapa permanece aberta: dump integral/deep links, inventário exaustivo de overlays/diálogos, matriz de estados e evidências por fluxo ainda precisam ser fechados.
 
 - [ ] Inventariar todas as telas, rotas, subrotas, deep links, notificações e entradas acionadas pelo player.
 - [ ] Mapear cada tela Web para Compose Mobile, Compose for TV ou justificar por que não é UI Android.

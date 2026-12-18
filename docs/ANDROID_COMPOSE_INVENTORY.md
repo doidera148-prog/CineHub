@@ -115,7 +115,7 @@ Cada célula precisa ser ligada ao payload/bridge real, mensagem Compose, ação
 
 - Os manifests versionados examinados de tauri-plugin-exoplayer e tauri-plugin-android-updater não declaram filtros próprios de deep link.
 - O worker de notificações de atualização cria PendingIntent para o launch intent do pacote com CLEAR_TOP | SINGLE_TOP; não foi encontrado payload de navegação para tela específica.
-- O manifest principal gerado pelo Tauri não estava disponível entre os arquivos versionados consultados nesta rodada. A auditoria de deep links/intent filters do APK final permanece bloqueada até inspecionar o manifest merged.
+- A validação do workflow `50207604063`, job Android `154843987574`, no SHA `b49e9c706921f64b24eb26596897f647e81c2411`, executou `aapt dump xmltree` sobre os quatro APKs finais (arm, arm64, x86 e x86_64) e confirmou `LAUNCHER`, `LEANBACK_LAUNCHER` e `MainActivity` como launcher mobile; artefato `17186859836`. Isso comprova as categorias de launcher no manifesto compilado, mas o dump integral não foi preservado no artefato e os filtros de deep link ainda não foram auditados.
 - O player é iniciado pelo comando plugin:exoplayer|play; seu retorno inclui progresso Media3 → JavaScript (posição/pausa/término), lifecycle, próxima fonte/episódio e encerramento. Mapear todas as entradas de notificação/intent do player continua pendente.
 
 ## 7. Referência dxbi-stremio consultada
@@ -142,7 +142,7 @@ A referência separa capacidades phone por hooks e targets, mantendo flavor TV s
 
 ## 9. Pendências para fechar a Etapa 1
 
-1. Obter/inspecionar manifest merged do APK e confirmar deep links, launcher intents e notificações.
+1. Preservar e inspecionar o dump completo do manifest merged para fechar deep links e filtros de intent; a validação automatizada de launcher mobile/TV nos quatro APKs já passou no workflow `50207604063`, job `154843987574`, SHA `b49e9c706921f64b24eb26596897f647e81c2411`.
 2. Fazer inventário exaustivo de diálogos, menus, sheets, formulários, seletores e overlays gerados dinamicamente, incluindo ações/callbacks Android.
 3. Percorrer estados reais dos payloads e falhas da ponte, associando cada estado a representação Compose e teste.
 4. Fechar matriz completa tela/fluxo → Compose Mobile → Compose TV → contrato → teste → workflow/job/SHA.
