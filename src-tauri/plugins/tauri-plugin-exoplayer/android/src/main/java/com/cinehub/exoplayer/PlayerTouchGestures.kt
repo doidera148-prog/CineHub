@@ -229,6 +229,20 @@ internal class PlayerTouchGestures(
             gestureOwnsSequence = false
         }
 
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount >= 2) {
+            // A pinch is not a tap. Cancel the pending single/double-tap sequence explicitly:
+            // GestureDetector otherwise never sees POINTER_DOWN and can retain the first finger's
+            // long-press/tap state across the multi-touch stream.
+            val cancelledTap = MotionEvent.obtain(event).apply {
+                action = MotionEvent.ACTION_CANCEL
+            }
+            try {
+                taps.onTouchEvent(cancelledTap)
+            } finally {
+                cancelledTap.recycle()
+            }
+        }
+
         if (holdingForSpeed) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {

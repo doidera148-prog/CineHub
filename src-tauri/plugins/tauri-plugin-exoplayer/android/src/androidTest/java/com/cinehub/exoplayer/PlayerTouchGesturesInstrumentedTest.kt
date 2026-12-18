@@ -531,6 +531,11 @@ class PlayerTouchGesturesInstrumentedTest {
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, holdX, holdY, downTime, downTime)
             Thread.sleep((ViewConfiguration.getLongPressTimeout() + 150).toLong())
             composeRule.runOnIdle {
+                assertTrue(
+                    "GestureDetector did not recognize the post-pinch long press: " +
+                        fixture.eventTrace,
+                    fixture.eventTrace.contains("GestureDetector.onLongPress")
+                )
                 assertEquals(2f, fixture.player.playbackParameters.speed, 0.001f)
                 assertEquals(android.view.View.VISIBLE, fixture.feedback.visibility)
             }
