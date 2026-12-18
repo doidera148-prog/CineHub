@@ -3,6 +3,7 @@ set -euo pipefail
 
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
 MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
+ANDROID_TEST_RESULTS="src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
 
@@ -163,6 +164,64 @@ if (
 else
   test_status=$?
   echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
+fi
+
+if [ "$test_status" -eq 0 ]; then
+  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+results_dir = Path(sys.argv[1])
+expected = {
+    "doubleTapAndHorizontalDragSeekThroughPlayerViewTouchListener",
+    "confirmedSingleTapShowsMedia3ControllerWithoutReentrantTouchDispatch",
+    "pinchZoomAndTemporarySpeedAreAppliedAndRestored",
+    "longPressCleanupRestoresPlaybackSpeedWhenTouchSequenceIsInterrupted",
+    "verticalSwipeChangesWindowBrightnessAndKeepsPlayerSeekPositionUntouched",
+}
+reports = sorted(results_dir.rglob("TEST-*.xml")) if results_dir.is_dir() else []
+if not reports:
+    raise SystemExit(f"No connected Android JUnit XML reports found under {results_dir}")
+
+found = {}
+for report in reports:
+    try:
+        root = ET.parse(report).getroot()
+    except ET.ParseError as error:
+        raise SystemExit(f"Invalid Android JUnit XML report {report}: {error}") from error
+    for case in root.iter("testcase"):
+        if case.attrib.get("classname", "").endswith(".PlayerTouchGesturesInstrumentedTest"):
+            name = case.attrib.get("name", "").split("[", 1)[0]
+            found.setdefault(name, []).append((report, case))
+
+problems = []
+for name in sorted(expected):
+    cases = found.get(name, [])
+    if len(cases) != 1:
+        problems.append(f"{name}: expected exactly one Mobile result, found {len(cases)}")
+        continue
+    report, case = cases[0]
+    for result_tag in ("skipped", "failure", "error"):
+        if case.find(result_tag) is not None:
+            problems.append(f"{name}: contains <{result_tag}> in {report}")
+
+unexpected = sorted(set(found) - expected)
+if unexpected:
+    problems.append("Unexpected PlayerTouchGestures test cases: " + ", ".join(unexpected))
+if problems:
+    raise SystemExit("Player gesture JUnit validation failed:\n- " + "\n- ".join(problems))
+
+print(
+    "PlayerTouchGestures Mobile JUnit gate passed: "
+    + ", ".join(sorted(expected))
+    + "; all five discovered exactly once with no skips or failures."
+)
+PY
+  then
+    test_status=1
+    echo "::error::Os testes de gestos do player não foram comprovados no relatório JUnit Mobile."
+  fi
 fi
 
 # A captura acontece depois da instrumentação: nenhum screenrecord ou encoder
