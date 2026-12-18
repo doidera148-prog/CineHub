@@ -649,13 +649,26 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun googleTvHomeNavigationRailOpensNativeRoutes() {
+    fun googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
-        composeRule.onNodeWithTag("compose-tv-nav-home").assertExists()
-        composeRule.onNodeWithTag("compose-tv-nav-search").assertExists().performClick()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-nav-home").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-nav-search").assertIsFocused()
+        device.pressDPadCenter()
         composeRule.waitForIdle()
 
         composeRule.runOnIdle {
