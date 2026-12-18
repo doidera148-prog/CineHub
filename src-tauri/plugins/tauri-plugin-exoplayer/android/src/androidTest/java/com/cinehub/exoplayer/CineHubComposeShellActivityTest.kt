@@ -677,6 +677,29 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomeTopBarOpensNativeSearchRouteWithDpad() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-brand").assertExists()
+        composeRule.onNodeWithTag("compose-tv-top-search").assertExists()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-top-search").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
     fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
