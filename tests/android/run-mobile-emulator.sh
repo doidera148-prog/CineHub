@@ -167,7 +167,7 @@ else
 fi
 
 if [ "$test_status" -eq 0 ]; then
-  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'
+  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'; then
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -218,7 +218,6 @@ print(
     + "; all five discovered exactly once with no skips or failures."
 )
 PY
-  then
     test_status=1
     echo "::error::Os testes de gestos do player não foram comprovados no relatório JUnit Mobile."
   fi
