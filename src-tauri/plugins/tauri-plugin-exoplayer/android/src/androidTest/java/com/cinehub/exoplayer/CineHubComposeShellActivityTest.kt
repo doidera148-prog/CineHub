@@ -653,8 +653,13 @@ class CineHubComposeShellActivityTest {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
-        composeRule.onNodeWithTag("compose-tv-featured-hero")
-            .assertTextContains("Primeiro filme")
+        val heroNode = composeRule.onNodeWithTag("compose-tv-featured-hero")
+        heroNode.assertTextContains("Primeiro filme")
+        val heroBounds = heroNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "O billboard da TV deve manter proporção horizontal, sem assumir o formato circular padrão do TvButton",
+            heroBounds.width > heroBounds.height * 2f
+        )
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()

@@ -35,6 +35,7 @@ import android.view.KeyEvent
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,7 +111,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border as TvBorder
 import androidx.tv.material3.Button as TvButton
+import androidx.tv.material3.ButtonDefaults as TvButtonDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
@@ -4080,6 +4084,7 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CineHubTvFeaturedHero(
     item: PreviewItem,
@@ -4107,7 +4112,29 @@ private fun CineHubTvFeaturedHero(
                 )
                 if (state.isFocused) onFocused()
             }
-            .testTag("compose-tv-featured-hero")
+            .testTag("compose-tv-featured-hero"),
+        scale = TvButtonDefaults.scale(focusedScale = 1f),
+        shape = TvButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
+        colors = TvButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            focusedContainerColor = Color.Transparent,
+            focusedContentColor = Color.White,
+            pressedContainerColor = Color.Transparent,
+            pressedContentColor = Color.White
+        ),
+        border = TvButtonDefaults.border(
+            border = TvBorder.None,
+            focusedBorder = TvBorder(
+                border = BorderStroke(2.dp, Color(0xFFA88BFA)),
+                shape = RoundedCornerShape(18.dp)
+            ),
+            pressedBorder = TvBorder(
+                border = BorderStroke(2.dp, Color(0xFFC4B5FD)),
+                shape = RoundedCornerShape(18.dp)
+            )
+        ),
+        contentPadding = PaddingValues(0.dp)
     ) {
         Box(
             modifier = Modifier
@@ -4150,7 +4177,8 @@ private fun CineHubTvFeaturedHero(
                     TvText(
                         item.title,
                         color = Color.White,
-                        style = TvMaterialTheme.typography.headlineMedium
+                        style = TvMaterialTheme.typography.headlineMedium,
+                        maxLines = 2
                     )
                     if (item.subtitle.isNotBlank()) {
                         TvText(
