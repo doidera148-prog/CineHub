@@ -16,7 +16,7 @@ Riscos imediatos:
 - A WebView é mantida como runtime JavaScript e ponte; a cobertura de invisibilidade instrumentada já existe, mas precisa ser estendida a todas as entradas, falhas e transições.
 - O player Android é uma Activity separada com UI Media3 nativa; sua posição na meta de UI Compose precisa ser decidida explicitamente.
 - O HTML global ainda declara host de player, controles, erro, confirmação, busy/toast e offline. É necessário provar que nenhum desses elementos é apresentado no Android.
-- Não foi possível confirmar o manifesto final da aplicação Tauri gerado no build. Os manifests versionados dos plugins examinados não declaram filtros próprios de deep link; a auditoria de deep links da aplicação permanece aberta.
+- O manifesto final Tauri é gerado durante o build e não existe como arquivo versionado. O `patch_manifest.py` acrescenta os launchers mobile/TV à `MainActivity`, mas não declara filtros `VIEW`. A referência dxbi declara `stremio://` como link externo de addon. No CineHub, `ComposeAddonActionPolicy` e `normalize_url` aceitam esse esquema no fluxo de instalação manual, porém isso não registra o esquema no Android nem prova recepção de intents externos.
 
 ## 2. Rotas e entradas Web
 
@@ -117,9 +117,10 @@ Cada célula precisa ser ligada ao payload/bridge real, mensagem Compose, ação
 
 ## 6. Deep links, notificações e entrada pelo player
 
-- Os manifests versionados examinados de tauri-plugin-exoplayer e tauri-plugin-android-updater não declaram filtros próprios de deep link.
+- Os manifests versionados de `tauri-plugin-exoplayer` e `tauri-plugin-android-updater` não declaram filtros próprios de deep link. O manifest principal é gerado pelo Tauri e ajustado por `src-tauri/google-tv/patch_manifest.py`; o patch atual só garante categorias MAIN/LAUNCHER/LEANBACK_LAUNCHER e banner.
+- A referência `notdxbi/dxbi-stremio/tv/app/src/main/AndroidManifest.xml` declara um filtro `VIEW` com `DEFAULT`, `BROWSABLE` e `stremio` para receber links externos de addons. CineHub aceita `stremio://` apenas como URL inserida no fluxo manual Compose/Web/Rust (`ComposeAddonActionPolicy.normalize` → `normalize_url`); não foi encontrada integração Android de intent VIEW/`onNewIntent`. Não adicionar filtro isolado antes de implementar o encaminhamento seguro até a ponte Tauri, pois isso poderia abrir o app sem instalar o addon.
 - O worker de notificações de atualização cria PendingIntent para o launch intent do pacote com CLEAR_TOP | SINGLE_TOP; não foi encontrado payload de navegação para tela específica.
-- A validação do workflow `50207604063`, job Android `154843987574`, no SHA `b49e9c706921f64b24eb26596897f647e81c2411`, executou `aapt dump xmltree` sobre os quatro APKs finais (arm, arm64, x86 e x86_64) e confirmou `LAUNCHER`, `LEANBACK_LAUNCHER` e `MainActivity` como launcher mobile; artefato `17186859836`. Isso comprova as categorias de launcher no manifesto compilado, mas o dump integral não foi preservado no artefato e os filtros de deep link ainda não foram auditados.
+- A validação do workflow `50207604063`, job Android `154843987574`, no SHA `b49e9c706921f64b24eb26596897f647e81c2411`, executou `aapt dump xmltree` sobre os quatro APKs finais e confirmou `LAUNCHER`, `LEANBACK_LAUNCHER` e `MainActivity`; artefato `17186859836`. O dump integral não foi preservado nessa execução. A partir do próximo build, `.github/workflows/build.yml` publicará `cinehub-android-manifest-audit` com `aapt dump xmltree`, `badging` e `permissions` dos quatro APKs (arm, arm64, x86 e x86_64), permitindo concluir a auditoria dos filtros e permissões no manifesto efetivamente instalado.
 - O player é iniciado pelo comando plugin:exoplayer|play; seu retorno inclui progresso Media3 → JavaScript (posição/pausa/término), lifecycle, próxima fonte/episódio e encerramento. Mapear todas as entradas de notificação/intent do player continua pendente.
 
 ## 7. Referência dxbi-stremio consultada
@@ -147,7 +148,7 @@ A referência separa capacidades phone por hooks e targets, mantendo flavor TV s
 
 ## 9. Pendências para fechar a Etapa 1
 
-1. Preservar e inspecionar o dump completo do manifest merged para fechar deep links e filtros de intent; a validação automatizada de launcher mobile/TV nos quatro APKs já passou no workflow `50207604063`, job `154843987574`, SHA `b49e9c706921f64b24eb26596897f647e81c2411`.
+1. Baixar e inspecionar o artefato `cinehub-android-manifest-audit` do próximo build após a mudança no workflow; verificar filtros MAIN/VIEW, esquemas, exported, permissões e Activities em cada ABI. A referência dxbi possui `stremio://` VIEW; CineHub ainda não tem encaminhamento Android comprovado, portanto não registrar o filtro sem completar o contrato de entrega à ponte.
 2. Fazer inventário exaustivo de diálogos, menus, sheets, formulários, seletores e overlays gerados dinamicamente, incluindo ações/callbacks Android.
 3. Percorrer estados reais dos payloads e falhas da ponte, associando cada estado a representação Compose e teste.
 4. Fechar matriz completa tela/fluxo → Compose Mobile → Compose TV → contrato → teste → workflow/job/SHA.

@@ -879,11 +879,15 @@ jobs:
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/36.0.0"
           apk_root=src-tauri/gen/android/app/build/outputs/apk
+          audit_dir="$RUNNER_TEMP/cinehub-android-manifest-audit"
+          mkdir -p "$audit_dir"
           for abi in arm arm64 x86 x86_64; do
             apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
-            manifest="$RUNNER_TEMP/cinehub-$abi-launcher-manifest.txt"
+            manifest="$audit_dir/$abi-AndroidManifest.xmltree.txt"
             test -s "$apk"
             "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
+            "$BT/aapt" dump badging "$apk" > "$audit_dir/$abi-badging.txt"
+            "$BT/aapt" dump permissions "$apk" > "$audit_dir/$abi-permissions.txt"
             for category in \
               android.intent.category.LAUNCHER \
               android.intent.category.LEANBACK_LAUNCHER; do
@@ -893,15 +897,22 @@ jobs:
                 exit 1
               fi
             done
-            badging=$("$BT/aapt" dump badging "$apk")
-            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" <<< "$badging"; then
+            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" "$audit_dir/$abi-badging.txt"; then
               echo "::error::APK $abi não registra MainActivity como launcher mobile."
-              printf '%s\n' "$badging"
+              cat "$audit_dir/$abi-badging.txt"
               cat "$manifest"
               exit 1
             fi
             echo "APK $abi expõe MainActivity no launcher mobile e categorias mobile/TV."
           done
+      - name: Publicar auditoria dos manifestos Android compilados
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-android-manifest-audit
+          path: ${{ runner.temp }}/cinehub-android-manifest-audit/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Diagnosticar APIs Gradle Android obsoletas
         working-directory: src-tauri/gen/android
         env:
