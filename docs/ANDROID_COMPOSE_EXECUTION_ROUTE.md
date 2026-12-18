@@ -4,7 +4,7 @@
 **Branch de trabalho:** `fix/android-compose-shell-hide-webview`  
 **Fonte de verdade:** este documento, em conjunto com `PARITY_ROADMAP.md`, `AI_LOG.md` e a descrição integral da PR #365.
 
-> **REGRA DE LEITURA OBRIGATÓRIA:** antes de qualquer ciclo, inclusive após perda do histórico do chat, ler integralmente esta rota, a descrição atual da PR #365 (especialmente a rota e os gates), o protocolo do `PARITY_ROADMAP.md`, o topo do `AI_LOG.md), o inventário Android e os últimos 15 commits. Depois conferir HEAD/CI e ler os arquivos da camada e os arquivos correspondentes de `notdxbi/dxbi-stremio`. Não iniciar alterações sem essa leitura.
+> **REGRA DE LEITURA OBRIGATÓRIA:** antes de qualquer ciclo, inclusive após perda do histórico do chat, ler integralmente esta rota, a descrição atual da PR #365 (especialmente a rota e os gates), o protocolo do `PARITY_ROADMAP.md`, o topo do `AI_LOG.md`,  o inventário Android e os últimos 15 commits. Depois conferir HEAD/CI e ler os arquivos da camada e os arquivos correspondentes de `notdxbi/dxbi-stremio`. Não iniciar alterações sem essa leitura.
 
 ## 1. Objetivo e limites
 
@@ -30,12 +30,12 @@ Restrições permanentes:
 Executar esta sequência **antes de cada alteração**:
 1. Ler esta rota integralmente.
 2. Ler a descrição atual da PR #365 integralmente; preservar todas as checklists/evidências e confirmar estado, branch, base, HEAD e SHA.
-3. Ler `PARITY_ROADMAP.md`, o topo e entradas relevantes do `AI_LOG.md), e `docs/ANDROID_COMPOSE_INVENTORY.md`.
+3. Ler `PARITY_ROADMAP.md`, o topo e entradas relevantes do `AI_LOG.md`,  e `docs/ANDROID_COMPOSE_INVENTORY.md`.
 4. Consultar os últimos 15 commits e comparar com o último ciclo para evitar repetição/gangorra.
 5. Consultar workflows, jobs e logs associados ao HEAD atual. Somente execuções do SHA atual contam como evidência.
 6. Identificar uma única tarefa pendente de maior prioridade, conferir dependências e critérios de aceite.
 7. Ler diretamente os arquivos completos da camada que será alterada e os testes correspondentes.
-8. Inspecionar a implementação equivalente em `notdxbi/dxbi-stremio`, incluindo `README.md), `tv/README.md), arquivos de UI Compose mobile, `Phone.kt), `PhoneHooks.kt) e `PlayerHooks` quando pertinentes.
+8. Inspecionar a implementação equivalente em `notdxbi/dxbi-stremio`, incluindo `README.md`,  `tv/README.md`,  arquivos de UI Compose mobile, `Phone.kt`,  `PhoneHooks.kt` e `PlayerHooks` quando pertinentes.
 9. Implementar uma única melhoria coesa, com teste adequado, sem tocar superfícies não relacionadas.
 10. Atualizar o roadmap e acrescentar uma linha no topo do AI_LOG no mesmo commit da implementação. Atualizar evidências/estado na PR sem apagar conteúdo anterior.
 11. Verificar diff, formatação, testes locais possíveis e CI no SHA exato. Corrigir falhas causadas pela branch antes de avançar.
