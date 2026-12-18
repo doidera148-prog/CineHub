@@ -4315,6 +4315,7 @@ internal fun CineHubTvSessionScreen(
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
     val navigationFocusRequesters = remember { List(6) { FocusRequester() } }
+    val topSearchFocusRequester = remember { FocusRequester() }
     val featuredItems = remember(visibleCatalogs) {
         visibleCatalogs.flatMap { it.items }.take(5)
     }
@@ -4654,9 +4655,10 @@ internal fun CineHubTvSessionScreen(
             ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TvText(
-                    snapshot.title,
+                    "CineHub",
                     style = TvMaterialTheme.typography.titleLarge,
-                    color = Color(0xFFCBD5E1)
+                    color = Color.White,
+                    modifier = Modifier.testTag("compose-tv-brand")
                 )
                 Spacer(Modifier.weight(1f))
                 TvButton(
@@ -4687,6 +4689,7 @@ internal fun CineHubTvSessionScreen(
                         .dpadInputTrace("root_back")
                         .dpadRoute(
                             left = navigationFocusRequesters.first(),
+                            right = topSearchFocusRequester,
                             down = when {
                                 snapshot.screen == "home" && featuredItem != null ->
                                     featuredFocusRequester
@@ -4702,6 +4705,22 @@ internal fun CineHubTvSessionScreen(
                         )
                         .testTag("compose-tv-root-back")
                 ) { TvText("Voltar") }
+                TvButton(
+                    onClick = { onNavigate("search") },
+                    modifier = Modifier
+                        .focusRequester(topSearchFocusRequester)
+                        .dpadRoute(
+                            left = firstFocusRequester,
+                            down = if (snapshot.screen == "home" && featuredItem != null) {
+                                featuredFocusRequester
+                            } else {
+                                null
+                            }
+                        )
+                        .testTag("compose-tv-top-search")
+                ) {
+                    TvText("Pesquisar")
+                }
             }
             if (snapshot.screen == "home" && featuredItem != null) {
                 CineHubTvFeaturedHero(
