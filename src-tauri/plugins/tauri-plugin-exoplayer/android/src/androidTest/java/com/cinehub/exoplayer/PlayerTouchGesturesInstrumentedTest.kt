@@ -193,6 +193,20 @@ class PlayerTouchGesturesInstrumentedTest {
         }
     }
 
+    private fun dispatchTap(fixture: Fixture, x: Float, y: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        dispatchSingle(fixture, MotionEvent.ACTION_DOWN, x, y, downTime, downTime)
+        Thread.sleep(50L)
+        dispatchSingle(
+            fixture,
+            MotionEvent.ACTION_UP,
+            x,
+            y,
+            downTime,
+            SystemClock.uptimeMillis()
+        )
+    }
+
     private fun dispatchPointers(
         fixture: Fixture,
         action: Int,
@@ -260,27 +274,9 @@ class PlayerTouchGesturesInstrumentedTest {
             val leftX = fixture.playerView.width * 0.15f
             val rightX = fixture.playerView.width * 0.85f
             val centerY = fixture.playerView.height * 0.5f
-            var downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_UP,
-                leftX,
-                centerY,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
-            Thread.sleep(70L)
-            downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, leftX, centerY, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_UP,
-                leftX,
-                centerY,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
+            dispatchTap(fixture, leftX, centerY)
+            Thread.sleep(60L)
+            dispatchTap(fixture, leftX, centerY)
             composeRule.runOnIdle {
                 assertEquals(
                     "Touch route trace: ${fixture.eventTrace}",
@@ -321,27 +317,9 @@ class PlayerTouchGesturesInstrumentedTest {
             }
 
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 80).toLong())
-            downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, rightX, centerY, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_UP,
-                rightX,
-                centerY,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
-            Thread.sleep(70L)
-            downTime = SystemClock.uptimeMillis()
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, rightX, centerY, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_UP,
-                rightX,
-                centerY,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
+            dispatchTap(fixture, rightX, centerY)
+            Thread.sleep(60L)
+            dispatchTap(fixture, rightX, centerY)
             composeRule.runOnIdle {
                 assertEquals(
                     "Touch route trace: ${fixture.eventTrace}",
@@ -358,7 +336,7 @@ class PlayerTouchGesturesInstrumentedTest {
             val dragStartX = dragWidth * 0.5f
             val dragEndX = dragWidth * 0.75f
             val dragY = dragHeight * 0.5f
-            downTime = SystemClock.uptimeMillis()
+            val downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, dragStartX, dragY, downTime, downTime)
             dispatchSingle(
                 fixture,
