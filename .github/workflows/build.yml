@@ -593,6 +593,10 @@ jobs:
 
   android:
     needs: [prepare-release]
+    # A escrita é usada somente no passo final, após build/testes; checkout não persiste credenciais.
+    permissions:
+      contents: write
+      actions: write
     if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
     # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
     # O APK arm64-v8a continua sendo gerado e verificado separadamente.
@@ -601,6 +605,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Aplicar versão resolvida para o APK
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -958,6 +963,27 @@ jobs:
           path: ${{ runner.temp }}/ktlint-format.patch
           if-no-files-found: warn
           retention-days: 7
+      - name: Aplicar formatação KtLint gerada no runner
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/ktlint-format.patch"
+          test -f "$patch_file"
+          if [ ! -s "$patch_file" ]; then
+            echo "KtLint não produziu alterações."
+            exit 0
+          fi
+          git apply --check "$patch_file"
+          git apply "$patch_file"
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
+              *) echo "::error::Patch KtLint tentou alterar caminho fora da allowlist: $path"; exit 1 ;;
+            esac
+          done < <(git diff --name-only)
+          git diff --check
+          echo "Formatação KtLint aplicada; o ktlintCheck e os testes Android validarão o resultado antes do commit."
       - name: Detectar arquivos Kotlin alterados do ExoPlayer
         id: exoplayer-kotlin
         shell: bash
@@ -1728,6 +1754,30 @@ jobs:
             test-evidence/**
             !test-evidence/mobile/**
             memory-profile/
+      - name: Publicar correção KtLint e disparar validação do novo SHA
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          paths=(
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src
+            src-tauri/plugins/tauri-plugin-android-updater/android/src
+          )
+          if git diff --quiet -- "${paths[@]}"; then
+            echo "Nenhuma alteração KtLint para publicar."
+            exit 0
+          fi
+          git add -- "${paths[@]}"
+          git diff --cached --check
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "style(android): apply KtLint formatting from CI"
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git push origin "HEAD:$PR_BRANCH"
+          echo "Formatação publicada na branch $PR_BRANCH; SHA validado no próximo workflow."
+          gh workflow run build.yml --ref "$PR_BRANCH"
 
   release:
     # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
