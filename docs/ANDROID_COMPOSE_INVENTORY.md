@@ -1,3 +1,5 @@
+> **Retomada obrigatória:** antes de cada ciclo, ler integralmente `docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md`, a descrição atual da PR #365, `PARITY_ROADMAP.md` e o topo do `AI_LOG.md`; confirmar HEAD, últimos 15 commits e CI; depois reler os arquivos da camada e a referência dxbi correspondentes. A rota canônica define a ordem de implementação e os gates de saída. Este inventário não substitui essa leitura.
+
 # Inventário Android: Web, Compose e fluxos de entrada
 
 Branch auditada: fix/android-compose-shell-hide-webview
