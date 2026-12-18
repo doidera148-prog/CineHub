@@ -6,6 +6,14 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 
 ---
 
+## Rota canônica Full Compose — leitura obrigatória
+
+**Antes de qualquer ciclo, é obrigatório ler integralmente `docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md` e a descrição atual da PR #365.** A rota canônica define a ordem das etapas, gates, critérios de saída e próximo passo. Não iniciar alterações sem consultar também este protocolo, o topo do `AI_LOG.md`, o inventário Android, HEAD, últimos 15 commits, CI do SHA atual e os arquivos da camada/referência dxbi correspondentes.
+
+A rota canônica complementa este roadmap; não substitui nem remove nenhuma tarefa já listada. Em caso de divergência, preservar o escopo mais completo e registrar a reconciliação antes de alterar checklists.
+
+---
+
 ## Protocolo permanente de retomada (obrigatório em todo ciclo)
 
 Este protocolo evita depender do histórico da conversa. Sempre que o trabalho for iniciado ou retomado, inclusive após dias/semanas ou perda do contexto do chat:
