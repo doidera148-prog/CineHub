@@ -672,7 +672,8 @@ class CineHubComposeShellActivityTest {
         heroNode.assertTextContains("Primeiro filme")
         val heroBounds = heroNode.fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "O billboard da TV deve manter proporção horizontal, sem assumir o formato circular padrão do TvButton",
+            "O billboard da TV deve manter proporção horizontal, " +
+                "sem assumir o formato circular padrão do TvButton",
             heroBounds.width > heroBounds.height * 2f
         )
         val copyBounds = composeRule.onNodeWithTag(
