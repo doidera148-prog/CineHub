@@ -4314,6 +4314,7 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
+    val navigationFocusRequesters = remember { List(6) { FocusRequester() } }
     val featuredItems = remember(visibleCatalogs) {
         visibleCatalogs.flatMap { it.items }.take(5)
     }
@@ -4612,11 +4613,17 @@ internal fun CineHubTvSessionScreen(
                     "library" to "Biblioteca",
                     "addons" to "Addons",
                     "settings" to "Configurações"
-                ).forEach { (route, label) ->
+                ).forEachIndexed { index, (route, label) ->
                     TvButton(
                         onClick = { onNavigate(route) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(navigationFocusRequesters[index])
+                            .dpadRoute(
+                                up = navigationFocusRequesters.getOrNull(index - 1),
+                                down = navigationFocusRequesters[index + 1],
+                                right = firstFocusRequester
+                            )
                             .testTag("compose-tv-nav-$route")
                     ) {
                         TvText(if (snapshot.screen == route) "●  $label" else label)
@@ -4627,6 +4634,11 @@ internal fun CineHubTvSessionScreen(
                     onClick = { onNavigate("home_customize") },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(navigationFocusRequesters[5])
+                        .dpadRoute(
+                            up = navigationFocusRequesters[4],
+                            right = firstFocusRequester
+                        )
                         .testTag("compose-tv-nav-home-customize")
                 ) {
                     TvText("Personalizar Home")
@@ -4674,6 +4686,7 @@ internal fun CineHubTvSessionScreen(
                         }
                         .dpadInputTrace("root_back")
                         .dpadRoute(
+                            left = navigationFocusRequesters.first(),
                             down = when {
                                 snapshot.screen == "home" && featuredItem != null ->
                                     featuredFocusRequester
