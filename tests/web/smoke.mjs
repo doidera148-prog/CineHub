@@ -2457,7 +2457,8 @@ async function checkAndroidComposeSessionQueueIsolation() {
                     type: "focus_changed",
                     payload: {},
                 })
-            ) return true;
+            )
+                return true;
         }
         return window.CineHubNative.onEvent({
             sessionId: window.CineHubNative.sessionId,
