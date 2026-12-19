@@ -175,11 +175,14 @@ class CineHubComposeShellActivityTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val sessionId = "compose-session-reattach-gap"
-        val firstWebView = android.webkit.WebView(context)
-        val replacementWebView = android.webkit.WebView(context)
+        val webViews = arrayOfNulls<android.webkit.WebView>(2)
         instrumentation.runOnMainSync {
-            ComposeSessionBridge.registerWebView(firstWebView)
+            webViews[0] = android.webkit.WebView(context)
+            webViews[1] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
         }
+        val firstWebView = requireNotNull(webViews[0])
+        val replacementWebView = requireNotNull(webViews[1])
         assertTrue(
             "Native session must reserve its initial snapshot",
             ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
@@ -214,6 +217,7 @@ class CineHubComposeShellActivityTest {
             scenario.close()
             instrumentation.runOnMainSync {
                 ComposeSessionBridge.clearWebView(firstWebView)
+                ComposeSessionBridge.clearWebView(replacementWebView)
                 firstWebView.destroy()
                 replacementWebView.destroy()
             }
