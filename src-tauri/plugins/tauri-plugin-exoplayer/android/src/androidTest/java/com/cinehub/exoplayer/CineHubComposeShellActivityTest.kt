@@ -828,6 +828,16 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+        // waitForIdle() does not wait for the card's delayed bringIntoView coroutine.
+        // Wait for the expanded content to enter the viewport before asserting its layout.
+        composeRule.waitUntil(2_000) {
+            runCatching {
+                composeRule.onNodeWithTag(
+                    "compose-tv-card-preview-tv-expand-1",
+                    useUnmergedTree = true
+                ).assertIsDisplayed()
+            }.isSuccess
+        }
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertExists()
             .assertIsDisplayed()
