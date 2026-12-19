@@ -844,7 +844,7 @@ class CineHubComposeShellActivityTest {
 
         // The preview Column has no merged text of its own; assert the actual
         // descendant Text nodes so the test checks what the user can see.
-        composeRule.onNodeWithText("Drama", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Drama · Aventura", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
 
         device.pressDPadRight()
