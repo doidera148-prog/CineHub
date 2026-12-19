@@ -375,3 +375,13 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] **Atualizar inventário e PR preservando checklists existentes:** não apagar subtarefas, evidências ou itens já concluídos; não marcar auditoria como concluída sem cobertura de todas as superfícies.
 
 **Critério de saída:** nenhum componente legado é removido nesta etapa apenas por suspeita. Primeiro concluir a matriz de ownership, os fluxos de eventos/lifecycle e a classificação das hipóteses. Depois selecionar uma única correção de maior impacto por ciclo, mantendo a WebView invisível como runtime até provar que suas responsabilidades foram substituídas.
+
+
+### Ponte JavaScript Compose — isolamento de sessão e limite da fila (2026-12-19)
+
+- Eventos são copiados para envelope imutável com `sessionId`, `generation`, `sequence`, `type` e `payload`; a fila revalida a identidade no momento da execução, não apenas no recebimento.
+- `exit` da sessão atual invalida a identidade/generation de forma síncrona, sem esperar operações demoradas da fila; um `exit` antigo não pode encerrar a sessão substituta.
+- A fila serial mantém a ordem das ações e rejeita novas entradas quando alcança 64 eventos pendentes, registrando anomalia sanitizada em vez de crescer indefinidamente.
+- Teste Playwright determinístico: bloqueia uma atualização da sessão A, enfileira navegação A, abre B, libera A e verifica que a navegação antiga não altera B; também verifica rejeição de `exit` de A após abertura de B.
+- `updateSession` e os helpers de snapshots Addons/Settings recebem contexto esperado e revalidam geração antes/depois das operações assíncronas. Operações de negócio já iniciadas continuam sujeitas à semântica própria do comando; este ciclo não cancela instalação/ações irreversíveis em andamento.
+- A fila continua serial por segurança de ordenação. Priorização/paralelização de ações demoradas permanece fora deste ciclo até que cada operação tenha política explícita de cancelamento e idempotência.

@@ -2378,6 +2378,120 @@ async function checkAndroidComposeConsent() {
     await storageFailurePage.close();
 }
 
+async function checkAndroidComposeSessionQueueIsolation() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await page.addInitScript(`${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseUpdate;
+    let signalUpdateStarted;
+    window.__composeUpdateGate = new Promise((resolve) => {
+        releaseUpdate = resolve;
+    });
+    window.__composeUpdateStarted = new Promise((resolve) => {
+        signalUpdateStarted = resolve;
+    });
+    window.__releaseComposeUpdate = releaseUpdate;
+    window.__nextComposeSessionId = null;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "plugin:exoplayer|open_compose_session") {
+            const result = await originalInvoke(command, args);
+            if (window.__nextComposeSessionId) {
+                result.sessionId = window.__nextComposeSessionId;
+                window.__nextComposeSessionId = null;
+            }
+            return result;
+        }
+        if (
+            command === "plugin:exoplayer|update_compose_session" &&
+            args?.screen === "settings" &&
+            !window.__composeUpdateWasHeld
+        ) {
+            window.__composeUpdateWasHeld = true;
+            signalUpdateStarted();
+            await window.__composeUpdateGate;
+        }
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    const accepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "settings" },
+        }),
+    );
+    if (!accepted)
+        failures.push("[android-compose-session] evento inicial foi rejeitado");
+    await page.evaluate(() => window.__composeUpdateStarted);
+    const queuedAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "navigate",
+            payload: { route: "library" },
+        }),
+    );
+    if (!queuedAccepted)
+        failures.push("[android-compose-session] evento válido não entrou na fila");
+    await page.evaluate(() => {
+        window.__nextComposeSessionId = "session_9876543210";
+    });
+    await page.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    await page.evaluate(() => window.__releaseComposeUpdate());
+    await page.waitForFunction(
+        () => window.CineHubNative.sessionId === "session_9876543210",
+        null,
+        { timeout: 8_000 },
+    );
+    await page.waitForTimeout(100);
+    const isolated = await page.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+    }));
+    if (
+        isolated.sessionId !== "session_9876543210" ||
+        isolated.screen !== "home"
+    ) {
+        failures.push(
+            "[android-compose-session] evento enfileirado da sessão anterior alterou a sessão nova: " +
+                JSON.stringify(isolated),
+        );
+    }
+    const staleExitAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: "session_0123456789",
+            sequence: 3,
+            type: "exit",
+            payload: {},
+        }),
+    );
+    if (
+        staleExitAccepted ||
+        (await page.evaluate(() => window.CineHubNative.sessionId)) !==
+            "session_9876543210"
+    ) {
+        failures.push(
+            "[android-compose-session] exit antigo encerrou ou foi aceito pela sessão nova",
+        );
+    }
+    await page.close();
+}
+
 async function checkAndroidComposeBootstrapIsSingleFlight() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -3768,6 +3882,7 @@ try {
     await checkAndroidComposeCatalogAndDetailContracts();
     await checkAndroidComposeSettingsAndAddonContracts();
     await checkAndroidComposeStreamAndAddonContracts();
+    await checkAndroidComposeSessionQueueIsolation();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();

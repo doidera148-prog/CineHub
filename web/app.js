@@ -297,12 +297,28 @@ const traceComposeInit = async (stage) => {
 };
 void traceComposeInit('frontend_bootstrap');
 
-/** Bounded bridge used by the Android-native Compose shell. */
+/** Bounded, session-scoped bridge used by the Android-native Compose shell. */
 
+const MAX_PENDING_NATIVE_COMPOSE_EVENTS = 64;
 let nativeComposeEventQueue = Promise.resolve();
+let nativeComposeEventQueuePending = 0;
+
+function isCurrentComposeEvent(event) {
+    return Boolean(
+        event &&
+        event.sessionId === window.CineHubNative?.sessionId &&
+        event.generation === window.CineHubNative?.sessionGeneration
+    );
+}
+
 window.addEventListener('cinehub:native-session-event', (event) => {
+    const queuedEvent = event.detail;
+    nativeComposeEventQueuePending += 1;
     nativeComposeEventQueue = nativeComposeEventQueue
-        .then(() => handleNativeComposeEvent(event.detail))
+        .then(async () => {
+            if (!isCurrentComposeEvent(queuedEvent)) return;
+            await handleNativeComposeEvent(queuedEvent);
+        })
         .catch((error) => {
             logEvent(
                 'WARN',
@@ -315,10 +331,16 @@ window.addEventListener('cinehub:native-session-event', (event) => {
                 },
             );
             console.warn('[CineHub] Compose event dispatch failed:', error);
+        })
+        .finally(() => {
+            nativeComposeEventQueuePending = Math.max(
+                0,
+                nativeComposeEventQueuePending - 1,
+            );
         });
 });
 
-async function loadComposeAddons(message = '') {
+async function loadComposeAddons(message = '', expectedSessionContext = null) {
     let response;
     try {
         response = await call('list_addons');
@@ -341,7 +363,7 @@ async function loadComposeAddons(message = '') {
             community: [],
             message:
                 'Não foi possível carregar os addons. Verifique a conexão e tente novamente.',
-        });
+        }, expectedSessionContext);
         return;
     }
     const installed = (Array.isArray(response) ? response : []).slice(0, 80);
@@ -389,12 +411,13 @@ async function loadComposeAddons(message = '') {
         installed: installedItems,
         community: communityItems,
         message: String(message || '').slice(0, 240),
-    });
+    }, expectedSessionContext);
 }
 
 async function loadComposeSettings(
     message = '',
     { refreshDiagnostics = true, refreshTorrentStats = true } = {},
+    expectedSessionContext = null,
 ) {
     const release = pendingAndroidUpdate;
     let updateStatus = '';
@@ -442,6 +465,7 @@ async function loadComposeSettings(
         composeUpdateDiagnosticCached = true;
     }
 
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     const showTorrentStats = store.get('showTorrentStats', false) === true;
     let torrentStats = null;
     if (showTorrentStats) {
@@ -470,6 +494,7 @@ async function loadComposeSettings(
     } else {
         composeTorrentStatsCache = null;
     }
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     await window.CineHubNative.updateSession('settings', {
         title: 'Configurações',
         theme: themePref(),
@@ -490,16 +515,21 @@ async function loadComposeSettings(
         updateProgress: androidUpdateProgress,
         updateDiagnostic,
         message: String(message || '').slice(0, 240),
-    });
+    }, expectedSessionContext);
 }
 
 async function handleNativeComposeEvent(event) {
+    if (!isCurrentComposeEvent(event)) return;
+    const sessionContext = {
+        sessionId: event.sessionId,
+        generation: event.generation,
+    };
     const payload =
         event?.payload && typeof event.payload === 'object'
             ? event.payload
             : {};
     const update = (screen, data) =>
-        window.CineHubNative.updateSession(screen, data);
+        window.CineHubNative.updateSession(screen, data, sessionContext);
     const buildRows = (rows) => ({
         rows: (Array.isArray(rows) ? rows : []).slice(0, 18).map((row) => ({
             title: String(row.title || row.name || 'Catálogo').slice(0, 100),
@@ -603,7 +633,7 @@ async function handleNativeComposeEvent(event) {
                 });
             } else if (route === 'addons') {
                 window.CineHubNative.pushCurrentScreen('addons');
-                await loadComposeAddons();
+                await loadComposeAddons('', sessionContext);
             } else if (route === 'settings') {
                 window.CineHubNative.pushCurrentScreen('settings');
                 try {
@@ -626,7 +656,7 @@ async function handleNativeComposeEvent(event) {
                         },
                     );
                 }
-                await loadComposeSettings();
+                await loadComposeSettings('', {}, sessionContext);
             }
             break;
         }
@@ -682,7 +712,7 @@ async function handleNativeComposeEvent(event) {
                                 error?.telemetryReported === true,
                         },
                     );
-                    await window.CineHubNative.updateSession('details', {
+                    await update('details', {
                         id,
                         kind,
                         contentKind,
@@ -694,7 +724,7 @@ async function handleNativeComposeEvent(event) {
                     return;
                 }
                 if (!meta) {
-                    await window.CineHubNative.updateSession('details', {
+                    await update('details', {
                         id,
                         kind,
                         contentKind,
@@ -945,7 +975,7 @@ async function handleNativeComposeEvent(event) {
                     telemetryReported: error?.telemetryReported === true,
                 });
             }
-            await loadComposeAddons(statusMessage);
+            await loadComposeAddons(statusMessage, sessionContext);
             break;
         }
         case 'addon_manual_install': {
@@ -971,7 +1001,7 @@ async function handleNativeComposeEvent(event) {
                     telemetryReported: error?.telemetryReported === true,
                 });
             }
-            await loadComposeAddons(statusMessage);
+            await loadComposeAddons(statusMessage, sessionContext);
             break;
         }
         case 'updater_action': {
@@ -1027,7 +1057,7 @@ async function handleNativeComposeEvent(event) {
                     }
                     if (!release?.updateAvailable) {
                         toast('Nenhuma atualização disponível.');
-                        await loadComposeSettings();
+                        await loadComposeSettings('', {}, sessionContext);
                         return;
                     }
                     androidUpdateInstallInProgress = true;
@@ -1038,7 +1068,7 @@ async function handleNativeComposeEvent(event) {
                         assetName: '',
                         phase: 'download',
                     };
-                    await loadComposeSettings();
+                    await loadComposeSettings('', {}, sessionContext);
                     try {
                         const result = await withBusy(
                             'Baixando e verificando atualização…',
@@ -1083,7 +1113,7 @@ async function handleNativeComposeEvent(event) {
                     } finally {
                         androidUpdateInstallInProgress = false;
                         androidUpdateProgress = null;
-                        await loadComposeSettings();
+                        await loadComposeSettings('', {}, sessionContext);
                     }
                 } else if (action === 'permission') {
                     const result = await call(
@@ -1151,7 +1181,7 @@ async function handleNativeComposeEvent(event) {
                     },
                 );
             }
-            await loadComposeSettings(composeMessage);
+            await loadComposeSettings(composeMessage, {}, sessionContext);
             break;
         }
         case 'telemetry_consent': {
@@ -1184,7 +1214,7 @@ async function handleNativeComposeEvent(event) {
             break;
         }
         case 'torrent_stats_refresh': {
-            await loadComposeSettings();
+            await loadComposeSettings('', {}, sessionContext);
             break;
         }
         case 'home_preferences_save': {
@@ -1333,7 +1363,7 @@ async function handleNativeComposeEvent(event) {
                         'Não foi possível ativar o envio de diagnósticos. A telemetria permanece desativada.';
                 }
             }
-            await loadComposeSettings(statusMessage);
+            await loadComposeSettings(statusMessage, {}, sessionContext);
             break;
         }
         case 'focus_changed':
@@ -1347,6 +1377,7 @@ async function handleNativeComposeEvent(event) {
 }
 window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     sessionId: null,
+    sessionGeneration: 0,
     lastSequence: 0,
     updateRevision: 0,
     snapshots: Object.create(null),
@@ -1380,6 +1411,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
             throw new Error('Identificador de sessão Compose inválido.');
         }
         this.sessionId = result.sessionId;
+        this.sessionGeneration = (this.sessionGeneration || 0) + 1;
         this.lastSequence = 0;
         this.updateRevision =
             Number.isSafeInteger(result.revision) && result.revision >= 0
@@ -1416,8 +1448,15 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
         this.navigationStack.push({ screen: this.currentScreen, payload });
         if (this.navigationStack.length > 12) this.navigationStack.shift();
     },
-    async updateSession(screen, payload) {
+    async updateSession(screen, payload, expectedSessionContext = null) {
         if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
+        if (
+            expectedSessionContext &&
+            (expectedSessionContext.sessionId !== this.sessionId ||
+                expectedSessionContext.generation !== this.sessionGeneration)
+        ) {
+            return { updated: false, superseded: true };
+        }
         if (
             ![
                 'home',
@@ -1446,7 +1485,12 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
             normalized = await proxyImageFields(normalized);
         // Image proxying is asynchronous. A newer screen may have superseded this update
         // while it was waiting; never send the older snapshot to the native Activity.
-        if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+        if (
+            sessionId !== this.sessionId ||
+            revision !== this.updateRevision ||
+            (expectedSessionContext &&
+                !isCurrentComposeEvent(expectedSessionContext))
+        ) {
             return { updated: false, superseded: true };
         }
         const serialized =
@@ -1461,7 +1505,12 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
             screen,
             payload: serialized,
         });
-        if (sessionId !== this.sessionId || revision !== this.updateRevision) {
+        if (
+            sessionId !== this.sessionId ||
+            revision !== this.updateRevision ||
+            (expectedSessionContext &&
+                !isCurrentComposeEvent(expectedSessionContext))
+        ) {
             return { updated: false, superseded: true };
         }
         this.snapshots[screen] = serialized;
@@ -1517,9 +1566,41 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
         ) {
             return false;
         }
+        if (event.type === 'exit') {
+            this.lastSequence = event.sequence;
+            this.sessionId = null;
+            this.sessionGeneration += 1;
+            return true;
+        }
+        if (nativeComposeEventQueuePending >= MAX_PENDING_NATIVE_COMPOSE_EVENTS) {
+            logEvent(
+                'WARN',
+                'fila de eventos da sessão Compose atingiu o limite',
+                {
+                    source: 'native_ui',
+                    component: 'compose_session',
+                    phase: 'event_queue_overflow',
+                    codeRef: 'web.app.compose_session.event_queue_overflow',
+                },
+            );
+            return false;
+        }
+        let payload;
+        try {
+            payload = JSON.parse(JSON.stringify(event.payload ?? {}));
+        } catch {
+            return false;
+        }
         this.lastSequence = event.sequence;
+        const envelope = Object.freeze({
+            sessionId: event.sessionId,
+            generation: this.sessionGeneration,
+            sequence: event.sequence,
+            type: event.type,
+            payload,
+        });
         window.dispatchEvent(
-            new CustomEvent('cinehub:native-session-event', { detail: event }),
+            new CustomEvent('cinehub:native-session-event', { detail: envelope }),
         );
         return true;
     },
