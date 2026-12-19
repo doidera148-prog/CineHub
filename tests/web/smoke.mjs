@@ -44,7 +44,7 @@ await new Promise((resolveListen) =>
     server.listen(0, "127.0.0.1", resolveListen),
 );
 const base = `http://127.0.0.1:${server.address().port}`;
-const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',description:'Uma aventura de teste para a prévia do cartão.',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{}),logo:'https://images.test/title-logo.png',certification:'12',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'image_proxy_urls':return Object.fromEntries((args.urls||[]).map((url,i)=>[url,'http://127.0.0.1:${server.address().port}/image/'+String(i).padStart(32,'0')]));case'get_home_preferences':return window.__homePreferences || {rows:[]};case'save_home_preferences':window.__homePreferences=args.preferences;return{};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',releaseInfo:'2026',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],description:'Uma aventura de teste para a prévia do cartão.',...(args.id==='ttcatalog0'?{trailerStreams:[{ytId:'dQw4w9WgXcQ'}]}:{})}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
+const fixtures = `window.__calls=[];window.__eventListeners={};window.__emitTauriEvent=(name,payload)=>window.__eventListeners[name]?.({payload});window.__TAURI__={event:{listen:async(name,callback)=>{window.__eventListeners[name]=callback;return()=>delete window.__eventListeners[name];}},core:{invoke:async(cmd,args)=>{window.__calls.push({cmd,args});const metas=(n,p)=>Array.from({length:n},(_,i)=>({id:'tt'+p+i,type:'movie',name:p+' filme '+i,releaseInfo:'2026',poster:'https://images.test/poster-'+p+'-'+i+'.jpg',description:'Uma aventura de teste para a prévia do cartão.',...(['home','catalog'].includes(p)&&i<2?{background:'https://images.test/home-feature-'+i+'.jpg'}:{}),logo:'https://images.test/title-logo.png',certification:'12',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],}));switch(cmd){case'plugin:exoplayer|open_compose_session':if(window.__rejectComposeSession)throw Error('falha Compose simulada');return{sessionId:'session_0123456789'};case'plugin:exoplayer|update_compose_session':return{};case'home_catalogs':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind==='anime'?'series':args.kind,catalogId:'top'}]};case'home':return{rows:[{title:'Populares',addon:'Teste',transportUrl:'https://test.invalid/manifest.json',type:args.kind,catalogId:'top',metas:metas(20,'home')}]};case'search':return{rows:[]};case'catalog_page':return{metas:metas(20,'catalog')};case'image_proxy_urls':return Object.fromEntries((args.urls||[]).map((url,i)=>[url,'http://127.0.0.1:${server.address().port}/image/'+String(i).padStart(32,'0')]));case'get_home_preferences':return window.__homePreferences || {rows:[]};case'save_home_preferences':window.__homePreferences=args.preferences;return{};case'list_addons':return[];case'meta':return{meta:args.id==='series-test'?{id:args.id,type:'series',name:'Série teste',description:'Sinopse de série para contrato Compose.',releaseInfo:'2024',imdbRating:'8.7',genres:['Drama','Mistério'],videos:[{id:'episode-1',season:1,episode:1,title:'Episódio um'},{id:'episode-2',season:2,episode:1,title:'Episódio dois'}]}:{id:args.id,type:'movie',name:window.__maliciousMetaName || 'Título de teste',releaseInfo:'2026',imdbRating:'8.4',genres:['Ação','Aventura','Drama'],description:'Uma aventura de teste para a prévia do cartão.',...(args.id==='ttcatalog0'?{trailerStreams:[{ytId:'dQw4w9WgXcQ'}]}:{})}};case'streams':if(args.id==='tt2')throw Error('offline');return{streams:window.__streamListForTest || [window.__streamForTest || {name:'Fonte MP4 de teste',title:'1080p',url:'https://stream.test/sample.mp4',mimeType:'video/mp4'}],subtitles:[{lang:'pt',url:'https://subs.test/sample.vtt'}],errors:[]};case'media_proxy_url':return window.__preserveMediaUrl?args.url:'${base}/sample.mp4';case'subtitle':return'WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\nLegenda de teste';case'skip_segments':return{segments:[]};case'plugin:exoplayer|open_compose_streams':return{selected:true,index:0,action:'play'};case'plugin:exoplayer|play':if(window.__rejectNativePlayer)throw Error('falha nativa simulada');return{positionMs:0,durationMs:0};case'player_play':if(window.__rejectNativePlayer)throw Error('falha mpv simulada');if(window.__holdNativePlayer)return new Promise(resolve=>{window.__finishNativePlayer=resolve});return{positionMs:0,durationMs:0};case'player_composition_enabled':return window.__compositionEnabled!==false;case'player_control':return{};case'player_set_fullscreen':return{};case'player_set_geometry':return window.__rejectNativeGeometry?false:true;case'player_close':return{};case'torrent_stats':return{active:true,state:'Live',downloadSpeedBytes:1250000,uploadSpeedBytes:64000,peers:8,peersSeen:14,downloadedBytes:500000000,totalBytes:1000000000,error:null};default:return{};}}}};`;
 const fixturesWithConsent = `localStorage.setItem('cinehubTelemetryConsent', 'false'); localStorage.setItem('cinematicIntro', 'false'); ${fixtures}`;
 const routes = [
     "#/",
@@ -1004,6 +1004,12 @@ async function checkAndroidPlayer() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(fixturesWithConsent);
+    await page.addInitScript(() => {
+        Object.defineProperty(globalThis, "crypto", {
+            configurable: true,
+            value: undefined,
+        });
+    });
     await openAndroidComposeSourcePicker(page, () =>
         localStorage.setItem(
             "progress",
@@ -1021,6 +1027,21 @@ async function checkAndroidPlayer() {
             }),
         ),
     );
+    await page.waitForFunction(() =>
+        window.__calls.some((call) => call.cmd === "compose_init_trace"),
+    );
+    const traceArgs = await page.evaluate(
+        () =>
+            window.__calls.find((call) => call.cmd === "compose_init_trace")
+                ?.args,
+    );
+    if (
+        !/^cinehub-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(traceArgs?.traceId || "")
+    ) {
+        failures.push(
+            "[compose-init] fallback sem crypto não gerou ID de rastreamento válido",
+        );
+    }
     // A seleção de fontes é alcançada pela mesma ponte usada pelos botões Compose:
     // Home -> detalhe -> fontes -> selecionar primeira fonte; nenhum hash Web é usado.
     await pickAndroidComposeStream(page);
@@ -1035,6 +1056,14 @@ async function checkAndroidPlayer() {
     if (args?.startMs !== 123000)
         failures.push(
             "[android-player] progresso salvo não foi enviado ao ExoPlayer para retomar",
+        );
+    if (
+        !/^android-[a-z0-9]+-[1-9a-z][a-z0-9]*$/.test(
+            args?.progressSessionId || "",
+        )
+    )
+        failures.push(
+            "[android-player] fallback sem crypto não gerou identificador de correlação válido",
         );
     const subtitles = JSON.parse(args?.subtitles || "[]");
     if (!Array.isArray(subtitles) || subtitles.length !== 1)
@@ -2052,6 +2081,145 @@ async function checkExpandableCatalogPreviews() {
     await tvPage.close();
 }
 
+async function checkAndroidComposePlayerProgressContract() {
+    const bridgePath = resolve(
+        WEB,
+        "../src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionBridge.kt",
+    );
+    const bridgeSource = await readFile(bridgePath, "utf8");
+    const progressMethod = bridgeSource.match(
+        /fun emitPlayerProgress\([\s\S]*?\n    }\n\n    @Synchronized/,
+    );
+    if (!progressMethod) {
+        failures.push(
+            "[android-compose-progress] método Kotlin de envio de progresso não foi encontrado",
+        );
+    } else {
+        for (const field of [
+            "sessionId",
+            "playbackId",
+            "positionMs",
+            "durationMs",
+            "paused",
+            "ended",
+        ]) {
+            if (!progressMethod[0].includes(`put("${field}"`)) {
+                failures.push(
+                    `[android-compose-progress] campo ${field} ausente no payload Kotlin`,
+                );
+            }
+        }
+        if (
+            !progressMethod[0].includes(
+                "window.CineHubNative?.onPlayerProgress?.($json)",
+            )
+        ) {
+            failures.push(
+                "[android-compose-progress] Kotlin não chama o endpoint JavaScript esperado",
+            );
+        }
+    }
+
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(`${fixturesWithConsent}
+window.__nativeProgressEvents = [];
+window.addEventListener("cinehub:native-player-progress", (event) => {
+    window.__nativeProgressEvents.push(event.detail);
+});
+`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const accepted = await page.evaluate(() => {
+        const progress = {
+            sessionId: window.CineHubNative.sessionId,
+            playbackId: "playback_0123456789",
+            positionMs: 12_345,
+            durationMs: 60_000,
+            paused: false,
+            ended: false,
+        };
+        const playing = window.CineHubNative.onPlayerProgress(progress);
+        const paused = window.CineHubNative.onPlayerProgress({
+            ...progress,
+            positionMs: 23_456,
+            paused: true,
+        });
+        const ended = window.CineHubNative.onPlayerProgress({
+            ...progress,
+            positionMs: 60_000,
+            paused: true,
+            ended: true,
+        });
+        return { playing, paused, ended };
+    });
+    await page.waitForFunction(
+        () => window.__nativeProgressEvents.length === 3,
+    );
+    const validEvents = await page.evaluate(
+        () => window.__nativeProgressEvents,
+    );
+    if (
+        !accepted.playing ||
+        !accepted.paused ||
+        !accepted.ended ||
+        validEvents[0]?.positionMs !== 12_345 ||
+        validEvents[1]?.paused !== true ||
+        validEvents[2]?.ended !== true
+    ) {
+        failures.push(
+            "[android-compose-progress] estados reproduzindo/pausado/concluído não atravessaram a ponte",
+        );
+    }
+
+    const rejected = await page.evaluate(() => {
+        const valid = {
+            sessionId: window.CineHubNative.sessionId,
+            playbackId: "playback_0123456789",
+            positionMs: 12_345,
+            durationMs: 60_000,
+            paused: false,
+            ended: false,
+        };
+        const invalidPayloads = [
+            { ...valid, sessionId: "foreign_session_012345" },
+            { ...valid, playbackId: "short" },
+            { ...valid, positionMs: -1 },
+            { ...valid, positionMs: Number.MAX_SAFE_INTEGER + 1 },
+            { ...valid, durationMs: -1 },
+            { ...valid, durationMs: Number.MAX_SAFE_INTEGER + 1 },
+            { ...valid, paused: "false" },
+            { ...valid, ended: 0 },
+        ];
+        return invalidPayloads.map((payload) =>
+            window.CineHubNative.onPlayerProgress(payload),
+        );
+    });
+    const eventCount = await page.evaluate(
+        () => window.__nativeProgressEvents.length,
+    );
+    if (rejected.some(Boolean) || eventCount !== 3) {
+        failures.push(
+            "[android-compose-progress] payload inválido ou de outra sessão foi aceito",
+        );
+    }
+    if (errors.length)
+        failures.push(
+            ...errors.map((error) => `[android-compose-progress] ${error}`),
+        );
+    await page.close();
+}
+
 async function checkAndroidComposeConsent() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -2208,6 +2376,312 @@ async function checkAndroidComposeConsent() {
         );
     }
     await storageFailurePage.close();
+}
+
+async function checkAndroidComposeSessionQueueIsolation() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await page.addInitScript(`${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseUpdate;
+    let signalUpdateStarted;
+    let releaseMeta;
+    let signalMetaStarted;
+    window.__composeUpdateGate = new Promise((resolve) => {
+        releaseUpdate = resolve;
+    });
+    window.__composeUpdateStarted = new Promise((resolve) => {
+        signalUpdateStarted = resolve;
+    });
+    window.__releaseComposeUpdate = releaseUpdate;
+    window.__composeMetaGate = new Promise((resolve) => {
+        releaseMeta = resolve;
+    });
+    window.__composeMetaStarted = new Promise((resolve) => {
+        signalMetaStarted = resolve;
+    });
+    window.__releaseComposeMeta = releaseMeta;
+    window.__nextComposeSessionId = null;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "plugin:exoplayer|open_compose_session") {
+            const result = await originalInvoke(command, args);
+            if (window.__nextComposeSessionId) {
+                result.sessionId = window.__nextComposeSessionId;
+                window.__nextComposeSessionId = null;
+            }
+            return result;
+        }
+        if (
+            command === "plugin:exoplayer|update_compose_session" &&
+            args?.screen === "settings" &&
+            !window.__composeUpdateWasHeld
+        ) {
+            window.__composeUpdateWasHeld = true;
+            signalUpdateStarted();
+            await window.__composeUpdateGate;
+        }
+        if (command === "meta" && !window.__composeMetaWasHeld) {
+            window.__composeMetaWasHeld = true;
+            signalMetaStarted();
+            await window.__composeMetaGate;
+        }
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    const accepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "settings" },
+        }),
+    );
+    if (!accepted)
+        failures.push("[android-compose-session] evento inicial foi rejeitado");
+    await page.evaluate(() => window.__composeUpdateStarted);
+    const queuedAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "navigate",
+            payload: { route: "library" },
+        }),
+    );
+    if (!queuedAccepted)
+        failures.push(
+            "[android-compose-session] evento válido não entrou na fila",
+        );
+    const overflowAccepted = await page.evaluate(() => {
+        for (let sequence = 3; sequence <= 64; sequence += 1) {
+            if (
+                !window.CineHubNative.onEvent({
+                    sessionId: window.CineHubNative.sessionId,
+                    sequence,
+                    type: "focus_changed",
+                    payload: {},
+                })
+            )
+                return true;
+        }
+        return window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 65,
+            type: "focus_changed",
+            payload: {},
+        });
+    });
+    if (overflowAccepted)
+        failures.push(
+            "[android-compose-session] fila aceitou evento além do limite de 64",
+        );
+    await page.evaluate(() => {
+        window.__nextComposeSessionId = "session_9876543210";
+    });
+    await page.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    const newSessionEventAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "library" },
+        }),
+    );
+    if (!newSessionEventAccepted)
+        failures.push(
+            "[android-compose-session] evento da sessão nova foi rejeitado",
+        );
+    await page.waitForFunction(
+        () => window.CineHubNative.currentScreen === "library",
+        null,
+        { timeout: 3_000 },
+    );
+    await page.evaluate(() => window.__releaseComposeUpdate());
+    await page.waitForFunction(
+        () => window.CineHubNative.sessionId === "session_9876543210",
+        null,
+        { timeout: 8_000 },
+    );
+    await page.waitForTimeout(100);
+    const isolated = await page.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+    }));
+    if (
+        isolated.sessionId !== "session_9876543210" ||
+        isolated.screen !== "library"
+    ) {
+        failures.push(
+            "[android-compose-session] evento enfileirado da sessão anterior alterou a sessão nova: " +
+                JSON.stringify(isolated),
+        );
+    }
+    const staleExitAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: "session_0123456789",
+            sequence: 3,
+            type: "exit",
+            payload: {},
+        }),
+    );
+    if (
+        staleExitAccepted ||
+        (await page.evaluate(() => window.CineHubNative.sessionId)) !==
+            "session_9876543210"
+    ) {
+        failures.push(
+            "[android-compose-session] exit antigo encerrou ou foi aceito pela sessão nova",
+        );
+    }
+
+    const detailAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "detail_open",
+            payload: { id: "tt1", kind: "movie" },
+        }),
+    );
+    if (!detailAccepted)
+        failures.push(
+            "[android-compose-session] detalhe da sessão atual foi rejeitado",
+        );
+    await page.evaluate(() => window.__composeMetaStarted);
+    await page.evaluate(() => {
+        window.__nextComposeSessionId = "session_1122334455";
+    });
+    await page.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    await page.evaluate(() => window.__releaseComposeMeta());
+    await page.waitForTimeout(100);
+    const staleDetailState = await page.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+        activeDetailMeta: window.CineHubNative.activeDetailMeta,
+    }));
+    if (
+        staleDetailState.sessionId !== "session_1122334455" ||
+        staleDetailState.screen !== "home" ||
+        staleDetailState.activeDetailMeta !== null
+    ) {
+        failures.push(
+            "[android-compose-session] resposta de metadados antiga contaminou a sessão nova: " +
+                JSON.stringify(staleDetailState),
+        );
+    }
+    await page.close();
+
+    const settingsPage = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await settingsPage.addInitScript(`${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseDiagnostics;
+    let signalDiagnosticsStarted;
+    window.__composeDiagnosticsGate = new Promise((resolve) => {
+        releaseDiagnostics = resolve;
+    });
+    window.__composeDiagnosticsStarted = new Promise((resolve) => {
+        signalDiagnosticsStarted = resolve;
+    });
+    window.__releaseComposeDiagnostics = releaseDiagnostics;
+    window.__composeDiagnosticsHeld = false;
+    window.__composeSettingsUpdates = 0;
+    window.__composeChannelConfigured = false;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "plugin:exoplayer|open_compose_session") {
+            const result = await originalInvoke(command, args);
+            if (window.__nextComposeSessionId) {
+                result.sessionId = window.__nextComposeSessionId;
+                window.__nextComposeSessionId = null;
+            }
+            return result;
+        }
+        if (
+            command === "plugin:android-updater|getSignatureDiagnostics" &&
+            !window.__composeDiagnosticsHeld
+        ) {
+            window.__composeDiagnosticsHeld = true;
+            signalDiagnosticsStarted();
+            await window.__composeDiagnosticsGate;
+        }
+        if (
+            command === "plugin:exoplayer|update_compose_session" &&
+            args?.screen === "settings"
+        ) {
+            window.__composeSettingsUpdates += 1;
+        }
+        const result = await originalInvoke(command, args);
+        if (command === "plugin:android-updater|configureNotifications")
+            window.__composeChannelConfigured = true;
+        return result;
+    };
+})();
+`);
+    await settingsPage.goto(`${base}/#/`);
+    await settingsPage.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    const updaterAccepted = await settingsPage.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "updater_action",
+            payload: { action: "channel", value: "beta" },
+        }),
+    );
+    if (!updaterAccepted)
+        failures.push(
+            "[android-compose-session] ação do atualizador da sessão atual foi rejeitada",
+        );
+    await settingsPage.evaluate(() => window.__composeDiagnosticsStarted);
+    await settingsPage.evaluate(() => {
+        window.__nextComposeSessionId = "session_9988776655";
+    });
+    await settingsPage.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    await settingsPage.evaluate(() => window.__releaseComposeDiagnostics());
+    await settingsPage.waitForFunction(
+        () => window.__composeChannelConfigured === true,
+        null,
+        { timeout: 5_000 },
+    );
+    await settingsPage.waitForTimeout(150);
+    const staleUpdaterState = await settingsPage.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+        settingsUpdates: window.__composeSettingsUpdates,
+    }));
+    if (
+        staleUpdaterState.sessionId !== "session_9988776655" ||
+        staleUpdaterState.screen !== "home" ||
+        staleUpdaterState.settingsUpdates !== 0
+    ) {
+        failures.push(
+            "[android-compose-session] resposta atrasada do atualizador contaminou a sessão nova: " +
+                JSON.stringify(staleUpdaterState),
+        );
+    }
+    await settingsPage.close();
 }
 
 async function checkAndroidComposeBootstrapIsSingleFlight() {
@@ -2404,6 +2878,653 @@ async function checkAndroidComposeNavigationStack() {
             "[android-navigation] hashchange reativou a rota visual legada da WebView ou não foi normalizado para Home",
         );
     }
+    await page.close();
+}
+
+async function checkAndroidComposeCatalogAndDetailContracts() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(fixturesWithConsent);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "home"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.rows?.some(
+                    (row) =>
+                        row.title === "Populares" &&
+                        row.metas?.some((meta) => meta.id === "ttcatalog0"),
+                );
+            }),
+        null,
+        { timeout: 30_000 },
+    );
+    const home = await page.evaluate(() => {
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "home" &&
+                    JSON.parse(entry.args?.payload || "{}").rows?.some((row) =>
+                        row.metas?.some((meta) => meta.id === "ttcatalog0"),
+                    ),
+            );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    const catalog = home.rows?.find((row) =>
+        row.metas?.some((meta) => meta.id === "ttcatalog0"),
+    );
+    const catalogItem = catalog?.metas?.find(
+        (meta) => meta.id === "ttcatalog0",
+    );
+    const catalogRowIds = (home.rows || []).map((row) => row.id);
+    if (
+        catalogRowIds.length === 0 ||
+        new Set(catalogRowIds).size !== catalogRowIds.length
+    )
+        failures.push(
+            "[android-compose-catalog] fileiras ausentes ou IDs estáveis duplicados no snapshot",
+        );
+    if (!/^catalog-[a-f0-9]{16}$/.test(catalog?.id || ""))
+        failures.push(
+            "[android-compose-catalog] ID estável da fileira não chegou ao snapshot",
+        );
+    if (
+        catalogItem?.type !== "movie" ||
+        catalogItem?.name !== "catalog filme 0" ||
+        catalogItem?.releaseInfo !== "2026"
+    )
+        failures.push(
+            "[android-compose-catalog] identidade, tipo, nome ou ano do catálogo foram alterados",
+        );
+    if (
+        !/^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/.test(
+            catalogItem?.poster || "",
+        )
+    )
+        failures.push(
+            "[android-compose-catalog] pôster não atravessou o proxy de imagens local permitido",
+        );
+    if (
+        JSON.stringify(home).includes("transportUrl") ||
+        JSON.stringify(home).includes("catalogId") ||
+        JSON.stringify(home).includes("test.invalid") ||
+        JSON.stringify(home).includes("images.test")
+    )
+        failures.push(
+            "[android-compose-catalog] snapshot expôs URL de addon, identificador de transporte ou URL original de imagem",
+        );
+
+    const detailAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "detail_open",
+            payload: { id: "series-test", kind: "series", contentKind: "" },
+        }),
+    );
+    if (!detailAccepted)
+        failures.push(
+            "[android-compose-details] evento detail_open foi rejeitado",
+        );
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "details"
+                )
+                    return false;
+                const detail = JSON.parse(call.args.payload || "{}");
+                return (
+                    detail.id === "series-test" && detail.videos?.length === 2
+                );
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const detail = await page.evaluate(() => {
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "details" &&
+                    JSON.parse(entry.args?.payload || "{}").id ===
+                        "series-test",
+            );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    if (
+        detail.kind !== "series" ||
+        detail.name !== "Série teste" ||
+        detail.description !== "Sinopse de série para contrato Compose." ||
+        detail.releaseInfo !== "2024" ||
+        detail.imdbRating !== "8.7" ||
+        JSON.stringify(detail.genres) !== JSON.stringify(["Drama", "Mistério"])
+    )
+        failures.push(
+            "[android-compose-details] metadados principais não foram preservados no snapshot",
+        );
+    if (
+        detail.videos?.length !== 2 ||
+        detail.videos[0]?.id !== "episode-1" ||
+        detail.videos[0]?.title !== "Episódio um" ||
+        detail.videos[0]?.season !== 1 ||
+        detail.videos[0]?.episode !== 1 ||
+        detail.videos[1]?.season !== 2
+    )
+        failures.push(
+            "[android-compose-details] episódios, temporadas ou numeração não foram preservados",
+        );
+    if (
+        JSON.stringify(detail).includes("transportUrl") ||
+        JSON.stringify(detail).includes("https://")
+    )
+        failures.push(
+            "[android-compose-details] snapshot de detalhes contém URL que não pertence ao modelo visual",
+        );
+
+    const activitySource = await readFile(
+        resolve(
+            WEB,
+            "../src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt",
+        ),
+        "utf8",
+    );
+    const catalogParser = activitySource.match(
+        /internal fun parsePreviewCatalogs\([\s\S]*?\n}\n/,
+    )?.[0];
+    const detailParser = activitySource.match(
+        /internal fun parseComposeDetail\([\s\S]*?\n}\n/,
+    )?.[0];
+    if (
+        !catalogParser ||
+        ![
+            'optJSONArray("rows")',
+            'optJSONArray("metas")',
+            'optString("id")',
+            'optString("type")',
+            'optString("catalogKind")',
+            'optString("poster")',
+        ].every((field) => catalogParser.includes(field))
+    )
+        failures.push(
+            "[android-compose-catalog] parser Kotlin deixou de consumir campos exigidos pelo contrato de catálogo",
+        );
+    if (
+        !detailParser ||
+        ![
+            'optString("id")',
+            'optString("kind")',
+            'optString("contentKind")',
+            'optString("description")',
+            'optString("releaseInfo")',
+            'optString("imdbRating")',
+            'optJSONArray("genres")',
+            'optJSONArray("videos")',
+        ].every((field) => detailParser.includes(field))
+    )
+        failures.push(
+            "[android-compose-details] parser Kotlin deixou de consumir campos exigidos pelo contrato de detalhes",
+        );
+    if (errors.length)
+        failures.push(
+            ...errors.map(
+                (error) => `[android-compose-catalog-details] ${error}`,
+            ),
+        );
+    await page.close();
+}
+
+async function checkAndroidComposeSettingsAndAddonContracts() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(fixturesWithConsent);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const settingsOpened = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "settings" },
+        }),
+    );
+    if (!settingsOpened)
+        failures.push(
+            "[android-compose-contract] evento de abertura de configurações rejeitado",
+        );
+
+    const settingsSaved = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "settings_save",
+            payload: {
+                theme: "dark",
+                subtitleLanguage: "en",
+                skipSegments: "false",
+                telemetryEnabled: "false",
+                showTorrentStats: "true",
+            },
+        }),
+    );
+    if (!settingsSaved)
+        failures.push(
+            "[android-compose-contract] evento settings_save rejeitado",
+        );
+
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "settings"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return (
+                    snapshot.theme === "dark" &&
+                    snapshot.subtitleLanguage === "en" &&
+                    snapshot.skipSegments === false &&
+                    snapshot.telemetryEnabled === false &&
+                    snapshot.showTorrentStats === true &&
+                    snapshot.message === "Configurações salvas."
+                );
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+
+    const addonInstallAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 3,
+            type: "addon_manual_install",
+            payload: { url: "https://addons.example/manifest.json" },
+        }),
+    );
+    if (!addonInstallAccepted)
+        failures.push(
+            "[android-compose-contract] evento addon_manual_install rejeitado",
+        );
+
+    await page.waitForFunction(
+        () =>
+            window.__calls.some(
+                (call) =>
+                    call.cmd === "install_addon" &&
+                    call.args?.url === "https://addons.example/manifest.json",
+            ) &&
+            window.__calls.some(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session" &&
+                    call.args?.screen === "addons" &&
+                    JSON.parse(call.args.payload || "{}").message ===
+                        "Addon instalado.",
+            ),
+        null,
+        { timeout: 10_000 },
+    );
+
+    const result = await page.evaluate(() => ({
+        installCalls: window.__calls.filter(
+            (call) => call.cmd === "install_addon",
+        ).length,
+        rawUrlsInSnapshots: window.__calls
+            .filter(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session",
+            )
+            .some((call) =>
+                (call.args?.payload || "").includes(
+                    "https://addons.example/manifest.json",
+                ),
+            ),
+    }));
+    if (result.installCalls !== 1)
+        failures.push(
+            "[android-compose-contract] instalação manual acionou o backend mais de uma vez",
+        );
+    if (result.rawUrlsInSnapshots)
+        failures.push(
+            "[android-compose-contract] URL de instalação vazou para snapshot visual Compose",
+        );
+    if (errors.length)
+        failures.push(
+            ...errors.map((error) => `[android-compose-contract] ${error}`),
+        );
+    await page.close();
+}
+
+async function checkAndroidComposeStreamAndAddonContracts() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(`${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    window.__streamCalls = 0;
+    window.__rejectAddonInstall = false;
+    window.__timeoutStreams = false;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "streams") {
+            window.__streamCalls += 1;
+            if (window.__timeoutStreams) {
+                throw new Error("request timeout: private stream endpoint");
+            }
+            return {
+                streams: [{
+                    name: "Addon privado",
+                    title: "1080p · H.264",
+                    addonName: "Provedor de teste",
+                    url: "https://stream.private.invalid/video.mkv",
+                    infoHash: "0123456789abcdef0123456789abcdef01234567",
+                    behaviorHints: { proxyHeaders: { request: { Authorization: "private-token" } } },
+                }],
+                subtitles: [{ lang: "pt", url: "https://subs.private.invalid/sub.vtt" }],
+                errors: [],
+            };
+        }
+        if (command === "list_addons") {
+            return [{
+                transportUrl: "https://addon.private.invalid/manifest.json",
+                manifest: {
+                    id: "addon.private",
+                    name: "Addon instalado",
+                    description: "Addon de contrato",
+                },
+            }];
+        }
+        if (command === "install_addon" && window.__rejectAddonInstall) {
+            throw new Error("private addon installation failure");
+        }
+        return originalInvoke(command, args);
+    };
+})();`);
+    await page.goto(`${base}/#/`);
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+
+    const emit = (sequence, type, payload = {}) =>
+        page.evaluate(
+            ({ sequence, type, payload }) =>
+                window.CineHubNative.onEvent({
+                    sessionId: window.CineHubNative.sessionId,
+                    sequence,
+                    type,
+                    payload,
+                }),
+            { sequence, type, payload },
+        );
+
+    if (
+        !(await emit(1, "stream_select", {
+            action: "sources",
+            id: "tt1",
+            kind: "movie",
+            contentKind: "",
+        }))
+    ) {
+        failures.push(
+            "[android-compose-streams] evento de busca de fontes rejeitado",
+        );
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "streams"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.options?.[0]?.name === "Addon privado";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const streamSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "streams" &&
+                    JSON.parse(entry.args?.payload || "{}").options?.length,
+            );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    const streamJson = JSON.stringify(streamSnapshot);
+    if (
+        streamSnapshot.options?.length !== 1 ||
+        streamSnapshot.options[0]?.title !== "1080p · H.264" ||
+        streamSnapshot.options[0]?.playable !== true ||
+        streamSnapshot.options[0]?.addon !== "Provedor de teste"
+    ) {
+        failures.push(
+            "[android-compose-streams] campos de apresentação ou disponibilidade da fonte foram perdidos",
+        );
+    }
+    if (
+        streamJson.includes("stream.private.invalid") ||
+        streamJson.includes("subs.private.invalid") ||
+        streamJson.includes("0123456789abcdef0123456789abcdef01234567") ||
+        streamJson.includes("private-token") ||
+        streamJson.includes("transportUrl")
+    ) {
+        failures.push(
+            "[android-compose-streams] snapshot expôs URL, hash, cabeçalho ou segredo de transporte",
+        );
+    }
+
+    if (!(await emit(2, "stream_pick", { index: -1, action: "retry" }))) {
+        failures.push("[android-compose-streams] evento de retry rejeitado");
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.filter(
+                (call) =>
+                    call.cmd === "plugin:exoplayer|update_compose_session" &&
+                    call.args?.screen === "streams" &&
+                    JSON.parse(call.args.payload || "{}").options?.length,
+            ).length >= 2,
+        null,
+        { timeout: 10_000 },
+    );
+    await page.evaluate(() => {
+        window.__timeoutStreams = true;
+    });
+    if (!(await emit(3, "stream_pick", { index: -1, action: "retry" }))) {
+        failures.push(
+            "[android-compose-streams] retry após falha foi rejeitado",
+        );
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "streams"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return (
+                    snapshot.message ===
+                    "A busca de fontes demorou demais. Tente novamente."
+                );
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const timeoutSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "streams",
+            );
+        return call?.args?.payload || "";
+    });
+    if (
+        timeoutSnapshot.includes("private stream endpoint") ||
+        timeoutSnapshot.includes("stream.private.invalid")
+    ) {
+        failures.push(
+            "[android-compose-streams] timeout expôs detalhes privados do erro",
+        );
+    }
+
+    if (!(await emit(4, "navigate", { route: "addons" }))) {
+        failures.push(
+            "[android-compose-addons] navegação para addons rejeitada",
+        );
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "addons"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return snapshot.installed?.[0]?.name === "Addon instalado";
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const addonSnapshot = await page.evaluate(() => {
+        const call = [...window.__calls]
+            .reverse()
+            .find(
+                (entry) =>
+                    entry.cmd === "plugin:exoplayer|update_compose_session" &&
+                    entry.args?.screen === "addons",
+            );
+        return JSON.parse(call?.args?.payload || "{}");
+    });
+    const addonJson = JSON.stringify(addonSnapshot);
+    if (
+        addonSnapshot.installed?.[0]?.id !== "installed-0" ||
+        addonSnapshot.installed?.[0]?.description !== "Addon de contrato" ||
+        !Array.isArray(addonSnapshot.community)
+    ) {
+        failures.push(
+            "[android-compose-addons] modelo de addons instalados/comunidade incompleto",
+        );
+    }
+    if (
+        addonJson.includes("addon.private.invalid") ||
+        addonJson.includes("transportUrl")
+    ) {
+        failures.push(
+            "[android-compose-addons] snapshot expôs URL privada do manifesto",
+        );
+    }
+
+    await page.evaluate(() => {
+        window.__rejectAddonInstall = true;
+    });
+    if (
+        !(await emit(5, "addon_action", {
+            action: "install",
+            addonId: "installed-0",
+        }))
+    ) {
+        failures.push(
+            "[android-compose-addons] evento de instalação rejeitado",
+        );
+    }
+    await page.waitForFunction(
+        () =>
+            window.__calls.some((call) => {
+                if (
+                    call.cmd !== "plugin:exoplayer|update_compose_session" ||
+                    call.args?.screen !== "addons"
+                )
+                    return false;
+                const snapshot = JSON.parse(call.args.payload || "{}");
+                return (
+                    snapshot.message ===
+                    "Não foi possível concluir a operação do addon."
+                );
+            }),
+        null,
+        { timeout: 10_000 },
+    );
+    const installFailure = await page.evaluate(() => {
+        const calls = window.__calls.filter(
+            (call) => call.cmd === "plugin:exoplayer|update_compose_session",
+        );
+        return calls.some((call) =>
+            (call.args?.payload || "").includes(
+                "private addon installation failure",
+            ),
+        );
+    });
+    if (installFailure) {
+        failures.push(
+            "[android-compose-addons] erro bruto de instalação vazou para snapshot Compose",
+        );
+    }
+
+    const rejectedSession = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: "session_from_another_activity",
+            sequence: 99,
+            type: "navigate",
+            payload: { route: "home" },
+        }),
+    );
+    const rejectedReplay = await emit(5, "navigate", { route: "home" });
+    if (rejectedSession || rejectedReplay) {
+        failures.push(
+            "[android-compose-session] evento de outra sessão ou sequência repetida foi aceito",
+        );
+    }
+    if (errors.length)
+        failures.push(
+            ...errors.map(
+                (error) => `[android-compose-streams-addons] ${error}`,
+            ),
+        );
     await page.close();
 }
 
@@ -2949,6 +4070,11 @@ async function checkWatchButtonNavigatesToStreamOptions() {
 try {
     await checkBillboardAndSeriesFocus();
     await checkExpandableCatalogPreviews();
+    await checkAndroidComposePlayerProgressContract();
+    await checkAndroidComposeCatalogAndDetailContracts();
+    await checkAndroidComposeSettingsAndAddonContracts();
+    await checkAndroidComposeStreamAndAddonContracts();
+    await checkAndroidComposeSessionQueueIsolation();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();

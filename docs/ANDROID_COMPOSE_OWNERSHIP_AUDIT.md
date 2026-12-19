@@ -1,0 +1,212 @@
+# Auditoria de ownership e concorrência — Android Compose / WebView / Tauri
+
+**Branch:** `fix/android-compose-shell-hide-webview`  
+**HEAD auditado:** `698c83c94b2f6cb27795f659c3f962a01562f872`  
+**PR:** [#365 — Full Compose](https://github.com/doidera148-prog/CineHub/pull/365)  
+**Tipo:** auditoria estática de código; não equivale a validação em dispositivo.
+
+## 1. Resultado executivo
+
+A arquitetura atual tem uma separação intencional, mas ainda híbrida:
+
+1. **Compose Activity** desenha a interface Android e controla estado puramente visual (categoria Home, foco D-pad, scroll, item destacado e layout).
+2. **JavaScript em WebView invisível** continua como orquestrador de fluxos e adaptador de dados: recebe ações Compose, chama comandos Tauri, coordena consultas e serializa snapshots.
+3. **Rust/Tauri** executa operações de negócio, rede, addons, catálogo e persistência local.
+4. **ComposeSessionBridge (Kotlin)** mantém a sessão process-local, conecta Activity e WebView e transporta eventos/snapshots.
+5. **Media3/ExoPlayer** é uma superfície/fluxo nativo separado do snapshot Compose, com comunicação de progresso via ponte.
+
+Portanto, a WebView não é apenas um componente antigo esquecido: ela ainda participa ativamente do caminho de dados. Ocultá-la é correto; removê-la agora quebraria contratos e operações. O risco real não é simplesmente “Compose versus legado”, mas a duplicação de alguns estados de navegação e a falta de revalidação de sessão em um ponto assíncrono da fila de eventos.
+
+**Conclusão desta rodada:** ownership estático documentado; nenhuma remoção de legado recomendada. Há um gap de guarda de sessão na fila JS que merece um teste determinístico e correção isolada no próximo ciclo. Nenhuma causa da tela azul foi comprovada nesta auditoria estática.
+
+## 2. Matriz de ownership observada
+
+| Domínio                                                                       | Autoridade atual                                             | Espelho/consumidor                                                  | Canal                                         | Avaliação                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- |
+| UI Android visível, layout, composição e semântica                            | Compose Activity                                             | Nenhum DOM deve ser apresentado                                     | `setContent { CineHubPlatformSessionScreen }` | Separação correta                                        |
+| Categoria Home (Filmes/Séries/Animes), foco, scroll e Billboard/índice visual | Estado Compose (`rememberSaveable` / `remember`)             | Snapshot fornece catálogo e metadados                               | Estado local da tela Compose                  | Compose deve continuar sendo o único escritor            |
+| Rota/screen lógico e pilha de navegação                                       | JavaScript (`CineHubNative.currentScreen/navigationStack`)   | `sessionSnapshot.screen` na Activity                                | Eventos Compose → JS; snapshot JS → Kotlin    | Espelho intencional; exige sincronização                 |
+| Conteúdo de tela e catálogo                                                   | Rust/Tauri para dados; JS monta/adapta snapshot              | Kotlin guarda último snapshot; Compose renderiza                    | Comandos Tauri + `update_compose_session`     | Fronteira coerente, mas payload tem múltiplos estágios   |
+| Preferências persistentes e dados locais                                      | Rust/store e APIs locais existentes                          | JS lê/adapta; Compose exibe                                         | Tauri commands                                | Não transferir ownership para estado efêmero Compose     |
+| Identidade da sessão e vínculo Activity/WebView                               | `ComposeSessionBridge.active`                                | JS guarda `CineHubNative.sessionId`                                 | `open_compose_session`, attach/detach         | Sessão nativa é autoridade; JS mantém handle             |
+| Revisão de snapshot                                                           | JS `updateRevision`                                          | Kotlin `ComposeSessionPendingSnapshots.latestRevision`              | `update_compose_session`                      | Dois validadores monotônicos, não duas fontes de verdade |
+| Sequência de eventos nativos                                                  | Kotlin `Session.sequence`                                    | JS `lastSequence`                                                   | `window.CineHubNative.onEvent`                | Kotlin emite; JS rejeita duplicados/antigos              |
+| Processamento de ações Compose                                                | JS `handleNativeComposeEvent`                                | Rust executa operações; Compose recebe novo snapshot                | Fila `nativeComposeEventQueue`                | Encontrado gap de revalidação após enfileirar            |
+| Player, decoder, Surface e MediaSession                                       | Plugin Android / Media3                                      | JS recebe progresso/diagnóstico; Rust mantém integrações existentes | Plugin + eventos JS                           | Não é ownership da tela Home; auditar separadamente      |
+| Visibilidade da WebView                                                       | Kotlin bridge (`View.INVISIBLE`) + CSS nativo-pending/active | HTML mantém boot/fatal como estados transitórios                    | `registerWebView/attach`, classes do body     | Defesa em duas camadas; precisa de teste de transições   |
+
+### Regra de arquitetura consolidada
+
+- Compose é o único proprietário da apresentação e do estado visual Android.
+- JavaScript é runtime/adaptador de dados e roteador de comandos durante a migração; não deve renderizar nem controlar foco da UI Android.
+- Rust/Tauri permanece autoridade de operações e persistência.
+- Kotlin bridge é autoridade de sessão, lifecycle de ligação e sequência de eventos.
+- Snapshot em Compose é uma projeção da tela lógica; não é uma segunda store de navegação.
+- WebView permanece invisível após a sessão nativa ser iniciada, mas continua viva enquanto houver dependências de runtime comprovadas.
+
+## 3. Fluxo de inicialização reconstruído
+
+1. `web/index.html` identifica Android + Tauri em `__CINEHUB_NATIVE_COMPOSE_HOST__`, não carrega CSS de acessibilidade/D-pad/TV da UI Web e define `android-compose-native-pending`.
+2. O HTML mantém `android-compose-boot` como estado transitório; o restante do DOM é ocultado pela regra de `web/style.css`.
+3. `web/app.js` inicializa serviços/ponte e chama `route()`. No Android/Tauri, `route()` bloqueia navegação hash legada e inicia apenas o bootstrap da Home uma vez.
+4. `homePage()` não constrói o conteúdo visual Web no Android; ainda consulta catálogos/dados e serializa o snapshot.
+5. `CineHubNative.openSession()` chama `plugin:exoplayer|open_compose_session`.
+6. `ExoPlayerPlugin.openComposeSession()` tenta recuperar sessão ativa; caso não exista, cria ID, chama `ComposeSessionBridge.beginSession()` e inicia `CineHubComposeShellActivity`.
+7. `ComposeSessionBridge.attach()` associa Activity e snapshot inicial. A Activity valida a sessão, instala Back handler e executa `setContent`.
+8. Ao iniciar/reativar sessão, bridge oculta a WebView com `View.INVISIBLE`; após o snapshot ser aceito, JS marca o estado nativo ativo e CSS mantém o DOM legado oculto.
+9. Ações de usuário em Compose viram eventos sequenciados Kotlin → WebView JS. JS chama comandos Tauri, monta dados e publica snapshot com revisão crescente Kotlin → Compose.
+10. Em recriação da Activity, `detach()` preserva sessão e snapshot enquanto a Activity não está terminando; nova Activity faz attach à mesma sessão.
+
+### Ponto importante sobre o boot
+
+O elemento `android-compose-boot` é intencionalmente visível na WebView durante o bootstrap, antes de a Activity Compose assumir a interface. Depois do attach, a própria WebView fica `INVISIBLE`. A auditoria não encontrou evidência estática de que o boot HTML seja desenhado por cima da Compose após attach. Para explicar a tela azul, ainda é necessário capturar o estado real de Window/Surface/Activity no dispositivo.
+
+## 4. Conflitos e gaps encontrados
+
+### A1 — Revalidação de sessão ausente após enfileirar evento JS
+
+**Classificação:** gap confirmado no código; impacto em runtime ainda não reproduzido.  
+**Arquivos/símbolos:** `web/app.js`, `CineHubNative.onEvent()`, `nativeComposeEventQueue`, `handleNativeComposeEvent()`.
+
+- `onEvent()` valida `event.sessionId === this.sessionId` e sequência crescente antes de disparar `cinehub:native-session-event`.
+- O listener adiciona `handleNativeComposeEvent(event.detail)` à fila assíncrona.
+- A execução posterior de `handleNativeComposeEvent()` não revalida se o evento ainda pertence à sessão ativa.
+- Se uma sessão for substituída enquanto um evento já aceito aguarda na fila, o handler antigo pode continuar executando e chamar `updateSession()` na nova sessão, porque `updateSession()` captura o `this.sessionId` atual no momento da execução.
+
+**Interleaving a testar:** evento de sessão A aceito → fila fica ocupada por operação assíncrona → sessão A encerrada/substituída por B → evento antigo de A é processado → verificar se alguma ação de A altera snapshot/dados de B.
+
+**Impacto potencial:** navegação ou atualização de tela inesperada após reload/reabertura rápida. Não há prova de que isso explique a tela azul ou o vídeo observado.
+
+**Próxima ação recomendada:** criar teste determinístico de fila com troca de sessão e revalidar `sessionId` imediatamente antes de executar o handler. A correção deve descartar evento obsoleto, sem resetar a fila nem mudar contratos Tauri.
+
+### A2 — Estado de navegação espelhado entre JS e Activity
+
+**Classificação:** duplicação estrutural confirmada; conflito efetivo não demonstrado.
+
+- JS mantém `currentScreen`, `navigationStack` e `snapshots`.
+- Activity mantém `sessionSnapshot.screen` e o payload atual para renderização.
+- Kotlin mantém o último snapshot aceito para recuperação.
+- O fluxo esperado é unidirecional para o snapshot: JS publica revisão → Kotlin valida/cacheia → Compose renderiza.
+- A pilha de navegação é mantida no JS; foco/categoria são mantidos no Compose.
+
+**Risco:** qualquer novo caminho que altere `sessionSnapshot.screen` sem passar pelo snapshot revisionado, ou que altere `currentScreen` sem completar `updateSession()`, cria divergência.
+
+**Decisão:** não mover estado nesta rodada. Acrescentar testes de contrato para comprovar que apenas JS altera rota lógica e apenas Compose altera estado visual.
+
+### A3 — Visibilidade da WebView depende de attach e thread principal
+
+**Classificação:** proteção de produção presente; janela de visibilidade em thread não principal não validada.
+
+- `registerWebView()` atualiza a referência e chama `hideRuntimeWebView()` quando existe sessão ativa.
+- `hideRuntimeWebView()` aplica `INVISIBLE` imediatamente na main thread; fora dela, agenda no Handler principal.
+- `attach()` oculta novamente a WebView associada.
+- Teste instrumentado existente cobre substituição de WebView durante a janela detach/reattach e confere invisibilidade.
+
+**Risco residual:** não foi demonstrado se todo caminho de `Plugin.load()` executa na main thread e se existe frame entre a criação/attach da WebView substituta e o Runnable de ocultação.
+
+**Decisão:** não alterar visibilidade sem reprodução. Adicionar cobertura para chamada de registro fora da main thread e captura antes/depois do Runnable, se o contrato do plugin permitir esse caminho.
+
+### A4 — Referência forte de WebView para diagnóstico
+
+**Classificação:** retenção forte confirmada; vazamento não comprovado.
+
+- `ExoPlayerPlugin.diagnosticWebView` mantém referência forte.
+- Callbacks de diagnóstico/telemetria verificam identidade antes de executar JS, protegendo contra callback direcionado a WebView substituída.
+- O plugin `load()` atualiza a referência, mas não foi encontrado uso de `ComposeSessionBridge.clearWebView()` em produção; a função aparece no bridge e nos testes.
+- O ciclo de vida do objeto plugin e a liberação da WebView antiga precisam ser observados em reload/process recreation.
+
+**Risco:** retenção da WebView antiga até o plugin ser substituído/coletado. Não declarar leak sem heap/lifecycle evidence.
+
+**Decisão:** manter proteção de identidade. Próxima auditoria deve observar callback de diagnóstico, reload e coleta da WebView antiga; não remover o campo enquanto diagnóstico/telemetria dependerem dele.
+
+### A5 — JavaScript de apresentação legado ainda é carregado
+
+**Classificação:** runtime híbrido confirmado; exposição visual bloqueada por condições estáticas.
+
+- `app.js`, `torrent-playback.js` e `kodi.js` continuam sendo carregados no Android.
+- `tv-mode.js`, `remote-navigation.js` e `accessibility.js` são condicionados para não carregar no host Compose.
+- `route()` retorna cedo para hashes legados após iniciar sessão Compose.
+- `homePage()` evita criar DOM visual no Android, mas continua coletando dados e construindo snapshots.
+- CSS oculta elementos DOM fora do boot/fatal, e a WebView é ocultada pela bridge após attach.
+
+**Decisão:** separar futuramente módulos de dados e apresentação, mas não remover scripts inteiros por nome: `app.js` ainda contém contratos de dados, comandos Tauri, progresso do player, telemetria e snapshots necessários.
+
+## 5. Comparação com dxbi-stremio
+
+Arquivos consultados na referência:
+
+- `README.md`
+- `tv/README.md`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/MainActivity.kt`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/Bridge.kt`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/PhoneHooks.kt`
+- `tv/app/src/tv/java/com/notdxbi/dxbi/tv/Phone.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/Phone.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/phone/Engine.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/PhonePlayer.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/PlayerGestures.kt`
+- `tv/app/src/mobile/assets/dxbi-engine.js`
+
+A referência confirma uma arquitetura de engine Web + UI Compose: a página permanece executando operações de Stremio, enquanto as telas Compose consomem modelos reduzidos e enviam ações por um protocolo explícito (`__dxbiEngine.handle` / `Bridge.engine`). `PhoneHooks` isola as extensões Mobile, e a variante TV fornece implementações no-op, evitando que a UI Mobile contamine o build TV. O player possui hooks próprios (`PlayerHost`/`PlayerHooks`) para manter responsabilidades de Media3 separadas.
+
+**Aplicação ao CineHub:** a decisão de manter WebView invisível como runtime está alinhada ao padrão da referência; a oportunidade arquitetural é tornar o contrato de engine/snapshot mais explícito e testável, não remover o runtime antes da substituição. O CineHub tem sessão e revisão de snapshot; deve fortalecer identidade de sessão também na fila de eventos assíncrona.
+
+## 6. Itens que permanecem sem prova
+
+- [ ] A origem da tela azul (HTML boot, Window background, Surface sem frame, player ou reinicialização).
+- [ ] Main-thread guarantee real de `ExoPlayerPlugin.load()` em todos os caminhos.
+- [ ] Reprodução do interleaving A1 com troca de sessão e fila JS ocupada.
+- [ ] Coleta/liberação da WebView antiga após reload e lifecycle do plugin.
+- [ ] Ausência de flash de WebView em cold start, reload, attach/detach, background/foreground e baixa memória em Mobile e Google TV.
+- [ ] Ownership e lifecycle completo de Surface/Media3/Player Activity; esta rodada apenas identificou a fronteira e não auditou o player inteiro.
+
+## 7. Próxima sequência recomendada
+
+1. Criar teste determinístico JS para A1 (evento já aceito, fila suspensa, troca de sessão, evento antigo retomado).
+2. Corrigir apenas a revalidação de sessão antes de executar `handleNativeComposeEvent`, caso o teste confirme o cenário.
+3. Adicionar teste de contrato para garantir que evento de sessão antiga não modifica snapshots nem chama comandos Tauri da sessão nova.
+4. Depois, instrumentar lifecycle/visibilidade da WebView e origem da tela azul em AVD Mobile e Google TV.
+5. Só então escolher um caminho visual legado comprovadamente redundante para desativação cirúrgica.
+
+## 8. Arquivos inspecionados nesta auditoria
+
+### CineHub — branch `fix/android-compose-shell-hide-webview`, HEAD `698c83c94b2f6cb27795f659c3f962a01562f872`
+
+- `PARITY_ROADMAP.md`
+- `AI_LOG.md`
+- `README.md`
+- `CHANGELOG.md`
+- `docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md`
+- `docs/ANDROID_COMPOSE_INVENTORY.md`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/build.gradle.kts`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionBridge.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionEventPolicy.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionPendingSnapshots.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/ComposeSessionEventPolicyTest.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/ComposeSessionPendingSnapshotsTest.kt`
+- `web/app.js`
+- `web/index.html`
+- `web/style.css`
+- `web/lib.js`
+- `web/tv-mode.js`
+- `web/remote-navigation.js`
+
+### Referência `notdxbi/dxbi-stremio`
+
+- `README.md`
+- `tv/README.md`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/MainActivity.kt`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/Bridge.kt`
+- `tv/app/src/main/java/com/notdxbi/dxbi/tv/PhoneHooks.kt`
+- `tv/app/src/tv/java/com/notdxbi/dxbi/tv/Phone.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/Phone.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/phone/Engine.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/PhonePlayer.kt`
+- `tv/app/src/mobile/java/com/notdxbi/dxbi/tv/PlayerGestures.kt`
+- `tv/app/src/mobile/assets/dxbi-engine.js`
+
+**Limite da evidência:** arquivos foram lidos via GitHub no HEAD indicado; não houve checkout local, execução de testes, heap dump, gravação de tela nova nem instrumentação em dispositivo nesta rodada.

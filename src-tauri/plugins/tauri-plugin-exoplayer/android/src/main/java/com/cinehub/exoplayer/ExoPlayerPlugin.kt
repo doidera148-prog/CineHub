@@ -65,6 +65,7 @@ import org.json.JSONArray
 class PlayArgs {
     lateinit var url: String
     var startMs: Long = 0
+    var progressSessionId: String? = null
 
     /** Lista JSON de legendas VTT em base64, com idioma, rótulo e preferência inicial. */
     var subtitles: String? = null
@@ -426,8 +427,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
             args.revision <= 0 ||
-            args.screen !in
-            setOf("home", "search", "details", "streams", "library", "addons", "settings") ||
+            !ComposeSessionScreenPolicy.accepts(args.screen) ||
             !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
         ) {
             invoke.reject("snapshot Compose fora dos limites permitidos")
@@ -1226,6 +1226,31 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val nextEpisodeLabel = args.nextEpisodeLabel?.trim()
             ?.takeIf { NextEpisodeAutoPlayPolicy.hasNextEpisode(it) }
         var playbackEnded = false
+        val composeSessionId = ComposeSessionBridge.recoveryState()?.sessionId
+        val playbackSessionId = args.progressSessionId?.takeIf {
+            it.matches(Regex("[A-Za-z0-9_-]{16,64}"))
+        }
+        var progressPublishingActive = true
+        fun publishPlayerProgress(ended: Boolean = playbackEnded) {
+            if (!progressPublishingActive) return
+            val sessionId = composeSessionId ?: return
+            val playbackId = playbackSessionId ?: return
+            ComposeSessionBridge.emitPlayerProgress(
+                sessionId = sessionId,
+                playbackId = playbackId,
+                positionMs = player.currentPosition.coerceAtLeast(0L),
+                durationMs = player.duration.takeIf { it > 0L } ?: 0L,
+                paused = !player.playWhenReady,
+                ended = ended
+            )
+        }
+        val progressTick = object : Runnable {
+            override fun run() {
+                if (!progressPublishingActive) return
+                publishPlayerProgress()
+                handler.postDelayed(this, 1_000)
+            }
+        }
         var finishedWithoutNextEpisode = false
         var nextEpisodeCountdownActive = false
         var nextEpisodeCountdownCancelled = false
@@ -1698,6 +1723,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                     player.playbackState,
                     SystemClock.elapsedRealtime()
                 )
+                publishPlayerProgress()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1710,6 +1736,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
                 }
                 if (playbackState == Player.STATE_ENDED) {
                     playbackEnded = true
+                    publishPlayerProgress(ended = true)
                     if (NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
                             playbackEnded = true,
                             hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(
@@ -1761,6 +1788,28 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
         nextEpisodePanelParams.setMargins(margin, 0, margin, (104 * density).toInt())
         frame.addView(nextEpisodePanel, nextEpisodePanelParams)
+        val gestureFeedback = TextView(playerActivity).apply {
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0x99000000.toInt())
+            gravity = Gravity.CENTER
+            setPadding(
+                (16 * density).toInt(),
+                (8 * density).toInt(),
+                (16 * density).toInt(),
+                (8 * density).toInt()
+            )
+            visibility = View.GONE
+            isFocusable = false
+        }
+        frame.addView(
+            gestureFeedback,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
         dialog.setContentView(
             frame,
             FrameLayout.LayoutParams(
@@ -1772,11 +1821,18 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         var errorMessage: String? = null
         val subtitleFiles = mutableListOf<File>()
         var answered = false
+        var touchGestures: PlayerTouchGestures? = null
         var activityLifecycleCallbacksRegistered = false
         lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
         fun answer() {
             if (answered) return
             answered = true
+            publishPlayerProgress(playbackEnded)
+            progressPublishingActive = false
+            PlayerPictureInPictureBridge.detach(player)
+            view.setOnTouchListener(null)
+            touchGestures?.release()
+            handler.removeCallbacks(progressTick)
             if (activityLifecycleCallbacksRegistered) {
                 playerActivity.application.unregisterActivityLifecycleCallbacks(
                     activityLifecycleCallbacks
@@ -1848,8 +1904,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             }
         })
         dialog.setOnDismissListener { answer() }
+        PlayerPictureInPictureBridge.attach(
+            activity = playerActivity,
+            player = player,
+            playerView = view,
+            overlayControls = listOf(skipButton, audioButton, subtitleButton, nextEpisodePanel)
+        )
         dialog.show()
         dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
+        touchGestures = dialog.window?.let { window ->
+            PlayerTouchGestures(
+                window = window,
+                playerView = view,
+                player = player,
+                feedback = gestureFeedback
+            ).also { view.setOnTouchListener(it) }
+        }
         view.requestFocus()
         handler.post(skipTick)
 
@@ -1947,6 +2017,8 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         player.playWhenReady = true
+        publishPlayerProgress()
+        handler.postDelayed(progressTick, 1_000)
     }
 
     private fun reportSlowPlayback(codeRef: String, durationMs: Long) {

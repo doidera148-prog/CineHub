@@ -13,3 +13,6 @@ indent_size = 2
 [*.{kt,kts}]
 ktlint_code_style = android_studio
 ktlint_function_naming_ignore_when_annotated_with = Composable
+
+[src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt]
+max_line_length = 120

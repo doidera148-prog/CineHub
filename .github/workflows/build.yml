@@ -262,11 +262,23 @@ jobs:
       # repetia a mesma compilação sem acrescentar cobertura de lint.
       - name: Clippy (avisos viram erro)
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
-      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+      - name: Restaurar cache do cargo-deny
+        id: cargo-deny-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          manifest-path: src-tauri/Cargo.toml
-          command: check advisories bans licenses sources
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1
+      - name: Instalar cargo-deny sem Docker
+        if: steps.cargo-deny-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --version 0.22.2 --locked
+      - name: Salvar cache do cargo-deny
+        if: success() && steps.cargo-deny-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.2-${{ runner.os }}-${{ runner.arch }}-rust-1.100.1-v1
+      - name: Segurança, avisos, licenças e fontes das dependências (cargo-deny)
+        run: cargo deny --log-level warn --manifest-path src-tauri/Cargo.toml --all-features check advisories bans licenses sources
 
   web-smoke:
     needs: [prepare-release]
@@ -589,6 +601,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Aplicar versão resolvida para o APK
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -867,11 +880,15 @@ jobs:
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/36.0.0"
           apk_root=src-tauri/gen/android/app/build/outputs/apk
+          audit_dir="$RUNNER_TEMP/cinehub-android-manifest-audit"
+          mkdir -p "$audit_dir"
           for abi in arm arm64 x86 x86_64; do
             apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"
-            manifest="$RUNNER_TEMP/cinehub-$abi-launcher-manifest.txt"
+            manifest="$audit_dir/$abi-AndroidManifest.xmltree.txt"
             test -s "$apk"
             "$BT/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
+            "$BT/aapt" dump badging "$apk" > "$audit_dir/$abi-badging.txt"
+            "$BT/aapt" dump permissions "$apk" > "$audit_dir/$abi-permissions.txt"
             for category in \
               android.intent.category.LAUNCHER \
               android.intent.category.LEANBACK_LAUNCHER; do
@@ -881,15 +898,22 @@ jobs:
                 exit 1
               fi
             done
-            badging=$("$BT/aapt" dump badging "$apk")
-            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" <<< "$badging"; then
+            if ! grep -Fq "launchable-activity: name='com.cinehub.app.MainActivity'" "$audit_dir/$abi-badging.txt"; then
               echo "::error::APK $abi não registra MainActivity como launcher mobile."
-              printf '%s\n' "$badging"
+              cat "$audit_dir/$abi-badging.txt"
               cat "$manifest"
               exit 1
             fi
             echo "APK $abi expõe MainActivity no launcher mobile e categorias mobile/TV."
           done
+      - name: Publicar auditoria dos manifestos Android compilados
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-android-manifest-audit
+          path: ${{ runner.temp }}/cinehub-android-manifest-audit/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Diagnosticar APIs Gradle Android obsoletas
         working-directory: src-tauri/gen/android
         env:
@@ -935,6 +959,28 @@ jobs:
           path: ${{ runner.temp }}/ktlint-format.patch
           if-no-files-found: warn
           retention-days: 7
+      - name: Validar escopo da formatação KtLint no runner
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/ktlint-format.patch"
+          test -f "$patch_file"
+          if [ ! -s "$patch_file" ]; then
+            echo "KtLint não produziu alterações."
+            exit 0
+          fi
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
+              *) echo "::error::Patch KtLint tentou alterar caminho fora da allowlist: $path"; exit 1 ;;
+            esac
+          done < <(git apply --numstat "$patch_file" | cut -f3)
+          # ktlintFormat já modifica os arquivos-fonte no workspace. O patch é
+          # apenas um artefato revisável; reaplicá-lo aqui duplica as mudanças
+          # e falha por definição porque seu contexto já está formatado.
+          git diff --check
+          echo "Escopo do patch KtLint validado; as alterações já estão no workspace e serão verificadas por ktlintCheck."
       - name: Detectar arquivos Kotlin alterados do ExoPlayer
         id: exoplayer-kotlin
         shell: bash
@@ -1705,7 +1751,6 @@ jobs:
             test-evidence/**
             !test-evidence/mobile/**
             memory-profile/
-
   release:
     # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.

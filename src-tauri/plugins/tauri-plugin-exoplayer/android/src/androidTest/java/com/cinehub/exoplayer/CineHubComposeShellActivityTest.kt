@@ -3,8 +3,11 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.KeyEvent
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -110,6 +113,133 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun mobileHomeShowsExplicitEmptyCatalogAndErrorStates() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                title = "Início",
+                catalogs = emptyList(),
+                message = "Não foi possível atualizar os catálogos."
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
+        composeRule.onNodeWithText("Não foi possível atualizar os catálogos.").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Nenhum título disponível nesta categoria."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-mobile-bottom-nav").assertIsDisplayed()
+    }
+
+    @Test
+    fun googleTvLibraryShowsExplicitEmptyStateAndRestoresBackFocus() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "library",
+                title = "Biblioteca",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-library-root").assertIsDisplayed()
+        composeRule.onNodeWithText("Sua biblioteca está vazia.").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-library-empty").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-library-back").assertIsFocused()
+    }
+
+    @Test
+    fun googleTvHomeCategorySelectionSurvivesActivityRecreation() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+
+        // Exercise the same remote-control path used on a real Google TV device.
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime")
+            .assertTextContains("✓ Animes")
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Anime de teste")
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-category-anime")
+            .assertTextContains("✓ Animes")
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Anime de teste")
+    }
+
+    @Test
+    fun runtimeWebViewRemainsInvisibleDuringComposeActivityReattachmentGap() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-reattach-gap"
+        val webViews = arrayOfNulls<android.webkit.WebView>(2)
+        instrumentation.runOnMainSync {
+            webViews[0] = android.webkit.WebView(context)
+            webViews[1] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
+        }
+        val firstWebView = requireNotNull(webViews[0])
+        val replacementWebView = requireNotNull(webViews[1])
+        assertTrue(
+            "Native session must reserve its initial snapshot",
+            ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+        )
+
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        val scenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
+        try {
+            scenario.onActivity { activity ->
+                assertEquals(View.INVISIBLE, firstWebView.visibility)
+                // Simulate the detach interval before the replacement Activity attaches.
+                ComposeSessionBridge.detach(activity, sessionId)
+            }
+
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.registerWebView(replacementWebView)
+                assertEquals(
+                    "A replacement runtime WebView must stay hidden before Activity reattachment",
+                    View.INVISIBLE,
+                    replacementWebView.visibility
+                )
+            }
+
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertFalse("Reattached Compose Activity must remain alive", activity.isFinishing)
+                assertEquals(View.INVISIBLE, replacementWebView.visibility)
+                assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
+            }
+        } finally {
+            scenario.close()
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.clearWebView(firstWebView)
+                ComposeSessionBridge.clearWebView(replacementWebView)
+                firstWebView.destroy()
+                replacementWebView.destroy()
+            }
+        }
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -133,12 +263,26 @@ class CineHubComposeShellActivityTest {
             assertEquals(ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION, recovery.revision)
             assertEquals(payload, recovery.payload)
 
+            assertEquals(
+                "A new Tauri runtime starts visible until the native shell attaches",
+                View.VISIBLE,
+                webView[0]?.visibility
+            )
             ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
                 scenario.onActivity { activity ->
                     assertFalse("Production Compose Activity must stay alive", activity.isFinishing)
                     assertTrue(
                         "Production Activity must attach to the native session",
                         ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                    assertEquals(
+                        "Compose must conceal the WebView without destroying its runtime",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
+                    )
+                    assertTrue(
+                        "The hidden runtime must keep accepting native-to-web events",
+                        ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "search"))
                     )
                 }
 
@@ -150,6 +294,11 @@ class CineHubComposeShellActivityTest {
                         "Recreated Activity must reclaim the existing native session",
                         ComposeSessionBridge.foregroundActivity() === activity
                     )
+                    assertEquals(
+                        "Activity recreation must not reveal the underlying WebView",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
+                    )
                 }
             }
         } finally {
@@ -159,6 +308,316 @@ class CineHubComposeShellActivityTest {
                     it.destroy()
                 }
             }
+        }
+    }
+
+    @Test
+    fun mobileComposeShellRendersEverySupportedSessionRouteNatively() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+
+        val routes = listOf(
+            "search" to """{"rows":[]}""",
+"library" to """
+                {
+                  "rows": [
+                    {
+                      "title": "Biblioteca",
+                      "metas": [
+                        {
+                          "id": "tt-library",
+                          "name": "Item da biblioteca",
+                          "type": "movie"
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent(),
+            "addons" to """{"installed":[],"community":[]}""",
+            "settings" to """{"title":"Configurações"}""",
+"streams" to """
+                {
+                  "heading": "Fontes",
+                  "title": "Filme de teste",
+                  "options": [
+                    {
+                      "name": "Fonte de teste",
+                      "title": "1080p",
+                      "addon": "Addon de teste",
+                      "playable": true
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"details" to """
+                {
+                  "id": "tt123",
+                  "kind": "series",
+                  "name": "Série de teste",
+                  "description": "Sinopse",
+                  "videos": []
+                }
+            """.trimIndent(),
+"home_customize" to """
+                {
+                  "customizationRows": [
+                    {
+                      "id": "catalog-0123456789abcdef",
+                      "title": "Fileira de teste",
+                      "order": 0
+                    }
+                  ]
+                }
+            """.trimIndent()
+        )
+
+        routes.forEach { (route, payload) ->
+            val snapshot = requireNotNull(parseComposeSessionSnapshot(route, payload)) {
+                "The $route route must accept its supported session payload"
+            }
+            composeRule.activity.showSnapshot(snapshot)
+            composeRule.waitForIdle()
+
+            when (route) {
+                "search" -> composeRule.onNodeWithText("Pesquisar").assertExists()
+                "library" -> {
+                    composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+                    composeRule.onNodeWithTag("compose-catalog-item-tt-library").assertExists()
+                }
+                "addons" -> composeRule.onNodeWithTag("compose-addons-back").assertExists()
+                "settings" -> composeRule.onNodeWithTag("compose-settings-back").assertExists()
+                "streams" -> composeRule.onNodeWithTag("compose-stream-option-0").assertExists()
+                "details" -> composeRule.onNodeWithText("Série de teste").assertExists()
+                "home_customize" -> composeRule.onNodeWithText("Personalizar Home").assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun tvComposeShellRendersEverySupportedSessionRouteNatively() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+
+        val routes = listOf(
+            "search" to """{"rows":[]}""",
+"library" to """
+                {
+                  "rows": [
+                    {
+                      "title": "Biblioteca",
+                      "metas": [
+                        {
+                          "id": "tt-library-tv",
+                          "name": "Item da biblioteca TV",
+                          "type": "movie"
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent(),
+            "addons" to """{"installed":[],"community":[]}""",
+            "settings" to """{"title":"Configurações"}""",
+"streams" to """
+                {
+                  "heading": "Fontes",
+                  "title": "Filme de teste",
+                  "options": [
+                    {
+                      "name": "Fonte TV",
+                      "title": "1080p",
+                      "addon": "Addon TV",
+                      "playable": true
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"details" to """
+                {
+                  "id": "tt-tv",
+                  "kind": "series",
+                  "name": "Série TV de teste",
+                  "description": "Sinopse TV",
+                  "videos": [
+                    {
+                      "id": "tt-tv:1:1",
+                      "title": "Piloto",
+                      "season": 1,
+                      "episode": 1
+                    }
+                  ]
+                }
+            """.trimIndent(),
+"home_customize" to """
+                {
+                  "customizationRows": [
+                    {
+                      "id": "catalog-0123456789abcdef",
+                      "title": "Fileira TV",
+                      "order": 0
+                    }
+                  ]
+                }
+            """.trimIndent()
+        )
+
+        routes.forEach { (route, payload) ->
+            val snapshot = requireNotNull(parseComposeSessionSnapshot(route, payload)) {
+                "The TV $route route must accept its supported session payload"
+            }
+            composeRule.activity.showSnapshot(snapshot)
+            composeRule.waitForIdle()
+
+            when (route) {
+                "search" -> composeRule.onNodeWithText(
+                    "Pesquisar em todos os catálogos"
+                ).assertExists()
+                "library" -> {
+                    composeRule.onNodeWithTag("compose-tv-library-root").assertExists()
+                    composeRule.onNodeWithText("Biblioteca").assertExists()
+                    composeRule.onNodeWithTag("compose-tv-library-back").assertIsFocused()
+                    composeRule.onNodeWithTag("compose-tv-library-item-0").assertExists()
+                    composeRule.onNodeWithText("Item da biblioteca TV").assertExists()
+                }
+                "addons" -> composeRule.onNodeWithText("Addons instalados (0)").assertExists()
+                "settings" -> composeRule.onNodeWithText("Configurações").assertExists()
+                "streams" -> composeRule.onNodeWithText("Fonte TV").assertExists()
+                "details" -> composeRule.onNodeWithText("Série TV de teste").assertExists()
+                "home_customize" -> composeRule.onNodeWithText("Personalizar Home").assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun mobileDetailsAndStreamsReturnValidatedPlaybackSelections() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+
+        val detail = requireNotNull(
+            parseComposeSessionSnapshot(
+                "details",
+                """{"id":"tt-flow-mobile","kind":"movie","name":"Filme de fluxo","videos":[]}"""
+            )
+        )
+        composeRule.activity.showSnapshot(detail)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Ver fontes disponíveis").performClick()
+        assertEquals("sources", composeRule.activity.selectedDetailAction)
+        assertEquals("tt-flow-mobile", composeRule.activity.selectedDetailId)
+        assertEquals("movie", composeRule.activity.selectedDetailKind)
+
+        val streams = requireNotNull(
+            parseComposeSessionSnapshot(
+                "streams",
+"""
+                    {
+                      "heading": "Fontes",
+                      "title": "Filme de fluxo",
+                      "options": [
+                        {
+                          "name": "Fonte reproduzível",
+                          "title": "1080p",
+                          "addon": "Addon",
+                          "playable": true
+                        },
+                        {
+                          "name": "Player externo",
+                          "addon": "Addon externo",
+                          "external": true
+                        }
+                      ]
+                    }
+                """.trimIndent()
+            )
+        )
+        composeRule.activity.showSnapshot(streams)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-stream-option-0").performClick()
+        assertEquals(0, composeRule.activity.selectedStreamIndex)
+        assertEquals("play", composeRule.activity.selectedStreamAction)
+    }
+
+    @Test
+    fun tvDetailsAndStreamsReturnValidatedPlaybackSelections() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+
+        val detail = requireNotNull(
+            parseComposeSessionSnapshot(
+                "details",
+"""
+                    {
+                      "id": "tt-flow-tv",
+                      "kind": "series",
+                      "name": "Série de fluxo",
+                      "videos": [
+                        {
+                          "id": "tt-flow-tv:1:1",
+                          "title": "Piloto",
+                          "season": 1,
+                          "episode": 1
+                        }
+                      ]
+                    }
+                """.trimIndent()
+            )
+        )
+        composeRule.activity.showSnapshot(detail)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-detail-episode-0").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals("episode", composeRule.activity.selectedDetailAction)
+            assertEquals("tt-flow-tv:1:1", composeRule.activity.selectedDetailId)
+            assertEquals("series", composeRule.activity.selectedDetailKind)
+        }
+
+        val streams = requireNotNull(
+            parseComposeSessionSnapshot(
+                "streams",
+"""
+                    {
+                      "heading": "Fontes",
+                      "title": "Série de fluxo",
+                      "options": [
+                        {
+                          "name": "Fonte TV reproduzível",
+                          "title": "1080p",
+                          "addon": "Addon TV",
+                          "playable": true
+                        }
+                      ]
+                    }
+                """.trimIndent()
+            )
+        )
+        composeRule.activity.showSnapshot(streams)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Voltar").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-stream-option-0").assertIsFocused()
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Voltar").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-stream-option-0").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(0, composeRule.activity.selectedStreamIndex)
+            assertEquals("play", composeRule.activity.selectedStreamAction)
         }
     }
 
@@ -230,6 +689,8 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.isGoogleTv = false
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("compose-mobile-nav-home").assertIsSelected()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertIsNotSelected()
         composeRule.onNodeWithTag("compose-mobile-nav-search").performClick()
         composeRule.waitForIdle()
 
@@ -238,7 +699,8 @@ class CineHubComposeShellActivityTest {
         }
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
         composeRule.onNodeWithText("Pesquisar").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-nav-search").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-nav-search").assertIsSelected()
+        composeRule.onNodeWithTag("compose-mobile-nav-home").assertIsNotSelected()
     }
 
     @Test
@@ -279,12 +741,82 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-nav-home").assertIsFocused()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-nav-search").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
+    fun googleTvHomeTopBarOpensNativeSearchRouteWithDpad() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-brand").assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-tv-rail-brand").assertExists()
+        composeRule.onNodeWithTag("compose-tv-top-search").assertExists()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadUp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-top-search").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("search", composeRule.activity.lastNavigation)
+        }
+    }
+
+    @Test
     fun featuredHeroUsesTheFirstRealCatalogItemAndOpensItsDetails() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
-        composeRule.onNodeWithTag("compose-tv-featured-hero")
-            .assertTextContains("Primeiro filme")
+        val heroNode = composeRule.onNodeWithTag("compose-tv-featured-hero")
+        heroNode.assertTextContains("Primeiro filme")
+        val heroBounds = heroNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "O billboard da TV deve manter proporção horizontal, " +
+                "sem assumir o formato circular padrão do TvButton",
+            heroBounds.width > heroBounds.height * 2f
+        )
+        val copyBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-copy",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val artBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-art",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "O pôster fallback deve ficar à direita, sem invadir a coluna de texto",
+            copyBounds.right <= artBounds.left + 1f
+        )
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()
@@ -338,6 +870,78 @@ class CineHubComposeShellActivityTest {
         device.pressDPadUp()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+    }
+
+    @Test
+    fun focusedCatalogCardExpandsMetadataAndCollapsesWhenFocusMoves() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de foco",
+                        listOf(
+                            PreviewItem(
+                                id = "tv-expand-1",
+                                kind = "movie",
+                                contentKind = "",
+                                title = "Filme em foco",
+                                subtitle = "2026 · movie",
+                                genres = listOf("Drama", "Aventura"),
+                                rating = "8.7"
+                            ),
+                            PreviewItem(
+                                id = "tv-expand-2",
+                                kind = "movie",
+                                contentKind = "",
+                                title = "Segundo filme",
+                                subtitle = "2025 · movie",
+                                genres = listOf("Comédia"),
+                                rating = "7.4"
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+        // waitForIdle() does not wait for the card's delayed bringIntoView coroutine.
+        // Wait for the expanded content to enter the viewport before asserting its layout.
+        composeRule.waitUntil(3_000) {
+            runCatching {
+                composeRule.onNodeWithTag(
+                    "compose-tv-card-preview-tv-expand-1",
+                    useUnmergedTree = true
+                ).assertIsDisplayed()
+            }.isSuccess
+        }
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
+            .assertExists()
+            .assertIsDisplayed()
+
+        // The preview Column has no merged text of its own; assert the actual
+        // descendant Text nodes so the test checks what the user can see.
+        composeRule.onNodeWithText("Drama · Aventura", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2", useUnmergedTree = true)
+            .assertExists()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("IMDb 7.4/10", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -640,15 +1244,22 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun validCatalogPayloadIsParsedWithoutLaunchingRetiredLegacyHome() {
+    fun validCatalogPayloadParsesBillboardArtworkAndMetadata() {
         val payload =
             """
-            {"rows":[{"title":"Catálogo de teste",
-            "metas":[{"id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie"}]}]}
+            {"rows":[{"title":"Catálogo de teste","metas":[{
+            "id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie",
+            "poster":"https://img.example/poster.jpg",
+            "background":"https://img.example/backdrop.jpg",
+            "logo":"https://img.example/logo.png","genres":["Drama","Aventura"],
+            "imdbRating":"8.7"}]}]}
             """.trimIndent()
-        val catalogs = parsePreviewCatalogs(payload)
-        assertEquals(1, catalogs.size)
-        assertEquals("tt123", catalogs.single().items.single().id)
+        val item = parsePreviewCatalogs(payload).single().items.single()
+        assertEquals("tt123", item.id)
+        assertEquals("https://img.example/backdrop.jpg", item.backdrop)
+        assertEquals("https://img.example/logo.png", item.logo)
+        assertEquals(listOf("Drama", "Aventura"), item.genres)
+        assertEquals("8.7", item.rating)
     }
 
     @Test
@@ -682,4 +1293,175 @@ class CineHubComposeShellActivityTest {
             }
         }
     }
+
+    @Test
+    fun productionBackDispatcherSendsCurrentRouteToHiddenRuntimeWebView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-back-integration-01"
+        val webView = arrayOfNulls<android.webkit.WebView>(1)
+        val pageReady = java.util.concurrent.CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            webView[0] = android.webkit.WebView(context).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                        pageReady.countDown()
+                    }
+                }
+                loadDataWithBaseURL(
+                    "https://cinehub.test/",
+                    """
+<html>
+  <script>
+    window.__events = [];
+    window.CineHubNative = { onEvent: function(event) { window.__events.push(event); } };
+  </script>
+</html>
+""".trimIndent(),
+                    "text/html",
+                    "UTF-8",
+                    null
+                )
+            }
+            ComposeSessionBridge.registerWebView(webView[0]!!)
+        }
+
+        try {
+            assertTrue(
+                "The test runtime must finish loading before native events are dispatched",
+                pageReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            )
+            assertTrue(
+                "The production session must reserve its initial snapshot",
+                ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+            )
+            val intent = Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+            ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertEquals(
+                        "The production Activity must hide the runtime WebView",
+                        View.INVISIBLE,
+                        webView[0]?.visibility
+                    )
+                    assertTrue(
+                        "The active production route must accept a settings snapshot",
+                        activity.updateComposeSnapshot(
+                            "settings",
+                            """{"title":"Configurações"}"""
+                        )
+                    )
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertFalse(
+                        "Back from a nested production route must not finish the Activity",
+                        activity.isFinishing
+                    )
+                }
+
+                val eventJson = arrayOfNulls<String>(1)
+                val eventReady = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    webView[0]?.evaluateJavascript(
+                        "JSON.stringify(window.__events || [])"
+                    ) { value ->
+                        eventJson[0] = value
+                        eventReady.countDown()
+                    }
+                }
+                assertTrue(
+                    "The hidden runtime must receive the production Back event",
+                    eventReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                )
+                assertTrue(
+                    "Back must be translated into a session navigate event",
+                    eventJson[0].orEmpty().contains("navigate")
+                )
+                assertTrue(
+                    "Back must preserve the route=back contract",
+                    eventJson[0].orEmpty().contains("back")
+                )
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                webView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun backHandlerDispatchesNestedNavigationThroughTheActiveComposeSession() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "settings", title = "Configurações")
+        )
+        composeRule.waitForIdle()
+
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("navigate", composeRule.activity.lastBackEvent)
+            assertEquals(mapOf("route" to "back"), composeRule.activity.lastBackPayload)
+            assertFalse("Nested Back must not finish the Compose host", composeRule.activity.isFinishing)
+        }
+    }
+
+    @Test
+    fun backHandlerReadsTheCurrentScreenInsteadOfTheScreenAtInstallationTime() {
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "details", title = "Detalhes")
+        )
+        composeRule.waitForIdle()
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals("navigate", composeRule.activity.lastBackEvent)
+            assertEquals("back", composeRule.activity.lastBackPayload["route"])
+        }
+    }
+
+    @Test
+    fun homeCustomizationSnapshotDropsDuplicateIdsAndKeepsFirstValidRow() {
+        val payload = """
+            {
+              "customizationRows": [
+                {
+                  "id": "catalog-0123456789abcdef",
+                  "title": "Primeira fileira",
+                  "order": 1
+                },
+                {
+                  "id": "catalog-0123456789abcdef",
+                  "title": "Duplicada",
+                  "order": 0
+                },
+                {
+                  "id": "catalog-fedcba9876543210",
+                  "title": "Segunda fileira",
+                  "order": 2
+                },
+                {
+                  "id": "invalid-id",
+                  "title": "ID inválido",
+                  "order": 3
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val snapshot = requireNotNull(parseComposeSessionSnapshot("home_customize", payload))
+        val rows = snapshot.homeCustomizationRows
+
+        assertEquals(2, rows.size)
+        assertEquals(
+            listOf("catalog-0123456789abcdef", "catalog-fedcba9876543210"),
+            rows.map { it.id }
+        )
+        assertEquals("Primeira fileira", rows.first().title)
+    }
+
 }

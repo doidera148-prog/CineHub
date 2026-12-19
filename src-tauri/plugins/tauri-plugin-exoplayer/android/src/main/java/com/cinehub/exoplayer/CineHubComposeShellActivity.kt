@@ -35,6 +35,8 @@ import android.view.KeyEvent
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +50,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -59,6 +62,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -77,12 +82,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,17 +110,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border as TvBorder
 import androidx.tv.material3.Button as TvButton
+import androidx.tv.material3.ButtonDefaults as TvButtonDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
@@ -130,6 +144,19 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var lastFocusedNodeName by mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
         private set
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        PlayerPictureInPictureBridge.onUserLeaveHint(this)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PlayerPictureInPictureBridge.onPictureInPictureModeChanged(this, isInPictureInPictureMode)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_LAST_FOCUSED_NODE, lastFocusedNodeName)
@@ -224,23 +251,11 @@ class CineHubComposeShellActivity : ComponentActivity() {
             ?.getString(STATE_LAST_FOCUSED_NODE)
             ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
             ?: ComposeShellFocusPolicy.Node.FEATURED.name
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : androidx.activity.OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    val sessionId = composeSessionId
-                    if (sessionId != null && sessionSnapshot.screen != "home") {
-                        ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "back"))
-                    } else if (sessionId != null) {
-                        ComposeSessionBridge.emit(sessionId, "exit")
-                        // A WebView Tauri Activity fica abaixo desta shell como runtime técnico.
-                        // Encerrar somente a shell revelaria a UI Web antiga; feche o task inteiro.
-                        finishAffinity()
-                    } else {
-                        finish()
-                    }
-                }
-            }
+        ComposePlatformHooks.installBackHandler(
+            activity = this,
+            sessionId = { composeSessionId },
+            screen = { sessionSnapshot.screen },
+            emit = ComposeSessionBridge::emit
         )
         if (composeSessionId != null) {
             Log.i(
@@ -515,6 +530,16 @@ class CineHubComposeShellActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, true) }
+    }
+
+    override fun onPause() {
+        composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, false) }
+        super.onPause()
+    }
+
     override fun onDestroy() {
         Log.i(
             "CineHubComposeInit",
@@ -701,7 +726,11 @@ internal data class PreviewItem(
     val contentKind: String,
     val title: String,
     val subtitle: String,
-    val poster: String? = null
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val genres: List<String> = emptyList(),
+    val rating: String = ""
 )
 
 internal data class PreviewCatalog(
@@ -837,7 +866,28 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                 poster = meta.optString("poster")
                                     .trim()
                                     .take(2_048)
-                                    .takeIf(::isAllowedPosterUrl)
+                                    .takeIf(::isAllowedPosterUrl),
+                                backdrop = meta.optString("background")
+                                    .trim()
+                                    .take(2_048)
+                                    .takeIf(::isAllowedPosterUrl),
+                                logo = meta.optString("logo")
+                                    .trim()
+                                    .take(2_048)
+                                    .takeIf(::isAllowedPosterUrl),
+                                genres = meta.optJSONArray("genres")?.let { values ->
+                                    buildList {
+                                        for (genreIndex in 0 until minOf(values.length(), 8)) {
+                                            values.optString(genreIndex).trim().take(40)
+                                                .takeIf(String::isNotBlank)?.let(::add)
+                                        }
+                                    }
+                                }.orEmpty(),
+                                rating = meta.optString("imdbRating").trim()
+                                    .takeIf { value ->
+                                        value.toDoubleOrNull()?.let { it in 0.0..10.0 } == true
+                                    }
+                                    ?.take(4).orEmpty()
                             )
                         )
                     }
@@ -3166,6 +3216,7 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
             homeCustomizationRows = if (screen == "home_customize") {
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
+                    val seenIds = mutableSetOf<String>()
                     if (rows != null) {
                         for (index in 0 until minOf(
                             rows.length(),
@@ -3174,7 +3225,11 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
                             val item = rows.optJSONObject(index) ?: continue
                             val id = item.optString("id").trim()
                             val title = item.optString("title").trim().take(100)
-                            if (id.matches(Regex("catalog-[a-f0-9]{16}")) && title.isNotBlank()) {
+                            if (
+                                id.matches(Regex("catalog-[a-f0-9]{16}")) &&
+                                title.isNotBlank() &&
+                                seenIds.add(id)
+                            ) {
                                 add(
                                     HomeCustomizationRow(
                                         id = id,
@@ -3262,17 +3317,25 @@ internal fun CineHubPlatformSessionScreen(
     }
     if (isGoogleTv) {
         CineHubTvTheme {
-            CineHubTvSessionScreen(
-                snapshot = snapshot,
-                onNavigate = onNavigate,
-                onSearch = onSearch,
-                onSelect = onSelect,
-                onStreamSelect = onStreamSelect,
-                onStreamPick = onStreamPick,
-                onAddonAction = onAddonAction,
-                onAddonManualInstall = onAddonManualInstall,
-                onTelemetryConsent = onTelemetryConsent
-            )
+            if (snapshot.screen == "library") {
+                CineHubTvLibraryScreen(
+                    catalogs = snapshot.catalogs,
+                    onClose = { onNavigate("back") },
+                    onSelect = onSelect
+                )
+            } else {
+                CineHubTvSessionScreen(
+                    snapshot = snapshot,
+                    onNavigate = onNavigate,
+                    onSearch = onSearch,
+                    onSelect = onSelect,
+                    onStreamSelect = onStreamSelect,
+                    onStreamPick = onStreamPick,
+                    onAddonAction = onAddonAction,
+                    onAddonManualInstall = onAddonManualInstall,
+                    onTelemetryConsent = onTelemetryConsent
+                )
+            }
         }
         return
     }
@@ -3637,12 +3700,16 @@ internal fun CineHubPlatformSessionScreen(
                             Triple("addons", "⊞", "Addons"),
                             Triple("settings", "⚙", "Ajustes")
                         ).forEach { (route, symbol, label) ->
-                            val selected = snapshot.screen == route
+                            val isSelected = snapshot.screen == route
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(13.dp))
                                     .clickable { onNavigate(route) }
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
                                     .padding(vertical = 5.dp)
                                     .testTag("compose-mobile-nav-$route"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -3650,22 +3717,30 @@ internal fun CineHubPlatformSessionScreen(
                             ) {
                                 Text(
                                     symbol,
-                                    color = if (selected) Color(0xFFA88BFA) else Color(0xFF858092),
+                                    color = if (isSelected) {
+                                        Color(0xFFA88BFA)
+                                    } else {
+                                        Color(0xFF858092)
+                                    },
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     label,
-                                    color = if (selected) Color(0xFFE9E1F7) else Color(0xFF9691A2),
+                                    color = if (isSelected) {
+                                        Color(0xFFE9E1F7)
+                                    } else {
+                                        Color(0xFF9691A2)
+                                    },
                                     fontSize = 9.sp,
                                     maxLines = 1,
-                                    fontWeight = if (selected) {
+                                    fontWeight = if (isSelected) {
                                         FontWeight.Bold
                                     } else {
                                         FontWeight.Normal
                                     }
                                 )
-                                if (selected) {
+                                if (isSelected) {
                                     Box(
                                         Modifier
                                             .width(18.dp)
@@ -3847,6 +3922,107 @@ private fun CineHubHomeCustomizationScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun CineHubTvLibraryScreen(
+    catalogs: List<PreviewCatalog>,
+    onClose: () -> Unit,
+    onSelect: (PreviewItem) -> Unit
+) {
+    val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
+    val backFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(backFocusRequester) {
+        withFrameNanos { backFocusRequester.requestFocus() }
+    }
+    Surface(
+        modifier = Modifier.fillMaxSize().testTag("compose-tv-library-root"),
+        color = Color(0xFF090B12)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    TvText(
+                        "Biblioteca",
+                        style = TvMaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    TvText(
+                        if (items.isEmpty()) {
+                            "Sua biblioteca está vazia."
+                        } else {
+                            "${items.size} títulos salvos neste aparelho"
+                        },
+                        color = Color(0xFFCBD5E1)
+                    )
+                }
+                TvButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .focusRequester(backFocusRequester)
+                        .testTag("compose-tv-library-back")
+                ) { TvText("Voltar") }
+            }
+            if (items.isEmpty()) {
+                TvText(
+                    "Adicione títulos à biblioteca a partir dos detalhes.",
+                    color = Color(0xFF9CA3AF),
+                    modifier = Modifier.testTag("compose-tv-library-empty")
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .focusRestorer { backFocusRequester },
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(
+                        items,
+                        key = { index, item -> "${item.id}-$index" }
+                    ) { index, item ->
+                        TvButton(
+                            onClick = { onSelect(item) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("compose-tv-library-item-$index")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                if (item.poster != null) {
+                                    AsyncImage(
+                                        model = item.poster,
+                                        contentDescription = "Pôster de ${item.title}",
+                                        modifier = Modifier
+                                            .width(64.dp)
+                                            .height(92.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    TvText(item.title)
+                                    if (item.subtitle.isNotBlank()) {
+                                        TvText(item.subtitle, color = Color.LightGray)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     TvMaterialTheme(
@@ -3941,9 +4117,12 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CineHubTvFeaturedHero(
     item: PreviewItem,
+    slideIndex: Int,
+    slideCount: Int,
     focusRequester: FocusRequester,
     onFocusUp: FocusRequester,
     onFocusDown: FocusRequester,
@@ -3951,56 +4130,106 @@ private fun CineHubTvFeaturedHero(
     onTargetPositioned: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
-    TvButton(
-        onClick = { onSelect(item) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp)
-            .focusRequester(focusRequester)
-            .onGloballyPositioned { onTargetPositioned() }
-            .dpadInputTrace("hero")
-            .dpadRoute(up = onFocusUp, down = onFocusDown)
-            .onFocusChanged { state ->
-                Log.i(
-                    "CineHubFocusDiag",
-                    "tv focus state target=hero " +
-                        "focused=${state.isFocused} hasFocus=${state.hasFocus}"
-                )
-                if (state.isFocused) onFocused()
-            }
-            .testTag("compose-tv-featured-hero")
-    ) {
-        Box(
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TvButton(
+            onClick = { onSelect(item) },
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF171B2A))
-        ) {
-            if (!item.poster.isNullOrBlank()) {
-                AsyncImage(
-                    model = item.poster,
-                    contentDescription = "Imagem de destaque de ${item.title}",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                .fillMaxWidth()
+                .height(228.dp)
+                .focusRequester(focusRequester)
+                .onGloballyPositioned { onTargetPositioned() }
+                .dpadInputTrace("hero")
+                .dpadRoute(up = onFocusUp, down = onFocusDown)
+                .onFocusChanged { state ->
+                    Log.i(
+                        "CineHubFocusDiag",
+                        "tv focus state target=hero " +
+                            "focused=${state.isFocused} hasFocus=${state.hasFocus}"
+                    )
+                    if (state.isFocused) onFocused()
+                }
+                .testTag("compose-tv-featured-hero"),
+            scale = TvButtonDefaults.scale(focusedScale = 1f),
+            shape = TvButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
+            colors = TvButtonDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+                focusedContainerColor = Color.Transparent,
+                focusedContentColor = Color.White,
+                pressedContainerColor = Color.Transparent,
+                pressedContentColor = Color.White
+            ),
+            border = TvButtonDefaults.border(
+                border = TvBorder.None,
+                focusedBorder = TvBorder(
+                    border = BorderStroke(2.dp, Color(0xFFA88BFA)),
+                    shape = RoundedCornerShape(18.dp)
+                ),
+                pressedBorder = TvBorder(
+                    border = BorderStroke(2.dp, Color(0xFFC4B5FD)),
+                    shape = RoundedCornerShape(18.dp)
                 )
-            }
+            ),
+            contentPadding = PaddingValues(0.dp)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x22090B12),
-                                Color(0xE6090B12),
-                                Color(0xFF090B12)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111827))
+            ) {
+                if (!item.backdrop.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.backdrop,
+                        contentDescription = "Imagem de fundo de ${item.title}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (!item.poster.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxWidth(0.42f)
+                            .fillMaxHeight()
+                            .testTag("compose-tv-featured-art")
+                    ) {
+                        AsyncImage(
+                            model = item.poster,
+                            contentDescription = "Pôster de ${item.title}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                0f to Color(0xE6090B12),
+                                0.58f to Color(0x88090B12),
+                                1f to Color(0x33090B12)
                             )
                         )
-                    )
-                    .padding(horizontal = 28.dp, vertical = 22.dp),
-                contentAlignment = Alignment.BottomStart
-            ) {
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.55f to Color(0x22090B12),
+                                1f to Color(0xCC090B12)
+                            )
+                        )
+                )
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(0.62f)
+                        .padding(horizontal = 32.dp, vertical = 26.dp)
+                        .testTag("compose-tv-featured-copy"),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
                     horizontalAlignment = Alignment.Start
                 ) {
                     TvText(
@@ -4008,18 +4237,30 @@ private fun CineHubTvFeaturedHero(
                         color = Color(0xFFC4B5FD),
                         style = TvMaterialTheme.typography.labelLarge
                     )
-                    TvText(
-                        item.title,
-                        color = Color.White,
-                        style = TvMaterialTheme.typography.headlineMedium
-                    )
-                    if (item.subtitle.isNotBlank()) {
+                    if (!item.logo.isNullOrBlank()) {
+                        AsyncImage(
+                            model = item.logo,
+                            contentDescription = "Logo de ${item.title}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(76.dp),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart
+                        )
+                    } else {
                         TvText(
-                            item.subtitle,
-                            color = Color(0xFFE2E8F0),
-                            style = TvMaterialTheme.typography.bodyLarge
+                            item.title,
+                            color = Color.White,
+                            style = TvMaterialTheme.typography.headlineMedium,
+                            maxLines = 2
                         )
                     }
+                    TvText(
+                        item.genres.take(3).joinToString("  ·  ").ifBlank { item.subtitle },
+                        color = Color(0xFFE2E8F0),
+                        style = TvMaterialTheme.typography.bodyLarge,
+                        maxLines = 1
+                    )
                     TvText(
                         "Ver detalhes",
                         color = Color(0xFFDDD6FE),
@@ -4028,10 +4269,32 @@ private fun CineHubTvFeaturedHero(
                 }
             }
         }
+        if (slideCount > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compose-tv-featured-indicators"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(slideCount) { index ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .width(if (index == slideIndex) 22.dp else 7.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (index == slideIndex) Color.White else Color(0xFF64748B)
+                            )
+                    )
+                }
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun CineHubTvSessionScreen(
     snapshot: ComposeSessionSnapshot,
@@ -4047,11 +4310,11 @@ internal fun CineHubTvSessionScreen(
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
-    // Preserve the selected category and its focus across snapshot-driven route changes.
-    var selectedCategory by remember { mutableStateOf("movie") }
-    var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
-    var lastFocusedHomeTarget by remember { mutableStateOf("featured") }
-    var focusedDpadTarget by remember { mutableStateOf("root_back") }
+    // Preserve Home selection and focus across snapshot updates and Activity recreation.
+    var selectedCategory by rememberSaveable { mutableStateOf("movie") }
+    var lastFocusedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+    var lastFocusedHomeTarget by rememberSaveable { mutableStateOf("featured") }
+    var focusedDpadTarget by rememberSaveable { mutableStateOf("root_back") }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -4062,9 +4325,24 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
-    val featuredItem = visibleCatalogs.firstNotNullOfOrNull { catalog ->
-        catalog.items.firstOrNull()
+    val navigationFocusRequesters = remember { List(6) { FocusRequester() } }
+    val topSearchFocusRequester = remember { FocusRequester() }
+    val featuredItems = remember(visibleCatalogs) {
+        visibleCatalogs.flatMap { it.items }.take(5)
     }
+    var featuredIndex by rememberSaveable(snapshot.screen, selectedCategory) { mutableIntStateOf(0) }
+    LaunchedEffect(featuredItems) {
+        if (featuredItems.size > 1) {
+            while (true) {
+                delay(8_000)
+                featuredIndex = (featuredIndex + 1) % featuredItems.size
+            }
+        } else {
+            featuredIndex = 0
+        }
+    }
+    val featuredItem = featuredItems.getOrNull(featuredIndex)
+        ?: featuredItems.firstOrNull()
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
@@ -4321,26 +4599,82 @@ internal fun CineHubTvSessionScreen(
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 56.dp, vertical = 32.dp)
-                .focusRequester(rootFocusRequester)
-                .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 32.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .width(164.dp)
+                    .fillMaxHeight()
+                    .focusGroup()
+                    .testTag("compose-tv-navigation-rail"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 TvText(
                     "CineHub",
-                    style = TvMaterialTheme.typography.headlineLarge,
-                    color = Color.White
+                    style = TvMaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    modifier = Modifier
+                        .padding(start = 8.dp, bottom = 18.dp)
+                        .testTag("compose-tv-rail-brand")
                 )
-                Spacer(Modifier.width(20.dp))
-                TvText(
-                    snapshot.title,
-                    style = TvMaterialTheme.typography.titleLarge,
-                    color = Color(0xFFCBD5E1)
-                )
+                listOf(
+                    "home" to "Início",
+                    "search" to "Pesquisar",
+                    "library" to "Biblioteca",
+                    "addons" to "Addons",
+                    "settings" to "Configurações"
+                ).forEachIndexed { index, (route, label) ->
+                    TvButton(
+                        onClick = { onNavigate(route) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(navigationFocusRequesters[index])
+                            .dpadRoute(
+                                up = navigationFocusRequesters.getOrNull(index - 1),
+                                down = navigationFocusRequesters[index + 1],
+                                right = firstFocusRequester
+                            )
+                            .testTag("compose-tv-nav-$route")
+                    ) {
+                        TvText(if (snapshot.screen == route) "●  $label" else label)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TvButton(
+                    onClick = { onNavigate("home_customize") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(navigationFocusRequesters[5])
+                        .dpadRoute(
+                            up = navigationFocusRequesters[4],
+                            right = firstFocusRequester
+                        )
+                        .testTag("compose-tv-nav-home-customize")
+                ) {
+                    TvText("Personalizar Home")
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(rootFocusRequester)
+                    .focusGroup(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (snapshot.screen != "home") {
+                    TvText(
+                        "CineHub",
+                        style = TvMaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        modifier = Modifier.testTag("compose-tv-brand")
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 TvButton(
                     onClick = {
@@ -4369,6 +4703,8 @@ internal fun CineHubTvSessionScreen(
                         }
                         .dpadInputTrace("root_back")
                         .dpadRoute(
+                            left = navigationFocusRequesters.first(),
+                            right = topSearchFocusRequester,
                             down = when {
                                 snapshot.screen == "home" && featuredItem != null ->
                                     featuredFocusRequester
@@ -4379,15 +4715,38 @@ internal fun CineHubTvSessionScreen(
                                 snapshot.screen == "details" &&
                                     snapshot.detail?.episodes?.isNotEmpty() == true ->
                                     firstEpisodeFocusRequester
+                                snapshot.screen == "streams" &&
+                                    snapshot.streams?.let { streams ->
+                                        !streams.isBusy &&
+                                            streams.options.any { it.playable || it.external }
+                                    } == true -> firstStreamFocusRequester
                                 else -> null
                             }
                         )
                         .testTag("compose-tv-root-back")
                 ) { TvText("Voltar") }
+                TvButton(
+                    onClick = { onNavigate("search") },
+                    modifier = Modifier
+                        .focusRequester(topSearchFocusRequester)
+                        .dpadRoute(
+                            left = firstFocusRequester,
+                            down = if (snapshot.screen == "home" && featuredItem != null) {
+                                featuredFocusRequester
+                            } else {
+                                null
+                            }
+                        )
+                        .testTag("compose-tv-top-search")
+                ) {
+                    TvText("Pesquisar")
+                }
             }
             if (snapshot.screen == "home" && featuredItem != null) {
                 CineHubTvFeaturedHero(
                     item = featuredItem,
+                    slideIndex = featuredIndex,
+                    slideCount = featuredItems.size,
                     focusRequester = featuredFocusRequester,
                     onFocusUp = firstFocusRequester,
                     onFocusDown = categoryFocusRequesters[
@@ -4422,16 +4781,15 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.headlineMedium
                     )
                     TvText(
-                        "Você permite o envio de diagnósticos técnicos para ajudar a identificar " +
-                            "erros e melhorar o aplicativo?"
+                        "Você permite o envio de diagnósticos técnicos para ajudar a " +
+                            "identificar erros e melhorar o aplicativo?"
                     )
                     TvText(
                         "A participação é opcional e fica desativada por padrão. São enviados " +
-                            "somente categorias técnicas de erros, versão do app " +
-                            "quando disponível " +
-                            "e plataforma. Não enviamos títulos assistidos, histórico, addons, " +
-                            "URLs, magnets, arquivos, mensagens brutas ou seu endereço IP " +
-                            "para o GitHub."
+                            "somente categorias técnicas de erros, versão do app quando " +
+                            "disponível e plataforma. Não enviamos títulos assistidos, " +
+                            "histórico, addons, URLs, magnets, arquivos, mensagens brutas " +
+                            "ou seu endereço IP para o GitHub."
                     )
                     TvText(
                         "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
@@ -4444,8 +4802,12 @@ internal fun CineHubTvSessionScreen(
                         color = Color(0xFF9CA3AF)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TvButton(onClick = { onTelemetryConsent(false) }) { TvText("Não permitir") }
-                        TvButton(onClick = { onTelemetryConsent(true) }) { TvText("Permitir") }
+                        TvButton(onClick = { onTelemetryConsent(false) }) {
+                            TvText("Não permitir")
+                        }
+                        TvButton(onClick = { onTelemetryConsent(true) }) {
+                            TvText("Permitir")
+                        }
                     }
                 }
 
@@ -4477,7 +4839,8 @@ internal fun CineHubTvSessionScreen(
                         style = TvMaterialTheme.typography.titleLarge
                     )
                     LazyColumn(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
                             .focusRequester(addonsListFocusRequester)
                             .then(
                                 if (hasAddonFocusTarget) {
@@ -4640,13 +5003,17 @@ internal fun CineHubTvSessionScreen(
                                         if (option.playable) "play" else "external"
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth().then(
-                                    if (index == firstStreamFocusableIndex) {
-                                        Modifier.focusRequester(firstStreamFocusRequester)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                                modifier = Modifier.fillMaxWidth()
+                                    .testTag("compose-stream-option-$index")
+                                    .then(
+                                        if (index == firstStreamFocusableIndex) {
+                                            Modifier
+                                                .focusRequester(firstStreamFocusRequester)
+                                                .dpadRoute(up = firstFocusRequester)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             ) {
                                 Column(Modifier.fillMaxWidth()) {
                                     TvText(option.name)
@@ -4879,7 +5246,7 @@ internal fun CineHubTvSessionScreen(
                                                     Log.i(
                                                         "CineHubFocusDiag",
                                                         "tv focus target=category_$category " +
-                                                            "focused=true"
+                                                                "focused=true"
                                                     )
                                                 }
                                             }
@@ -4918,7 +5285,8 @@ internal fun CineHubTvSessionScreen(
                     }
                     LazyColumn(
                         state = catalogListState,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
                             .focusRequester(catalogListFocusRequester)
                             .then(
                                 if (firstVisibleCatalogIndex >= 0) {
@@ -4999,6 +5367,20 @@ internal fun CineHubTvSessionScreen(
                                                     }
                                                 }
                                             }
+                                            var cardFocused by remember(itemKey) {
+                                                mutableStateOf(false)
+                                            }
+                                            val cardPreviewBringIntoViewRequester = remember(itemKey) {
+                                                BringIntoViewRequester()
+                                            }
+                                            LaunchedEffect(cardFocused) {
+                                                if (cardFocused) {
+                                                    // Wait until the conditional preview has been composed
+                                                    // and measured before asking the LazyColumn to reveal it.
+                                                    withFrameNanos { }
+                                                    cardPreviewBringIntoViewRequester.bringIntoView()
+                                                }
+                                            }
                                             val catalogFocusModifier = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
@@ -5021,8 +5403,9 @@ internal fun CineHubTvSessionScreen(
                                                     onSelect(item)
                                                 },
                                                 modifier = Modifier
+                                                    .animateContentSize()
                                                     .width(184.dp)
-                                                    .height(250.dp)
+                                                    .height(if (cardFocused) 280.dp else 204.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5030,6 +5413,7 @@ internal fun CineHubTvSessionScreen(
                                                             itemFocusRequester
                                                     }
                                                     .onFocusChanged { state ->
+                                                        cardFocused = state.isFocused
                                                         if (
                                                             state.isFocused &&
                                                             (
@@ -5068,17 +5452,17 @@ internal fun CineHubTvSessionScreen(
                                                 Column(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalArrangement =
-                                                    Arrangement.spacedBy(8.dp),
+                                                        Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
                                                     if (!item.poster.isNullOrBlank()) {
                                                         AsyncImage(
                                                             model = item.poster,
                                                             contentDescription =
-                                                            "Pôster de ${item.title}",
+                                                                "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(176.dp)
+                                                                .height(136.dp)
                                                                 .clip(RoundedCornerShape(10.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
@@ -5086,7 +5470,7 @@ internal fun CineHubTvSessionScreen(
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(176.dp)
+                                                                .height(136.dp)
                                                                 .clip(RoundedCornerShape(10.dp))
                                                                 .background(Color(0xFF252B3A)),
                                                             contentAlignment = Alignment.Center
@@ -5111,6 +5495,41 @@ internal fun CineHubTvSessionScreen(
                                                             TvMaterialTheme.typography.bodySmall
                                                         )
                                                     }
+                                                    if (cardFocused &&
+                                                        (item.genres.isNotEmpty() ||
+                                                            item.rating.isNotBlank())
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .bringIntoViewRequester(
+                                                                    cardPreviewBringIntoViewRequester
+                                                                )
+                                                                .testTag(
+                                                                    "compose-tv-card-preview-${item.id}"
+                                                                ),
+                                                            verticalArrangement =
+                                                            Arrangement.spacedBy(3.dp)
+                                                        ) {
+                                                            if (item.genres.isNotEmpty()) {
+                                                                TvText(
+                                                                    item.genres.take(3)
+                                                                        .joinToString(" · ").take(52),
+                                                                    color = Color(0xFFCBD5E1),
+                                                                    style =
+                                                                    TvMaterialTheme.typography.bodySmall,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                            if (item.rating.isNotBlank()) {
+                                                                TvText(
+                                                                    "IMDb ${item.rating}/10",
+                                                                    color = Color(0xFFFFD166),
+                                                                    style =
+                                                                    TvMaterialTheme.typography.labelSmall
+                                                                )
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -5121,32 +5540,6 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "home",
-                    "search",
-                    "library",
-                    "addons",
-                    "settings",
-                    "home_customize"
-                ).forEach { route ->
-                    TvButton(
-                        onClick = {
-                            rootFocusRequester.saveFocusedChild()
-                            onNavigate(route)
-                        }
-                    ) {
-                        val label = if (route == "home_customize") {
-                            "Personalizar Home"
-                        } else {
-                            route.replaceFirstChar { it.uppercase() }
-                        }
-                        TvText(label)
-                    }
-                }
             }
         }
     }

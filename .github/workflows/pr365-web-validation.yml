@@ -1,0 +1,33 @@
+name: PR 365 web smoke validation
+
+on:
+  push:
+    branches: [fix/android-compose-shell-hide-webview]
+    paths:
+      - "web/app.js"
+      - "tests/web/smoke.mjs"
+      - "tests/web/android-updater-progress.test.mjs"
+      - ".github/workflows/pr365-web-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr365-web-validation
+  cancel-in-progress: false
+
+jobs:
+  web-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+      - name: Run complete web smoke suite
+        working-directory: tests/web
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install chromium
+          npm test

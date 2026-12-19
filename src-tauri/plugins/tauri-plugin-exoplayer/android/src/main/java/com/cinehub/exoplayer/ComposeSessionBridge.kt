@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
 import android.webkit.WebView
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -21,6 +22,7 @@ internal object ComposeSessionBridge {
         val id: String,
         var webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
+        var isResumed: Boolean = false,
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
@@ -40,6 +42,11 @@ internal object ComposeSessionBridge {
         // A Tauri WebView can be recreated while the Compose Activity survives.
         // Rebind the existing session instead of leaving emit() pointed at the old view.
         active?.webView = WeakReference(webView)
+        // Keep the runtime surface hidden throughout Activity detach/reattach gaps.
+        // A replacement WebView must never expose the HTML boot screen behind Compose.
+        if (active != null) {
+            hideRuntimeWebView(webView)
+        }
         Log.i(TAG, "stage=webview_registered attached=true")
     }
 
@@ -150,6 +157,10 @@ internal object ComposeSessionBridge {
         // onCreate() runs on the main thread, so the Activity has its initial state
         // before setContent() and does not need a large payload in its launch Intent.
         current.activity = WeakReference(composeActivity)
+        current.isResumed = false
+        // Tauri's WebView remains mounted as the data/JavaScript runtime, but must
+        // never draw a second UI underneath the full-screen native Compose shell.
+        hideRuntimeWebView(current.webView.get())
         Log.i(
             TAG,
             "stage=attach result=accepted revision=${initialSnapshot.revision} " +
@@ -191,11 +202,27 @@ internal object ComposeSessionBridge {
         return true
     }
 
-    /** Activity Compose atualmente anexada; usada como host visual do player nativo. */
+    /** Atualiza o estado foreground somente para a Activity dona da sessão ativa. */
     @Synchronized
-    fun foregroundActivity(): CineHubComposeShellActivity? =
-        (active?.activity?.get() as? CineHubComposeShellActivity)
-            ?.takeUnless { it.isFinishing || it.isDestroyed }
+    fun setActivityResumed(activity: Activity, sessionId: String, isResumed: Boolean) {
+        val current = active?.takeIf { it.id == sessionId } ?: return
+        if (current.activity?.get() !== activity) return
+        current.isResumed = isResumed
+    }
+
+    /** Activity Compose atualmente retomada; usada como host visual do player nativo. */
+    @Synchronized
+    fun foregroundActivity(): CineHubComposeShellActivity? {
+        val current = active ?: return null
+        val activity = current.activity?.get() as? CineHubComposeShellActivity ?: return null
+        return activity.takeIf {
+            ComposePlatformHooks.isForegroundEligible(
+                isResumed = current.isResumed,
+                isFinishing = it.isFinishing,
+                isDestroyed = it.isDestroyed
+            )
+        }
+    }
 
     @Synchronized
     fun cancelSession(sessionId: String) {
@@ -230,6 +257,41 @@ internal object ComposeSessionBridge {
         return true
     }
 
+    /** Sends bounded timing/state to the active WebView; media URLs and tokens are excluded. */
+    @Synchronized
+    fun emitPlayerProgress(
+        sessionId: String,
+        playbackId: String,
+        positionMs: Long,
+        durationMs: Long,
+        paused: Boolean,
+        ended: Boolean
+    ): Boolean {
+        if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
+            !playbackId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
+            positionMs < 0L || durationMs < 0L
+        ) {
+            return false
+        }
+        val current = active?.takeIf { it.id == sessionId } ?: return false
+        val webView = current.webView.get() ?: return false
+        val json = JSONObject().apply {
+            put("sessionId", sessionId)
+            put("playbackId", playbackId)
+            put("positionMs", positionMs)
+            put("durationMs", durationMs)
+            put("paused", paused)
+            put("ended", ended)
+        }.toString()
+        val script = "window.CineHubNative?.onPlayerProgress?.($json)"
+        mainHandler.post {
+            if (active === current && current.webView.get() === webView) {
+                webView.evaluateJavascript(script, null)
+            }
+        }
+        return true
+    }
+
     @Synchronized
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
@@ -239,6 +301,21 @@ internal object ComposeSessionBridge {
             current.activity = null
         } else {
             active = null
+        }
+    }
+
+    private fun hideRuntimeWebView(webView: WebView?) {
+        webView ?: return
+        val hide = Runnable {
+            val current = active
+            if (current?.webView?.get() === webView) {
+                webView.visibility = View.INVISIBLE
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hide.run()
+        } else {
+            mainHandler.post(hide)
         }
     }
 

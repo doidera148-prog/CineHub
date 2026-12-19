@@ -15,6 +15,15 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var selectedItemId by mutableStateOf<String?>(null)
     internal var isGoogleTv by mutableStateOf(true)
     internal var lastNavigation by mutableStateOf<String?>(null)
+    internal var selectedDetailAction by mutableStateOf<String?>(null)
+    internal var selectedDetailId by mutableStateOf<String?>(null)
+    internal var selectedDetailKind by mutableStateOf<String?>(null)
+    internal var selectedDetailContentKind by mutableStateOf<String?>(null)
+    internal var selectedStreamIndex by mutableStateOf<Int?>(null)
+    internal var selectedStreamAction by mutableStateOf<String?>(null)
+    internal var lastBackEvent by mutableStateOf<String?>(null)
+    internal var lastBackPayload by mutableStateOf<Map<String, String>>(emptyMap())
+    internal var backSessionId: String? = "compose-test-session-1234567890"
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -23,7 +32,14 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                 PreviewCatalog(
                     "Catálogo de teste",
                     listOf(
-                        PreviewItem("tt123", "movie", "", "Primeiro filme", ""),
+                        PreviewItem(
+                            "tt123",
+                            "movie",
+                            "",
+                            "Primeiro filme",
+                            "",
+                            poster = "https://example.com/poster.jpg"
+                        ),
                         PreviewItem("tt456", "movie", "", "Segundo filme", ""),
                         PreviewItem("tt789", "series", "", "Série de teste", ""),
                         PreviewItem("anime-1", "series", "anime", "Anime de teste", "")
@@ -43,6 +59,20 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ComposePlatformHooks.installBackHandler(
+            activity = this,
+            sessionId = { backSessionId },
+            screen = { snapshot.screen },
+            emit = { sessionId, event, payload ->
+                if (sessionId != backSessionId) {
+                    false
+                } else {
+                    lastBackEvent = event
+                    lastBackPayload = payload
+                    true
+                }
+            }
+        )
         setContent {
             if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
                 CineHubTvTheme {
@@ -75,8 +105,16 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     },
                     onSearch = {},
                     onSelect = { selectedItemId = it.id },
-                    onStreamSelect = { _, _, _, _ -> },
-                    onStreamPick = { _, _ -> },
+                    onStreamSelect = { action, id, kind, contentKind ->
+                        selectedDetailAction = action
+                        selectedDetailId = id
+                        selectedDetailKind = kind
+                        selectedDetailContentKind = contentKind
+                    },
+                    onStreamPick = { index, action ->
+                        selectedStreamIndex = index
+                        selectedStreamAction = action
+                    },
                     onAddonAction = { _, _ -> },
                     onAddonManualInstall = {},
                     onSettingsSave = {},

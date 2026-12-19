@@ -171,6 +171,27 @@ internal object ComposeSessionEventPolicy {
     }
 }
 
+/**
+ * Screens accepted by the long-lived JS -> Compose snapshot contract.
+ *
+ * Keep this list aligned with parseComposeSessionSnapshot and the native route
+ * renderer. Activity-based one-shot screens are intentionally not inferred here.
+ */
+internal object ComposeSessionScreenPolicy {
+    private val supportedScreens = setOf(
+        "home",
+        "search",
+        "details",
+        "streams",
+        "library",
+        "addons",
+        "settings",
+        "home_customize"
+    )
+
+    fun accepts(screen: String): Boolean = screen in supportedScreens
+}
+
 /** Rejects duplicate and out-of-order callbacks after Activity recreation/reconnect. */
 internal class ComposeSessionSequenceGuard(private val sessionId: String) {
     private var lastSequence = 0L
