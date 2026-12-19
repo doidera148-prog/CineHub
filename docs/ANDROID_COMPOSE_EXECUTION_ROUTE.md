@@ -212,7 +212,6 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - No SHA `89e17740fa7764bd4c5b12cba88ad53d56721239`, Build CineHub `50543761584`, CodeQL `50543761567` e Prettier `50543758811` passaram. No SHA c7609b20519be458f840bb1f6e91062b09e9e402, Prettier 50547037130 passou; Build 50547042396 e CodeQL 50547042375 estavam em execução na consulta. A formatação subsequente gerou o SHA 7dfb60519e20337254f24e39c45a60453ca59cea, para o qual novas execuções de Build, CodeQL e Prettier foram iniciadas. Os resultados do SHA 89e17740 não validam esses HEADs posteriores.
 - Evidência adicional no HEAD `89e17740`: `googleTvHomeTopBarOpensNativeSearchRouteWithDpad` também passou no AVD Google TV API 34. O XML do artefato `17333545233` registra 64 testes, 0 falhas, 0 erros e 14 skips esperados; os três testes citados nesta seção estão presentes sem `skipped`, `failure` ou `error`. Escopo comprovado: restauração da categoria/Billboard após recriação, invisibilidade WebView durante a janela de reanexação coberta e topbar/ação de pesquisa D-pad. Permanecem abertos o diagnóstico da tela azul, recuperação real de sessão, lifecycle/surface completo e demais gates Full Compose.
 
-
 ### Evidência — estado vazio de Addons (19/12/2026)
 
 - A tela Compose agora informa que os catálogos padrão são configurados automaticamente ao iniciar e aponta alternativas pela Comunidade e instalação manual quando a lista permanece vazia.
