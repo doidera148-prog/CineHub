@@ -1538,10 +1538,30 @@ private fun CineHubComposeAddons(
             }
             if (installed.length() == 0) {
                 item {
-                    Text(
-                        "Nenhum addon instalado.",
-                        color = Color.LightGray
-                    )
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF20283A)
+                        )
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Nenhum addon instalado.",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "O CineHub tenta configurar automaticamente os catálogos padrão ao iniciar. " +
+                                    "Se eles não aparecerem, confira sua conexão e use o catálogo da comunidade " +
+                                    "ou a instalação manual abaixo.",
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 13.sp,
+                                modifier = Modifier.testTag("compose-addons-onboarding")
+                            )
+                        }
+                    }
                 }
             }
             itemsIndexed((0 until installed.length()).toList()) { _, index ->

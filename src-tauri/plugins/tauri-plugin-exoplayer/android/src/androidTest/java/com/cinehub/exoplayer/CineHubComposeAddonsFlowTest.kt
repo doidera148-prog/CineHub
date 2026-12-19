@@ -38,4 +38,36 @@ class CineHubComposeAddonsFlowTest {
             )
         }
     }
+    @Test
+    fun emptyAddonStateExplainsAutomaticDefaultSetup() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val payload = """
+            {
+              "title": "Addons",
+              "installed": [],
+              "community": [],
+              "message": ""
+            }
+        """.trimIndent()
+        val intent =
+            Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, payload)
+
+        ActivityScenario.launch<CineHubComposeShellActivity>(intent).use {
+            val device = UiDevice.getInstance(instrumentation)
+            assertNotNull(
+                "O estado vazio deve explicar a configuração automática dos catálogos padrão",
+                device.wait(
+                    Until.findObject(By.textContains("O CineHub tenta configurar automaticamente")),
+                    10_000
+                )
+            )
+            assertNotNull(
+                "O catálogo da comunidade deve continuar disponível no onboarding",
+                device.findObject(By.text("Catálogo da comunidade"))
+            )
+        }
+    }
+
 }
