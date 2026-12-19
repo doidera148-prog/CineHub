@@ -313,9 +313,12 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] **Validar ownership e cleanup:** toda Activity/View/player deve ter proprietário único; cancelar coroutines, jobs, Flow collectors, timers, listeners, callbacks e referências em detach/destroy; nenhuma callback pode atualizar UI/sessão já encerrada.
 - [ ] **Registrar evidência reproduzível da tela azul:** teste instrumentado que percorra o fluxo completo e capture estado/IDs/eventos no instante da regressão; XML JUnit e logs sanitizados vinculados ao Build/job/SHA/AVD.
 
+
+
+**Auditoria inicial de ownership (19/12/2026):** `docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md`. Matriz estática concluída; gap A1 (revalidação de sessionId depois de enfileirar evento JS) identificado, mas impacto ainda não reproduzido. Não remover WebView nem classificar tela azul como resolvida com base nesta auditoria.
 ### P0 — Estado e eventos: uma fonte de verdade por domínio
 
-- [ ] **Criar matriz de ownership por estado:** rota/tela, categoria, filtro, conteúdo de catálogo, seleção, foco D-pad, posição de rolagem, Billboard, loading/error, sessão, player/progresso e configurações; para cada um definir autoridade (Compose, Rust/Tauri ou JS runtime), consumidores somente leitura e canal de atualização.
+- [x] **Criar matriz inicial de ownership por estado:** documentada em `docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md` (HEAD auditado 698c83c); autoridade, espelhos e canais estão mapeados estaticamente. **Pendente:** comprovar em runtime a ausência de dupla escrita e cobrir os interleavings da fila de eventos.
 - [ ] **Eliminar dupla escrita:** nenhum estado de navegação/visual pode ser alterado independentemente por Compose e JavaScript. Se o JS precisar emitir eventos, tratá-los como comandos versionados para o proprietário, não como segundo estado persistente.
 - [ ] **Definir contrato de snapshot unidirecional e explícito:** documentar produtor, versão, sessionId, routeId, categoryId, sequence/revision, timestamp quando necessário, validade e política de rejeição; snapshots não podem redefinir silenciosamente estado local mais recente.
 - [ ] **Auditar sincronização rota/categoria/conteúdo:** mudança de Filmes/Séries/Animes deve atualizar seleção e catálogo como uma transação coerente; impedir Billboard, cards, título e metadados de categorias diferentes no mesmo frame.
