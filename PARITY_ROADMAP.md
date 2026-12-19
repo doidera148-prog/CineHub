@@ -60,8 +60,8 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 
 ## Fase 1 — Home, Catálogos e Visual em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `web/`, `google-tv/`)
 
-- [ ] **Topbar Compose for TV:** identidade CineHub e ação Pesquisar nativa com destino Search e foco D-pad; sem perfil fictício.
-    - [ ] Validar foco e abertura da rota Search por D-pad/OK em teste instrumentado; implementação aguarda CI no HEAD atual.
+- [x] **Topbar Compose for TV:** identidade CineHub e ação Pesquisar nativa com destino Search e foco D-pad; sem perfil fictício.
+    - [x] `googleTvHomeTopBarOpensNativeSearchRouteWithDpad` aprovado no emulador Google TV API 34 (Build `50413078764`, job Android `155544208265`, SHA `396aa2662f59c351434ca8a70b2e71f7708cf347`; 75 testes, 10 skips esperados, 0 falhas).
 
 - [x] **Abertura e Sons:** Animação rápida inicial com som opcional e efeitos sonoros configuráveis na interface.
 - [ ] **Onboarding de Catálogos em Compose:** Tela inicial nativa em Jetpack Compose oferecendo adição em 1 clique de catálogos gratuitos padrão quando não houver addons instalados.
@@ -69,7 +69,7 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
     - [x] Portar a hierarquia essencial do Billboard dxbi para Google TV: imagem de fundo separada do pôster, logo com fallback textual, gêneros/metadados, CTA de detalhes, indicadores e rotação automática de 8 s entre até cinco títulos reais da categoria; mantém foco único e seleção D-pad. Continue Watching, Airing e My List permanecem fora desta entrega porque o snapshot Android atual não fornece esses dados.
     - [x] Garantir separação entre texto e pôster quando o addon não fornece backdrop: o pôster fica em coluna lateral e o texto mantém área própria; quando há backdrop, o Hero usa imagem de fundo com scrim para legibilidade. Teste instrumentado verifica que o fallback de pôster não invade a coluna de texto.
     - [x] Corrigir a geometria do foco do Hero na Google TV: shape retangular de 18 dp, sem escala de foco ou borda branca circular, com contorno lavanda; teste instrumentado verifica proporção horizontal e mantém seleção via D-pad.
-- [ ] **Navegação lateral persistente Google TV:** implementar e validar foco explícito entre conteúdo e rail com `FocusRequester`/`dpadRoute`, ordem vertical dos destinos, estado selecionado e abertura por OK; teste instrumentado cobre Billboard → Voltar → Início → Pesquisa. A geometria do Billboard usa pôster explícito no fixture para testar o fallback. Aguardar CI no HEAD atual antes de marcar qualquer subitem como concluído.
+- [x] **Navegação lateral persistente Google TV:** implementada com `FocusRequester`/`dpadRoute`, ordem vertical dos destinos e abertura por OK; `googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes` aprovado no emulador Google TV API 34 (Build `50413078764`, job Android `155544208265`, SHA `396aa2662f59c351434ca8a70b2e71f7708cf347`; 75 testes, 10 skips esperados, 0 falhas). A geometria do Billboard usa pôster explícito no fixture para validar o fallback.
 - [ ] **Cards Expansíveis com Prévia de Trailer:** Expansão suave ao focar pôster na `LazyRow` (`FocusRequester`) com gêneros, nota e trailer sem som via `AndroidView` + `ExoPlayer/Media3`.
 - [ ] **Continuar Assistindo e Minha Lista:** Fileiras horizontais (`LazyRow` + `androidx.tv.material3`) com miniaturas largas e barra de progresso sincronizada.
 - [ ] **Selos de Episódios e No Ar Esta Semana:** Badges de novos episódios e fileira (`LazyRow`) com contagem regressiva para próximos lançamentos.
