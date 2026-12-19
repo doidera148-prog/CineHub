@@ -62,6 +62,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -5366,6 +5368,15 @@ internal fun CineHubTvSessionScreen(
                                             var cardFocused by remember(itemKey) {
                                                 mutableStateOf(false)
                                             }
+                                            val cardBringIntoViewRequester = remember(itemKey) {
+                                                BringIntoViewRequester()
+                                            }
+                                            LaunchedEffect(cardFocused) {
+                                                if (cardFocused) {
+                                                    delay(350)
+                                                    cardBringIntoViewRequester.bringIntoView()
+                                                }
+                                            }
                                             val catalogFocusModifier = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
@@ -5392,6 +5403,7 @@ internal fun CineHubTvSessionScreen(
                                                     .width(184.dp)
                                                     .height(if (cardFocused) 280.dp else 204.dp)
                                                     .focusRequester(itemFocusRequester)
+                                                     .bringIntoViewRequester(cardBringIntoViewRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
                                                         catalogItemFocusRequesters[itemKey] =
