@@ -5743,7 +5743,7 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
                 (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
             ) return;
             if (selection?.action === 'retry') {
-                await loadStreams(kind, id, label, meta);
+                await loadStreams(kind, id, label, meta, expectedSessionContext);
                 return;
             }
             if (!selection?.selected) return;
