@@ -297,3 +297,80 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] CI completa aprovada no SHA final: Android Mobile/TV, instrumentados, lint, Rust, Clippy, cargo-deny, Web Smoke e builds desktop.
 - [ ] Revisão confirma contratos Tauri/JSON, proxy, torrent, tokens por stream/episódio e local-first sem regressões.
 - [ ] Atualizar evidências e só declarar Full Compose concluído após todos os gates.
+
+
+## Auditoria de conflitos entre Compose, WebView, JavaScript e Android legado — checklist obrigatório
+
+**Objetivo:** antes de corrigir novos sintomas visuais ou remover componentes antigos, identificar se há dois proprietários concorrentes para a mesma UI, estado, evento ou recurso Android. A convivência da WebView invisível com Compose é uma fronteira arquitetural intencional durante a migração: não remover runtime, comandos Tauri ou contratos JavaScript enquanto forem dependências reais. Esta auditoria não presume que todo sintoma da gravação seja causado pelo legado; cada hipótese deve ser classificada como **confirmada**, **descartada** ou **não reproduzida**, com evidência no SHA auditado.
+
+### P0 — Integridade de sessão, superfícies e ciclo de vida
+
+- [ ] **Inventariar todas as instâncias de UI/superfície:** Activity principal, Activity Compose, WebView runtime, conteúdo HTML de boot, Compose root, AndroidView, SurfaceView/TextureView do Media3, overlays, dialogs, windows e player Activity; documentar quem cria, anexa, mostra, oculta e destrói cada uma.
+- [ ] **Descartar UI Web visível em qualquer transição:** startup frio/quente, attach/detach, onCreate/onNewIntent, onStart/onResume/onPause/onStop/onDestroy, background/foreground, recriação, retorno de player, falha de ponte, baixa memória e encerramento de sessão.
+- [ ] **Rastrear a origem da tela azul/boot:** instrumentar timestamps e IDs de Activity, sessão Compose, WebView, Surface e rota; identificar se o frame azul vem do HTML boot, fundo da Activity, Surface sem frame, player ou reinicialização real. Não classificar por cor apenas.
+- [ ] **Garantir uma única Activity/sessão Compose proprietária:** impedir Activity duplicada, openComposeSession concorrente, beginSession repetido, attach de sessão antiga e callbacks após detach; documentar idempotência e comportamento em chamadas repetidas.
+- [ ] **Verificar concorrência entre attach/detach e registro da WebView:** cobrir WebView criada/substituída antes, durante e depois do attach; confirmar INVISIBLE, não interativa e sem flash de boot em todos os intervalos, inclusive recriação rápida.
+- [ ] **Auditar lifecycle de Surface/Media3:** identificar se Compose, WebView ou player compartilham/recriam superfícies; testar perda/retomada de Surface, resize, retorno do player e decoder sem frame azul/preto nem dois players ativos.
+- [ ] **Validar ownership e cleanup:** toda Activity/View/player deve ter proprietário único; cancelar coroutines, jobs, Flow collectors, timers, listeners, callbacks e referências em detach/destroy; nenhuma callback pode atualizar UI/sessão já encerrada.
+- [ ] **Registrar evidência reproduzível da tela azul:** teste instrumentado que percorra o fluxo completo e capture estado/IDs/eventos no instante da regressão; XML JUnit e logs sanitizados vinculados ao Build/job/SHA/AVD.
+
+### P0 — Estado e eventos: uma fonte de verdade por domínio
+
+- [ ] **Criar matriz de ownership por estado:** rota/tela, categoria, filtro, conteúdo de catálogo, seleção, foco D-pad, posição de rolagem, Billboard, loading/error, sessão, player/progresso e configurações; para cada um definir autoridade (Compose, Rust/Tauri ou JS runtime), consumidores somente leitura e canal de atualização.
+- [ ] **Eliminar dupla escrita:** nenhum estado de navegação/visual pode ser alterado independentemente por Compose e JavaScript. Se o JS precisar emitir eventos, tratá-los como comandos versionados para o proprietário, não como segundo estado persistente.
+- [ ] **Definir contrato de snapshot unidirecional e explícito:** documentar produtor, versão, sessionId, routeId, categoryId, sequence/revision, timestamp quando necessário, validade e política de rejeição; snapshots não podem redefinir silenciosamente estado local mais recente.
+- [ ] **Auditar sincronização rota/categoria/conteúdo:** mudança de Filmes/Séries/Animes deve atualizar seleção e catálogo como uma transação coerente; impedir Billboard, cards, título e metadados de categorias diferentes no mesmo frame.
+- [ ] **Auditar foco e navegação:** Compose é autoridade do foco D-pad e posição visual; eventos JS não podem redefinir foco/rota incidentalmente. Back, deep links, notificações e retorno do player devem entrar por comandos explícitos.
+- [ ] **Auditar estados de loading/empty/error/retry:** definir quem inicia/finaliza loading, como cancelar requests e como manter último conteúdo válido; respostas vazias/erro não podem ser interpretadas como ordem para limpar a Home sem contrato explícito.
+- [ ] **Definir precedência para restauração:** estado salvo (rememberSaveable/local store), snapshot recebido e estado inicial devem ter ordem determinística; Activity recreation não pode restaurar um valor antigo sobre uma interação mais recente.
+
+### P0 — Concorrência e segurança da ponte JS ↔ Kotlin ↔ Tauri
+
+- [ ] **Mapear todos os emissores e receptores:** @JavascriptInterface, evaluateJavascript, eventos Tauri, comandos, callbacks do plugin, listeners e handlers de web/app.js; registrar direção, payload, thread, lifecycle e consumidor.
+- [ ] **Rastrear eventos duplicados/fora de ordem:** verificar listeners registrados mais de uma vez, inicialização repetida do JS, retries concorrentes, callback reentrante, promises não canceladas e resposta tardia de rota anterior.
+- [ ] **Aplicar identidade e sequência a cada atualização assíncrona:** associar respostas a sessão, rota, categoria e geração/requestId; rejeitar IDs antigos, duplicados, cancelados, malformados e fora de ordem no ponto de entrada.
+- [ ] **Testar interleavings determinísticos:** A→B→A rápido; Home→Settings→Home; Animes→Filmes com resposta Animes atrasada; sessão N encerrada antes da resposta N; retry concorrente; WebView substituída com callback pendente.
+- [ ] **Auditar callbacks após destruição:** nenhuma resposta JS/Tauri pode chamar Activity antiga, View destruída ou atualizar snapshot depois do encerramento; validar cancelamento e tratamento de evaluateJavascript/bridge sem Activity.
+- [ ] **Validar payloads ausentes, inválidos e incompatíveis:** versão desconhecida, campos ausentes, IDs vazios, tipo incorreto, tamanho excessivo, JSON inválido, null, array duplicado e payload parcial; falhar de forma degradada sem crash ou tela vazia.
+- [ ] **Manter contratos e segurança:** não alterar nomes/formatos de comandos Tauri, @JavascriptInterface, rotas proxy/torrent, limites 8 MiB/2 MiB, tokens por stream/episódio e bloqueios SSRF; logs não podem incluir tokens, credenciais ou IPs privados.
+- [ ] **Testar isolamento entre sessões/episódios:** evento do player, legenda, progresso, stream ou addon anterior não pode contaminar a sessão atual; confirmar tokens e callbacks por stream/episódio.
+
+### P1 — Inventário e isolamento do legado visual
+
+- [ ] **Catalogar HTML visível e acionável:** todos os elementos de web/index.html, templates dinâmicos, modais, toast, sidebar, player, menus, formulários, estados de boot/offline/busy e elementos criados por JS.
+- [ ] **Catalogar CSS que ainda afeta superfícies Android:** style.css, google-tv.css e estilos inline; mapear regras globais, position: fixed, z-index, viewport, safe area, transforms, dimensões e overlays. Confirmar se cada regra é usada apenas no runtime invisível ou pode influenciar conteúdo/superfície compartilhada.
+- [ ] **Catalogar JS ainda executado no Android:** inicialização de app.js, lib.js, tv-mode.js, remote-navigation.js, accessibility.js, torrent-playback.js, kodi.js e módulos relacionados; separar lógica de dados/contratos de lógica de apresentação/eventos de navegação.
+- [ ] **Para cada elemento legado, classificar:** (a) UI migrada para Compose; (b) runtime não visual necessário; (c) código redundante comprovado; (d) dependência desconhecida. Não remover itens das classes (b) ou (d).
+- [ ] **Provar que nenhum HTML/CSS é apresentado:** auditar visibilidade, alpha, tamanho, foco, acessibilidade, touch, teclado, D-pad, acessibilidade Android e captura de tela; INVISIBLE deve ser mantido em todas as transições, sem fallback que revele WebView.
+- [ ] **Verificar que UI Compose não depende acidentalmente de DOM:** inventariar seletores, IDs, data-* attributes, callbacks e evaluateJavascript consumidos pela UI nativa; preservar contratos até existir substituição e testes.
+- [ ] **Separar ações de negócio de ações visuais:** JS pode continuar responsável por chamadas Tauri/rede/serialização necessárias, mas não deve abrir sidebar/modal/toast/rota visual concorrente à Compose.
+- [ ] **Não remover web/ ou WebView por antecipação:** qualquer remoção exige prova de ausência de chamadas/contratos ativos, paridade de dados, testes Mobile/TV e plano de rollback; não adicionar dependências nem migrar frontend para framework.
+
+### P1 — Player, Android Views e recursos compartilhados
+
+- [ ] **Mapear superfícies e donos do player:** ExoPlayer/Media3, PlayerView/AndroidView, SurfaceView/TextureView, MediaSession, player Activity, Compose overlays e callbacks JS; garantir uma instância por sessão/plataforma.
+- [ ] **Verificar duplicidade de listeners e eventos de progresso:** TimeChanged/PausedChanged/Ended, playback state, analytics/telemetria e persistência; cada listener deve ser registrado uma vez e removido no lifecycle correto.
+- [ ] **Validar transições Home→Player→Home:** manter categoria, scroll, foco e catálogo; nenhum callback do player deve reconstruir Home ou revelar runtime Web.
+- [ ] **Verificar conflitos de orientação, immersive mode, system UI e window flags:** identificar Activity que altera orientação/barras/screen-on/brightness; evitar restauração concorrente por Activity legada.
+- [ ] **Verificar concorrência de imagem, catálogo e player em TV Boxes:** não duplicar downloads/decoders/players; limitar retenção de bitmap, listeners e buffers; preservar restrições de RAM/I/O.
+
+### P2 — Estratégia de desativação segura e simplificação
+
+- [ ] **Construir matriz de dependência antes de desativar qualquer caminho legado:** símbolo/arquivo → chamadores → contratos → substituto Compose/Rust → testes → evidência. Não remover por busca textual isolada.
+- [ ] **Desativar uma única responsabilidade redundante por ciclo:** manter feature flag/rollback quando aplicável; não remover simultaneamente boot, ponte, navegação e player.
+- [ ] **Eliminar somente emissores visuais duplicados comprovados:** impedir JS de abrir UI já migrada, mantendo comandos de dados e integrações ainda necessários.
+- [ ] **Remover listeners, timers e callbacks redundantes após provar ausência de consumidores:** teste deve falhar se houver registro duplicado ou callback pós-destroy.
+- [ ] **Documentar dependências restantes da WebView e critério de remoção:** runtime só poderá ser removido quando todas as dependências não visuais tiverem substituto testado.
+
+### P3 — Matriz de auditoria, testes e evidências
+
+- [ ] **Manter matriz de hipóteses:** cada possível conflito deve ser classificado como confirmado, descartado ou não reproduzido; registrar sintoma, mecanismo, arquivos/símbolos, reprodução, teste, SHA e evidência. Não converter suspeita em bug confirmado.
+- [ ] **Criar teste de propriedade de estado:** verificar que somente o proprietário definido altera rota/categoria/foco/conteúdo e que eventos de consumidores não sobrescrevem o estado.
+- [ ] **Criar testes de ponte e concorrência:** duplicação de listener, resposta atrasada, ordem invertida, cancelamento, sessão antiga, Activity destruída e WebView substituída.
+- [ ] **Criar testes lifecycle/surface:** cold start, warm start, attach/detach, recreate, background/foreground, retorno de player, perda de Surface, baixa memória e encerramento.
+- [ ] **Criar teste de não exposição Web:** verificar invisibilidade e ausência de interação/semântica acessível em todos os estados e transições.
+- [ ] **Executar Mobile e Google TV separadamente:** instrumented tests sem skips dos novos casos, além de lint/KtLint, Rust tests/Clippy, Web Smoke e builds desktop conforme o workflow.
+- [ ] **Registrar para cada item:** teste/classe/método, workflow, job, SHA exato, AVD/API, XML JUnit/log sanitizado e resultado; nenhum workflow antigo/em andamento ou teste skipped vale como evidência.
+- [ ] **Atualizar inventário e PR preservando checklists existentes:** não apagar subtarefas, evidências ou itens já concluídos; não marcar auditoria como concluída sem cobertura de todas as superfícies.
+
+**Critério de saída:** nenhum componente legado é removido nesta etapa apenas por suspeita. Primeiro concluir a matriz de ownership, os fluxos de eventos/lifecycle e a classificação das hipóteses. Depois selecionar uma única correção de maior impacto por ciclo, mantendo a WebView invisível como runtime até provar que suas responsabilidades foram substituídas.
