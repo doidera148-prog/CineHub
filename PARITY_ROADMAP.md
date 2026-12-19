@@ -71,6 +71,8 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
     - [x] Corrigir a geometria do foco do Hero na Google TV: shape retangular de 18 dp, sem escala de foco ou borda branca circular, com contorno lavanda; teste instrumentado verifica proporção horizontal e mantém seleção via D-pad.
 - [x] **Navegação lateral persistente Google TV:** implementada com `FocusRequester`/`dpadRoute`, ordem vertical dos destinos e abertura por OK; `googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes` aprovado no emulador Google TV API 34 (Build `50413078764`, job Android `155544208265`, SHA `396aa2662f59c351434ca8a70b2e71f7708cf347`; 75 testes, 10 skips esperados, 0 falhas). A geometria do Billboard usa pôster explícito no fixture para validar o fallback.
 - [ ] **Cards Expansíveis com Prévia de Trailer:** Expansão suave ao focar pôster na `LazyRow` (`FocusRequester`) com gêneros, nota e trailer sem som via `AndroidView` + `ExoPlayer/Media3`.
+    - [x] Google TV: expande somente o cartão com foco D-pad, exibindo gêneros e nota IMDb validados; anima apenas a altura, mantém largura/ordem da LazyRow estáveis e reutiliza a imagem de pôster já carregada. Teste `focusedCatalogCardExpandsMetadataAndCollapsesWhenFocusMoves` cobre expansão, metadados e recolhimento ao mover o foco.
+    - [ ] Trailer mutado: pendente de player de prévia compartilhado e lifecycle isolado; não criar um ExoPlayer por cartão nem iniciar downloads/decoders ao compor a fileira, para preservar RAM/CPU em TV Boxes de entrada.
 - [ ] **Continuar Assistindo e Minha Lista:** Fileiras horizontais (`LazyRow` + `androidx.tv.material3`) com miniaturas largas e barra de progresso sincronizada.
 - [ ] **Selos de Episódios e No Ar Esta Semana:** Badges de novos episódios e fileira (`LazyRow`) com contagem regressiva para próximos lançamentos.
 - [ ] **Personalização da Home:** Tela Compose (`LazyColumn` + `FocusRequester`) para reordenar, ocultar e renomear fileiras, salvando por perfil em `src-tauri/src/store.rs`.
@@ -81,7 +83,7 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 - [ ] **Temas, Cor Dinâmica e Zoom:** Cores de destaque, extração de cor da capa mantendo contraste no tema Jetpack Compose e CSS local, grade clássica e zoom de interface.
 - [ ] **Títulos Já Assistidos:** Opção para esmaecer ou ocultar obras concluídas nas listas e buscas (`LazyRow`/`LazyColumn`).
 - [ ] **Navegação Horizontal e Ver Todos:** Rolagem fluida (`LazyRow` + `LazyColumn` com `FocusRequester`), pôsteres adaptativos e tela nativa "Ver Todos" em Compose.
-    - [ ] Google TV: substituir a navegação inferior por rail lateral persistente (Início, Pesquisa, Biblioteca, Addons e Configurações), manter Personalizar Home como ação separada e cobrir abertura das rotas/foco D-pad em teste instrumentado; implementação publicada, aguardando CI do HEAD.
+    - [x] Google TV: substituir a navegação inferior por rail lateral persistente (Início, Pesquisa, Biblioteca, Addons e Configurações), manter Personalizar Home como ação separada e cobrir abertura das rotas/foco D-pad em teste instrumentado; aprovado no Build `50413078764`, job Android `155544208265`, SHA `396aa2662f59c351434ca8a70b2e71f7708cf347`.
 
 ## Fase 2 — Detalhes, Metadados e Streams em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
 

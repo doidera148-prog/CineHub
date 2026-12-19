@@ -786,6 +786,64 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun focusedCatalogCardExpandsMetadataAndCollapsesWhenFocusMoves() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Catálogo de foco",
+                        listOf(
+                            PreviewItem(
+                                id = "tv-expand-1",
+                                kind = "movie",
+                                contentKind = "",
+                                title = "Filme em foco",
+                                subtitle = "2026 · movie",
+                                genres = listOf("Drama", "Aventura"),
+                                rating = "8.7"
+                            ),
+                            PreviewItem(
+                                id = "tv-expand-2",
+                                kind = "movie",
+                                contentKind = "",
+                                title = "Segundo filme",
+                                subtitle = "2025 · movie",
+                                genres = listOf("Comédia"),
+                                rating = "7.4"
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1")
+            .assertExists()
+            .assertIsDisplayed()
+            .assertTextContains("Drama")
+            .assertTextContains("IMDb 8.7/10")
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1")
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2")
+            .assertExists()
+            .assertTextContains("IMDb 7.4/10")
+    }
+
+    @Test
     fun dpadEntrySkipsEmptyCatalogsAndFocusesTheFirstAvailableItem() {
         assumeGoogleTvDevice()
         composeRule.activity.showSnapshot(
@@ -1092,13 +1150,15 @@ class CineHubComposeShellActivityTest {
             "id":"tt123","name":"Filme de teste","releaseInfo":"2026","type":"movie",
             "poster":"https://img.example/poster.jpg",
             "background":"https://img.example/backdrop.jpg",
-            "logo":"https://img.example/logo.png","genres":["Drama","Aventura"]}]}]}
+            "logo":"https://img.example/logo.png","genres":["Drama","Aventura"],
+            "imdbRating":"8.7"}]}]}
             """.trimIndent()
         val item = parsePreviewCatalogs(payload).single().items.single()
         assertEquals("tt123", item.id)
         assertEquals("https://img.example/backdrop.jpg", item.backdrop)
         assertEquals("https://img.example/logo.png", item.logo)
         assertEquals(listOf("Drama", "Aventura"), item.genres)
+        assertEquals("8.7", item.rating)
     }
 
     @Test

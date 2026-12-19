@@ -35,6 +35,7 @@ import android.view.KeyEvent
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -724,7 +725,8 @@ internal data class PreviewItem(
     val poster: String? = null,
     val backdrop: String? = null,
     val logo: String? = null,
-    val genres: List<String> = emptyList()
+    val genres: List<String> = emptyList(),
+    val rating: String = ""
 )
 
 internal data class PreviewCatalog(
@@ -876,7 +878,12 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
                                                 .takeIf(String::isNotBlank)?.let(::add)
                                         }
                                     }
-                                }.orEmpty()
+                                }.orEmpty(),
+                                rating = meta.optString("imdbRating").trim()
+                                    .takeIf { value ->
+                                        value.toDoubleOrNull()?.let { it in 0.0..10.0 } == true
+                                    }
+                                    ?.take(4).orEmpty()
                             )
                         )
                     }
@@ -5352,6 +5359,9 @@ internal fun CineHubTvSessionScreen(
                                                     }
                                                 }
                                             }
+                                            var cardFocused by remember(itemKey) {
+                                                mutableStateOf(false)
+                                            }
                                             val catalogFocusModifier = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
@@ -5374,8 +5384,9 @@ internal fun CineHubTvSessionScreen(
                                                     onSelect(item)
                                                 },
                                                 modifier = Modifier
+                                                    .animateContentSize()
                                                     .width(184.dp)
-                                                    .height(250.dp)
+                                                    .height(if (cardFocused) 302.dp else 250.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5383,6 +5394,7 @@ internal fun CineHubTvSessionScreen(
                                                             itemFocusRequester
                                                     }
                                                     .onFocusChanged { state ->
+                                                        cardFocused = state.isFocused
                                                         if (
                                                             state.isFocused &&
                                                             (
@@ -5463,6 +5475,37 @@ internal fun CineHubTvSessionScreen(
                                                             style =
                                                             TvMaterialTheme.typography.bodySmall
                                                         )
+                                                    }
+                                                    if (cardFocused &&
+                                                        (item.genres.isNotEmpty() ||
+                                                            item.rating.isNotBlank())
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.testTag(
+                                                                "compose-tv-card-preview-${item.id}"
+                                                            ),
+                                                            verticalArrangement =
+                                                            Arrangement.spacedBy(3.dp)
+                                                        ) {
+                                                            if (item.genres.isNotEmpty()) {
+                                                                TvText(
+                                                                    item.genres.take(3)
+                                                                        .joinToString(" · ").take(52),
+                                                                    color = Color(0xFFCBD5E1),
+                                                                    style =
+                                                                    TvMaterialTheme.typography.bodySmall,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                            if (item.rating.isNotBlank()) {
+                                                                TvText(
+                                                                    "IMDb ${item.rating}/10",
+                                                                    color = Color(0xFFFFD166),
+                                                                    style =
+                                                                    TvMaterialTheme.typography.labelSmall
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
