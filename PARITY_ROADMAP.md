@@ -103,7 +103,6 @@ A gravação anexada mostra a Home em navegação real por D-pad, mudança de ca
 - [ ] **Cobertura instrumentada de regressão:** adicionar teste que percorra as categorias e Configurações, injete respostas de catálogo atrasadas/fora de ordem e confirme que o conteúdo atual permanece exibido; incluir estado vazio/erro/retry e asserções de foco.
 - [ ] **Evidência de aceite:** anexar XML JUnit, classe/métodos, Build, job, SHA e AVD Google TV API 34; exigir zero failures/errors e confirmar que o novo teste não foi skipped. Capturas/gravação complementam, mas não substituem asserções instrumentadas.
 
-
 ### Auditoria detalhada por prioridade — gravação Google TV de 2026-12-19
 
 **Fonte e limites:** vídeo horizontal de 51,5 s, 1.366 frames (26,5102 fps; 1920×1072), revisado em sequência por amostras de 0,5 s e comparação dos trechos de transição. A gravação confirma o que aparece na tela, mas não identifica sozinha a causa interna. Todos os itens abaixo permanecem pendentes; não são declarações de bugs já reproduzidos em teste. A orientação da interface está correta no vídeo e não deve ser alterada por esta auditoria.
