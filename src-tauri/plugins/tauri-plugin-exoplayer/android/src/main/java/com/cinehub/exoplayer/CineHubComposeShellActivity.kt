@@ -5445,7 +5445,7 @@ internal fun CineHubTvSessionScreen(
                                                                 "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(176.dp)
+                                                                .height(136.dp)
                                                                 .clip(RoundedCornerShape(10.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
@@ -5453,7 +5453,7 @@ internal fun CineHubTvSessionScreen(
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(176.dp)
+                                                                .height(136.dp)
                                                                 .clip(RoundedCornerShape(10.dp))
                                                                 .background(Color(0xFF252B3A)),
                                                             contentAlignment = Alignment.Center
