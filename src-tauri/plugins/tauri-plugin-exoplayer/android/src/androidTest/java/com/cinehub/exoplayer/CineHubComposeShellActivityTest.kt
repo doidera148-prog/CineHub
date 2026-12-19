@@ -158,8 +158,18 @@ class CineHubComposeShellActivityTest {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
 
-        // Target the category control, not the navigation rail item with the same label.
-        composeRule.onNodeWithTag("compose-category-anime").performClick()
+        // Exercise the same remote-control path used on a real Google TV device.
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime").assertIsFocused()
+        device.pressDPadCenter()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-category-anime")
             .assertTextContains("✓ Animes")
