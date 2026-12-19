@@ -686,7 +686,8 @@ class CineHubComposeShellActivityTest {
     fun googleTvHomeTopBarOpensNativeSearchRouteWithDpad() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-brand").assertExists()
+        composeRule.onNodeWithTag("compose-tv-brand").assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-tv-rail-brand").assertExists()
         composeRule.onNodeWithTag("compose-tv-top-search").assertExists()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -827,7 +828,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
-        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1")
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertExists()
             .assertIsDisplayed()
             .assertTextContains("Drama")
@@ -836,9 +837,9 @@ class CineHubComposeShellActivityTest {
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
-        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1")
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertDoesNotExist()
-        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2")
+        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2", useUnmergedTree = true)
             .assertExists()
             .assertTextContains("IMDb 7.4/10")
     }

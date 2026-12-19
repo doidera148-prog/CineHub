@@ -4131,7 +4131,7 @@ private fun CineHubTvFeaturedHero(
             onClick = { onSelect(item) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
+                .height(228.dp)
                 .focusRequester(focusRequester)
                 .onGloballyPositioned { onTargetPositioned() }
                 .dpadInputTrace("hero")
@@ -4184,9 +4184,7 @@ private fun CineHubTvFeaturedHero(
                 } else if (!item.poster.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxWidth(0.42f)
-                            .fillMaxHeight()
+                            .fillMaxSize()
                             .testTag("compose-tv-featured-art")
                     ) {
                         AsyncImage(
@@ -4202,9 +4200,9 @@ private fun CineHubTvFeaturedHero(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                0f to Color(0xF0090B12),
-                                0.52f to Color(0xCC090B12),
-                                1f to Color(0x22090B12)
+                                0f to Color(0xE6090B12),
+                                0.58f to Color(0x88090B12),
+                                1f to Color(0x33090B12)
                             )
                         )
                 )
@@ -4598,7 +4596,7 @@ internal fun CineHubTvSessionScreen(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 36.dp, vertical = 24.dp),
+                .padding(horizontal = 32.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Column(
@@ -4613,7 +4611,9 @@ internal fun CineHubTvSessionScreen(
                     "CineHub",
                     style = TvMaterialTheme.typography.headlineMedium,
                     color = Color.White,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 18.dp)
+                    modifier = Modifier
+                        .padding(start = 8.dp, bottom = 18.dp)
+                        .testTag("compose-tv-rail-brand")
                 )
                 listOf(
                     "home" to "Início",
@@ -4658,15 +4658,17 @@ internal fun CineHubTvSessionScreen(
                     .fillMaxHeight()
                     .focusRequester(rootFocusRequester)
                     .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TvText(
-                    "CineHub",
-                    style = TvMaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    modifier = Modifier.testTag("compose-tv-brand")
-                )
+                if (snapshot.screen != "home") {
+                    TvText(
+                        "CineHub",
+                        style = TvMaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        modifier = Modifier.testTag("compose-tv-brand")
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 TvButton(
                     onClick = {
@@ -5386,7 +5388,7 @@ internal fun CineHubTvSessionScreen(
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .width(184.dp)
-                                                    .height(if (cardFocused) 302.dp else 250.dp)
+                                                    .height(if (cardFocused) 244.dp else 204.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
