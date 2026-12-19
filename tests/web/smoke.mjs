@@ -2445,7 +2445,9 @@ async function checkAndroidComposeSessionQueueIsolation() {
         }),
     );
     if (!queuedAccepted)
-        failures.push("[android-compose-session] evento válido não entrou na fila");
+        failures.push(
+            "[android-compose-session] evento válido não entrou na fila",
+        );
     await page.evaluate(() => {
         window.__nextComposeSessionId = "session_9876543210";
     });
