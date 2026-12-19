@@ -2448,6 +2448,28 @@ async function checkAndroidComposeSessionQueueIsolation() {
         failures.push(
             "[android-compose-session] evento válido não entrou na fila",
         );
+    const overflowAccepted = await page.evaluate(() => {
+        for (let sequence = 3; sequence <= 64; sequence += 1) {
+            if (
+                !window.CineHubNative.onEvent({
+                    sessionId: window.CineHubNative.sessionId,
+                    sequence,
+                    type: "focus_changed",
+                    payload: {},
+                })
+            ) return true;
+        }
+        return window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 65,
+            type: "focus_changed",
+            payload: {},
+        });
+    });
+    if (overflowAccepted)
+        failures.push(
+            "[android-compose-session] fila aceitou evento além do limite de 64",
+        );
     await page.evaluate(() => {
         window.__nextComposeSessionId = "session_9876543210";
     });

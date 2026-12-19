@@ -341,6 +341,7 @@ window.addEventListener('cinehub:native-session-event', (event) => {
 });
 
 async function loadComposeAddons(message = '', expectedSessionContext = null) {
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     let response;
     try {
         response = await call('list_addons');
@@ -366,6 +367,7 @@ async function loadComposeAddons(message = '', expectedSessionContext = null) {
         }, expectedSessionContext);
         return;
     }
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     const installed = (Array.isArray(response) ? response : []).slice(0, 80);
     const urls = Object.create(null);
     const installedItems = installed
@@ -801,6 +803,7 @@ async function handleNativeComposeEvent(event) {
                             id,
                             meta.name || 'Título',
                             meta,
+                            sessionContext,
                         );
                     } else {
                         throw new Error('metadata_missing');
@@ -5447,7 +5450,8 @@ function seriesEpisodeFallbackId(kind, id, meta) {
 
 // Fontes do título. Respostas de cliques antigos (outro episódio) são descartadas.
 let streamsSeq = 0;
-async function loadStreams(kind, id, label, meta) {
+async function loadStreams(kind, id, label, meta, expectedSessionContext = null) {
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     const seq = ++streamsSeq;
     const streamsStartedAt = Date.now();
     const composeSession =
@@ -5463,6 +5467,7 @@ async function loadStreams(kind, id, label, meta) {
     let result;
     try {
         result = await call('streams', { kind, id });
+        if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
 
         // Compatibilidade com catálogos que usam o IMDb próprio do episódio.
         // Primeiro consultamos o ID original; só fazemos uma segunda consulta quando
@@ -5475,6 +5480,7 @@ async function loadStreams(kind, id, label, meta) {
                         kind,
                         id: fallbackId,
                     });
+                    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
                     const fallbackStreams = Array.isArray(
                         fallbackResult?.streams,
                     )
@@ -5518,6 +5524,7 @@ async function loadStreams(kind, id, label, meta) {
         });
         if (
             seq === streamsSeq &&
+            (!expectedSessionContext || isCurrentComposeEvent(expectedSessionContext)) &&
             /Android/i.test(navigator.userAgent) &&
             window.CineHubNative.sessionId
         ) {
@@ -5536,7 +5543,7 @@ async function loadStreams(kind, id, label, meta) {
                 errorCount: 0,
                 options: [],
                 message: streamFailureMessage(err),
-            });
+            }, expectedSessionContext);
             return;
         }
         if (seq === streamsSeq) {
@@ -5556,7 +5563,10 @@ async function loadStreams(kind, id, label, meta) {
         }
         return;
     }
-    if (seq !== streamsSeq) return;
+    if (
+        seq !== streamsSeq ||
+        (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
+    ) return;
     logEvent('INFO', 'busca de fontes concluída', {
         source: 'addon_streams',
         component: 'addon_client',
@@ -5672,7 +5682,7 @@ async function loadStreams(kind, id, label, meta) {
             label,
             meta,
         };
-        await window.CineHubNative.updateSession('streams', payload);
+        await window.CineHubNative.updateSession('streams', payload, expectedSessionContext);
         return;
     }
 
@@ -5720,7 +5730,10 @@ async function loadStreams(kind, id, label, meta) {
                 'plugin:exoplayer|open_compose_streams',
                 { payload },
             );
-            if (seq !== streamsSeq) return;
+            if (
+                seq !== streamsSeq ||
+                (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
+            ) return;
             if (selection?.action === 'retry') {
                 await loadStreams(kind, id, label, meta);
                 return;
