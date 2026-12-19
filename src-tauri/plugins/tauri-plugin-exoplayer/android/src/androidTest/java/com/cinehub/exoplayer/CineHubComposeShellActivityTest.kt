@@ -154,6 +154,23 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomeCategorySelectionSurvivesActivityRecreation() {
+        assumeGoogleTvDevice()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Animes").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Anime de teste")
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .assertTextContains("Anime de teste")
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

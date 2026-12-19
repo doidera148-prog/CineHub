@@ -86,6 +86,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -4309,11 +4310,11 @@ internal fun CineHubTvSessionScreen(
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
-    // Preserve the selected category and its focus across snapshot-driven route changes.
-    var selectedCategory by remember { mutableStateOf("movie") }
-    var lastFocusedCategoryIndex by remember { mutableStateOf(0) }
-    var lastFocusedHomeTarget by remember { mutableStateOf("featured") }
-    var focusedDpadTarget by remember { mutableStateOf("root_back") }
+    // Preserve Home selection and focus across snapshot updates and Activity recreation.
+    var selectedCategory by rememberSaveable { mutableStateOf("movie") }
+    var lastFocusedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+    var lastFocusedHomeTarget by rememberSaveable { mutableStateOf("featured") }
+    var focusedDpadTarget by rememberSaveable { mutableStateOf("root_back") }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
             filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -4329,7 +4330,7 @@ internal fun CineHubTvSessionScreen(
     val featuredItems = remember(visibleCatalogs) {
         visibleCatalogs.flatMap { it.items }.take(5)
     }
-    var featuredIndex by remember(snapshot.screen, selectedCategory) { mutableIntStateOf(0) }
+    var featuredIndex by rememberSaveable(snapshot.screen, selectedCategory) { mutableIntStateOf(0) }
     LaunchedEffect(featuredItems) {
         if (featuredItems.size > 1) {
             while (true) {
