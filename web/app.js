@@ -357,6 +357,7 @@ async function loadComposeAddons(message = '', expectedSessionContext = null) {
                 telemetryReported: error?.telemetryReported === true,
             },
         );
+        if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
         window.CineHubNative.addonUrls = Object.create(null);
         await window.CineHubNative.updateSession('addons', {
             title: 'Addons',
@@ -407,6 +408,7 @@ async function loadComposeAddons(message = '', expectedSessionContext = null) {
             };
         })
         .filter((entry) => urls[entry.id]);
+    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
     window.CineHubNative.addonUrls = urls;
     await window.CineHubNative.updateSession('addons', {
         title: 'Addons',
@@ -797,6 +799,7 @@ async function handleNativeComposeEvent(event) {
             if (payload.action === 'sources') {
                 try {
                     const { meta } = await call('meta', { kind, id });
+                    if (!isCurrentComposeEvent(sessionContext)) return;
                     if (meta) {
                         await loadStreams(
                             kind,
@@ -809,6 +812,7 @@ async function handleNativeComposeEvent(event) {
                         throw new Error('metadata_missing');
                     }
                 } catch (error) {
+                    if (!isCurrentComposeEvent(sessionContext)) return;
                     logEvent(
                         'WARN',
                         'não foi possível preparar a busca de fontes Compose',
@@ -852,7 +856,7 @@ async function handleNativeComposeEvent(event) {
                     type: kind,
                     seriesId: parent?.id,
                     name: label,
-                });
+                }, sessionContext);
             }
             break;
         }
@@ -875,6 +879,7 @@ async function handleNativeComposeEvent(event) {
                     pending.id,
                     pending.label,
                     pending.meta,
+                    sessionContext,
                 );
                 break;
             }
@@ -1423,6 +1428,9 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
         this.currentScreen = 'home';
         this.navigationStack = [];
         this.snapshots = Object.create(null);
+        this.activeDetailMeta = null;
+        this.pendingStreamSelection = null;
+        this.addonUrls = Object.create(null);
         this.snapshots.home = serialized;
         const recoveredScreen = [
             'home',
