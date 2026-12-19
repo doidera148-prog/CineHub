@@ -5369,13 +5369,15 @@ internal fun CineHubTvSessionScreen(
                                             var cardFocused by remember(itemKey) {
                                                 mutableStateOf(false)
                                             }
-                                            val cardBringIntoViewRequester = remember(itemKey) {
+                                            val cardPreviewBringIntoViewRequester = remember(itemKey) {
                                                 BringIntoViewRequester()
                                             }
                                             LaunchedEffect(cardFocused) {
                                                 if (cardFocused) {
-                                                    delay(350)
-                                                    cardBringIntoViewRequester.bringIntoView()
+                                                    // Wait until the conditional preview has been composed
+                                                    // and measured before asking the LazyColumn to reveal it.
+                                                    withFrameNanos { }
+                                                    cardPreviewBringIntoViewRequester.bringIntoView()
                                                 }
                                             }
                                             val catalogFocusModifier = when {
@@ -5404,7 +5406,6 @@ internal fun CineHubTvSessionScreen(
                                                     .width(184.dp)
                                                     .height(if (cardFocused) 280.dp else 204.dp)
                                                     .focusRequester(itemFocusRequester)
-                                                     .bringIntoViewRequester(cardBringIntoViewRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
                                                         catalogItemFocusRequesters[itemKey] =
@@ -5498,9 +5499,13 @@ internal fun CineHubTvSessionScreen(
                                                             item.rating.isNotBlank())
                                                     ) {
                                                         Column(
-                                                            modifier = Modifier.testTag(
-                                                                "compose-tv-card-preview-${item.id}"
-                                                            ),
+                                                            modifier = Modifier
+                                                                .bringIntoViewRequester(
+                                                                    cardPreviewBringIntoViewRequester
+                                                                )
+                                                                .testTag(
+                                                                    "compose-tv-card-preview-${item.id}"
+                                                                ),
                                                             verticalArrangement =
                                                             Arrangement.spacedBy(3.dp)
                                                         ) {
