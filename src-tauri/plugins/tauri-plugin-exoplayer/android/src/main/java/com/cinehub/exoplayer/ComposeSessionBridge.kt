@@ -42,7 +42,9 @@ internal object ComposeSessionBridge {
         // A Tauri WebView can be recreated while the Compose Activity survives.
         // Rebind the existing session instead of leaving emit() pointed at the old view.
         active?.webView = WeakReference(webView)
-        if (active?.activity?.get() != null) {
+        // Keep the runtime surface hidden throughout Activity detach/reattach gaps.
+        // A replacement WebView must never expose the HTML boot screen behind Compose.
+        if (active != null) {
             hideRuntimeWebView(webView)
         }
         Log.i(TAG, "stage=webview_registered attached=true")
@@ -306,7 +308,7 @@ internal object ComposeSessionBridge {
         webView ?: return
         val hide = Runnable {
             val current = active
-            if (current?.webView?.get() === webView && current.activity?.get() != null) {
+            if (current?.webView?.get() === webView) {
                 webView.visibility = View.INVISIBLE
             }
         }
