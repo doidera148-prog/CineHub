@@ -841,8 +841,11 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertExists()
             .assertIsDisplayed()
-            .assertTextContains("Drama")
-            .assertTextContains("IMDb 8.7/10")
+
+        // The preview Column has no merged text of its own; assert the actual
+        // descendant Text nodes so the test checks what the user can see.
+        composeRule.onNodeWithText("Drama", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
 
         device.pressDPadRight()
         composeRule.waitForIdle()
@@ -851,7 +854,8 @@ class CineHubComposeShellActivityTest {
             .assertDoesNotExist()
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2", useUnmergedTree = true)
             .assertExists()
-            .assertTextContains("IMDb 7.4/10")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("IMDb 7.4/10", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
