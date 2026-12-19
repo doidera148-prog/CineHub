@@ -2477,6 +2477,21 @@ async function checkAndroidComposeSessionQueueIsolation() {
     await page.evaluate(() =>
         window.CineHubNative.openSession({ screen: "home", rows: [] }),
     );
+    const newSessionEventAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "navigate",
+            payload: { route: "library" },
+        }),
+    );
+    if (!newSessionEventAccepted)
+        failures.push("[android-compose-session] evento da sessão nova foi rejeitado");
+    await page.waitForFunction(
+        () => window.CineHubNative.currentScreen === "library",
+        null,
+        { timeout: 3_000 },
+    );
     await page.evaluate(() => window.__releaseComposeUpdate());
     await page.waitForFunction(
         () => window.CineHubNative.sessionId === "session_9876543210",
@@ -2490,7 +2505,7 @@ async function checkAndroidComposeSessionQueueIsolation() {
     }));
     if (
         isolated.sessionId !== "session_9876543210" ||
-        isolated.screen !== "home"
+        isolated.screen !== "library"
     ) {
         failures.push(
             "[android-compose-session] evento enfileirado da sessão anterior alterou a sessão nova: " +

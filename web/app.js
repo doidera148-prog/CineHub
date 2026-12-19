@@ -300,8 +300,19 @@ void traceComposeInit('frontend_bootstrap');
 /** Bounded, session-scoped bridge used by the Android-native Compose shell. */
 
 const MAX_PENDING_NATIVE_COMPOSE_EVENTS = 64;
-let nativeComposeEventQueue = Promise.resolve();
-let nativeComposeEventQueuePending = 0;
+let nativeComposeEventQueue = {
+    generation: 0,
+    promise: Promise.resolve(),
+    pending: 0,
+};
+
+function resetNativeComposeEventQueue(generation) {
+    nativeComposeEventQueue = {
+        generation,
+        promise: Promise.resolve(),
+        pending: 0,
+    };
+}
 
 function isCurrentComposeEvent(event) {
     return Boolean(
@@ -313,8 +324,9 @@ function isCurrentComposeEvent(event) {
 
 window.addEventListener('cinehub:native-session-event', (event) => {
     const queuedEvent = event.detail;
-    nativeComposeEventQueuePending += 1;
-    nativeComposeEventQueue = nativeComposeEventQueue
+    const queue = nativeComposeEventQueue;
+    queue.pending += 1;
+    queue.promise = queue.promise
         .then(async () => {
             if (!isCurrentComposeEvent(queuedEvent)) return;
             await handleNativeComposeEvent(queuedEvent);
@@ -333,10 +345,7 @@ window.addEventListener('cinehub:native-session-event', (event) => {
             console.warn('[CineHub] Compose event dispatch failed:', error);
         })
         .finally(() => {
-            nativeComposeEventQueuePending = Math.max(
-                0,
-                nativeComposeEventQueuePending - 1,
-            );
+            queue.pending = Math.max(0, queue.pending - 1);
         });
 });
 
@@ -1420,6 +1429,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
         }
         this.sessionId = result.sessionId;
         this.sessionGeneration = (this.sessionGeneration || 0) + 1;
+        resetNativeComposeEventQueue(this.sessionGeneration);
         this.lastSequence = 0;
         this.updateRevision =
             Number.isSafeInteger(result.revision) && result.revision >= 0
@@ -1581,9 +1591,10 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
             this.lastSequence = event.sequence;
             this.sessionId = null;
             this.sessionGeneration += 1;
+            resetNativeComposeEventQueue(this.sessionGeneration);
             return true;
         }
-        if (nativeComposeEventQueuePending >= MAX_PENDING_NATIVE_COMPOSE_EVENTS) {
+        if (nativeComposeEventQueue.pending >= MAX_PENDING_NATIVE_COMPOSE_EVENTS) {
             logEvent(
                 'WARN',
                 'fila de eventos da sessão Compose atingiu o limite',
