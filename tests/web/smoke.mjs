@@ -2555,7 +2555,9 @@ async function checkAndroidComposeSessionQueueIsolation() {
         }),
     );
     if (!detailAccepted)
-        failures.push("[android-compose-session] detalhe da sessão atual foi rejeitado");
+        failures.push(
+            "[android-compose-session] detalhe da sessão atual foi rejeitado",
+        );
     await page.evaluate(() => window.__composeMetaStarted);
     await page.evaluate(() => {
         window.__nextComposeSessionId = "session_1122334455";
