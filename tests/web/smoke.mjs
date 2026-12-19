@@ -2486,7 +2486,9 @@ async function checkAndroidComposeSessionQueueIsolation() {
         }),
     );
     if (!newSessionEventAccepted)
-        failures.push("[android-compose-session] evento da sessão nova foi rejeitado");
+        failures.push(
+            "[android-compose-session] evento da sessão nova foi rejeitado",
+        );
     await page.waitForFunction(
         () => window.CineHubNative.currentScreen === "library",
         null,
