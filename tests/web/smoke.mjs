@@ -2605,6 +2605,14 @@ async function checkAndroidComposeSessionQueueIsolation() {
     window.__composeSettingsUpdates = 0;
     window.__composeChannelConfigured = false;
     window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "plugin:exoplayer|open_compose_session") {
+            const result = await originalInvoke(command, args);
+            if (window.__nextComposeSessionId) {
+                result.sessionId = window.__nextComposeSessionId;
+                window.__nextComposeSessionId = null;
+            }
+            return result;
+        }
         if (
             command === "plugin:android-updater|getSignatureDiagnostics" &&
             !window.__composeDiagnosticsHeld
