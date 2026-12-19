@@ -712,7 +712,9 @@ async function handleNativeComposeEvent(event) {
                 let meta;
                 try {
                     ({ meta } = await call('meta', { kind, id }));
+                    if (!isCurrentComposeEvent(sessionContext)) return;
                 } catch (error) {
+                    if (!isCurrentComposeEvent(sessionContext)) return;
                     logEvent(
                         'WARN',
                         'não foi possível carregar os detalhes Compose',

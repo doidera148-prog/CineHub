@@ -2389,6 +2389,8 @@ async function checkAndroidComposeSessionQueueIsolation() {
     const originalInvoke = window.__TAURI__.core.invoke;
     let releaseUpdate;
     let signalUpdateStarted;
+    let releaseMeta;
+    let signalMetaStarted;
     window.__composeUpdateGate = new Promise((resolve) => {
         releaseUpdate = resolve;
     });
@@ -2396,6 +2398,13 @@ async function checkAndroidComposeSessionQueueIsolation() {
         signalUpdateStarted = resolve;
     });
     window.__releaseComposeUpdate = releaseUpdate;
+    window.__composeMetaGate = new Promise((resolve) => {
+        releaseMeta = resolve;
+    });
+    window.__composeMetaStarted = new Promise((resolve) => {
+        signalMetaStarted = resolve;
+    });
+    window.__releaseComposeMeta = releaseMeta;
     window.__nextComposeSessionId = null;
     window.__TAURI__.core.invoke = async (command, args) => {
         if (command === "plugin:exoplayer|open_compose_session") {
@@ -2414,6 +2423,11 @@ async function checkAndroidComposeSessionQueueIsolation() {
             window.__composeUpdateWasHeld = true;
             signalUpdateStarted();
             await window.__composeUpdateGate;
+        }
+        if (command === "meta" && !window.__composeMetaWasHeld) {
+            window.__composeMetaWasHeld = true;
+            signalMetaStarted();
+            await window.__composeMetaGate;
         }
         return originalInvoke(command, args);
     };
@@ -2529,6 +2543,41 @@ async function checkAndroidComposeSessionQueueIsolation() {
     ) {
         failures.push(
             "[android-compose-session] exit antigo encerrou ou foi aceito pela sessão nova",
+        );
+    }
+
+    const detailAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 2,
+            type: "detail_open",
+            payload: { id: "tt1", kind: "movie" },
+        }),
+    );
+    if (!detailAccepted)
+        failures.push("[android-compose-session] detalhe da sessão atual foi rejeitado");
+    await page.evaluate(() => window.__composeMetaStarted);
+    await page.evaluate(() => {
+        window.__nextComposeSessionId = "session_1122334455";
+    });
+    await page.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    await page.evaluate(() => window.__releaseComposeMeta());
+    await page.waitForTimeout(100);
+    const staleDetailState = await page.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+        activeDetailMeta: window.CineHubNative.activeDetailMeta,
+    }));
+    if (
+        staleDetailState.sessionId !== "session_1122334455" ||
+        staleDetailState.screen !== "home" ||
+        staleDetailState.activeDetailMeta !== null
+    ) {
+        failures.push(
+            "[android-compose-session] resposta de metadados antiga contaminou a sessão nova: " +
+                JSON.stringify(staleDetailState),
         );
     }
     await page.close();
