@@ -313,7 +313,7 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] **Validar ownership e cleanup:** toda Activity/View/player deve ter proprietário único; cancelar coroutines, jobs, Flow collectors, timers, listeners, callbacks e referências em detach/destroy; nenhuma callback pode atualizar UI/sessão já encerrada.
 - [ ] **Registrar evidência reproduzível da tela azul:** teste instrumentado que percorra o fluxo completo e capture estado/IDs/eventos no instante da regressão; XML JUnit e logs sanitizados vinculados ao Build/job/SHA/AVD.
 
-**Auditoria inicial de ownership (19/12/2026):** `docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md`. Matriz estática concluída; gap A1 (revalidação de sessionId depois de enfileirar evento JS) identificado, mas impacto ainda não reproduzido. Não remover WebView nem classificar tela azul como resolvida com base nesta auditoria.
+**Auditoria de ownership e concorrência (19/12/2026):** `docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md`. Matriz estática concluída; gap A1 recebeu isolamento de filas por geração e revalidação dos eventos. A revisão adicional encontrou chamadas de Settings/Details que ainda não propagavam o contexto esperado: troca de canal do atualizador, exportação de diagnóstico e publicação do snapshot Details. Esses caminhos agora propagam `sessionContext`, com regressão Playwright para resposta tardia do atualizador após troca de sessão. A validação da CI completa permanece pendente; não remover WebView nem classificar tela azul como resolvida com base nesta auditoria.
 
 ### P0 — Estado e eventos: uma fonte de verdade por domínio
 

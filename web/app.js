@@ -780,7 +780,7 @@ async function handleNativeComposeEvent(event) {
                                 : 0,
                         })),
                 };
-                await window.CineHubNative.updateSession('details', detail);
+                await window.CineHubNative.updateSession('details', detail, sessionContext);
             } else if (IS_ANDROID && IS_TAURI) {
                 showAndroidComposeUnavailable(
                     'O CineHub não conseguiu conectar a interface nativa ao mecanismo local. Reinicie o aplicativo para tentar novamente.',
@@ -1033,10 +1033,14 @@ async function handleNativeComposeEvent(event) {
                     selectedAndroidUpdateChannel = value;
                     store.set(ANDROID_UPDATE_CHANNEL_KEY, value);
                     androidUpdateStatusOverride = `Consultando o canal ${value === 'beta' ? 'Beta' : 'Estável'}…`;
-                    await loadComposeSettings('', {
-                        refreshDiagnostics: false,
-                        refreshTorrentStats: false,
-                    });
+                    await loadComposeSettings(
+                        '',
+                        {
+                            refreshDiagnostics: false,
+                            refreshTorrentStats: false,
+                        },
+                        sessionContext,
+                    );
                     await call(
                         'plugin:android-updater|configureNotifications',
                         { channel: value },
@@ -1229,6 +1233,8 @@ async function handleNativeComposeEvent(event) {
                 exported
                     ? 'Diagnóstico exportado.'
                     : 'Não foi possível exportar o diagnóstico.',
+                {},
+                sessionContext,
             );
             break;
         }

@@ -2583,6 +2583,97 @@ async function checkAndroidComposeSessionQueueIsolation() {
         );
     }
     await page.close();
+
+    const settingsPage = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await settingsPage.addInitScript(`${fixturesWithConsent}
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseDiagnostics;
+    let signalDiagnosticsStarted;
+    window.__composeDiagnosticsGate = new Promise((resolve) => {
+        releaseDiagnostics = resolve;
+    });
+    window.__composeDiagnosticsStarted = new Promise((resolve) => {
+        signalDiagnosticsStarted = resolve;
+    });
+    window.__releaseComposeDiagnostics = releaseDiagnostics;
+    window.__composeDiagnosticsHeld = false;
+    window.__composeSettingsUpdates = 0;
+    window.__composeChannelConfigured = false;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (
+            command === "plugin:android-updater|getSignatureDiagnostics" &&
+            !window.__composeDiagnosticsHeld
+        ) {
+            window.__composeDiagnosticsHeld = true;
+            signalDiagnosticsStarted();
+            await window.__composeDiagnosticsGate;
+        }
+        if (
+            command === "plugin:exoplayer|update_compose_session" &&
+            args?.screen === "settings"
+        ) {
+            window.__composeSettingsUpdates += 1;
+        }
+        const result = await originalInvoke(command, args);
+        if (command === "plugin:android-updater|configureNotifications")
+            window.__composeChannelConfigured = true;
+        return result;
+    };
+})();
+`);
+    await settingsPage.goto(`${base}/#/`);
+    await settingsPage.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    const updaterAccepted = await settingsPage.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: 1,
+            type: "updater_action",
+            payload: { action: "channel", value: "beta" },
+        }),
+    );
+    if (!updaterAccepted)
+        failures.push(
+            "[android-compose-session] ação do atualizador da sessão atual foi rejeitada",
+        );
+    await settingsPage.evaluate(() => window.__composeDiagnosticsStarted);
+    await settingsPage.evaluate(() => {
+        window.__nextComposeSessionId = "session_9988776655";
+    });
+    await settingsPage.evaluate(() =>
+        window.CineHubNative.openSession({ screen: "home", rows: [] }),
+    );
+    await settingsPage.evaluate(() => window.__releaseComposeDiagnostics());
+    await settingsPage.waitForFunction(
+        () => window.__composeChannelConfigured === true,
+        null,
+        { timeout: 5_000 },
+    );
+    await settingsPage.waitForTimeout(150);
+    const staleUpdaterState = await settingsPage.evaluate(() => ({
+        sessionId: window.CineHubNative.sessionId,
+        screen: window.CineHubNative.currentScreen,
+        settingsUpdates: window.__composeSettingsUpdates,
+    }));
+    if (
+        staleUpdaterState.sessionId !== "session_9988776655" ||
+        staleUpdaterState.screen !== "home" ||
+        staleUpdaterState.settingsUpdates !== 0
+    ) {
+        failures.push(
+            "[android-compose-session] resposta atrasada do atualizador contaminou a sessão nova: " +
+                JSON.stringify(staleUpdaterState),
+        );
+    }
+    await settingsPage.close();
 }
 
 async function checkAndroidComposeBootstrapIsSingleFlight() {
