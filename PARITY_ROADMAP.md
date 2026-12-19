@@ -298,7 +298,6 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] Revisão confirma contratos Tauri/JSON, proxy, torrent, tokens por stream/episódio e local-first sem regressões.
 - [ ] Atualizar evidências e só declarar Full Compose concluído após todos os gates.
 
-
 ## Auditoria de conflitos entre Compose, WebView, JavaScript e Android legado — checklist obrigatório
 
 **Objetivo:** antes de corrigir novos sintomas visuais ou remover componentes antigos, identificar se há dois proprietários concorrentes para a mesma UI, estado, evento ou recurso Android. A convivência da WebView invisível com Compose é uma fronteira arquitetural intencional durante a migração: não remover runtime, comandos Tauri ou contratos JavaScript enquanto forem dependências reais. Esta auditoria não presume que todo sintoma da gravação seja causado pelo legado; cada hipótese deve ser classificada como **confirmada**, **descartada** ou **não reproduzida**, com evidência no SHA auditado.
@@ -342,7 +341,7 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - [ ] **Catalogar JS ainda executado no Android:** inicialização de app.js, lib.js, tv-mode.js, remote-navigation.js, accessibility.js, torrent-playback.js, kodi.js e módulos relacionados; separar lógica de dados/contratos de lógica de apresentação/eventos de navegação.
 - [ ] **Para cada elemento legado, classificar:** (a) UI migrada para Compose; (b) runtime não visual necessário; (c) código redundante comprovado; (d) dependência desconhecida. Não remover itens das classes (b) ou (d).
 - [ ] **Provar que nenhum HTML/CSS é apresentado:** auditar visibilidade, alpha, tamanho, foco, acessibilidade, touch, teclado, D-pad, acessibilidade Android e captura de tela; INVISIBLE deve ser mantido em todas as transições, sem fallback que revele WebView.
-- [ ] **Verificar que UI Compose não depende acidentalmente de DOM:** inventariar seletores, IDs, data-* attributes, callbacks e evaluateJavascript consumidos pela UI nativa; preservar contratos até existir substituição e testes.
+- [ ] **Verificar que UI Compose não depende acidentalmente de DOM:** inventariar seletores, IDs, data-\* attributes, callbacks e evaluateJavascript consumidos pela UI nativa; preservar contratos até existir substituição e testes.
 - [ ] **Separar ações de negócio de ações visuais:** JS pode continuar responsável por chamadas Tauri/rede/serialização necessárias, mas não deve abrir sidebar/modal/toast/rota visual concorrente à Compose.
 - [ ] **Não remover web/ ou WebView por antecipação:** qualquer remoção exige prova de ausência de chamadas/contratos ativos, paridade de dados, testes Mobile/TV e plano de rollback; não adicionar dependências nem migrar frontend para framework.
 
