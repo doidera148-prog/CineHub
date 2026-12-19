@@ -376,7 +376,6 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 
 **Critério de saída:** nenhum componente legado é removido nesta etapa apenas por suspeita. Primeiro concluir a matriz de ownership, os fluxos de eventos/lifecycle e a classificação das hipóteses. Depois selecionar uma única correção de maior impacto por ciclo, mantendo a WebView invisível como runtime até provar que suas responsabilidades foram substituídas.
 
-
 ### Ponte JavaScript Compose — isolamento de sessão e limite da fila (2026-12-19)
 
 - Eventos são copiados para envelope imutável com `sessionId`, `generation`, `sequence`, `type` e `payload`; a fila revalida a identidade no momento da execução, não apenas no recebimento.
