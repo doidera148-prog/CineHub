@@ -4184,7 +4184,9 @@ private fun CineHubTvFeaturedHero(
                 } else if (!item.poster.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .align(Alignment.CenterEnd)
+                            .fillMaxWidth(0.42f)
+                            .fillMaxHeight()
                             .testTag("compose-tv-featured-art")
                     ) {
                         AsyncImage(
@@ -5388,7 +5390,7 @@ internal fun CineHubTvSessionScreen(
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .width(184.dp)
-                                                    .height(if (cardFocused) 244.dp else 204.dp)
+                                                    .height(if (cardFocused) 280.dp else 204.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
