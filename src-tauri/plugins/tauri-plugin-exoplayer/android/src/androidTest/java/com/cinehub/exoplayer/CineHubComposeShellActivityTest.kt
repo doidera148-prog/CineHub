@@ -158,14 +158,19 @@ class CineHubComposeShellActivityTest {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Animes").performClick()
+        // Target the category control, not the navigation rail item with the same label.
+        composeRule.onNodeWithTag("compose-category-anime").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime")
+            .assertTextContains("✓ Animes")
         composeRule.onNodeWithTag("compose-tv-featured-hero")
             .assertTextContains("Anime de teste")
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("compose-category-anime")
+            .assertTextContains("✓ Animes")
         composeRule.onNodeWithTag("compose-tv-featured-hero")
             .assertTextContains("Anime de teste")
     }
