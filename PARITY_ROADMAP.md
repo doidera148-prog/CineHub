@@ -86,6 +86,23 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 - [ ] **Navegação Horizontal e Ver Todos:** Rolagem fluida (`LazyRow` + `LazyColumn` com `FocusRequester`), pôsteres adaptativos e tela nativa "Ver Todos" em Compose.
     - [x] Google TV: substituir a navegação inferior por rail lateral persistente (Início, Pesquisa, Biblioteca, Addons e Configurações), manter Personalizar Home como ação separada e cobrir abertura das rotas/foco D-pad em teste instrumentado; aprovado no Build `50413078764`, job Android `155544208265`, SHA `396aa2662f59c351434ca8a70b2e71f7708cf347`.
 
+## Auditoria de regressão visual — Home Google TV (gravação 2026-12-19)
+
+A gravação anexada mostra a Home em navegação real por D-pad, mudança de categorias, rotação do Billboard, abertura de Configurações e retorno à Home. Ela é evidência de comportamento visual observado, não prova isolada da causa interna. Os itens abaixo permanecem pendentes até implementação e teste instrumentado no AVD Google TV; não marcar como concluídos apenas pela gravação.
+
+- [ ] **Integridade da Home durante transições:** manter a última composição válida enquanto categorias/catálogos atualizam; não limpar fileiras, Billboard ou navegação antes de uma resposta válida/substituição atômica.
+- [ ] **Regressão de tela vazia/azul:** reproduzir alternância Home → Filmes → Séries → Animes → Configurações → Home e mudanças rápidas de foco; garantir que falha, resposta vazia, timeout, cancelamento ou resultado obsoleto não substituam conteúdo válido por uma superfície vazia/azul.
+- [ ] **Concorrência e ordenação de respostas:** respostas assíncronas de categorias/catalog providers devem ser vinculadas à rota/categoria/sessão atual; ignorar respostas antigas, duplicadas ou fora de ordem sem apagar o estado atual.
+- [ ] **Estados de carregamento e erro:** loading, empty, partial, offline, timeout e retry devem ter apresentação Compose explícita, sem tela vazia transitória; retry deve preservar navegação e foco.
+- [ ] **Billboard e foco:** rotação automática não pode roubar foco D-pad, alterar o destino selecionado nem disparar navegação; pausar/reduzir rotação quando a Home não estiver em primeiro plano e retomar sem reinicialização visual abrupta.
+- [ ] **D-pad entre rail, Billboard, categorias e cards:** validar percurso completo com Up/Down/Left/Right/OK/Back, foco inicial, restauração após Configurações e retorno à Home, sem foco perdido ou salto inesperado.
+- [ ] **Rolagem e visibilidade:** ao focar cards e fileiras inferiores, rolar a LazyColumn/LazyRow para manter item, metadados expandidos e indicador de foco inteiramente visíveis, sem clipping ou saltos.
+- [ ] **Geometria em TV 16:9:** validar Billboard, rail, topbar, pôsteres, cards normais/focados, espaçamento e limites da primeira fileira nas resoluções suportadas; nenhum componente pode cobrir ou cortar outro.
+- [ ] **Legibilidade e acessibilidade do foco:** conferir contraste de texto/ícones focados e não focados, estado selecionado, rótulos semânticos e escala de fonte; foco não pode depender apenas da cor.
+- [ ] **Configurações e retorno:** navegar pelas categorias e controles com D-pad/OK/Back; garantir foco visível, estado ligado/desligado legível, persistência e retorno à Home sem reconstrução vazia.
+- [ ] **Cobertura instrumentada de regressão:** adicionar teste que percorra as categorias e Configurações, injete respostas de catálogo atrasadas/fora de ordem e confirme que o conteúdo atual permanece exibido; incluir estado vazio/erro/retry e asserções de foco.
+- [ ] **Evidência de aceite:** anexar XML JUnit, classe/métodos, Build, job, SHA e AVD Google TV API 34; exigir zero failures/errors e confirmar que o novo teste não foi skipped. Capturas/gravação complementam, mas não substituem asserções instrumentadas.
+
 ## Fase 2 — Detalhes, Metadados e Streams em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
 
 - [ ] **Tela de Detalhes & Agregador de Notas em Compose:** Tela nativa com elenco, sinopse, notas públicas e suporte opcional a chaves locais para metadados extras.
