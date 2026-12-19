@@ -103,6 +103,55 @@ A gravação anexada mostra a Home em navegação real por D-pad, mudança de ca
 - [ ] **Cobertura instrumentada de regressão:** adicionar teste que percorra as categorias e Configurações, injete respostas de catálogo atrasadas/fora de ordem e confirme que o conteúdo atual permanece exibido; incluir estado vazio/erro/retry e asserções de foco.
 - [ ] **Evidência de aceite:** anexar XML JUnit, classe/métodos, Build, job, SHA e AVD Google TV API 34; exigir zero failures/errors e confirmar que o novo teste não foi skipped. Capturas/gravação complementam, mas não substituem asserções instrumentadas.
 
+
+### Auditoria detalhada por prioridade — gravação Google TV de 2026-12-19
+
+**Fonte e limites:** vídeo horizontal de 51,5 s, 1.366 frames (26,5102 fps; 1920×1072), revisado em sequência por amostras de 0,5 s e comparação dos trechos de transição. A gravação confirma o que aparece na tela, mas não identifica sozinha a causa interna. Todos os itens abaixo permanecem pendentes; não são declarações de bugs já reproduzidos em teste. A orientação da interface está correta no vídeo e não deve ser alterada por esta auditoria.
+
+#### P0 — Integridade da sessão e recuperação (bloqueador)
+
+- [ ] **Eliminar a superfície azul de inicialização durante uma sessão ativa (48,5–49,5 s):** reproduzir a sequência em Google TV e descobrir se há recriação da Activity, reinicialização do Compose, reinício da sessão, perda de Surface ou reentrada indevida na tela de boot. A mensagem “Iniciando interface nativa...” não pode aparecer em navegação normal.
+- [ ] **Preservar a rota/categoria após recuperação:** no vídeo, Animes/Frieren está visível em 47–48 s; após a tela azul, a Home reaparece em 49,5 s com o destaque inicial e fileiras ainda carregando. Preservar rota, categoria, posição de rolagem e foco anteriores quando a sessão for recuperável; se não for, apresentar recuperação explícita sem reiniciar silenciosamente em Filmes.
+- [ ] **Preservar a última Home válida:** não limpar Billboard, categorias ou fileiras enquanto catálogo/metadata/imagens atualizam. Publicar novos dados atomicamente ou manter conteúdo anterior até o novo estado estar pronto.
+- [ ] **Isolar respostas assíncronas por sessão, rota e categoria:** descartar resultados atrasados, duplicados, cancelados ou fora de ordem; resposta de Filmes não pode substituir Animes após troca rápida de categoria ou retorno de Configurações.
+- [ ] **Cobrir recuperação de ciclo de vida:** testar onPause/onResume, background/foreground, recriação permitida da Activity, perda/retomada de Surface, baixa memória e retorno após player; garantir uma única sessão Compose ativa, sem loop de inicialização nem Activity duplicada.
+- [ ] **Garantir falha degradada sem tela vazia:** erro, timeout, offline, catálogo vazio, falha de imagem ou ponte indisponível devem manter a estrutura da Home e exibir estado Compose com retry, sem tela azul/preta nem perda de navegação.
+
+#### P1 — Layout cortado, foco e legibilidade funcional
+
+- [ ] **Corrigir/validar o corte da fileira inferior:** em vários trechos da Home (0–5 s, 17–19 s e 41–47 s), pôsteres da fileira inferior aparecem parcialmente fora da área útil. Verificar altura do Billboard, espaçamentos, padding inferior, barras do sistema e viewport; garantir que cards focados e não focados possam ser vistos integralmente em 16:9.
+- [ ] **Garantir rolagem vertical real da Home:** navegar até todas as fileiras e manter o card focado totalmente visível ao entrar/sair de cada LazyRow; sem clipping, salto, item escondido pela borda inferior ou foco fora da viewport.
+- [ ] **Corrigir contraste dos controles focados em Configurações (29–35 s):** o foco aparece como faixa/pílula muito clara e o texto/ícone fica difícil de distinguir na gravação. Definir cores de conteúdo para cada estado (normal, focado, selecionado, desabilitado), contraste suficiente e indicador que não dependa apenas da cor.
+- [ ] **Distinguir foco de seleção persistente:** a categoria ativa, o controle selecionado e o elemento que recebe D-pad devem ter estados visuais distintos e consistentes; não deixar controles parecerem simultaneamente ativos/focados.
+- [ ] **Garantir foco único e estável no rail:** transições entre Início, Pesquisa, Biblioteca, Addons e Configurações não podem exibir dois itens focados ao mesmo tempo, perder foco ou deixar o foco em rota diferente da tela ativa.
+- [ ] **Restaurar foco e posição ao voltar de Configurações:** retorno à Home deve restaurar a rota/categoria, posição da LazyColumn/LazyRow e elemento focado anteriormente, sem mover foco para item aleatório ou para fora da tela.
+- [ ] **Revisar foco do Billboard (15,5–19,5 s):** o contorno envolve uma área grande do Hero. Confirmar que o alvo semântico/focável corresponde às ações do Billboard, que o contorno não cobre texto/arte de forma excessiva e que o foco não muda com a rotação automática.
+- [ ] **Validar foco e rolagem dos controles de Configurações (25,5–36 s):** cada opção deve receber foco individual e previsível; o destaque não deve virar uma faixa de largura/altura desproporcional, ocultar rótulos ou deixar a opção parcialmente fora da viewport.
+- [ ] **Validar estados visuais de carregamento das fileiras (17–18 s e 41–42 s):** placeholders circulares/vazios aparecem antes das imagens. Garantir placeholder intencional com dimensões e proporção finais, sem layout shift, flashes ou cards vazios indefinidos; erro de imagem deve ter fallback.
+- [ ] **Sincronizar conteúdo da categoria com o Billboard e fileiras:** após cada troca, título, arte, metadados, ações e cards precisam pertencer ao mesmo snapshot/categoria; não misturar conteúdo antigo e novo.
+
+#### P2 — Composição visual, navegação e acabamento 10-foot
+
+- [ ] **Validar rotação automática do Billboard:** a gravação mostra mudanças de destaque em aproximadamente 5–8 s (You Can See Everything → En nombre de otro), 13–14 s (The Odyssey), 21–22 s (Clayface) e 41–47 s (Pride and Prejudice/Frieren em fileiras). Confirmar intervalo, transição sem flicker, fallback de arte e pausa quando a Home não estiver em primeiro plano; a rotação nunca pode roubar foco nem reiniciar conteúdo da categoria.
+- [ ] **Revisar hierarquia e legibilidade do Hero:** título, descrição, ano/classificação, gêneros e ações precisam ser legíveis a distância de TV; texto não pode competir com arte, cortar linhas ou desaparecer em backdrop claro.
+- [ ] **Revisar tamanho/legibilidade do rail lateral e topbar:** rótulos e controles devem permanecer legíveis em distância de sala e nas resoluções suportadas; estados focado/selecionado devem manter contraste.
+- [ ] **Reequilibrar a tela de Configurações:** no trecho 25,5–36 s, os controles ficam concentrados em uma faixa da tela e sobra área ampla sem conteúdo à direita. Avaliar largura máxima, colunas, agrupamento e alinhamento, sem esticar controles de foco por toda a tela.
+- [ ] **Revisar densidade e espaçamento de Configurações:** título, grupos, descrições, chips, toggles e opções devem ter hierarquia clara, área de foco proporcional e espaçamento consistente; textos secundários não podem ficar pequenos demais para TV.
+- [ ] **Revisar a transição Configurações → Home (35,5–37 s):** validar que a tela anterior é removida após a transição e que não há composição dupla, conteúdo fantasma ou animação interrompida. A filmagem contém movimento da câmera neste trecho, portanto sobreposição não está confirmada e deve ser verificada diretamente no emulador.
+- [ ] **Revisar a estabilidade visual das fileiras durante atualização:** manter dimensões dos cards, alinhamento e posição da rolagem quando imagens chegam; não deslocar a fileira inteira nem alterar altura do conteúdo após o foco.
+- [ ] **Validar consistência de estilo:** rail, chips de categoria, botões do Billboard, cards e controles de Configurações precisam usar linguagem coerente para foco, seleção, estado desabilitado e interação sem ponteiro.
+
+#### P3 — Acessibilidade, responsividade e evidência
+
+- [ ] **Auditar contraste e semântica em todas as superfícies:** nomes acessíveis, papéis, estado selecionado/focado/desabilitado, ordem de leitura e descrição de ações para TalkBack/serviços de acessibilidade.
+- [ ] **Testar escala de fonte e textos longos:** títulos, sinopses, traduções e rótulos longos não podem sobrepor arte, sair dos limites ou eliminar ações.
+- [ ] **Validar resoluções e safe areas:** testar 720p, 1080p e densidades suportadas, overscan/safe area, barras do sistema e diferentes proporções sem cortar pôsteres, foco ou controles.
+- [ ] **Capturar evidência antes/depois por estado:** Home inicial, cada categoria, Billboard focado/não focado, fileira inferior, Configurações no topo/meio/fim, retorno à Home, loading, erro/retry e recuperação de sessão.
+- [ ] **Adicionar testes instrumentados de regressão:** percurso D-pad completo; alternância rápida Filmes/Séries/Animes; abrir/rolar/voltar de Configurações; respostas artificiais atrasadas e fora de ordem; carregamento de imagens; erro/offline/retry; lifecycle e restauração. Asserções devem verificar conteúdo, foco, bounds/visibilidade e ausência da tela de boot durante a sessão.
+- [ ] **Registrar evidência no SHA exato:** XML JUnit, nomes dos testes, Build, job, SHA e AVD Google TV API 34; zero falhas/erros e nenhum teste novo skipped. Capturas/gravação complementam, mas não substituem asserções instrumentadas.
+
+**Observações para evitar falsos positivos:** o vídeo foi gravado com o celular na horizontal e a interface da TV está na orientação correta; não abrir tarefa de rotação. O movimento da câmera entre 27–36 s produz borrões e impede afirmar que há ghosting/sobreposição; manter isso como verificação, não como bug confirmado. A troca automática de títulos do Billboard é observável e deve ser validada como comportamento, não presumida como defeito. Nenhum item desta auditoria pode ser marcado como concluído sem reprodução e evidência.
+
 ## Fase 2 — Detalhes, Metadados e Streams em Compose (`src-tauri/plugins/tauri-plugin-exoplayer/`, `src-tauri/src/`, `web/app.js`)
 
 - [ ] **Tela de Detalhes & Agregador de Notas em Compose:** Tela nativa com elenco, sinopse, notas públicas e suporte opcional a chaves locais para metadados extras.
