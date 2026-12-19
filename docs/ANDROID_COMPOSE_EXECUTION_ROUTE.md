@@ -204,7 +204,6 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - Referência: https://github.com/notdxbi/dxbi-stremio
 - TV: https://github.com/notdxbi/dxbi-stremio/tree/main/tv
 
-
 ## 7. Evidência posterior — ciclo de vida Compose e Home Google TV (19/12/2026)
 
 - HEAD documental de referência: `7c8c86686ec8d831b1c2b776d0fa64c0ee11e016` (branch `fix/android-compose-shell-hide-webview`, PR #365). O estado inicial da seção 5 acima é histórico e não representa o HEAD atual.

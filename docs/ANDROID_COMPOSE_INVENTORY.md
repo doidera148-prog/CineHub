@@ -159,7 +159,6 @@ A referência separa capacidades phone por hooks e targets, mantendo flavor TV s
 
 Status: inventário-base criado. A Fase 6.1 e a Etapa 1 permanecem abertas até resolver as seis pendências. Nenhum item de paridade foi marcado como concluído por este documento.
 
-
 ## 10. Atualização de evidências — 19/12/2026
 
 O campo `HEAD de referência` na abertura deste inventário identifica o snapshot usado na criação do documento (`f62007b9...`); não deve ser interpretado como HEAD atual da PR. Na branch `fix/android-compose-shell-hide-webview`, o HEAD documental consultado nesta atualização é `7c8c86686ec8d831b1c2b776d0fa64c0ee11e016`.
