@@ -158,3 +158,12 @@ A referência separa capacidades phone por hooks e targets, mantendo flavor TV s
 6. Classificar player Media3 Activity, intro, Kodi e demais superfícies como Compose Android, UI nativa não-Compose justificada ou desktop-only; não presumir exclusão.
 
 Status: inventário-base criado. A Fase 6.1 e a Etapa 1 permanecem abertas até resolver as seis pendências. Nenhum item de paridade foi marcado como concluído por este documento.
+
+
+## 10. Atualização de evidências — 19/12/2026
+
+O campo `HEAD de referência` na abertura deste inventário identifica o snapshot usado na criação do documento (`f62007b9...`); não deve ser interpretado como HEAD atual da PR. Na branch `fix/android-compose-shell-hide-webview`, o HEAD documental consultado nesta atualização é `7c8c86686ec8d831b1c2b776d0fa64c0ee11e016`.
+
+No SHA de implementação `e1085707bd80639bb858a424cabe629b636c928c`, Build `50539980327`, job Android `155945418846`, AVD Google TV API 34, passaram os testes `googleTvHomeCategorySelectionSurvivesActivityRecreation` e `runtimeWebViewRemainsInvisibleDuringComposeActivityReattachmentGap`. O XML JUnit do artefato `17331253939` registra 64 testes, 0 falhas, 0 erros e 14 skips esperados. Isso comprova somente os dois cenários instrumentados; não comprova invisibilidade Web em todos os estados/entradas, recuperação após a tela azul, nem lifecycle/surface completo. A Fase 6.1 e a Etapa 1 continuam abertas.
+
+Build CineHub `50543394036` e CodeQL `50543394047` foram iniciados para o HEAD documental `7c8c8668` e estavam em execução na última consulta. A evidência do SHA `e1085707` não deve ser atribuída ao HEAD atual.

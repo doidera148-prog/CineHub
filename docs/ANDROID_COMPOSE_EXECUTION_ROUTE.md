@@ -203,3 +203,12 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - Log: `AI_LOG.md`
 - Referência: https://github.com/notdxbi/dxbi-stremio
 - TV: https://github.com/notdxbi/dxbi-stremio/tree/main/tv
+
+
+## 7. Evidência posterior — ciclo de vida Compose e Home Google TV (19/12/2026)
+
+- HEAD documental de referência: `7c8c86686ec8d831b1c2b776d0fa64c0ee11e016` (branch `fix/android-compose-shell-hide-webview`, PR #365). O estado inicial da seção 5 acima é histórico e não representa o HEAD atual.
+- No SHA de implementação `e1085707bd80639bb858a424cabe629b636c928c`, Build `50539980327`, job Android `155945418846`, AVD Google TV API 34: `googleTvHomeCategorySelectionSurvivesActivityRecreation` passou (2,212 s) e `runtimeWebViewRemainsInvisibleDuringComposeActivityReattachmentGap` passou (2,219 s). XML JUnit `17331253939`: 64 testes, 0 falhas, 0 erros e 14 skips esperados; o teste de categoria é específico de Leanback e é ignorado no AVD Mobile.
+- Build, CodeQL (cinco linguagens) e Prettier Autofix do SHA `e1085707` concluíram com sucesso. Esses resultados comprovam os testes e workflows naquele SHA, não substituem a CI do HEAD posterior.
+- No HEAD documental `7c8c8668`, Build CineHub `50543394036` e CodeQL `50543394047` foram iniciados e estavam em execução na última consulta. Não declarar CI final verde até concluir todos os jobs do SHA atual.
+- Escopo fechado: apenas a restauração de categoria/índice/alvo de foco/slide do Billboard após recriação e a invisibilidade da WebView na janela de reanexação coberta pelo teste. Permanecem abertos o diagnóstico da tela azul, recuperação real de sessão, lifecycle/surface completo e demais gates Full Compose.
