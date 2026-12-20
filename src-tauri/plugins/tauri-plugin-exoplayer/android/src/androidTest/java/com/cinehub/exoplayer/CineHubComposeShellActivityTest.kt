@@ -1129,10 +1129,11 @@ class CineHubComposeShellActivityTest {
 
         composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         composeRule.mainClock.advanceTimeBy(16_000)
-        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
 
+        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(8_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
