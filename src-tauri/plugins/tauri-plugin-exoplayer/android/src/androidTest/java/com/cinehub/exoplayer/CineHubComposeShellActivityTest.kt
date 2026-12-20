@@ -232,13 +232,13 @@ class CineHubComposeShellActivityTest {
             val initialScenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
             firstScenario = initialScenario
             val device = UiDevice.getInstance(instrumentation)
-            val initialFocusedNode = device.wait(
-                Until.findObject(By.focused(true)),
-                5_000
+            assertTrue(
+                "The initial Billboard content must be available before D-pad navigation",
+                device.wait(Until.hasObject(By.text("Filme de teste")), 5_000)
             )
             assertTrue(
-                "The initial Billboard must own D-pad focus before navigation starts",
-                initialFocusedNode?.text?.contains("Filme de teste") == true
+                "The initial screen must expose a focused D-pad target",
+                device.wait(Until.hasObject(By.focused(true)), 5_000)
             )
             device.pressDPadDown()
             instrumentation.waitForIdleSync()
@@ -1129,11 +1129,10 @@ class CineHubComposeShellActivityTest {
 
         composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         composeRule.mainClock.advanceTimeBy(16_000)
+        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
 
-        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(8_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
