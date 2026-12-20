@@ -20,6 +20,7 @@
 ## 2. Gate comum obrigatório para todas as PRs
 
 ### 2.1 Escopo e revisão
+
 - [ ] A PR lista as checklists do roadmap que atende e as que permanecem fora do escopo.
 - [ ] Cada requisito tem comportamento esperado, estado de erro/fallback e critério verificável.
 - [ ] A matriz rota/tela → Compose → contrato → teste está atualizada.
@@ -27,6 +28,7 @@
 - [ ] Não há TODO, placeholder, dado fictício, fluxo sem ação ou regressão conhecida.
 
 ### 2.2 Testes por plataforma
+
 - [ ] Testes unitários de políticas, normalização, sequência, estado e contratos afetados.
 - [ ] Instrumentação Mobile em AVD Android API 34 ou ambiente suportado equivalente.
 - [ ] Instrumentação Google TV em AVD Google TV API 34 ou ambiente suportado equivalente.
@@ -35,6 +37,7 @@
 - [ ] Estados de sucesso, vazio, loading, offline, timeout, erro, retry e payload inválido são cobertos conforme aplicável.
 
 ### 2.3 CI e segurança
+
 - [ ] Build Android/Gradle e KtLint/lint concluídos com sucesso.
 - [ ] Rust tests, Clippy com `-D warnings` e cargo-deny concluídos quando os contratos/backend forem afetados; no gate de integração global, todos são obrigatórios.
 - [ ] Web Smoke e verificação JS concluídos quando a ponte/runtime Web for afetada; no gate global, ambos são obrigatórios.
@@ -45,6 +48,7 @@
 - [ ] Revisão confirma que SSRF, bloqueio de IP privado/loopback, exceções Kodi existentes, limites 8 MiB/2 MiB, tokens por stream/episódio e dados sensíveis não foram enfraquecidos.
 
 ### 2.4 Integração
+
 - [ ] Todos os critérios específicos do marco estão concluídos.
 - [ ] CI integral verde no HEAD final da PR.
 - [ ] Descrição da PR atualizada com evidências, sem remover histórico/checklists.
@@ -57,6 +61,7 @@
 **Objetivo:** entregar o shell Android Compose confiável e a experiência Home funcional Mobile/TV, sem UI Web visível.
 
 ### Incluído
+
 - Shell Compose e navegação de todas as rotas Android já declaradas, com destinos/estados de carregamento e retorno coerentes.
 - Fronteira WebView exclusivamente runtime não visual: invisível, não focável, não interativa e sem overlays/diálogos HTML expostos.
 - Ciclo de vida Activity/sessão, attach/detach, recriação, reanexação, recuperação e limpeza de callbacks.
@@ -68,6 +73,7 @@
 - Regressões P0 do Shell/Home: tela vazia/azul investigada sem atribuição especulativa, Activity duplicada, WebView substituída, snapshot obsoleto, foco/scroll e lifecycle.
 
 ### Fora do escopo funcional
+
 - Implementação completa das telas Details e Streams; somente contratos/snapshots já necessários ao Shell podem ser preservados.
 - Novos controles/recursos do Player, Cast, MediaSession e ajustes avançados.
 - Criação do modelo de perfis, parental, downloads offline, Watch Parties e handoff LAN.
@@ -100,6 +106,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] Não exigir comparação pixel-a-pixel com dxbi quando dimensões/recursos forem diferentes; avaliar hierarquia, comportamento, legibilidade, foco, scroll e fallback de forma reproduzível.
 
 ### Critérios de aceite específicos
+
 - [ ] Nenhuma UI Web visível/interativa nos caminhos de startup, navegação, erro, background/foreground, recriação, reanexação e retorno de telas.
 - [ ] Todas as rotas Compose previstas no inventário abrem, retornam e apresentam estado definido sem tela vazia indevida.
 - [ ] Home Mobile e Google TV consomem snapshots reais e não criam catálogo, perfil, progresso ou favorito fictício.
@@ -109,6 +116,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] Testes Mobile e Google TV relevantes aprovados e CI integral verde no SHA final.
 
 ### Dependências para o Marco 2
+
 - Snapshot/contrato estável para Details e Streams.
 - Identidade de sessão e política de sequência/rejeição documentadas.
 - Navegação para Details → Streams e retorno definida, sem transferir estado de player para a Home.
@@ -119,6 +127,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 **Objetivo:** migrar seleção e exploração de conteúdo para Compose, preservando contratos reais de metadados/addons.
 
 ### Incluído
+
 - Tela Details Mobile/TV: arte, sinopse, metadados, notas públicas e elenco somente quando fornecidos.
 - Temporadas, episódios, especiais/fillers, estados de conclusão e regra de próximo episódio conforme dados disponíveis.
 - Tela Streams: carregamento, seleção, ordenação e filtros por campos presentes (qualidade, resolução, seeds, tamanho, idioma, fonte, cache, HDR/Dolby Vision).
@@ -128,10 +137,12 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - Foco D-pad/Back e scroll/posição restaurados ao retornar.
 
 ### Fora do escopo
+
 - Novos controles de reprodução, MediaSession, Cast, downloads, perfil e Watch Party.
 - Mudanças no protocolo de addons ou backend de proxy sem necessidade demonstrada e revisão de segurança.
 
 ### Critérios de aceite específicos
+
 - [ ] Details e Streams equivalentes em Mobile e Google TV para fluxos existentes.
 - [ ] Nenhum metadado ausente é inventado; campos opcionais e imagens indisponíveis têm fallback.
 - [ ] Filtros só aparecem quando suportados por metadados reais.
@@ -141,6 +152,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] Testes de contrato, unitários e instrumentados Mobile/TV aprovados; CI integral verde.
 
 ### Dependências para o Marco 3
+
 - Contrato de seleção de fonte estável, incluindo identidade do episódio, sessão e metadados de reprodução.
 - Handoff para o player documentado, sem criar um segundo player.
 
@@ -150,6 +162,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 **Objetivo:** completar experiência de reprodução Android, mantendo desktop/libmpv e contratos de progresso.
 
 ### Incluído
+
 - Controles Mobile por toque e Google TV por D-pad/OK/Back.
 - Seek, pausa, velocidade, brilho/volume, zoom e overlays; abertura/créditos e próximo episódio.
 - Áudio/legendas: seleção, sincronização, estilo, alinhamento e persistência conforme capacidades Media3.
@@ -161,10 +174,12 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - Robustez em buffering, erro, retry, interrupção, background, recriação, encerramento abrupto e perda de Surface.
 
 ### Fora do escopo
+
 - Perfis/parental e download manager offline, exceto integração com APIs existentes.
 - Watch Party e handoff de torrent LAN.
 
 ### Critérios de aceite específicos
+
 - [ ] Um único player ativo por sessão/plataforma; sem Activity/context/listener retido indevidamente.
 - [ ] Estados de preparação, buffering, playing, paused, seek, ended, error, retry e release cobertos.
 - [ ] Progresso local correto em pausa, término e encerramento abrupto; sessão antiga não atualiza a atual.
@@ -174,6 +189,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] CI integral verde no SHA final.
 
 ### Dependências para o Marco 4
+
 - Eventos de progresso/posição e ownership do player estáveis.
 - APIs de download e persistência local documentadas antes de integrar UI offline.
 
@@ -183,6 +199,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 **Objetivo:** acrescentar identidade local e uso offline sem quebrar local-first.
 
 ### Incluído
+
 - Modelo de perfis locais, criação/seleção e isolamento de preferências, biblioteca, histórico e progresso.
 - Perfil infantil, filtros etários e proteção de ajustes por PIN, com armazenamento seguro.
 - Sincronização entre dispositivos somente opt-in, desativada por padrão; nunca enviar PIN ou segredo.
@@ -191,10 +208,12 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - Concorrência, persistência, migração de dados, baixa memória, cancelamento e cleanup.
 
 ### Fora do escopo
+
 - Watch Parties, handoff LAN e reorganização de addons, que pertencem ao Marco 5.
 - Serviços de sincronização remota ativos por padrão.
 
 ### Critérios de aceite específicos
+
 - [ ] Trocar perfil não expõe biblioteca, progresso, preferências ou itens ocultos de outro perfil.
 - [ ] PIN/credenciais não aparecem em logs, snapshots, telemetria ou backups sem proteção.
 - [ ] Sync continua desativado até opt-in explícito e pode ser revogado.
@@ -204,6 +223,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] Testes de isolamento, privacidade, lifecycle e offline aprovados; CI integral verde.
 
 ### Dependências para o Marco 5
+
 - Identidade de perfil e política de privacidade estáveis.
 - Contratos de rede/compartilhamento definidos e explicitamente opt-in.
 
@@ -213,6 +233,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 **Objetivo:** integrar dispositivos e recursos comunitários com consentimento e segurança.
 
 ### Incluído
+
 - Handoff de torrents na LAN entre Android/TV e desktop.
 - Watch Parties: sincronização protegida de timestamp, chat, reações e buffering.
 - Organizador de addons Compose: prioridade, ativação, backup/importação e recuperação de falha.
@@ -220,10 +241,12 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - Descoberta, autorização, desconexão, timeout e recuperação de rede.
 
 ### Fora do escopo
+
 - Não alterar regras centrais de segurança/proxy/torrent apenas para facilitar descoberta.
 - Não habilitar compartilhamento ou sincronização sem ação/consentimento explícito.
 
 ### Critérios de aceite específicos
+
 - [ ] Handoff exige pareamento/autorização e valida origem/destino; nenhum token de stream é compartilhado indevidamente.
 - [ ] Watch Party define host/participante, drift, buffering, reconexão, saída e falha de rede.
 - [ ] Dados compartilhados são mínimos; nenhuma credencial, PIN ou URL privada é exposta.
@@ -232,6 +255,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - [ ] Testes de contrato, segurança, desconexão e concorrência aprovados; CI integral verde.
 
 ### Dependências para o Marco 6
+
 - Funcionalidades de rede e addons estabilizadas.
 - Todas as rotas e fluxos finais identificáveis na matriz de rastreabilidade.
 
@@ -241,6 +265,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 **Objetivo:** provar cobertura ponta a ponta, qualidade e ausência de regressões.
 
 ### Incluído
+
 - Inventário de telas, rotas, subrotas, deep links, notificações, player entry points, diálogos, menus, formulários e estados.
 - Matriz rastreável tela/fluxo → Compose Mobile/TV → contrato → teste → workflow/job/SHA/artefato.
 - Paridade funcional e visual de Home, Search, Details, Streams, Library, Addons, Settings, Home Customize e Player.
@@ -251,6 +276,7 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 - Correção de lacunas encontradas; qualquer correção funcional relevante volta ao marco/PR apropriado ou abre PR corretiva antes do aceite.
 
 ### Critérios de aceite específicos
+
 - [ ] Toda rota/subrota/estado tem destino Compose ou justificativa formal de não ser UI Android.
 - [ ] Nenhuma UI Web aparece no uso normal; WebView restante é não visual, isolada e testada.
 - [ ] Todos os fluxos essenciais possuem teste de sucesso, vazio, erro/offline/timeout/retry e retorno conforme aplicável.
