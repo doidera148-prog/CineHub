@@ -2934,7 +2934,9 @@ async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
         userAgent:
             "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
-    await page.addInitScript(fixturesWithConsent + String.raw`
+    await page.addInitScript(
+        fixturesWithConsent +
+            String.raw`
 (() => {
     const originalInvoke = window.__TAURI__.core.invoke;
     let releaseRetry;
@@ -2967,18 +2969,27 @@ async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
         return originalInvoke(command, args);
     };
 })();
-`);
+`,
+    );
     await page.goto(base + "/#/");
     await page.waitForFunction(
         () => window.CineHubNative?.sessionId === "session_0123456789",
         null,
         { timeout: 15_000 },
     );
-    await page.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        return snapshot.homeLoadState?.failedKinds?.includes("series") &&
-            snapshot.homeLoadState?.pendingKinds?.length === 0;
-    }, null, { timeout: 10_000 });
+    await page.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            return (
+                snapshot.homeLoadState?.failedKinds?.includes("series") &&
+                snapshot.homeLoadState?.pendingKinds?.length === 0
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
 
     const retryAccepted = await page.evaluate(() =>
         window.CineHubNative.onEvent({
@@ -2989,7 +3000,9 @@ async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
         }),
     );
     if (!retryAccepted)
-        failures.push("[android-compose-home] retry interrompível foi rejeitado");
+        failures.push(
+            "[android-compose-home] retry interrompível foi rejeitado",
+        );
     await page.evaluate(() => window.__retryStarted);
 
     const navigationAccepted = await page.evaluate(() =>
@@ -3001,7 +3014,9 @@ async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
         }),
     );
     if (!navigationAccepted)
-        failures.push("[android-compose-home] navegação durante retry foi rejeitada");
+        failures.push(
+            "[android-compose-home] navegação durante retry foi rejeitada",
+        );
     await page.waitForFunction(
         () => window.CineHubNative.currentScreen === "search",
         null,
@@ -3023,14 +3038,24 @@ async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
         }),
     );
     if (!homeAccepted)
-        failures.push("[android-compose-home] retorno à Home após retry foi rejeitado");
-    await page.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        return window.CineHubNative.currentScreen === "home" &&
-            snapshot.homeLoadState?.pendingKinds?.length === 0 &&
-            snapshot.homeLoadState?.retryingKinds?.length === 0 &&
-            snapshot.homeLoadState?.failedKinds?.includes("series");
-    }, null, { timeout: 5_000 });
+        failures.push(
+            "[android-compose-home] retorno à Home após retry foi rejeitado",
+        );
+    await page.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            return (
+                window.CineHubNative.currentScreen === "home" &&
+                snapshot.homeLoadState?.pendingKinds?.length === 0 &&
+                snapshot.homeLoadState?.retryingKinds?.length === 0 &&
+                snapshot.homeLoadState?.failedKinds?.includes("series")
+            );
+        },
+        null,
+        { timeout: 5_000 },
+    );
     await page.close();
 }
 
