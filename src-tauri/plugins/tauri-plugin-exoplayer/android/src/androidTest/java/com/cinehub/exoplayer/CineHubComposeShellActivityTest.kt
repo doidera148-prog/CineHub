@@ -1753,6 +1753,7 @@ class CineHubComposeShellActivityTest {
 
             instrumentation.runOnMainSync {
                 firstWebView[0]?.let {
+                    firstWebView[0] = null
                     ComposeSessionBridge.clearWebView(it)
                     it.destroy()
                 }
@@ -1760,7 +1761,7 @@ class CineHubComposeShellActivityTest {
                 ComposeSessionBridge.registerWebView(requireNotNull(secondWebView[0]))
             }
             assertTrue(
-                "A fresh native session must be allowed after the previous process state is gone",
+                "A fresh native session must be allowed after the previous session is cleared",
                 ComposeSessionBridge.beginSession(secondSessionId, """{"rows":[]}""")
             )
             assertEquals(
