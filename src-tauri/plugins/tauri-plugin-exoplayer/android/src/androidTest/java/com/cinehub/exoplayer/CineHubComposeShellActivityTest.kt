@@ -1848,7 +1848,6 @@ class CineHubComposeShellActivityTest {
         }
     }
 
-}
 
     @Test
     fun wrongTypedPersistedHomeStateIsClearedBeforeStartingANewSession() {
@@ -1914,3 +1913,5 @@ class CineHubComposeShellActivityTest {
             assertTrue("The test must restore its original preference", editor.commit())
         }
     }
+
+}
