@@ -264,7 +264,7 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 ### 6.6 Persistência, perfis e ciclo de vida
 
 - [ ] Validar persistência local-first após encerramento e reabertura.
-  - [ ] Cobrir a normalização de preferências Home válidas com categoria/alvo desconhecidos, índices fora do intervalo e chave de foco acima de 512 caracteres; confirmar fallback sem corromper a sessão.
+    - [ ] Cobrir a normalização de preferências Home válidas com categoria/alvo desconhecidos, índices fora do intervalo e chave de foco acima de 512 caracteres; confirmar fallback sem corromper a sessão.
 - [ ] Validar restauração de navegação, rolagem e foco após recriação.
 - [ ] Validar concorrência entre salvamento, catálogo, troca de rota e encerramento.
 - [ ] Testar isolamento por perfil quando perfis estiverem implementados.
