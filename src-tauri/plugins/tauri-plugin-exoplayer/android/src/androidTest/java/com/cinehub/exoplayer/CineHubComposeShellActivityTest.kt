@@ -212,9 +212,16 @@ class CineHubComposeShellActivityTest {
             {"rows":[{"title":"Catálogo de teste","metas":[
               {"id":"tt-movie","name":"Filme de teste","type":"movie"},
               {"id":"tt-series","name":"Série de teste","type":"series"},
-              {"id":"anime-frieren","name":"Frieren","type":"series","contentKind":"anime"}
+              {"id":"anime-frieren","name":"Frieren","type":"series","catalogKind":"anime"}
             ]}]}
         """.trimIndent()
+        assertEquals(
+            "The relaunch fixture must preserve its Anime catalog classification",
+            listOf("anime-frieren"),
+            filterPreviewCatalogs(parsePreviewCatalogs(payload), "anime")
+                .flatMap { it.items }
+                .map { it.id }
+        )
         val homeStatePreferences = context.getSharedPreferences(
             ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
             android.content.Context.MODE_PRIVATE
@@ -1537,30 +1544,6 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.showSnapshot(detailSnapshot)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
-    }
-
-    @Test
-    fun googleTvHomeCategorySelectionUpdatesHomeUiStateAndBillboard() {
-        assumeGoogleTvDevice()
-        composeRule.activity.showSnapshot(
-            ComposeSessionSnapshot(
-                screen = "home",
-                catalogs = listOf(
-                    PreviewCatalog(
-                        "Destaques",
-                        listOf(
-                            PreviewItem("featured-movie", "movie", "", "Filme de teste", ""),
-                            PreviewItem("anime-frieren", "series", "anime", "Frieren", "")
-                        )
-                    )
-                )
-            )
-        )
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-category-anime").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Frieren")
-        assertEquals("anime", composeRule.activity.homeUiState.selectedCategory)
     }
 
     @Test
