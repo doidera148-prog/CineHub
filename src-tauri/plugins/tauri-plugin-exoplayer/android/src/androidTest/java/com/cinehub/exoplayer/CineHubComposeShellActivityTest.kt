@@ -52,6 +52,14 @@ class CineHubComposeShellActivityTest {
         )
     }
 
+    private fun waitForTvNodeFocus(tag: String) {
+        composeRule.waitUntil(5_000) {
+            runCatching {
+                composeRule.onNodeWithTag(tag).assertIsFocused()
+            }.isSuccess
+        }
+    }
+
     @Test
     fun mobileSettingsShowsDeterminateApkDownloadProgress() {
         assumeMobileDevice()
@@ -207,6 +215,14 @@ class CineHubComposeShellActivityTest {
               {"id":"anime-frieren","name":"Frieren","type":"series","contentKind":"anime"}
             ]}]}
         """.trimIndent()
+        val homeStatePreferences = context.getSharedPreferences(
+            ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
+            android.content.Context.MODE_PRIVATE
+        )
+        assertTrue(
+            "Home UI preferences must be cleared to isolate the relaunch test",
+            homeStatePreferences.edit().clear().commit()
+        )
         assertTrue(ComposeSessionBridge.beginSession(sessionId, payload))
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
@@ -216,6 +232,14 @@ class CineHubComposeShellActivityTest {
             val initialScenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
             firstScenario = initialScenario
             val device = UiDevice.getInstance(instrumentation)
+            val initialFocusedNode = device.wait(
+                Until.findObject(By.focused(true)),
+                5_000
+            )
+            assertTrue(
+                "The initial Billboard must own D-pad focus before navigation starts",
+                initialFocusedNode?.text?.contains("Filme de teste") == true
+            )
             device.pressDPadDown()
             instrumentation.waitForIdleSync()
             device.pressDPadRight()
@@ -272,6 +296,7 @@ class CineHubComposeShellActivityTest {
             instrumentation.runOnMainSync {
                 ComposeSessionBridge.clearWebView(webView)
                 webView.destroy()
+                homeStatePreferences.edit().clear().commit()
             }
         }
     }
@@ -1079,7 +1104,6 @@ class CineHubComposeShellActivityTest {
     @Test
     fun googleTvBillboardRotationPausesInBackgroundAndResumesInForeground() {
         assumeGoogleTvDevice()
-        composeRule.mainClock.autoAdvance = false
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
                 screen = "home",
@@ -1095,13 +1119,15 @@ class CineHubComposeShellActivityTest {
             )
         )
         composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
+        composeRule.mainClock.autoAdvance = false
 
         composeRule.mainClock.advanceTimeBy(8_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
 
-        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         composeRule.mainClock.advanceTimeBy(16_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
@@ -1116,7 +1142,6 @@ class CineHubComposeShellActivityTest {
     @Test
     fun googleTvBillboardRotationKeepsDpadFocusOnHero() {
         assumeGoogleTvDevice()
-        composeRule.mainClock.autoAdvance = false
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
                 screen = "home",
@@ -1132,9 +1157,10 @@ class CineHubComposeShellActivityTest {
             )
         )
         composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
         val hero = composeRule.onNodeWithTag("compose-tv-featured-hero")
-        hero.assertIsFocused()
         hero.assertTextContains("Filme em foco")
+        composeRule.mainClock.autoAdvance = false
 
         composeRule.mainClock.advanceTimeBy(8_000)
         composeRule.waitForIdle()
