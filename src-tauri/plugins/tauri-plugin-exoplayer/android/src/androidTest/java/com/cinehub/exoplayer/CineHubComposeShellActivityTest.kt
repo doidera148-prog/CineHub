@@ -1789,6 +1789,7 @@ class CineHubComposeShellActivityTest {
             assertTrue("The test must restore its original preference", editor.commit())
         }
     }
+
     @Test
     fun validButOutOfRangePersistedHomeStateIsNormalizedBeforeStartingANewSession() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -1846,7 +1847,10 @@ class CineHubComposeShellActivityTest {
                 is String -> editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Int -> editor.putInt(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Long -> editor.putLong(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
-                is Boolean -> editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Boolean -> editor.putBoolean(
+                    ComposeSessionBridge.HOME_UI_STATE_KEY,
+                    previousValue
+                )
                 is Float -> editor.putFloat(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Set<*> -> {
                     val strings = previousValue.filterIsInstance<String>().toMutableSet()
