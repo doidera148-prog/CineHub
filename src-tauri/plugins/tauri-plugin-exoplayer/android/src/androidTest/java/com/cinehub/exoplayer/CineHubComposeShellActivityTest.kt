@@ -1736,7 +1736,10 @@ class CineHubComposeShellActivityTest {
         composeRule.runOnIdle {
             assertEquals("navigate", composeRule.activity.lastBackEvent)
             assertEquals(mapOf("route" to "back"), composeRule.activity.lastBackPayload)
-            assertFalse("Nested Back must not finish the Compose host", composeRule.activity.isFinishing)
+            assertFalse(
+                "Nested Back must not finish the Compose host",
+                composeRule.activity.isFinishing
+            )
         }
     }
 
@@ -1980,7 +1983,7 @@ class CineHubComposeShellActivityTest {
                         ComposeSessionBridge.homeUiState(sessionId)
                     )
                     assertNull(
-                        "Invalid persisted data must be removed so future launches do not reparse it",
+                        "Invalid persisted data must be removed before the next session",
                         preferences.getString(
                             ComposeSessionBridge.HOME_UI_STATE_KEY,
                             null
@@ -2059,7 +2062,8 @@ class CineHubComposeShellActivityTest {
                 is String -> editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Int -> editor.putInt(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Long -> editor.putLong(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
-                is Boolean -> editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Boolean ->
+                    editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Float -> editor.putFloat(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Set<*> -> {
                     val strings = previousValue.filterIsInstance<String>().toMutableSet()

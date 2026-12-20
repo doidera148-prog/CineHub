@@ -265,23 +265,23 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 
 As checklists não são duplicadas nem removidas; a tabela define quem é responsável por executá-las.
 
-| Fonte atual em `PARITY_ROADMAP.md` | Marco responsável |
-|---|---|
-| Fase 0 — Shell, hooks, contratos e lifecycle | Marco 1; recursos específicos do player ficam no Marco 3 |
-| Fase 1 — Home, catálogos e experiência visual | Marco 1 |
-| Fase 2 — Details e seleção de streams | Marco 2 |
-| Fase 3 — Player, áudio, legendas e transmissão | Marco 3 |
-| Fase 4 — Perfis, controle parental e uso offline | Marco 4 |
-| Fase 5 — Rede local, Watch Parties e addons | Marco 5 |
-| Fase 6.1, 6.2 | Marco 6, com execução antecipada dos inventários necessários em cada marco |
-| Fase 6.3 | Marco 1 para navegação/Home; Marco 2 para Details/Streams; Marco 3 para Player; Marco 6 para auditoria total |
-| Fase 6.4 | Marco 3 |
-| Fase 6.5 | Marco 1 para Shell/Home; demais contratos de fluxo nos marcos 2–5; Marco 6 para auditoria final |
-| Fase 6.6 | Marco 1 para lifecycle/Home; Marco 3 para Player; Marco 4 para perfis; Marco 6 para prova global |
-| Fase 6.7 | Todos os marcos, cada um registra suas evidências; Marco 6 audita completude |
-| Fase 6.8 | Marco 6, gate global |
-| Checklists de regressão Google TV P0–P3 | Marco 1 para regressões de Shell/Home; Marco 6 para cobertura visual global |
-| Auditoria de ownership/legado/concorrência | Marco 1 para Shell/ponte/Home; fluxo específico nos marcos respectivos; Marco 6 para encerramento |
+| Fonte atual em `PARITY_ROADMAP.md`               | Marco responsável                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Fase 0 — Shell, hooks, contratos e lifecycle     | Marco 1; recursos específicos do player ficam no Marco 3                                                     |
+| Fase 1 — Home, catálogos e experiência visual    | Marco 1                                                                                                      |
+| Fase 2 — Details e seleção de streams            | Marco 2                                                                                                      |
+| Fase 3 — Player, áudio, legendas e transmissão   | Marco 3                                                                                                      |
+| Fase 4 — Perfis, controle parental e uso offline | Marco 4                                                                                                      |
+| Fase 5 — Rede local, Watch Parties e addons      | Marco 5                                                                                                      |
+| Fase 6.1, 6.2                                    | Marco 6, com execução antecipada dos inventários necessários em cada marco                                   |
+| Fase 6.3                                         | Marco 1 para navegação/Home; Marco 2 para Details/Streams; Marco 3 para Player; Marco 6 para auditoria total |
+| Fase 6.4                                         | Marco 3                                                                                                      |
+| Fase 6.5                                         | Marco 1 para Shell/Home; demais contratos de fluxo nos marcos 2–5; Marco 6 para auditoria final              |
+| Fase 6.6                                         | Marco 1 para lifecycle/Home; Marco 3 para Player; Marco 4 para perfis; Marco 6 para prova global             |
+| Fase 6.7                                         | Todos os marcos, cada um registra suas evidências; Marco 6 audita completude                                 |
+| Fase 6.8                                         | Marco 6, gate global                                                                                         |
+| Checklists de regressão Google TV P0–P3          | Marco 1 para regressões de Shell/Home; Marco 6 para cobertura visual global                                  |
+| Auditoria de ownership/legado/concorrência       | Marco 1 para Shell/ponte/Home; fluxo específico nos marcos respectivos; Marco 6 para encerramento            |
 
 ## 10. Modelo obrigatório para descrição de cada PR futura
 
