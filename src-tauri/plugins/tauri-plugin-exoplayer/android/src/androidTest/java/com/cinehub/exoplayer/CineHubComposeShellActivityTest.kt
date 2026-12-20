@@ -1790,6 +1790,76 @@ class CineHubComposeShellActivityTest {
         }
     }
     @Test
+    fun validButOutOfRangePersistedHomeStateIsNormalizedBeforeStartingANewSession() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = context.getSharedPreferences(
+            ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
+            android.content.Context.MODE_PRIVATE
+        )
+        val previousValue = preferences.all[ComposeSessionBridge.HOME_UI_STATE_KEY]
+        val webView = arrayOfNulls<android.webkit.WebView>(1)
+        val sessionId = "compose-home-normalize-01"
+        val oversizedKey = "x".repeat(513)
+        val invalidState = """
+            {"selectedCategory":"unknown","featuredIndex":99,
+            "lastFocusedCategoryIndex":-4,"lastFocusedHomeTarget":"invalid",
+            "focusedCatalogItemKey":"$oversizedKey"}
+        """.trimIndent()
+
+        try {
+            assertTrue(
+                "The test must seed valid JSON containing out-of-range Home values",
+                preferences.edit()
+                    .putString(ComposeSessionBridge.HOME_UI_STATE_KEY, invalidState)
+                    .commit()
+            )
+            instrumentation.runOnMainSync {
+                webView[0] = android.webkit.WebView(context)
+                ComposeSessionBridge.registerWebView(requireNotNull(webView[0]))
+            }
+            assertTrue(
+                "Out-of-range optional Home state must not block a new session",
+                ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+            )
+            assertEquals(
+                "Valid but untrusted preference fields must be normalized before use",
+                ComposeHomeUiState(
+                    selectedCategory = "movie",
+                    featuredIndex = 4,
+                    lastFocusedCategoryIndex = 0,
+                    lastFocusedHomeTarget = "featured",
+                    focusedCatalogItemKey = null
+                ),
+                ComposeSessionBridge.homeUiState(sessionId)
+            )
+        } finally {
+            instrumentation.runOnMainSync {
+                webView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+            val editor = preferences.edit()
+            editor.remove(ComposeSessionBridge.HOME_UI_STATE_KEY)
+            when (previousValue) {
+                is String -> editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Int -> editor.putInt(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Long -> editor.putLong(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Boolean -> editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Float -> editor.putFloat(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Set<*> -> {
+                    val strings = previousValue.filterIsInstance<String>().toMutableSet()
+                    if (strings.size == previousValue.size) {
+                        editor.putStringSet(ComposeSessionBridge.HOME_UI_STATE_KEY, strings)
+                    }
+                }
+            }
+            assertTrue("The test must restore its original preference", editor.commit())
+        }
+    }
+
+    @Test
     fun corruptOrOversizedPersistedHomeStateIsClearedBeforeStartingANewSession() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
