@@ -261,7 +261,6 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - Limite: a asserção confirma persistência da chave e o caminho de restauração implementado; não é um teste de morte do processo Android nem valida pixel/scroll físico em uma TV.
 - CI do SHA desta alteração: pendente.
 
-
 ## Bloco 3 — persistência local do estado compacto da Home (20/12/2026)
 
 - `ComposeSessionBridge` persiste em SharedPreferences privadas/versionadas somente categoria, índice do Billboard, categoria/alvo de foco e chave estável do card focado.
