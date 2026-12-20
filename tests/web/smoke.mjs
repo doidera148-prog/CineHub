@@ -2928,6 +2928,112 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
     await timeoutPage.close();
 }
 
+async function checkAndroidComposeHomeRetryDoesNotBlockNavigation() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await page.addInitScript(fixturesWithConsent + String.raw`
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseRetry;
+    let signalRetryStarted;
+    let seriesAttempt = 0;
+    window.__retrySettled = false;
+    window.__retryStarted = new Promise((resolve) => { signalRetryStarted = resolve; });
+    window.__releaseRetry = () => releaseRetry?.();
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "home_catalogs") {
+            return {
+                rows: [{
+                    title: args.kind,
+                    addon: "Retry navigation test",
+                    transportUrl: "https://test.invalid/manifest.json",
+                    type: args.kind,
+                    catalogId: "retry-navigation-" + args.kind,
+                }],
+            };
+        }
+        if (command === "catalog_page" && args?.kind === "series") {
+            seriesAttempt += 1;
+            if (seriesAttempt === 1) throw new Error("temporary series failure");
+            if (seriesAttempt === 2) {
+                signalRetryStarted();
+                await new Promise((resolve) => { releaseRetry = resolve; });
+                window.__retrySettled = true;
+            }
+        }
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await page.goto(base + "/#/");
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    await page.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        return snapshot.homeLoadState?.failedKinds?.includes("series") &&
+            snapshot.homeLoadState?.pendingKinds?.length === 0;
+    }, null, { timeout: 10_000 });
+
+    const retryAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: window.CineHubNative.lastSequence + 1,
+            type: "home_catalog_retry",
+            payload: { kind: "series" },
+        }),
+    );
+    if (!retryAccepted)
+        failures.push("[android-compose-home] retry interrompível foi rejeitado");
+    await page.evaluate(() => window.__retryStarted);
+
+    const navigationAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: window.CineHubNative.lastSequence + 1,
+            type: "navigate",
+            payload: { route: "search" },
+        }),
+    );
+    if (!navigationAccepted)
+        failures.push("[android-compose-home] navegação durante retry foi rejeitada");
+    await page.waitForFunction(
+        () => window.CineHubNative.currentScreen === "search",
+        null,
+        { timeout: 3_000 },
+    );
+
+    await page.evaluate(() => window.__releaseRetry());
+    await page.waitForFunction(() => window.__retrySettled === true, null, {
+        timeout: 5_000,
+    });
+    await page.waitForTimeout(150);
+
+    const homeAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: window.CineHubNative.lastSequence + 1,
+            type: "navigate",
+            payload: { route: "home" },
+        }),
+    );
+    if (!homeAccepted)
+        failures.push("[android-compose-home] retorno à Home após retry foi rejeitado");
+    await page.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        return window.CineHubNative.currentScreen === "home" &&
+            snapshot.homeLoadState?.pendingKinds?.length === 0 &&
+            snapshot.homeLoadState?.retryingKinds?.length === 0 &&
+            snapshot.homeLoadState?.failedKinds?.includes("series");
+    }, null, { timeout: 5_000 });
+    await page.close();
+}
+
 async function checkAndroidComposeBootstrapIsSingleFlight() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -4320,6 +4426,7 @@ try {
     await checkAndroidComposeStreamAndAddonContracts();
     await checkAndroidComposeSessionQueueIsolation();
     await checkAndroidComposeHomeProgressiveStatesAndRetry();
+    await checkAndroidComposeHomeRetryDoesNotBlockNavigation();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();

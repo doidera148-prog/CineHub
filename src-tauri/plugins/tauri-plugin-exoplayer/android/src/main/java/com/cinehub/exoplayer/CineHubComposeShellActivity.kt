@@ -3334,9 +3334,15 @@ private fun parseComposeHomeLoadState(root: org.json.JSONObject): ComposeHomeLoa
     fun readKinds(key: String): List<String> {
         val values = source.optJSONArray(key) ?: return emptyList()
         return buildList {
-            for (index in 0 until minOf(values.length(), allowedKinds.size)) {
+            for (index in 0 until minOf(values.length(), 16)) {
                 val kind = values.optString(index)
-                if (kind in allowedKinds && kind !in this) add(kind)
+                if (
+                    kind in allowedKinds &&
+                    kind !in this &&
+                    size < allowedKinds.size
+                ) {
+                    add(kind)
+                }
             }
         }
     }

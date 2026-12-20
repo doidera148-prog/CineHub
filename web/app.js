@@ -585,11 +585,15 @@ async function handleNativeComposeEvent(event) {
                         window.CineHubNative.snapshots.home || '{"rows":[]}';
                     await update('home', home);
                 }
+                if (!previous || previous.screen === 'home') {
+                    await window.CineHubNative.refreshHomeSnapshot?.(sessionContext);
+                }
             } else if (route === 'home') {
                 window.CineHubNative.navigationStack = [];
                 const home =
                     window.CineHubNative.snapshots.home || '{"rows":[]}';
                 await update('home', home);
+                await window.CineHubNative.refreshHomeSnapshot?.(sessionContext);
             } else if (route === 'search') {
                 window.CineHubNative.pushCurrentScreen('search');
                 await update('search', { title: 'Pesquisar', rows: [] });
@@ -1424,6 +1428,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     pendingStreamSelection: null,
     addonUrls: Object.create(null),
     retryHomeCatalog: null,
+    refreshHomeSnapshot: null,
     async openSession(payload) {
         let normalized = payload;
         if (typeof normalized === 'string') {
@@ -2892,6 +2897,7 @@ async function homePage(alive) {
     const pendingByKind = new Map();
     const loadingKinds = new Set();
     const descriptorFailures = new Set();
+    const descriptorAttemptFailures = new Set();
     const failedCatalogs = new Map();
     const timeoutKinds = new Set();
     let catalogDiscoveryComplete = false;
@@ -2967,6 +2973,14 @@ async function homePage(alive) {
             retryingKinds: [...retryingKinds].sort(),
             message: messages[status] || '',
         };
+    };
+    const clearTimeoutKindIfHealthy = (kind) => {
+        if (
+            !descriptorFailures.has(kind) &&
+            ![...failedCatalogs.keys()].some((key) => key.startsWith(`${kind}:`))
+        ) {
+            timeoutKinds.delete(kind);
+        }
     };
     const applyHomePreferences = (sourceRows) => {
         const preferences = new Map(
@@ -3208,8 +3222,13 @@ async function homePage(alive) {
             const target = rowsByKind[row._kind];
             if (target && row._index < target.length) target[row._index] = row;
             const failureKey = `${row._kind}:${row._index}`;
-            if (row.error) failedCatalogs.set(failureKey, true);
-            else failedCatalogs.delete(failureKey);
+            if (row.error) {
+                failedCatalogs.set(failureKey, true);
+                if (isCatalogTimeout(row.error)) timeoutKinds.add(row._kind);
+            } else {
+                failedCatalogs.delete(failureKey);
+                clearTimeoutKindIfHealthy(row._kind);
+            }
             pending = Math.max(0, pending - 1);
             renderAvailableRows();
             return;
@@ -3229,6 +3248,7 @@ async function homePage(alive) {
         } else {
             target[row._index] = row;
             failedCatalogs.delete(failureKey);
+            clearTimeoutKindIfHealthy(kind);
         }
 
         const remaining = Math.max(0, (pendingByKind.get(kind) || 0) - 1);
@@ -3237,6 +3257,10 @@ async function homePage(alive) {
             stagedRowsByKind.delete(kind);
             pendingByKind.delete(kind);
             loadingKinds.delete(kind);
+            if (![...failedCatalogs.keys()].some((key) => key.startsWith(`${kind}:`))) {
+                descriptorFailures.delete(kind);
+            }
+            clearTimeoutKindIfHealthy(kind);
         } else {
             pendingByKind.set(kind, remaining);
         }
@@ -3248,12 +3272,32 @@ async function homePage(alive) {
         catalogDiscoveryComplete = true;
         if (!nativeCompose) {
             for (const kind of requestedKinds) {
-                rowsByKind[kind] = jobs
+                if (descriptorAttemptFailures.has(kind)) continue;
+                descriptorFailures.delete(kind);
+                const descriptors = jobs
                     .filter((row) => row._kind === kind)
                     .sort((left, right) => left._index - right._index);
+                const previousRows = new Map(
+                    rowsByKind[kind].map((row) => [stableCatalogRowId(row), row]),
+                );
+                rowsByKind[kind] = descriptors.map((descriptor) => {
+                    const previous = previousRows.get(stableCatalogRowId(descriptor));
+                    return previous
+                        ? { ...descriptor, ...previous, _kind: kind, _index: descriptor._index }
+                        : { ...descriptor, metas: [] };
+                });
+                const validFailureKeys = new Set(
+                    descriptors.map((row) => `${kind}:${row._index}`),
+                );
                 for (const key of [...failedCatalogs.keys()]) {
-                    if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+                    if (
+                        key.startsWith(`${kind}:`) &&
+                        !validFailureKeys.has(key)
+                    ) {
+                        failedCatalogs.delete(key);
+                    }
                 }
+                clearTimeoutKindIfHealthy(kind);
             }
             pending += jobs.length;
             renderAvailableRows();
@@ -3263,15 +3307,22 @@ async function homePage(alive) {
             const rows = jobs
                 .filter((row) => row._kind === kind)
                 .sort((left, right) => left._index - right._index);
-            if (descriptorFailures.has(kind)) {
+            if (descriptorAttemptFailures.has(kind)) {
                 stagedRowsByKind.delete(kind);
                 pendingByKind.delete(kind);
                 loadingKinds.delete(kind);
                 continue;
             }
-
+            const validFailureKeys = new Set(
+                rows.map((row) => `${kind}:${row._index}`),
+            );
             for (const key of [...failedCatalogs.keys()]) {
-                if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+                if (
+                    key.startsWith(`${kind}:`) &&
+                    !validFailureKeys.has(key)
+                ) {
+                    failedCatalogs.delete(key);
+                }
             }
             const previousRows = new Map(
                 rowsByKind[kind].map((row) => [stableCatalogRowId(row), row]),
@@ -3288,6 +3339,11 @@ async function homePage(alive) {
                 stagedRowsByKind.delete(kind);
                 pendingByKind.delete(kind);
                 loadingKinds.delete(kind);
+                descriptorFailures.delete(kind);
+                for (const key of [...failedCatalogs.keys()]) {
+                    if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+                }
+                clearTimeoutKindIfHealthy(kind);
             } else {
                 stagedRowsByKind.set(kind, staged);
                 pendingByKind.set(kind, rows.length);
@@ -3298,6 +3354,7 @@ async function homePage(alive) {
     };
 
     const onCatalogKindError = (kind, error) => {
+        descriptorAttemptFailures.add(kind);
         descriptorFailures.add(kind);
         if (!nativeCompose) {
             logEvent(
@@ -3332,13 +3389,9 @@ async function homePage(alive) {
         if (kinds.length === 0) return;
         for (const kind of kinds) {
             loadingKinds.add(kind);
-            descriptorFailures.delete(kind);
-            timeoutKinds.delete(kind);
+            descriptorAttemptFailures.delete(kind);
             stagedRowsByKind.delete(kind);
             pendingByKind.delete(kind);
-            for (const key of [...failedCatalogs.keys()]) {
-                if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
-            }
         }
         activeHomeRetryContext = expectedSessionContext;
         if (nativeCompose) {
@@ -3378,6 +3431,7 @@ async function homePage(alive) {
                 stagedRowsByKind.delete(kind);
                 pendingByKind.delete(kind);
                 loadingKinds.delete(kind);
+                descriptorAttemptFailures.delete(kind);
             }
             if (nativeCompose) updatePendingCount();
             if (!expectedSessionContext || isCurrentComposeEvent(expectedSessionContext)) {
@@ -3600,6 +3654,18 @@ async function homePage(alive) {
                 'Não foi possível iniciar a interface nativa. A interface Web foi bloqueada para evitar uma navegação inconsistente. Reinicie o aplicativo para tentar novamente.',
             );
         }
+    };
+
+    window.CineHubNative.refreshHomeSnapshot = async (expectedSessionContext = null) => {
+        if (
+            !nativeCompose ||
+            !alive() ||
+            window.CineHubNative.currentScreen !== 'home' ||
+            (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
+        ) {
+            return;
+        }
+        await openNativeHome(expectedSessionContext);
     };
 
     const renderAvailableRows = () => {
