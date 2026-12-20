@@ -1849,3 +1849,68 @@ class CineHubComposeShellActivityTest {
     }
 
 }
+
+    @Test
+    fun wrongTypedPersistedHomeStateIsClearedBeforeStartingANewSession() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = context.getSharedPreferences(
+            ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
+            android.content.Context.MODE_PRIVATE
+        )
+        val previousValue = preferences.all[ComposeSessionBridge.HOME_UI_STATE_KEY]
+
+        try {
+            assertTrue(
+                "The test must seed a wrong-typed Home preference",
+                preferences.edit()
+                    .putInt(ComposeSessionBridge.HOME_UI_STATE_KEY, 42)
+                    .commit()
+            )
+            val webView = arrayOfNulls<android.webkit.WebView>(1)
+            val sessionId = "compose-home-wrong-type"
+            try {
+                instrumentation.runOnMainSync {
+                    webView[0] = android.webkit.WebView(context)
+                    ComposeSessionBridge.registerWebView(requireNotNull(webView[0]))
+                }
+                assertTrue(
+                    "A wrong-typed optional Home preference must not block a new session",
+                    ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+                )
+                assertEquals(
+                    "A wrong-typed preference must fall back to the default Home state",
+                    ComposeHomeUiState(),
+                    ComposeSessionBridge.homeUiState(sessionId)
+                )
+                assertFalse(
+                    "A wrong-typed preference must be removed instead of parsed again",
+                    preferences.contains(ComposeSessionBridge.HOME_UI_STATE_KEY)
+                )
+            } finally {
+                instrumentation.runOnMainSync {
+                    webView[0]?.let {
+                        ComposeSessionBridge.clearWebView(it)
+                        it.destroy()
+                    }
+                }
+            }
+        } finally {
+            val editor = preferences.edit()
+            editor.remove(ComposeSessionBridge.HOME_UI_STATE_KEY)
+            when (previousValue) {
+                is String -> editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Int -> editor.putInt(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Long -> editor.putLong(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Boolean -> editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Float -> editor.putFloat(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
+                is Set<*> -> {
+                    val strings = previousValue.filterIsInstance<String>().toSet()
+                    if (strings.size == previousValue.size) {
+                        editor.putStringSet(ComposeSessionBridge.HOME_UI_STATE_KEY, strings)
+                    }
+                }
+            }
+            assertTrue("The test must restore its original preference", editor.commit())
+        }
+    }

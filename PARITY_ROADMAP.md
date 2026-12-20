@@ -396,3 +396,10 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - Valores JSON válidos continuam passando pela normalização existente de categoria, índices, alvo de foco e chave de catálogo; não há alteração no formato versionado nem nos dados persistidos.
 - Teste instrumentado `corruptOrOversizedPersistedHomeStateIsClearedBeforeStartingANewSession` cobre JSON malformado e payload acima do limite, verifica fallback e remoção da chave para evitar reparsing em sessões futuras.
 - A validação CI Mobile/Google TV do SHA que contém a implementação permanece pendente; não marcar a subtarefa como concluída até o teste novo passar nos dois flavors.
+
+### Bloco 5 — preferência Home com tipo incompatível (20/12/2026)
+
+- Complementa a recuperação do Bloco 4 com um teste instrumentado que grava deliberadamente um inteiro na chave que deve conter String.
+- Verifica que `loadHomeUiState` captura `ClassCastException`, inicia a sessão com `ComposeHomeUiState()` e remove a chave inválida.
+- O teste restaura o valor original da preferência no teardown para não contaminar a suíte.
+- A cobertura é específica para o caminho de tipo incompatível; aprovação Mobile e Google TV permanece pendente até a CI do SHA final.

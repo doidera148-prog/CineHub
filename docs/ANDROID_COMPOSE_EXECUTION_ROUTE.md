@@ -275,3 +275,9 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - A sessão segue sem bloqueio e usa os valores padrão; o próximo salvamento válido recria o registro no mesmo formato versionado.
 - Teste `corruptOrOversizedPersistedHomeStateIsClearedBeforeStartingANewSession` cobre JSON inválido e valor acima do limite e restaura a preferência anterior no teardown.
 - Item permanece pendente até CI instrumentada Mobile e Google TV no SHA final.
+
+## Bloco 5 — cobertura de preferência Home com tipo incompatível (20/12/2026)
+
+- Teste instrumentado `wrongTypedPersistedHomeStateIsClearedBeforeStartingANewSession` grava um inteiro onde o contrato espera String e confirma fallback, remoção da chave e restauração do estado anterior no teardown.
+- Fecha a cobertura do ramo `ClassCastException` adicionado no Bloco 4 sem alterar o comportamento de produção ou o formato persistido.
+- CI Mobile/Google TV no SHA desta cobertura: pendente.
