@@ -686,7 +686,21 @@ async function handleNativeComposeEvent(event) {
             ) {
                 break;
             }
-            await window.CineHubNative.retryHomeCatalog?.(kind, sessionContext);
+            void window.CineHubNative.retryHomeCatalog?.(kind, sessionContext).catch(
+                (error) => {
+                    logEvent(
+                        'WARN',
+                        'retry de catálogo Compose não pôde ser concluído',
+                        {
+                            source: 'native_ui',
+                            component: 'compose_home',
+                            phase: 'catalog_retry',
+                            codeRef: 'web.app.compose_home.retry',
+                            errorType: error?.name || 'unknown',
+                        },
+                    );
+                },
+            );
             break;
         }
         case 'search_submit': {
