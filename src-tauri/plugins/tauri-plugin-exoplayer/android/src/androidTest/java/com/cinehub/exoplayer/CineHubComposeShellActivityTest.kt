@@ -1714,7 +1714,6 @@ class CineHubComposeShellActivityTest {
         assertEquals("Primeira fileira", rows.first().title)
     }
 
-
     @Test
     fun homeUiStateSurvivesNewNativeSessionAfterInMemoryStateIsCleared() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -1789,6 +1788,4 @@ class CineHubComposeShellActivityTest {
             assertTrue("The test must restore its original preference", editor.commit())
         }
     }
-
-
 }
