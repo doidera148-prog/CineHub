@@ -1981,7 +1981,10 @@ class CineHubComposeShellActivityTest {
                     )
                     assertNull(
                         "Invalid persisted data must be removed so future launches do not reparse it",
-                        preferences.getString(ComposeSessionBridge.HOME_UI_STATE_KEY, null)
+                        preferences.getString(
+                            ComposeSessionBridge.HOME_UI_STATE_KEY,
+                            null
+                        )
                     )
                 } finally {
                     instrumentation.runOnMainSync {
