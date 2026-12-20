@@ -112,7 +112,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- PARITY_ROADMAP.md AI_LOG.md docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md README.md .github/workflows/pr365-web-validation.yml tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git add -- PARITY_ROADMAP.md AI_LOG.md docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md docs/ANDROID_COMPOSE_MILESTONES.md README.md .github/workflows/pr365-web-validation.yml tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git commit -m "style: format web files and Android manifest"
           for attempt in 1 2 3; do
             git fetch origin "$GITHUB_REF_NAME"
