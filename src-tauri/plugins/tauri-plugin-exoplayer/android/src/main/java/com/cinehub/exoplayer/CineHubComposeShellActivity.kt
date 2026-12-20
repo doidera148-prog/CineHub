@@ -5492,7 +5492,8 @@ internal fun CineHubTvSessionScreen(
                                                             snapshot.screen == "home" &&
                                                             lastFocusedHomeTarget == "catalog" &&
                                                             lastFocusedCatalogItemKey == null &&
-                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                            catalogIndex ==
+                                                                firstVisibleCatalogIndex &&
                                                             itemIndex == 0
                                                         ) {
                                                             initialFocusTarget =
