@@ -314,7 +314,8 @@ class CineHubComposeShellActivityTest {
                 assertEquals(3L, recovered.revision)
                 assertEquals(latestPayload, recovered.payload)
                 assertTrue(
-                    "The recovered session must continue delivering events to the replacement runtime",
+                    "The recovered session must continue delivering events " +
+                        "to the replacement runtime",
                     ComposeSessionBridge.emit(
                         sessionId,
                         "navigate",

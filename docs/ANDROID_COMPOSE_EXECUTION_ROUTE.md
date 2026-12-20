@@ -6,6 +6,18 @@
 
 > **REGRA DE LEITURA OBRIGATÓRIA:** antes de qualquer ciclo, inclusive após perda do histórico do chat, ler integralmente esta rota, a descrição atual da PR #365 (especialmente a rota e os gates), o protocolo do `PARITY_ROADMAP.md`, o topo do `AI_LOG.md`, o inventário Android e os últimos 15 commits. Depois conferir HEAD/CI e ler os arquivos da camada e os arquivos correspondentes de `notdxbi/dxbi-stremio`. Não iniciar alterações sem essa leitura.
 
+## Cadência de implementação e validação
+
+A execução da PR #365 ocorre em blocos coesos, sem aguardar a matriz completa de CI após cada alteração pequena:
+
+1. Agrupar tarefas relacionadas por fluxo (Shell/ponte, Home, Details/Streams, Player, perfis/offline e rede/addons), mantendo a ordem de prioridade P0 → P1 → P2 → P3 e as dependências explícitas.
+2. Antes de cada bloco, auditar os arquivos da camada, o estado do roadmap, a descrição da PR, os últimos 15 commits e a referência dxbi correspondente.
+3. Durante a implementação, executar verificações locais/rápidas e testes direcionados da camada alterada. Corrigir imediatamente falhas determinísticas, regressões de contrato, segurança, compilação ou formatação; não acumular defeitos conhecidos.
+4. Atualizar o roadmap e o AI_LOG no mesmo commit da entrega. Marcar como concluídas somente subtarefas com implementação e evidência adequada; não usar testes ignorados, workflows antigos ou resultados de outro SHA.
+5. A validação integrada completa fica concentrada no gate final: Mobile e Google TV instrumentados separadamente, KtLint/Gradle, contratos JS↔Kotlin↔Tauri, Rust tests/Clippy/cargo-deny, Web Smoke, CodeQL, Prettier e builds desktop no SHA final.
+6. Se uma verificação seletiva revelar risco sistêmico, ampliar a validação imediatamente. A cadência em blocos reduz esperas repetitivas, mas não autoriza deixar falhas conhecidas para o final.
+7. Atualizar a descrição da PR preservando todos os checklists e evidências. Não integrar até todos os gates obrigatórios estarem comprovados e a CI final estar verde.
+
 ## 1. Objetivo e limites
 
 Concluir a migração da interface Android do CineHub para:
