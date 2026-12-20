@@ -110,6 +110,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     isGoogleTv = isGoogleTv,
                     isActivityResumed = isActivityResumed,
                     snapshot = snapshot,
+                    initialHomeUiState = ComposeHomeUiState(),
+                    onHomeUiStateChanged = {},
                     onNavigate = { route ->
                         lastNavigation = route
                         if (route != "back") {
