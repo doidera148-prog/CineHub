@@ -1904,7 +1904,7 @@ class CineHubComposeShellActivityTest {
                 is Boolean -> editor.putBoolean(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Float -> editor.putFloat(ComposeSessionBridge.HOME_UI_STATE_KEY, previousValue)
                 is Set<*> -> {
-                    val strings = previousValue.filterIsInstance<String>().toSet()
+                    val strings = previousValue.filterIsInstance<String>().toMutableSet()
                     if (strings.size == previousValue.size) {
                         editor.putStringSet(ComposeSessionBridge.HOME_UI_STATE_KEY, strings)
                     }
