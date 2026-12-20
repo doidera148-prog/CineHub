@@ -1145,8 +1145,14 @@ class CineHubComposeShellActivityTest {
         hero.assertIsFocused()
         hero.assertTextContains("Filme em foco")
         composeRule.runOnIdle {
-            assertNull("A rotação do Billboard não pode disparar navegação", composeRule.activity.lastNavigation)
-            assertNull("A rotação do Billboard não pode selecionar um título", composeRule.activity.selectedItemId)
+            assertTrue(
+                "A rotação do Billboard não pode disparar navegação",
+                composeRule.activity.lastNavigation == null
+            )
+            assertTrue(
+                "A rotação do Billboard não pode selecionar um título",
+                composeRule.activity.selectedItemId == null
+            )
         }
     }
 
