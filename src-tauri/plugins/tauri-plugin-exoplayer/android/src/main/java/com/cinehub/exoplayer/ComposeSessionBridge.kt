@@ -231,9 +231,22 @@ internal object ComposeSessionBridge {
             HOME_UI_STATE_PREFERENCES,
             Context.MODE_PRIVATE
         )
-        val raw = preferences.getString(HOME_UI_STATE_KEY, null)
-            ?.takeIf { it.length <= 2_048 } ?: return ComposeHomeUiState()
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ComposeHomeUiState()
+        val raw = try {
+            preferences.getString(HOME_UI_STATE_KEY, null)
+        } catch (_: ClassCastException) {
+            clearInvalidHomeUiState(preferences)
+            return ComposeHomeUiState()
+        } ?: return ComposeHomeUiState()
+        if (raw.length > 2_048) {
+            clearInvalidHomeUiState(preferences)
+            return ComposeHomeUiState()
+        }
+        val json = try {
+            JSONObject(raw)
+        } catch (_: Exception) {
+            clearInvalidHomeUiState(preferences)
+            return ComposeHomeUiState()
+        }
         return normalizeHomeUiState(
             ComposeHomeUiState(
                 selectedCategory = json.optString("selectedCategory", "movie"),
@@ -244,6 +257,10 @@ internal object ComposeSessionBridge {
                     .takeIf { it.isNotBlank() && it != "null" }
             )
         )
+    }
+
+    private fun clearInvalidHomeUiState(preferences: android.content.SharedPreferences) {
+        preferences.edit().remove(HOME_UI_STATE_KEY).apply()
     }
 
     private fun serializeHomeUiState(state: ComposeHomeUiState): String =

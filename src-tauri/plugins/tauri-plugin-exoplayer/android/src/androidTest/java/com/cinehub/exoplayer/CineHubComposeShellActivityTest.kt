@@ -1789,4 +1789,63 @@ class CineHubComposeShellActivityTest {
             assertTrue("The test must restore its original preference", editor.commit())
         }
     }
+    @Test
+    fun corruptOrOversizedPersistedHomeStateIsClearedBeforeStartingANewSession() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = context.getSharedPreferences(
+            ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
+            android.content.Context.MODE_PRIVATE
+        )
+        val previousState = preferences.getString(ComposeSessionBridge.HOME_UI_STATE_KEY, null)
+        val invalidValues = listOf("{broken-json", "x".repeat(2_049))
+
+        try {
+            invalidValues.forEachIndexed { index, invalidValue ->
+                assertTrue(
+                    "The test must seed an invalid persisted Home state",
+                    preferences.edit()
+                        .putString(ComposeSessionBridge.HOME_UI_STATE_KEY, invalidValue)
+                        .commit()
+                )
+                val webView = arrayOfNulls<android.webkit.WebView>(1)
+                val sessionId = "compose-home-corrupt-$index"
+                try {
+                    instrumentation.runOnMainSync {
+                        webView[0] = android.webkit.WebView(context)
+                        ComposeSessionBridge.registerWebView(requireNotNull(webView[0]))
+                    }
+                    assertTrue(
+                        "A corrupt optional Home preference must not block a new session",
+                        ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+                    )
+                    assertEquals(
+                        "Invalid persisted data must fall back to the default Home state",
+                        ComposeHomeUiState(),
+                        ComposeSessionBridge.homeUiState(sessionId)
+                    )
+                    assertNull(
+                        "Invalid persisted data must be removed so future launches do not reparse it",
+                        preferences.getString(ComposeSessionBridge.HOME_UI_STATE_KEY, null)
+                    )
+                } finally {
+                    instrumentation.runOnMainSync {
+                        webView[0]?.let {
+                            ComposeSessionBridge.clearWebView(it)
+                            it.destroy()
+                        }
+                    }
+                }
+            }
+        } finally {
+            val editor = preferences.edit()
+            if (previousState == null) {
+                editor.remove(ComposeSessionBridge.HOME_UI_STATE_KEY)
+            } else {
+                editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousState)
+            }
+            assertTrue("The test must restore its original preference", editor.commit())
+        }
+    }
+
 }

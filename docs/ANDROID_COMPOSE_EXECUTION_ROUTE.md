@@ -268,3 +268,10 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - A serialização é limitada a 2 KiB; valores são normalizados pela mesma allowlist/limites da sessão. Nenhum snapshot de catálogo, URL de mídia, token, credencial ou progresso de reprodução é persistido por este mecanismo.
 - Teste instrumentado `homeUiStateSurvivesNewNativeSessionAfterInMemoryStateIsCleared` grava estado, remove a sessão process-local, registra uma nova WebView/sessão e verifica a restauração de categoria, Billboard e chave de foco.
 - Limite: a regressão simula perda da sessão em memória e prova a leitura do armazenamento persistente; não mata o processo Android real nem substitui o gate ponta a ponta de process death. Perfis ainda não existem; a preferência é local à instalação e deverá ser particionada quando o modelo de perfis for implementado.
+
+## Bloco 4 — autocorreção de preferência local inválida (20/12/2026)
+
+- `ComposeSessionBridge.loadHomeUiState` agora remove o registro inválido se a preferência estiver com tipo inesperado, exceder 2 KiB ou não puder ser interpretada como JSON.
+- A sessão segue sem bloqueio e usa os valores padrão; o próximo salvamento válido recria o registro no mesmo formato versionado.
+- Teste `corruptOrOversizedPersistedHomeStateIsClearedBeforeStartingANewSession` cobre JSON inválido e valor acima do limite e restaura a preferência anterior no teardown.
+- Item permanece pendente até CI instrumentada Mobile e Google TV no SHA final.
