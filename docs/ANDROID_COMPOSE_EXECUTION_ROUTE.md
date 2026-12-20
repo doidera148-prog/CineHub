@@ -242,6 +242,7 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - AVD Google TV API 34: artefato JUnit `17376430151`, 66 testes, 0 falhas, 0 erros, 14 skips; o método alvo passou.
 - CodeQL `50648125405` e Prettier `50648119722`: sucesso.
 - Limite da evidência: o teste instrumenta o helper real usado pelo plugin, mas não invoca o comando Tauri completo de ponta a ponta e não simula morte do processo, perda de Surface ou recuperação após process death. A tela azul do vídeo não pode ser declarada resolvida somente com este teste.
+
 ## Implementação em bloco — estado Home durante relançamento da Activity (20/12/2026)
 
 - A sessão nativa mantém categoria selecionada, índice do Billboard, índice da categoria focada e alvo Home (Billboard/categoria/catálogo), separados do snapshot de catálogo.
