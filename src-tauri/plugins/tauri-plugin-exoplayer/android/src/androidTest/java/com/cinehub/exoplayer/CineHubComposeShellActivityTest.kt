@@ -240,13 +240,12 @@ class CineHubComposeShellActivityTest {
                 "The initial screen must expose a focused D-pad target",
                 device.wait(Until.hasObject(By.focused(true)), 5_000)
             )
-            device.pressDPadDown()
-            instrumentation.waitForIdleSync()
-            device.pressDPadRight()
-            instrumentation.waitForIdleSync()
-            device.pressDPadRight()
-            instrumentation.waitForIdleSync()
-            device.pressDPadCenter()
+            val animeCategory = device.wait(Until.findObject(By.text("Animes")), 5_000)
+            assertTrue(
+                "The anime category must be available before the unexpected Activity loss",
+                animeCategory != null
+            )
+            animeCategory.click()
             assertTrue(
                 "Animes must become selected before the unexpected Activity loss",
                 device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
@@ -1129,11 +1128,10 @@ class CineHubComposeShellActivityTest {
 
         composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         composeRule.mainClock.advanceTimeBy(16_000)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
 
         composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
         composeRule.mainClock.advanceTimeBy(8_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")

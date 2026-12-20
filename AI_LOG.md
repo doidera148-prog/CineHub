@@ -1,3 +1,4 @@
+[2026-12-20] [fix(android-test)] CineHubComposeShellActivityTest.kt, AI_LOG.md - remove consultas à árvore Compose enquanto a Activity está em background e seleciona a categoria Anime por alvo acessível determinístico, mantendo o teste de restauração após relaunch.
 [2026-12-20] [fix(android-test)] CineHubComposeShellActivityTest.kt, AI_LOG.md - valida a pausa do Billboard sem permitir avanço do relógio durante background e só espera a próxima rotação após retomar a Activity.
 [2026-12-20] [fix(android-test)] CineHubComposeShellActivityTest.kt, AI_LOG.md - corrige os testes Google TV: consulta a hierarquia Compose somente com Activity RESUMED e não presume que o texto do Billboard esteja no nó de acessibilidade focado.
 [2026-12-20] [fix(android-test)] CineHubComposeShellActivityTest.kt, AI_LOG.md - estabiliza os testes Google TV aguardando foco inicial, isolando preferências persistidas e usando STARTED para simular pausa sem destruir a Activity.
