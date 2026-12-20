@@ -1714,4 +1714,81 @@ class CineHubComposeShellActivityTest {
         assertEquals("Primeira fileira", rows.first().title)
     }
 
+
+    @Test
+    fun homeUiStateSurvivesNewNativeSessionAfterInMemoryStateIsCleared() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = context.getSharedPreferences(
+            ComposeSessionBridge.HOME_UI_STATE_PREFERENCES,
+            android.content.Context.MODE_PRIVATE
+        )
+        val previousState = preferences.getString(ComposeSessionBridge.HOME_UI_STATE_KEY, null)
+        val firstWebView = arrayOfNulls<android.webkit.WebView>(1)
+        val secondWebView = arrayOfNulls<android.webkit.WebView>(1)
+        val firstSessionId = "compose-home-persist-0001"
+        val secondSessionId = "compose-home-persist-0002"
+        val expected = ComposeHomeUiState(
+            selectedCategory = "anime",
+            featuredIndex = 3,
+            lastFocusedCategoryIndex = 2,
+            lastFocusedHomeTarget = "catalog",
+            focusedCatalogItemKey = "anime-frieren"
+        )
+
+        try {
+            assertTrue(
+                "The test must start without stale persisted Home state",
+                preferences.edit().remove(ComposeSessionBridge.HOME_UI_STATE_KEY).commit()
+            )
+            instrumentation.runOnMainSync {
+                firstWebView[0] = android.webkit.WebView(context)
+                ComposeSessionBridge.registerWebView(requireNotNull(firstWebView[0]))
+            }
+            assertTrue(
+                "The first native session must be reserved",
+                ComposeSessionBridge.beginSession(firstSessionId, """{"rows":[]}""")
+            )
+            ComposeSessionBridge.updateHomeUiState(firstSessionId, expected)
+            assertEquals(expected, ComposeSessionBridge.homeUiState(firstSessionId))
+
+            instrumentation.runOnMainSync {
+                firstWebView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+                secondWebView[0] = android.webkit.WebView(context)
+                ComposeSessionBridge.registerWebView(requireNotNull(secondWebView[0]))
+            }
+            assertTrue(
+                "A fresh native session must be allowed after the previous process state is gone",
+                ComposeSessionBridge.beginSession(secondSessionId, """{"rows":[]}""")
+            )
+            assertEquals(
+                "Compact Home navigation/focus state must be restored from local storage",
+                expected,
+                ComposeSessionBridge.homeUiState(secondSessionId)
+            )
+        } finally {
+            instrumentation.runOnMainSync {
+                firstWebView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+                secondWebView[0]?.let {
+                    ComposeSessionBridge.clearWebView(it)
+                    it.destroy()
+                }
+            }
+            val editor = preferences.edit()
+            if (previousState == null) {
+                editor.remove(ComposeSessionBridge.HOME_UI_STATE_KEY)
+            } else {
+                editor.putString(ComposeSessionBridge.HOME_UI_STATE_KEY, previousState)
+            }
+            assertTrue("The test must restore its original preference", editor.commit())
+        }
+    }
+
+
 }

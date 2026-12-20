@@ -260,3 +260,12 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - O teste `googleTvHomeCategorySurvivesUnexpectedActivityRelaunch` move o D-pad para o card Frieren, confirma que a chave foi capturada e verifica que a mesma chave sobrevive ao detach/relançamento.
 - Limite: a asserção confirma persistência da chave e o caminho de restauração implementado; não é um teste de morte do processo Android nem valida pixel/scroll físico em uma TV.
 - CI do SHA desta alteração: pendente.
+
+
+## Bloco 3 — persistência local do estado compacto da Home (20/12/2026)
+
+- `ComposeSessionBridge` persiste em SharedPreferences privadas/versionadas somente categoria, índice do Billboard, categoria/alvo de foco e chave estável do card focado.
+- A leitura acontece ao reservar uma nova sessão, não apenas ao reanexar a Activity; a nova composição recebe o estado recuperado pelo caminho já existente.
+- A serialização é limitada a 2 KiB; valores são normalizados pela mesma allowlist/limites da sessão. Nenhum snapshot de catálogo, URL de mídia, token, credencial ou progresso de reprodução é persistido por este mecanismo.
+- Teste instrumentado `homeUiStateSurvivesNewNativeSessionAfterInMemoryStateIsCleared` grava estado, remove a sessão process-local, registra uma nova WebView/sessão e verifica a restauração de categoria, Billboard e chave de foco.
+- Limite: a regressão simula perda da sessão em memória e prova a leitura do armazenamento persistente; não mata o processo Android real nem substitui o gate ponta a ponta de process death. Perfis ainda não existem; a preferência é local à instalação e deverá ser particionada quando o modelo de perfis for implementado.

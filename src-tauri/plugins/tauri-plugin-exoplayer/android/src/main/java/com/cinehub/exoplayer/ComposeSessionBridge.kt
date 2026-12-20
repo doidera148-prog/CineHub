@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.app.Activity
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -30,6 +31,7 @@ internal object ComposeSessionBridge {
         val id: String,
         var webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
+        val applicationContext: Context,
         var isResumed: Boolean = false,
         var activityRestartRequired: Boolean = false,
         var activityRecoveryLaunchPending: Boolean = false,
@@ -39,6 +41,8 @@ internal object ComposeSessionBridge {
     )
 
     private const val TAG = "CineHubComposeInit"
+    internal const val HOME_UI_STATE_PREFERENCES = "cinehub_compose_home_ui_state_v1"
+    internal const val HOME_UI_STATE_KEY = "state"
     const val INITIAL_SNAPSHOT_REVISION = 1L
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -117,7 +121,13 @@ internal object ComposeSessionBridge {
             Log.e(TAG, "stage=begin_session result=rejected reason=webview_not_registered")
             return false
         }
-        val session = Session(sessionId, WeakReference(webView), null)
+        val session = Session(
+            id = sessionId,
+            webView = WeakReference(webView),
+            activity = null,
+            applicationContext = webView.context.applicationContext,
+            homeUiState = loadHomeUiState(webView.context.applicationContext)
+        )
         if (!session.pendingSnapshots.put(INITIAL_SNAPSHOT_REVISION, "home", initialHomePayload)) {
             Log.e(TAG, "stage=begin_session result=rejected reason=initial_snapshot_seed_failed")
             return false
@@ -191,7 +201,19 @@ internal object ComposeSessionBridge {
     @Synchronized
     fun updateHomeUiState(sessionId: String, state: ComposeHomeUiState) {
         val current = active?.takeIf { it.id == sessionId } ?: return
-        current.homeUiState = state.copy(
+        val normalized = normalizeHomeUiState(state)
+        if (current.homeUiState == normalized) return
+        current.homeUiState = normalized
+        // Keep only compact navigation/focus metadata on-device; catalog payloads,
+        // playback URLs, tokens and viewing progress remain owned by their existing stores.
+        current.applicationContext.getSharedPreferences(
+            HOME_UI_STATE_PREFERENCES,
+            Context.MODE_PRIVATE
+        ).edit().putString(HOME_UI_STATE_KEY, serializeHomeUiState(normalized)).apply()
+    }
+
+    private fun normalizeHomeUiState(state: ComposeHomeUiState): ComposeHomeUiState =
+        state.copy(
             selectedCategory = state.selectedCategory.takeIf {
                 it in setOf("movie", "series", "anime")
             } ?: "movie",
@@ -203,7 +225,35 @@ internal object ComposeSessionBridge {
             focusedCatalogItemKey = state.focusedCatalogItemKey
                 ?.takeIf { it.isNotBlank() && it.length <= 512 }
         )
+
+    private fun loadHomeUiState(context: Context): ComposeHomeUiState {
+        val preferences = context.getSharedPreferences(
+            HOME_UI_STATE_PREFERENCES,
+            Context.MODE_PRIVATE
+        )
+        val raw = preferences.getString(HOME_UI_STATE_KEY, null)
+            ?.takeIf { it.length <= 2_048 } ?: return ComposeHomeUiState()
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ComposeHomeUiState()
+        return normalizeHomeUiState(
+            ComposeHomeUiState(
+                selectedCategory = json.optString("selectedCategory", "movie"),
+                featuredIndex = json.optInt("featuredIndex", 0),
+                lastFocusedCategoryIndex = json.optInt("lastFocusedCategoryIndex", 0),
+                lastFocusedHomeTarget = json.optString("lastFocusedHomeTarget", "featured"),
+                focusedCatalogItemKey = json.optString("focusedCatalogItemKey")
+                    .takeIf { it.isNotBlank() && it != "null" }
+            )
+        )
     }
+
+    private fun serializeHomeUiState(state: ComposeHomeUiState): String =
+        JSONObject().apply {
+            put("selectedCategory", state.selectedCategory)
+            put("featuredIndex", state.featuredIndex)
+            put("lastFocusedCategoryIndex", state.lastFocusedCategoryIndex)
+            put("lastFocusedHomeTarget", state.lastFocusedHomeTarget)
+            put("focusedCatalogItemKey", state.focusedCatalogItemKey)
+        }.toString()
 
     @Synchronized
     fun updateSnapshot(
