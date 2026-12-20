@@ -305,15 +305,52 @@ class CineHubComposeShellActivityTest {
                 "Unexpected detach must request native Activity recovery",
                 pending.activityRestartRequired
             )
-            assertTrue(
-                "Only one native Activity recovery launch may be claimed",
-                ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+            val attemptedIntent = arrayOfNulls<Intent>(1)
+            val failedLaunch = ComposeRecoveryActivityLauncher.launch(
+                context,
+                pending,
+                "trace-recovery-123"
+            ) {
+                attemptedIntent[0] = it
+                throw IllegalStateException("controlled startActivity failure")
+            }
+            assertEquals(
+                "A failed Activity launch must be reported to the caller",
+                ComposeRecoveryLaunchResult.FAILED,
+                failedLaunch
             )
-            assertFalse(
-                "Concurrent recovery requests must not launch duplicate Activities",
-                ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+
+            val retryLaunch = ComposeRecoveryActivityLauncher.launch(
+                context,
+                pending,
+                "trace-recovery-123"
+            ) {
+                attemptedIntent[0] = it
+            }
+            assertEquals(ComposeRecoveryLaunchResult.STARTED, retryLaunch)
+            val recoveryIntent = requireNotNull(attemptedIntent[0])
+            assertEquals(
+                CineHubComposeShellActivity::class.java.name,
+                recoveryIntent.component?.className
             )
-            ComposeSessionBridge.releaseRecoveryActivityLaunch(sessionId)
+            assertEquals(
+                sessionId,
+                recoveryIntent.getStringExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID)
+            )
+            assertEquals(
+                "trace-recovery-123",
+                recoveryIntent.getStringExtra(
+                    CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID
+                )
+            )
+            val duplicateLaunch = ComposeRecoveryActivityLauncher.launch(
+                context,
+                pending,
+                "trace-recovery-456"
+            ) {
+                throw AssertionError("A duplicate recovery must not call startActivity")
+            }
+            assertEquals(ComposeRecoveryLaunchResult.ALREADY_PENDING, duplicateLaunch)
             assertEquals(3L, pending.revision)
             assertEquals("home", pending.screen)
             assertEquals(latestPayload, pending.payload)
@@ -328,9 +365,16 @@ class CineHubComposeShellActivityTest {
                     "Attaching the recreated Activity must clear recovery-required state",
                     recovered.activityRestartRequired
                 )
-                assertFalse(
-                    "A completed Activity attachment must release the relaunch claim",
-                    ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+                assertEquals(
+                    "An attached Activity must not request another relaunch",
+                    ComposeRecoveryLaunchResult.NOT_REQUIRED,
+                    ComposeRecoveryActivityLauncher.launch(
+                        context,
+                        recovered,
+                        "trace-after-attach"
+                    ) {
+                        throw AssertionError("A healthy Activity must not be relaunched")
+                    }
                 )
                 assertEquals(3L, recovered.revision)
                 assertEquals(latestPayload, recovered.payload)

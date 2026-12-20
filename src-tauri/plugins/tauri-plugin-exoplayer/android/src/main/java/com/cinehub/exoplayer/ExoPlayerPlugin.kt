@@ -325,6 +325,49 @@ class ComposeSettingsArgs {
     var payload: String = ""
 }
 
+internal enum class ComposeRecoveryLaunchResult {
+    NOT_REQUIRED,
+    ALREADY_PENDING,
+    STARTED,
+    FAILED
+}
+
+/** Centraliza a criação do Intent e a reivindicação/release do relançamento da Activity. */
+internal object ComposeRecoveryActivityLauncher {
+    fun launch(
+        context: Context,
+        recovery: ComposeSessionBridge.RecoveryState,
+        traceId: String,
+        startActivity: (Intent) -> Unit
+    ): ComposeRecoveryLaunchResult {
+        if (!recovery.activityRestartRequired) {
+            return ComposeRecoveryLaunchResult.NOT_REQUIRED
+        }
+        if (!ComposeSessionBridge.claimRecoveryActivityLaunch(recovery.sessionId)) {
+            return ComposeRecoveryLaunchResult.ALREADY_PENDING
+        }
+
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, recovery.sessionId)
+            .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
+        return try {
+            startActivity(intent)
+            Log.i(
+                "CineHubComposeInit",
+                "stage=session_relaunch result=started revision=${recovery.revision}"
+            )
+            ComposeRecoveryLaunchResult.STARTED
+        } catch (error: Exception) {
+            ComposeSessionBridge.releaseRecoveryActivityLaunch(recovery.sessionId)
+            Log.e(
+                "CineHubComposeInit",
+                "stage=session_relaunch result=failed error_type=${error.javaClass.simpleName}"
+            )
+            ComposeRecoveryLaunchResult.FAILED
+        }
+    }
+}
+
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
 class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
@@ -369,40 +412,32 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // native session instead of opening a second Activity or losing the current screen.
         val recovery = ComposeSessionBridge.recoveryState()
         if (recovery != null) {
-            if (
-                recovery.activityRestartRequired &&
-                ComposeSessionBridge.claimRecoveryActivityLaunch(recovery.sessionId)
+            when (
+                ComposeRecoveryActivityLauncher.launch(
+                    act,
+                    recovery,
+                    traceId
+                ) { intent ->
+                    act.startActivity(intent)
+                }
             ) {
-                try {
-                    val intent = Intent(act, CineHubComposeShellActivity::class.java)
-                        .putExtra(
-                            CineHubComposeShellActivity.EXTRA_SESSION_ID,
-                            recovery.sessionId
-                        )
-                        .putExtra(
-                            CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID,
-                            traceId
-                        )
+                ComposeRecoveryLaunchResult.FAILED -> {
+                    invoke.reject("não foi possível restaurar a interface Compose")
+                    return
+                }
+                ComposeRecoveryLaunchResult.STARTED -> {
                     Log.i(
                         COMPOSE_INIT_TAG,
                         "stage=session_relaunch requested revision=${recovery.revision}"
                     )
-                    act.startActivity(intent)
-                } catch (error: Exception) {
-                    ComposeSessionBridge.releaseRecoveryActivityLaunch(recovery.sessionId)
-                    Log.e(
-                        COMPOSE_INIT_TAG,
-                        "stage=session_relaunch result=failed " +
-                            "error_type=${error.javaClass.simpleName}"
-                    )
-                    invoke.reject("não foi possível restaurar a interface Compose")
-                    return
                 }
-            } else if (recovery.activityRestartRequired) {
-                Log.i(
-                    COMPOSE_INIT_TAG,
-                    "stage=session_relaunch result=already_pending"
-                )
+                ComposeRecoveryLaunchResult.ALREADY_PENDING -> {
+                    Log.i(
+                        COMPOSE_INIT_TAG,
+                        "stage=session_relaunch result=already_pending"
+                    )
+                }
+                ComposeRecoveryLaunchResult.NOT_REQUIRED -> Unit
             }
             Log.i(
                 COMPOSE_INIT_TAG,
