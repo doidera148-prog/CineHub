@@ -4387,14 +4387,16 @@ internal fun CineHubTvSessionScreen(
         selectedCategory,
         featuredIndex,
         lastFocusedCategoryIndex,
-        lastFocusedHomeTarget
+        lastFocusedHomeTarget,
+        lastFocusedCatalogItemKey
     ) {
         onHomeUiStateChanged(
             ComposeHomeUiState(
                 selectedCategory = selectedCategory,
                 featuredIndex = featuredIndex,
                 lastFocusedCategoryIndex = lastFocusedCategoryIndex,
-                lastFocusedHomeTarget = lastFocusedHomeTarget
+                lastFocusedHomeTarget = lastFocusedHomeTarget,
+                focusedCatalogItemKey = lastFocusedCatalogItemKey
             )
         )
     }
@@ -4428,7 +4430,9 @@ internal fun CineHubTvSessionScreen(
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
     val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    var lastFocusedCatalogItemKey by remember { mutableStateOf<String?>(null) }
+    var lastFocusedCatalogItemKey by rememberSaveable {
+        mutableStateOf(initialHomeUiState.focusedCatalogItemKey)
+    }
     var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
@@ -5491,7 +5495,7 @@ internal fun CineHubTvSessionScreen(
                                                         if (
                                                             snapshot.screen == "home" &&
                                                             lastFocusedHomeTarget == "catalog" &&
-                                                            lastFocusedCatalogItemKey == null &&
+                                                            catalogItemPositionToRestore == null &&
                                                             catalogIndex ==
                                                                 firstVisibleCatalogIndex &&
                                                             itemIndex == 0

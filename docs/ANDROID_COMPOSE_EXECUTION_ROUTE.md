@@ -251,3 +251,11 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - Teste instrumentado novo: googleTvHomeCategorySurvivesUnexpectedActivityRelaunch; seleciona Animes por D-pad/OK, desacopla e fecha a Activity, relança outra para a mesma sessão e verifica categoria + Billboard Frieren.
 - Limite: estado process-local; não é persistência após morte do processo Android. Posição exata do card/scroll continua pendente.
 - CI no SHA de implementação: pendente.
+## Bloco 2 — restauração do card focado na Home após relançamento (20/12/2026)
+
+- `ComposeHomeUiState` inclui `focusedCatalogItemKey`; a ponte limita a chave a 512 caracteres e descarta valores vazios.
+- A tela Google TV inicializa a chave a partir da sessão e a atualiza quando o foco muda. O mecanismo existente de recuperação usa a chave para rolar a fileira até o índice e solicitar foco ao card correspondente.
+- Se a chave não corresponder mais ao catálogo atual, o primeiro card da primeira fileira passa a ser o alvo de fallback.
+- O teste `googleTvHomeCategorySurvivesUnexpectedActivityRelaunch` move o D-pad para o card Frieren, confirma que a chave foi capturada e verifica que a mesma chave sobrevive ao detach/relançamento.
+- Limite: a asserção confirma persistência da chave e o caminho de restauração implementado; não é um teste de morte do processo Android nem valida pixel/scroll físico em uma TV.
+- CI do SHA desta alteração: pendente.

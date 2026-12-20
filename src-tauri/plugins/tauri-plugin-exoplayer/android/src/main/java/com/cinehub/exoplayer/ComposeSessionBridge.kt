@@ -21,7 +21,8 @@ internal data class ComposeHomeUiState(
     val selectedCategory: String = "movie",
     val featuredIndex: Int = 0,
     val lastFocusedCategoryIndex: Int = 0,
-    val lastFocusedHomeTarget: String = "featured"
+    val lastFocusedHomeTarget: String = "featured",
+    val focusedCatalogItemKey: String? = null
 )
 
 internal object ComposeSessionBridge {
@@ -198,7 +199,9 @@ internal object ComposeSessionBridge {
             lastFocusedCategoryIndex = state.lastFocusedCategoryIndex.coerceIn(0, 2),
             lastFocusedHomeTarget = state.lastFocusedHomeTarget.takeIf {
                 it in setOf("featured", "category", "catalog")
-            } ?: "featured"
+            } ?: "featured",
+            focusedCatalogItemKey = state.focusedCatalogItemKey
+                ?.takeIf { it.isNotBlank() && it.length <= 512 }
         )
     }
 

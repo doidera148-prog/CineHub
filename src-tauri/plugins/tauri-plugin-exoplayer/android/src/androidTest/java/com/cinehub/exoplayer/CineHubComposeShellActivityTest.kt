@@ -226,6 +226,14 @@ class CineHubComposeShellActivityTest {
                 "Animes must become selected before the unexpected Activity loss",
                 device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
             )
+            device.pressDPadDown()
+            instrumentation.waitForIdleSync()
+            val focusedCatalogKey = ComposeSessionBridge.homeUiState(sessionId)
+                .focusedCatalogItemKey
+            assertTrue(
+                "The focused anime catalog card must be captured",
+                focusedCatalogKey?.contains("anime-frieren") == true
+            )
             initialScenario.onActivity { activity ->
                 assertEquals(
                     "anime",
@@ -243,6 +251,11 @@ class CineHubComposeShellActivityTest {
             assertTrue("The relaunch must restore the selected category", restoredCategory)
             assertTrue("The relaunch must restore the matching Billboard title", restoredHero)
             newScenario.onActivity { activity ->
+                assertEquals(
+                    "The previously focused catalog item key must survive relaunch",
+                    focusedCatalogKey,
+                    ComposeSessionBridge.homeUiState(sessionId).focusedCatalogItemKey
+                )
                 assertFalse(
                     "Recovered Compose Activity must remain alive",
                     activity.isFinishing
