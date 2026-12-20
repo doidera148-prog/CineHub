@@ -2684,6 +2684,192 @@ async function checkAndroidComposeSessionQueueIsolation() {
     await settingsPage.close();
 }
 
+async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await page.addInitScript(fixturesWithConsent + String.raw`
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    let releaseFirstSeries;
+    let signalFirstSeries;
+    let releaseRetrySeries;
+    let signalRetrySeries;
+    let seriesAttempt = 0;
+    window.__firstSeriesStarted = new Promise((resolve) => { signalFirstSeries = resolve; });
+    window.__retrySeriesStarted = new Promise((resolve) => { signalRetrySeries = resolve; });
+    window.__releaseFirstSeries = () => releaseFirstSeries?.();
+    window.__releaseRetrySeries = () => releaseRetrySeries?.();
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "home_catalogs") {
+            return {
+                rows: [{
+                    title: args.kind,
+                    addon: "Home state test",
+                    transportUrl: "https://test.invalid/manifest.json",
+                    type: args.kind,
+                    catalogId: "home-state-" + args.kind,
+                }],
+            };
+        }
+        if (command === "catalog_page" && args?.kind === "series") {
+            seriesAttempt += 1;
+            if (seriesAttempt === 1) {
+                signalFirstSeries();
+                await new Promise((resolve) => { releaseFirstSeries = resolve; });
+                const error = new Error("catalog request timeout");
+                error.name = "TimeoutError";
+                throw error;
+            }
+            if (seriesAttempt === 2) {
+                signalRetrySeries();
+                await new Promise((resolve) => { releaseRetrySeries = resolve; });
+            }
+        }
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await page.goto(base + "/#/");
+    await page.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    await page.evaluate(() => window.__firstSeriesStarted);
+    await page.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        const kinds = new Set((snapshot.rows || []).map((row) =>
+            row.metas?.length ? row.title : ""
+        ));
+        return snapshot.homeLoadState?.status === "partial" &&
+            snapshot.homeLoadState.pendingKinds?.includes("series") &&
+            kinds.has("movie") && kinds.has("anime");
+    }, null, { timeout: 10_000 });
+    await page.evaluate(() => window.__releaseFirstSeries());
+    await page.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        return snapshot.homeLoadState?.status === "partial" &&
+            snapshot.homeLoadState.pendingKinds?.length === 0 &&
+            snapshot.homeLoadState.failedKinds?.includes("series");
+    }, null, { timeout: 10_000 });
+    const afterTimeout = await page.evaluate(() =>
+        JSON.parse(window.CineHubNative.snapshots.home)
+    );
+    const retainedKinds = afterTimeout.rows
+        .filter((row) => row.metas?.length)
+        .map((row) => row.title);
+    if (!retainedKinds.includes("movie") || !retainedKinds.includes("anime")) {
+        failures.push(
+            "[android-compose-home] timeout de Séries apagou uma categoria válida: " +
+                JSON.stringify(retainedKinds),
+        );
+    }
+    const retryAccepted = await page.evaluate(() =>
+        window.CineHubNative.onEvent({
+            sessionId: window.CineHubNative.sessionId,
+            sequence: window.CineHubNative.lastSequence + 1,
+            type: "home_catalog_retry",
+            payload: { kind: "series" },
+        }),
+    );
+    if (!retryAccepted)
+        failures.push("[android-compose-home] evento de retry da categoria foi rejeitado");
+    await page.evaluate(() => window.__retrySeriesStarted);
+    const duringRetry = await page.evaluate(() =>
+        JSON.parse(window.CineHubNative.snapshots.home)
+    );
+    const kindsDuringRetry = duringRetry.rows
+        .filter((row) => row.metas?.length)
+        .map((row) => row.title);
+    if (
+        !duringRetry.homeLoadState?.pendingKinds?.includes("series") ||
+        !duringRetry.homeLoadState?.retryingKinds?.includes("series") ||
+        !kindsDuringRetry.includes("movie") ||
+        !kindsDuringRetry.includes("anime")
+    ) {
+        failures.push(
+            "[android-compose-home] retry não preservou os dados válidos enquanto carregava: " +
+                JSON.stringify({
+                    state: duringRetry.homeLoadState,
+                    rows: kindsDuringRetry,
+                }),
+        );
+    }
+    await page.evaluate(() => window.__releaseRetrySeries());
+    await page.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        const kinds = new Set((snapshot.rows || [])
+            .filter((row) => row.metas?.length)
+            .map((row) => row.title));
+        return snapshot.homeLoadState?.status === "ready" &&
+            snapshot.homeLoadState.failedKinds?.length === 0 &&
+            kinds.has("movie") && kinds.has("series") && kinds.has("anime");
+    }, null, { timeout: 10_000 });
+    await page.close();
+
+    const offlinePage = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await offlinePage.addInitScript(fixturesWithConsent + String.raw`
+(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const originalInvoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "home_catalogs") throw new Error("network unavailable");
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await offlinePage.goto(base + "/#/");
+    await offlinePage.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    await offlinePage.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        return snapshot.homeLoadState?.status === "offline" &&
+            snapshot.homeLoadState.failedKinds?.length === 3;
+    }, null, { timeout: 10_000 });
+    await offlinePage.close();
+
+    const timeoutPage = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+        userAgent:
+            "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    });
+    await timeoutPage.addInitScript(fixturesWithConsent + String.raw`
+(() => {
+    const originalInvoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, args) => {
+        if (command === "home_catalogs") {
+            const error = new Error("catalog descriptor timeout");
+            error.name = "TimeoutError";
+            throw error;
+        }
+        return originalInvoke(command, args);
+    };
+})();
+`);
+    await timeoutPage.goto(base + "/#/");
+    await timeoutPage.waitForFunction(
+        () => window.CineHubNative?.sessionId === "session_0123456789",
+        null,
+        { timeout: 15_000 },
+    );
+    await timeoutPage.waitForFunction(() => {
+        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
+        return snapshot.homeLoadState?.status === "timeout" &&
+            snapshot.homeLoadState.failedKinds?.length === 3;
+    }, null, { timeout: 10_000 });
+    await timeoutPage.close();
+}
+
 async function checkAndroidComposeBootstrapIsSingleFlight() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
@@ -4075,6 +4261,7 @@ try {
     await checkAndroidComposeSettingsAndAddonContracts();
     await checkAndroidComposeStreamAndAddonContracts();
     await checkAndroidComposeSessionQueueIsolation();
+    await checkAndroidComposeHomeProgressiveStatesAndRetry();
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();

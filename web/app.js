@@ -673,6 +673,18 @@ async function handleNativeComposeEvent(event) {
             }
             break;
         }
+        case 'home_catalog_retry': {
+            const kind = String(payload.kind || '');
+            if (
+                !['movie', 'series', 'anime'].includes(kind) ||
+                !isCurrentComposeEvent(sessionContext) ||
+                window.CineHubNative.currentScreen !== 'home'
+            ) {
+                break;
+            }
+            await window.CineHubNative.retryHomeCatalog?.(kind, sessionContext);
+            break;
+        }
         case 'search_submit': {
             const query = normalizeSearchQuery(payload.query);
             if (!query) return;
@@ -1411,6 +1423,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     activeDetailMeta: null,
     pendingStreamSelection: null,
     addonUrls: Object.create(null),
+    retryHomeCatalog: null,
     async openSession(payload) {
         let normalized = payload;
         if (typeof normalized === 'string') {
@@ -1583,6 +1596,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
                 'library_remove',
                 'settings_save',
                 'home_preferences_save',
+                'home_catalog_retry',
                 'telemetry_consent',
                 'diagnostics_export',
                 'torrent_stats_refresh',
@@ -2874,10 +2888,15 @@ async function homePage(alive) {
     let homePreferences = { rows: [] };
     let pending = 0;
     const rowsByKind = { movie: [], series: [], anime: [] };
+    const stagedRowsByKind = new Map();
+    const pendingByKind = new Map();
+    const loadingKinds = new Set();
     const descriptorFailures = new Set();
     const failedCatalogs = new Map();
+    const timeoutKinds = new Set();
     let catalogDiscoveryComplete = false;
     const retryingKinds = new Set();
+    let activeHomeRetryContext = null;
     const catalogHealth = nativeCompose ? null : $('#catalog-health');
     const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
     const stableCatalogRowId = (row) => {
@@ -2899,6 +2918,55 @@ async function homePage(alive) {
             (first >>> 0).toString(16).padStart(8, '0') +
             (second >>> 0).toString(16).padStart(8, '0')
         );
+    };
+    const isCatalogTimeout = (error) => {
+        const details = [
+            error?.name,
+            error?.code,
+            error?.message,
+            String(error || ''),
+        ].join(' ').toLowerCase();
+        return /timeout|timed out|tempo limite|deadline exceeded/.test(details);
+    };
+    const homeLoadState = () => {
+        const failedKinds = new Set([
+            ...descriptorFailures,
+            ...[...failedCatalogs.keys()].map((key) => key.split(':')[0]),
+        ]);
+        const pendingKinds = [...loadingKinds].sort();
+        const failed = [...failedKinds].sort();
+        const hasContent = Object.values(rowsByKind).some((kindRows) =>
+            kindRows.some((row) => Array.isArray(row.metas) && row.metas.length > 0),
+        );
+        let status = 'ready';
+        if (pendingKinds.length > 0) {
+            status = hasContent || failed.length > 0 ? 'partial' : 'loading';
+        } else if (failed.length > 0) {
+            status = !hasContent && navigator.onLine === false
+                ? 'offline'
+                : !hasContent && timeoutKinds.size > 0
+                  ? 'timeout'
+                  : hasContent
+                    ? 'partial'
+                    : 'error';
+        } else if (!hasContent) {
+            status = 'empty';
+        }
+        const messages = {
+            loading: 'Carregando catálogos…',
+            partial: 'Alguns catálogos ainda estão carregando ou não responderam. O conteúdo disponível foi mantido.',
+            offline: 'Sem conexão. Verifique a rede e tente novamente.',
+            timeout: 'A consulta dos catálogos demorou mais que o esperado. Tente novamente.',
+            error: 'Não foi possível carregar os catálogos. Tente novamente.',
+            empty: 'Nenhum catálogo disponível nesta instalação.',
+        };
+        return {
+            status,
+            pendingKinds,
+            failedKinds: failed,
+            retryingKinds: [...retryingKinds].sort(),
+            message: messages[status] || '',
+        };
     };
     const applyHomePreferences = (sourceRows) => {
         const preferences = new Map(
@@ -3123,62 +3191,233 @@ async function homePage(alive) {
             button.textContent = retryingKinds.has(kind)
                 ? `Tentando ${kindLabels[kind]}…`
                 : `Tentar ${kindLabels[kind]} novamente`;
-            button.disabled = pending > 0 || retryingKinds.has(kind);
+            button.disabled = loadingKinds.size > 0 || retryingKinds.has(kind);
             catalogHealth.append(button);
         }
     };
 
+    const updatePendingCount = () => {
+        pending = [...pendingByKind.values()].reduce(
+            (total, count) => total + count,
+            0,
+        );
+    };
+
     const onCatalogRow = (row) => {
-        const target = rowsByKind[row._kind];
-        if (target && row._index < target.length) target[row._index] = row;
-        rowsByKind[row._kind] = target || [];
-        const failureKey = `${row._kind}:${row._index}`;
-        if (row.error) failedCatalogs.set(failureKey, true);
-        else failedCatalogs.delete(failureKey);
-        pending = Math.max(0, pending - 1);
+        if (!nativeCompose) {
+            const target = rowsByKind[row._kind];
+            if (target && row._index < target.length) target[row._index] = row;
+            const failureKey = `${row._kind}:${row._index}`;
+            if (row.error) failedCatalogs.set(failureKey, true);
+            else failedCatalogs.delete(failureKey);
+            pending = Math.max(0, pending - 1);
+            renderAvailableRows();
+            return;
+        }
+        const kind = row._kind;
+        const target = stagedRowsByKind.get(kind);
+        if (!target || !Number.isInteger(row._index)) return;
+        const failureKey = `${kind}:${row._index}`;
+        const previous = target[row._index];
+        if (row.error) {
+            failedCatalogs.set(failureKey, true);
+            if (isCatalogTimeout(row.error)) timeoutKinds.add(kind);
+            target[row._index] =
+                previous && Array.isArray(previous.metas) && previous.metas.length > 0
+                    ? { ...previous, error: row.error, stale: true }
+                    : row;
+        } else {
+            target[row._index] = row;
+            failedCatalogs.delete(failureKey);
+        }
+
+        const remaining = Math.max(0, (pendingByKind.get(kind) || 0) - 1);
+        if (remaining === 0) {
+            rowsByKind[kind] = target.filter(Boolean);
+            stagedRowsByKind.delete(kind);
+            pendingByKind.delete(kind);
+            loadingKinds.delete(kind);
+        } else {
+            pendingByKind.set(kind, remaining);
+        }
+        updatePendingCount();
         renderAvailableRows();
     };
 
     const onCatalogStart = (jobs, requestedKinds) => {
         catalogDiscoveryComplete = true;
+        if (!nativeCompose) {
+            for (const kind of requestedKinds) {
+                rowsByKind[kind] = jobs
+                    .filter((row) => row._kind === kind)
+                    .sort((left, right) => left._index - right._index);
+                for (const key of [...failedCatalogs.keys()]) {
+                    if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+                }
+            }
+            pending += jobs.length;
+            renderAvailableRows();
+            return;
+        }
         for (const kind of requestedKinds) {
-            rowsByKind[kind] = jobs.filter((row) => row._kind === kind);
+            const rows = jobs
+                .filter((row) => row._kind === kind)
+                .sort((left, right) => left._index - right._index);
+            if (descriptorFailures.has(kind)) {
+                stagedRowsByKind.delete(kind);
+                pendingByKind.delete(kind);
+                loadingKinds.delete(kind);
+                continue;
+            }
+
             for (const key of [...failedCatalogs.keys()]) {
                 if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
             }
+            const previousRows = new Map(
+                rowsByKind[kind].map((row) => [stableCatalogRowId(row), row]),
+            );
+            const staged = [];
+            for (const descriptor of rows) {
+                const previous = previousRows.get(stableCatalogRowId(descriptor));
+                staged[descriptor._index] = previous
+                    ? { ...descriptor, ...previous, _kind: kind, _index: descriptor._index }
+                    : { ...descriptor, metas: [] };
+            }
+            if (rows.length === 0) {
+                rowsByKind[kind] = [];
+                stagedRowsByKind.delete(kind);
+                pendingByKind.delete(kind);
+                loadingKinds.delete(kind);
+            } else {
+                stagedRowsByKind.set(kind, staged);
+                pendingByKind.set(kind, rows.length);
+            }
         }
-        pending += jobs.length;
+        updatePendingCount();
         renderAvailableRows();
     };
 
     const onCatalogKindError = (kind, error) => {
         descriptorFailures.add(kind);
+        if (!nativeCompose) {
+            logEvent(
+                'WARN',
+                `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`,
+            );
+            refreshCatalogHealth();
+            return;
+        }
+        if (isCatalogTimeout(error)) timeoutKinds.add(kind);
+        pendingByKind.delete(kind);
+        stagedRowsByKind.delete(kind);
+        loadingKinds.delete(kind);
         logEvent(
             'WARN',
             `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`,
         );
+        updatePendingCount();
         refreshCatalogHealth();
+        renderAvailableRows();
     };
 
-    catalogHealth?.addEventListener('click', async (event) => {
-        const button = event.target.closest('button[data-retry-kind]');
-        const kind = button?.dataset.retryKind;
-        if (!kind || retryingKinds.has(kind) || pending > 0) return;
-        retryingKinds.add(kind);
-        descriptorFailures.delete(kind);
-        refreshCatalogHealth();
+    const startHomeCatalogLoad = async (
+        requestedKinds,
+        expectedSessionContext = null,
+        alreadyLoading = false,
+    ) => {
+        const kinds = [...new Set(requestedKinds)].filter((kind) =>
+            ['movie', 'series', 'anime'].includes(kind) &&
+            (alreadyLoading || !loadingKinds.has(kind)),
+        );
+        if (kinds.length === 0) return;
+        for (const kind of kinds) {
+            loadingKinds.add(kind);
+            descriptorFailures.delete(kind);
+            timeoutKinds.delete(kind);
+            stagedRowsByKind.delete(kind);
+            pendingByKind.delete(kind);
+            for (const key of [...failedCatalogs.keys()]) {
+                if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+            }
+        }
+        activeHomeRetryContext = expectedSessionContext;
+        if (nativeCompose) {
+            updatePendingCount();
+            renderAvailableRows();
+        }
+        const requestAlive = () =>
+            alive() &&
+            (!expectedSessionContext ||
+                (isCurrentComposeEvent(expectedSessionContext) &&
+                    window.CineHubNative.currentScreen === 'home'));
         try {
             await loadCatalogRows(
-                [kind],
-                alive,
+                kinds,
+                requestAlive,
                 onCatalogRow,
                 onCatalogStart,
                 onCatalogKindError,
             );
+        } catch (error) {
+            if (requestAlive()) {
+                for (const kind of kinds) {
+                    descriptorFailures.add(kind);
+                    if (isCatalogTimeout(error)) timeoutKinds.add(kind);
+                    loadingKinds.delete(kind);
+                    pendingByKind.delete(kind);
+                    stagedRowsByKind.delete(kind);
+                }
+            }
+            logEvent(
+                'WARN',
+                'não foi possível carregar os catálogos da Home',
+                { telemetryReported: error?.telemetryReported === true },
+            );
+        } finally {
+            for (const kind of kinds) {
+                stagedRowsByKind.delete(kind);
+                pendingByKind.delete(kind);
+                loadingKinds.delete(kind);
+            }
+            if (nativeCompose) updatePendingCount();
+            if (!expectedSessionContext || isCurrentComposeEvent(expectedSessionContext)) {
+                renderAvailableRows();
+            }
+            if (activeHomeRetryContext === expectedSessionContext) {
+                activeHomeRetryContext = null;
+            }
+        }
+    };
+
+    const retryHomeCatalogKind = async (kind, expectedSessionContext = null) => {
+        if (
+            !['movie', 'series', 'anime'].includes(kind) ||
+            !alive() ||
+            loadingKinds.size > 0 ||
+            (expectedSessionContext &&
+                (!isCurrentComposeEvent(expectedSessionContext) ||
+                    window.CineHubNative.currentScreen !== 'home'))
+        ) {
+            return;
+        }
+        retryingKinds.add(kind);
+        refreshCatalogHealth();
+        renderAvailableRows();
+        try {
+            await startHomeCatalogLoad([kind], expectedSessionContext);
         } finally {
             retryingKinds.delete(kind);
             refreshCatalogHealth();
+            renderAvailableRows();
         }
+    };
+    window.CineHubNative.retryHomeCatalog = retryHomeCatalogKind;
+
+    catalogHealth?.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-retry-kind]');
+        const kind = button?.dataset.retryKind;
+        if (!kind || retryingKinds.has(kind) || loadingKinds.size > 0) return;
+        await retryHomeCatalogKind(kind);
     });
 
     let composeSessionOpening = false;
@@ -3200,8 +3439,15 @@ async function homePage(alive) {
                 (details ? ' ' + details : ''),
         );
     };
-    const openNativeHome = async () => {
+    const openNativeHome = async (expectedSessionContext = null) => {
         const isAndroid = /Android/i.test(navigator.userAgent);
+        if (
+            expectedSessionContext &&
+            (!isCurrentComposeEvent(expectedSessionContext) ||
+                window.CineHubNative.currentScreen !== 'home')
+        ) {
+            return;
+        }
         if (isAndroid) await traceComposeInit('frontend_open_home_entered');
         const isAlive = alive();
         const nativeBridge = window.CineHubNative;
@@ -3236,6 +3482,7 @@ async function homePage(alive) {
                         : index,
                 };
             }),
+            homeLoadState: homeLoadState(),
             rows: rows.slice(0, 18).map((row) => ({
                 id: row.id,
                 title: String(row.title || 'Catálogo').slice(0, 100),
@@ -3319,13 +3566,14 @@ async function homePage(alive) {
                     await nativeBridge.updateSession(
                         'home',
                         latestComposeHomePayload,
+                        expectedSessionContext,
                     );
                 }
             } else {
                 logComposeInit('web_update_home_requested', {
                     payloadChars: payload.length,
                 });
-                await nativeBridge.updateSession('home', payload);
+                await nativeBridge.updateSession('home', payload, expectedSessionContext);
                 logComposeInit('web_update_home_resolved');
             }
             markAndroidComposeActive();
@@ -3385,29 +3633,20 @@ async function homePage(alive) {
             renderBillboard(rows);
         }
         refreshCatalogHealth();
-        if (pending === 0) void openNativeHome();
+        if (
+            nativeCompose &&
+            (!window.CineHubNative.sessionId ||
+                window.CineHubNative.currentScreen === 'home')
+        ) {
+            void openNativeHome(activeHomeRetryContext);
+        }
     };
 
+    const initialKinds = ['movie', 'series', 'anime'];
+    initialKinds.forEach((kind) => loadingKinds.add(kind));
     if (/Android/i.test(navigator.userAgent)) void openNativeHome();
 
-    try {
-        await loadCatalogRows(
-            ['movie', 'series', 'anime'],
-            alive,
-            onCatalogRow,
-            onCatalogStart,
-            onCatalogKindError,
-        );
-    } catch (error) {
-        if (!alive()) return;
-        logEvent(
-            'WARN',
-            `não foi possível listar catálogos: ${String(error?.message || error)}`,
-            { telemetryReported: error?.telemetryReported === true },
-        );
-        pending = 0;
-        renderAvailableRows();
-    }
+    await startHomeCatalogLoad(initialKinds, null, true);
 }
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.

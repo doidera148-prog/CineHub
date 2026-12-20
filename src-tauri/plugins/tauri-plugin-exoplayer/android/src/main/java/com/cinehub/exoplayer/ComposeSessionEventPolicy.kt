@@ -28,6 +28,7 @@ internal object ComposeSessionEventPolicy {
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
         "home_preferences_save" to setOf("preferences"),
+        "home_catalog_retry" to setOf("kind"),
         "settings_save" to
             setOf(
                 "theme",
@@ -92,6 +93,11 @@ internal object ComposeSessionEventPolicy {
             ) {
                 return null
             }
+        }
+        if (event.type == "home_catalog_retry" &&
+            event.payload["kind"] !in setOf("movie", "series", "anime")
+        ) {
+            return null
         }
         if (event.type == "telemetry_consent" &&
             event.payload["allowed"] !in setOf("true", "false")

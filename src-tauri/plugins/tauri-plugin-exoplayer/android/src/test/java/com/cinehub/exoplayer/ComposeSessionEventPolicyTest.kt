@@ -107,6 +107,24 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun validatesHomeCatalogRetryOnlyForSupportedKinds() {
+        listOf("movie", "series", "anime").forEach { kind ->
+            assertTrue(
+                ComposeSessionEventPolicy.normalize(
+                    event(type = "home_catalog_retry", payload = mapOf("kind" to kind))
+                ) != null
+            )
+        }
+        listOf("", "all", "https://example.test", "magnet:?xt=urn:btih:abc").forEach { kind ->
+            assertFalse(
+                ComposeSessionEventPolicy.normalize(
+                    event(type = "home_catalog_retry", payload = mapOf("kind" to kind))
+                ) != null
+            )
+        }
+    }
+
+    @Test
     fun validatesConsentAndAdvancedSettingsActions() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(

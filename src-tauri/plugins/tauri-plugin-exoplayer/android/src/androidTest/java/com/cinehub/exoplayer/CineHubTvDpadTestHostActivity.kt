@@ -17,6 +17,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var isActivityResumed by mutableStateOf(false)
         private set
     internal var lastNavigation by mutableStateOf<String?>(null)
+    internal var lastHomeRetryKind by mutableStateOf<String?>(null)
     internal var selectedDetailAction by mutableStateOf<String?>(null)
     internal var selectedDetailId by mutableStateOf<String?>(null)
     internal var selectedDetailKind by mutableStateOf<String?>(null)
@@ -137,7 +138,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     onTelemetryConsent = {},
                     onDiagnosticsExport = {},
                     onTorrentStatsRefresh = {},
-                    onHomePreferencesSave = {}
+                    onHomePreferencesSave = {},
+                    onHomeRetry = { lastHomeRetryKind = it }
                 )
             }
         }

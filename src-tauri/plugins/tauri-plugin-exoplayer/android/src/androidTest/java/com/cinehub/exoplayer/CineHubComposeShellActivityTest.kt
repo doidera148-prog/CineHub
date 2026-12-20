@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -143,6 +144,132 @@ class CineHubComposeShellActivityTest {
             "Nenhum título disponível nesta categoria."
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("compose-mobile-bottom-nav").assertIsDisplayed()
+    }
+
+    @Test
+    fun parsesBoundedHomeLoadStateFromSnapshot() {
+        val snapshot = requireNotNull(
+            parseComposeSessionSnapshot(
+                "home",
+                """
+                {
+                  "rows": [],
+                  "homeLoadState": {
+                    "status": "timeout",
+                    "pendingKinds": ["movie", "movie", "unknown", "series"],
+                    "failedKinds": ["anime", "invalid"],
+                    "retryingKinds": ["series", "unknown"],
+                    "message": "Tempo limite"
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+
+        assertEquals("timeout", snapshot.homeLoadState.status)
+        assertEquals(listOf("movie", "series"), snapshot.homeLoadState.pendingKinds)
+        assertEquals(listOf("anime"), snapshot.homeLoadState.failedKinds)
+        assertEquals(listOf("series"), snapshot.homeLoadState.retryingKinds)
+        assertEquals("Tempo limite", snapshot.homeLoadState.message)
+    }
+
+    @Test
+    fun mobileHomeShowsLoadingWithoutPrematureEmptyState() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = emptyList(),
+                homeLoadState = ComposeHomeLoadState(
+                    status = "loading",
+                    pendingKinds = listOf("movie"),
+                    message = "Carregando catálogos…"
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-home-load-status").assertIsDisplayed()
+        composeRule.onNodeWithText("Carregando catálogos…").assertIsDisplayed()
+        composeRule.onNodeWithText("Nenhum título disponível nesta categoria.")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun mobileHomeShowsLoadingAndRetryForFailedCategory() {
+        assumeMobileDevice()
+        composeRule.activity.isGoogleTv = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = emptyList(),
+                homeLoadState = ComposeHomeLoadState(
+                    status = "timeout",
+                    failedKinds = listOf("movie"),
+                    message = "A consulta demorou mais que o esperado."
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-mobile-home-load-status").assertIsDisplayed()
+        composeRule.onNodeWithText("A consulta demorou mais que o esperado.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Nenhum título disponível nesta categoria.")
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("compose-mobile-home-retry-movie")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals("movie", composeRule.activity.lastHomeRetryKind)
+    }
+
+    @Test
+    fun googleTvHomeExposesRetryAsDpadTargetForFailedCategory() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        val failedHomeSnapshot = ComposeSessionSnapshot(
+            screen = "home",
+            catalogs = listOf(
+                PreviewCatalog(
+                    "Filmes",
+                    listOf(PreviewItem("home-retry-movie", "movie", "", "Filme preservado", ""))
+                )
+            ),
+            homeLoadState = ComposeHomeLoadState(
+                status = "offline",
+                failedKinds = listOf("movie"),
+                message = "Sem conexão. Verifique a rede."
+            )
+        )
+        composeRule.activity.showSnapshot(failedHomeSnapshot)
+        composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-home-retry-movie")
+            .assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        assertEquals("movie", composeRule.activity.lastHomeRetryKind)
+
+        composeRule.activity.showSnapshot(
+            failedHomeSnapshot.copy(
+                homeLoadState = ComposeHomeLoadState(
+                    status = "partial",
+                    pendingKinds = listOf("movie"),
+                    retryingKinds = listOf("movie"),
+                    message = "Tentando novamente…"
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-home-retry-movie").assertIsFocused()
     }
 
     @Test

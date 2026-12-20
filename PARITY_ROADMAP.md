@@ -103,6 +103,11 @@ A gravação anexada mostra a Home em navegação real por D-pad, mudança de ca
     - [ ] Cobrir atomicidade da revisão: payload inválido não consome a revisão; retry válido com a mesma revisão é aceito; duplicata posterior não substitui o snapshot atual.
 - [ ] **Recuperação do último snapshot durante reanexação:** testar atualização de snapshot enquanto a Activity está desacoplada, substituição da WebView de runtime, rejeição de revisão obsoleta e reanexação da Activity preservando o snapshot mais recente e o canal de eventos.
 - [ ] **Estados de carregamento e erro:** loading, empty, partial, offline, timeout e retry devem ter apresentação Compose explícita, sem tela vazia transitória; retry deve preservar navegação e foco.
+    - [ ] Publicar snapshots Home progressivos por categoria; não aguardar todas as categorias para atualizar a tela nem trocar uma categoria válida por placeholders durante o retry.
+    - [ ] Preservar dados anteriormente válidos quando a descoberta de descritores ou o carregamento de uma categoria falhar.
+    - [ ] Expor estado limitado no contrato JS → Kotlin → Compose, distinguindo loading, partial, empty, offline, timeout e error.
+    - [ ] Permitir retry nativo por categoria, validando tipo, sessão e geração; manter o alvo de foco durante a tentativa.
+    - [ ] Testar respostas atrasadas/falhas, preservação de categorias, retry, offline e timeout no Web Smoke e apresentação/foco em Mobile e Google TV; CI no SHA de implementação pendente.
 - [ ] **Billboard e foco:** rotação automática não pode roubar foco D-pad, alterar o destino selecionado nem disparar navegação; pausar/reduzir rotação quando a Home não estiver em primeiro plano e retomar sem reinicialização visual abrupta.
     - [ ] Cobrir rotação em primeiro plano com teste instrumentado Google TV: manter o foco no Hero após dois ciclos e comprovar que a rotação não navega nem seleciona conteúdo.
     - [ ] Pausar o temporizador do Billboard quando a Activity entrar em background e retomar a contagem ao voltar a RESUMED, sem avançar o destaque enquanto pausada; cobrir pausa/retomada em teste instrumentado Google TV.

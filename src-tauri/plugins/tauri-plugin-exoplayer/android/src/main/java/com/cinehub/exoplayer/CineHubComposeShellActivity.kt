@@ -377,6 +377,15 @@ class CineHubComposeShellActivity : ComponentActivity() {
                                     )
                                 }
                             },
+                            onHomeRetry = { kind ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.emit(
+                                        it,
+                                        "home_catalog_retry",
+                                        mapOf("kind" to kind)
+                                    )
+                                }
+                            },
                             onSettingsSave = { settings ->
                                 runCatching {
                                     org.json.JSONObject(
@@ -3195,6 +3204,116 @@ private fun CineHubComposeDetailScreen(
     }
 }
 
+@Composable
+private fun ComposeHomeLoadStatus(
+    state: ComposeHomeLoadState,
+    selectedCategory: String,
+    isGoogleTv: Boolean,
+    onRetry: (String) -> Unit,
+    retryFocusRequester: FocusRequester? = null,
+    retryUpFocusRequester: FocusRequester? = null,
+    retryDownFocusRequester: FocusRequester? = null
+) {
+    val isFailed = selectedCategory in state.failedKinds
+    val isPending = state.pendingKinds.isNotEmpty()
+    val isRetrying = selectedCategory in state.retryingKinds
+    if (
+        state.status == "ready" ||
+        state.status == "empty" ||
+        (
+            !isFailed &&
+                !isPending &&
+                !isRetrying &&
+                state.status !in setOf("partial", "offline", "timeout", "error", "loading")
+        )
+    ) {
+        return
+    }
+    val message = state.message.ifBlank {
+        when (state.status) {
+            "loading" -> "Carregando catálogos…"
+            "offline" -> "Sem conexão. Verifique a rede e tente novamente."
+            "timeout" -> "A consulta demorou mais que o esperado. Tente novamente."
+            "error" -> "Não foi possível carregar os catálogos."
+            else -> "Alguns catálogos ainda estão carregando ou não responderam."
+        }
+    }
+    if (isGoogleTv) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("compose-tv-home-load-status"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isPending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.width(20.dp).height(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+            TvText(message.take(240), color = Color(0xFFCBD5E1))
+            if (isFailed || isRetrying) {
+                TvButton(
+                    onClick = {
+                        if (!isPending && !isRetrying) onRetry(selectedCategory)
+                    },
+                    modifier = Modifier
+                        .then(
+                            retryFocusRequester?.let { Modifier.focusRequester(it) }
+                                ?: Modifier
+                        )
+                        .then(
+                            retryUpFocusRequester?.let {
+                                Modifier.dpadRoute(up = it, down = retryDownFocusRequester)
+                            } ?: Modifier
+                        )
+                        .testTag("compose-tv-home-retry-$selectedCategory")
+                ) {
+                    TvText(if (isRetrying) "Tentando novamente…" else "Tentar novamente")
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("compose-mobile-home-load-status"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isPending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.width(20.dp).height(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+            Text(
+                message.take(240),
+                color = Color(0xFFCBD5E1),
+                modifier = Modifier.weight(1f)
+            )
+            if (isFailed || isRetrying) {
+                Button(
+                    enabled = !isPending && !isRetrying,
+                    onClick = { onRetry(selectedCategory) },
+                    modifier = Modifier.testTag("compose-mobile-home-retry-$selectedCategory")
+                ) {
+                    Text(if (isRetrying) "Tentando novamente…" else "Tentar novamente")
+                }
+            }
+        }
+    }
+}
+
+internal data class ComposeHomeLoadState(
+    val status: String = "ready",
+    val pendingKinds: List<String> = emptyList(),
+    val failedKinds: List<String> = emptyList(),
+    val retryingKinds: List<String> = emptyList(),
+    val message: String = ""
+)
+
 internal data class ComposeSessionSnapshot(
     val screen: String = "home",
     val title: String = "CineHub",
@@ -3204,9 +3323,37 @@ internal data class ComposeSessionSnapshot(
     val addonsPayload: String? = null,
     val settingsPayload: String? = null,
     val homeCustomizationRows: List<HomeCustomizationRow> = emptyList(),
+    val homeLoadState: ComposeHomeLoadState = ComposeHomeLoadState(),
     val telemetryConsentRequired: Boolean = false,
     val message: String = ""
 )
+
+private fun parseComposeHomeLoadState(root: org.json.JSONObject): ComposeHomeLoadState {
+    val source = root.optJSONObject("homeLoadState") ?: return ComposeHomeLoadState()
+    val allowedKinds = setOf("movie", "series", "anime")
+    fun readKinds(key: String): List<String> {
+        val values = source.optJSONArray(key) ?: return emptyList()
+        return buildList {
+            for (index in 0 until minOf(values.length(), allowedKinds.size)) {
+                val kind = values.optString(index)
+                if (kind in allowedKinds && kind !in this) add(kind)
+            }
+        }
+    }
+    val pendingKinds = readKinds("pendingKinds")
+    val failedKinds = readKinds("failedKinds")
+    val retryingKinds = readKinds("retryingKinds")
+    val status = source.optString("status", "ready").takeIf {
+        it in setOf("loading", "partial", "ready", "empty", "offline", "timeout", "error")
+    } ?: if (pendingKinds.isNotEmpty()) "loading" else "ready"
+    return ComposeHomeLoadState(
+        status = status,
+        pendingKinds = pendingKinds,
+        failedKinds = failedKinds,
+        retryingKinds = retryingKinds,
+        message = source.optString("message", "").trim().take(240)
+    )
+}
 
 internal fun parseComposeSessionSnapshot(screen: String, payload: String): ComposeSessionSnapshot? {
     if (screen !in
@@ -3247,6 +3394,11 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
             streams = streams,
             addonsPayload = addonsPayload,
             settingsPayload = settingsPayload,
+            homeLoadState = if (screen == "home") {
+                parseComposeHomeLoadState(root)
+            } else {
+                ComposeHomeLoadState()
+            },
             homeCustomizationRows = if (screen == "home_customize") {
                 val rows = root.optJSONArray("customizationRows")
                 buildList {
@@ -3306,7 +3458,8 @@ internal fun CineHubPlatformSessionScreen(
     onTelemetryConsent: (Boolean) -> Unit,
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
-    onHomePreferencesSave: (String) -> Unit
+    onHomePreferencesSave: (String) -> Unit,
+    onHomeRetry: (String) -> Unit = {}
 ) {
     if (snapshot.telemetryConsentRequired) {
         if (isGoogleTv) {
@@ -3373,7 +3526,8 @@ internal fun CineHubPlatformSessionScreen(
                     onStreamPick = onStreamPick,
                     onAddonAction = onAddonAction,
                     onAddonManualInstall = onAddonManualInstall,
-                    onTelemetryConsent = onTelemetryConsent
+                    onTelemetryConsent = onTelemetryConsent,
+                    onHomeRetry = onHomeRetry
                 )
             }
         }
@@ -3550,6 +3704,14 @@ internal fun CineHubPlatformSessionScreen(
                             }
                     }
                 }
+                if (snapshot.screen == "home") {
+                    ComposeHomeLoadStatus(
+                        state = snapshot.homeLoadState,
+                        selectedCategory = selectedCategory,
+                        isGoogleTv = false,
+                        onRetry = onHomeRetry
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
                     contentPadding = PaddingValues(bottom = 28.dp),
@@ -3713,7 +3875,11 @@ internal fun CineHubPlatformSessionScreen(
                             }
                         }
                     }
-                    if (visibleCatalogs.isEmpty()) {
+                    if (
+                        visibleCatalogs.isEmpty() &&
+                        selectedCategory !in snapshot.homeLoadState.pendingKinds &&
+                        selectedCategory !in snapshot.homeLoadState.failedKinds
+                    ) {
                         item {
                             Text(
                                 "Nenhum título disponível nesta categoria.",
@@ -4351,7 +4517,8 @@ internal fun CineHubTvSessionScreen(
     onStreamPick: (Int, String) -> Unit,
     onAddonAction: (String, String) -> Unit,
     onAddonManualInstall: (String) -> Unit,
-    onTelemetryConsent: (Boolean) -> Unit
+    onTelemetryConsent: (Boolean) -> Unit,
+    onHomeRetry: (String) -> Unit = {}
 ) {
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
@@ -4380,6 +4547,7 @@ internal fun CineHubTvSessionScreen(
     val rootFocusRequester = remember { FocusRequester() }
     val firstFocusRequester = remember { FocusRequester() }
     val featuredFocusRequester = remember { FocusRequester() }
+    val homeRetryFocusRequester = remember { FocusRequester() }
     val navigationFocusRequesters = remember { List(6) { FocusRequester() } }
     val topSearchFocusRequester = remember { FocusRequester() }
     val featuredItems = remember(visibleCatalogs) {
@@ -5346,7 +5514,15 @@ internal fun CineHubTvSessionScreen(
                                                 } else {
                                                     firstFocusRequester
                                                 },
-                                                down = if (firstVisibleCatalogIndex >= 0) {
+                                                down = if (
+                                                    category == selectedCategory &&
+                                                        (
+                                                            selectedCategory in snapshot.homeLoadState.failedKinds ||
+                                                                selectedCategory in snapshot.homeLoadState.retryingKinds
+                                                        )
+                                                ) {
+                                                    homeRetryFocusRequester
+                                                } else if (firstVisibleCatalogIndex >= 0) {
                                                     firstCatalogItemFocusRequester
                                                 } else {
                                                     null
@@ -5363,7 +5539,28 @@ internal fun CineHubTvSessionScreen(
                                 }
                         }
                     }
-                    if (visibleCatalogs.isEmpty()) {
+                    if (snapshot.screen == "home") {
+                        ComposeHomeLoadStatus(
+                            state = snapshot.homeLoadState,
+                            selectedCategory = selectedCategory,
+                            isGoogleTv = true,
+                            onRetry = onHomeRetry,
+                            retryFocusRequester = homeRetryFocusRequester,
+                            retryUpFocusRequester = categoryFocusRequesters[
+                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                            ],
+                            retryDownFocusRequester = if (firstVisibleCatalogIndex >= 0) {
+                                firstCatalogItemFocusRequester
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                    if (
+                        visibleCatalogs.isEmpty() &&
+                        selectedCategory !in snapshot.homeLoadState.pendingKinds &&
+                        selectedCategory !in snapshot.homeLoadState.failedKinds
+                    ) {
                         TvText(
                             if (snapshot.screen == "home") {
                                 "Nenhum título disponível nesta categoria."
@@ -5414,10 +5611,18 @@ internal fun CineHubTvSessionScreen(
                                     color = Color(0xFFB69CFF)
                                 )
                                 if (catalog.items.isEmpty()) {
-                                    TvText(
-                                        "Nenhum título disponível nesta seção.",
-                                        color = Color(0xFF94A3B8)
-                                    )
+                                    if (
+                                        snapshot.screen != "home" ||
+                                        (
+                                            selectedCategory !in snapshot.homeLoadState.pendingKinds &&
+                                                selectedCategory !in snapshot.homeLoadState.failedKinds
+                                        )
+                                    ) {
+                                        TvText(
+                                            "Nenhum título disponível nesta seção.",
+                                            color = Color(0xFF94A3B8)
+                                        )
+                                    }
                                 } else {
                                     LazyRow(
                                         state = rowState,
