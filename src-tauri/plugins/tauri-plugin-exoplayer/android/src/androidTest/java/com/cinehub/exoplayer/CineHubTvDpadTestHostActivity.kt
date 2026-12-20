@@ -16,6 +16,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var isGoogleTv by mutableStateOf(true)
     internal var isActivityResumed by mutableStateOf(false)
         private set
+    internal var homeUiState by mutableStateOf(ComposeHomeUiState())
     internal var lastNavigation by mutableStateOf<String?>(null)
     internal var selectedDetailAction by mutableStateOf<String?>(null)
     internal var selectedDetailId by mutableStateOf<String?>(null)
@@ -110,8 +111,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     isGoogleTv = isGoogleTv,
                     isActivityResumed = isActivityResumed,
                     snapshot = snapshot,
-                    initialHomeUiState = ComposeHomeUiState(),
-                    onHomeUiStateChanged = {},
+                    initialHomeUiState = homeUiState,
+                    onHomeUiStateChanged = { homeUiState = it },
                     onNavigate = { route ->
                         lastNavigation = route
                         if (route != "back") {

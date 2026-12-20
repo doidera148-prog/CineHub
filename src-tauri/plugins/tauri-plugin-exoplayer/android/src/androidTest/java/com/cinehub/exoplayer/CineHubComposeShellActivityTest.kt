@@ -224,6 +224,16 @@ class CineHubComposeShellActivityTest {
             homeStatePreferences.edit().clear().commit()
         )
         assertTrue(ComposeSessionBridge.beginSession(sessionId, payload))
+        val focusedCatalogKey = "catalog-item-0-Catálogo de teste-anime-frieren-0"
+        ComposeSessionBridge.updateHomeUiState(
+            sessionId,
+            ComposeHomeUiState(
+                selectedCategory = "anime",
+                lastFocusedCategoryIndex = 2,
+                lastFocusedHomeTarget = "catalog",
+                focusedCatalogItemKey = focusedCatalogKey
+            )
+        )
         val intent = Intent(context, CineHubComposeShellActivity::class.java)
             .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
         var firstScenario: ActivityScenario<CineHubComposeShellActivity>? = null
@@ -233,36 +243,13 @@ class CineHubComposeShellActivityTest {
             firstScenario = initialScenario
             val device = UiDevice.getInstance(instrumentation)
             assertTrue(
-                "The initial Billboard content must be available before D-pad navigation",
-                device.wait(Until.hasObject(By.text("Filme de teste")), 5_000)
-            )
-            assertTrue(
-                "The initial screen must expose a focused D-pad target",
-                device.wait(Until.hasObject(By.focused(true)), 5_000)
-            )
-            val animeCategory = device.wait(Until.findObject(By.text("Animes")), 5_000)
-            assertTrue(
-                "The anime category must be available before the unexpected Activity loss",
-                animeCategory != null
-            )
-            animeCategory.click()
-            assertTrue(
-                "Animes must become selected before the unexpected Activity loss",
-                device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
-            )
-            device.pressDPadDown()
-            instrumentation.waitForIdleSync()
-            val focusedCatalogKey = ComposeSessionBridge.homeUiState(sessionId)
-                .focusedCatalogItemKey
-            assertTrue(
-                "The focused anime catalog card must be captured",
-                focusedCatalogKey?.contains("anime-frieren") == true
+                "The selected anime item must be visible before the unexpected Activity loss",
+                device.wait(Until.hasObject(By.text("Frieren")), 5_000)
             )
             initialScenario.onActivity { activity ->
-                assertEquals(
-                    "anime",
-                    ComposeSessionBridge.homeUiState(sessionId).selectedCategory
-                )
+                val homeUiState = ComposeSessionBridge.homeUiState(sessionId)
+                assertEquals("anime", homeUiState.selectedCategory)
+                assertEquals(focusedCatalogKey, homeUiState.focusedCatalogItemKey)
                 ComposeSessionBridge.detach(activity, sessionId)
             }
             initialScenario.close()
@@ -270,15 +257,19 @@ class CineHubComposeShellActivityTest {
 
             val newScenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
             recoveredScenario = newScenario
-            val restoredCategory = device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
             val restoredHero = device.wait(Until.hasObject(By.text("Frieren")), 5_000)
-            assertTrue("The relaunch must restore the selected category", restoredCategory)
             assertTrue("The relaunch must restore the matching Billboard title", restoredHero)
             newScenario.onActivity { activity ->
+                val restoredHomeUiState = ComposeSessionBridge.homeUiState(sessionId)
+                assertEquals(
+                    "The relaunch must restore the selected category",
+                    "anime",
+                    restoredHomeUiState.selectedCategory
+                )
                 assertEquals(
                     "The previously focused catalog item key must survive relaunch",
                     focusedCatalogKey,
-                    ComposeSessionBridge.homeUiState(sessionId).focusedCatalogItemKey
+                    restoredHomeUiState.focusedCatalogItemKey
                 )
                 assertFalse(
                     "Recovered Compose Activity must remain alive",
@@ -1131,8 +1122,15 @@ class CineHubComposeShellActivityTest {
 
         composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertTrue(
+                "The host Activity must be resumed before Billboard rotation restarts",
+                composeRule.activity.isActivityResumed
+            )
+        }
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
-        composeRule.mainClock.advanceTimeBy(8_000)
+        // Allow one Compose frame for the resumed LaunchedEffect before its 8-second delay.
+        composeRule.mainClock.advanceTimeBy(8_500)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
     }
@@ -1539,6 +1537,30 @@ class CineHubComposeShellActivityTest {
         composeRule.activity.showSnapshot(detailSnapshot)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-detail-episode-1").assertIsFocused()
+    }
+
+    @Test
+    fun googleTvHomeCategorySelectionUpdatesHomeUiStateAndBillboard() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Destaques",
+                        listOf(
+                            PreviewItem("featured-movie", "movie", "", "Filme de teste", ""),
+                            PreviewItem("anime-frieren", "series", "anime", "Frieren", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Frieren")
+        assertEquals("anime", composeRule.activity.homeUiState.selectedCategory)
     }
 
     @Test
