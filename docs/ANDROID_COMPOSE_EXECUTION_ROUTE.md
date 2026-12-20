@@ -1,8 +1,12 @@
 # Rota Canônica de Execução — Full Compose Mobile e Google TV
 
-**PR obrigatória:** [#365 — Full Compose](https://github.com/doidera148-prog/CineHub/pull/365)  
+**PR obrigatória:** [#365 — Fundação Compose + Home](https://github.com/doidera148-prog/CineHub/pull/365)  
 **Branch de trabalho:** `fix/android-compose-shell-hide-webview`  
 **Fonte de verdade:** este documento, em conjunto com `PARITY_ROADMAP.md`, `AI_LOG.md` e a descrição integral da PR #365.
+
+## Integração incremental
+
+A PR #365 entrega somente o primeiro marco: Fundação Compose + Home. Details/Streams, Player, Perfis/Offline, Rede/Ecossistema e a auditoria Full Compose continuam no `PARITY_ROADMAP.md` e serão executados em PRs posteriores, sempre a partir da `main` atualizada após integração do marco anterior. Nenhuma checklist ou evidência histórica será removida. A integração de #365 não declara Full Compose concluído.
 
 > **REGRA DE LEITURA OBRIGATÓRIA:** antes de qualquer ciclo, inclusive após perda do histórico do chat, ler integralmente esta rota, a descrição atual da PR #365 (especialmente a rota e os gates), o protocolo do `PARITY_ROADMAP.md`, o topo do `AI_LOG.md`, o inventário Android e os últimos 15 commits. Depois conferir HEAD/CI e ler os arquivos da camada e os arquivos correspondentes de `notdxbi/dxbi-stremio`. Não iniciar alterações sem essa leitura.
 
