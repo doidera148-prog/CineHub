@@ -231,3 +231,14 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - Build CineHub: `50551060963`; job Android: `155980130840`; SHA: `176e5e42b5fc4d9dd64b68c809e1376d0de28501`.
 - Relatórios JUnit: Mobile 65 testes, 0 falhas, 0 erros, 17 skips; Google TV 65 testes, 0 falhas, 0 erros, 14 skips. Os skips são os casos condicionados à plataforma e não incluem o teste novo.
 - Limite da evidência: não conclui o onboarding de instalação em um clique; a implementação automática de addons padrão continua no backend existente e não foi duplicada no Compose.
+
+## Evidência — relançamento e retry da Activity Compose (20/12/2026)
+
+- Commit de implementação: `eccfec2dbfba9fa821db020f4b418fc5c1afcca3` (`test(android-compose): cover recovery activity launch and retry`).
+- O helper `ComposeRecoveryActivityLauncher`, utilizado por `openComposeSession`, foi exercitado pelo teste instrumentado `latestSnapshotSurvivesRuntimeWebViewReplacementAndActivityRecreation`.
+- Cobertura: destino do Intent, preservação de `sessionId`/`traceId`, falha de `startActivity` com liberação do claim, retry, bloqueio de relançamento duplicado e caminho sem relançamento após attach.
+- Build CineHub: `50648125426`; job Android: `156283333756`; SHA exato: `eccfec2dbfba9fa821db020f4b418fc5c1afcca3`.
+- AVD Mobile API 34: artefato JUnit `17375093993`, 66 testes, 0 falhas, 0 erros, 17 skips; o método alvo passou.
+- AVD Google TV API 34: artefato JUnit `17376430151`, 66 testes, 0 falhas, 0 erros, 14 skips; o método alvo passou.
+- CodeQL `50648125405` e Prettier `50648119722`: sucesso.
+- Limite da evidência: o teste instrumenta o helper real usado pelo plugin, mas não invoca o comando Tauri completo de ponta a ponta e não simula morte do processo, perda de Surface ou recuperação após process death. A tela azul do vídeo não pode ser declarada resolvida somente com este teste.
