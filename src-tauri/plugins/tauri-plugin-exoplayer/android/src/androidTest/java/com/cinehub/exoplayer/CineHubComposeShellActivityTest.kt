@@ -1113,6 +1113,44 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvBillboardRotationKeepsDpadFocusOnHero() {
+        assumeGoogleTvDevice()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Destaques",
+                        listOf(
+                            PreviewItem("featured-focus-1", "movie", "", "Filme em foco", ""),
+                            PreviewItem("featured-focus-2", "movie", "", "Próximo destaque", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        val hero = composeRule.onNodeWithTag("compose-tv-featured-hero")
+        hero.assertIsFocused()
+        hero.assertTextContains("Filme em foco")
+
+        composeRule.mainClock.advanceTimeBy(8_000)
+        composeRule.waitForIdle()
+        hero.assertIsFocused()
+        hero.assertTextContains("Próximo destaque")
+
+        composeRule.mainClock.advanceTimeBy(8_000)
+        composeRule.waitForIdle()
+        hero.assertIsFocused()
+        hero.assertTextContains("Filme em foco")
+        composeRule.runOnIdle {
+            assertNull("A rotação do Billboard não pode disparar navegação", composeRule.activity.lastNavigation)
+            assertNull("A rotação do Billboard não pode selecionar um título", composeRule.activity.selectedItemId)
+        }
+    }
+
+    @Test
     fun featuredHeroFocusIsRestoredAfterReturningFromDetails() {
         assumeGoogleTvDevice()
         val homeSnapshot = composeRule.activity.snapshot
