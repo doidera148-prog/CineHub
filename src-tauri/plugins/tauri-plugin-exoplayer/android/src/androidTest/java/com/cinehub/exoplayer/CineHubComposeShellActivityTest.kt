@@ -301,6 +301,19 @@ class CineHubComposeShellActivityTest {
             )
 
             val pending = requireNotNull(ComposeSessionBridge.recoveryState())
+            assertTrue(
+                "Unexpected detach must request native Activity recovery",
+                pending.activityRestartRequired
+            )
+            assertTrue(
+                "Only one native Activity recovery launch may be claimed",
+                ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+            )
+            assertFalse(
+                "Concurrent recovery requests must not launch duplicate Activities",
+                ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+            )
+            ComposeSessionBridge.releaseRecoveryActivityLaunch(sessionId)
             assertEquals(3L, pending.revision)
             assertEquals("home", pending.screen)
             assertEquals(latestPayload, pending.payload)
@@ -311,6 +324,14 @@ class CineHubComposeShellActivityTest {
                 assertEquals(View.INVISIBLE, replacementWebView.visibility)
                 assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
                 val recovered = requireNotNull(ComposeSessionBridge.recoveryState())
+                assertFalse(
+                    "Attaching the recreated Activity must clear recovery-required state",
+                    recovered.activityRestartRequired
+                )
+                assertFalse(
+                    "A completed Activity attachment must release the relaunch claim",
+                    ComposeSessionBridge.claimRecoveryActivityLaunch(sessionId)
+                )
                 assertEquals(3L, recovered.revision)
                 assertEquals(latestPayload, recovered.payload)
                 assertTrue(

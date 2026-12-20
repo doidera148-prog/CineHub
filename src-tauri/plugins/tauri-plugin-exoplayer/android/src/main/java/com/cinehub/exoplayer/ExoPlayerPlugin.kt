@@ -369,9 +369,45 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         // native session instead of opening a second Activity or losing the current screen.
         val recovery = ComposeSessionBridge.recoveryState()
         if (recovery != null) {
+            if (
+                recovery.activityRestartRequired &&
+                ComposeSessionBridge.claimRecoveryActivityLaunch(recovery.sessionId)
+            ) {
+                try {
+                    val intent = Intent(act, CineHubComposeShellActivity::class.java)
+                        .putExtra(
+                            CineHubComposeShellActivity.EXTRA_SESSION_ID,
+                            recovery.sessionId
+                        )
+                        .putExtra(
+                            CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID,
+                            traceId
+                        )
+                    Log.i(
+                        COMPOSE_INIT_TAG,
+                        "stage=session_relaunch requested revision=${recovery.revision}"
+                    )
+                    act.startActivity(intent)
+                } catch (error: Exception) {
+                    ComposeSessionBridge.releaseRecoveryActivityLaunch(recovery.sessionId)
+                    Log.e(
+                        COMPOSE_INIT_TAG,
+                        "stage=session_relaunch result=failed " +
+                            "error_type=${error.javaClass.simpleName}"
+                    )
+                    invoke.reject("não foi possível restaurar a interface Compose")
+                    return
+                }
+            } else if (recovery.activityRestartRequired) {
+                Log.i(
+                    COMPOSE_INIT_TAG,
+                    "stage=session_relaunch result=already_pending"
+                )
+            }
             Log.i(
                 COMPOSE_INIT_TAG,
-                "stage=session_recovered result=accepted revision=${recovery.revision}"
+                "stage=session_recovered result=accepted revision=${recovery.revision} " +
+                    "activity_restart_required=${recovery.activityRestartRequired}"
             )
             invoke.resolve(
                 JSObject().apply {

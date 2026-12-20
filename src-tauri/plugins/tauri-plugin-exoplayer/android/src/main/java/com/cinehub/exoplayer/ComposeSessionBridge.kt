@@ -23,6 +23,8 @@ internal object ComposeSessionBridge {
         var webView: WeakReference<WebView>,
         var activity: WeakReference<Activity>?,
         var isResumed: Boolean = false,
+        var activityRestartRequired: Boolean = false,
+        var activityRecoveryLaunchPending: Boolean = false,
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
@@ -54,7 +56,8 @@ internal object ComposeSessionBridge {
         val sessionId: String,
         val revision: Long,
         val screen: String,
-        val payload: String
+        val payload: String,
+        val activityRestartRequired: Boolean
     )
 
     fun newSessionId(): String = UUID.randomUUID().toString().replace("-", "")
@@ -68,7 +71,8 @@ internal object ComposeSessionBridge {
             sessionId = current.id,
             revision = snapshot?.revision ?: 0,
             screen = snapshot?.screen ?: "home",
-            payload = snapshot?.payload.orEmpty()
+            payload = snapshot?.payload.orEmpty(),
+            activityRestartRequired = current.activityRestartRequired
         )
     }
 
@@ -158,6 +162,8 @@ internal object ComposeSessionBridge {
         // before setContent() and does not need a large payload in its launch Intent.
         current.activity = WeakReference(composeActivity)
         current.isResumed = false
+        current.activityRestartRequired = false
+        current.activityRecoveryLaunchPending = false
         // Tauri's WebView remains mounted as the data/JavaScript runtime, but must
         // never draw a second UI underneath the full-screen native Compose shell.
         hideRuntimeWebView(current.webView.get())
@@ -222,6 +228,26 @@ internal object ComposeSessionBridge {
                 isDestroyed = it.isDestroyed
             )
         }
+    }
+
+    /**
+     * Claims one Activity relaunch after an unexpected non-configuration destroy.
+     * Configuration changes are recreated by Android and never use this path.
+     */
+    @Synchronized
+    fun claimRecoveryActivityLaunch(sessionId: String): Boolean {
+        val current = active?.takeIf { it.id == sessionId } ?: return false
+        if (!current.activityRestartRequired || current.activityRecoveryLaunchPending) {
+            return false
+        }
+        current.activityRecoveryLaunchPending = true
+        return true
+    }
+
+    @Synchronized
+    fun releaseRecoveryActivityLaunch(sessionId: String) {
+        val current = active?.takeIf { it.id == sessionId } ?: return
+        current.activityRecoveryLaunchPending = false
     }
 
     @Synchronized
@@ -296,11 +322,19 @@ internal object ComposeSessionBridge {
     fun detach(activity: Activity, sessionId: String) {
         val current = active ?: return
         if (current.id != sessionId || current.activity?.get() !== activity) return
-        // Keep the session and latest snapshot across Activity recreation.
-        if (activity.isChangingConfigurations || !activity.isFinishing) {
+        // Android owns configuration-change recreation; do not launch a duplicate Activity.
+        if (activity.isChangingConfigurations) {
             current.activity = null
-        } else {
+            current.activityRestartRequired = false
+            current.activityRecoveryLaunchPending = false
+        } else if (activity.isFinishing) {
             active = null
+        } else {
+            // An unexpected destroy leaves the process-local session recoverable, but
+            // the next JS bridge open must recreate the missing native presentation.
+            current.activity = null
+            current.activityRestartRequired = true
+            current.activityRecoveryLaunchPending = false
         }
     }
 
