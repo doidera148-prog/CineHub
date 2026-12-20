@@ -4358,6 +4358,9 @@ internal fun CineHubTvSessionScreen(
     var lastFocusedHomeTarget by rememberSaveable {
         mutableStateOf(initialHomeUiState.lastFocusedHomeTarget)
     }
+    var lastFocusedCatalogItemKey by rememberSaveable {
+        mutableStateOf(initialHomeUiState.focusedCatalogItemKey)
+    }
     var focusedDpadTarget by rememberSaveable { mutableStateOf("root_back") }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
@@ -4430,9 +4433,6 @@ internal fun CineHubTvSessionScreen(
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
     val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    var lastFocusedCatalogItemKey by rememberSaveable {
-        mutableStateOf(initialHomeUiState.focusedCatalogItemKey)
-    }
     var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
