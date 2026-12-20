@@ -240,6 +240,96 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun latestSnapshotSurvivesRuntimeWebViewReplacementAndActivityRecreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-latest-snapshot"
+        val webViews = arrayOfNulls<android.webkit.WebView>(2)
+        instrumentation.runOnMainSync {
+            webViews[0] = android.webkit.WebView(context)
+            webViews[1] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
+        }
+        val firstWebView = requireNotNull(webViews[0])
+        val replacementWebView = requireNotNull(webViews[1])
+        val initialPayload = """{"rows":[]}"""
+        val detachedPayload = """{"rows":[],"title":"snapshot detached"}"""
+        val latestPayload = """{"rows":[],"title":"snapshot latest"}"""
+
+        assertTrue(
+            "Native session must reserve its initial snapshot",
+            ComposeSessionBridge.beginSession(sessionId, initialPayload)
+        )
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        val scenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
+        try {
+            scenario.onActivity { activity ->
+                assertTrue(
+                    "Snapshot updates must be accepted before Activity detachment",
+                    ComposeSessionBridge.updateSnapshot(
+                        sessionId,
+                        2,
+                        "home",
+                        detachedPayload
+                    )
+                )
+                ComposeSessionBridge.detach(activity, sessionId)
+            }
+
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.registerWebView(replacementWebView)
+                assertEquals(View.INVISIBLE, replacementWebView.visibility)
+            }
+            assertTrue(
+                "Snapshot updates must remain available while Compose is detached",
+                ComposeSessionBridge.updateSnapshot(
+                    sessionId,
+                    3,
+                    "home",
+                    latestPayload
+                )
+            )
+            assertTrue(
+                "A stale snapshot must be ignored without failing the bridge",
+                ComposeSessionBridge.updateSnapshot(
+                    sessionId,
+                    2,
+                    "home",
+                    detachedPayload
+                )
+            )
+
+            val pending = requireNotNull(ComposeSessionBridge.recoveryState())
+            assertEquals(3L, pending.revision)
+            assertEquals("home", pending.screen)
+            assertEquals(latestPayload, pending.payload)
+
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertFalse("Reattached Compose Activity must remain alive", activity.isFinishing)
+                assertEquals(View.INVISIBLE, replacementWebView.visibility)
+                assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
+                val recovered = requireNotNull(ComposeSessionBridge.recoveryState())
+                assertEquals(3L, recovered.revision)
+                assertEquals(latestPayload, recovered.payload)
+                assertTrue(
+                    "The recovered session must continue delivering events to the replacement runtime",
+                    ComposeSessionBridge.emit(sessionId, "navigate", mapOf("route" to "search"))
+                )
+            }
+        } finally {
+            scenario.close()
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.clearWebView(firstWebView)
+                ComposeSessionBridge.clearWebView(replacementWebView)
+                firstWebView.destroy()
+                replacementWebView.destroy()
+            }
+        }
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
