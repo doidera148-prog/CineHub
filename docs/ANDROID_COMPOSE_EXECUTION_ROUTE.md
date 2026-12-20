@@ -5,6 +5,10 @@
 **Fonte de verdade:** este documento, em conjunto com `PARITY_ROADMAP.md`, `AI_LOG.md` e a descrição integral da PR #365.
 
 ## Integração incremental
+## Plano executável e critérios de saída
+
+O detalhamento normativo dos marcos, dependências, itens incluídos/excluídos, critérios de aceite, testes e gates está em [`docs/ANDROID_COMPOSE_MILESTONES.md`](ANDROID_COMPOSE_MILESTONES.md). A rota abaixo e as checklists deste documento devem ser interpretadas em conjunto com esse plano.
+
 
 A PR #365 entrega somente o primeiro marco: Fundação Compose + Home. Details/Streams, Player, Perfis/Offline, Rede/Ecossistema e a auditoria Full Compose continuam no `PARITY_ROADMAP.md` e serão executados em PRs posteriores, sempre a partir da `main` atualizada após integração do marco anterior. Nenhuma checklist ou evidência histórica será removida. A integração de #365 não declara Full Compose concluído.
 

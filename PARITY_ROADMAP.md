@@ -8,42 +8,7 @@ Guia de evolução do CineHub baseado nos recursos do `notdxbi/dxbi-stremio` (in
 
 ## Estratégia de integração incremental por PR (20/12/2026)
 
-A migração Full Compose continua sendo um único objetivo técnico, mas será integrada em marcos menores. Este roadmap permanece como fonte central: nenhuma checklist futura deve ser apagada, resumida ou marcada como concluída por ter sido transferida para outra PR.
-
-### Marco 1 — PR #365: Fundação Compose + Home
-
-- Escopo de integração: Shell Compose Mobile/Google TV, fronteira WebView invisível, contratos e lifecycle essenciais, navegação/D-pad, Home e regressões P0 diretamente relacionadas a essas superfícies.
-- Gate: todos os itens declarados obrigatórios para este marco concluídos, testes relevantes Mobile e Google TV aprovados, CI completa verde no SHA final e evidências registradas.
-- Itens de Details/Streams, Player, perfis/offline e rede permanecem abertos no roadmap e não bloqueiam a definição do escopo deste primeiro marco, desde que não sejam dependências funcionais ou de segurança da Fundação/Home.
-- A PR #365 não será integrada enquanto a CI do SHA atual estiver pendente ou falhar.
-
-### Marco 2 — próxima PR: Details + Streams
-
-- Tela Details, metadados, temporadas/episódios e estados.
-- Seleção de streams, filtros/ordenação, retry, timeout, fallback e retorno.
-- Contratos e testes de concorrência/sessão desses fluxos.
-
-### Marco 3 — PR posterior: Player Compose e integração de mídia
-
-- Controles Mobile/TV, MediaSession, áudio/legendas, segmentos, próximo episódio, Cast/reconexão e player externo.
-- Ciclo de vida Media3, Surface, cleanup, retomada e consumo de recursos.
-
-### Marco 4 — PR posterior: Perfis, offline e ecossistema
-
-- Perfis locais/isolamento, parental/PIN, downloads, estatísticas, Watch Parties, handoff LAN, addons e diagnósticos.
-
-### Marco 5 — PR final: auditoria de paridade e aceite
-
-- Inventário e matriz de rastreabilidade completos, acessibilidade, resoluções, regressão Mobile/TV, segurança e validação final.
-- A conclusão Full Compose só será declarada após os gates globais das Fases 0–6; a integração incremental não reduz o escopo final.
-
-### Regras de transição
-
-1. Cada PR futura parte da `main` após integração da etapa anterior.
-2. As checklists detalhadas continuam neste arquivo; a PR de cada marco referencia os itens correspondentes sem duplicar nem apagar histórico.
-3. Não abrir a PR seguinte antes da integração confirmada da anterior, salvo correção urgente independente.
-4. Nenhum merge com CI pendente, falha, jobs ignorados indevidamente ou evidência de SHA antigo.
-5. A rota Full Compose continua obrigatória até o Marco 5; integrar o Marco 1 não significa declarar a migração completa.
+O plano executável com escopo, dependências, critérios de aceite e gates dos seis marcos está em [`docs/ANDROID_COMPOSE_MILESTONES.md`](docs/ANDROID_COMPOSE_MILESTONES.md). Este roadmap continua sendo a fonte das checklists técnicas detalhadas e evidências; nenhuma tarefa é removida ou concluída apenas por sua atribuição a outro marco.
 
 ---
 
