@@ -144,6 +144,8 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var lastFocusedNodeName by mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
         private set
+    internal var isActivityResumed by mutableStateOf(false)
+        private set
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         PlayerPictureInPictureBridge.onUserLeaveHint(this)
@@ -277,6 +279,7 @@ class CineHubComposeShellActivity : ComponentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         CineHubPlatformSessionScreen(
                             isGoogleTv = isGoogleTvDevice,
+                            isActivityResumed = isActivityResumed,
                             snapshot = sessionSnapshot,
                             initialHomeUiState = initialHomeUiState,
                             onHomeUiStateChanged = { state ->
@@ -541,10 +544,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, true) }
     }
 
     override fun onPause() {
+        isActivityResumed = false
         composeSessionId?.let { ComposeSessionBridge.setActivityResumed(this, it, false) }
         super.onPause()
     }
@@ -3285,6 +3290,7 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
 @Composable
 internal fun CineHubPlatformSessionScreen(
     isGoogleTv: Boolean,
+    isActivityResumed: Boolean = true,
     snapshot: ComposeSessionSnapshot,
     initialHomeUiState: ComposeHomeUiState,
     onHomeUiStateChanged: (ComposeHomeUiState) -> Unit,
@@ -3356,6 +3362,7 @@ internal fun CineHubPlatformSessionScreen(
                 )
             } else {
                 CineHubTvSessionScreen(
+                    isActivityResumed = isActivityResumed,
                     snapshot = snapshot,
                     initialHomeUiState = initialHomeUiState,
                     onHomeUiStateChanged = onHomeUiStateChanged,
@@ -4333,6 +4340,7 @@ private fun CineHubTvFeaturedHero(
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun CineHubTvSessionScreen(
+    isActivityResumed: Boolean = true,
     snapshot: ComposeSessionSnapshot,
     initialHomeUiState: ComposeHomeUiState,
     onHomeUiStateChanged: (ComposeHomeUiState) -> Unit,
@@ -4412,8 +4420,8 @@ internal fun CineHubTvSessionScreen(
             }
         }
     }
-    LaunchedEffect(snapshot.screen, featuredItems) {
-        if (snapshot.screen != "home") return@LaunchedEffect
+    LaunchedEffect(snapshot.screen, featuredItems, isActivityResumed) {
+        if (snapshot.screen != "home" || !isActivityResumed) return@LaunchedEffect
         if (featuredItems.size > 1) {
             while (true) {
                 delay(8_000)

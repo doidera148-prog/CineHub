@@ -14,6 +14,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
 
     internal var selectedItemId by mutableStateOf<String?>(null)
     internal var isGoogleTv by mutableStateOf(true)
+    internal var isActivityResumed by mutableStateOf(false)
+        private set
     internal var lastNavigation by mutableStateOf<String?>(null)
     internal var selectedDetailAction by mutableStateOf<String?>(null)
     internal var selectedDetailId by mutableStateOf<String?>(null)
@@ -57,6 +59,16 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var updateChannel by mutableStateOf("stable")
         private set
 
+    override fun onResume() {
+        super.onResume()
+        isActivityResumed = true
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ComposePlatformHooks.installBackHandler(
@@ -96,6 +108,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
             } else {
                 CineHubPlatformSessionScreen(
                     isGoogleTv = isGoogleTv,
+                    isActivityResumed = isActivityResumed,
                     snapshot = snapshot,
                     onNavigate = { route ->
                         lastNavigation = route

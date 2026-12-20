@@ -1076,6 +1076,43 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvBillboardRotationPausesInBackgroundAndResumesInForeground() {
+        assumeGoogleTvDevice()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Destaques",
+                        listOf(
+                            PreviewItem("featured-1", "movie", "", "Destaque um", ""),
+                            PreviewItem("featured-2", "movie", "", "Destaque dois", "")
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
+
+        composeRule.mainClock.advanceTimeBy(8_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
+
+        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        composeRule.mainClock.advanceTimeBy(16_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque dois")
+
+        composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(8_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertTextContains("Destaque um")
+    }
+
+    @Test
     fun featuredHeroFocusIsRestoredAfterReturningFromDetails() {
         assumeGoogleTvDevice()
         val homeSnapshot = composeRule.activity.snapshot
