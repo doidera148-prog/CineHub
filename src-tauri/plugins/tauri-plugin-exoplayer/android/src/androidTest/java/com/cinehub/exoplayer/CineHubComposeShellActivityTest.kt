@@ -18,7 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -183,6 +185,81 @@ class CineHubComposeShellActivityTest {
             .assertTextContains("✓ Animes")
         composeRule.onNodeWithTag("compose-tv-featured-hero")
             .assertTextContains("Anime de teste")
+    }
+
+    @Test
+    fun googleTvHomeCategorySurvivesUnexpectedActivityRelaunch() {
+        assumeGoogleTvDevice()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-home-state-relaunch"
+        val webViewReference = arrayOfNulls<android.webkit.WebView>(1)
+        instrumentation.runOnMainSync {
+            webViewReference[0] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViewReference[0]))
+        }
+        val webView = requireNotNull(webViewReference[0])
+        val payload = """
+            {"rows":[{"title":"Catálogo de teste","metas":[
+              {"id":"tt-movie","name":"Filme de teste","type":"movie"},
+              {"id":"tt-series","name":"Série de teste","type":"series"},
+              {"id":"anime-frieren","name":"Frieren","type":"series","contentKind":"anime"}
+            ]}]}
+        """.trimIndent()
+        assertTrue(ComposeSessionBridge.beginSession(sessionId, payload))
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        var firstScenario: ActivityScenario<CineHubComposeShellActivity>? = null
+        var recoveredScenario: ActivityScenario<CineHubComposeShellActivity>? = null
+        try {
+            val initialScenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
+            firstScenario = initialScenario
+            val device = UiDevice.getInstance(instrumentation)
+            device.pressDPadDown()
+            instrumentation.waitForIdleSync()
+            device.pressDPadRight()
+            instrumentation.waitForIdleSync()
+            device.pressDPadRight()
+            instrumentation.waitForIdleSync()
+            device.pressDPadCenter()
+            assertTrue(
+                "Animes must become selected before the unexpected Activity loss",
+                device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
+            )
+            initialScenario.onActivity { activity ->
+                assertEquals(
+                    "anime",
+                    ComposeSessionBridge.homeUiState(sessionId).selectedCategory
+                )
+                ComposeSessionBridge.detach(activity, sessionId)
+            }
+            initialScenario.close()
+            firstScenario = null
+
+            val newScenario = ActivityScenario.launch<CineHubComposeShellActivity>(intent)
+            recoveredScenario = newScenario
+            val restoredCategory = device.wait(Until.hasObject(By.text("✓ Animes")), 5_000)
+            val restoredHero = device.wait(Until.hasObject(By.text("Frieren")), 5_000)
+            assertTrue("The relaunch must restore the selected category", restoredCategory)
+            assertTrue("The relaunch must restore the matching Billboard title", restoredHero)
+            newScenario.onActivity { activity ->
+                assertFalse(
+                    "Recovered Compose Activity must remain alive",
+                    activity.isFinishing
+                )
+                assertEquals(
+                    "anime",
+                    ComposeSessionBridge.homeUiState(sessionId).selectedCategory
+                )
+            }
+        } finally {
+            recoveredScenario?.close()
+            firstScenario?.close()
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.clearWebView(webView)
+                webView.destroy()
+            }
+        }
     }
 
     @Test

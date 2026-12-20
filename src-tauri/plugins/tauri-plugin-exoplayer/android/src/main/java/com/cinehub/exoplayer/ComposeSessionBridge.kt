@@ -17,6 +17,13 @@ import org.json.JSONObject
  * Both endpoints are weakly held. The bridge never owns an Activity/WebView
  * lifecycle and drops callbacks after detach or session replacement.
  */
+internal data class ComposeHomeUiState(
+    val selectedCategory: String = "movie",
+    val featuredIndex: Int = 0,
+    val lastFocusedCategoryIndex: Int = 0,
+    val lastFocusedHomeTarget: String = "featured"
+)
+
 internal object ComposeSessionBridge {
     private data class Session(
         val id: String,
@@ -25,6 +32,7 @@ internal object ComposeSessionBridge {
         var isResumed: Boolean = false,
         var activityRestartRequired: Boolean = false,
         var activityRecoveryLaunchPending: Boolean = false,
+        var homeUiState: ComposeHomeUiState = ComposeHomeUiState(),
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
     )
@@ -173,6 +181,25 @@ internal object ComposeSessionBridge {
                 "screen=${initialSnapshot.screen}"
         )
         return true
+    }
+
+    @Synchronized
+    fun homeUiState(sessionId: String): ComposeHomeUiState =
+        active?.takeIf { it.id == sessionId }?.homeUiState ?: ComposeHomeUiState()
+
+    @Synchronized
+    fun updateHomeUiState(sessionId: String, state: ComposeHomeUiState) {
+        val current = active?.takeIf { it.id == sessionId } ?: return
+        current.homeUiState = state.copy(
+            selectedCategory = state.selectedCategory.takeIf {
+                it in setOf("movie", "series", "anime")
+            } ?: "movie",
+            featuredIndex = state.featuredIndex.coerceIn(0, 4),
+            lastFocusedCategoryIndex = state.lastFocusedCategoryIndex.coerceIn(0, 2),
+            lastFocusedHomeTarget = state.lastFocusedHomeTarget.takeIf {
+                it in setOf("featured", "category", "catalog")
+            } ?: "featured"
+        )
     }
 
     @Synchronized

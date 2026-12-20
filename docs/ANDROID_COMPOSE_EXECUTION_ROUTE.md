@@ -242,3 +242,11 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - AVD Google TV API 34: artefato JUnit `17376430151`, 66 testes, 0 falhas, 0 erros, 14 skips; o método alvo passou.
 - CodeQL `50648125405` e Prettier `50648119722`: sucesso.
 - Limite da evidência: o teste instrumenta o helper real usado pelo plugin, mas não invoca o comando Tauri completo de ponta a ponta e não simula morte do processo, perda de Surface ou recuperação após process death. A tela azul do vídeo não pode ser declarada resolvida somente com este teste.
+## Implementação em bloco — estado Home durante relançamento da Activity (20/12/2026)
+
+- A sessão nativa mantém categoria selecionada, índice do Billboard, índice da categoria focada e alvo Home (Billboard/categoria/catálogo), separados do snapshot de catálogo.
+- A nova Activity lê esse estado da sessão e o injeta como estado inicial Compose. O índice do Billboard permanece estável ao navegar para telas fora da Home e é limitado ao tamanho da categoria ao retornar.
+- Se a Activity for relançada após foco em um card, o Compose restaura o alvo de catálogo; se a posição específica do card não estiver disponível na nova composição, usa o primeiro card da primeira fileira como fallback.
+- Teste instrumentado novo: googleTvHomeCategorySurvivesUnexpectedActivityRelaunch; seleciona Animes por D-pad/OK, desacopla e fecha a Activity, relança outra para a mesma sessão e verifica categoria + Billboard Frieren.
+- Limite: estado process-local; não é persistência após morte do processo Android. Posição exata do card/scroll continua pendente.
+- CI no SHA de implementação: pendente.

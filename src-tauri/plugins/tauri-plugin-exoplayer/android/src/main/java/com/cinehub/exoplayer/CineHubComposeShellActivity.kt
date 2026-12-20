@@ -258,6 +258,9 @@ class CineHubComposeShellActivity : ComponentActivity() {
             emit = ComposeSessionBridge::emit
         )
         if (composeSessionId != null) {
+            val initialHomeUiState = ComposeSessionBridge.homeUiState(
+                requireNotNull(composeSessionId)
+            )
             Log.i(
                 "CineHubComposeInit",
                 "stage=initial_snapshot trace_id=$diagnosticTraceId " +
@@ -275,6 +278,12 @@ class CineHubComposeShellActivity : ComponentActivity() {
                         CineHubPlatformSessionScreen(
                             isGoogleTv = isGoogleTvDevice,
                             snapshot = sessionSnapshot,
+                            initialHomeUiState = initialHomeUiState,
+                            onHomeUiStateChanged = { state ->
+                                composeSessionId?.let {
+                                    ComposeSessionBridge.updateHomeUiState(it, state)
+                                }
+                            },
                             onNavigate = { route ->
                                 composeSessionId?.let {
                                     ComposeSessionBridge.emit(
@@ -3277,6 +3286,8 @@ internal fun parseComposeSessionSnapshot(screen: String, payload: String): Compo
 internal fun CineHubPlatformSessionScreen(
     isGoogleTv: Boolean,
     snapshot: ComposeSessionSnapshot,
+    initialHomeUiState: ComposeHomeUiState,
+    onHomeUiStateChanged: (ComposeHomeUiState) -> Unit,
     onNavigate: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelect: (PreviewItem) -> Unit,
@@ -3346,6 +3357,8 @@ internal fun CineHubPlatformSessionScreen(
             } else {
                 CineHubTvSessionScreen(
                     snapshot = snapshot,
+                    initialHomeUiState = initialHomeUiState,
+                    onHomeUiStateChanged = onHomeUiStateChanged,
                     onNavigate = onNavigate,
                     onSearch = onSearch,
                     onSelect = onSelect,
@@ -3364,7 +3377,10 @@ internal fun CineHubPlatformSessionScreen(
     )
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
-        var selectedCategory by remember(snapshot.screen) { mutableStateOf("movie") }
+        var selectedCategory by remember { mutableStateOf(initialHomeUiState.selectedCategory) }
+        LaunchedEffect(selectedCategory) {
+            onHomeUiStateChanged(initialHomeUiState.copy(selectedCategory = selectedCategory))
+        }
         val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
             if (snapshot.screen == "home") {
                 filterPreviewCatalogs(snapshot.catalogs, selectedCategory)
@@ -4318,6 +4334,8 @@ private fun CineHubTvFeaturedHero(
 @Composable
 internal fun CineHubTvSessionScreen(
     snapshot: ComposeSessionSnapshot,
+    initialHomeUiState: ComposeHomeUiState,
+    onHomeUiStateChanged: (ComposeHomeUiState) -> Unit,
     onNavigate: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelect: (PreviewItem) -> Unit,
@@ -4331,9 +4349,15 @@ internal fun CineHubTvSessionScreen(
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
     // Preserve Home selection and focus across snapshot updates and Activity recreation.
-    var selectedCategory by rememberSaveable { mutableStateOf("movie") }
-    var lastFocusedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
-    var lastFocusedHomeTarget by rememberSaveable { mutableStateOf("featured") }
+    var selectedCategory by rememberSaveable {
+        mutableStateOf(initialHomeUiState.selectedCategory)
+    }
+    var lastFocusedCategoryIndex by rememberSaveable {
+        mutableIntStateOf(initialHomeUiState.lastFocusedCategoryIndex)
+    }
+    var lastFocusedHomeTarget by rememberSaveable {
+        mutableStateOf(initialHomeUiState.lastFocusedHomeTarget)
+    }
     var focusedDpadTarget by rememberSaveable { mutableStateOf("root_back") }
     val visibleCatalogs = remember(snapshot.catalogs, selectedCategory, snapshot.screen) {
         if (snapshot.screen == "home") {
@@ -4350,8 +4374,41 @@ internal fun CineHubTvSessionScreen(
     val featuredItems = remember(visibleCatalogs) {
         visibleCatalogs.flatMap { it.items }.take(5)
     }
-    var featuredIndex by rememberSaveable(snapshot.screen, selectedCategory) { mutableIntStateOf(0) }
-    LaunchedEffect(featuredItems) {
+    var featuredIndex by rememberSaveable(selectedCategory) {
+        mutableIntStateOf(
+            if (selectedCategory == initialHomeUiState.selectedCategory) {
+                initialHomeUiState.featuredIndex
+            } else {
+                0
+            }
+        )
+    }
+    LaunchedEffect(
+        selectedCategory,
+        featuredIndex,
+        lastFocusedCategoryIndex,
+        lastFocusedHomeTarget
+    ) {
+        onHomeUiStateChanged(
+            ComposeHomeUiState(
+                selectedCategory = selectedCategory,
+                featuredIndex = featuredIndex,
+                lastFocusedCategoryIndex = lastFocusedCategoryIndex,
+                lastFocusedHomeTarget = lastFocusedHomeTarget
+            )
+        )
+    }
+    LaunchedEffect(snapshot.screen, featuredItems.size) {
+        if (snapshot.screen == "home") {
+            if (featuredItems.isEmpty()) {
+                featuredIndex = 0
+            } else if (featuredIndex >= featuredItems.size) {
+                featuredIndex %= featuredItems.size
+            }
+        }
+    }
+    LaunchedEffect(snapshot.screen, featuredItems) {
+        if (snapshot.screen != "home") return@LaunchedEffect
         if (featuredItems.size > 1) {
             while (true) {
                 delay(8_000)
@@ -5431,6 +5488,16 @@ internal fun CineHubTvSessionScreen(
                                                     .onGloballyPositioned {
                                                         catalogItemFocusRequesters[itemKey] =
                                                             itemFocusRequester
+                                                        if (
+                                                            snapshot.screen == "home" &&
+                                                            lastFocusedHomeTarget == "catalog" &&
+                                                            lastFocusedCatalogItemKey == null &&
+                                                            catalogIndex == firstVisibleCatalogIndex &&
+                                                            itemIndex == 0
+                                                        ) {
+                                                            initialFocusTarget =
+                                                                firstCatalogItemFocusRequester
+                                                        }
                                                     }
                                                     .onFocusChanged { state ->
                                                         cardFocused = state.isFocused
