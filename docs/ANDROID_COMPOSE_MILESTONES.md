@@ -74,6 +74,31 @@
 - Reescrita geral de Settings/Addons/Library além da fundação/rotas e funcionalidades já necessárias à Home.
 - Remoção da WebView ou de contratos JS/Tauri sem matriz de dependências e migração comprovada.
 
+### Fronteira de escopo: rotas disponíveis não significam telas concluídas
+
+O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, estado de carregamento/erro apropriado, navegação/Back e retorno seguros. Isso é **fundação de navegação e contrato**, não aceite de paridade funcional de todas as telas.
+
+- **Home:** implementação funcional incluída no Marco 1, nos limites abaixo.
+- **Search:** somente abertura, submissão/retorno já suportados pelo contrato da Home e estado básico de rota; filtros, histórico, paginação e paridade integral ficam para marco posterior, se não forem dependência da Home.
+- **Details e Streams:** somente destinos/contratos mínimos necessários para validar navegação e handoff a partir da Home; metadados completos, temporadas/episódios, filtros, ordenação, seleção e fallback funcional pertencem ao Marco 2.
+- **Library, Addons e Settings:** somente shell Compose, estados básicos, navegação/Back e ações já implementadas e cobertas; paridade de abas, formulários, import/export, filtros e todos os campos não é critério de aceite do Marco 1.
+- **Home Customize:** a tela e a integração mínima de salvar já existentes podem ser exercitadas; o Marco 1 exige apenas o fluxo explicitamente implementado nesta PR e teste de sua persistência/restauração quando anunciado como concluído. Isolamento por perfil pertence ao Marco 4.
+- **Player:** permanece fora do escopo de UI do Marco 1; a Activity Media3 existente não é declarada como Player Compose.
+
+**Regra de aceite:** cada rota precisa demonstrar destino Compose real (não apenas ID aceito), estado definido, ausência de UI Web, Back/retorno sem crash e teste de renderização. Recursos completos de uma rota só podem ser marcados concluídos na checklist global quando todos os critérios do marco proprietário forem atendidos. Testes de renderização não comprovam paridade funcional.
+
+### Critérios visuais e comportamentais verificáveis da Home
+
+- [ ] **Billboard:** teste instrumentado comprova conteúdo válido e fallback quando arte/metadados opcionais estão ausentes; rotação avança somente em foreground e pausa em background; atualização do item não move foco D-pad para fora do hero.
+- [ ] **Rail/topbar:** teste Google TV percorre Home, Pesquisa, Biblioteca, Addons e Configurações com D-pad/OK/Back; foco inicial, foco restaurado e retorno ao conteúdo são assertivos.
+- [ ] **Cards:** teste verifica dimensões/estado visual normal e expandido ao foco, sem clipping, sobreposição ou alteração da ordem dos itens.
+- [ ] **Fileiras/scroll:** teste verifica navegação horizontal, mudança de fileira, foco após scroll e ausência de perda de seleção ao atualizar snapshot.
+- [ ] **Estados:** Home apresenta loading, vazio, erro, parcial/offline e retry conforme payload/erro real; teste comprova que uma falha parcial não apaga conteúdo válido de outras fileiras.
+- [ ] **Mobile:** teste instrumentado verifica layout adaptado, navegação por toque e retorno sem depender de controles D-pad.
+- [ ] **Recriação:** teste verifica restauração de rota, posição/foco e preferências da Home nos cenários de recriação suportados; process death/Surface só podem ser declarados cobertos se houver teste específico.
+- [ ] **Evidência visual:** anexar screenshots ou artefatos instrumentados representativos de Home Mobile e Google TV em estado normal, foco/expansão, vazio e erro; registrar SHA, workflow, job, flavor/AVD e JUnit.
+- [ ] Não exigir comparação pixel-a-pixel com dxbi quando dimensões/recursos forem diferentes; avaliar hierarquia, comportamento, legibilidade, foco, scroll e fallback de forma reproduzível.
+
 ### Critérios de aceite específicos
 - [ ] Nenhuma UI Web visível/interativa nos caminhos de startup, navegação, erro, background/foreground, recriação, reanexação e retorno de telas.
 - [ ] Todas as rotas Compose previstas no inventário abrem, retornam e apresentam estado definido sem tela vazia indevida.
