@@ -2690,7 +2690,9 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         userAgent:
             "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
-    await page.addInitScript(fixturesWithConsent + String.raw`
+    await page.addInitScript(
+        fixturesWithConsent +
+            String.raw`
 (() => {
     const originalInvoke = window.__TAURI__.core.invoke;
     let releaseFirstSeries;
@@ -2731,7 +2733,8 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         return originalInvoke(command, args);
     };
 })();
-`);
+`,
+    );
     await page.goto(base + "/#/");
     await page.waitForFunction(
         () => window.CineHubNative?.sessionId === "session_0123456789",
@@ -2739,24 +2742,43 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         { timeout: 15_000 },
     );
     await page.evaluate(() => window.__firstSeriesStarted);
-    await page.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        const kinds = new Set((snapshot.rows || []).map((row) =>
-            row.metas?.length ? row.title : ""
-        ));
-        return snapshot.homeLoadState?.status === "partial" &&
-            snapshot.homeLoadState.pendingKinds?.includes("series") &&
-            kinds.has("movie") && kinds.has("anime");
-    }, null, { timeout: 10_000 });
+    await page.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            const kinds = new Set(
+                (snapshot.rows || []).map((row) =>
+                    row.metas?.length ? row.title : "",
+                ),
+            );
+            return (
+                snapshot.homeLoadState?.status === "partial" &&
+                snapshot.homeLoadState.pendingKinds?.includes("series") &&
+                kinds.has("movie") &&
+                kinds.has("anime")
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
     await page.evaluate(() => window.__releaseFirstSeries());
-    await page.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        return snapshot.homeLoadState?.status === "partial" &&
-            snapshot.homeLoadState.pendingKinds?.length === 0 &&
-            snapshot.homeLoadState.failedKinds?.includes("series");
-    }, null, { timeout: 10_000 });
+    await page.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            return (
+                snapshot.homeLoadState?.status === "partial" &&
+                snapshot.homeLoadState.pendingKinds?.length === 0 &&
+                snapshot.homeLoadState.failedKinds?.includes("series")
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
     const afterTimeout = await page.evaluate(() =>
-        JSON.parse(window.CineHubNative.snapshots.home)
+        JSON.parse(window.CineHubNative.snapshots.home),
     );
     const retainedKinds = afterTimeout.rows
         .filter((row) => row.metas?.length)
@@ -2776,10 +2798,12 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         }),
     );
     if (!retryAccepted)
-        failures.push("[android-compose-home] evento de retry da categoria foi rejeitado");
+        failures.push(
+            "[android-compose-home] evento de retry da categoria foi rejeitado",
+        );
     await page.evaluate(() => window.__retrySeriesStarted);
     const duringRetry = await page.evaluate(() =>
-        JSON.parse(window.CineHubNative.snapshots.home)
+        JSON.parse(window.CineHubNative.snapshots.home),
     );
     const kindsDuringRetry = duringRetry.rows
         .filter((row) => row.metas?.length)
@@ -2799,15 +2823,27 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         );
     }
     await page.evaluate(() => window.__releaseRetrySeries());
-    await page.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        const kinds = new Set((snapshot.rows || [])
-            .filter((row) => row.metas?.length)
-            .map((row) => row.title));
-        return snapshot.homeLoadState?.status === "ready" &&
-            snapshot.homeLoadState.failedKinds?.length === 0 &&
-            kinds.has("movie") && kinds.has("series") && kinds.has("anime");
-    }, null, { timeout: 10_000 });
+    await page.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            const kinds = new Set(
+                (snapshot.rows || [])
+                    .filter((row) => row.metas?.length)
+                    .map((row) => row.title),
+            );
+            return (
+                snapshot.homeLoadState?.status === "ready" &&
+                snapshot.homeLoadState.failedKinds?.length === 0 &&
+                kinds.has("movie") &&
+                kinds.has("series") &&
+                kinds.has("anime")
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
     await page.close();
 
     const offlinePage = await browser.newPage({
@@ -2815,7 +2851,9 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         userAgent:
             "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
-    await offlinePage.addInitScript(fixturesWithConsent + String.raw`
+    await offlinePage.addInitScript(
+        fixturesWithConsent +
+            String.raw`
 (() => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     const originalInvoke = window.__TAURI__.core.invoke;
@@ -2824,18 +2862,27 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         return originalInvoke(command, args);
     };
 })();
-`);
+`,
+    );
     await offlinePage.goto(base + "/#/");
     await offlinePage.waitForFunction(
         () => window.CineHubNative?.sessionId === "session_0123456789",
         null,
         { timeout: 15_000 },
     );
-    await offlinePage.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        return snapshot.homeLoadState?.status === "offline" &&
-            snapshot.homeLoadState.failedKinds?.length === 3;
-    }, null, { timeout: 10_000 });
+    await offlinePage.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            return (
+                snapshot.homeLoadState?.status === "offline" &&
+                snapshot.homeLoadState.failedKinds?.length === 3
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
     await offlinePage.close();
 
     const timeoutPage = await browser.newPage({
@@ -2843,7 +2890,9 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         userAgent:
             "Mozilla/5.0 (Linux; Android 11; Google TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
     });
-    await timeoutPage.addInitScript(fixturesWithConsent + String.raw`
+    await timeoutPage.addInitScript(
+        fixturesWithConsent +
+            String.raw`
 (() => {
     const originalInvoke = window.__TAURI__.core.invoke;
     window.__TAURI__.core.invoke = async (command, args) => {
@@ -2855,18 +2904,27 @@ async function checkAndroidComposeHomeProgressiveStatesAndRetry() {
         return originalInvoke(command, args);
     };
 })();
-`);
+`,
+    );
     await timeoutPage.goto(base + "/#/");
     await timeoutPage.waitForFunction(
         () => window.CineHubNative?.sessionId === "session_0123456789",
         null,
         { timeout: 15_000 },
     );
-    await timeoutPage.waitForFunction(() => {
-        const snapshot = JSON.parse(window.CineHubNative.snapshots.home || "{}");
-        return snapshot.homeLoadState?.status === "timeout" &&
-            snapshot.homeLoadState.failedKinds?.length === 3;
-    }, null, { timeout: 10_000 });
+    await timeoutPage.waitForFunction(
+        () => {
+            const snapshot = JSON.parse(
+                window.CineHubNative.snapshots.home || "{}",
+            );
+            return (
+                snapshot.homeLoadState?.status === "timeout" &&
+                snapshot.homeLoadState.failedKinds?.length === 3
+            );
+        },
+        null,
+        { timeout: 10_000 },
+    );
     await timeoutPage.close();
 }
 
