@@ -449,10 +449,15 @@ class CineHubComposeShellActivityTest {
             ComposeRuntimeWebViewLifecycle.findWebViews(rootView)
         )
 
+        val destroyed = arrayOfNulls<Boolean>(1)
         instrumentation.runOnMainSync {
-            assertTrue(
-                "The lifecycle helper must successfully destroy the detached WebView",
-                ComposeRuntimeWebViewLifecycle.destroy(runtimeWebView)
+            ComposeRuntimeWebViewLifecycle.retireAndDestroy(runtimeWebView) {
+                destroyed[0] = it
+            }
+            assertEquals(
+                "The lifecycle helper must synchronously destroy the detached WebView",
+                true,
+                destroyed[0]
             )
         }
         assertNull("Destroyed WebView must be detached from its parent", runtimeWebView.parent)
@@ -463,7 +468,7 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun runtimeWebViewJavaScriptIsRetiredBeforeDestroyCompletes() {
+    fun runtimeWebViewJavaScriptRetirementHookCanInvalidateOldRuntime() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val pageReady = java.util.concurrent.CountDownLatch(1)
@@ -504,17 +509,17 @@ class CineHubComposeShellActivityTest {
                 pageReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
             )
             instrumentation.runOnMainSync {
-                ComposeRuntimeWebViewLifecycle.retireAndDestroy(runtimeWebView) { retired ->
+                ComposeRuntimeWebViewLifecycle.retire(runtimeWebView) { retired ->
                     retirementResult[0] = retired
                     retirementCompleted.countDown()
                 }
             }
             assertTrue(
-                "The bounded WebView destruction must complete",
+                "The WebView page-side retirement callback must complete",
                 retirementCompleted.await(2, java.util.concurrent.TimeUnit.SECONDS)
             )
             assertEquals(
-                "The stale JavaScript runtime must be invalidated before destruction",
+                "The stale JavaScript runtime must acknowledge retirement",
                 true,
                 retirementResult[0]
             )
