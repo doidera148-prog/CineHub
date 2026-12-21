@@ -460,6 +460,73 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun runtimeWebViewJavaScriptIsRetiredBeforeDestroyCompletes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val pageReady = java.util.concurrent.CountDownLatch(1)
+        val retirementCompleted = java.util.concurrent.CountDownLatch(1)
+        val retirementResult = arrayOfNulls<Boolean>(1)
+        val webView = arrayOfNulls<WebView>(1)
+
+        instrumentation.runOnMainSync {
+            webView[0] = WebView(context).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        pageReady.countDown()
+                    }
+                }
+                loadDataWithBaseURL(
+                    "https://cinehub.test/",
+                    """
+                        <html>
+                          <script>
+                            window.__CINEHUB_RETIRE_RUNTIME__ = () => {
+                              window.__retired = true;
+                              return true;
+                            };
+                          </script>
+                        </html>
+                    """.trimIndent(),
+                    "text/html",
+                    "UTF-8",
+                    null
+                )
+            }
+        }
+        val runtimeWebView = requireNotNull(webView[0])
+        try {
+            assertTrue(
+                "The test WebView must finish loading before retirement",
+                pageReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            )
+            instrumentation.runOnMainSync {
+                ComposeRuntimeWebViewLifecycle.retireAndDestroy(runtimeWebView) { retired ->
+                    retirementResult[0] = retired
+                    retirementCompleted.countDown()
+                }
+            }
+            assertTrue(
+                "The bounded WebView destruction must complete",
+                retirementCompleted.await(2, java.util.concurrent.TimeUnit.SECONDS)
+            )
+            assertEquals(
+                "The stale JavaScript runtime must be invalidated before destruction",
+                true,
+                retirementResult[0]
+            )
+            assertNull(
+                "The retired runtime WebView must be detached from its parent",
+                runtimeWebView.parent
+            )
+        } finally {
+            instrumentation.runOnMainSync {
+                ComposeRuntimeWebViewLifecycle.destroy(runtimeWebView)
+            }
+        }
+    }
+
+    @Test
     fun unregisteringRuntimeWebViewPreservesSessionAndAllowsReplacementRebind() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
