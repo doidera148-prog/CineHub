@@ -76,16 +76,10 @@ def patch_plugin_manager(manager_file: Path) -> None:
     )
     source = replace_once(
         source,
-        "  fun onCreate(activity: AppCompatActivity) {\n"
-        "    launchers[activity] = registerResultLaunchers(activity)\n"
         "    if (this.activity == null) {\n"
         "      this.activity = activity\n"
-        "    }\n"
-        "  }\n",
-        "  fun onCreate(activity: AppCompatActivity) {\n"
-        "    launchers[activity] = registerResultLaunchers(activity)\n"
-        "    this.activity = activity\n"
-        "  }\n",
+        "    }\n",
+        "    this.activity = activity\n",
         "PluginManager current Activity onCreate",
     )
     source = replace_once(
