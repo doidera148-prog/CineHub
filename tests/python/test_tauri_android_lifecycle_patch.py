@@ -1,0 +1,189 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+
+SCRIPT_PATH = (
+    Path(__file__).resolve().parents[2]
+    / ".github"
+    / "scripts"
+    / "patch-tauri-android-lifecycle.py"
+)
+SPEC = importlib.util.spec_from_file_location("tauri_android_lifecycle_patch", SCRIPT_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("Não foi possível carregar o patch Android do Tauri")
+PATCH = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PATCH)
+
+
+PLUGIN_SOURCE = """package app.tauri.plugin
+
+import android.app.Activity
+import android.webkit.WebView
+import java.util.*
+
+abstract class Plugin(private val activity: Activity) {
+  var handle: PluginHandle? = null
+  private val listeners: MutableMap<String, MutableList<Channel>> = mutableMapOf()
+
+  open fun load(webView: WebView) {}
+
+  fun jsonMapper(): ObjectMapper {
+    return handle!!.jsonMapper
+  }
+}
+"""
+
+
+PLUGIN_MANAGER_SOURCE = """package app.tauri.plugin
+
+import android.content.res.Configuration
+import android.content.Context
+import android.content.Intent
+import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
+
+object PluginManager {
+  private val plugins: HashMap<String, PluginHandle> = HashMap()
+  var activity: AppCompatActivity? = null
+
+  fun onResume(activity: AppCompatActivity) {
+    for (plugin in plugins.values) {
+      plugin.instance.triggerOnResume(activity)
+    }
+  }
+
+  @JniMethod
+  fun onWebViewCreated(webView: WebView) {
+    for ((_, plugin) in plugins) {
+      if (!plugin.loaded) {
+        plugin.load(webView)
+      }
+    }
+  }
+
+  @JniMethod
+  fun load(webView: WebView?, name: String, plugin: Plugin, config: String) {
+    val handle = PluginHandle(this, name, plugin, config, jsonMapper)
+    plugins[name] = handle
+    if (webView != null) {
+      plugin.load(webView)
+    }
+  }
+}
+"""
+
+
+PLUGIN_HANDLE_SOURCE = """package app.tauri.plugin
+
+import android.webkit.WebView
+import java.lang.reflect.Method
+
+class PluginHandle(
+  private val manager: PluginManager,
+  val name: String,
+  val instance: Plugin,
+  val config: String,
+  val jsonMapper: ObjectMapper
+) {
+  var annotation: TauriPlugin?
+  var loaded = false
+
+  fun load(webView: WebView) {
+    instance.load(webView)
+    loaded = true
+  }
+}
+"""
+
+
+APP_PLUGIN_SOURCE = """package app.tauri
+
+import android.app.Activity
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+
+@TauriPlugin
+class AppPlugin(private val activity: Activity): Plugin(activity) {
+  private var webView: WebView? = null
+}
+"""
+
+
+class TauriAndroidLifecyclePatchTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        android = self.root / "mobile/android/src/main/java/app/tauri"
+        plugin_dir = android / "plugin"
+        plugin_dir.mkdir(parents=True)
+        (plugin_dir / "Plugin.kt").write_text(PLUGIN_SOURCE, encoding="utf-8")
+        (plugin_dir / "PluginManager.kt").write_text(
+            PLUGIN_MANAGER_SOURCE, encoding="utf-8"
+        )
+        (plugin_dir / "PluginHandle.kt").write_text(
+            PLUGIN_HANDLE_SOURCE, encoding="utf-8"
+        )
+        (android / "AppPlugin.kt").write_text(APP_PLUGIN_SOURCE, encoding="utf-8")
+        self.android_root = android
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def read(self, relative):
+        return (self.android_root / relative).read_text(encoding="utf-8")
+
+    def test_patch_rebinds_plugin_manager_and_app_plugin(self):
+        PATCH.apply_patch(self.root)
+        plugin = self.read("plugin/Plugin.kt")
+        manager = self.read("plugin/PluginManager.kt")
+        handle = self.read("plugin/PluginHandle.kt")
+        app_plugin = self.read("AppPlugin.kt")
+
+        self.assertIn("initialActivityReference = WeakReference(initialActivity)", plugin)
+        self.assertIn("protected fun currentActivity(): Activity?", plugin)
+        self.assertIn("open fun onWebViewDestroyed(webView: WebView)", plugin)
+        self.assertIn("this.activity = activity", manager)
+        self.assertIn("plugin.load(webView)", manager)
+        self.assertIn("fun onWebViewDestroyed(webView: WebView)", manager)
+        self.assertIn("if (loadedWebViewReference?.get() === webView) return", handle)
+        self.assertIn("instance.onWebViewDestroyed(previousWebView)", handle)
+        self.assertIn("resumedActivityReference", app_plugin)
+        self.assertIn("override fun onWebViewDestroyed(webView: WebView)", app_plugin)
+        self.assertNotIn("private val activity: Activity", app_plugin)
+
+    def test_patch_is_idempotent(self):
+        PATCH.apply_patch(self.root)
+        before = {
+            path: (self.android_root / path).read_bytes()
+            for path in (
+                "plugin/Plugin.kt",
+                "plugin/PluginManager.kt",
+                "plugin/PluginHandle.kt",
+                "AppPlugin.kt",
+            )
+        }
+        PATCH.apply_patch(self.root)
+        after = {
+            path: (self.android_root / path).read_bytes()
+            for path in before
+        }
+        self.assertEqual(before, after)
+
+    def test_upstream_source_drift_fails_closed(self):
+        plugin_file = self.android_root / "plugin/Plugin.kt"
+        plugin_file.write_text(
+            PLUGIN_SOURCE.replace(
+                "abstract class Plugin(private val activity: Activity)",
+                "abstract class Plugin(private val host: Activity)",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(RuntimeError, "expected exactly one upstream match"):
+            PATCH.apply_patch(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
