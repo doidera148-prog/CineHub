@@ -450,7 +450,10 @@ class CineHubComposeShellActivityTest {
         )
 
         instrumentation.runOnMainSync {
-            ComposeRuntimeWebViewLifecycle.destroy(runtimeWebView)
+            assertTrue(
+                "The lifecycle helper must successfully destroy the detached WebView",
+                ComposeRuntimeWebViewLifecycle.destroy(runtimeWebView)
+            )
         }
         assertNull("Destroyed WebView must be detached from its parent", runtimeWebView.parent)
         assertTrue(
