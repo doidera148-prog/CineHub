@@ -318,6 +318,12 @@ if [ -n "$app_pid" ]; then
   # density, font scale e troca dos overlays de navegação gesture/3-button.
   RECREATE_EVIDENCE="$EVIDENCE/activity-recreation"
   mkdir -p "$RECREATE_EVIDENCE"
+  SYSTEM_DEBUGGABLE="$(adb -s "$MOBILE_SERIAL" shell getprop ro.debuggable | tr -d '\r')"
+  echo "ro.debuggable=$SYSTEM_DEBUGGABLE" >"$RECREATE_EVIDENCE/system-build-properties.txt"
+  if [ "$SYSTEM_DEBUGGABLE" != "1" ]; then
+    echo "::error::O teste de retenção exige AVD userdebug (ro.debuggable=1) para forçar GC do APK release."
+    launch_status=1
+  fi
   ORIGINAL_FONT_SCALE="$(adb -s "$MOBILE_SERIAL" shell settings get system font_scale | tr -d '\r')"
   [[ "$ORIGINAL_FONT_SCALE" =~ ^[0-9]+([.][0-9]+)?$ ]] || ORIGINAL_FONT_SCALE="1.0"
   density_output="$(adb -s "$MOBILE_SERIAL" shell wm density | tr -d '\r')"
