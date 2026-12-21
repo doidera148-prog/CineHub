@@ -273,7 +273,6 @@ A classe base app.tauri.plugin.Plugin recebe e mantém uma referência forte pri
 - A consulta JUnit Mobile também deixa de falhar por texto duplicado: o título do Hero recebe tag semântica própria e o teste exige o texto exato nesse nó.
   **Estado:** correção do teste Hero e do gate end-to-end implementada na branch; Build Android API 35 e Google TV API 34 ainda pendentes no novo HEAD. A3/A4 permanecem abertos até as seis recriações reais da MainActivity passarem e os artefatos serem inspecionados. A PR #365 permanece aberta e não integrada.
 
-
 ## 12. Correção estrutural do lifecycle Tauri Android — 21/12/2026
 
 A falha reproduzida no gate API 35 não era somente uma busca precoce na árvore de views. O Tauri 2.12.5 mantém PluginManager e PluginHandle durante o processo; onWebViewCreated() só chamava load() quando o booleano global loaded era falso; a classe base Plugin mantinha a Activity inicial; e AppPlugin conservava WebView e dispatcher de Back da primeira Activity.

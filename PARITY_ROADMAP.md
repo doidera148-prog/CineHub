@@ -431,7 +431,6 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - O evento onBackButtonPress do AppPlugin também não é reanexado pelo Tauri após a recriação. O Back da UI Compose do CineHub tem caminho independente (ComposePlatformHooks instalado por cada Compose Activity) e teste de regressão após ActivityScenario.recreate; isso não corrige rotas Web arbitrárias.
 - Gate restante: no AVD Mobile Android 15/API 35, antes de cada uma das seis mudanças, trazer com.cinehub.app/.MainActivity singleTask ao foreground com FLAG_ACTIVITY_CLEAR_TOP; não aplicar o trigger enquanto a Compose shell estiver no topo. Confirmar o mesmo PID do processo, um wm_relaunch_resume_activity real da MainActivity, cleanup pré-destruição, rebind com Activity e WebView novas e retorno da Compose shell após o open_compose_session Tauri. Forçar GC em cada transição e impedir qualquer amostra acima de baseline + 1 em Activities/WebViews. Executar junto da suíte Google TV API 34 no mesmo SHA e inspecionar JUnit, dumps, eventos e logcat. A mitigação continua app-level e não prova liberação de referências privadas do Tauri Core nem isolamento de IPC já enviado.
 
-
 ## Mitigação estrutural do lifecycle de plugins Tauri Android — atualização 21/12/2026
 
 A primeira mitigação app-level foi insuficiente: no API 35, a MainActivity recriou, a WebView antiga foi destruída e o PluginManager não recarregou os plugins na WebView substituta. A falha confirmou o problema estrutural no Tauri 2.12.5 (PluginManager, PluginHandle, Plugin e AppPlugin).
