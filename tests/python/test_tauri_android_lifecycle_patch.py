@@ -144,13 +144,16 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
 
         self.assertIn("initialActivityReference = WeakReference(initialActivity)", plugin)
         self.assertIn("protected fun currentActivity(): Activity?", plugin)
+        self.assertIn("open fun onWebViewReplaced()", plugin)
         self.assertIn("open fun onWebViewDestroyed(webView: WebView)", plugin)
         self.assertIn("this.activity = activity", manager)
         self.assertIn("plugin.load(webView)", manager)
         self.assertIn("fun onWebViewDestroyed(webView: WebView)", manager)
-        self.assertIn("if (loadedWebViewReference?.get() === webView) return", handle)
+        self.assertIn("if (previousWebView === webView) return", handle)
         self.assertIn("instance.onWebViewDestroyed(previousWebView)", handle)
+        self.assertIn("instance.onWebViewReplaced()", handle)
         self.assertIn("resumedActivityReference", app_plugin)
+        self.assertIn("override fun onWebViewReplaced()", app_plugin)
         self.assertIn("override fun onWebViewDestroyed(webView: WebView)", app_plugin)
         self.assertNotIn("private val activity: Activity", app_plugin)
 
