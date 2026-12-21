@@ -864,6 +864,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "PluginManager.onWebViewDestroyed",
             "loadedWebViewReference",
             "resumedActivityReference",
+            "onWebViewReplaced",
         ):
             with self.subTest(tauri_patch=marker):
                 self.assertIn(marker, tauri_lifecycle_patch)
