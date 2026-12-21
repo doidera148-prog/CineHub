@@ -196,6 +196,8 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("initialActivityReference.get()?.takeUnless", plugin)
         self.assertIn("this.activity = activity", manager)
         self.assertIn("fun onCreate(activity: AppCompatActivity)", manager)
+        self.assertIn("private fun activityFromContext(context: Context)", manager)
+        self.assertIn("updateActivityFromWebView(webView)", manager)
         self.assertIn("plugin.load(webView)", manager)
         self.assertIn("fun onWebViewDestroyed(webView: WebView)", manager)
         self.assertIn("if (previousWebView === webView) return", handle)
