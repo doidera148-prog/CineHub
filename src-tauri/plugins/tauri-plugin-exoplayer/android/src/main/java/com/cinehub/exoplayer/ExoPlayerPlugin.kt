@@ -61,6 +61,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import org.json.JSONArray
 
 @InvokeArg
@@ -391,6 +392,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     @Volatile
     private var runtimeLifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
 
+    // Weak keys/values let API 28's post-destroy fallback still find the WebView belonging
+    // to the Activity being destroyed, even if a replacement Activity has already rebound.
+    private val runtimeWebViewsByActivity = WeakHashMap<Activity, WeakReference<WebView>>()
+
     private fun currentHostActivity(): Activity? =
         hostActivityReference?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
 
@@ -408,6 +413,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             override fun onActivityStarted(activity: Activity) = Unit
 
             override fun onActivityResumed(activity: Activity) = Unit
+
+            override fun onActivityPostResumed(activity: Activity) {
+                bindRuntimeWebView(activity, "activity_post_resumed")
+            }
 
             override fun onActivityPaused(activity: Activity) = Unit
 
@@ -458,6 +467,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         val webViewChanged = previousWebView !== webView
 
         hostActivityReference = WeakReference(activity)
+        synchronized(runtimeWebViewsByActivity) {
+            runtimeWebViewsByActivity[activity] = WeakReference(webView)
+        }
         if (webViewChanged && previousWebView != null) {
             // Retire the detached JavaScript realm before switching the native bridge.
             ComposeRuntimeWebViewLifecycle.retire(previousWebView)
@@ -478,14 +490,19 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private fun cleanupTauriActivityRuntime(activity: Activity, source: String) {
         if (!isTauriHostActivity(activity)) return
 
-        val webViews = ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
+        val trackedWebView = synchronized(runtimeWebViewsByActivity) {
+            runtimeWebViewsByActivity.remove(activity)?.get()
+        }
+        val webViews = (
+            ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView) +
+                listOfNotNull(trackedWebView)
+            ).distinctBy { System.identityHashCode(it) }
         webViews.forEach { webView ->
-            ComposeRuntimeWebViewLifecycle.retire(webView)
             ComposeSessionBridge.unregisterWebView(webView)
             if (currentDiagnosticWebView() === webView) {
                 diagnosticWebViewReference = null
             }
-            ComposeRuntimeWebViewLifecycle.destroy(webView)
+            ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView)
         }
 
         if (hostActivityReference?.get() === activity) {
