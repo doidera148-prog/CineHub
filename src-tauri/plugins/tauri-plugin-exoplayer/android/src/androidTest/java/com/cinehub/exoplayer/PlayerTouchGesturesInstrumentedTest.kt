@@ -392,23 +392,26 @@ class PlayerTouchGesturesInstrumentedTest {
         assumeMobileDevice()
         val fixture = createFixture()
         try {
-            val downTime = SystemClock.uptimeMillis()
             val x = fixture.playerView.width * 0.5f
             val y = fixture.playerView.height * 0.5f
-            dispatchSingle(fixture, MotionEvent.ACTION_DOWN, x, y, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_UP,
-                x,
-                y,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
+            // Use the same minimum inter-event spacing as the other tap tests. Sending DOWN
+            // and UP back-to-back can race the emulator input queue and fail to confirm a tap.
+            dispatchTap(fixture, x, y)
             Thread.sleep((ViewConfiguration.getDoubleTapTimeout() + 100).toLong())
             composeRule.runOnIdle {
                 assertTrue(
-                    "A confirmed single tap must show the Media3 controller",
+                    "A confirmed single tap must show the Media3 controller; " +
+                        "touch trace: ${fixture.eventTrace}",
                     fixture.playerView.isControllerFullyVisible()
+                )
+                assertTrue(
+                    "Single-tap ACTION_UP must reach the gesture listener; " +
+                        "touch trace: ${fixture.eventTrace}",
+                    fixture.eventTrace.any {
+                        it.startsWith(
+                            "PlayerView.OnTouchListener action=${MotionEvent.ACTION_UP}"
+                        )
+                    }
                 )
                 assertEquals(
                     "Single tap must be delivered once to the gesture listener",
