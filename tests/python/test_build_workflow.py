@@ -60,8 +60,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             plugin,
         )
         self.assertIn(
-            '"stage=runtime_webview_cleanup source=$source destroyed='
-            + "$" + '{webViews.size}"',
+            '"stage=runtime_webview_cleanup source=$source destroyed=${webViews.size}"',
             plugin,
         )
 
