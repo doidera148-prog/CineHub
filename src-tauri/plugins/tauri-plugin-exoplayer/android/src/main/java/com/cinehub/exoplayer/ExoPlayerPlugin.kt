@@ -461,7 +461,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
 
         // PluginManager passes the exact WebView as soon as Wry creates it. Lifecycle callbacks
         // keep the view-tree lookup only as a fallback for an already-attached runtime.
-        val webViews = suppliedWebView?.let(::listOf)
+        val webViews = suppliedWebView?.let { listOf(it) }
             ?: ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
         val webView = webViews.firstOrNull()
         if (webView == null) {
