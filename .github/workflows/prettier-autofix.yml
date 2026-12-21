@@ -56,6 +56,7 @@ jobs:
             README.md
             .github/workflows/pr365-web-validation.yml
             tests/web/smoke.mjs
+            tests/web/compose-runtime-lifecycle.test.mjs
             web/cinematic-home.css
             web/index.html
             web/remote-navigation.js
@@ -91,6 +92,7 @@ jobs:
             README.md \
             .github/workflows/pr365-web-validation.yml \
             tests/web/smoke.mjs \
+            tests/web/compose-runtime-lifecycle.test.mjs \
             web/cinematic-home.css \
             web/index.html \
             web/remote-navigation.js \
@@ -100,6 +102,7 @@ jobs:
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git diff --check
           node --check tests/web/smoke.mjs
+          node --check tests/web/compose-runtime-lifecycle.test.mjs
 
       - name: Commitar somente se houver alterações
         env:
