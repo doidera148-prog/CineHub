@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.KeyEvent
 import android.view.View
+import android.widget.FrameLayout
+import android.webkit.WebView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
@@ -420,6 +422,99 @@ class CineHubComposeShellActivityTest {
                 ComposeSessionBridge.clearWebView(webView)
                 webView.destroy()
                 homeStatePreferences.edit().clear().commit()
+            }
+        }
+    }
+
+    @Test
+    fun runtimeWebViewLifecycleFindsNestedViewsAndDetachesBeforeDestroy() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val root = arrayOfNulls<FrameLayout>(1)
+        val nested = arrayOfNulls<FrameLayout>(1)
+        val webView = arrayOfNulls<WebView>(1)
+        instrumentation.runOnMainSync {
+            root[0] = FrameLayout(context)
+            nested[0] = FrameLayout(context)
+            webView[0] = WebView(context)
+            nested[0]?.addView(webView[0])
+            root[0]?.addView(nested[0])
+        }
+
+        val rootView = requireNotNull(root[0])
+        val runtimeWebView = requireNotNull(webView[0])
+        assertEquals(
+            "The lifecycle helper must discover WebViews inside nested native containers",
+            listOf(runtimeWebView),
+            ComposeRuntimeWebViewLifecycle.findWebViews(rootView)
+        )
+
+        instrumentation.runOnMainSync {
+            ComposeRuntimeWebViewLifecycle.destroy(runtimeWebView)
+        }
+        assertNull("Destroyed WebView must be detached from its parent", runtimeWebView.parent)
+        assertTrue(
+            "Destroyed WebView must no longer be discoverable in the old Activity tree",
+            ComposeRuntimeWebViewLifecycle.findWebViews(rootView).isEmpty()
+        )
+    }
+
+    @Test
+    fun unregisteringRuntimeWebViewPreservesSessionAndAllowsReplacementRebind() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-runtime-rebind-123456"
+        val webViews = arrayOfNulls<WebView>(2)
+        instrumentation.runOnMainSync {
+            webViews[0] = WebView(context)
+            webViews[1] = WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
+        }
+        val firstWebView = requireNotNull(webViews[0])
+        val replacementWebView = requireNotNull(webViews[1])
+        val initialPayload = """{"rows":[]}"""
+        val latestPayload = """{"rows":[],"title":"snapshot após rebind"}"""
+
+        assertTrue(ComposeSessionBridge.beginSession(sessionId, initialPayload))
+        assertTrue(
+            "The latest snapshot must be accepted before the old WebView is retired",
+            ComposeSessionBridge.updateSnapshot(sessionId, 2, "home", latestPayload)
+        )
+
+        ComposeSessionBridge.unregisterWebView(firstWebView)
+        val recovery = requireNotNull(ComposeSessionBridge.recoveryState())
+        assertEquals(sessionId, recovery.sessionId)
+        assertEquals(2L, recovery.revision)
+        assertEquals(latestPayload, recovery.payload)
+
+        instrumentation.runOnMainSync {
+            ComposeSessionBridge.registerWebView(replacementWebView)
+        }
+        val rebound = requireNotNull(ComposeSessionBridge.recoveryState())
+        assertEquals(
+            "Registering the replacement WebView must not create a new session",
+            sessionId,
+            rebound.sessionId
+        )
+        assertEquals(2L, rebound.revision)
+        assertEquals(latestPayload, rebound.payload)
+
+        val intent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        try {
+            ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertFalse("Replacement Compose Activity must remain alive", activity.isFinishing)
+                    assertEquals(View.INVISIBLE, replacementWebView.visibility)
+                    assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.clearWebView(firstWebView)
+                ComposeSessionBridge.clearWebView(replacementWebView)
+                firstWebView.destroy()
+                replacementWebView.destroy()
             }
         }
     }
