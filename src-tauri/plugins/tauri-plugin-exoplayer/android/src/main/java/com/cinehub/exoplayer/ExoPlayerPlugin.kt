@@ -475,7 +475,14 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         suppliedWebView: WebView? = null,
         forceBackHandler: Boolean = false
     ) {
-        if (!isTauriHostActivity(activity) || activity.isDestroyed) return
+        if (
+            !isTauriHostActivity(activity) ||
+            activity.isFinishing ||
+            activity.isDestroyed ||
+            activity.isChangingConfigurations
+        ) {
+            return
+        }
 
         // PluginManager passes the exact WebView as soon as Wry creates it. Lifecycle callbacks
         // keep the view-tree lookup only as a fallback for an already-attached runtime.
@@ -1262,7 +1269,12 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             webView.context.applicationContext as Application
         )
         val activity = activityFromContext(webView.context)
-            ?.takeIf { isTauriHostActivity(it) && !it.isFinishing && !it.isDestroyed }
+            ?.takeIf {
+                isTauriHostActivity(it) &&
+                    !it.isFinishing &&
+                    !it.isDestroyed &&
+                    !it.isChangingConfigurations
+            }
             ?: currentHostActivity()
         if (activity == null) {
             Log.e(COMPOSE_INIT_TAG, "stage=plugin_load result=deferred reason=host_activity_unavailable")
