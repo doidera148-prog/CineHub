@@ -813,6 +813,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "stage=runtime_webview_destroyed",
             "destroyed=true",
             "activity_changed=true",
+            "am dumpheap -g com.cinehub.app",
+            "baseline_activities",
+            "final_activities",
+            "baseline_webviews",
+            "final_webviews",
         ):
             with self.subTest(lifecycle_trigger=lifecycle_trigger):
                 self.assertIn(lifecycle_trigger, mobile)
