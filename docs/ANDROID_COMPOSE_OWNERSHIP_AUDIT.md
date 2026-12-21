@@ -222,4 +222,3 @@ A primeira responsabilidade visual legada foi isolada sem remover o runtime nem 
 - Foram preservados `#main-content`, `#view`, a fila de eventos, snapshots, chamadas Tauri, boot/fatal de inicialização e os scripts de runtime. Nenhum arquivo JS de dados/player foi removido.
 
 **Regressões adicionadas:** `checkAndroidComposeNavigationStack` exige ausência do shell de navegação legado no DOM ativo; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação desktop, links e funcionamento do toggle. A validação CI deste novo SHA ainda é necessária; esta atualização não declara a remoção validada em dispositivo.
-

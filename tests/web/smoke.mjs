@@ -3274,7 +3274,10 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
         const toggle = document.querySelector("#toggle-sidebar");
         return {
             navigationMounted: Boolean(
-                skipLink && sidebar && toggle && document.querySelector("#nav-main"),
+                skipLink &&
+                    sidebar &&
+                    toggle &&
+                    document.querySelector("#nav-main"),
             ),
             insertedBeforeMain: Boolean(
                 skipLink &&
@@ -3323,7 +3326,9 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
     if (errors.length) {
         failures.push(
             ...errors.map(
-                (error) => "[legacy-web-navigation] erro na inicialização desktop: " + error,
+                (error) =>
+                    "[legacy-web-navigation] erro na inicialização desktop: " +
+                    error,
             ),
         );
     }
