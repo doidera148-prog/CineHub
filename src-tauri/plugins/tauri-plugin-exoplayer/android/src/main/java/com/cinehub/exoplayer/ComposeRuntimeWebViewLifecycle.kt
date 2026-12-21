@@ -54,8 +54,8 @@ internal object ComposeRuntimeWebViewLifecycle {
         val destroyed = AtomicBoolean(false)
         fun finish(retired: Boolean) {
             if (destroyed.compareAndSet(false, true)) {
-                destroy(webView)
-                onDestroyed?.invoke(retired)
+                val destroyedSuccessfully = destroy(webView)
+                onDestroyed?.invoke(retired && destroyedSuccessfully)
             }
         }
         val destroyFallback = Runnable { finish(false) }
@@ -81,11 +81,16 @@ internal object ComposeRuntimeWebViewLifecycle {
      * Removes and destroys a WebView. Call on the main thread before WryActivity.onDestroy().
      * Tauri's native teardown still receives its Activity lifecycle callback afterwards.
      */
-    fun destroy(webView: WebView) {
+    fun destroy(webView: WebView): Boolean {
         runCatching { webView.stopLoading() }
-        runCatching {
+        val detached = runCatching {
             (webView.parent as? ViewGroup)?.removeView(webView)
-        }
-        runCatching { webView.destroy() }
+            webView.parent == null
+        }.getOrDefault(false)
+        val destroyed = runCatching {
+            webView.destroy()
+            true
+        }.getOrDefault(false)
+        return detached && destroyed
     }
 }
