@@ -54,9 +54,13 @@ def patch_plugin(plugin_file: Path) -> None:
         "    PluginManager.activity?.takeUnless { it.isFinishing || it.isDestroyed }\n"
         "      ?: initialActivityReference.get()?.takeUnless { it.isFinishing || it.isDestroyed }\n\n"
         "  open fun load(webView: WebView) {}\n\n"
+        "  /** Called when a plugin is rebound to a different WebView. */\n"
+        "  open fun onWebViewReplaced() {\n"
+        "    listeners.clear()\n"
+        "  }\n\n"
         "  /** Called before a host WebView is destroyed or replaced. */\n"
         "  open fun onWebViewDestroyed(webView: WebView) {\n"
-        "    listeners.clear()\n"
+        "    onWebViewReplaced()\n"
         "  }\n",
         "Plugin Activity ownership and WebView retirement API",
     )
@@ -142,10 +146,17 @@ def patch_plugin_handle(handle_file: Path) -> None:
         "    loaded = true\n"
         "  }\n",
         "  fun load(webView: WebView) {\n"
-        "    val previousWebView = loadedWebViewReference?.get()\n"
+        "    val previousWebViewReference = loadedWebViewReference\n"
+        "    val previousWebView = previousWebViewReference?.get()\n"
         "    if (previousWebView === webView) return\n"
         "    loadedWebViewReference = null\n"
-        "    if (previousWebView != null) instance.onWebViewDestroyed(previousWebView)\n"
+        "    if (previousWebView != null) {\n"
+        "      instance.onWebViewDestroyed(previousWebView)\n"
+        "    } else if (previousWebViewReference != null) {\n"
+        "      // The old weak WebView may already be collected, but its JS channels\n"
+        "      // must still be invalidated before binding the new page.\n"
+        "      instance.onWebViewReplaced()\n"
+        "    }\n"
         "    instance.load(webView)\n"
         "    loadedWebViewReference = WeakReference(webView)\n"
         "  }\n\n"
@@ -219,6 +230,12 @@ class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
       webViewReference = null
     }
     super.onWebViewDestroyed(webView)
+    updateCallback()
+  }
+
+  override fun onWebViewReplaced() {
+    webViewReference = null
+    super.onWebViewReplaced()
     updateCallback()
   }
 
