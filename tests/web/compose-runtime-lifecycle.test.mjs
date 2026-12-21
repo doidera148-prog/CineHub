@@ -20,7 +20,7 @@ function section(source, start, end) {
     return source.slice(startAt, endAt);
 }
 
-test("retiring an old WebView invalidates its JavaScript runtime exactly once", async () => {
+test("retiring a WebView invalidates its JS runtime once", async () => {
     const app = read("web/app.js");
     const bootstrap = section(
         app,
@@ -80,30 +80,40 @@ test("retiring an old WebView invalidates its JavaScript runtime exactly once", 
     assert.deepEqual(dispatchedEvents, ["cinehub:runtime-retired"]);
 });
 
-test("native session retirement clears old event state without deleting persisted stores", () => {
+test("native session retirement preserves its snapshot and state", () => {
     const app = read("web/app.js");
-    const retirement = section(app, "    retireRuntime() {", "    async openSession(payload) {");
+    const retirement = section(
+        app,
+        "    retireRuntime() {",
+        "    async openSession(payload) {",
+    );
     assert.match(retirement, /this\.sessionId = null/);
     assert.match(retirement, /this\.sessionGeneration \+= 1/);
     assert.match(retirement, /this\.updateRevision \+= 1/);
-    assert.match(retirement, /resetNativeComposeEventQueue\(this\.sessionGeneration\)/);
+    assert.match(
+        retirement,
+        /resetNativeComposeEventQueue\(this\.sessionGeneration\)/,
+    );
     assert.match(app, /nativeRuntimeRetired \|\|\s*!event/);
     assert.match(app, /nativeRuntimeRetired \|\|\s*!progress/);
 });
 
-test("Android lifecycle hooks discover, rebind, and destroy the replaced WebView", () => {
+test("Android lifecycle hooks rebind and destroy replaced WebViews", () => {
     const plugin = read(
-        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt",
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/" +
+            "ExoPlayerPlugin.kt",
     );
     const lifecycle = read(
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/" +
             "ComposeRuntimeWebViewLifecycle.kt",
     );
     const bridge = read(
-        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionBridge.kt",
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/" +
+            "ComposeSessionBridge.kt",
     );
 
     assert.match(plugin, /onActivityPostCreated\(/);
+    assert.match(plugin, /onActivityPostStarted\(/);
     assert.match(plugin, /onActivityPreDestroyed\(/);
     assert.match(plugin, /bindRuntimeWebView\(activity, "plugin_on_resume"\)/);
     assert.match(plugin, /ComposeSessionBridge\.unregisterWebView\(webView\)/);
