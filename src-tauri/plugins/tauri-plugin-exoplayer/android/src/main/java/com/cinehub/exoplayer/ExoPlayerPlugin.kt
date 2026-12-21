@@ -30,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -416,7 +415,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 bindRuntimeWebView(activity, "activity_post_started")
             }
 
-            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) {
+                bindRuntimeWebView(activity, "activity_resumed")
+            }
 
             override fun onActivityPostResumed(activity: Activity) {
                 bindRuntimeWebView(activity, "activity_post_resumed")
@@ -557,20 +558,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         componentActivity.onBackPressedDispatcher.addCallback(componentActivity, callback)
         nativeBackCallback = callback
-    }
-
-    override fun onResume(activity: AppCompatActivity) {
-        super.onResume(activity)
-        bindRuntimeWebView(activity, "plugin_on_resume")
-    }
-
-    override fun onDestroy(activity: AppCompatActivity) {
-        if (isTauriHostActivity(activity) && hostActivityReference?.get() === activity) {
-            hostActivityReference = null
-            nativeBackCallback?.remove()
-            nativeBackCallback = null
-        }
-        super.onDestroy(activity)
     }
 
     /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
