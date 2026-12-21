@@ -12,24 +12,23 @@ ORIGINAL_DENSITY_OVERRIDE=""
 ORIGINAL_NAV_OVERLAY=""
 
 restore_device_configuration() {
-  set +e
   if [ -n "$ORIGINAL_FONT_SCALE" ]; then
-    adb -s "$MOBILE_SERIAL" shell settings put system font_scale "$ORIGINAL_FONT_SCALE" >/dev/null 2>&1
+    adb -s "$MOBILE_SERIAL" shell settings put system font_scale "$ORIGINAL_FONT_SCALE" >/dev/null 2>&1 || true
   fi
   if [ -n "$ORIGINAL_DENSITY_OVERRIDE" ]; then
-    adb -s "$MOBILE_SERIAL" shell wm density "$ORIGINAL_DENSITY_OVERRIDE" >/dev/null 2>&1
+    adb -s "$MOBILE_SERIAL" shell wm density "$ORIGINAL_DENSITY_OVERRIDE" >/dev/null 2>&1 || true
   else
-    adb -s "$MOBILE_SERIAL" shell wm density reset >/dev/null 2>&1
+    adb -s "$MOBILE_SERIAL" shell wm density reset >/dev/null 2>&1 || true
   fi
   if [ -n "$ORIGINAL_NAV_OVERLAY" ]; then
     for overlay in \
       com.android.internal.systemui.navbar.gestural \
       com.android.internal.systemui.navbar.threebutton; do
       if [ "$overlay" != "$ORIGINAL_NAV_OVERLAY" ]; then
-        adb -s "$MOBILE_SERIAL" shell cmd overlay disable "$overlay" >/dev/null 2>&1
+        adb -s "$MOBILE_SERIAL" shell cmd overlay disable "$overlay" >/dev/null 2>&1 || true
       fi
     done
-    adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$ORIGINAL_NAV_OVERLAY" >/dev/null 2>&1
+    adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$ORIGINAL_NAV_OVERLAY" >/dev/null 2>&1 || true
   fi
   CONFIG_RESTORE_REQUIRED=false
 }
