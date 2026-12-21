@@ -223,7 +223,6 @@ A primeira responsabilidade visual legada foi isolada sem remover o runtime nem 
 
 **Regressões adicionadas:** `checkAndroidComposeNavigationStack` e `checkAndroidComposeStartupFailure` exigem ausência da sidebar no DOM ativo, inclusive na falha de inicialização; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação, visibilidade dos oito links e navegação para Filmes. O teste de falha de inicialização não consulta mais estilos de um nó removido pela migração. CI aprovada no SHA `902f322b566c4cefab32160b15803363039d1a1d`: Build `50700070438` (lint, Rust, Web Smoke, macOS, Ubuntu, Windows e Android), CodeQL `50700070442`, Prettier `50700065772` e Web Smoke dedicado `50700065720`. O job Android executou testes unitários, iniciou a aplicação no emulador Google TV e concluiu testes instrumentados/gravação no emulador Mobile; não alegamos uma nova suíte instrumentada Google TV neste run.
 
-
 ## 10. Evidência de fila isolada e CI final — 21/12/2026
 
 - A auditoria A1 foi revalidada no HEAD `902f322b566c4cefab32160b15803363039d1a1d`. `checkAndroidComposeSessionQueueIsolation` segura um evento aceito durante uma atualização assíncrona, abre uma nova sessão e verifica que a fila antiga não altera a tela atual; também cobre respostas atrasadas de metadados e do atualizador/configurações.
