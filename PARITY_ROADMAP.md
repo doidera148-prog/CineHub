@@ -428,4 +428,3 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - Foram adicionados testes instrumentados de descoberta/remoção/rebind e um teste Node de retirement do runtime. A CI desses testes no SHA final ainda precisa ser aprovada.
 - **Não marcar lifecycle/ownership como concluído:** a classe base Plugin do Tauri mantém uma referência privada forte à Activity recebida no construtor. O plugin remove as referências fortes adicionais do CineHub e destrói a WebView antiga, mas não pode limpar o campo privado upstream.
 - Gate restante: validar os novos testes Mobile e Google TV no mesmo SHA; reproduzir mudança de densidade/escala/fonte/navegação em Android 15/16 ou hardware equivalente; verificar Activities/WebViews sobreviventes e Back/IPC no runtime substituto. A mitigação não equivale a prova de ausência de retenção no núcleo Tauri.
-
