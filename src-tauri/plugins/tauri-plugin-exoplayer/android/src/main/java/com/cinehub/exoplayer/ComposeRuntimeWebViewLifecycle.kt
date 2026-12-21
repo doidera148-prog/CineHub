@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * recreated Tauri Activity and explicitly rebinds its session bridge.
  */
 internal object ComposeRuntimeWebViewLifecycle {
-    private const val RETIRE_SCRIPT = "window.__CINEHUB_RETIRE_RUNTIME__?.();"
+    private const val RETIRE_SCRIPT = "window.__CINEHUB_RETIRE_RUNTIME__?.() === true"
     private const val DESTROY_FALLBACK_MS = 500L
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -50,28 +50,30 @@ internal object ComposeRuntimeWebViewLifecycle {
      * destroying the WebView. The bounded fallback prevents a missing JS callback from
      * retaining the Activity tree indefinitely during process/lifecycle teardown.
      */
-    fun retireAndDestroy(webView: WebView) {
+    fun retireAndDestroy(webView: WebView, onDestroyed: ((Boolean) -> Unit)? = null) {
         val destroyed = AtomicBoolean(false)
-        val destroy = Runnable {
+        fun finish(retired: Boolean) {
             if (destroyed.compareAndSet(false, true)) {
                 destroy(webView)
+                onDestroyed?.invoke(retired)
             }
         }
+        val destroyFallback = Runnable { finish(false) }
 
         runCatching { webView.visibility = View.INVISIBLE }
         runCatching {
             (webView.parent as? ViewGroup)?.removeView(webView)
         }
 
-        mainHandler.postDelayed(destroy, DESTROY_FALLBACK_MS)
+        mainHandler.postDelayed(destroyFallback, DESTROY_FALLBACK_MS)
         try {
-            webView.evaluateJavascript(RETIRE_SCRIPT) {
-                mainHandler.removeCallbacks(destroy)
-                destroy.run()
+            webView.evaluateJavascript(RETIRE_SCRIPT) { result ->
+                mainHandler.removeCallbacks(destroyFallback)
+                finish(result == "true")
             }
         } catch (_: Exception) {
-            mainHandler.removeCallbacks(destroy)
-            destroy.run()
+            mainHandler.removeCallbacks(destroyFallback)
+            finish(false)
         }
     }
 
