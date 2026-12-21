@@ -398,9 +398,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private val runtimeWebViewsByActivity = WeakHashMap<Activity, WeakReference<WebView>>()
 
     private fun currentHostActivity(): Activity? =
-        PluginManager.activity?.takeIf {
-            !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
-        } ?: hostActivityReference?.get()?.takeIf {
+        hostActivityReference?.get()?.takeIf {
             !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
         }
 
