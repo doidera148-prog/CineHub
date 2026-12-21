@@ -3315,7 +3315,8 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
     if (
         !beforeNavigation.navigationMounted ||
         !beforeNavigation.insertedBeforeMain ||
-        JSON.stringify(beforeNavigation.links) !== JSON.stringify(expectedLinks) ||
+        JSON.stringify(beforeNavigation.links) !==
+            JSON.stringify(expectedLinks) ||
         !beforeNavigation.sidebarVisible ||
         !beforeNavigation.linksVisible ||
         !beforeNavigation.obsoleteToggleRemoved
