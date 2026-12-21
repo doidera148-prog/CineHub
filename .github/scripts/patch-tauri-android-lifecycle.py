@@ -9,7 +9,6 @@ anything. A dependency upgrade must update this patch and its regression tests.
 from __future__ import annotations
 
 import argparse
-import re
 import tomllib
 from pathlib import Path
 
