@@ -479,6 +479,73 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun runtimeWebViewRegisteredOffMainThreadIsHiddenOnMainThread() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-worker-hide"
+        val webViews = arrayOfNulls<android.webkit.WebView>(2)
+        instrumentation.runOnMainSync {
+            webViews[0] = android.webkit.WebView(context)
+            webViews[1] = android.webkit.WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
+        }
+        val firstWebView = requireNotNull(webViews[0])
+        val replacementWebView = requireNotNull(webViews[1])
+        assertTrue(
+            "Native session must reserve its initial snapshot",
+            ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+        )
+
+        val scenario = ActivityScenario.launch<CineHubComposeShellActivity>(
+            Intent(context, CineHubComposeShellActivity::class.java)
+                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        )
+        try {
+            scenario.onActivity { activity ->
+                assertEquals(View.INVISIBLE, firstWebView.visibility)
+                ComposeSessionBridge.detach(activity, sessionId)
+            }
+
+            val registrationFailure = arrayOfNulls<Throwable>(1)
+            val registrationThread = Thread({
+                try {
+                    ComposeSessionBridge.registerWebView(replacementWebView)
+                } catch (error: Throwable) {
+                    registrationFailure[0] = error
+                }
+            }, "cinehub-webview-register-test")
+            registrationThread.start()
+            registrationThread.join(5_000)
+            assertFalse(
+                "Background WebView registration must finish without blocking",
+                registrationThread.isAlive
+            )
+            registrationFailure[0]?.let {
+                throw AssertionError("Background WebView registration failed", it)
+            }
+
+            // The bridge must marshal View mutation to the main looper.
+            instrumentation.waitForIdleSync()
+            assertEquals(View.INVISIBLE, replacementWebView.visibility)
+
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertFalse("Reattached Compose Activity must remain alive", activity.isFinishing)
+                assertEquals(View.INVISIBLE, replacementWebView.visibility)
+                assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
+            }
+        } finally {
+            scenario.close()
+            instrumentation.runOnMainSync {
+                ComposeSessionBridge.clearWebView(firstWebView)
+                ComposeSessionBridge.clearWebView(replacementWebView)
+                firstWebView.destroy()
+                replacementWebView.destroy()
+            }
+        }
+    }
+
+    @Test
     fun latestSnapshotSurvivesRuntimeWebViewReplacementAndActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

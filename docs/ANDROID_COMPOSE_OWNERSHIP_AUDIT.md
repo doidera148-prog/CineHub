@@ -93,16 +93,17 @@ O elemento `android-compose-boot` é intencionalmente visível na WebView durant
 
 ### A3 — Visibilidade da WebView depende de attach e thread principal
 
-**Classificação:** proteção de produção presente; janela de visibilidade em thread não principal não validada.
+**Classificação:** proteção de produção presente; marshaling de chamada fora da main thread agora coberto por instrumentação.
 
 - `registerWebView()` atualiza a referência e chama `hideRuntimeWebView()` quando existe sessão ativa.
 - `hideRuntimeWebView()` aplica `INVISIBLE` imediatamente na main thread; fora dela, agenda no Handler principal.
 - `attach()` oculta novamente a WebView associada.
-- Teste instrumentado existente cobre substituição de WebView durante a janela detach/reattach e confere invisibilidade.
+- `runtimeWebViewRemainsInvisibleDuringComposeActivityReattachmentGap` cobre a substituição durante detach/reattach na main thread.
+- `runtimeWebViewRegisteredOffMainThreadIsHiddenOnMainThread` registra a WebView substituta em uma thread de trabalho, aguarda o looper principal e confirma que a superfície fica invisível antes da recriação/reattach da Activity.
 
-**Risco residual:** não foi demonstrado se todo caminho de `Plugin.load()` executa na main thread e se existe frame entre a criação/attach da WebView substituta e o Runnable de ocultação.
+**Risco residual:** o teste comprova o estado após o Runnable principal, não captura cada frame entre a criação da WebView e a execução do Runnable. O contrato do `Plugin.load()` não foi provado como exclusivamente main-thread nesta auditoria.
 
-**Decisão:** não alterar visibilidade sem reprodução. Adicionar cobertura para chamada de registro fora da main thread e captura antes/depois do Runnable, se o contrato do plugin permitir esse caminho.
+**Decisão:** manter a proteção atual. Não introduzir atraso/alteração de visibilidade; se a tela azul persistir, capturar lifecycle/frame no AVD antes de mudar o fluxo.
 
 ### A4 — Referência forte de WebView para diagnóstico
 
