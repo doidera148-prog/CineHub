@@ -149,6 +149,7 @@ def patch_plugin_handle(handle_file: Path) -> None:
         "  var annotation: TauriPlugin?\n"
         "  var loaded = false\n",
         "  var annotation: TauriPlugin?\n"
+        "  var loaded = false\n"
         "  private var loadedWebViewReference: WeakReference<WebView>? = null\n",
         "PluginHandle WebView identity field",
     )
@@ -172,11 +173,13 @@ def patch_plugin_handle(handle_file: Path) -> None:
         "    }\n"
         "    instance.load(webView)\n"
         "    loadedWebViewReference = WeakReference(webView)\n"
+        "    loaded = true\n"
         "  }\n\n"
         "  fun onWebViewDestroyed(webView: WebView) {\n"
         "    if (loadedWebViewReference?.get() !== webView) return\n"
         "    instance.onWebViewDestroyed(webView)\n"
         "    loadedWebViewReference = null\n"
+        "    loaded = false\n"
         "  }\n",
         "PluginHandle per-WebView load and retirement",
     )
