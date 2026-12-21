@@ -611,12 +611,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Restaurar cache da imagem Android mobile API 34
+      - name: Restaurar cache da imagem Android mobile API 35
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # Cache apenas da imagem imutável; o AVD/userdata é recriado em cada execução.
-          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
-          key: ${{ runner.os }}-android-api34-google-apis-x86_64-system-image-v1
+          path: /usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64
+          key: ${{ runner.os }}-android-api35-google-apis-x86_64-system-image-v1
       - name: Android SDK e NDK
         shell: bash
         run: |
@@ -631,7 +631,7 @@ jobs:
             "build-tools;36.0.0"
             "ndk;27.0.12077973"
             "emulator"
-            "system-images;android-34;google_apis;x86_64"
+            "system-images;android-35;google_apis;x86_64"
           )
 
           # O sdkmanager pode receber um ZIP truncado/corrompido do espelho.
