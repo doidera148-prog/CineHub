@@ -47,7 +47,17 @@ console.info(
 );
 // Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
 const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
+let nativeRuntimeRetired = false;
+window.__CINEHUB_RETIRE_RUNTIME__ = () => {
+    if (nativeRuntimeRetired) return false;
+    nativeRuntimeRetired = true;
+    window.CineHubNative?.retireRuntime?.();
+    window.dispatchEvent(new Event('cinehub:runtime-retired'));
+    return true;
+};
 const invoke = (cmd, args) => {
+    if (nativeRuntimeRetired)
+        return Promise.reject(new Error('Runtime JavaScript do CineHub já foi aposentado.'));
     if (!IS_TAURI)
         return Promise.reject(
             new Error(
@@ -1443,6 +1453,18 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     addonUrls: Object.create(null),
     retryHomeCatalog: null,
     refreshHomeSnapshot: null,
+    retireRuntime() {
+        this.sessionId = null;
+        this.sessionGeneration += 1;
+        this.updateRevision += 1;
+        this.lastSequence = 0;
+        this.navigationStack = [];
+        this.activeDetailMeta = null;
+        this.pendingStreamSelection = null;
+        this.addonUrls = Object.create(null);
+        resetNativeComposeEventQueue(this.sessionGeneration);
+        return true;
+    },
     async openSession(payload) {
         let normalized = payload;
         if (typeof normalized === 'string') {
@@ -1510,6 +1532,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
         if (this.navigationStack.length > 12) this.navigationStack.shift();
     },
     async updateSession(screen, payload, expectedSessionContext = null) {
+        if (nativeRuntimeRetired) throw new Error('Runtime JavaScript do CineHub já foi aposentado.');
         if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
         if (
             expectedSessionContext &&
@@ -1580,6 +1603,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     },
     onPlayerProgress(progress) {
         if (
+            nativeRuntimeRetired ||
             !progress ||
             progress.sessionId !== this.sessionId ||
             typeof progress.playbackId !== 'string' ||
@@ -1602,6 +1626,7 @@ window.CineHubNative = Object.assign(window.CineHubNative || {}, {
     },
     onEvent(event) {
         if (
+            nativeRuntimeRetired ||
             !event ||
             event.sessionId !== this.sessionId ||
             !Number.isSafeInteger(event.sequence) ||
