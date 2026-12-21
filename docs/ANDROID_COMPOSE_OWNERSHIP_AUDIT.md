@@ -162,11 +162,11 @@ A referência confirma uma arquitetura de engine Web + UI Compose: a página per
 
 ## 7. Próxima sequência recomendada
 
-1. Criar teste determinístico JS para A1 (evento já aceito, fila suspensa, troca de sessão, evento antigo retomado).
-2. Corrigir apenas a revalidação de sessão antes de executar `handleNativeComposeEvent`, caso o teste confirme o cenário.
-3. Adicionar teste de contrato para garantir que evento de sessão antiga não modifica snapshots nem chama comandos Tauri da sessão nova.
-4. Depois, instrumentar lifecycle/visibilidade da WebView e origem da tela azul em AVD Mobile e Google TV.
-5. Só então escolher um caminho visual legado comprovadamente redundante para desativação cirúrgica.
+1. [x] Teste determinístico JS para A1: `checkAndroidComposeSessionQueueIsolation` suspende uma atualização já aceita, abre outra sessão e comprova que o evento antigo não altera a tela da sessão nova.
+2. [x] Revalidar sessão/generation na entrada da fila antes de executar `handleNativeComposeEvent`; `isCurrentComposeEvent` rejeita eventos antigos e as operações assíncronas recebem o contexto da sessão.
+3. [x] Cobrir contaminação por respostas atrasadas: o mesmo teste verifica isolamento de metadados e do atualizador/configurações após troca de sessão.
+4. Instrumentar lifecycle/visibilidade da WebView e origem da tela azul em AVD Mobile e Google TV; ainda não há prova física nova nesta rodada.
+5. Só então escolher outro caminho visual legado comprovadamente redundante para desativação cirúrgica. Não excluir `app.js`, `torrent-playback.js` ou `kodi.js` por nome: a auditoria confirma dependências de runtime/contratos e exige separação funcional antes de qualquer remoção.
 
 ## 8. Arquivos inspecionados nesta auditoria
 
@@ -221,4 +221,12 @@ A primeira responsabilidade visual legada foi isolada sem remover o runtime nem 
 - O antigo controle `#toggle-sidebar` e seu binding foram removidos: os estilos base e Google TV o mantinham oculto, e não havia regra para a classe `nav-collapsed`; portanto, o controle não era uma ação disponível ao usuário nem alterava o layout.
 - Foram preservados `#main-content`, `#view`, a fila de eventos, snapshots, chamadas Tauri, boot/fatal de inicialização e os scripts de runtime. Nenhum arquivo JS de dados/player foi removido.
 
-**Regressões adicionadas:** `checkAndroidComposeNavigationStack` e `checkAndroidComposeStartupFailure` exigem ausência da sidebar no DOM ativo, inclusive na falha de inicialização; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação, visibilidade dos oito links e navegação para Filmes. O teste de falha de inicialização não consulta mais estilos de um nó removido pela migração. A validação CI deste SHA ainda é necessária; esta atualização não declara a remoção validada em dispositivo.
+**Regressões adicionadas:** `checkAndroidComposeNavigationStack` e `checkAndroidComposeStartupFailure` exigem ausência da sidebar no DOM ativo, inclusive na falha de inicialização; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação, visibilidade dos oito links e navegação para Filmes. O teste de falha de inicialização não consulta mais estilos de um nó removido pela migração. CI aprovada no SHA `902f322b566c4cefab32160b15803363039d1a1d`: Build `50700070438` (lint, Rust, Web Smoke, macOS, Ubuntu, Windows e Android), CodeQL `50700070442`, Prettier `50700065772` e Web Smoke dedicado `50700065720`. O job Android executou testes unitários, iniciou a aplicação no emulador Google TV e concluiu testes instrumentados/gravação no emulador Mobile; não alegamos uma nova suíte instrumentada Google TV neste run.
+
+
+## 10. Evidência de fila isolada e CI final — 21/12/2026
+
+- A auditoria A1 foi revalidada no HEAD `902f322b566c4cefab32160b15803363039d1a1d`. `checkAndroidComposeSessionQueueIsolation` segura um evento aceito durante uma atualização assíncrona, abre uma nova sessão e verifica que a fila antiga não altera a tela atual; também cobre respostas atrasadas de metadados e do atualizador/configurações.
+- A implementação já captura `sessionId` + `generation` no envelope, verifica `isCurrentComposeEvent` antes de executar o handler e revalida o contexto após awaits nas operações que atualizam a sessão. O evento `exit` também invalida a geração e reinicia a fila.
+- No mesmo SHA, Web Smoke dedicado `50700065720`, Prettier + smoke `50700065772`, Build CineHub `50700070438` e CodeQL `50700070442` terminaram com sucesso. Build incluiu lint, testes Rust, Web Smoke, builds desktop macOS/Linux/Windows e job Android; Android concluiu testes unitários, instalação/inicialização em emulador Google TV e testes instrumentados/gravação no emulador Mobile.
+- Limite: o job desta execução não registra uma suíte instrumentada Google TV; a evidência instrumentada Google TV anterior permanece vinculada ao SHA histórico citado na PR. A1 está coberto pelo smoke atual, mas o gate de revisão de escopo e a autorização de integração continuam pendentes.
