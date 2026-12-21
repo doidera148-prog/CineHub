@@ -879,8 +879,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "settings put system font_scale 1.3",
             "com.android.internal.systemui.navbar.gestural",
             "com.android.internal.systemui.navbar.threebutton",
-            "stage=runtime_webview_destroyed",
-            "destroyed=true",
+            "stage=runtime_webview_cleanup source=activity_pre_destroyed "
+            "destroyed=[1-9][0-9]*",
             "activity_changed=true webview_changed=true",
             "wm_relaunch_resume_activity",
             "com.cinehub.app/.MainActivity",
