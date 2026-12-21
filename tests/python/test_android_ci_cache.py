@@ -36,7 +36,7 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
         )
 
     def test_mobile_system_image_is_cached_before_sdk_installation(self):
-        cache = self.android.find("Restaurar cache da imagem Android mobile API 34")
+        cache = self.android.find("Restaurar cache da imagem Android mobile API 35")
         sdk = self.android.find("Android SDK e NDK")
         self.assertGreaterEqual(cache, 0, "Cache da imagem mobile ausente")
         self.assertGreater(
@@ -44,11 +44,11 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
         )
         cache_block = self.android[cache:sdk]
         self.assertIn(
-            "/usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64",
+            "/usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64",
             cache_block,
         )
         self.assertIn(
-            "android-api34-google-apis-x86_64-system-image-v1",
+            "android-api35-google-apis-x86_64-system-image-v1",
             cache_block,
         )
         self.assertNotIn(".android/avd", cache_block)
