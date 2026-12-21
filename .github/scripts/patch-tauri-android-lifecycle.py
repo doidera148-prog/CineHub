@@ -76,9 +76,7 @@ def patch_plugin_manager(manager_file: Path) -> None:
     )
     source = replace_once(
         source,
-        "    if (this.activity == null) {\n"
-        "      this.activity = activity\n"
-        "    }\n",
+        "    if (this.activity == null) {\n      this.activity = activity\n    }\n",
         "    this.activity = activity\n",
         "PluginManager current Activity onCreate",
     )
