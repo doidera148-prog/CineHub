@@ -208,6 +208,18 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("override fun registerListener(invoke: Invoke)", app_plugin)
         self.assertNotIn("private val activity: Activity", app_plugin)
 
+    def test_app_plugin_upstream_drift_fails_closed(self):
+        PATCH.apply_patch(self.root)
+        app_plugin_file = self.android_root / "AppPlugin.kt"
+        source = app_plugin_file.read_text(encoding="utf-8")
+        source = source.replace(
+            "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(activity, callback)",
+            "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(callback)",
+        )
+        app_plugin_file.write_text(source, encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "AppPlugin upstream source drifted"):
+            PATCH.apply_patch(self.root)
+
     def test_patch_is_idempotent(self):
         PATCH.apply_patch(self.root)
         before = {
