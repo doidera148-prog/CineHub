@@ -812,7 +812,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "com.android.internal.systemui.navbar.threebutton",
             "stage=runtime_webview_destroyed",
             "destroyed=true",
-            "activity_changed=true",
+            "activity_changed=true webview_changed=true",
+            "wm_relaunch_resume_activity",
+            "com.cinehub.app/.MainActivity",
+            "check_app_alive() {",
+            "bring_tauri_host_to_foreground() {",
             "CineHubComposeShellActivity",
             "am dumpheap -g com.cinehub.app",
             "getprop ro.debuggable",
@@ -824,6 +828,20 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             with self.subTest(lifecycle_trigger=lifecycle_trigger):
                 self.assertIn(lifecycle_trigger, mobile)
+        self.assertEqual(mobile.count("check_app_alive() {"), 1)
+        self.assertLess(
+            mobile.index("check_app_alive() {"),
+            mobile.index('check_app_alive "após recriação Tauri por'),
+            "A função de health-check deve ser definida antes da primeira chamada.",
+        )
+        self.assertIn(
+            'bring_tauri_host_to_foreground "$stage"',
+            mobile,
+            "Cada mudança de configuração precisa ocorrer com MainActivity no foreground.",
+        )
+        self.assertIn("runtime_tauri_relaunch_count()", mobile)
+        self.assertIn("previous_relaunches", mobile)
+        self.assertIn("original_process_pid=%s", mobile)
 
     def test_windows_composition_host_selection_cleanup_and_fallback(self):
         wry = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
