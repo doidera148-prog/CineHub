@@ -58,9 +58,9 @@ def patch_plugin(plugin_file: Path) -> None:
         "  open fun onWebViewReplaced() {\n"
         "    listeners.clear()\n"
         "  }\n\n"
-        "  /** Called before a host WebView is destroyed or replaced. */\n"
+        "  /** Called before a host WebView is destroyed. */\n"
         "  open fun onWebViewDestroyed(webView: WebView) {\n"
-        "    onWebViewReplaced()\n"
+        "    listeners.clear()\n"
         "  }\n",
         "Plugin Activity ownership and WebView retirement API",
     )
