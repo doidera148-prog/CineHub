@@ -223,8 +223,8 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         app_plugin_file = self.android_root / "AppPlugin.kt"
         source = app_plugin_file.read_text(encoding="utf-8")
         source = source.replace(
-            "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(activity, callback)",
-            "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(callback)",
+            "private fun updateCallback()",
+            "private fun updateCallbackForDrift()",
         )
         app_plugin_file.write_text(source, encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "AppPlugin upstream source drifted"):
