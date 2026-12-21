@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -1292,7 +1293,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
-        composeRule.onNodeWithText("Primeiro filme").assertExists()
+        composeRule.onNodeWithTag("compose-mobile-featured-title").assertTextEquals("Primeiro filme")
         composeRule.onNodeWithTag("compose-mobile-catalog")
             .performScrollToNode(hasTestTag("compose-mobile-featured-action"))
         composeRule.onNodeWithTag("compose-mobile-featured-action")
