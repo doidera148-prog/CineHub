@@ -843,6 +843,31 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("previous_relaunches", mobile)
         self.assertIn("original_process_pid=%s", mobile)
 
+        tauri_lifecycle_patch = (
+            ROOT / ".github" / "scripts" / "patch-tauri-android-lifecycle.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "Corrigir ownership e rebind do lifecycle Android Tauri",
+            android,
+        )
+        self.assertIn(
+            "python3 .github/scripts/patch-tauri-android-lifecycle.py",
+            android,
+        )
+        self.assertLess(
+            android.index("Remover dependências de teste obsoletas do módulo Tauri"),
+            android.index("Corrigir ownership e rebind do lifecycle Android Tauri"),
+            "O código-fonte Tauri precisa estar em cache antes de aplicar o patch.",
+        )
+        for marker in (
+            'SUPPORTED_TAURI_VERSION = "2.12.5"',
+            "PluginManager.onWebViewDestroyed",
+            "loadedWebViewReference",
+            "resumedActivityReference",
+        ):
+            with self.subTest(tauri_patch=marker):
+                self.assertIn(marker, tauri_lifecycle_patch)
+
     def test_windows_composition_host_selection_cleanup_and_fallback(self):
         wry = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
             encoding="utf-8"
