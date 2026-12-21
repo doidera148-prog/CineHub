@@ -371,9 +371,62 @@ if [ -n "$app_pid" ]; then
         >"$RECREATE_EVIDENCE/$stage-activity-events.txt" 2>&1
     }
 
+    check_app_alive() {
+      local context="$1"
+      local current_pids expected_pid
+      current_pids="$(adb -s "$MOBILE_SERIAL" shell pidof com.cinehub.app 2>/dev/null | tr -d '\r' || true)"
+      for expected_pid in $app_pid; do
+        case " $current_pids " in
+          *" $expected_pid "*) return 0 ;;
+        esac
+      done
+
+      echo "::error::O processo original do CineHub encerrou ou mudou durante $context."
+      echo "PID(s) original(is): $app_pid; PID(s) atual(is): ${current_pids:-ausente}"
+      adb -s "$MOBILE_SERIAL" shell dumpsys activity activities \
+        >"$RECREATE_EVIDENCE/failure-process-$context-activities.txt" 2>&1 || true
+      return 1
+    }
+
+    bring_tauri_host_to_foreground() {
+      local stage="$1"
+      local resumed_activity=""
+      local activity_dump="$RECREATE_EVIDENCE/$stage-main-foreground.txt"
+
+      # MainActivity é singleTask. CLEAR_TOP encerra a shell Compose acima dela
+      # e garante que a mudança seguinte seja entregue ao host Tauri real.
+      if ! adb -s "$MOBILE_SERIAL" shell am start -W \
+        -n com.cinehub.app/.MainActivity -f 0x04000000 \
+        >"$RECREATE_EVIDENCE/$stage-main-start.txt" 2>&1; then
+        echo "::error::Não foi possível trazer MainActivity Tauri ao foreground ($stage)."
+        cat "$RECREATE_EVIDENCE/$stage-main-start.txt"
+        return 1
+      fi
+
+      for attempt in $(seq 1 20); do
+        if ! check_app_alive "ao trazer MainActivity ao foreground ($stage)"; then
+          return 1
+        fi
+        adb -s "$MOBILE_SERIAL" shell dumpsys activity activities >"$activity_dump" 2>&1
+        resumed_activity="$(
+          grep -E 'mResumedActivity|topResumedActivity' "$activity_dump" || true
+        )"
+        if grep -Fq "MainActivity" <<<"$resumed_activity" &&
+          ! grep -Fq "CineHubComposeShellActivity" <<<"$resumed_activity"; then
+          printf '%s\n' "$resumed_activity" >"$RECREATE_EVIDENCE/$stage-tauri-host-foreground.txt"
+          return 0
+        fi
+        sleep 1
+      done
+
+      echo "::error::MainActivity Tauri não assumiu o foreground antes de $stage."
+      cat "$activity_dump"
+      return 1
+    }
+
     runtime_rebind_count() {
       adb -s "$MOBILE_SERIAL" logcat -d -v brief -s CineHubComposeInit:I '*:S' |
-        grep -Fc 'activity_changed=true' || true
+        grep -Fc 'activity_changed=true webview_changed=true' || true
     }
 
     runtime_cleanup_count() {
@@ -381,49 +434,89 @@ if [ -n "$app_pid" ]; then
         grep -Fc 'stage=runtime_webview_destroyed source=activity_pre_destroyed destroyed=true' || true
     }
 
+    runtime_tauri_relaunch_count() {
+      adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief |
+        grep -F 'wm_relaunch_resume_activity' |
+        grep -F 'MainActivity' |
+        wc -l | tr -d '[:space:]' || true
+    }
+
     wait_for_tauri_rebind() {
       local stage="$1"
       local previous_rebinds="$2"
       local previous_cleanups="$3"
-      local rebinds=0 cleanups=0 resumed_activity=""
+      local previous_relaunches="$4"
+      local rebinds=0 cleanups=0 relaunches=0 resumed_activity=""
       for attempt in $(seq 1 30); do
-        check_app_alive "após recriação Tauri por $stage"
+        if ! check_app_alive "após recriação Tauri por $stage"; then
+          return 1
+        fi
         rebinds="$(runtime_rebind_count)"
         cleanups="$(runtime_cleanup_count)"
+        relaunches="$(runtime_tauri_relaunch_count)"
         resumed_activity="$(
           adb -s "$MOBILE_SERIAL" shell dumpsys activity activities |
             grep -E 'mResumedActivity|topResumedActivity' || true
         )"
         if [ "$rebinds" -gt "$previous_rebinds" ] &&
           [ "$cleanups" -gt "$previous_cleanups" ] &&
+          [ "$relaunches" -gt "$previous_relaunches" ] &&
           grep -Fq "CineHubComposeShellActivity" <<<"$resumed_activity"; then
           return 0
         fi
         sleep 1
       done
-      echo "::error::A recriação por $stage não concluiu cleanup/rebind ou não restaurou CineHubComposeShellActivity em foreground."
+      echo "::error::MainActivity Tauri não foi recriada em $stage ou o cleanup/rebind/retorno Compose não terminou."
       adb -s "$MOBILE_SERIAL" shell dumpsys activity activities \
         >"$RECREATE_EVIDENCE/failure-$stage-activities.txt" 2>&1
       adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
         >"$RECREATE_EVIDENCE/failure-$stage-compose-lifecycle.txt" 2>&1
+      adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
+        >"$RECREATE_EVIDENCE/failure-$stage-activity-events.txt" 2>&1
       return 1
     }
 
     run_configuration_change() {
       local stage="$1"
       shift
-      local previous_rebinds previous_cleanups
+      local previous_rebinds previous_cleanups previous_relaunches
+      local stage_activities stage_webviews max_activities max_webviews
+
+      # Nunca aplique o trigger com a Compose shell em primeiro plano: ela
+      # também recebe density/fontScale e mascara a recriação da MainActivity.
+      if ! bring_tauri_host_to_foreground "$stage"; then
+        return 1
+      fi
+
       previous_rebinds="$(runtime_rebind_count)"
       previous_cleanups="$(runtime_cleanup_count)"
+      previous_relaunches="$(runtime_tauri_relaunch_count)"
       if ! "$@"; then
         echo "::error::Falha ao aplicar a mudança de configuração: $stage"
         return 1
       fi
       sleep 3
-      if ! wait_for_tauri_rebind "$stage" "$previous_rebinds" "$previous_cleanups"; then
+      if ! wait_for_tauri_rebind \
+        "$stage" "$previous_rebinds" "$previous_cleanups" "$previous_relaunches"; then
         return 1
       fi
-      capture_recreation_state "$stage"
+      if ! capture_recreation_state "$stage"; then
+        return 1
+      fi
+
+      stage_activities="$(sed -n 's/^activities=//p' "$RECREATE_EVIDENCE/$stage-memory-counts.txt")"
+      stage_webviews="$(sed -n 's/^webviews=//p' "$RECREATE_EVIDENCE/$stage-memory-counts.txt")"
+      max_activities=$((baseline_activities + 1))
+      max_webviews=$((baseline_webviews + 1))
+      printf 'activities=%s\nwebviews=%s\nmax_activities=%s\nmax_webviews=%s\n' \
+        "$stage_activities" "$stage_webviews" "$max_activities" "$max_webviews" \
+        >"$RECREATE_EVIDENCE/$stage-memory-gate.txt"
+      if [ "$stage_activities" -gt "$max_activities" ] ||
+        [ "$stage_webviews" -gt "$max_webviews" ]; then
+        echo "::error::Activities/WebViews ultrapassaram baseline + 1 imediatamente após $stage."
+        cat "$RECREATE_EVIDENCE/$stage-memory-gate.txt"
+        return 1
+      fi
     }
 
     capture_recreation_state baseline
@@ -462,14 +555,17 @@ if [ -n "$app_pid" ]; then
     if [ "$launch_status" -eq 0 ]; then
       final_rebinds="$(runtime_rebind_count)"
       final_cleanups="$(runtime_cleanup_count)"
+      final_tauri_relaunches="$(runtime_tauri_relaunch_count)"
       final_activities="$(sed -n 's/^activities=//p' "$RECREATE_EVIDENCE/navigation-mode-restore-memory-counts.txt")"
       final_webviews="$(sed -n 's/^webviews=//p' "$RECREATE_EVIDENCE/navigation-mode-restore-memory-counts.txt")"
       max_activities=$((baseline_activities + 1))
       max_webviews=$((baseline_webviews + 1))
-      printf 'activity_changed_rebinds=%s\npre_destroy_webview_cleanups=%s\nbaseline_activities=%s\nfinal_activities=%s\nbaseline_webviews=%s\nfinal_webviews=%s\nmax_activities=%s\nmax_webviews=%s\n' \
-        "$final_rebinds" "$final_cleanups" "$baseline_activities" "$final_activities" \
-        "$baseline_webviews" "$final_webviews" "$max_activities" "$max_webviews" \
+      printf 'main_activity_relaunches=%s\nactivity_changed_webview_changed_rebinds=%s\npre_destroy_webview_cleanups=%s\nbaseline_activities=%s\nfinal_activities=%s\nbaseline_webviews=%s\nfinal_webviews=%s\nmax_activities=%s\nmax_webviews=%s\noriginal_process_pid=%s\n' \
+        "$final_tauri_relaunches" "$final_rebinds" "$final_cleanups" \
+        "$baseline_activities" "$final_activities" "$baseline_webviews" "$final_webviews" \
+        "$max_activities" "$max_webviews" "$app_pid" \
         >"$RECREATE_EVIDENCE/summary.txt"
+      test "$final_tauri_relaunches" -ge 6
       test "$final_rebinds" -ge 6
       test "$final_cleanups" -ge 6
       if [ "$final_activities" -gt "$max_activities" ] ||
