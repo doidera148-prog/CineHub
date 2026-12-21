@@ -1,11 +1,8 @@
 package com.cinehub.exoplayer
 
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Utilities for retiring the Tauri runtime WebView when Android replaces its host Activity.
@@ -16,9 +13,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object ComposeRuntimeWebViewLifecycle {
     private const val RETIRE_SCRIPT = "window.__CINEHUB_RETIRE_RUNTIME__?.() === true"
-    private const val DESTROY_FALLBACK_MS = 500L
-
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun findWebViews(root: View): List<WebView> {
         val found = mutableListOf<WebView>()
@@ -39,48 +33,34 @@ internal object ComposeRuntimeWebViewLifecycle {
         return found
     }
 
-    fun retire(webView: WebView) {
-        runCatching {
-            webView.evaluateJavascript(RETIRE_SCRIPT, null)
+    /** Best-effort JS cleanup; the callback is useful for testing the page-side hook itself. */
+    fun retire(webView: WebView, onRetired: ((Boolean) -> Unit)? = null) {
+        try {
+            webView.evaluateJavascript(RETIRE_SCRIPT) { result ->
+                onRetired?.invoke(result == "true")
+            }
+        } catch (_: Exception) {
+            onRetired?.invoke(false)
         }
     }
 
     /**
-     * Makes the previous surface non-visible immediately, then retires JavaScript before
-     * destroying the WebView. The bounded fallback prevents a missing JS callback from
-     * retaining the Activity tree indefinitely during process/lifecycle teardown.
+     * Hides and removes the old surface, requests page-side retirement, then destroys the
+     * WebView synchronously. This must finish inside onActivityPreDestroyed, before
+     * WryActivity.onDestroy() tears down its native WebView references.
      */
     fun retireAndDestroy(webView: WebView, onDestroyed: ((Boolean) -> Unit)? = null) {
-        val destroyed = AtomicBoolean(false)
-        fun finish(retired: Boolean) {
-            if (destroyed.compareAndSet(false, true)) {
-                val destroyedSuccessfully = destroy(webView)
-                onDestroyed?.invoke(retired && destroyedSuccessfully)
-            }
-        }
-        val destroyFallback = Runnable { finish(false) }
-
         runCatching { webView.visibility = View.INVISIBLE }
         runCatching {
             (webView.parent as? ViewGroup)?.removeView(webView)
         }
 
-        mainHandler.postDelayed(destroyFallback, DESTROY_FALLBACK_MS)
-        try {
-            webView.evaluateJavascript(RETIRE_SCRIPT) { result ->
-                mainHandler.removeCallbacks(destroyFallback)
-                finish(result == "true")
-            }
-        } catch (_: Exception) {
-            mainHandler.removeCallbacks(destroyFallback)
-            finish(false)
-        }
+        // JavaScript retirement is best-effort; destroy() below is the definitive stop boundary.
+        retire(webView)
+        onDestroyed?.invoke(destroy(webView))
     }
 
-    /**
-     * Removes and destroys a WebView. Call on the main thread before WryActivity.onDestroy().
-     * Tauri's native teardown still receives its Activity lifecycle callback afterwards.
-     */
+    /** Removes and destroys a WebView on the main thread before the owning Activity is torn down. */
     fun destroy(webView: WebView): Boolean {
         runCatching { webView.stopLoading() }
         val detached = runCatching {
