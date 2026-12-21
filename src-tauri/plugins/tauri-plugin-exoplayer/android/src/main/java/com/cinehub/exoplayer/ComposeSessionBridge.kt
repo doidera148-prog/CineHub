@@ -98,7 +98,8 @@ internal object ComposeSessionBridge {
             current.runtimeWebViewReplaced = false
             Log.w(
                 TAG,
-                "stage=session_recovery result=required reason=runtime_replaced_while_activity_finishing"
+                "stage=session_recovery result=required " +
+                    "reason=runtime_replaced_while_activity_finishing"
             )
         }
         // Keep the cached session recoverable while Android replaces the host Activity/WebView.

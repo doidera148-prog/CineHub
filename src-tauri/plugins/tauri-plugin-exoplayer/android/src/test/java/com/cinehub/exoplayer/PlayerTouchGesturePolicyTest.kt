@@ -10,15 +10,15 @@ class PlayerTouchGesturePolicyTest {
     fun seekTargetClampsToMediaBounds() {
         assertEquals(
             0L,
-            PlayerTouchGesturePolicy.seekTarget(5_000L, 20_000L, -10_000L),
+            PlayerTouchGesturePolicy.seekTarget(5_000L, 20_000L, -10_000L)
         )
         assertEquals(
             20_000L,
-            PlayerTouchGesturePolicy.seekTarget(15_000L, 20_000L, 10_000L),
+            PlayerTouchGesturePolicy.seekTarget(15_000L, 20_000L, 10_000L)
         )
         assertEquals(
             12_000L,
-            PlayerTouchGesturePolicy.seekTarget(10_000L, 20_000L, 2_000L),
+            PlayerTouchGesturePolicy.seekTarget(10_000L, 20_000L, 2_000L)
         )
     }
 
@@ -34,11 +34,11 @@ class PlayerTouchGesturePolicyTest {
     fun pinchRequiresIntentionalScaleAndSelectsFitOrZoom() {
         assertEquals(
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-            PlayerTouchGesturePolicy.zoomTarget(1.2f),
+            PlayerTouchGesturePolicy.zoomTarget(1.2f)
         )
         assertEquals(
             AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            PlayerTouchGesturePolicy.zoomTarget(0.8f),
+            PlayerTouchGesturePolicy.zoomTarget(0.8f)
         )
         assertNull(PlayerTouchGesturePolicy.zoomTarget(1.05f))
     }
