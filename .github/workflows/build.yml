@@ -865,6 +865,8 @@ jobs:
               f"{tauri_version}: {gradle_file}"
           )
           PY
+      - name: Corrigir ownership e rebind do lifecycle Android Tauri
+        run: python3 .github/scripts/patch-tauri-android-lifecycle.py
       - name: Ajustar manifesto para Google TV
         working-directory: src-tauri
         run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
