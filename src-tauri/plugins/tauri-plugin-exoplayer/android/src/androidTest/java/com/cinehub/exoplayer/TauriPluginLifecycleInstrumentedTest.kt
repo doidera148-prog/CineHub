@@ -101,6 +101,69 @@ class TauriPluginLifecycleInstrumentedTest {
     }
 
     @Test
+    fun exoPlayerPluginBindsTheExactReplacementWebViewAfterActivityRecreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val scenario = ActivityScenario.launch<TauriPluginLifecycleTestHostActivity>(
+            Intent(context, TauriPluginLifecycleTestHostActivity::class.java)
+        )
+        val pluginName = "cinehub-exoplayer-lifecycle-${UUID.randomUUID()}"
+        val pluginReference = arrayOfNulls<ExoPlayerPlugin>(1)
+        val oldWebViewReference = arrayOfNulls<WebView>(1)
+        val replacementWebViewReference = arrayOfNulls<WebView>(1)
+
+        fun weakTarget(instance: Any, fieldName: String): Any? {
+            val field = instance.javaClass.getDeclaredField(fieldName)
+            field.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            return (field.get(instance) as? WeakReference<Any>)?.get()
+        }
+
+        try {
+            scenario.onActivity { activity ->
+                val plugin = ExoPlayerPlugin(activity)
+                pluginReference[0] = plugin
+                oldWebViewReference[0] = WebView(activity)
+                PluginManager.load(
+                    requireNotNull(oldWebViewReference[0]),
+                    pluginName,
+                    plugin,
+                    "{}"
+                )
+                assertSame(activity, weakTarget(plugin, "hostActivityReference"))
+                assertSame(oldWebViewReference[0], weakTarget(plugin, "diagnosticWebViewReference"))
+            }
+
+            scenario.recreate()
+            scenario.onActivity { replacementActivity ->
+                val replacementWebView = WebView(replacementActivity)
+                replacementWebViewReference[0] = replacementWebView
+                PluginManager.onWebViewCreated(replacementWebView)
+
+                val plugin = requireNotNull(pluginReference[0])
+                assertSame(
+                    "ExoPlayerPlugin must bind the exact WebView supplied by Tauri",
+                    replacementWebView,
+                    weakTarget(plugin, "diagnosticWebViewReference")
+                )
+                assertSame(
+                    "ExoPlayerPlugin must use the new Tauri host Activity",
+                    replacementActivity,
+                    weakTarget(plugin, "hostActivityReference")
+                )
+            }
+        } finally {
+            replacementWebViewReference[0]?.let { replacement ->
+                instrumentation.runOnMainSync {
+                    PluginManager.onWebViewDestroyed(replacement)
+                    replacement.destroy()
+                }
+            }
+            scenario.close()
+        }
+    }
+
+    @Test
     fun appPluginReattachesItsWebViewAndBackDispatcherAfterActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
