@@ -22,11 +22,7 @@ function section(source, start, end) {
 
 test("retiring a WebView invalidates its JS runtime once", async () => {
     const app = read("web/app.js");
-    const bootstrap = section(
-        app,
-        "const IS_TAURI =",
-        "// Proxy de imagens:",
-    );
+    const bootstrap = section(app, "const IS_TAURI =", "// Proxy de imagens:");
     let retireCalls = 0;
     let nativeInvokeCalls = 0;
     const dispatchedEvents = [];
