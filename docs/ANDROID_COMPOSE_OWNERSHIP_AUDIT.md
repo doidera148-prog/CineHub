@@ -238,14 +238,14 @@ A issue upstream [tauri-apps/tauri #16668](https://github.com/tauri-apps/tauri/i
 - ExoPlayerPlugin deixa de manter campos fortes próprios para Activity/WebView. O host atual e a WebView de diagnóstico passam a ser acessados por WeakReference.
 - O plugin registra Application.ActivityLifecycleCallbacks. onActivityPostCreated, onActivityPostResumed e Plugin.onResume(activity) tentam localizar a WebView na árvore real da Activity Tauri substituta; ao encontrá-la, atualizam a referência, chamam ComposeSessionBridge.registerWebView() e instalam o Back handler no dispatcher da Activity atual.
 - A associação Activity → WebView usa chaves e valores fracos. Isso permite que o fallback API 28 localize a WebView da Activity que está sendo destruída, mesmo que a referência corrente já tenha sido atualizada.
-- Em API 29+, onActivityPreDestroyed retira a WebView antiga antes do WryActivity.onDestroy(). Primeiro a superfície é ocultada/removida; o helper executa `window.__CINEHUB_RETIRE_RUNTIME__`, invalida a identidade/generation e fila JS antigas e então chama stopLoading()/destroy(). Um fallback de 500 ms garante destruição caso o callback JavaScript não retorne.
+- Em API 29+, onActivityPreDestroyed retira a WebView antiga antes do WryActivity.onDestroy(). Primeiro a superfície é ocultada e removida; o helper envia o hook `window.__CINEHUB_RETIRE_RUNTIME__` como best-effort e chama stopLoading()/destroy() sincronamente dentro do callback pré-destruição. O JavaScript não é aguardado: a destruição síncrona é a fronteira definitiva que impede timers/IPC da página antiga de continuarem após a Activity ser recriada.
 - Em API 28, ActivityLifecycleCallbacks não fornece o callback pré-destruição; onActivityDestroyed é usado como fallback posterior. Não se afirma equivalência temporal com o caminho API 29+.
 - ComposeSessionBridge.unregisterWebView() remove somente a referência da WebView destruída e preserva o objeto de sessão e o snapshot mais recente. A nova WebView pode reanexar a mesma sessão sem criar outra identidade.
 - Os comandos Compose e a abertura do Player usam a Activity atual por referência fraca, evitando continuar usando o act capturado pelo construtor do plugin.
 
 ### Testes acrescentados
 
-- Instrumentação Android: descoberta de WebView aninhada e remoção da hierarquia; execução do hook JavaScript de aposentadoria antes da confirmação de destruição; preservação de sessionId/revisão/payload ao desregistrar a WebView antiga; registro da substituta e attach da Activity Compose.
+- Instrumentação Android: descoberta de WebView aninhada e destruição síncrona/removal da hierarquia; teste separado do hook JavaScript de aposentadoria; preservação de sessionId/revisão/payload ao desregistrar a WebView antiga; registro da substituta e attach da Activity Compose.
 - Teste Node: hook de retirement idempotente, invalidação do runtime antigo, rejeição de novos comandos Tauri após retirement e bloqueio de eventos/progresso de sessão anterior.
 - A execução dos novos testes e CI no SHA final desta mitigação permanece pendente até a conclusão dos workflows. Os testes de ponte/helper não equivalem, isoladamente, a uma reprodução end-to-end da recriação interna do Tauri em Android 15/16.
 
