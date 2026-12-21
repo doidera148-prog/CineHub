@@ -136,7 +136,6 @@ def patch_plugin_manager(manager_file: Path) -> None:
         "      plugin.load(webView)\\n"
         "    }\\n"
         "  }\\n\\n"
-        "  @JniMethod\\n"
         "  fun onWebViewDestroyed(webView: WebView) {\\n"
         "    for (plugin in plugins.values) {\\n"
         "      plugin.onWebViewDestroyed(webView)\\n"
