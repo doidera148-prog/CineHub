@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.app.Application
 import android.app.Dialog
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Color
 import android.media.MediaCodecList
@@ -397,8 +398,22 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private val runtimeWebViewsByActivity = WeakHashMap<Activity, WeakReference<WebView>>()
 
     private fun currentHostActivity(): Activity? =
-        PluginManager.activity?.takeIf { !it.isFinishing && !it.isDestroyed }
-            ?: hostActivityReference?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+        PluginManager.activity?.takeIf {
+            !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
+        } ?: hostActivityReference?.get()?.takeIf {
+            !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
+        }
+
+    private fun activityFromContext(context: Context): Activity? {
+        var current = context
+        while (true) {
+            if (current is Activity) return current
+            if (current !is ContextWrapper) return null
+            val next = current.baseContext
+            if (next === current) return null
+            current = next
+        }
+    }
 
     private fun currentDiagnosticWebView(): WebView? = diagnosticWebViewReference?.get()
 
@@ -1246,7 +1261,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         registerRuntimeLifecycleCallbacks(
             webView.context.applicationContext as Application
         )
-        val activity = currentHostActivity()
+        val activity = activityFromContext(webView.context)
+            ?.takeIf { isTauriHostActivity(it) && !it.isFinishing && !it.isDestroyed }
+            ?: currentHostActivity()
         if (activity == null) {
             Log.e(COMPOSE_INIT_TAG, "stage=plugin_load result=deferred reason=host_activity_unavailable")
             ComposeSessionBridge.registerWebView(webView)
@@ -1255,6 +1272,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
         // the exact newly created instance through PluginManager.onWebViewCreated().
+        hostActivityReference = WeakReference(activity)
         bindRuntimeWebView(activity, "plugin_webview_created", webView)
         // PluginManager loads every plugin synchronously for a new WebView. Reinstall after
         // that pass so CineHub's route-aware Back callback remains ahead of AppPlugin's fallback.
