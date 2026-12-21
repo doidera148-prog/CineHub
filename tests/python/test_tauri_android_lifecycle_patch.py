@@ -150,6 +150,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         app_plugin = self.read("AppPlugin.kt")
 
         self.assertIn("initialActivityReference = WeakReference(initialActivity)", plugin)
+        self.assertIn("isChangingConfigurations", plugin)
         self.assertIn("protected fun currentActivity(): Activity?", plugin)
         self.assertIn("open fun onWebViewReplaced()", plugin)
         self.assertIn("open fun onWebViewDestroyed(webView: WebView)", plugin)
