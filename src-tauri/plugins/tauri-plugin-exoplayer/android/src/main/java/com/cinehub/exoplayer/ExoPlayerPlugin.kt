@@ -1273,6 +1273,14 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         super.onWebViewDestroyed(webView)
     }
 
+    override fun onWebViewReplaced() {
+        currentDiagnosticWebView()?.let(ComposeSessionBridge::unregisterWebView)
+        diagnosticWebViewReference = null
+        nativeBackCallback?.remove()
+        nativeBackCallback = null
+        super.onWebViewReplaced()
+    }
+
     @Command
     fun play(invoke: Invoke) {
         val args = try {
