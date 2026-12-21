@@ -153,6 +153,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("protected fun currentActivity(): Activity?", plugin)
         self.assertIn("open fun onWebViewReplaced()", plugin)
         self.assertIn("open fun onWebViewDestroyed(webView: WebView)", plugin)
+        self.assertIn("initialActivityReference.get()?.takeUnless", plugin)
         self.assertIn("this.activity = activity", manager)
         self.assertIn("fun onCreate(activity: AppCompatActivity)", manager)
         self.assertIn("plugin.load(webView)", manager)
