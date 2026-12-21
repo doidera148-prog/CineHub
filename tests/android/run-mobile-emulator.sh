@@ -320,10 +320,6 @@ if [ -n "$app_pid" ]; then
   mkdir -p "$RECREATE_EVIDENCE"
   SYSTEM_DEBUGGABLE="$(adb -s "$MOBILE_SERIAL" shell getprop ro.debuggable | tr -d '\r')"
   echo "ro.debuggable=$SYSTEM_DEBUGGABLE" >"$RECREATE_EVIDENCE/system-build-properties.txt"
-  if [ "$SYSTEM_DEBUGGABLE" != "1" ]; then
-    echo "::error::O teste de retenção exige AVD userdebug (ro.debuggable=1) para forçar GC do APK release."
-    launch_status=1
-  fi
   ORIGINAL_FONT_SCALE="$(adb -s "$MOBILE_SERIAL" shell settings get system font_scale | tr -d '\r')"
   [[ "$ORIGINAL_FONT_SCALE" =~ ^[0-9]+([.][0-9]+)?$ ]] || ORIGINAL_FONT_SCALE="1.0"
   density_output="$(adb -s "$MOBILE_SERIAL" shell wm density | tr -d '\r')"
@@ -332,10 +328,11 @@ if [ -n "$app_pid" ]; then
   ORIGINAL_NAV_OVERLAY="$(printf '%s\n' "$overlay_output" | awk '/\[x\].*com\.android\.internal\.systemui\.navbar\.(gestural|threebutton)/ {print $2; exit}')"
   GESTURAL_OVERLAY="com.android.internal.systemui.navbar.gestural"
   THREE_BUTTON_OVERLAY="com.android.internal.systemui.navbar.threebutton"
-  if ! grep -Fq "$GESTURAL_OVERLAY" <<<"$overlay_output" ||
+  if [ "$SYSTEM_DEBUGGABLE" != "1" ] ||
+    ! grep -Fq "$GESTURAL_OVERLAY" <<<"$overlay_output" ||
     ! grep -Fq "$THREE_BUTTON_OVERLAY" <<<"$overlay_output" ||
     [ -z "$ORIGINAL_NAV_OVERLAY" ]; then
-    echo "::error::O AVD Android 15 não expõe os overlays gestural/threebutton esperados."
+    echo "::error::O AVD Android 15 precisa ser userdebug e expor os overlays gestural/threebutton esperados."
     printf '%s\n' "$overlay_output" >"$RECREATE_EVIDENCE/navigation-overlays.txt"
     launch_status=1
   else
