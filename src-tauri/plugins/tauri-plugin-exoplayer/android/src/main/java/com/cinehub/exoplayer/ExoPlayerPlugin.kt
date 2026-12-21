@@ -30,6 +30,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -59,6 +60,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.lang.ref.WeakReference
 import org.json.JSONArray
 
 @InvokeArg
@@ -370,15 +372,190 @@ internal object ComposeRecoveryActivityLauncher {
 
 /** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
 @TauriPlugin
-class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
+class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private companion object {
         const val COMPOSE_INIT_TAG = "CineHubComposeInit"
+    }
+
+    private val hostActivityClassName = activity.javaClass.name
+
+    @Volatile
+    private var hostActivityReference: WeakReference<Activity>? = WeakReference(activity)
+
+    @Volatile
+    private var diagnosticWebViewReference: WeakReference<WebView>? = null
+
+    @Volatile
+    private var nativeBackCallback: OnBackPressedCallback? = null
+
+    @Volatile
+    private var runtimeLifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
+
+    private fun currentHostActivity(): Activity? =
+        hostActivityReference?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+
+    private fun currentDiagnosticWebView(): WebView? = diagnosticWebViewReference?.get()
+
+    private fun isTauriHostActivity(activity: Activity): Boolean =
+        activity.javaClass.name == hostActivityClassName
+
+    private fun registerRuntimeLifecycleCallbacks(application: Application) {
+        if (runtimeLifecycleCallbacks != null) return
+
+        val callbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+            override fun onActivityStarted(activity: Activity) = Unit
+
+            override fun onActivityResumed(activity: Activity) = Unit
+
+            override fun onActivityPaused(activity: Activity) = Unit
+
+            override fun onActivityStopped(activity: Activity) = Unit
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) {
+                // API 28 does not expose onActivityPreDestroyed(). This fallback runs
+                // after Wry's teardown; API 29+ uses the pre-destroy hook below.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    cleanupTauriActivityRuntime(activity, "activity_destroyed_fallback")
+                }
+            }
+
+            override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
+                bindRuntimeWebView(activity, "activity_post_created")
+            }
+
+            override fun onActivityPreDestroyed(activity: Activity) {
+                cleanupTauriActivityRuntime(activity, "activity_pre_destroyed")
+            }
+        }
+
+        application.registerActivityLifecycleCallbacks(callbacks)
+        runtimeLifecycleCallbacks = callbacks
+    }
+
+    private fun bindRuntimeWebView(activity: Activity, source: String) {
+        if (!isTauriHostActivity(activity) || activity.isDestroyed) return
+
+        val webViews = ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
+        val webView = webViews.firstOrNull()
+        if (webView == null) {
+            Log.w(COMPOSE_INIT_TAG, "stage=runtime_webview_rebind result=deferred source=$source")
+            return
+        }
+        if (webViews.size > 1) {
+            Log.w(
+                COMPOSE_INIT_TAG,
+                "stage=runtime_webview_rebind result=multiple_webviews count=${webViews.size}"
+            )
+        }
+
+        val previousActivity = currentHostActivity()
+        val previousWebView = currentDiagnosticWebView()
+        val activityChanged = previousActivity !== activity
+        val webViewChanged = previousWebView !== webView
+
+        hostActivityReference = WeakReference(activity)
+        if (webViewChanged && previousWebView != null) {
+            // Retire the detached JavaScript realm before switching the native bridge.
+            ComposeRuntimeWebViewLifecycle.retire(previousWebView)
+        }
+        diagnosticWebViewReference = WeakReference(webView)
+        ComposeSessionBridge.registerWebView(webView)
+
+        if (activityChanged || webViewChanged || nativeBackCallback == null) {
+            installNativeBackHandler(activity, webView)
+        }
+        Log.i(
+            COMPOSE_INIT_TAG,
+            "stage=runtime_webview_rebind result=accepted source=$source " +
+                "activity_changed=$activityChanged webview_changed=$webViewChanged"
+        )
+    }
+
+    private fun cleanupTauriActivityRuntime(activity: Activity, source: String) {
+        if (!isTauriHostActivity(activity)) return
+
+        val webViews = ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
+        webViews.forEach { webView ->
+            ComposeRuntimeWebViewLifecycle.retire(webView)
+            ComposeSessionBridge.unregisterWebView(webView)
+            if (currentDiagnosticWebView() === webView) {
+                diagnosticWebViewReference = null
+            }
+            ComposeRuntimeWebViewLifecycle.destroy(webView)
+        }
+
+        if (hostActivityReference?.get() === activity) {
+            hostActivityReference = null
+            nativeBackCallback?.remove()
+            nativeBackCallback = null
+        }
+        Log.i(
+            COMPOSE_INIT_TAG,
+            "stage=runtime_webview_cleanup source=$source destroyed=${webViews.size}"
+        )
+    }
+
+    private fun installNativeBackHandler(activity: Activity, webView: WebView) {
+        val componentActivity = activity as? ComponentActivity ?: return
+        nativeBackCallback?.remove()
+
+        val activityReference = WeakReference(activity)
+        val webViewReference = WeakReference(webView)
+        val callback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val targetWebView = webViewReference.get()
+                    ?.takeIf { currentDiagnosticWebView() === it }
+                if (targetWebView == null) {
+                    isEnabled = false
+                    activityReference.get()?.finish()
+                    return
+                }
+                targetWebView.evaluateJavascript(
+                    "(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0"
+                ) { handled ->
+                    if (
+                        NativeBackNavigationPolicy.isHandledByWebView(handled)
+                    ) {
+                        return@evaluateJavascript
+                    }
+                    // Wry's fallback would call WebView.goBack() whenever canGoBack() is true.
+                    // The page has already decided there is no in-app destination: finish instead.
+                    isEnabled = false
+                    activityReference.get()?.finish()
+                }
+            }
+        }
+        componentActivity.onBackPressedDispatcher.addCallback(componentActivity, callback)
+        nativeBackCallback = callback
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        super.onResume(activity)
+        bindRuntimeWebView(activity, "plugin_on_resume")
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        if (isTauriHostActivity(activity) && hostActivityReference?.get() === activity) {
+            hostActivityReference = null
+            nativeBackCallback?.remove()
+            nativeBackCallback = null
+        }
+        super.onDestroy(activity)
     }
 
     /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
     @Command
     fun openComposeSession(invoke: Invoke) {
         Log.i(COMPOSE_INIT_TAG, "stage=open_command_received")
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeSessionOpenArgs::class.java)
         } catch (error: Exception) {
@@ -414,11 +591,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         if (recovery != null) {
             when (
                 ComposeRecoveryActivityLauncher.launch(
-                    act,
+                    activity,
                     recovery,
                     traceId
                 ) { intent ->
-                    act.startActivity(intent)
+                    activity.startActivity(intent)
                 }
             ) {
                 ComposeRecoveryLaunchResult.FAILED -> {
@@ -462,11 +639,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
                 .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
-            act.startActivity(intent)
+            activity.startActivity(intent)
             Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
             invoke.resolve(
                 JSObject().apply {
@@ -520,8 +697,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Abre a tela de pesquisa Compose; a consulta é executada pelo comando Rust existente. */
     @Command
     fun openComposeSearch(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_MODE, true)
             startActivityForResult(invoke, intent, "onComposeSearchResult")
         } catch (_: Exception) {
@@ -553,6 +735,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Exibe no Compose os resultados já obtidos pelo comando Rust search. */
     @Command
     fun openComposeSearchResults(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeSearchResultsArgs::class.java)
         } catch (_: Exception) {
@@ -564,7 +751,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_RESULTS_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeSearchResultsResult")
         } catch (_: Exception) {
@@ -601,6 +788,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Abre o gerenciador de addons Compose; o backend Rust executa as operações. */
     @Command
     fun openComposeAddons(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeAddonsArgs::class.java)
         } catch (_: Exception) {
@@ -613,7 +805,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         }
         try {
             val intent = Intent(
-                act,
+                activity,
                 CineHubComposeShellActivity::class.java
             ).putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeAddonsResult")
@@ -662,6 +854,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Abre configurações Compose com snapshot de preferências locais. */
     @Command
     fun openComposeSettings(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeSettingsArgs::class.java)
         } catch (_: Exception) {
@@ -673,7 +870,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeSettingsResult")
         } catch (_: Exception) {
@@ -700,6 +897,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
     @Command
     fun openComposeLibrary(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeLibraryArgs::class.java)
         } catch (_: Exception) {
@@ -711,7 +913,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeLibraryResult")
         } catch (_: Exception) {
@@ -752,6 +954,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Exibe fontes em Compose; URLs e tokens permanecem no processo Rust/WebView. */
     @Command
     fun openComposeStreams(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeStreamsArgs::class.java)
         } catch (_: Exception) {
@@ -763,7 +970,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeStreamsResult")
         } catch (_: Exception) {
@@ -802,6 +1009,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
     @Command
     fun openComposeDetail(invoke: Invoke) {
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
         val args = try {
             invoke.parseArgs(ComposeDetailArgs::class.java)
         } catch (_: Exception) {
@@ -813,7 +1025,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             return
         }
         try {
-            val intent = Intent(act, CineHubComposeShellActivity::class.java)
+            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
                 .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, args.payload)
             startActivityForResult(invoke, intent, "onComposeDetailResult")
         } catch (_: Exception) {
@@ -853,15 +1065,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         )
     }
 
-    @Volatile private var diagnosticWebView: WebView? = null
-
-    @Volatile private var nativeBackCallback: OnBackPressedCallback? = null
-
     /**
      * Publica somente métricas escalares locais para a UI. Não usa o canal de telemetria remota.
      */
     private fun publishPlayerDiagnostics(snapshot: PlayerDiagnosticsSnapshot) {
-        val targetWebView = diagnosticWebView ?: return
+        val targetWebView = currentDiagnosticWebView() ?: return
         val payload = org.json.JSONObject()
             .put("version", snapshot.version)
             .put("source", snapshot.source)
@@ -881,7 +1089,7 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         snapshot.bufferedDurationMs?.let { payload.put("bufferedDurationMs", it) }
         val serializedPayload = org.json.JSONObject.quote(payload.toString())
         targetWebView.post {
-            if (diagnosticWebView !== targetWebView) return@post
+            if (currentDiagnosticWebView() !== targetWebView) return@post
             targetWebView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('cinehub:player-diagnostics'," +
                     "{detail:JSON.parse($serializedPayload)}))",
@@ -981,11 +1189,11 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
         val safeType = if (errorType in safeTypes) errorType else "unknown"
         val safeLevel = if (level == "WARN") "WARN" else "ERROR"
         val durationDetail = durationMs?.coerceAtLeast(0L)?.let { ", durationMs:$it" } ?: ""
-        val targetWebView = diagnosticWebView ?: return
+        val targetWebView = currentDiagnosticWebView() ?: return
         targetWebView.post {
             // A callback queued for a previous Tauri WebView must not deliver
             // telemetry through a detached runtime after a reload.
-            if (diagnosticWebView !== targetWebView) return@post
+            if (currentDiagnosticWebView() !== targetWebView) return@post
             val script =
                 "window.CineHubTelemetry?.send('$safeLevel', '$message', " +
                     "{source:'$source', operation:'playback', " +
@@ -1017,33 +1225,13 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
     override fun load(webView: WebView) {
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_entered")
         super.load(webView)
-        diagnosticWebView = webView
+        registerRuntimeLifecycleCallbacks(
+            webView.context.applicationContext as Application
+        )
+        diagnosticWebViewReference = WeakReference(webView)
         ComposeSessionBridge.registerWebView(webView)
+        currentHostActivity()?.let { installNativeBackHandler(it, webView) }
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
-        val dispatcher = (act as? ComponentActivity)?.onBackPressedDispatcher ?: return
-        // load() may be invoked again after a WebView/plugin rebind. Never leave
-        // multiple native Back callbacks competing for the same dispatcher.
-        nativeBackCallback?.remove()
-        val callback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                webView.evaluateJavascript(
-                    "(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0"
-                ) { handled ->
-                    if (NativeBackNavigationPolicy.isHandledByWebView(
-                            handled
-                        )
-                    ) {
-                        return@evaluateJavascript
-                    }
-                    // Wry's fallback would call WebView.goBack() whenever canGoBack() is true.
-                    // The page has already decided there is no in-app destination: finish instead.
-                    isEnabled = false
-                    act.finish()
-                }
-            }
-        }
-        dispatcher.addCallback(callback)
-        nativeBackCallback = callback
     }
 
     @Command
@@ -1070,13 +1258,22 @@ class ExoPlayerPlugin(private val act: Activity) : Plugin(act) {
             invoke.reject("endereço de vídeo inválido")
             return
         }
-        act.runOnUiThread { openPlayer(invoke, args) }
+        val activity = currentHostActivity()
+        if (activity == null) {
+            invoke.reject("Activity principal do Android não está disponível")
+            return
+        }
+        activity.runOnUiThread { openPlayer(invoke, args) }
     }
 
     private fun openPlayer(invoke: Invoke, args: PlayArgs) {
         // A Compose shell is the visible Activity; host PlayerView/Dialog there rather than
         // attaching a window to the hidden Tauri Activity underneath it.
-        val playerActivity = ComposeSessionBridge.foregroundActivity() ?: act
+        val playerActivity = ComposeSessionBridge.foregroundActivity() ?: currentHostActivity()
+        if (playerActivity == null) {
+            invoke.reject("Nenhuma Activity Android está disponível para abrir o player")
+            return
+        }
         val renderers = DefaultRenderersFactory(playerActivity)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
