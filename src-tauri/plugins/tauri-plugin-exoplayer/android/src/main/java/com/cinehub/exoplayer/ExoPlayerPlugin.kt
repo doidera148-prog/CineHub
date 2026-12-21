@@ -502,7 +502,13 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             if (currentDiagnosticWebView() === webView) {
                 diagnosticWebViewReference = null
             }
-            ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView)
+            ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView) { retiredAndDestroyed ->
+                Log.i(
+                    COMPOSE_INIT_TAG,
+                    "stage=runtime_webview_destroyed source=$source " +
+                        "retired_and_destroyed=$retiredAndDestroyed"
+                )
+            }
         }
 
         if (hostActivityReference?.get() === activity) {
