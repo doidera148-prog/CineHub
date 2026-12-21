@@ -56,7 +56,8 @@ test("retiring an old WebView invalidates its JavaScript runtime exactly once", 
     };
 
     const result = await runInNewContext(
-        `(async () => {
+        `${bootstrap}
+        (async () => {
             const first = window.__CINEHUB_RETIRE_RUNTIME__();
             const second = window.__CINEHUB_RETIRE_RUNTIME__();
             let rejected = false;
@@ -67,11 +68,16 @@ test("retiring an old WebView invalidates its JavaScript runtime exactly once", 
             }
             return { first, second, rejected };
         })()`,
-        Object.assign(context, { ...context, bootstrap }),
+        context,
     );
-    // Evaluate the actual bootstrap in the same context used by the test.
-    // The wrapper above leaves it as a static string, so run it once explicitly.
-    assert.equal(result, undefined);
+
+    assert.deepEqual(
+        { ...result },
+        { first: true, second: false, rejected: true },
+    );
+    assert.equal(retireCalls, 1);
+    assert.equal(nativeInvokeCalls, 0);
+    assert.deepEqual(dispatchedEvents, ["cinehub:runtime-retired"]);
 });
 
 test("native session retirement clears old event state without deleting persisted stores", () => {
