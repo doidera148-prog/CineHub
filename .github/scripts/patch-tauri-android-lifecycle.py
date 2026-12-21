@@ -46,7 +46,7 @@ def patch_plugin(plugin_file: Path) -> None:
         "  var handle: PluginHandle? = null\n"
         "  private val listeners: MutableMap<String, MutableList<Channel>> = mutableMapOf()\n\n"
         "  /** The PluginManager owns the current host; never retain a destroyed Activity. */\n"
-        "  protected val activity: Activity\n"
+        "  private val activity: Activity\n"
         "    get() = currentActivity()\n"
         "      ?: throw IllegalStateException(\"No active Activity for plugin \" + javaClass.simpleName)\n\n"
         "  protected fun currentActivity(): Activity? =\n"
