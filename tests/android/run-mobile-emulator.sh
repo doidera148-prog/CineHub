@@ -6,11 +6,41 @@ MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
 ANDROID_TEST_RESULTS="src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected"
 EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
 MOBILE_SERIAL=""
+CONFIG_RESTORE_REQUIRED=false
+ORIGINAL_FONT_SCALE=""
+ORIGINAL_DENSITY_OVERRIDE=""
+ORIGINAL_NAV_OVERLAY=""
+
+restore_device_configuration() {
+  set +e
+  if [ -n "$ORIGINAL_FONT_SCALE" ]; then
+    adb -s "$MOBILE_SERIAL" shell settings put system font_scale "$ORIGINAL_FONT_SCALE" >/dev/null 2>&1
+  fi
+  if [ -n "$ORIGINAL_DENSITY_OVERRIDE" ]; then
+    adb -s "$MOBILE_SERIAL" shell wm density "$ORIGINAL_DENSITY_OVERRIDE" >/dev/null 2>&1
+  else
+    adb -s "$MOBILE_SERIAL" shell wm density reset >/dev/null 2>&1
+  fi
+  if [ -n "$ORIGINAL_NAV_OVERLAY" ]; then
+    for overlay in \
+      com.android.internal.systemui.navbar.gestural \
+      com.android.internal.systemui.navbar.threebutton; do
+      if [ "$overlay" != "$ORIGINAL_NAV_OVERLAY" ]; then
+        adb -s "$MOBILE_SERIAL" shell cmd overlay disable "$overlay" >/dev/null 2>&1
+      fi
+    done
+    adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$ORIGINAL_NAV_OVERLAY" >/dev/null 2>&1
+  fi
+  CONFIG_RESTORE_REQUIRED=false
+}
 
 mkdir -p "$EVIDENCE"
 
 cleanup() {
   set +e
+  if [ "$CONFIG_RESTORE_REQUIRED" = true ] && [ -n "$MOBILE_SERIAL" ]; then
+    restore_device_configuration
+  fi
   if [ -n "$MOBILE_SERIAL" ]; then
     adb -s "$MOBILE_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1
   fi
@@ -39,8 +69,8 @@ cleanup() {
     adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
   fi
   {
-    echo "device_profile=Android mobile phone"
-    echo "avd=cinehub-mobile-api34-x86_64"
+    echo "device_profile=Android 15 mobile phone API 35"
+    echo "avd=cinehub-mobile-api35-x86_64"
     echo "resolution=1080x1920"
     echo "density=420"
     echo "run_id=$GITHUB_RUN_ID"
@@ -71,19 +101,19 @@ fi
 
 SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
 SDKTOOLS=$(dirname "$SDKMANAGER")
-if [ ! -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64" ]; then
-  "$SDKMANAGER" "system-images;android-34;google_apis;x86_64"
+if [ ! -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" ]; then
+  "$SDKMANAGER" "system-images;android-35;google_apis;x86_64"
 fi
 
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-AVD_NAME="cinehub-mobile-api34-x86_64"
+AVD_NAME="cinehub-mobile-api35-x86_64"
 AVD_DIR="$ANDROID_AVD_HOME/$AVD_NAME.avd"
 if [ ! -s "$ANDROID_AVD_HOME/$AVD_NAME.ini" ] || [ ! -f "$AVD_DIR/config.ini" ]; then
   rm -rf "$AVD_DIR" "$ANDROID_AVD_HOME/$AVD_NAME.ini"
   printf 'no\n' | "$SDKTOOLS/avdmanager" create avd \
     --name "$AVD_NAME" \
-    --package "system-images;android-34;google_apis;x86_64" \
+    --package "system-images;android-35;google_apis;x86_64" \
     --device pixel_2 \
     --path "$AVD_DIR" \
     --force
@@ -255,6 +285,7 @@ else
       echo "pm path: $package_path"
     else
       echo "APK de produção instalado: $package_path"
+      adb -s "$MOBILE_SERIAL" logcat -b all -c
       launch_component="$(
         adb -s "$MOBILE_SERIAL" shell cmd package resolve-activity --brief \
           -a android.intent.action.MAIN \
@@ -283,6 +314,131 @@ if [ -n "$app_pid" ]; then
   adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/app-launch.png"
   test -s "$EVIDENCE/app-launch.png"
   file "$EVIDENCE/app-launch.png" | grep -Fq 'PNG image data'
+
+  # Reproduz no Android 15 as mudanças que recriam a Activity Tauri:
+  # density, font scale e troca dos overlays de navegação gesture/3-button.
+  RECREATE_EVIDENCE="$EVIDENCE/activity-recreation"
+  mkdir -p "$RECREATE_EVIDENCE"
+  ORIGINAL_FONT_SCALE="$(adb -s "$MOBILE_SERIAL" shell settings get system font_scale | tr -d '\r')"
+  [[ "$ORIGINAL_FONT_SCALE" =~ ^[0-9]+([.][0-9]+)?$ ]] || ORIGINAL_FONT_SCALE="1.0"
+  density_output="$(adb -s "$MOBILE_SERIAL" shell wm density | tr -d '\r')"
+  ORIGINAL_DENSITY_OVERRIDE="$(printf '%s\n' "$density_output" | sed -n 's/^Override density: *\([0-9][0-9]*\)$/\1/p' | head -n 1)"
+  overlay_output="$(adb -s "$MOBILE_SERIAL" shell cmd overlay list | tr -d '\r')"
+  ORIGINAL_NAV_OVERLAY="$(printf '%s\n' "$overlay_output" | awk '/\[x\].*com\.android\.internal\.systemui\.navbar\.(gestural|threebutton)/ {print $2; exit}')"
+  GESTURAL_OVERLAY="com.android.internal.systemui.navbar.gestural"
+  THREE_BUTTON_OVERLAY="com.android.internal.systemui.navbar.threebutton"
+  if ! grep -Fq "$GESTURAL_OVERLAY" <<<"$overlay_output" ||
+    ! grep -Fq "$THREE_BUTTON_OVERLAY" <<<"$overlay_output" ||
+    [ -z "$ORIGINAL_NAV_OVERLAY" ]; then
+    echo "::error::O AVD Android 15 não expõe os overlays gestural/threebutton esperados."
+    printf '%s\n' "$overlay_output" >"$RECREATE_EVIDENCE/navigation-overlays.txt"
+    launch_status=1
+  else
+    CONFIG_RESTORE_REQUIRED=true
+
+    capture_recreation_state() {
+      local stage="$1"
+      adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app \
+        >"$RECREATE_EVIDENCE/$stage-meminfo.txt" 2>&1
+      adb -s "$MOBILE_SERIAL" shell dumpsys activity activities \
+        >"$RECREATE_EVIDENCE/$stage-activities.txt" 2>&1
+      adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
+        >"$RECREATE_EVIDENCE/$stage-compose-lifecycle.txt" 2>&1
+      adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
+        >"$RECREATE_EVIDENCE/$stage-activity-events.txt" 2>&1
+    }
+
+    runtime_rebind_count() {
+      adb -s "$MOBILE_SERIAL" logcat -d -v brief -s CineHubComposeInit:I '*:S' |
+        grep -Fc 'activity_changed=true' || true
+    }
+
+    runtime_cleanup_count() {
+      adb -s "$MOBILE_SERIAL" logcat -d -v brief -s CineHubComposeInit:I '*:S' |
+        grep -Fc 'source=activity_pre_destroyed' || true
+    }
+
+    wait_for_tauri_rebind() {
+      local stage="$1"
+      local previous_rebinds="$2"
+      local previous_cleanups="$3"
+      local rebinds=0 cleanups=0
+      for attempt in $(seq 1 30); do
+        check_app_alive "após recriação Tauri por $stage"
+        rebinds="$(runtime_rebind_count)"
+        cleanups="$(runtime_cleanup_count)"
+        if [ "$rebinds" -gt "$previous_rebinds" ] &&
+          [ "$cleanups" -gt "$previous_cleanups" ]; then
+          return 0
+        fi
+        sleep 1
+      done
+      echo "::error::A recriação por $stage não concluiu cleanup da WebView antiga e rebind da nova Activity."
+      adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
+        >"$RECREATE_EVIDENCE/failure-$stage-compose-lifecycle.txt" 2>&1
+      return 1
+    }
+
+    run_configuration_change() {
+      local stage="$1"
+      shift
+      local previous_rebinds previous_cleanups
+      previous_rebinds="$(runtime_rebind_count)"
+      previous_cleanups="$(runtime_cleanup_count)"
+      "$@"
+      sleep 3
+      wait_for_tauri_rebind "$stage" "$previous_rebinds" "$previous_cleanups"
+      capture_recreation_state "$stage"
+    }
+
+    capture_recreation_state baseline
+    if ! run_configuration_change density-520 \
+      adb -s "$MOBILE_SERIAL" shell wm density 520; then
+      launch_status=1
+    fi
+    if [ "$launch_status" -eq 0 ] && ! run_configuration_change density-reset \
+      adb -s "$MOBILE_SERIAL" shell wm density reset; then
+      launch_status=1
+    fi
+    if [ "$launch_status" -eq 0 ] && ! run_configuration_change font-scale-1_3 \
+      adb -s "$MOBILE_SERIAL" shell settings put system font_scale 1.3; then
+      launch_status=1
+    fi
+    if [ "$launch_status" -eq 0 ] && ! run_configuration_change font-scale-restore \
+      adb -s "$MOBILE_SERIAL" shell settings put system font_scale "$ORIGINAL_FONT_SCALE"; then
+      launch_status=1
+    fi
+
+    alternate_nav_overlay="$THREE_BUTTON_OVERLAY"
+    if [ "$ORIGINAL_NAV_OVERLAY" = "$THREE_BUTTON_OVERLAY" ]; then
+      alternate_nav_overlay="$GESTURAL_OVERLAY"
+    fi
+    if [ "$launch_status" -eq 0 ] && ! run_configuration_change navigation-mode-switch \
+      adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$alternate_nav_overlay"; then
+      launch_status=1
+    fi
+    if [ "$launch_status" -eq 0 ] && ! run_configuration_change navigation-mode-restore \
+      adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$ORIGINAL_NAV_OVERLAY"; then
+      launch_status=1
+    fi
+
+    if [ "$launch_status" -eq 0 ]; then
+      final_rebinds="$(runtime_rebind_count)"
+      final_cleanups="$(runtime_cleanup_count)"
+      printf 'activity_changed_rebinds=%s\npre_destroy_webview_cleanups=%s\n' \
+        "$final_rebinds" "$final_cleanups" >"$RECREATE_EVIDENCE/summary.txt"
+      test "$final_rebinds" -ge 6
+      test "$final_cleanups" -ge 6
+      adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
+        >"$RECREATE_EVIDENCE/final-compose-lifecycle.txt" 2>&1
+      adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
+        >"$RECREATE_EVIDENCE/final-activity-events.txt" 2>&1
+      restore_device_configuration
+      sleep 3
+      check_app_alive "após restaurar densidade, escala de fonte e navegação"
+      echo "Recriação Android 15 concluída: cleanup pré-destruição e rebind foram observados em seis transições."
+    fi
+  fi
 else
   echo "::error::CineHub não permaneceu ativo após o lançamento no perfil mobile."
   launch_status=1
