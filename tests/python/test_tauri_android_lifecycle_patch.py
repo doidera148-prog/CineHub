@@ -10,7 +10,9 @@ SCRIPT_PATH = (
     / "scripts"
     / "patch-tauri-android-lifecycle.py"
 )
-SPEC = importlib.util.spec_from_file_location("tauri_android_lifecycle_patch", SCRIPT_PATH)
+SPEC = importlib.util.spec_from_file_location(
+    "tauri_android_lifecycle_patch", SCRIPT_PATH
+)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError("Não foi possível carregar o patch Android do Tauri")
 PATCH = importlib.util.module_from_spec(SPEC)
@@ -188,7 +190,9 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         handle = self.read("plugin/PluginHandle.kt")
         app_plugin = self.read("AppPlugin.kt")
 
-        self.assertIn("initialActivityReference = WeakReference(initialActivity)", plugin)
+        self.assertIn(
+            "initialActivityReference = WeakReference(initialActivity)", plugin
+        )
         self.assertIn("isChangingConfigurations", plugin)
         self.assertIn("protected fun currentActivity(): Activity?", plugin)
         self.assertIn("private val activity: Activity", plugin)
@@ -208,7 +212,9 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("resumedActivityReference", app_plugin)
         self.assertIn("override fun onWebViewReplaced()", app_plugin)
         self.assertIn("override fun onWebViewDestroyed(webView: WebView)", app_plugin)
-        self.assertIn("(currentActivity() as? AppCompatActivity)?.let(::bindActivity)", app_plugin)
+        self.assertIn(
+            "(currentActivity() as? AppCompatActivity)?.let(::bindActivity)", app_plugin
+        )
         self.assertIn("override fun registerListener(invoke: Invoke)", app_plugin)
         self.assertNotIn("private val activity: Activity", app_plugin)
 
@@ -236,10 +242,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
             )
         }
         PATCH.apply_patch(self.root)
-        after = {
-            path: (self.android_root / path).read_bytes()
-            for path in before
-        }
+        after = {path: (self.android_root / path).read_bytes() for path in before}
         self.assertEqual(before, after)
 
     def test_upstream_source_drift_fails_closed(self):
@@ -251,7 +254,9 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(RuntimeError, "expected exactly one upstream match"):
+        with self.assertRaisesRegex(
+            RuntimeError, "expected exactly one upstream match"
+        ):
             PATCH.apply_patch(self.root)
 
 
