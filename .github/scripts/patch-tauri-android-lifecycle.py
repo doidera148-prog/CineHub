@@ -334,8 +334,22 @@ def patch_app_plugin(app_plugin_file: Path) -> None:
     source = app_plugin_file.read_text(encoding="utf-8")
     if source == APP_PLUGIN:
         return
-    if "class AppPlugin(private val activity: Activity): Plugin(activity)" not in source:
-        raise RuntimeError("AppPlugin upstream constructor changed; review lifecycle patch")
+
+    expected_upstream_markers = (
+        "class AppPlugin(private val activity: Activity): Plugin(activity)",
+        'private val BACK_BUTTON_EVENT = "back-button"',
+        "private var webView: WebView? = null",
+        "private val callback = object : OnBackPressedCallback(true)",
+        "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(activity, callback)",
+        "override fun load(webView: WebView)",
+        "@Command\\n  fun exit(invoke: Invoke)",
+        "activity.finishAffinity()",
+    )
+    missing = [marker for marker in expected_upstream_markers if marker not in source]
+    if missing:
+        raise RuntimeError(
+            "AppPlugin upstream source drifted; refusing to overwrite it: " + ", ".join(missing)
+        )
     app_plugin_file.write_text(APP_PLUGIN, encoding="utf-8")
 
 
