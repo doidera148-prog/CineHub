@@ -96,7 +96,8 @@ test("Android lifecycle hooks discover, rebind, and destroy the replaced WebView
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt",
     );
     const lifecycle = read(
-        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeRuntimeWebViewLifecycle.kt",
+        "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/" +
+            "ComposeRuntimeWebViewLifecycle.kt",
     );
     const bridge = read(
         "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ComposeSessionBridge.kt",
