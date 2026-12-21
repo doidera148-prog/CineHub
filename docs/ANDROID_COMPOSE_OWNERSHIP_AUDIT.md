@@ -63,21 +63,19 @@ O elemento `android-compose-boot` é intencionalmente visível na WebView durant
 
 ## 4. Conflitos e gaps encontrados
 
-### A1 — Revalidação de sessão ausente após enfileirar evento JS
+### A1 — Revalidação de sessão após enfileirar evento JS
 
-**Classificação:** gap confirmado no código; impacto em runtime ainda não reproduzido.  
-**Arquivos/símbolos:** `web/app.js`, `CineHubNative.onEvent()`, `nativeComposeEventQueue`, `handleNativeComposeEvent()`.
+**Classificação:** corrigido e coberto por teste determinístico no HEAD de código `902f322b566c4cefab32160b15803363039d1a1d`.  
+**Arquivos/símbolos:** `web/app.js`, `CineHubNative.onEvent()`, `nativeComposeEventQueue`, `isCurrentComposeEvent()`, `handleNativeComposeEvent()`.
 
-- `onEvent()` valida `event.sessionId === this.sessionId` e sequência crescente antes de disparar `cinehub:native-session-event`.
-- O listener adiciona `handleNativeComposeEvent(event.detail)` à fila assíncrona.
-- A execução posterior de `handleNativeComposeEvent()` não revalida se o evento ainda pertence à sessão ativa.
-- Se uma sessão for substituída enquanto um evento já aceito aguarda na fila, o handler antigo pode continuar executando e chamar `updateSession()` na nova sessão, porque `updateSession()` captura o `this.sessionId` atual no momento da execução.
+- `onEvent()` valida sessão e sequência antes de aceitar o evento e captura `sessionId` + `generation` no envelope.
+- O consumidor da fila revalida `isCurrentComposeEvent(queuedEvent)` imediatamente antes de chamar `handleNativeComposeEvent()`.
+- O handler recebe o contexto imutável da sessão; `updateSession()` e operações assíncronas revalidam esse contexto antes de publicar snapshots ou executar efeitos posteriores.
+- O evento `exit` invalida a sessão, incrementa a geração e reinicializa a fila, descartando envelopes anteriores.
 
-**Interleaving a testar:** evento de sessão A aceito → fila fica ocupada por operação assíncrona → sessão A encerrada/substituída por B → evento antigo de A é processado → verificar se alguma ação de A altera snapshot/dados de B.
+**Evidência:** `checkAndroidComposeSessionQueueIsolation` suspende uma atualização aceita, substitui a sessão e verifica que o evento antigo não muda a tela nova; também cobre respostas atrasadas de metadados e do atualizador/configurações. A suíte Web Smoke passou no Build `50700070438` e no workflow dedicado `50700065720` para o SHA de código `902f322`.
 
-**Impacto potencial:** navegação ou atualização de tela inesperada após reload/reabertura rápida. Não há prova de que isso explique a tela azul ou o vídeo observado.
-
-**Próxima ação recomendada:** criar teste determinístico de fila com troca de sessão e revalidar `sessionId` imediatamente antes de executar o handler. A correção deve descartar evento obsoleto, sem resetar a fila nem mudar contratos Tauri.
+**Limite:** o teste prova isolamento no runtime JS simulado; não prova que o cenário tenha ocorrido em produção nem explica a tela azul observada.
 
 ### A2 — Estado de navegação espelhado entre JS e Activity
 
