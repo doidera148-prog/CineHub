@@ -3129,9 +3129,11 @@ async function checkAndroidComposeNavigationStack() {
         legacyHomeDomRendered: Boolean(
             document.querySelector("#billboard, #rows, #catalog-health"),
         ),
-        legacyNavigationHidden:
-            getComputedStyle(document.querySelector(".sidebar")).display ===
-            "none",
+        legacyNavigationDomPresent: Boolean(
+            document.querySelector(
+                ".sidebar, #toggle-sidebar, #nav-main, [data-nav], .skip-link",
+            ),
+        ),
         mainHidden:
             getComputedStyle(document.querySelector("#main-content"))
                 .display === "none",
@@ -3163,7 +3165,7 @@ async function checkAndroidComposeNavigationStack() {
         !surfaceState.nativeActive ||
         !surfaceState.nativeHostMarker ||
         surfaceState.legacyHomeDomRendered ||
-        !surfaceState.legacyNavigationHidden ||
+        surfaceState.legacyNavigationDomPresent ||
         !surfaceState.mainHidden ||
         surfaceState.legacyFocusControllerInstalled ||
         surfaceState.legacyBackControllerInstalled ||
@@ -3251,6 +3253,78 @@ async function checkAndroidComposeNavigationStack() {
     ) {
         failures.push(
             "[android-navigation] hashchange reativou a rota visual legada da WebView ou não foi normalizado para Home",
+        );
+    }
+    await page.close();
+}
+
+async function checkLegacyWebNavigationHydratesDesktopShell() {
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(fixturesWithConsent);
+    await page.goto(`${base}/#/`);
+
+    const beforeToggle = await page.evaluate(() => {
+        const skipLink = document.querySelector(".skip-link");
+        const sidebar = document.querySelector(".sidebar");
+        const mainContent = document.querySelector("#main-content");
+        const toggle = document.querySelector("#toggle-sidebar");
+        return {
+            navigationMounted: Boolean(
+                skipLink && sidebar && toggle && document.querySelector("#nav-main"),
+            ),
+            insertedBeforeMain: Boolean(
+                skipLink &&
+                    sidebar &&
+                    mainContent &&
+                    skipLink.nextElementSibling === sidebar &&
+                    sidebar.nextElementSibling === mainContent,
+            ),
+            links: Array.from(
+                document.querySelectorAll("#nav-main [data-nav]"),
+            ).map((link) => link.dataset.nav),
+            expanded: toggle?.getAttribute("aria-expanded") || null,
+        };
+    });
+    const expectedLinks = [
+        "home",
+        "movies",
+        "series",
+        "animes",
+        "search",
+        "library",
+        "settings",
+        "addons",
+    ];
+    if (
+        !beforeToggle.navigationMounted ||
+        !beforeToggle.insertedBeforeMain ||
+        JSON.stringify(beforeToggle.links) !== JSON.stringify(expectedLinks) ||
+        !beforeToggle.expanded
+    ) {
+        failures.push(
+            "[legacy-web-navigation] shell desktop não foi hidratado corretamente: " +
+                JSON.stringify(beforeToggle),
+        );
+    }
+
+    await page.locator("#toggle-sidebar").click();
+    const afterToggle = await page
+        .locator("#toggle-sidebar")
+        .getAttribute("aria-expanded");
+    if (afterToggle === beforeToggle.expanded || afterToggle === null) {
+        failures.push(
+            "[legacy-web-navigation] controle lateral deixou de alternar o estado no desktop",
+        );
+    }
+    if (errors.length) {
+        failures.push(
+            ...errors.map(
+                (error) => "[legacy-web-navigation] erro na inicialização desktop: " + error,
+            ),
         );
     }
     await page.close();
@@ -4455,6 +4529,7 @@ try {
     await checkAndroidComposeConsent();
     await checkAndroidComposeBootstrapIsSingleFlight();
     await checkAndroidComposeNavigationStack();
+    await checkLegacyWebNavigationHydratesDesktopShell();
     await checkAddonAccessibilityAndOnboarding();
     await checkHomeCustomizationPersistsCatalogRows();
     await checkCinematicIntroAndSoundPreferences();

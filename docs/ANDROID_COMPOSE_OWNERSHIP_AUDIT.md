@@ -210,3 +210,16 @@ A referência confirma uma arquitetura de engine Web + UI Compose: a página per
 - `tv/app/src/mobile/assets/dxbi-engine.js`
 
 **Limite da evidência:** arquivos foram lidos via GitHub no HEAD indicado; não houve checkout local, execução de testes, heap dump, gravação de tela nova nem instrumentação em dispositivo nesta rodada.
+
+## 9. Desativação do shell de navegação Web redundante — 20/12/2026
+
+A primeira responsabilidade visual legada foi isolada sem remover o runtime nem os contratos de dados:
+
+- O skip-link e a sidebar HTML foram movidos para `template#legacy-web-navigation`, inerte por padrão.
+- O template só é materializado antes de `app.js` quando `__CINEHUB_NATIVE_COMPOSE_HOST__ !== true`; desktop/Web mantém os mesmos nós, links, ordem e toggle.
+- No host Compose, `.sidebar`, `#nav-main`, `#toggle-sidebar`, `[data-nav]` e `.skip-link` não entram no DOM ativo. Compose continua sendo o único proprietário da navegação visível.
+- O binding do toggle passou a ser condicional à existência do botão. As consultas de rota por `[data-nav]` continuam seguras quando a lista está vazia.
+- Foram preservados `#main-content`, `#view`, a fila de eventos, snapshots, chamadas Tauri, boot/fatal de inicialização e os scripts de runtime. Nenhum arquivo JS de dados/player foi removido.
+
+**Regressões adicionadas:** `checkAndroidComposeNavigationStack` exige ausência do shell de navegação legado no DOM ativo; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação desktop, links e funcionamento do toggle. A validação CI deste novo SHA ainda é necessária; esta atualização não declara a remoção validada em dispositivo.
+

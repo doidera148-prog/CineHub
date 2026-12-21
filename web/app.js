@@ -2168,12 +2168,15 @@ function applySidebar(collapsed) {
     btn.setAttribute('aria-expanded', String(!collapsed));
     btn.title = collapsed ? 'Expandir menu' : 'Recolher menu';
 }
-$('#toggle-sidebar').onclick = () => {
-    const collapsed = !document.body.classList.contains('nav-collapsed');
-    store.set('sidebarCollapsed', collapsed);
-    applySidebar(collapsed);
-};
-applySidebar(store.get('sidebarCollapsed', false) === true);
+const sidebarToggle = $('#toggle-sidebar');
+if (sidebarToggle) {
+    sidebarToggle.onclick = () => {
+        const collapsed = !document.body.classList.contains('nav-collapsed');
+        store.set('sidebarCollapsed', collapsed);
+        applySidebar(collapsed);
+    };
+    applySidebar(store.get('sidebarCollapsed', false) === true);
+}
 
 // Barra superior: transparente com gradiente sobre o destaque; sólida depois de rolar a página.
 const topbarEl = document.querySelector('.sidebar');
