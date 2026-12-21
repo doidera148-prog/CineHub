@@ -73,7 +73,7 @@ class TauriPluginLifecycleInstrumentedTest {
                 val replacementWebView = WebView(replacementActivity)
                 replacementWebViewReference[0] = replacementWebView
                 PluginManager.onWebViewCreated(replacementWebView)
-                instrumentation.runOnMainSync { oldWebView.destroy() }
+                oldWebView.destroy()
 
                 val plugin = requireNotNull(pluginReference[0])
                 assertEquals(
