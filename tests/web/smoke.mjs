@@ -4144,9 +4144,7 @@ async function checkAndroidComposeStartupFailure() {
         fatalDisplay: getComputedStyle(
             document.querySelector("#android-compose-fatal"),
         ).display,
-        sidebarHidden:
-            getComputedStyle(document.querySelector(".sidebar")).display ===
-            "none",
+        sidebarAbsent: document.querySelector(".sidebar") === null,
         mainHidden:
             getComputedStyle(document.querySelector("#main-content"))
                 .display === "none",
@@ -4158,7 +4156,7 @@ async function checkAndroidComposeStartupFailure() {
         !fatal ||
         !state.unavailable ||
         state.fatalDisplay === "none" ||
-        !state.sidebarHidden ||
+        !state.sidebarAbsent ||
         !state.mainHidden ||
         !state.message.includes("interface Web foi bloqueada")
     ) {
