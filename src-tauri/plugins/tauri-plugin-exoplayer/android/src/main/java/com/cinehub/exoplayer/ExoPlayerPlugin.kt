@@ -422,7 +422,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             }
 
             override fun onActivityPostResumed(activity: Activity) {
-                bindRuntimeWebView(activity, "activity_post_resumed")
+                // AppPlugin reattaches its generic Back callback from TauriActivity.onResume().
+                // Reinstall CineHub's route-aware callback last, after all Activity callbacks.
+                bindRuntimeWebView(activity, "activity_post_resumed", forceBackHandler = true)
             }
 
             override fun onActivityPaused(activity: Activity) = Unit
@@ -455,7 +457,8 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private fun bindRuntimeWebView(
         activity: Activity,
         source: String,
-        suppliedWebView: WebView? = null
+        suppliedWebView: WebView? = null,
+        forceBackHandler: Boolean = false
     ) {
         if (!isTauriHostActivity(activity) || activity.isDestroyed) return
 
@@ -491,7 +494,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         diagnosticWebViewReference = WeakReference(webView)
         ComposeSessionBridge.registerWebView(webView)
 
-        if (activityChanged || webViewChanged || nativeBackCallback == null) {
+        if (activityChanged || webViewChanged || nativeBackCallback == null || forceBackHandler) {
             installNativeBackHandler(activity, webView)
         }
         Log.i(
@@ -1260,6 +1263,14 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
         // the exact newly created instance through PluginManager.onWebViewCreated().
         bindRuntimeWebView(activity, "plugin_webview_created", webView)
+        // PluginManager loads every plugin synchronously for a new WebView. Reinstall after
+        // that pass so CineHub's route-aware Back callback remains ahead of AppPlugin's fallback.
+        webView.post {
+            val activeHost = currentHostActivity()
+            if (activeHost != null && currentDiagnosticWebView() === webView) {
+                installNativeBackHandler(activeHost, webView)
+            }
+        }
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
     }
 
