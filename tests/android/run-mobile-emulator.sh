@@ -355,7 +355,7 @@ if [ -n "$app_pid" ]; then
 
     runtime_cleanup_count() {
       adb -s "$MOBILE_SERIAL" logcat -d -v brief -s CineHubComposeInit:I '*:S' |
-        grep -Ec 'source=activity_pre_destroyed destroyed=[1-9]' || true
+        grep -Fc 'stage=runtime_webview_destroyed source=activity_pre_destroyed retired_and_destroyed=true' || true
     }
 
     wait_for_tauri_rebind() {
