@@ -18,9 +18,9 @@ SUPPORTED_TAURI_VERSION = "2.12.5"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
-    count = source.count(old)
-    if count == 0 and new in source:
+    if new in source:
         return source
+    count = source.count(old)
     if count != 1:
         raise RuntimeError(
             f"{label}: expected exactly one upstream match, found {count}"
