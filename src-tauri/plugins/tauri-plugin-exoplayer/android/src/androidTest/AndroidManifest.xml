@@ -8,12 +8,12 @@
         <activity
             android:name="com.cinehub.exoplayer.TauriPluginLifecycleTestHostActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
         />
         <activity
             android:name="com.cinehub.exoplayer.TauriPluginWebViewFirstTestActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
         />
     </application>
 </manifest>
