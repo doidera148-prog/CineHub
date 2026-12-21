@@ -385,9 +385,14 @@ if [ -n "$app_pid" ]; then
       local previous_rebinds previous_cleanups
       previous_rebinds="$(runtime_rebind_count)"
       previous_cleanups="$(runtime_cleanup_count)"
-      "$@"
+      if ! "$@"; then
+        echo "::error::Falha ao aplicar a mudança de configuração: $stage"
+        return 1
+      fi
       sleep 3
-      wait_for_tauri_rebind "$stage" "$previous_rebinds" "$previous_cleanups"
+      if ! wait_for_tauri_rebind "$stage" "$previous_rebinds" "$previous_cleanups"; then
+        return 1
+      fi
       capture_recreation_state "$stage"
     }
 
