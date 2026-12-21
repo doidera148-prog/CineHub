@@ -142,7 +142,10 @@ def patch_plugin_handle(handle_file: Path) -> None:
         "    loaded = true\n"
         "  }\n",
         "  fun load(webView: WebView) {\n"
-        "    if (loadedWebViewReference?.get() === webView) return\n"
+        "    val previousWebView = loadedWebViewReference?.get()\n"
+        "    if (previousWebView === webView) return\n"
+        "    loadedWebViewReference = null\n"
+        "    if (previousWebView != null) instance.onWebViewDestroyed(previousWebView)\n"
         "    instance.load(webView)\n"
         "    loadedWebViewReference = WeakReference(webView)\n"
         "  }\n\n"
@@ -238,7 +241,8 @@ class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
       callback.remove()
       resumedActivityReference = null
     }
-    webViewReference = null
+    // WebView ownership is released by PluginManager.onWebViewDestroyed(), which
+    // carries the exact view identity and may run before or after another host resumes.
   }
 
   private fun updateCallback() {
