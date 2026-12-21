@@ -790,6 +790,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_android_and_emulator_critical_scripts_fail_fast(self):
         android = job_block(self.workflow, "android")
+        mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         for marker in (
             "      - name: Verificar geração dos APKs",
             "      - name: Assinar APK",
@@ -800,6 +803,18 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(step=marker):
                 self.assertIn(marker, android)
         self.assertGreaterEqual(android.count("set -euo pipefail"), 4)
+        self.assertIn("system-images;android-35;google_apis;x86_64", android)
+        self.assertIn("cinehub-mobile-api35-x86_64", mobile)
+        for lifecycle_trigger in (
+            "wm density 520",
+            "settings put system font_scale 1.3",
+            "com.android.internal.systemui.navbar.gestural",
+            "com.android.internal.systemui.navbar.threebutton",
+            "stage=runtime_webview_cleanup",
+            "activity_changed=true",
+        ):
+            with self.subTest(lifecycle_trigger=lifecycle_trigger):
+                self.assertIn(lifecycle_trigger, mobile)
 
     def test_windows_composition_host_selection_cleanup_and_fallback(self):
         wry = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
