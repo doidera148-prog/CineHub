@@ -103,6 +103,64 @@ class TauriPluginLifecycleInstrumentedTest {
     }
 
     @Test
+    fun replacementWebViewContextPublishesHostBeforePluginManagerOnCreate() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val initialScenario = ActivityScenario.launch<TauriPluginLifecycleTestHostActivity>(
+            Intent(context, TauriPluginLifecycleTestHostActivity::class.java)
+        )
+        val pluginName = "cinehub-webview-first-${UUID.randomUUID()}"
+        val pluginReference = arrayOfNulls<ActivityAwareProbePlugin>(1)
+        val oldWebViewReference = arrayOfNulls<WebView>(1)
+
+        try {
+            initialScenario.onActivity { activity ->
+                val plugin = ActivityAwareProbePlugin(activity)
+                pluginReference[0] = plugin
+                oldWebViewReference[0] = WebView(activity)
+                PluginManager.load(null, pluginName, plugin, "{}")
+                PluginManager.onWebViewCreated(requireNotNull(oldWebViewReference[0]))
+            }
+        } finally {
+            initialScenario.close()
+        }
+
+        val replacementScenario = ActivityScenario.launch<TauriPluginWebViewFirstTestActivity>(
+            Intent(context, TauriPluginWebViewFirstTestActivity::class.java)
+        )
+        val replacementWebViewReference = arrayOfNulls<WebView>(1)
+        try {
+            replacementScenario.onActivity { replacementActivity ->
+                val replacementWebView = WebView(replacementActivity)
+                replacementWebViewReference[0] = replacementWebView
+
+                // This happens before TauriActivity.onCreate() would call PluginManager.onCreate().
+                PluginManager.onWebViewCreated(replacementWebView)
+
+                val plugin = requireNotNull(pluginReference[0])
+                assertSame(
+                    "PluginManager must identify the new host from the supplied WebView context",
+                    replacementActivity,
+                    plugin.currentHostForTest()
+                )
+                assertSame(replacementWebView, plugin.currentWebViewForTest())
+                assertEquals(2, plugin.loadCount)
+            }
+        } finally {
+            replacementWebViewReference[0]?.let { replacement ->
+                instrumentation.runOnMainSync {
+                    PluginManager.onWebViewDestroyed(replacement)
+                    replacement.destroy()
+                }
+            }
+            oldWebViewReference[0]?.let { oldWebView ->
+                instrumentation.runOnMainSync { oldWebView.destroy() }
+            }
+            replacementScenario.close()
+        }
+    }
+
+    @Test
     fun exoPlayerPluginBindsTheExactReplacementWebViewAfterActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
