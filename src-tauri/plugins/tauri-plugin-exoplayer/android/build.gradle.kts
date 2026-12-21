@@ -53,6 +53,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     testImplementation("junit:junit:4.13.2")
+    // The Tauri Android library keeps AppCompat as an implementation dependency.
+    // Lifecycle host activities in this module's instrumented tests extend AppCompatActivity.
+    androidTestImplementation("androidx.appcompat:appcompat:1.6.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
