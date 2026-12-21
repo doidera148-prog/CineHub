@@ -810,7 +810,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "settings put system font_scale 1.3",
             "com.android.internal.systemui.navbar.gestural",
             "com.android.internal.systemui.navbar.threebutton",
-            "stage=runtime_webview_cleanup",
+            "stage=runtime_webview_destroyed",
+            "destroyed=true",
             "activity_changed=true",
         ):
             with self.subTest(lifecycle_trigger=lifecycle_trigger):
