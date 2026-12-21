@@ -228,3 +228,29 @@ A primeira responsabilidade visual legada foi isolada sem remover o runtime nem 
 - A implementação já captura `sessionId` + `generation` no envelope, verifica `isCurrentComposeEvent` antes de executar o handler e revalida o contexto após awaits nas operações que atualizam a sessão. O evento `exit` também invalida a geração e reinicia a fila.
 - No mesmo SHA, Web Smoke dedicado `50700065720`, Prettier + smoke `50700065772`, Build CineHub `50700070438` e CodeQL `50700070442` terminaram com sucesso. Build incluiu lint, testes Rust, Web Smoke, builds desktop macOS/Linux/Windows e job Android; Android concluiu testes unitários, instalação/inicialização em emulador Google TV e testes instrumentados/gravação no emulador Mobile.
 - Limite: o job desta execução não registra uma suíte instrumentada Google TV; a evidência instrumentada Google TV anterior permanece vinculada ao SHA histórico citado na PR. A1 está coberto pelo smoke atual, mas o gate de revisão de escopo e a autorização de integração continuam pendentes.
+
+## 11. Mitigação app-level para recriação da Activity Tauri — 21/12/2026
+
+A issue upstream [tauri-apps/tauri #16668](https://github.com/tauri-apps/tauri/issues/16668) descreve recriação da Activity em que a instância anterior de WebView/runtime pode continuar viva, com JavaScript e IPC antigos, enquanto uma nova WebView é criada. A PR mantém a versão fixada em Tauri 2.12.5 / tauri-runtime-wry 2.12.3 / Wry 0.57.2; atualizar o crate isoladamente não é tratado como correção comprovada desse problema.
+
+### Mitigação introduzida no CineHub
+
+- ExoPlayerPlugin deixa de manter campos fortes próprios para Activity/WebView. O host atual e a WebView de diagnóstico passam a ser acessados por WeakReference.
+- O plugin registra Application.ActivityLifecycleCallbacks. onActivityPostCreated, onActivityPostResumed e Plugin.onResume(activity) tentam localizar a WebView na árvore real da Activity Tauri substituta; ao encontrá-la, atualizam a referência, chamam ComposeSessionBridge.registerWebView() e instalam o Back handler no dispatcher da Activity atual.
+- A associação Activity → WebView usa chaves e valores fracos. Isso permite que o fallback API 28 localize a WebView da Activity que está sendo destruída, mesmo que a referência corrente já tenha sido atualizada.
+- Em API 29+, onActivityPreDestroyed retira a WebView antiga antes do WryActivity.onDestroy(). Primeiro a superfície é ocultada/removida; o helper executa window.__CINEHUB_RETIRE_RUNTIME__, invalida a identidade/generation e fila JS antigas e então chama stopLoading()/destroy(). Um fallback de 500 ms garante destruição caso o callback JavaScript não retorne.
+- Em API 28, ActivityLifecycleCallbacks não fornece o callback pré-destruição; onActivityDestroyed é usado como fallback posterior. Não se afirma equivalência temporal com o caminho API 29+.
+- ComposeSessionBridge.unregisterWebView() remove somente a referência da WebView destruída e preserva o objeto de sessão e o snapshot mais recente. A nova WebView pode reanexar a mesma sessão sem criar outra identidade.
+- Os comandos Compose e a abertura do Player usam a Activity atual por referência fraca, evitando continuar usando o act capturado pelo construtor do plugin.
+
+### Testes acrescentados
+
+- Instrumentação Android: descoberta de WebView aninhada e remoção da hierarquia; execução do hook JavaScript de aposentadoria antes da confirmação de destruição; preservação de sessionId/revisão/payload ao desregistrar a WebView antiga; registro da substituta e attach da Activity Compose.
+- Teste Node: hook de retirement idempotente, invalidação do runtime antigo, rejeição de novos comandos Tauri após retirement e bloqueio de eventos/progresso de sessão anterior.
+- A execução dos novos testes e CI no SHA final desta mitigação permanece pendente até a conclusão dos workflows. Os testes de ponte/helper não equivalem, isoladamente, a uma reprodução end-to-end da recriação interna do Tauri em Android 15/16.
+
+### Limitação upstream que permanece
+
+A classe base app.tauri.plugin.Plugin recebe e mantém uma referência forte privada à Activity original; o PluginManager também mantém a instância do plugin durante a vida do processo. O CineHub não consegue substituir esse campo privado pelo contrato público do plugin. A mitigação remove referências fortes adicionais introduzidas pelo CineHub, remove/destrói a WebView da árvore antiga e reanexa o runtime novo, mas **não comprova que a referência da Activity guardada dentro da classe base do Tauri foi liberada**. Uma correção integral desse ownership exige mudança upstream/fork ou API pública do Tauri.
+
+**Estado:** mitigação implementada no código; testes/CI pendentes no SHA final. A3/A4 e o gate de integração continuam abertos até evidência em Mobile e Google TV, incluindo reprodução de configuração em API 35/36 ou dispositivo equivalente, inspeção de WebViews/Activities sobreviventes e revisão do resultado da CI. A PR #365 permanece aberta e não integrada.
