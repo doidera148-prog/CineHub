@@ -1282,7 +1282,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
         // the exact newly created instance through PluginManager.onWebViewCreated().
-        hostActivityReference = WeakReference(activity)
+        // bindRuntimeWebView() must observe the previous host identity before replacing it.
         bindRuntimeWebView(activity, "plugin_webview_created", webView)
         // PluginManager loads every plugin synchronously for a new WebView. Reinstall after
         // that pass so CineHub's route-aware Back callback remains ahead of AppPlugin's fallback.

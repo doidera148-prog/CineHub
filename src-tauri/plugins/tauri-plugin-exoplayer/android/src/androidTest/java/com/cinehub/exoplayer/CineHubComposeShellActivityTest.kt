@@ -877,6 +877,82 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun replacementRuntimeRecoversComposeWhenPreviousActivityIsFinishing() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sessionId = "compose-session-finishing-runtime"
+        val webViews = arrayOfNulls<WebView>(2)
+        instrumentation.runOnMainSync {
+            webViews[0] = WebView(context)
+            ComposeSessionBridge.registerWebView(requireNotNull(webViews[0]))
+        }
+        assertTrue(
+            "Native session must reserve its initial snapshot",
+            ComposeSessionBridge.beginSession(sessionId, """{"rows":[]}""")
+        )
+
+        val initialIntent = Intent(context, CineHubComposeShellActivity::class.java)
+            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
+        val originalScenario = ActivityScenario.launch<CineHubComposeShellActivity>(initialIntent)
+        val recoveryState = arrayOfNulls<ComposeSessionBridge.RecoveryState>(1)
+        val recoveryIntent = arrayOfNulls<Intent>(1)
+        var recoveredScenario: ActivityScenario<CineHubComposeShellActivity>? = null
+        var originalScenarioClosed = false
+
+        try {
+            originalScenario.onActivity { activity ->
+                activity.finish()
+                val oldWebView = requireNotNull(webViews[0])
+                ComposeSessionBridge.unregisterWebView(oldWebView)
+                webViews[1] = WebView(context)
+                ComposeSessionBridge.registerWebView(requireNotNull(webViews[1]))
+                recoveryState[0] = ComposeSessionBridge.recoveryState()
+            }
+
+            val pending = requireNotNull(recoveryState[0])
+            assertTrue(
+                "Replacing the Tauri runtime while Compose is finishing must request reattachment",
+                pending.activityRestartRequired
+            )
+            assertEquals(
+                ComposeRecoveryLaunchResult.STARTED,
+                ComposeRecoveryActivityLauncher.launch(
+                    context,
+                    pending,
+                    "trace-finishing-recovery"
+                ) { recoveryIntent[0] = it }
+            )
+
+            originalScenario.close()
+            originalScenarioClosed = true
+            recoveredScenario = ActivityScenario.launch<CineHubComposeShellActivity>(
+                requireNotNull(recoveryIntent[0])
+            )
+            recoveredScenario.onActivity { activity ->
+                assertTrue(
+                    "The recovered Compose Activity must own the foreground session",
+                    ComposeSessionBridge.foregroundActivity() === activity
+                )
+                assertTrue(
+                    "The recovered Activity must keep the replacement runtime hidden",
+                    webViews[1]?.visibility == View.INVISIBLE
+                )
+            }
+        } finally {
+            if (!originalScenarioClosed) originalScenario.close()
+            recoveredScenario?.close()
+            instrumentation.runOnMainSync {
+                webViews.forEach { webView ->
+                    webView?.let {
+                        ComposeSessionBridge.clearWebView(it)
+                        it.destroy()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun productionComposeSessionSurvivesActivityRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

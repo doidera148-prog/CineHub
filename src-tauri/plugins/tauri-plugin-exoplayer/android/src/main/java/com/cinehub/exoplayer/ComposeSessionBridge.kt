@@ -35,6 +35,7 @@ internal object ComposeSessionBridge {
         var isResumed: Boolean = false,
         var activityRestartRequired: Boolean = false,
         var activityRecoveryLaunchPending: Boolean = false,
+        var runtimeWebViewReplaced: Boolean = false,
         var homeUiState: ComposeHomeUiState = ComposeHomeUiState(),
         val sequence: AtomicLong = AtomicLong(0),
         val pendingSnapshots: ComposeSessionPendingSnapshots = ComposeSessionPendingSnapshots()
@@ -56,10 +57,13 @@ internal object ComposeSessionBridge {
         pendingWebView = WeakReference(webView)
         // A Tauri WebView can be recreated while the Compose Activity survives.
         // Rebind the existing session instead of leaving emit() pointed at the old view.
-        active?.webView = WeakReference(webView)
-        // Keep the runtime surface hidden throughout Activity detach/reattach gaps.
-        // A replacement WebView must never expose the HTML boot screen behind Compose.
-        if (active != null) {
+        active?.let { current ->
+            if (current.webView.get() !== webView) {
+                current.runtimeWebViewReplaced = true
+            }
+            current.webView = WeakReference(webView)
+            // Keep the runtime surface hidden throughout Activity detach/reattach gaps.
+            // A replacement WebView must never expose the HTML boot screen behind Compose.
             hideRuntimeWebView(webView)
         }
         Log.i(TAG, "stage=webview_registered attached=true")
@@ -78,6 +82,25 @@ internal object ComposeSessionBridge {
     @Synchronized
     fun recoveryState(): RecoveryState? {
         val current = active ?: return null
+        val attachedActivity = current.activity?.get()
+        if (
+            current.runtimeWebViewReplaced &&
+            attachedActivity != null &&
+            !attachedActivity.isChangingConfigurations &&
+            (attachedActivity.isFinishing || attachedActivity.isDestroyed)
+        ) {
+            // The new Tauri runtime can arrive before the old Compose Activity's onDestroy().
+            // Detach its identity now so the stale destroy callback cannot clear the session.
+            current.activity = null
+            current.isResumed = false
+            current.activityRestartRequired = true
+            current.activityRecoveryLaunchPending = false
+            current.runtimeWebViewReplaced = false
+            Log.w(
+                TAG,
+                "stage=session_recovery result=required reason=runtime_replaced_while_activity_finishing"
+            )
+        }
         // Keep the cached session recoverable while Android replaces the host Activity/WebView.
         // A new Tauri Activity rebinds its WebView through ExoPlayerPlugin.onResume().
         val snapshot = current.pendingSnapshots.current()
@@ -184,6 +207,7 @@ internal object ComposeSessionBridge {
         current.isResumed = false
         current.activityRestartRequired = false
         current.activityRecoveryLaunchPending = false
+        current.runtimeWebViewReplaced = false
         // Tauri's WebView remains mounted as the data/JavaScript runtime, but must
         // never draw a second UI underneath the full-screen native Compose shell.
         hideRuntimeWebView(current.webView.get())

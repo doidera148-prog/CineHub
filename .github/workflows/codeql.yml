@@ -113,6 +113,16 @@ jobs:
         working-directory: src-tauri
         run: cargo tauri android init
 
+      - name: Fetch locked Rust dependencies for the Android lifecycle patch
+        if: matrix.language == 'java-kotlin'
+        working-directory: src-tauri
+        run: cargo fetch --locked
+
+      - name: Apply the reviewed Tauri Android lifecycle patch
+        if: matrix.language == 'java-kotlin'
+        working-directory: src-tauri
+        run: python3 ../.github/scripts/patch-tauri-android-lifecycle.py --cargo-lock Cargo.lock
+
       - name: Build Android APK and capture Kotlin compilation for CodeQL
         if: matrix.language == 'java-kotlin'
         working-directory: src-tauri

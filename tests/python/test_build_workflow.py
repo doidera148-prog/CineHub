@@ -35,6 +35,27 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
+    def test_codeql_applies_tauri_lifecycle_patch_before_android_compilation(self):
+        codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
+            encoding="utf-8"
+        )
+        android_init = codeql.index("run: cargo tauri android init")
+        cargo_fetch = codeql.index("cargo fetch --locked", android_init)
+        lifecycle_patch = codeql.index(
+            "patch-tauri-android-lifecycle.py --cargo-lock Cargo.lock",
+            android_init,
+        )
+        android_build = codeql.index(
+            "cargo tauri android build --apk --split-per-abi", android_init
+        )
+        self.assertLess(android_init, cargo_fetch)
+        self.assertLess(cargo_fetch, lifecycle_patch)
+        self.assertLess(
+            lifecycle_patch,
+            android_build,
+            "CodeQL must compile the same patched Tauri Android sources as the release build.",
+        )
+
     def test_workflow_has_expected_triggers_and_cancels_obsolete_builds(self):
         for trigger in (
             "push:",
