@@ -70,6 +70,20 @@ def patch_plugin_manager(manager_file: Path) -> None:
     source = manager_file.read_text(encoding="utf-8")
     source = replace_once(
         source,
+        "import android.content.Intent\n",
+        "import android.content.Intent\nimport android.content.ContextWrapper\n",
+        "PluginManager ContextWrapper import",
+    )
+    source = replace_once(
+        source,
+        "  private val plugins: HashMap<String, PluginHandle> = HashMap()\n"
+        "  private var requestPermissionsCallback: RequestPermissionsCallback? = null\n",
+        "  private val plugins: HashMap<String, PluginHandle> = HashMap()\n"
+        "  private var requestPermissionsCallback: RequestPermissionsCallback? = null\n",
+        "PluginManager context helper insertion anchor",
+    )
+    source = replace_once(
+        source,
         "  fun onCreate(activity: AppCompatActivity) {\n"
         "    launchers[activity] = registerResultLaunchers(activity)\n"
         "    if (this.activity == null) {\n"
@@ -101,6 +115,54 @@ def patch_plugin_manager(manager_file: Path) -> None:
         source,
         "  @JniMethod\n"
         "  fun onWebViewCreated(webView: WebView) {\n"
+        "    for ((_, plugin) in plugins) {\n"
+        "      if (!plugin.loaded) {\n"
+        "        plugin.load(webView)\n"
+        "      }\n"
+        "    }\n"
+        "  }\n",
+        "  private fun activityFromContext(context: Context): AppCompatActivity? {\n"
+        "    var current = context\n"
+        "    while (true) {\n"
+        "      if (current is AppCompatActivity) return current\n"
+        "      val wrapper = current as? ContextWrapper ?: return null\n"
+        "      val next = wrapper.baseContext\n"
+        "      if (next === current) return null\n"
+        "      current = next\n"
+        "    }\n"
+        "  }\n\n"
+        "  private fun updateActivityFromWebView(webView: WebView) {\n"
+        "    activityFromContext(webView.context)\n"
+        "      ?.takeUnless { it.isFinishing || it.isDestroyed || it.isChangingConfigurations }\n"
+        "      ?.let { activity = it }\n"
+        "  }\n\n"
+        "  @JniMethod\n"
+        "  fun onWebViewCreated(webView: WebView) {\n"
+        "    // The WebView context is the earliest reliable identity for a new Wry host.\n"
+        "    updateActivityFromWebView(webView)\n"
+        "    for ((_, plugin) in plugins) {\n"
+        "      if (!plugin.loaded || true) {\n"
+        "        plugin.load(webView)\n"
+        "      }\n"
+        "    }\n"
+        "  }\n",
+        "PluginManager WebView identity lifecycle",
+    )
+    source = replace_once(
+        source,
+        "    val handle = PluginHandle(this, name, plugin, config, jsonMapper)\n"
+        "    plugins[name] = handle\n"
+        "    if (webView != null) {\n"
+        "      handle.load(webView)\n"
+        "    }\n",
+        "    val handle = PluginHandle(this, name, plugin, config, jsonMapper)\n"
+        "    plugins[name] = handle\n"
+        "    if (webView != null) {\n"
+        "      updateActivityFromWebView(webView)\n"
+        "      handle.load(webView)\n"
+        "    }\n",
+        "PluginManager initial WebView Activity binding",
+    )
         "    for ((_, plugin) in plugins) {\n"
         "      if (!plugin.loaded) {\n"
         "        plugin.load(webView)\n"
