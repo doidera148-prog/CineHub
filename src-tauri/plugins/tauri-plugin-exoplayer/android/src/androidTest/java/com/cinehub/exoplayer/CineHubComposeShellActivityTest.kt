@@ -2083,6 +2083,31 @@ class CineHubComposeShellActivityTest {
                     )
                 }
 
+                scenario.recreate()
+                scenario.onActivity { activity ->
+                    assertFalse(
+                        "Recreated Compose Activity must stay alive for native Back navigation",
+                        activity.isFinishing
+                    )
+                    assertTrue(
+                        "The new Compose Activity must reclaim the current session before Back",
+                        ComposeSessionBridge.foregroundActivity() === activity
+                    )
+                    assertEquals(View.INVISIBLE, webView[0]?.visibility)
+                    assertTrue(
+                        "The recreated Compose Back handler must accept the nested route snapshot",
+                        activity.updateComposeSnapshot(
+                            "settings",
+                            """{"title":"Configurações"}"""
+                        )
+                    )
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertFalse(
+                        "Back after Activity recreation must not finish the Compose shell",
+                        activity.isFinishing
+                    )
+                }
+
                 val eventJson = arrayOfNulls<String>(1)
                 val eventReady = java.util.concurrent.CountDownLatch(1)
                 instrumentation.runOnMainSync {
