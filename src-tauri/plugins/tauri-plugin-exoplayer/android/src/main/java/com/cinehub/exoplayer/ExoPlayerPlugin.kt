@@ -56,6 +56,7 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.PluginManager
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
@@ -396,7 +397,8 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private val runtimeWebViewsByActivity = WeakHashMap<Activity, WeakReference<WebView>>()
 
     private fun currentHostActivity(): Activity? =
-        hostActivityReference?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+        PluginManager.activity?.takeIf { !it.isFinishing && !it.isDestroyed }
+            ?: hostActivityReference?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
 
     private fun currentDiagnosticWebView(): WebView? = diagnosticWebViewReference?.get()
 
@@ -450,10 +452,17 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         runtimeLifecycleCallbacks = callbacks
     }
 
-    private fun bindRuntimeWebView(activity: Activity, source: String) {
+    private fun bindRuntimeWebView(
+        activity: Activity,
+        source: String,
+        suppliedWebView: WebView? = null
+    ) {
         if (!isTauriHostActivity(activity) || activity.isDestroyed) return
 
-        val webViews = ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
+        // PluginManager passes the exact WebView as soon as Wry creates it. Lifecycle callbacks
+        // keep the view-tree lookup only as a fallback for an already-attached runtime.
+        val webViews = suppliedWebView?.let(::listOf)
+            ?: ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
         val webView = webViews.firstOrNull()
         if (webView == null) {
             Log.w(COMPOSE_INIT_TAG, "stage=runtime_webview_rebind result=deferred source=$source")
@@ -503,10 +512,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 listOfNotNull(trackedWebView)
             ).distinctBy { System.identityHashCode(it) }
         webViews.forEach { webView ->
-            ComposeSessionBridge.unregisterWebView(webView)
-            if (currentDiagnosticWebView() === webView) {
-                diagnosticWebViewReference = null
-            }
+            // Notify every process-wide Tauri plugin before destroying this WebView. AppPlugin
+            // must release its JS channel and old Back dispatcher so PluginManager can bind the
+            // replacement WebView to the same plugin instances.
+            PluginManager.onWebViewDestroyed(webView)
             ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView) { destroyed ->
                 Log.i(
                     COMPOSE_INIT_TAG,
@@ -1241,10 +1250,27 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         registerRuntimeLifecycleCallbacks(
             webView.context.applicationContext as Application
         )
-        diagnosticWebViewReference = WeakReference(webView)
-        ComposeSessionBridge.registerWebView(webView)
-        currentHostActivity()?.let { installNativeBackHandler(it, webView) }
+        val activity = currentHostActivity()
+        if (activity == null) {
+            Log.e(COMPOSE_INIT_TAG, "stage=plugin_load result=deferred reason=host_activity_unavailable")
+            ComposeSessionBridge.registerWebView(webView)
+            diagnosticWebViewReference = WeakReference(webView)
+            return
+        }
+        // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
+        // the exact newly created instance through PluginManager.onWebViewCreated().
+        bindRuntimeWebView(activity, "plugin_webview_created", webView)
         Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
+    }
+
+    override fun onWebViewDestroyed(webView: WebView) {
+        ComposeSessionBridge.unregisterWebView(webView)
+        if (currentDiagnosticWebView() === webView) {
+            diagnosticWebViewReference = null
+            nativeBackCallback?.remove()
+            nativeBackCallback = null
+        }
+        super.onWebViewDestroyed(webView)
     }
 
     @Command
