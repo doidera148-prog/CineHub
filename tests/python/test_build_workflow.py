@@ -35,6 +35,55 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
+    def test_mobile_recreation_gate_counts_actual_pre_destroy_cleanup_event(self):
+        script = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
+        plugin = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
+        ).read_text(encoding="utf-8")
+        cleanup_block = script.split("    runtime_cleanup_count() {", 1)[1].split(
+            "\\n    }", 1
+        )[0]
+        pattern_match = re.search(r"grep -Ec '([^']+)'", cleanup_block)
+        self.assertIsNotNone(
+            pattern_match, "O contador deve usar o evento de cleanup realmente emitido."
+        )
+        pattern = pattern_match.group(1)
+        self.assertEqual(
+            pattern,
+            r"stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=[1-9][0-9]*",
+        )
+        self.assertIn(
+            'cleanupTauriActivityRuntime(activity, "activity_pre_destroyed")',
+            plugin,
+        )
+        self.assertIn(
+            '"stage=runtime_webview_cleanup source=$source destroyed='
+            + "$" + '{webViews.size}"',
+            plugin,
+        )
+
+        log_lines = "\\n".join(
+            (
+                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=1",
+                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=2",
+                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=0",
+                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=plugin_manager destroyed=1",
+                "I/CineHubComposeInit: stage=runtime_webview_destroyed source=activity_pre_destroyed destroyed=true",
+            )
+        )
+        result = subprocess.run(
+            ["grep", "-Ec", pattern],
+            input=log_lines,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.strip(), "2")
+
     def test_codeql_applies_tauri_lifecycle_patch_before_android_compilation(self):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
