@@ -48,6 +48,13 @@ object PluginManager {
   private val plugins: HashMap<String, PluginHandle> = HashMap()
   var activity: AppCompatActivity? = null
 
+  fun onCreate(activity: AppCompatActivity) {
+    launchers[activity] = registerResultLaunchers(activity)
+    if (this.activity == null) {
+      this.activity = activity
+    }
+  }
+
   fun onResume(activity: AppCompatActivity) {
     for (plugin in plugins.values) {
       plugin.instance.triggerOnResume(activity)
@@ -147,6 +154,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("open fun onWebViewReplaced()", plugin)
         self.assertIn("open fun onWebViewDestroyed(webView: WebView)", plugin)
         self.assertIn("this.activity = activity", manager)
+        self.assertIn("fun onCreate(activity: AppCompatActivity)", manager)
         self.assertIn("plugin.load(webView)", manager)
         self.assertIn("fun onWebViewDestroyed(webView: WebView)", manager)
         self.assertIn("if (previousWebView === webView) return", handle)
