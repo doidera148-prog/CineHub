@@ -5,5 +5,10 @@
             android:name="com.cinehub.exoplayer.CineHubTvDpadTestHostActivity"
             android:exported="false"
         />
+        <activity
+            android:name="com.cinehub.exoplayer.TauriPluginLifecycleTestHostActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        />
     </application>
 </manifest>
