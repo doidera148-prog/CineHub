@@ -337,8 +337,29 @@ if [ -n "$app_pid" ]; then
 
     capture_recreation_state() {
       local stage="$1"
+      local heap_dump="/data/local/tmp/cinehub-recreation-$stage.hprof"
+      if adb -s "$MOBILE_SERIAL" shell am dumpheap -g com.cinehub.app "$heap_dump" \
+        >"$RECREATE_EVIDENCE/$stage-heap-dump.txt" 2>&1; then
+        adb -s "$MOBILE_SERIAL" shell rm -f "$heap_dump" >/dev/null 2>&1 || true
+      else
+        echo "::error::Não foi possível forçar GC antes de medir Activities/WebViews ($stage)."
+        cat "$RECREATE_EVIDENCE/$stage-heap-dump.txt"
+        return 1
+      fi
+
       adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app \
         >"$RECREATE_EVIDENCE/$stage-meminfo.txt" 2>&1
+      local activities webviews
+      activities="$(awk '/Activities:/ { for (i = 1; i <= NF; i++) if ($i == "Activities:") { print $(i + 1); exit } }' "$RECREATE_EVIDENCE/$stage-meminfo.txt")"
+      webviews="$(awk '/WebViews:/ { for (i = 1; i <= NF; i++) if ($i == "WebViews:") { print $(i + 1); exit } }' "$RECREATE_EVIDENCE/$stage-meminfo.txt")"
+      if [[ ! "$activities" =~ ^[0-9]+$ || ! "$webviews" =~ ^[0-9]+$ ]]; then
+        echo "::error::Não foi possível extrair contagens Activities/WebViews após GC ($stage)."
+        grep -E 'Activities:|WebViews:' "$RECREATE_EVIDENCE/$stage-meminfo.txt" || true
+        return 1
+      fi
+      printf 'activities=%s\nwebviews=%s\n' "$activities" "$webviews" \
+        >"$RECREATE_EVIDENCE/$stage-memory-counts.txt"
+
       adb -s "$MOBILE_SERIAL" shell dumpsys activity activities \
         >"$RECREATE_EVIDENCE/$stage-activities.txt" 2>&1
       adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
@@ -396,6 +417,8 @@ if [ -n "$app_pid" ]; then
     }
 
     capture_recreation_state baseline
+    baseline_activities="$(sed -n 's/^activities=//p' "$RECREATE_EVIDENCE/baseline-memory-counts.txt")"
+    baseline_webviews="$(sed -n 's/^webviews=//p' "$RECREATE_EVIDENCE/baseline-memory-counts.txt")"
     if ! run_configuration_change density-520 \
       adb -s "$MOBILE_SERIAL" shell wm density 520; then
       launch_status=1
@@ -429,10 +452,22 @@ if [ -n "$app_pid" ]; then
     if [ "$launch_status" -eq 0 ]; then
       final_rebinds="$(runtime_rebind_count)"
       final_cleanups="$(runtime_cleanup_count)"
-      printf 'activity_changed_rebinds=%s\npre_destroy_webview_cleanups=%s\n' \
-        "$final_rebinds" "$final_cleanups" >"$RECREATE_EVIDENCE/summary.txt"
+      final_activities="$(sed -n 's/^activities=//p' "$RECREATE_EVIDENCE/navigation-mode-restore-memory-counts.txt")"
+      final_webviews="$(sed -n 's/^webviews=//p' "$RECREATE_EVIDENCE/navigation-mode-restore-memory-counts.txt")"
+      max_activities=$((baseline_activities + 1))
+      max_webviews=$((baseline_webviews + 1))
+      printf 'activity_changed_rebinds=%s\npre_destroy_webview_cleanups=%s\nbaseline_activities=%s\nfinal_activities=%s\nbaseline_webviews=%s\nfinal_webviews=%s\nmax_activities=%s\nmax_webviews=%s\n' \
+        "$final_rebinds" "$final_cleanups" "$baseline_activities" "$final_activities" \
+        "$baseline_webviews" "$final_webviews" "$max_activities" "$max_webviews" \
+        >"$RECREATE_EVIDENCE/summary.txt"
       test "$final_rebinds" -ge 6
       test "$final_cleanups" -ge 6
+      if [ "$final_activities" -gt "$max_activities" ] ||
+        [ "$final_webviews" -gt "$max_webviews" ]; then
+        echo "::error::Activities/WebViews cresceram além da retenção upstream conhecida após seis recriações."
+        cat "$RECREATE_EVIDENCE/summary.txt"
+        launch_status=1
+      fi
       adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
         >"$RECREATE_EVIDENCE/final-compose-lifecycle.txt" 2>&1
       adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
