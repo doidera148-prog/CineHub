@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Apply CineHub's reviewed Android lifecycle patch to the locked Tauri crate.
+
+The patch is intentionally pinned to Tauri 2.12.5. It changes only the Android
+Kotlin sources in Cargo's registry cache; it never edits Cargo.lock or downloads
+anything. A dependency upgrade must update this patch and its regression tests.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import tomllib
+from pathlib import Path
+
+
+SUPPORTED_TAURI_VERSION = "2.12.5"
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise RuntimeError(
+            f"{label}: expected exactly one upstream match, found {count}"
+        )
+    return source.replace(old, new, 1)
+
+
+def patch_plugin(plugin_file: Path) -> None:
+    source = plugin_file.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "import java.util.*\n",
+        "import java.util.*\nimport java.lang.ref.WeakReference\n",
+        "Plugin WeakReference import",
+    )
+    source = replace_once(
+        source,
+        "abstract class Plugin(private val activity: Activity) {\n"
+        "  var handle: PluginHandle? = null\n"
+        "  private val listeners: MutableMap<String, MutableList<Channel>> = mutableMapOf()\n\n"
+        "  open fun load(webView: WebView) {}\n",
+        "abstract class Plugin(initialActivity: Activity) {\n"
+        "  private val initialActivityReference = WeakReference(initialActivity)\n"
+        "  var handle: PluginHandle? = null\n"
+        "  private val listeners: MutableMap<String, MutableList<Channel>> = mutableMapOf()\n\n"
+        "  /** The PluginManager owns the current host; never retain a destroyed Activity. */\n"
+        "  protected val activity: Activity\n"
+        "    get() = currentActivity()\n"
+        "      ?: throw IllegalStateException(\"No active Activity for plugin \" + javaClass.simpleName)\n\n"
+        "  protected fun currentActivity(): Activity? =\n"
+        "    PluginManager.activity?.takeUnless { it.isFinishing || it.isDestroyed }\n"
+        "      ?: initialActivityReference.get()?.takeUnless { it.isFinishing || it.isDestroyed }\n\n"
+        "  open fun load(webView: WebView) {}\n\n"
+        "  /** Called before a host WebView is destroyed or replaced. */\n"
+        "  open fun onWebViewDestroyed(webView: WebView) {\n"
+        "    listeners.clear()\n"
+        "  }\n",
+        "Plugin Activity ownership and WebView retirement API",
+    )
+    plugin_file.write_text(source, encoding="utf-8")
+
+
+def patch_plugin_manager(manager_file: Path) -> None:
+    source = manager_file.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "  fun onResume(activity: AppCompatActivity) {\n"
+        "    for (plugin in plugins.values) {\n"
+        "      plugin.instance.triggerOnResume(activity)\n"
+        "    }\n"
+        "  }\n",
+        "  fun onResume(activity: AppCompatActivity) {\n"
+        "    this.activity = activity\n"
+        "    for (plugin in plugins.values) {\n"
+        "      plugin.instance.triggerOnResume(activity)\n"
+        "    }\n"
+        "  }\n",
+        "PluginManager current Activity onResume",
+    )
+    source = replace_once(
+        source,
+        "  @JniMethod\n"
+        "  fun onWebViewCreated(webView: WebView) {\n"
+        "    for ((_, plugin) in plugins) {\n"
+        "      if (!plugin.loaded) {\n"
+        "        plugin.load(webView)\n"
+        "      }\n"
+        "    }\n"
+        "  }\n",
+        "  @JniMethod\n"
+        "  fun onWebViewCreated(webView: WebView) {\n"
+        "    // PluginHandle deduplicates by WebView identity. A recreated Activity gets\n"
+        "    // a new WebView and every process-wide plugin must rebind to that instance.\n"
+        "    for (plugin in plugins.values) {\n"
+        "      plugin.load(webView)\n"
+        "    }\n"
+        "  }\n\n"
+        "  @JniMethod\n"
+        "  fun onWebViewDestroyed(webView: WebView) {\n"
+        "    for (plugin in plugins.values) {\n"
+        "      plugin.onWebViewDestroyed(webView)\n"
+        "    }\n"
+        "  }\n",
+        "PluginManager WebView identity lifecycle",
+    )
+    source = replace_once(
+        source,
+        "    if (webView != null) {\n"
+        "      plugin.load(webView)\n"
+        "    }\n",
+        "    if (webView != null) {\n"
+        "      handle.load(webView)\n"
+        "    }\n",
+        "PluginManager initial PluginHandle load",
+    )
+    manager_file.write_text(source, encoding="utf-8")
+
+
+def patch_plugin_handle(handle_file: Path) -> None:
+    source = handle_file.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "import java.lang.reflect.Method\n",
+        "import java.lang.reflect.Method\nimport java.lang.ref.WeakReference\n",
+        "PluginHandle WeakReference import",
+    )
+    source = replace_once(
+        source,
+        "  var annotation: TauriPlugin?\n"
+        "  var loaded = false\n",
+        "  var annotation: TauriPlugin?\n"
+        "  private var loadedWebViewReference: WeakReference<WebView>? = null\n",
+        "PluginHandle WebView identity field",
+    )
+    source = replace_once(
+        source,
+        "  fun load(webView: WebView) {\n"
+        "    instance.load(webView)\n"
+        "    loaded = true\n"
+        "  }\n",
+        "  fun load(webView: WebView) {\n"
+        "    if (loadedWebViewReference?.get() === webView) return\n"
+        "    instance.load(webView)\n"
+        "    loadedWebViewReference = WeakReference(webView)\n"
+        "  }\n\n"
+        "  fun onWebViewDestroyed(webView: WebView) {\n"
+        "    if (loadedWebViewReference?.get() !== webView) return\n"
+        "    instance.onWebViewDestroyed(webView)\n"
+        "    loadedWebViewReference = null\n"
+        "  }\n",
+        "PluginHandle per-WebView load and retirement",
+    )
+    handle_file.write_text(source, encoding="utf-8")
+
+
+APP_PLUGIN = """// Copyright 2019-2024 Tauri Programme within The Commons Conservancy
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT
+
+package app.tauri
+
+import android.app.Activity
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Plugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import java.lang.ref.WeakReference
+
+@TauriPlugin
+class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
+  private val BACK_BUTTON_EVENT = "back-button"
+
+  private var webViewReference: WeakReference<WebView>? = null
+  private var resumedActivityReference: WeakReference<AppCompatActivity>? = null
+
+  private val callback = object : OnBackPressedCallback(false) {
+    override fun handleOnBackPressed() {
+      val targetActivity = resumedActivityReference?.get()
+      if (targetActivity == null) {
+        isEnabled = false
+        return
+      }
+
+      val targetWebView = webViewReference?.get()
+      if (!hasListener(BACK_BUTTON_EVENT)) {
+        if (targetWebView?.canGoBack() == true) {
+          targetWebView.goBack()
+        } else {
+          isEnabled = false
+          targetActivity.onBackPressed()
+          updateCallback()
+        }
+      } else {
+        val data = JSObject().apply {
+          put("canGoBack", targetWebView?.canGoBack() ?: false)
+        }
+        trigger(BACK_BUTTON_EVENT, data)
+      }
+    }
+  }
+
+  override fun load(webView: WebView) {
+    webViewReference = WeakReference(webView)
+    updateCallback()
+  }
+
+  override fun onWebViewDestroyed(webView: WebView) {
+    if (webViewReference?.get() === webView) {
+      webViewReference = null
+    }
+    super.onWebViewDestroyed(webView)
+    updateCallback()
+  }
+
+  override fun onResume(activity: AppCompatActivity) {
+    callback.remove()
+    resumedActivityReference = WeakReference(activity)
+    activity.onBackPressedDispatcher.addCallback(activity, callback)
+    updateCallback()
+  }
+
+  override fun onPause(activity: AppCompatActivity) {
+    if (resumedActivityReference?.get() === activity) {
+      callback.remove()
+      resumedActivityReference = null
+    }
+  }
+
+  override fun onDestroy(activity: AppCompatActivity) {
+    if (resumedActivityReference?.get() === activity) {
+      callback.remove()
+      resumedActivityReference = null
+    }
+    webViewReference = null
+  }
+
+  private fun updateCallback() {
+    val targetActivity = resumedActivityReference?.get() ?: return
+    targetActivity.runOnUiThread {
+      if (resumedActivityReference?.get() === targetActivity) {
+        callback.isEnabled =
+          hasListener(BACK_BUTTON_EVENT) || webViewReference?.get()?.canGoBack() == true
+      }
+    }
+  }
+
+  // Called by the Rust side when the app exits so the activity (and any other activity
+  // of the task, i.e. other windows) is closed gracefully instead of the process being killed.
+  @Command
+  fun exit(invoke: Invoke) {
+    val targetActivity = currentActivity()
+    if (targetActivity == null) {
+      invoke.reject("No active Android Activity is available")
+      return
+    }
+    invoke.resolve()
+    targetActivity.finishAffinity()
+  }
+}
+"""
+
+
+def patch_app_plugin(app_plugin_file: Path) -> None:
+    source = app_plugin_file.read_text(encoding="utf-8")
+    if source == APP_PLUGIN:
+        return
+    if "class AppPlugin(private val activity: Activity): Plugin(activity)" not in source:
+        raise RuntimeError("AppPlugin upstream constructor changed; review lifecycle patch")
+    app_plugin_file.write_text(APP_PLUGIN, encoding="utf-8")
+
+
+def apply_patch(tauri_source_root: Path) -> None:
+    android_root = tauri_source_root / "mobile" / "android" / "src" / "main" / "java" / "app" / "tauri"
+    plugin_root = android_root / "plugin"
+
+    required = (
+        plugin_root / "Plugin.kt",
+        plugin_root / "PluginManager.kt",
+        plugin_root / "PluginHandle.kt",
+        android_root / "AppPlugin.kt",
+    )
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise RuntimeError("Tauri Android sources are incomplete: " + ", ".join(missing))
+
+    patch_plugin(required[0])
+    patch_plugin_manager(required[1])
+    patch_plugin_handle(required[2])
+    patch_app_plugin(required[3])
+
+    # Validate the actual source after patching, not just the replacement strings.
+    checks = {
+        required[0]: ("initialActivityReference", "onWebViewDestroyed"),
+        required[1]: ("PluginManager", "plugin.load(webView)", "onWebViewDestroyed"),
+        required[2]: ("loadedWebViewReference", "onWebViewDestroyed"),
+        required[3]: ("resumedActivityReference", "override fun onResume", "override fun onWebViewDestroyed"),
+    }
+    for path, markers in checks.items():
+        patched = path.read_text(encoding="utf-8")
+        absent = [marker for marker in markers if marker not in patched]
+        if absent:
+            raise RuntimeError(f"Lifecycle patch validation failed for {path}: {absent}")
+
+
+def resolve_tauri_source(cargo_lock: Path, cargo_registry: Path) -> Path:
+    with cargo_lock.open("rb") as lock_file:
+        lock = tomllib.load(lock_file)
+    versions = {
+        package["version"]
+        for package in lock.get("package", [])
+        if package.get("name") == "tauri"
+    }
+    if versions != {SUPPORTED_TAURI_VERSION}:
+        raise RuntimeError(
+            "This reviewed Android lifecycle patch supports only tauri "
+            + SUPPORTED_TAURI_VERSION
+            + "; Cargo.lock contains "
+            + ", ".join(sorted(versions))
+        )
+
+    candidates = list(
+        cargo_registry.glob(
+            "*/tauri-" + SUPPORTED_TAURI_VERSION + "/mobile/android/src/main/java/app/tauri"
+        )
+    )
+    if len(candidates) != 1:
+        raise RuntimeError(
+            "Expected exactly one Tauri Android source tree for version "
+            + SUPPORTED_TAURI_VERSION
+            + "; found "
+            + str(len(candidates))
+        )
+    return candidates[0].parents[6]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        help="Tauri crate root (used by fixture tests); skips Cargo.lock discovery",
+    )
+    parser.add_argument(
+        "--cargo-lock",
+        type=Path,
+        default=Path("src-tauri/Cargo.lock"),
+    )
+    parser.add_argument(
+        "--cargo-registry",
+        type=Path,
+        default=Path.home() / ".cargo" / "registry" / "src",
+    )
+    args = parser.parse_args()
+
+    if args.source_root:
+        tauri_source_root = args.source_root
+    else:
+        tauri_source_root = resolve_tauri_source(args.cargo_lock, args.cargo_registry)
+    apply_patch(tauri_source_root)
+    print("Tauri Android lifecycle patch applied for " + SUPPORTED_TAURI_VERSION)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
