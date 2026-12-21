@@ -44,7 +44,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
         ).read_text(encoding="utf-8")
         cleanup_block = script.split("    runtime_cleanup_count() {", 1)[1].split(
-            "\\n    }", 1
+            "\n    }", 1
         )[0]
         pattern_match = re.search(r"grep -Ec '([^']+)'", cleanup_block)
         self.assertIsNotNone(
@@ -65,7 +65,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             plugin,
         )
 
-        log_lines = "\\n".join(
+        log_lines = "\n".join(
             (
                 "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=1",
                 "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=2",
