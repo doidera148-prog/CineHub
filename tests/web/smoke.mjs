@@ -3267,18 +3267,27 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
     await page.addInitScript(fixturesWithConsent);
     await page.goto(`${base}/#/`);
 
-    const beforeToggle = await page.evaluate(() => {
+    const beforeNavigation = await page.evaluate(() => {
         const skipLink = document.querySelector(".skip-link");
         const sidebar = document.querySelector(".sidebar");
         const mainContent = document.querySelector("#main-content");
-        const toggle = document.querySelector("#toggle-sidebar");
+        const navigation = document.querySelector("#nav-main");
+        const links = Array.from(
+            document.querySelectorAll("#nav-main [data-nav]"),
+        );
+        const isVisible = (element) => {
+            if (!element) return false;
+            const style = getComputedStyle(element);
+            const rect = element.getBoundingClientRect();
+            return (
+                style.display !== "none" &&
+                style.visibility !== "hidden" &&
+                rect.width > 0 &&
+                rect.height > 0
+            );
+        };
         return {
-            navigationMounted: Boolean(
-                skipLink &&
-                    sidebar &&
-                    toggle &&
-                    document.querySelector("#nav-main"),
-            ),
+            navigationMounted: Boolean(skipLink && sidebar && navigation),
             insertedBeforeMain: Boolean(
                 skipLink &&
                     sidebar &&
@@ -3286,10 +3295,11 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
                     skipLink.nextElementSibling === sidebar &&
                     sidebar.nextElementSibling === mainContent,
             ),
-            links: Array.from(
-                document.querySelectorAll("#nav-main [data-nav]"),
-            ).map((link) => link.dataset.nav),
-            expanded: toggle?.getAttribute("aria-expanded") || null,
+            links: links.map((link) => link.dataset.nav),
+            sidebarVisible: isVisible(sidebar),
+            linksVisible: links.length > 0 && links.every(isVisible),
+            obsoleteToggleRemoved:
+                document.querySelector("#toggle-sidebar") === null,
         };
     });
     const expectedLinks = [
@@ -3303,24 +3313,24 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
         "addons",
     ];
     if (
-        !beforeToggle.navigationMounted ||
-        !beforeToggle.insertedBeforeMain ||
-        JSON.stringify(beforeToggle.links) !== JSON.stringify(expectedLinks) ||
-        !beforeToggle.expanded
+        !beforeNavigation.navigationMounted ||
+        !beforeNavigation.insertedBeforeMain ||
+        JSON.stringify(beforeNavigation.links) !== JSON.stringify(expectedLinks) ||
+        !beforeNavigation.sidebarVisible ||
+        !beforeNavigation.linksVisible ||
+        !beforeNavigation.obsoleteToggleRemoved
     ) {
         failures.push(
             "[legacy-web-navigation] shell desktop não foi hidratado corretamente: " +
-                JSON.stringify(beforeToggle),
+                JSON.stringify(beforeNavigation),
         );
     }
 
-    await page.locator("#toggle-sidebar").click();
-    const afterToggle = await page
-        .locator("#toggle-sidebar")
-        .getAttribute("aria-expanded");
-    if (afterToggle === beforeToggle.expanded || afterToggle === null) {
+    await page.locator('#nav-main [data-nav="movies"]').click();
+    await page.waitForFunction(() => location.hash === "#/movies");
+    if ((await page.evaluate(() => location.hash)) !== "#/movies") {
         failures.push(
-            "[legacy-web-navigation] controle lateral deixou de alternar o estado no desktop",
+            "[legacy-web-navigation] destino Filmes não foi aberto pela navegação desktop",
         );
     }
     if (errors.length) {

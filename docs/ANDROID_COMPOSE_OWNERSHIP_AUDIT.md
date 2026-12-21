@@ -216,9 +216,9 @@ A referência confirma uma arquitetura de engine Web + UI Compose: a página per
 A primeira responsabilidade visual legada foi isolada sem remover o runtime nem os contratos de dados:
 
 - O skip-link e a sidebar HTML foram movidos para `template#legacy-web-navigation`, inerte por padrão.
-- O template só é materializado antes de `app.js` quando `__CINEHUB_NATIVE_COMPOSE_HOST__ !== true`; desktop/Web mantém os mesmos nós, links, ordem e toggle.
-- No host Compose, `.sidebar`, `#nav-main`, `#toggle-sidebar`, `[data-nav]` e `.skip-link` não entram no DOM ativo. Compose continua sendo o único proprietário da navegação visível.
-- O binding do toggle passou a ser condicional à existência do botão. As consultas de rota por `[data-nav]` continuam seguras quando a lista está vazia.
+- O template só é materializado antes de `app.js` quando `__CINEHUB_NATIVE_COMPOSE_HOST__ !== true`; desktop/Web recebe os oito destinos de navegação na ordem existente.
+- No host Compose, `.sidebar`, `#nav-main`, `[data-nav]` e `.skip-link` não entram no DOM ativo. Compose continua sendo o único proprietário da navegação visível Android.
+- O antigo controle `#toggle-sidebar` e seu binding foram removidos: os estilos base e Google TV o mantinham oculto, e não havia regra para a classe `nav-collapsed`; portanto, o controle não era uma ação disponível ao usuário nem alterava o layout.
 - Foram preservados `#main-content`, `#view`, a fila de eventos, snapshots, chamadas Tauri, boot/fatal de inicialização e os scripts de runtime. Nenhum arquivo JS de dados/player foi removido.
 
-**Regressões adicionadas:** `checkAndroidComposeNavigationStack` exige ausência do shell de navegação legado no DOM ativo; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação desktop, links e funcionamento do toggle. A validação CI deste novo SHA ainda é necessária; esta atualização não declara a remoção validada em dispositivo.
+**Regressões adicionadas:** `checkAndroidComposeNavigationStack` exige ausência do shell de navegação legado no DOM ativo; `checkLegacyWebNavigationHydratesDesktopShell` comprova a hidratação, visibilidade dos oito links e navegação para Filmes. A validação CI deste SHA ainda é necessária; esta atualização não declara a remoção validada em dispositivo.

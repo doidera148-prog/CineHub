@@ -2160,24 +2160,6 @@ window.addEventListener('online', syncOnline);
 window.addEventListener('offline', syncOnline);
 syncOnline();
 
-// Menu lateral recolhível no desktop (a preferência fica guardada neste aparelho).
-function applySidebar(collapsed) {
-    document.body.classList.toggle('nav-collapsed', collapsed);
-    const btn = $('#toggle-sidebar');
-    if (!btn) return;
-    btn.setAttribute('aria-expanded', String(!collapsed));
-    btn.title = collapsed ? 'Expandir menu' : 'Recolher menu';
-}
-const sidebarToggle = $('#toggle-sidebar');
-if (sidebarToggle) {
-    sidebarToggle.onclick = () => {
-        const collapsed = !document.body.classList.contains('nav-collapsed');
-        store.set('sidebarCollapsed', collapsed);
-        applySidebar(collapsed);
-    };
-    applySidebar(store.get('sidebarCollapsed', false) === true);
-}
-
 // Barra superior: transparente com gradiente sobre o destaque; sólida depois de rolar a página.
 const topbarEl = document.querySelector('.sidebar');
 const syncTopbar = () =>
