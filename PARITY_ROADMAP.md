@@ -436,7 +436,7 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 A primeira mitigação app-level foi insuficiente: no API 35, a MainActivity recriou, a WebView antiga foi destruída e o PluginManager não recarregou os plugins na WebView substituta. A falha confirmou o problema estrutural no Tauri 2.12.5 (PluginManager, PluginHandle, Plugin e AppPlugin).
 
 - Foi criado .github/scripts/patch-tauri-android-lifecycle.py, patch determinístico e idempotente do código Android Tauri 2.12.5 no Cargo registry cache. O patcher exige versão exata em Cargo.lock e marcadores upstream; source drift bloqueia o build.
-- PluginManager publica a Activity atual em onCreate/onResume, recarrega os handles para cada nova WebView e oferece callback de aposentadoria por identidade.
+- PluginManager publica a Activity atual em onCreate/onResume e também a resolve pelo Context da WebView no callback de criação/load, cobrindo a corrida antes do fim de TauriActivity.onCreate(). Recarrega os handles para cada nova WebView e oferece callback de aposentadoria por identidade.
 - PluginHandle deduplica por identidade de WebView, preserva loaded para compatibilidade e invalida listeners da página antiga antes do rebind. Callback de destroy obsoleto não limpa a WebView substituta.
 - Plugin não guarda a Activity inicial fortemente e resolve a Activity corrente pelo manager.
 - AppPlugin reanexa WebView e Back dispatcher à Activity atual, invalida canais no replacement e recalcula o estado do Back quando listeners mudam.
