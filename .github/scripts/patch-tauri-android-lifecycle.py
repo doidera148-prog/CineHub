@@ -164,6 +164,7 @@ def patch_plugin_handle(handle_file: Path) -> None:
         "    val previousWebView = previousWebViewReference?.get()\n"
         "    if (previousWebView === webView) return\n"
         "    loadedWebViewReference = null\n"
+        "    loaded = false\n"
         "    if (previousWebView != null) {\n"
         "      instance.onWebViewDestroyed(previousWebView)\n"
         "    } else if (previousWebViewReference != null) {\n"
