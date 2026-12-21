@@ -48,7 +48,7 @@ def patch_plugin(plugin_file: Path) -> None:
         "  /** The PluginManager owns the current host; never retain a destroyed Activity. */\n"
         "  private val activity: Activity\n"
         "    get() = currentActivity()\n"
-        "      ?: throw IllegalStateException(\"No active Activity for plugin \" + javaClass.simpleName)\n\n"
+        '      ?: throw IllegalStateException("No active Activity for plugin " + javaClass.simpleName)\n\n'
         "  protected fun currentActivity(): Activity? =\n"
         "    PluginManager.activity?.takeUnless { it.isFinishing || it.isDestroyed || it.isChangingConfigurations }\n"
         "      ?: initialActivityReference.get()?.takeUnless { it.isFinishing || it.isDestroyed || it.isChangingConfigurations }\n\n"
@@ -145,9 +145,7 @@ def patch_plugin_manager(manager_file: Path) -> None:
     )
     source = replace_once(
         source,
-        "    if (webView != null) {\\n"
-        "      plugin.load(webView)\\n"
-        "    }\\n",
+        "    if (webView != null) {\\n      plugin.load(webView)\\n    }\\n",
         "    if (webView != null) {\\n"
         "      updateActivityFromWebView(webView)\\n"
         "      handle.load(webView)\\n"
@@ -167,8 +165,7 @@ def patch_plugin_handle(handle_file: Path) -> None:
     )
     source = replace_once(
         source,
-        "  var annotation: TauriPlugin?\n"
-        "  var loaded = false\n",
+        "  var annotation: TauriPlugin?\n  var loaded = false\n",
         "  var annotation: TauriPlugin?\n"
         "  var loaded = false\n"
         "  private var loadedWebViewReference: WeakReference<WebView>? = null\n",
@@ -369,13 +366,23 @@ def patch_app_plugin(app_plugin_file: Path) -> None:
     missing = [marker for marker in expected_upstream_markers if marker not in source]
     if missing:
         raise RuntimeError(
-            "AppPlugin upstream source drifted; refusing to overwrite it: " + ", ".join(missing)
+            "AppPlugin upstream source drifted; refusing to overwrite it: "
+            + ", ".join(missing)
         )
     app_plugin_file.write_text(APP_PLUGIN, encoding="utf-8")
 
 
 def apply_patch(tauri_source_root: Path) -> None:
-    android_root = tauri_source_root / "mobile" / "android" / "src" / "main" / "java" / "app" / "tauri"
+    android_root = (
+        tauri_source_root
+        / "mobile"
+        / "android"
+        / "src"
+        / "main"
+        / "java"
+        / "app"
+        / "tauri"
+    )
     plugin_root = android_root / "plugin"
 
     required = (
@@ -386,7 +393,9 @@ def apply_patch(tauri_source_root: Path) -> None:
     )
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
-        raise RuntimeError("Tauri Android sources are incomplete: " + ", ".join(missing))
+        raise RuntimeError(
+            "Tauri Android sources are incomplete: " + ", ".join(missing)
+        )
 
     patch_plugin(required[0])
     patch_plugin_manager(required[1])
@@ -395,7 +404,11 @@ def apply_patch(tauri_source_root: Path) -> None:
 
     # Validate the actual source after patching, not just the replacement strings.
     checks = {
-        required[0]: ("initialActivityReference", "onWebViewReplaced", "onWebViewDestroyed"),
+        required[0]: (
+            "initialActivityReference",
+            "onWebViewReplaced",
+            "onWebViewDestroyed",
+        ),
         required[1]: (
             "this.activity = activity",
             "activityFromContext(webView.context)",
@@ -403,7 +416,11 @@ def apply_patch(tauri_source_root: Path) -> None:
             "plugin.load(webView)",
             "onWebViewDestroyed",
         ),
-        required[2]: ("loadedWebViewReference", "instance.onWebViewReplaced()", "onWebViewDestroyed"),
+        required[2]: (
+            "loadedWebViewReference",
+            "instance.onWebViewReplaced()",
+            "onWebViewDestroyed",
+        ),
         required[3]: (
             "resumedActivityReference",
             "override fun onResume",
@@ -415,7 +432,9 @@ def apply_patch(tauri_source_root: Path) -> None:
         patched = path.read_text(encoding="utf-8")
         absent = [marker for marker in markers if marker not in patched]
         if absent:
-            raise RuntimeError(f"Lifecycle patch validation failed for {path}: {absent}")
+            raise RuntimeError(
+                f"Lifecycle patch validation failed for {path}: {absent}"
+            )
 
 
 def resolve_tauri_source(cargo_lock: Path, cargo_registry: Path) -> Path:
@@ -436,7 +455,9 @@ def resolve_tauri_source(cargo_lock: Path, cargo_registry: Path) -> Path:
 
     candidates = list(
         cargo_registry.glob(
-            "*/tauri-" + SUPPORTED_TAURI_VERSION + "/mobile/android/src/main/java/app/tauri"
+            "*/tauri-"
+            + SUPPORTED_TAURI_VERSION
+            + "/mobile/android/src/main/java/app/tauri"
         )
     )
     if len(candidates) != 1:
