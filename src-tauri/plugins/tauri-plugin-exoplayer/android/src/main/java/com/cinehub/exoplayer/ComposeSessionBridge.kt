@@ -78,7 +78,8 @@ internal object ComposeSessionBridge {
     @Synchronized
     fun recoveryState(): RecoveryState? {
         val current = active ?: return null
-        if (current.webView.get() == null) return null
+        // Keep the cached session recoverable while Android replaces the host Activity/WebView.
+        // A new Tauri Activity rebinds its WebView through ExoPlayerPlugin.onResume().
         val snapshot = current.pendingSnapshots.current()
         return RecoveryState(
             sessionId = current.id,
@@ -447,6 +448,20 @@ internal object ComposeSessionBridge {
             hide.run()
         } else {
             mainHandler.post(hide)
+        }
+    }
+
+    /**
+     * Drops references to a destroyed runtime WebView without discarding its Compose session.
+     * The latest snapshot remains available for the replacement Tauri Activity to recover.
+     */
+    @Synchronized
+    fun unregisterWebView(webView: WebView) {
+        if (pendingWebView?.get() === webView) pendingWebView = null
+        val current = active ?: return
+        if (current.webView.get() === webView) {
+            current.webView = WeakReference(null)
+            Log.i(TAG, "stage=webview_unregistered session_preserved=true")
         }
     }
 
