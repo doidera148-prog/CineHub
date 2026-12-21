@@ -73,6 +73,8 @@ class TauriPluginLifecycleInstrumentedTest {
                 val replacementWebView = WebView(replacementActivity)
                 replacementWebViewReference[0] = replacementWebView
                 PluginManager.onWebViewCreated(replacementWebView)
+                // A late destroy notification for the previous identity must not clear the new binding.
+                PluginManager.onWebViewDestroyed(oldWebView)
                 oldWebView.destroy()
 
                 val plugin = requireNotNull(pluginReference[0])
