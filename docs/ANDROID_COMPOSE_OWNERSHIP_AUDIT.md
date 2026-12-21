@@ -255,7 +255,7 @@ A classe base app.tauri.plugin.Plugin recebe e mantém uma referência forte pri
 
 ### Reprodução de configuração no CI — Android 15 Mobile + Google TV
 
-- O runner Mobile foi elevado para AVD Android 15 / API 35 (Google APIs, x86_64). O AVD Google TV permanece API 34 e executa sua suíte Leanback separadamente.
+- O runner Mobile foi elevado para AVD Android 15 / API 35 (Google APIs, x86_64, userdebug). O script exige ro.debuggable=1 antes de chamar am dumpheap -g; assim o Android pode forçar GC para medir Activities/WebViews mesmo com o APK release instalado. O AVD Google TV permanece API 34 e executa sua suíte Leanback separadamente.
 - Após instalar e abrir o APK de produção no AVD Mobile, o script alterna densidade 520 → reset, escala de fonte 1.3 → valor original e os overlays de navegação gestural ↔ threebutton.
 - Cada uma das seis transições precisa produzir um novo log de rebind com activity_changed=true e um cleanup em onActivityPreDestroyed que registre pelo menos uma WebView destruída. Ausência de qualquer um dos dois bloqueia o job.
 - Antes de cada captura, o script tenta forçar GC com am dumpheap -g, remove o HPROF temporário e extrai Activities/WebViews de dumpsys meminfo. O gate final aceita no máximo baseline + 1 para cada contador, tolerando a instância inicial ainda retida pelo Plugin/AppPlugin do Tauri, mas bloqueia crescimento adicional ao longo das seis recriações. Cada transição exige confirmação do log de destruição síncrona (destroy=true) e do novo binding (activity*changed=true); Activities, WebViews, eventos wm*\* e logs Compose ficam anexados como evidência.
