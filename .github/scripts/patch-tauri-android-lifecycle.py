@@ -357,7 +357,7 @@ def patch_app_plugin(app_plugin_file: Path) -> None:
         "class AppPlugin(private val activity: Activity): Plugin(activity)",
         'private val BACK_BUTTON_EVENT = "back-button"',
         "private var webView: WebView? = null",
-        "private val callback = object : OnBackPressedCallback(true)",
+        "val callback = object : OnBackPressedCallback(true)",
         "(activity as AppCompatActivity).onBackPressedDispatcher.addCallback(activity, callback)",
         "override fun load(webView: WebView)",
         "@Command\n  fun exit(invoke: Invoke)",
