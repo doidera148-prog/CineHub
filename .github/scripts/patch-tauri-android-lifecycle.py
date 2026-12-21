@@ -397,7 +397,13 @@ def apply_patch(tauri_source_root: Path) -> None:
     # Validate the actual source after patching, not just the replacement strings.
     checks = {
         required[0]: ("initialActivityReference", "onWebViewReplaced", "onWebViewDestroyed"),
-        required[1]: ("this.activity = activity", "plugin.load(webView)", "onWebViewDestroyed"),
+        required[1]: (
+            "this.activity = activity",
+            "activityFromContext(webView.context)",
+            "updateActivityFromWebView(webView)",
+            "plugin.load(webView)",
+            "onWebViewDestroyed",
+        ),
         required[2]: ("loadedWebViewReference", "instance.onWebViewReplaced()", "onWebViewDestroyed"),
         required[3]: (
             "resumedActivityReference",
