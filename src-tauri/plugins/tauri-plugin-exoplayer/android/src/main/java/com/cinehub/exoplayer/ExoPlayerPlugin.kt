@@ -412,6 +412,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
 
             override fun onActivityStarted(activity: Activity) = Unit
 
+            override fun onActivityPostStarted(activity: Activity) {
+                bindRuntimeWebView(activity, "activity_post_started")
+            }
+
             override fun onActivityResumed(activity: Activity) = Unit
 
             override fun onActivityPostResumed(activity: Activity) {
