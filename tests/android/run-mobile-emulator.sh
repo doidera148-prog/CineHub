@@ -385,18 +385,25 @@ if [ -n "$app_pid" ]; then
       local stage="$1"
       local previous_rebinds="$2"
       local previous_cleanups="$3"
-      local rebinds=0 cleanups=0
+      local rebinds=0 cleanups=0 resumed_activity=""
       for attempt in $(seq 1 30); do
         check_app_alive "após recriação Tauri por $stage"
         rebinds="$(runtime_rebind_count)"
         cleanups="$(runtime_cleanup_count)"
+        resumed_activity="$(
+          adb -s "$MOBILE_SERIAL" shell dumpsys activity activities |
+            grep -E 'mResumedActivity|topResumedActivity' || true
+        )"
         if [ "$rebinds" -gt "$previous_rebinds" ] &&
-          [ "$cleanups" -gt "$previous_cleanups" ]; then
+          [ "$cleanups" -gt "$previous_cleanups" ] &&
+          grep -Fq "CineHubComposeShellActivity" <<<"$resumed_activity"; then
           return 0
         fi
         sleep 1
       done
-      echo "::error::A recriação por $stage não concluiu cleanup da WebView antiga e rebind da nova Activity."
+      echo "::error::A recriação por $stage não concluiu cleanup/rebind ou não restaurou CineHubComposeShellActivity em foreground."
+      adb -s "$MOBILE_SERIAL" shell dumpsys activity activities \
+        >"$RECREATE_EVIDENCE/failure-$stage-activities.txt" 2>&1
       adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
         >"$RECREATE_EVIDENCE/failure-$stage-compose-lifecycle.txt" 2>&1
       return 1
