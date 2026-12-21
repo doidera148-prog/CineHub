@@ -249,6 +249,10 @@ A issue upstream [tauri-apps/tauri #16668](https://github.com/tauri-apps/tauri/i
 - Teste Node: hook de retirement idempotente, invalidação do runtime antigo, rejeição de novos comandos Tauri após retirement e bloqueio de eventos/progresso de sessão anterior.
 - A execução dos novos testes e CI no SHA final desta mitigação permanece pendente até a conclusão dos workflows. Os testes de ponte/helper não equivalem, isoladamente, a uma reprodução end-to-end da recriação interna do Tauri em Android 15/16.
 
+### Back após Activity recriada
+
+A issue #16668 também registra que o callback de Back do AppPlugin Tauri continua associado à primeira Activity e não é reinstalado na Activity nova. O CineHub mantém uma fronteira distinta para a UI Android nativa: `ComposePlatformHooks.installBackHandler()` é chamado no `onCreate` de cada `CineHubComposeShellActivity`, resolve a rota atual do snapshot e emite o evento sequenciado pela sessão Compose. O teste `productionBackDispatcherSendsCurrentRouteToHiddenRuntimeWebView` agora recria a Activity antes de repetir Back e verifica que o evento `navigate/back` ainda chega ao runtime oculto e que a shell permanece aberta. Isso cobre o Back da UI Compose; não corrige o callback AppPlugin para uma UI Web/Tauri arbitrária, que continua como limitação upstream.
+
 ### Limitação upstream que permanece
 
 A classe base app.tauri.plugin.Plugin recebe e mantém uma referência forte privada à Activity original; o PluginManager também mantém a instância do plugin durante a vida do processo. O CineHub não consegue substituir esse campo privado pelo contrato público do plugin. A mitigação remove referências fortes adicionais introduzidas pelo CineHub, remove/destrói a WebView da árvore antiga e reanexa o runtime novo, mas **não comprova que a referência da Activity guardada dentro da classe base do Tauri foi liberada**. Uma correção integral desse ownership exige mudança upstream/fork ou API pública do Tauri.
