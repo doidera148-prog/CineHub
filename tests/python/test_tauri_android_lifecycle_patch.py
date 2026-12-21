@@ -163,6 +163,8 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         self.assertIn("resumedActivityReference", app_plugin)
         self.assertIn("override fun onWebViewReplaced()", app_plugin)
         self.assertIn("override fun onWebViewDestroyed(webView: WebView)", app_plugin)
+        self.assertIn("(currentActivity() as? AppCompatActivity)?.let(::bindActivity)", app_plugin)
+        self.assertIn("override fun registerListener(invoke: Invoke)", app_plugin)
         self.assertNotIn("private val activity: Activity", app_plugin)
 
     def test_patch_is_idempotent(self):
