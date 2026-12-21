@@ -471,14 +471,18 @@ if [ -n "$app_pid" ]; then
         cat "$RECREATE_EVIDENCE/summary.txt"
         launch_status=1
       fi
-      adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
-        >"$RECREATE_EVIDENCE/final-compose-lifecycle.txt" 2>&1
-      adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
-        >"$RECREATE_EVIDENCE/final-activity-events.txt" 2>&1
-      restore_device_configuration
-      sleep 3
-      check_app_alive "após restaurar densidade, escala de fonte e navegação"
-      echo "Recriação Android 15 concluída: cleanup pré-destruição e rebind foram observados em seis transições."
+      if [ "$launch_status" -eq 0 ]; then
+        adb -s "$MOBILE_SERIAL" logcat -d -v threadtime -s CineHubComposeInit:I '*:S' \
+          >"$RECREATE_EVIDENCE/final-compose-lifecycle.txt" 2>&1
+        adb -s "$MOBILE_SERIAL" logcat -d -b events -v brief \
+          >"$RECREATE_EVIDENCE/final-activity-events.txt" 2>&1
+        restore_device_configuration
+        sleep 3
+        check_app_alive "após restaurar densidade, escala de fonte e navegação"
+        echo "Recriação Android 15 concluída: cleanup pré-destruição, rebind e contagem de memória estável nas seis transições."
+      else
+        echo "::error::O gate de recriação Android 15 ou a estabilidade de Activities/WebViews falhou."
+      fi
     fi
   fi
 else
