@@ -272,3 +272,42 @@ A classe base app.tauri.plugin.Plugin recebe e mantém uma referência forte pri
 - Depois de cada transição, am dumpheap -g força GC e dumpsys meminfo mede Activities/WebViews. Cada amostra deve permanecer em no máximo baseline + 1 para ambos os contadores, tolerando apenas a retenção upstream inicial conhecida; crescimento cumulativo reprova imediatamente. O HPROF temporário é removido e os dumps, eventos Android e logs Compose são anexados.
 - A consulta JUnit Mobile também deixa de falhar por texto duplicado: o título do Hero recebe tag semântica própria e o teste exige o texto exato nesse nó.
   **Estado:** correção do teste Hero e do gate end-to-end implementada na branch; Build Android API 35 e Google TV API 34 ainda pendentes no novo HEAD. A3/A4 permanecem abertos até as seis recriações reais da MainActivity passarem e os artefatos serem inspecionados. A PR #365 permanece aberta e não integrada.
+
+
+## 12. Correção estrutural do lifecycle Tauri Android — 21/12/2026
+
+A falha reproduzida no gate API 35 não era somente uma busca precoce na árvore de views. O Tauri 2.12.5 mantém PluginManager e PluginHandle durante o processo; onWebViewCreated() só chamava load() quando o booleano global loaded era falso; a classe base Plugin mantinha a Activity inicial; e AppPlugin conservava WebView e dispatcher de Back da primeira Activity.
+
+### Alteração implementada
+
+- .github/scripts/patch-tauri-android-lifecycle.py aplica uma correção versionada somente ao código Android do crate Tauri 2.12.5 presente no cache Cargo. A versão é validada contra Cargo.lock, cada bloco upstream é substituído apenas se houver exatamente uma correspondência e a rotina é idempotente. Mudanças de upstream bloqueiam o build em vez de aplicar um patch aproximado.
+- Plugin mantém a Activity inicial em WeakReference; currentActivity() resolve a Activity publicada pelo PluginManager e rejeita hosts em isChangingConfigurations, isFinishing ou isDestroyed.
+- PluginManager.onCreate() e onResume() atualizam a Activity corrente. onWebViewCreated() encaminha toda WebView nova aos handles existentes; onWebViewDestroyed() encaminha a aposentadoria por identidade.
+- PluginHandle preserva a propriedade pública loaded, mas decide a carga pela identidade da WebView guardada em WeakReference. A mesma WebView não é carregada duas vezes; uma WebView substituta invalida os canais da anterior antes do novo load(). Callbacks atrasados para uma WebView antiga não podem apagar uma associação nova.
+- AppPlugin deixa de reter Activity/WebView fortes. O callback de Back é anexado à Activity retomada atual, removido no pause/destroy e atualizado quando WebView/listener muda. load() também cobre a situação em que a WebView é carregada depois de onResume().
+- ExoPlayerPlugin recebe a WebView exata fornecida por PluginManager, resolve a Activity pelo Context dessa WebView e usa a busca na hierarquia apenas como fallback. A destruição/retirement da WebView passa pelo novo hook do PluginManager; o callback route-aware do CineHub é reinstalado depois do resume e do carregamento dos plugins Tauri.
+
+### Testes adicionados
+
+- tests/python/test_tauri_android_lifecycle_patch.py: patch de fixtures, idempotência, falha fechada quando o código base de Plugin/AppPlugin muda.
+- TauriPluginLifecycleInstrumentedTest: usa um host Android que encaminha lifecycle ao PluginManager e testa o mesmo PluginHandle após recriação, a ligação exata do ExoPlayerPlugin e a reanexação do AppPlugin/WebView/Back dispatcher.
+- tests/python/test_build_workflow.py: verifica versão suportada, posição da etapa no build e presença dos hooks críticos.
+
+### Aplicação em build local
+
+Depois de buscar os crates bloqueados, executar na raiz do repositório:
+
+    cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+    python3 .github/scripts/patch-tauri-android-lifecycle.py
+    cd src-tauri
+    cargo tauri android build --apk --split-per-abi
+
+O workflow Android executa o patcher automaticamente depois do cargo fetch --locked. O script altera somente o cache local do crate; não modifica Cargo.lock, fontes do registry no repositório ou a versão do Tauri.
+
+### Limites restantes e aceite
+
+- O patch cobre o roteamento de lifecycle e WebView para os plugins Android carregados pelo PluginManager, incluindo AppPlugin. Não altera o roteamento privado de respostas IPC já enviadas ao Rust antes da destruição: um invoke em voo ainda precisa de isolamento por WebView no núcleo Tauri.
+- Em API 24–28, o callback onActivityPreDestroyed não existe. A identidade/rebind por PluginHandle reduz a dependência desse callback, mas a ordem de teardown posterior do Wry nesses Androids ainda requer execução dedicada.
+- Os testes instrumentados adicionados exercitam o PluginManager real e os plugins Tauri, mas usam um host AppCompatActivity de teste, não uma instância Wry em produção. O gate API 35 do APK real continua obrigatório.
+
+**Estado:** correção de código, patcher e regressões adicionadas ao branch; CI no HEAD resultante ainda precisa compilar o código Tauri patchado e executar os novos testes nos AVDs. Não declarar o lifecycle aprovado até o gate Mobile API 35 provar relaunch/rebind/retorno Compose e a suíte Google TV API 34 passar. A PR #365 permanece aberta e sem merge.
