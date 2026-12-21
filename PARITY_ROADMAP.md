@@ -430,3 +430,22 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - Limite upstream: WebView.destroy() encerra o runtime antigo, mas não cancela um invoke já enviado ao Rust; Tauri ainda pode rotear a resposta para a WebView substituta sem o callback ID. Isso requer isolamento/cancelamento por WebView no núcleo Tauri e permanece fora do alcance do plugin.
 - O evento onBackButtonPress do AppPlugin também não é reanexado pelo Tauri após a recriação. O Back da UI Compose do CineHub tem caminho independente (ComposePlatformHooks instalado por cada Compose Activity) e teste de regressão após ActivityScenario.recreate; isso não corrige rotas Web arbitrárias.
 - Gate restante: no AVD Mobile Android 15/API 35, antes de cada uma das seis mudanças, trazer com.cinehub.app/.MainActivity singleTask ao foreground com FLAG_ACTIVITY_CLEAR_TOP; não aplicar o trigger enquanto a Compose shell estiver no topo. Confirmar o mesmo PID do processo, um wm_relaunch_resume_activity real da MainActivity, cleanup pré-destruição, rebind com Activity e WebView novas e retorno da Compose shell após o open_compose_session Tauri. Forçar GC em cada transição e impedir qualquer amostra acima de baseline + 1 em Activities/WebViews. Executar junto da suíte Google TV API 34 no mesmo SHA e inspecionar JUnit, dumps, eventos e logcat. A mitigação continua app-level e não prova liberação de referências privadas do Tauri Core nem isolamento de IPC já enviado.
+
+
+## Mitigação estrutural do lifecycle de plugins Tauri Android — atualização 21/12/2026
+
+A primeira mitigação app-level foi insuficiente: no API 35, a MainActivity recriou, a WebView antiga foi destruída e o PluginManager não recarregou os plugins na WebView substituta. A falha confirmou o problema estrutural no Tauri 2.12.5 (PluginManager, PluginHandle, Plugin e AppPlugin).
+
+- Foi criado .github/scripts/patch-tauri-android-lifecycle.py, patch determinístico e idempotente do código Android Tauri 2.12.5 no Cargo registry cache. O patcher exige versão exata em Cargo.lock e marcadores upstream; source drift bloqueia o build.
+- PluginManager publica a Activity atual em onCreate/onResume, recarrega os handles para cada nova WebView e oferece callback de aposentadoria por identidade.
+- PluginHandle deduplica por identidade de WebView, preserva loaded para compatibilidade e invalida listeners da página antiga antes do rebind. Callback de destroy obsoleto não limpa a WebView substituta.
+- Plugin não guarda a Activity inicial fortemente e resolve a Activity corrente pelo manager.
+- AppPlugin reanexa WebView e Back dispatcher à Activity atual, invalida canais no replacement e recalcula o estado do Back quando listeners mudam.
+- ExoPlayerPlugin recebe o objeto WebView criado pelo Wry diretamente pelo PluginManager; busca na decorView fica como fallback. Aposenta/destrói a WebView antiga pelo novo hook e reinstala o Back route-aware depois do resume/load Tauri.
+- Regressões adicionadas: fixtures Python (patch, idempotência, source drift), TauriPluginLifecycleInstrumentedTest (PluginHandle, Activity, AppPlugin, ExoPlayerPlugin) e verificações do workflow.
+
+**Build local Android:** após cargo fetch --locked --manifest-path src-tauri/Cargo.toml, executar python3 .github/scripts/patch-tauri-android-lifecycle.py na raiz antes de cargo tauri android build. O workflow CI executa essa etapa automaticamente.
+
+**Limites:** o patch não isola respostas de IPC que já estavam em voo no momento da destruição; isso continua exigindo suporte no núcleo Tauri. A ordem temporal de teardown API 24–28 ainda precisa de execução dedicada. Os testes com PluginManager exercitam plugins reais, mas usam um host AppCompatActivity de teste; o gate de APK real API 35 continua sendo o aceite de produção.
+
+**Estado:** implementação e regressões no branch; CI final e seis transições de configuração ainda pendentes. Não marcar o lifecycle concluído até o Android API 35 provar rebind no mesmo PID e a suíte Google TV API 34 passar.
