@@ -3771,6 +3771,7 @@ internal fun CineHubPlatformSessionScreen(
                                     ) {
                                         Text(
                                             featuredItem.title,
+                                            modifier = Modifier.testTag("compose-mobile-featured-title"),
                                             color = Color.White,
                                             fontSize = 25.sp,
                                             fontWeight = FontWeight.ExtraBold,
