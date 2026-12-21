@@ -111,7 +111,8 @@ test("Android lifecycle hooks rebind and destroy replaced WebViews", () => {
     assert.match(plugin, /onActivityPostCreated\(/);
     assert.match(plugin, /onActivityPostStarted\(/);
     assert.match(plugin, /onActivityPreDestroyed\(/);
-    assert.match(plugin, /bindRuntimeWebView\(activity, "plugin_on_resume"\)/);
+    assert.match(plugin, /onActivityResumed\(activity: Activity\)/);
+    assert.match(plugin, /bindRuntimeWebView\(activity, "activity_resumed"\)/);
     assert.match(plugin, /ComposeSessionBridge\.unregisterWebView\(webView\)/);
     assert.match(lifecycle, /findWebViews\(root: View\)/);
     assert.match(lifecycle, /webView\.destroy\(\)/);
