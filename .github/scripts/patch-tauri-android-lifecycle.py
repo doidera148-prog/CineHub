@@ -222,6 +222,7 @@ class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
 
   override fun load(webView: WebView) {
     webViewReference = WeakReference(webView)
+    (currentActivity() as? AppCompatActivity)?.let(::bindActivity)
     updateCallback()
   }
 
@@ -239,11 +240,19 @@ class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
     updateCallback()
   }
 
-  override fun onResume(activity: AppCompatActivity) {
+  private fun bindActivity(activity: AppCompatActivity) {
+    if (resumedActivityReference?.get() === activity) {
+      updateCallback()
+      return
+    }
     callback.remove()
     resumedActivityReference = WeakReference(activity)
     activity.onBackPressedDispatcher.addCallback(activity, callback)
     updateCallback()
+  }
+
+  override fun onResume(activity: AppCompatActivity) {
+    bindActivity(activity)
   }
 
   override fun onPause(activity: AppCompatActivity) {
@@ -260,6 +269,16 @@ class AppPlugin(initialActivity: Activity) : Plugin(initialActivity) {
     }
     // WebView ownership is released by PluginManager.onWebViewDestroyed(), which
     // carries the exact view identity and may run before or after another host resumes.
+  }
+
+  override fun registerListener(invoke: Invoke) {
+    super.registerListener(invoke)
+    updateCallback()
+  }
+
+  override fun removeListener(invoke: Invoke) {
+    super.removeListener(invoke)
+    updateCallback()
   }
 
   private fun updateCallback() {
