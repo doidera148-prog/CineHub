@@ -419,3 +419,13 @@ Inventário-base versionado em docs/ANDROID_COMPOSE_INVENTORY.md (HEAD de audito
 - Verifica que `loadHomeUiState` captura `ClassCastException`, inicia a sessão com `ComposeHomeUiState()` e remove a chave inválida.
 - O teste restaura o valor original da preferência no teardown para não contaminar a suíte.
 - A cobertura é específica para o caminho de tipo incompatível; aprovação Mobile e Google TV permanece pendente até a CI do SHA final.
+
+## Mitigação de lifecycle da WebView Tauri — 21/12/2026
+
+- Foi adicionada uma mitigação no plugin ExoPlayer para detectar a Activity Tauri recriada, localizar a WebView substituta, reanexar a mesma sessão Compose e reinstalar o Back handler.
+- A WebView antiga é retirada da hierarquia e destruída no callback pré-destruição em API 29+. Em API 28, o fallback disponível é posterior ao onDestroy; a diferença temporal permanece documentada.
+- A aposentadoria invalida sessionId/generation/fila JS antigas antes da destruição, enquanto ComposeSessionBridge preserva o último snapshot e a identidade da sessão durante o intervalo sem WebView.
+- Foram adicionados testes instrumentados de descoberta/remoção/rebind e um teste Node de retirement do runtime. A CI desses testes no SHA final ainda precisa ser aprovada.
+- **Não marcar lifecycle/ownership como concluído:** a classe base Plugin do Tauri mantém uma referência privada forte à Activity recebida no construtor. O plugin remove as referências fortes adicionais do CineHub e destrói a WebView antiga, mas não pode limpar o campo privado upstream.
+- Gate restante: validar os novos testes Mobile e Google TV no mesmo SHA; reproduzir mudança de densidade/escala/fonte/navegação em Android 15/16 ou hardware equivalente; verificar Activities/WebViews sobreviventes e Back/IPC no runtime substituto. A mitigação não equivale a prova de ausência de retenção no núcleo Tauri.
+
