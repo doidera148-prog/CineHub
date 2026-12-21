@@ -515,16 +515,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 listOfNotNull(trackedWebView)
             ).distinctBy { System.identityHashCode(it) }
         webViews.forEach { webView ->
-            // Notify every process-wide Tauri plugin before destroying this WebView. AppPlugin
-            // must release its JS channel and old Back dispatcher so PluginManager can bind the
-            // replacement WebView to the same plugin instances.
+            // ExoPlayerPlugin.onWebViewDestroyed() performs the WebView teardown and notifies
+            // every process-wide Tauri plugin, including AppPlugin's channels and Back callback.
             PluginManager.onWebViewDestroyed(webView)
-            ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView) { destroyed ->
-                Log.i(
-                    COMPOSE_INIT_TAG,
-                    "stage=runtime_webview_destroyed source=$source destroyed=$destroyed"
-                )
-            }
         }
 
         if (hostActivityReference?.get() === activity) {
@@ -1280,6 +1273,14 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             diagnosticWebViewReference = null
             nativeBackCallback?.remove()
             nativeBackCallback = null
+        }
+        // The manager calls this before a replacement is loaded. Destroy here so a WebView
+        // replaced without Activity recreation cannot keep an orphaned JavaScript realm alive.
+        ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView) { destroyed ->
+            Log.i(
+                COMPOSE_INIT_TAG,
+                "stage=runtime_webview_destroyed source=plugin_manager destroyed=$destroyed"
+            )
         }
         super.onWebViewDestroyed(webView)
     }
