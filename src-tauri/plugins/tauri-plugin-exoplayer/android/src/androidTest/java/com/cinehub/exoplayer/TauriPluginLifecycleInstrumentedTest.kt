@@ -66,16 +66,14 @@ class TauriPluginLifecycleInstrumentedTest {
             }
 
             val oldWebView = requireNotNull(oldWebViewReference[0])
-            instrumentation.runOnMainSync {
-                PluginManager.onWebViewDestroyed(oldWebView)
-                oldWebView.destroy()
-            }
-
+            // Exercise PluginHandle's identity fallback when Wry presents a new WebView
+            // before the old weak reference has been explicitly retired by lifecycle callbacks.
             scenario.recreate()
             scenario.onActivity { replacementActivity ->
                 val replacementWebView = WebView(replacementActivity)
                 replacementWebViewReference[0] = replacementWebView
                 PluginManager.onWebViewCreated(replacementWebView)
+                instrumentation.runOnMainSync { oldWebView.destroy() }
 
                 val plugin = requireNotNull(pluginReference[0])
                 assertEquals(
