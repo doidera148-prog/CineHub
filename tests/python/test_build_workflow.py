@@ -866,6 +866,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "resumedActivityReference",
             "onWebViewReplaced",
             "bindActivity(activity)",
+            "activityFromContext(webView.context)",
+            "updateActivityFromWebView(webView)",
         ):
             with self.subTest(tauri_patch=marker):
                 self.assertIn(marker, tauri_lifecycle_patch)
