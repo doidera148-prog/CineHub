@@ -814,6 +814,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "destroyed=true",
             "activity_changed=true",
             "am dumpheap -g com.cinehub.app",
+            "ro.debuggable=1",
             "baseline_activities",
             "final_activities",
             "baseline_webviews",
