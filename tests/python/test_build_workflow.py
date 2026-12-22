@@ -821,7 +821,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("expected_max_ui_width=1920", profile)
         self.assertIn("expected_max_ui_width=3840", profile)
         self.assertIn(
-            '[[ "$max_ui_width" != "0" && "$max_ui_width" != "$expected_max_ui_width" ]]',
+            '[[ "$max_ui_width" != "0" && '
+            '"$max_ui_width" != "$expected_max_ui_width" ]]',
             profile,
         )
         self.assertIn('"Physical size: 3840x2160"', profile)
