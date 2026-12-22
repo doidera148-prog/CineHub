@@ -21,32 +21,40 @@ O guia de TV recomenda projetar no canvas MDPI de **960 × 540 px**, usando `dp`
 
 A referência de 960 × 540 é um canvas de design MDPI, não uma garantia de que qualquer janela, modo de exibição ou dispositivo sempre entregará exatamente esse tamanho lógico.
 
-### 2.1.1 Matriz de resolução física e área de UI do AVD
+### 2.1.1 Matriz física, density e área de UI do AVD
 
-O AVD é configurado com framebuffer físico de **3840 × 2160**. Isso não significa que a UI Compose do Android TV deva ser renderizada em 3840 × 2160 pixels. O AOSP de referência para Android TV define `config_maxUiWidth=1920`: a UI é limitada a 1080p porque pixels adicionais são desnecessários para a interface e elevam o custo de GPU. O próprio comentário do commit do Google esclarece que essa otimização não limita fluxos de vídeo compostos por hardware nem apps que criam superfícies nativas com outro tamanho.
+O AOSP Android TV não usa um teto universal de 1920 px. O commit de 26/06/2024 configurou `config_maxUiWidth` por bucket de densidade: **tvdpi = 1280 px, xhdpi = 1920 px e xxxhdpi = 3840 px**. A altura e a density são escaladas para manter a proporção. O SDK overlay do Android, por outro lado, declara `config_maxUiWidth=0` para não restringir a resolução nativa do display. Portanto, a regra correta é consultar o recurso efetivo da imagem em execução; não inferir o limite apenas pela resolução ou fixar 1920 para todas as TVs.
 
-**Decisão para o CineHub:** separar a resolução física do display da área lógica usada pela UI:
+**Decisão para o CineHub:** configurar o AVD com framebuffer físico 3840 × 2160 e validar três perfis de saída da UI:
 
-- 4K físico: validar `Physical size: 3840x2160`.
-- UI Android TV: validar `1920x1080` a `320 dpi`, que equivale exatamente a `960x540 dp`.
-- PNG da UI Compose: esperar `1920x1080`, não `3840x2160`. O screenshot registra a superfície de UI disponível ao app; não é uma captura de saída de vídeo nem uma prova de que o compositor/GPU esteja renderizando a interface em 4K.
-- O perfil 1080p usa a mesma área lógica e densidade, mas não valida o framebuffer físico 4K. A diferença entre eles é o display-base físico do AVD.
-- Não aplicar `640 dpi` sobre uma área UI de `1920x1080`: isso produz apenas `480x270 dp`, uma janela artificialmente pequena e incompatível com o canvas de TV esperado.
-- Manter `dp`/`sp` e constraints reais do Compose como fonte do layout. Não criar ramificações de layout por resolução física.
+- **720p/tvdpi:** UI 1280 × 720 @213 dpi, aproximadamente 962 × 541 dp.
+- **1080p/xhdpi:** UI 1920 × 1080 @320 dpi, 960 × 540 dp.
+- **4K físico/xxxhdpi:** restaurar o tamanho nativo com `wm size reset`, aplicar 640 dpi e exigir UI 3840 × 2160, 960 × 540 dp.
 
-| Perfil    | Framebuffer físico do AVD | Área UI / PNG esperado |    Densidade UI |   Área lógica |
-| --------- | ------------------------: | ---------------------: | --------------: | ------------: |
-| 720p      |               3840 × 2160 |             1280 × 720 | 213 dpi (tvdpi) | ~962 × 541 dp |
-| 1080p     |               3840 × 2160 |            1920 × 1080 | 320 dpi (xhdpi) |  960 × 540 dp |
-| 4K físico |               3840 × 2160 |            1920 × 1080 | 320 dpi (xhdpi) |  960 × 540 dp |
+O gate lê `android:integer/config_maxUiWidth` usando `cmd overlay lookup --verbose` depois de aplicar a density do perfil. Para tvdpi, xhdpi e xxxhdpi aceita o valor correspondente (1280, 1920 ou 3840) ou `0`, que significa que o SDK overlay não impõe limite. Qualquer outro valor falha com o dump do recurso para diagnóstico.
 
-No perfil 4K, `wm size` pode reportar `Physical size: 3840x2160` e `Override size: 1920x1080`. Isso é a área de UI 1080p selecionada para o app, não evidência de que o framebuffer físico seja 1080p. O gate exige simultaneamente a resolução física 4K, a área ativa `cur/app=1920x1080`, densidade UI 320 dpi, área lógica 960 × 540 dp, Activity Compose de produção e PNG 1920 × 1080.
+Em 4K, o gate verifica separadamente:
 
-**Limite explícito:** essa matriz valida o layout Compose em um AVD com display físico 4K e UI Android TV em 1080p lógico. Não valida a resolução de superfícies Media3/ExoPlayer, composição de vídeo 4K, HDR, HDCP, escalonamento de hardware ou desempenho de uma GPU de TV real. Esses comportamentos exigem testes próprios de reprodução/superfície e, quando relevantes, aparelhos físicos.
+1. `wm size` informa framebuffer físico 3840 × 2160.
+2. `wm density` mantém a densidade física base de 320 e o override efetivo de 640 dpi.
+3. Se `wm size` reportar override, ele deve ser 3840 × 2160; um override 1920 × 1080 não pode ser aceito como 4K.
+4. `dumpsys activity` da `CineHubComposeShellActivity` informa `cur=3840x2160` e `app=3840x2160`.
+5. A área lógica é 960 × 540 dp e o PNG mede exatamente 3840 × 2160.
 
-**Fonte de resolução do AVD:** [Create and manage virtual devices — Android Developers](https://developer.android.com/studio/run/managing-avds) (hardware profiles e resolução do display simulado). O AOSP define `hw.lcd.width`/`hw.lcd.height` como dimensões em pixels do LCD virtual: [hardware-properties.ini — Android Emulator](https://android.googlesource.com/platform/external/qemu/+/refs/heads/main/android/avd/hardware-properties.ini).
+| Perfil | Framebuffer físico do AVD | UI / PNG esperado | Density UI | Limite AOSP por density | Área lógica |
+| ------ | ------------------------: | ----------------: | ---------: | ----------------------: | ----------: |
+| 720p/tvdpi | 3840 × 2160 | 1280 × 720 | 213 dpi | 1280 px ou 0 | ~962 × 541 dp |
+| 1080p/xhdpi | 3840 × 2160 | 1920 × 1080 | 320 dpi | 1920 px ou 0 | 960 × 540 dp |
+| 4K/xxxhdpi | 3840 × 2160 | 3840 × 2160 | 640 dpi | 3840 px ou 0 | 960 × 540 dp |
 
-**Fonte do limite Android TV:** [AOSP — device/google/atv: Set config_maxUiWidth to 1920](https://android.googlesource.com/device/google/atv/%2B/20826d638874ff788f14baa875a34ca557cd0b19) explica que a UI é limitada a 1080p para reduzir overhead de GPU. A implementação da regra de largura máxima e do ajuste das métricas está em [DisplayContent.java — AOSP](https://android.googlesource.com/platform/frameworks/base/%2B/refs/heads/android16-release/services/core/java/com/android/server/wm/DisplayContent.java).
+**Limite explícito:** a captura de UI 4K valida o layout Compose e a resolução de superfície da aplicação no AVD. Não valida por si só reprodução de vídeo 4K, HDR, HDCP, superfícies Media3/ExoPlayer compostas por hardware ou desempenho de uma GPU física. Para esses requisitos são necessários testes dedicados de reprodução/surface e, quando pertinente, hardware real. A AVD com SwiftShader continua sendo renderização gráfica por software.
+
+**Fontes AOSP/Google:**
+
+- [Configurar config_maxUiWidth por density — AOSP Android TV (26/06/2024)](https://android.googlesource.com/device/google/atv/%2B/6b0eaafdbe7456087a97555726341efab3e2d1cc) — tvdpi 1280, xhdpi 1920 e xxxhdpi 3840; inclui teste em TVs 2K e 4K.
+- [SDK overlay do Android TV](https://android.googlesource.com/device/google/atv/%2B/933f694/sdk_overlay/frameworks/base/core/res/res/values/config.xml) — define `config_maxUiWidth=0` para não limitar a resolução nativa.
+- [cmd overlay lookup — AOSP](https://android.googlesource.com/platform/frameworks/base/%2B/4ea02d10de97) — consulta o valor do recurso usando a configuração e overlays efetivos.
+- [Create and manage virtual devices — Android Developers](https://developer.android.com/studio/run/managing-avds) — resolução do display simulado e precedência das configurações do AVD.
 
 ### 2.2 Overscan, margens e fundo
 
@@ -174,7 +182,7 @@ Não introduzir dependência Material 3 Adaptive para esta implementação. Não
 
 ### Fase D — visual, densidade, legibilidade e memória
 
-- [ ] Validar 720p/tvdpi, 1080p/xhdpi e AVD com framebuffer físico 4K + UI Android TV 1920×1080 @320 dpi; registrar resolução física, área ativa, density e área lógica efetivamente reportada.
+- [ ] Validar 720p/tvdpi (1280×720 @213 dpi), 1080p/xhdpi (1920×1080 @320 dpi) e framebuffer físico 4K com UI xxxhdpi 3840×2160 @640 dpi; registrar config_maxUiWidth, resolução física, área ativa, density e dp.
 - [ ] Validar cenários com menos altura lógica disponível, sem fingir que mudança de resolução física equivale a uma janela menor.
 - [ ] Validar fontScale padrão e ampliado (1.3 e 1.5 quando suportado pelo ambiente), títulos longos, subtítulos longos, falta de backdrop/logo e estados loading/empty/error/partial/offline/retry.
 - [ ] Conferir margem segura, foco próximo às bordas, contraste, tamanhos de texto/controle e ausência de conteúdo importante sob UI do sistema.
@@ -267,7 +275,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 | `9c88455`  | Aplica `wm size 3840x2160` explicitamente no framebuffer físico 4K; exige override lógico, `cur`, `app` e PNG em 3840 × 2160.                                                                                                                    | Build `51177671465` / CodeQL `51177670967` iniciados neste SHA.                        | Aguardando artefatos 720p/1080p/4K; não transferir evidência anterior.                                                           | Validação em andamento; aceite visual aberto.                                                                                                 |
 | `01a3edf`  | Mantém `gradlePluginPortal()` em `pluginManagement` do CodeQL, além do espelho Google para dependências Maven Central, evitando perder o marcador `org.gradle.kotlin.kotlin-dsl`.                                                                | CodeQL do novo HEAD pendente.                                                          | O run `51134195386` falhou porque o único repositório consultado para o plugin marker era o espelho Maven Central.               | Correção de configuração; aguarda nova análise Java/Kotlin.                                                                                   |
 | `8f3e262`  | Adiciona testes de regressão para o fluxo de resolução 4K e o Gradle Plugin Portal no CodeQL; a estratégia de reset do display foi rejeitada após falha observada no AVD.                                                                        | Build/CodeQL do novo HEAD pendentes.                                                   | Aguardando artefatos 720p/1080p/4K produzidos no SHA final e inspeção visual real.                                               | Cobertura de CI adicionada; aceite visual permanece aberto.                                                                                   |
-| `32e42930` | A tentativa de `wm size reset` ainda manteve UI 1920×1080; a auditoria identificou que a expectativa anterior (3840×2160 @640 dpi para Compose) contrariava o limite de UI do Android TV de referência.                                          | Build `51187401255`: falhou no teste Ruff e no gate 4K; CodeQL `51187401270`: success. | O AVD confirmou framebuffer físico 3840×2160, mas a UI continuou em 1920×1080.                                                   | Diagnóstico: o gate precisa validar 4K físico + UI 1080p/320 dpi, não exigir Compose em 4K.                                                   |
+| `32e42930` | A tentativa de `wm size reset` ainda manteve UI 1920×1080; a auditoria identificou que a leitura anterior de limite universal de 1920 px ignorava a configuração AOSP por density (xxxhdpi=3840 px).                                          | Build `51187401255`: falhou no teste Ruff e no gate 4K; CodeQL `51187401270`: success. | O AVD confirmou framebuffer físico 3840×2160, mas a UI continuou em 1920×1080.                                                   | Diagnóstico refinado pelo AOSP 2024: o gate precisa consultar config_maxUiWidth por density e validar xxxhdpi em 3840×2160.                                                   |
 | `TBD`      | Atualiza o perfil 4K para framebuffer físico 3840×2160 + UI 1920×1080 @320 dpi; mantém 960×540 dp, PNG de UI 1920×1080 e teste de regressão alinhado ao AOSP.                                                                                    | Build/CodeQL do novo SHA.                                                              | Inspecionar os PNGs/vídeos e dumps do SHA exato.                                                                                 | Não aceito até os gates e a inspeção visual terminarem.                                                                                       |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
