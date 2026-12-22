@@ -6040,7 +6040,8 @@ internal fun CineHubTvSessionScreen(
                                                                         modifier = Modifier
                                                                             .fillMaxWidth()
                                                                             .testTag(
-                                                                                "compose-tv-card-preview-genres-${item.id}"
+                                                                                "compose-tv-card-preview-genres-" +
+                                                                                    item.id
                                                                             )
                                                                     )
                                                                 }
@@ -6055,7 +6056,8 @@ internal fun CineHubTvSessionScreen(
                                                                         modifier = Modifier
                                                                             .fillMaxWidth()
                                                                             .testTag(
-                                                                                "compose-tv-card-preview-rating-${item.id}"
+                                                                                "compose-tv-card-preview-rating-" +
+                                                                                    item.id
                                                                             )
                                                                     )
                                                                 }
