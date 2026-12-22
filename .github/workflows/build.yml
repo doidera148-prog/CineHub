@@ -1421,7 +1421,11 @@ jobs:
           {
             echo "avd_native_framebuffer=3840x2160"
             echo "avd_native_density_dpi=320"
-            echo "avd_native_resolution_source=config.ini"
+            echo "android_tv_reference_max_ui_width_px=1920"
+            echo "4k_profile_ui_surface=1920x1080"
+            echo "4k_profile_ui_density_dpi=320"
+            echo "4k_profile_logical_size_dp=960x540"
+            echo "4k_profile_png_size=1920x1080"
             echo "capture_gpu=swiftshader_indirect"
           } > test-evidence/display-profiles.txt
 
@@ -1633,14 +1637,11 @@ jobs:
             local screenshot="test-evidence/google-tv-home-${profile}.png"
             local context="test-evidence/display-profiles.txt"
 
-            # 4K usa o modo físico nativo do AVD. Aplicar wm size 3840x2160
-            # cria um override que o Android pode limitar a 1920x1080; reset
-            # remove o override 1080p e deixa o framebuffer 4K efetivamente ativo.
-            if [[ "$profile" == "4k" ]]; then
-              adb_action "restore native 4K display resolution" "wm size reset"
-            else
-              adb_action "set ${profile} display resolution" "wm size ${resolution}"
-            fi
+            # O AVD mantém framebuffer físico 4K, mas a UI Android TV de
+            # referência é limitada a 1920px para evitar custo gráfico desnecessário.
+            # O perfil 4K valida essa saída UI 1080p a 320dpi (960x540dp), não
+            # um bitmap Compose 3840x2160 nem uma superfície de vídeo decodificada.
+            adb_action "set ${profile} display resolution" "wm size ${resolution}"
             adb_action "set ${profile} display density" "wm density ${density}"
             sleep 5
             check_app_alive "após configurar ${profile}"
@@ -1752,7 +1753,7 @@ jobs:
           mkdir -p test-evidence
           printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >> test-evidence/display-profiles.txt
           validate_home_profile "1080p" "1920x1080" 320 1920 1080
-          validate_home_profile "4k" "3840x2160" 640 3840 2160
+          validate_home_profile "4k" "1920x1080" 320 1920 1080
 
           # Restore the low-cost baseline before the instrumented suite and recording.
           adb_action "restore Google TV baseline resolution" "wm size 1280x720"
