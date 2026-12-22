@@ -437,7 +437,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
-    def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(self):
+    def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
+        self,
+    ):
         android = job_block(self.workflow, "android")
         for required in (
             "test-evidence/google-tv-first-run-consent.png",
