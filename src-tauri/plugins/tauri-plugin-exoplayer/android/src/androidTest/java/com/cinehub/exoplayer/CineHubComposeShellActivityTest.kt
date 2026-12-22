@@ -170,6 +170,26 @@ class CineHubComposeShellActivityTest {
             subtitleBounds.top >= viewportBounds.top - 1f &&
                 subtitleBounds.bottom <= viewportBounds.bottom + 1f
         )
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        val compactHeroBounds = heroNode.fetchSemanticsNode().boundsInRoot
+        val compactHeroTitleBounds = heroTitleNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "720p compact Billboard headline must remain inside the hero: " +
+                "title=$compactHeroTitleBounds hero=$compactHeroBounds",
+            compactHeroTitleBounds.left >= compactHeroBounds.left - 1f &&
+                compactHeroTitleBounds.top >= compactHeroBounds.top - 1f &&
+                compactHeroTitleBounds.right <= compactHeroBounds.right + 1f &&
+                compactHeroTitleBounds.bottom <= compactHeroBounds.bottom + 1f
+        )
+        composeRule.onNodeWithTag(
+            "compose-tv-featured-cta",
+            useUnmergedTree = true
+        ).assertDoesNotExist()
     }
 
 
