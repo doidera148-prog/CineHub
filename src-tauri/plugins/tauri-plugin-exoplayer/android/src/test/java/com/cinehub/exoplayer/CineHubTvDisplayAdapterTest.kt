@@ -57,6 +57,49 @@ class CineHubTvDisplayAdapterTest {
     }
 
     @Test
+    fun standardTvResolutionDensitiesKeepHomeLayoutEquivalentInDp() {
+        // Google recommends a 960x540 dp canvas. The 720p/tvdpi profile rounds
+        // to 962x541 dp; 1080p/xhdpi and 4K/xxxhdpi both resolve to 960x540 dp.
+        val profiles = listOf(
+            resolveCineHubTvDisplayProfile(widthDp = 962, heightDp = 541),
+            resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540),
+            resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540)
+        )
+        val reference = profiles[1]
+
+        profiles.forEachIndexed { index, profile ->
+            assertEquals(
+                "safe horizontal margin for display profile $index",
+                reference.safeHorizontalMarginDp,
+                profile.safeHorizontalMarginDp
+            )
+            assertEquals(
+                "safe vertical margin for display profile $index",
+                reference.safeVerticalMarginDp,
+                profile.safeVerticalMarginDp
+            )
+            assertTrue(
+                "navigation rail width should vary by at most 1 dp for profile $index",
+                kotlin.math.abs(
+                    profile.navigationRailWidthDp - reference.navigationRailWidthDp
+                ) <= 1
+            )
+            assertEquals(reference.navigationGapDp, profile.navigationGapDp)
+            assertEquals(reference.featuredHeroHeightDp, profile.featuredHeroHeightDp)
+            assertEquals(
+                reference.compactFeaturedHeroHeightDp,
+                profile.compactFeaturedHeroHeightDp
+            )
+            assertEquals(reference.heroLogoHeightDp, profile.heroLogoHeightDp)
+            assertEquals(reference.catalogCardWidthDp, profile.catalogCardWidthDp)
+            assertEquals(reference.catalogCardHeightDp, profile.catalogCardHeightDp)
+            assertEquals(reference.catalogPosterHeightDp, profile.catalogPosterHeightDp)
+            assertEquals(reference.libraryPosterWidthDp, profile.libraryPosterWidthDp)
+            assertEquals(reference.libraryPosterHeightDp, profile.libraryPosterHeightDp)
+        }
+    }
+
+    @Test
     fun invalidOrVerySmallConstraintsNeverProduceNegativeDimensions() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 0, heightDp = -1)
 
