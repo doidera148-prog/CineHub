@@ -35,18 +35,18 @@ TV é uma interface de 10 pés: textos e controles precisam ser legíveis à dis
 
 ## 3. APIs e recursos Google/Android aplicáveis
 
-| Recurso | Uso correto | Decisão |
-|---|---|---|
-| `dp` / `sp` e densidade Android | Escalonamento lógico de dimensões e textos entre densidades. | Obrigatório; sem pixels físicos hardcoded. |
-| `BoxWithConstraints` | Adaptar a composição às constraints que o pai realmente concede. | Mecanismo principal para dimensionamento local da Home. |
-| `Layout` / medição Compose | Medir e posicionar filhos quando uma distribuição dinâmica exigir orçamento explícito. | Usar somente se `Row`/`Column`/`weight` e constraints locais não forem suficientes. |
-| `WindowInsets` (`safeDrawing`, `safeContent`) | Evitar que conteúdo importante fique sob UI do sistema/áreas inseguras. | Considerar os insets efetivos da Activity; não confundir com overscan da TV. |
-| `WindowSizeClass` / `currentWindowAdaptiveInfoV2()` | Decisões estruturais sobre tamanho da janela (por exemplo, layouts multi-pane ou janelas redimensionáveis). | Complementar e opcional; não usar para diferenciar 720p, 1080p e 4K em tela cheia de TV. |
-| Foundation `LazyRow` / `LazyColumn` | Catálogos grandes, composição sob demanda e scroll orientado por foco a partir do Foundation 1.7.0. | Manter; já são usados no CineHub. |
-| `BringIntoViewSpec` / `LocalBringIntoViewSpec` | Ajustar pivot/posição do item focado quando o design exige isso. | Manter a implementação atual, que segue o padrão oficial de pivot de 30%, salvo regressão comprovada. |
-| `focusRestorer()`, `focusGroup()`, `FocusRequester` | Agrupar destinos, restaurar foco e controlar transições D-pad. | Manter e ampliar testes, sem criar outro motor de foco. |
-| Lazy keys / `contentType` | Preservar identidade e reutilizar composição apenas entre itens de estrutura compatível. | Auditar; não trocar IDs estáveis existentes por índices. |
-| Coil e carregamento de imagem limitado | Decodificar imagens conforme o tamanho visível e evitar pressão de bitmap/heap. | Obrigatório; não decodificar arte 4K em tamanho integral para cards pequenos. |
+| Recurso                                             | Uso correto                                                                                                 | Decisão                                                                                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `dp` / `sp` e densidade Android                     | Escalonamento lógico de dimensões e textos entre densidades.                                                | Obrigatório; sem pixels físicos hardcoded.                                                            |
+| `BoxWithConstraints`                                | Adaptar a composição às constraints que o pai realmente concede.                                            | Mecanismo principal para dimensionamento local da Home.                                               |
+| `Layout` / medição Compose                          | Medir e posicionar filhos quando uma distribuição dinâmica exigir orçamento explícito.                      | Usar somente se `Row`/`Column`/`weight` e constraints locais não forem suficientes.                   |
+| `WindowInsets` (`safeDrawing`, `safeContent`)       | Evitar que conteúdo importante fique sob UI do sistema/áreas inseguras.                                     | Considerar os insets efetivos da Activity; não confundir com overscan da TV.                          |
+| `WindowSizeClass` / `currentWindowAdaptiveInfoV2()` | Decisões estruturais sobre tamanho da janela (por exemplo, layouts multi-pane ou janelas redimensionáveis). | Complementar e opcional; não usar para diferenciar 720p, 1080p e 4K em tela cheia de TV.              |
+| Foundation `LazyRow` / `LazyColumn`                 | Catálogos grandes, composição sob demanda e scroll orientado por foco a partir do Foundation 1.7.0.         | Manter; já são usados no CineHub.                                                                     |
+| `BringIntoViewSpec` / `LocalBringIntoViewSpec`      | Ajustar pivot/posição do item focado quando o design exige isso.                                            | Manter a implementação atual, que segue o padrão oficial de pivot de 30%, salvo regressão comprovada. |
+| `focusRestorer()`, `focusGroup()`, `FocusRequester` | Agrupar destinos, restaurar foco e controlar transições D-pad.                                              | Manter e ampliar testes, sem criar outro motor de foco.                                               |
+| Lazy keys / `contentType`                           | Preservar identidade e reutilizar composição apenas entre itens de estrutura compatível.                    | Auditar; não trocar IDs estáveis existentes por índices.                                              |
+| Coil e carregamento de imagem limitado              | Decodificar imagens conforme o tamanho visível e evitar pressão de bitmap/heap.                             | Obrigatório; não decodificar arte 4K em tamanho integral para cards pequenos.                         |
 
 ### Por que `WindowAdaptiveInfoV2` não é o motor principal da Home TV
 
@@ -203,9 +203,9 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 
 ## 10. Histórico de implementação
 
-| SHA | Alteração | Build / job | Evidência visual | Estado |
-|---|---|---|---|---|
-| `dacc3c5e` | Pivot D-pad e teste de dois eixos; detectado clipping de título/preview em 720p. | Build `51060660791`, job Android `157655901837`. | Screenshot real de produção e JUnit inspecionados; duas falhas de visibilidade no Android. | Baseline com falha conhecida. |
-| `f13bb86` | Billboard 18%, preview limitado à largura, bounds de título/subtítulo no teste. | Build `51093177049`, job Android `157768387093` (estado a reconsultar para aceite). | Artefato visual ainda não usado como aceite deste plano no momento da criação. | Correção intermediária; arquitetura adaptativa pendente. |
+| SHA        | Alteração                                                                        | Build / job                                                                         | Evidência visual                                                                           | Estado                                                   |
+| ---------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `dacc3c5e` | Pivot D-pad e teste de dois eixos; detectado clipping de título/preview em 720p. | Build `51060660791`, job Android `157655901837`.                                    | Screenshot real de produção e JUnit inspecionados; duas falhas de visibilidade no Android. | Baseline com falha conhecida.                            |
+| `f13bb86`  | Billboard 18%, preview limitado à largura, bounds de título/subtítulo no teste.  | Build `51093177049`, job Android `157768387093` (estado a reconsultar para aceite). | Artefato visual ainda não usado como aceite deste plano no momento da criação.             | Correção intermediária; arquitetura adaptativa pendente. |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
