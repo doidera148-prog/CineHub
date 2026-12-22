@@ -44,6 +44,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -4285,11 +4286,21 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
         modifier = Modifier.fillMaxSize().testTag("compose-tv-telemetry-consent"),
         color = Color(0xFF090B12)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalAlignment = Alignment.Start
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val displayProfile = remember(maxWidth, maxHeight) {
+                resolveCineHubTvDisplayProfile(
+                    widthDp = maxWidth.value.toInt(),
+                    heightDp = maxHeight.value.toInt()
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(
+                    horizontal = displayProfile.safeHorizontalMarginDp.dp,
+                    vertical = displayProfile.safeVerticalMarginDp.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
             TvText(
                 "Ajude a melhorar o CineHub",
                 style = TvMaterialTheme.typography.headlineMedium,
@@ -4330,6 +4341,7 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                 ) { TvText("Permitir") }
             }
         }
+        }
     }
 }
 
@@ -4344,14 +4356,15 @@ private fun CineHubTvFeaturedHero(
     onFocusDown: FocusRequester,
     onFocused: () -> Unit,
     onTargetPositioned: () -> Unit,
-    onSelect: (PreviewItem) -> Unit
+    onSelect: (PreviewItem) -> Unit,
+    heroHeightDp: Int
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TvButton(
             onClick = { onSelect(item) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(228.dp)
+                .height(heroHeightDp.dp)
                 .focusRequester(focusRequester)
                 .onGloballyPositioned { onTargetPositioned() }
                 .dpadInputTrace("hero")
@@ -4860,18 +4873,27 @@ internal fun CineHubTvSessionScreen(
         CineHubTvTelemetryConsent(message = snapshot.message, onDecision = onTelemetryConsent)
         return
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).testTag("compose-tv-root")
     ) {
+        val displayProfile = remember(maxWidth, maxHeight) {
+            resolveCineHubTvDisplayProfile(
+                widthDp = maxWidth.value.toInt(),
+                heightDp = maxHeight.value.toInt()
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(
+                    horizontal = displayProfile.safeHorizontalMarginDp.dp,
+                    vertical = displayProfile.safeVerticalMarginDp.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(displayProfile.navigationGapDp.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .width(164.dp)
+                    .width(displayProfile.navigationRailWidthDp.dp)
                     .fillMaxHeight()
                     .focusGroup()
                     .testTag("compose-tv-navigation-rail"),
@@ -4928,7 +4950,7 @@ internal fun CineHubTvSessionScreen(
                     .fillMaxHeight()
                     .focusRequester(rootFocusRequester)
                     .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
             ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (snapshot.screen != "home") {
@@ -5011,6 +5033,7 @@ internal fun CineHubTvSessionScreen(
                     item = featuredItem,
                     slideIndex = featuredIndex,
                     slideCount = featuredItems.size,
+                    heroHeightDp = displayProfile.featuredHeroHeightDp,
                     focusRequester = featuredFocusRequester,
                     onFocusUp = firstFocusRequester,
                     onFocusDown = categoryFocusRequesters[
@@ -5480,7 +5503,9 @@ internal fun CineHubTvSessionScreen(
                     if (snapshot.screen == "home") {
                         Row(
                             modifier = Modifier.focusGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(
+                                displayProfile.categorySpacingDp.dp
+                            )
                         ) {
                             listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
                                 .forEachIndexed { index, (category, label) ->
@@ -5588,7 +5613,9 @@ internal fun CineHubTvSessionScreen(
                                     Modifier.focusRestorer()
                                 }
                             ),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(
+                            displayProfile.catalogSectionSpacingDp.dp
+                        )
                     ) {
                         itemsIndexed(
                             visibleCatalogs,
@@ -5611,7 +5638,11 @@ internal fun CineHubTvSessionScreen(
                                     }
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(
+                                    displayProfile.catalogHeaderSpacingDp.dp
+                                )
+                            ) {
                                 TvText(
                                     catalog.title,
                                     style = TvMaterialTheme.typography.titleLarge,
@@ -5636,7 +5667,9 @@ internal fun CineHubTvSessionScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .focusGroup(),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(
+                                            displayProfile.catalogCardSpacingDp.dp
+                                        )
                                     ) {
                                         itemsIndexed(
                                             catalog.items,
@@ -5705,8 +5738,14 @@ internal fun CineHubTvSessionScreen(
                                                 },
                                                 modifier = Modifier
                                                     .animateContentSize()
-                                                    .width(184.dp)
-                                                    .height(if (cardFocused) 280.dp else 204.dp)
+                                                    .width(displayProfile.catalogCardWidthDp.dp)
+                                                    .height(
+                                                        if (cardFocused) {
+                                                            displayProfile.focusedCatalogCardHeightDp.dp
+                                                        } else {
+                                                            displayProfile.catalogCardHeightDp.dp
+                                                        }
+                                                    )
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5774,7 +5813,7 @@ internal fun CineHubTvSessionScreen(
                                                                 "Pôster de ${item.title}",
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(136.dp)
+                                                                .height(displayProfile.catalogPosterHeightDp.dp)
                                                                 .clip(RoundedCornerShape(10.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
@@ -5782,7 +5821,7 @@ internal fun CineHubTvSessionScreen(
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(136.dp)
+                                                                .height(displayProfile.catalogPosterHeightDp.dp)
                                                                 .clip(RoundedCornerShape(10.dp))
                                                                 .background(Color(0xFF252B3A)),
                                                             contentAlignment = Alignment.Center
