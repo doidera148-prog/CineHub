@@ -1658,7 +1658,7 @@ jobs:
             size_state="$(adb_action "verify ${profile} display resolution" "wm size")"
             density_state="$(adb_action "verify ${profile} display density" "wm density")"
             max_ui_width_state="$(adb_action "read Android TV config_maxUiWidth for ${profile}" "cmd overlay lookup --verbose android android:integer/config_maxUiWidth")"
-            max_ui_width="$(printf '%s\\n' "$max_ui_width_state" | tail -n 1)"
+            max_ui_width="$(printf '%s\n' "$max_ui_width_state" | tail -n 1)"
             case "$density" in
               213) expected_max_ui_width=1280 ;;
               320) expected_max_ui_width=1920 ;;
@@ -1670,45 +1670,45 @@ jobs:
             esac
             if ! [[ "$max_ui_width" =~ ^[0-9]+$ ]]; then
               echo "::error::Não foi possível ler config_maxUiWidth efetivo do Android TV."
-              printf '%s\\n' "$max_ui_width_state"
+              printf '%s\n' "$max_ui_width_state"
               return 1
             fi
             if [[ "$max_ui_width" != "0" && "$max_ui_width" != "$expected_max_ui_width" ]]; then
               echo "::error::config_maxUiWidth não corresponde ao bucket de densidade do perfil ${profile}."
-              printf 'Esperado: 0 (sem limite no SDK) ou %s px; recebido: %s px\\n' "$expected_max_ui_width" "$max_ui_width"
-              printf '%s\\n' "$max_ui_width_state"
+              printf 'Esperado: 0 (sem limite no SDK) ou %s px; recebido: %s px\n' "$expected_max_ui_width" "$max_ui_width"
+              printf '%s\n' "$max_ui_width_state"
               return 1
             fi
             if [[ "$size_state" != *"Physical size: 3840x2160"* ]]; then
               echo "::error::O framebuffer físico nativo 4K foi alterado durante o perfil ${profile}."
-              printf '%s\\n%s\\n' "$size_state" "$density_state"
+              printf '%s\n%s\n' "$size_state" "$density_state"
               return 1
             fi
             if [[ "$profile" == "4k" ]]; then
               if [[ "$size_state" == *"Override size:"* && "$size_state" != *"Override size: ${resolution}"* ]]; then
                 echo "::error::A resolução efetiva do perfil 4K não corresponde ao bucket xxxhdpi nativo."
-                printf '%s\\n' "$size_state"
+                printf '%s\n' "$size_state"
                 return 1
               fi
             elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then
               echo "::error::O override de resolução ${resolution} não foi aplicado exatamente no perfil ${profile}."
-              printf '%s\\n' "$size_state"
+              printf '%s\n' "$size_state"
               return 1
             fi
             if [[ "$density_state" != *"Physical density: 320"* ]]; then
               echo "::error::A densidade física nativa do AVD mudou durante o perfil ${profile}."
-              printf '%s\\n' "$density_state"
+              printf '%s\n' "$density_state"
               return 1
             fi
             if [[ "$density" == "320" ]]; then
               if [[ "$density_state" == *"Override density:"* ]]; then
                 echo "::error::O perfil 1080p deve usar a densidade física xhdpi sem override."
-                printf '%s\\n' "$density_state"
+                printf '%s\n' "$density_state"
                 return 1
               fi
             elif [[ "$density_state" != *"Override density: ${density}"* ]]; then
               echo "::error::O override de densidade ${density} dpi não foi aplicado no perfil ${profile}."
-              printf '%s\\n' "$density_state"
+              printf '%s\n' "$density_state"
               return 1
             fi
             logical_size_dp="$(python3 - "$resolution" "$density" <<'PY'
@@ -1752,438 +1752,7 @@ jobs:
               printf 'resolution=%s\n' "$resolution"
               printf 'density_dpi=%s\n' "$density"
               printf 'logical_size_dp=%s\n' "$logical_size_dp"
-              printf 'config_maxUiWidth_px=%s\\n' "$max_ui_width"
-              printf 'config_maxUiWidth_resolution=%s\\n' "${max_ui_width_state//%s\n' "${size_state//$'\n'/; }"
-              printf 'wm_density_state=%s\n' "${density_state//$'\n'/; }"
-              printf 'activity_display_state=%s\n' "$display_state"
-              printf 'screenshot=%s\n' "$screenshot"
-            } >> "$context"
-
-            adb exec-out screencap -p > "$screenshot"
-            test -s "$screenshot"
-            python3 - "$screenshot" "$expected_width" "$expected_height" <<'PY'
-          import struct
-          import sys
-          from pathlib import Path
-
-          image_path = Path(sys.argv[1])
-          expected_width, expected_height = map(int, sys.argv[2:4])
-          with image_path.open("rb") as image_file:
-              header = image_file.read(24)
-          if header[:8] != b"\x89PNG\r\n\x1a\n":
-              raise SystemExit(f"{image_path}: captura não é PNG")
-          width, height = struct.unpack(">II", header[16:24])
-          if (width, height) != (expected_width, expected_height):
-              raise SystemExit(
-                  f"{image_path}: esperado {expected_width}x{expected_height}, "
-                  f"recebido {width}x{height}"
-              )
-          PY
-          }
-
-          mkdir -p test-evidence
-          printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >> test-evidence/display-profiles.txt
-          validate_home_profile "1080p" "1920x1080" 320 1920 1080
-          validate_home_profile "4k" "3840x2160" 640 3840 2160
-
-          # Restore the low-cost baseline before the instrumented suite and recording.
-          adb_action "restore Google TV baseline resolution" "wm size 1280x720"
-          adb_action "restore Google TV baseline density" "wm density 213"
-          sleep 5
-          check_app_alive "após restaurar perfil de 720p"
-          mkdir -p test-evidence/compose-focus
-          cat > test-evidence/compose-focus/capture-context.txt <<'EOF'
-          production-home screenshots: CineHubComposeShellActivity, launched from LEANBACK_LAUNCHER after explicit telemetry opt-out in the disposable CI AVD. Each 1080p/4K capture is accepted only when topResumedActivity/mResumedActivity still identifies com.cinehub.app/CineHubComposeShellActivity.
-          google-tv-first-run-consent.png: the real first-run production consent screen before the AVD-only opt-out.
-          screen-recording/*.mp4: continuous AVD recording; includes production startup and separate instrumented CineHubTvDpadTestHostActivity sessions.
-          compose-focus screenshots captured by the instrumentation cleanup hook may show whichever Activity is foreground at test completion; inspect activity.txt and window-hierarchy.xml before classifying them.
-          Test-host Home uses synthetic catalog data and is not a production-app screenshot.
-          EOF
-          # A Activity Compose é exported=false e o teste instrumentado a inicia
-          # pelo próprio runner. Não usar run-as: o pacote de teste pode apontar
-          # para um target não-debuggable. A evidência é coletada do logcat e do
-          # framebuffer do emulador, sem habilitar debuggable no APK de produção.
-          mkdir -p test-evidence/compose-focus
-          # Evidência é coletada também em falhas: o trap roda antes do upload-artifact.
-          # Cada comando ADB é best-effort para não mascarar o erro original do Gradle.
-          SCREEN_RECORD_DIR="test-evidence/screen-recording"
-          SCREEN_RECORD_STOP="$RUNNER_TEMP/cinehub-screenrecord.stop"
-          SCREEN_RECORD_LOG="$RUNNER_TEMP/cinehub-screenrecord.log"
-          SCREEN_RECORD_PID=""
-          mkdir -p "$SCREEN_RECORD_DIR"
-          rm -f "$SCREEN_RECORD_STOP"
-          SCREEN_RECORD_STOPPED=false
-          stop_screen_recording() {
-            if [ "${SCREEN_RECORD_STOPPED:-false}" = true ]; then
-              return 0
-            fi
-            SCREEN_RECORD_STOPPED=true
-            # Encerra a captura após os testes para não contaminar o perfil de memória.
-            touch "$SCREEN_RECORD_STOP"
-            adb -s "$ADB_SERIAL" shell "kill -INT \$(pidof screenrecord)" >/dev/null 2>&1 || true
-            if [ -n "${SCREEN_RECORD_PID:-}" ]; then
-              wait "$SCREEN_RECORD_PID" 2>/dev/null || true
-              SCREEN_RECORD_PID=""
-            fi
-            if [ -f "$SCREEN_RECORD_LOG" ]; then
-              cp "$SCREEN_RECORD_LOG" test-evidence/screen-recording/recording.log 2>/dev/null || true
-            fi
-            if compgen -G "test-evidence/screen-recording/*.mp4" >/dev/null; then
-              {
-                echo "format=MP4"
-                echo "resolution=1280x720"
-                echo "bitrate=2000000"
-                echo "segment_limit_seconds=170"
-                echo "started_before=connectedDebugAndroidTest"
-                echo "ended_after=connectedDebugAndroidTest"
-                find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
-              } > test-evidence/screen-recording/recording-index.txt
-            else
-              echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
-            fi
-          }
-          collect_google_tv_evidence() {
-            set +e
-            stop_screen_recording
-            evidence="test-evidence/compose-focus"
-            mkdir -p "$evidence" test-evidence/android-test-results
-            adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
-            adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > "$evidence/focus-logcat.txt" 2>&1
-            adb -s "$ADB_SERIAL" exec-out screencap -p > "$evidence/focus-screen.png" 2>/dev/null
-            if [ -s "$evidence/focus-screen.png" ] && ! file "$evidence/focus-screen.png" | grep -Fq "PNG image data"; then
-              rm -f "$evidence/focus-screen.png"
-            fi
-            adb -s "$ADB_SERIAL" shell dumpsys activity activities > "$evidence/activity.txt" 2>&1
-            adb -s "$ADB_SERIAL" shell dumpsys window windows > "$evidence/windows.txt" 2>&1
-            adb -s "$ADB_SERIAL" shell dumpsys input > "$evidence/input.txt" 2>&1
-            adb -s "$ADB_SERIAL" shell dumpsys accessibility > "$evidence/accessibility.txt" 2>&1
-            adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
-            adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
-            adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
-            cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
-            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
-            cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
-            if [ -d "$RUNNER_TEMP/cinehub-android-test-results" ]; then
-              cp -R "$RUNNER_TEMP/cinehub-android-test-results/." test-evidence/android-test-results/
-            fi
-            if [ -d "$RUNNER_TEMP/cinehub-android-test-reports" ]; then
-              mkdir -p test-evidence/android-test-reports
-              cp -R "$RUNNER_TEMP/cinehub-android-test-reports/." test-evidence/android-test-reports/
-            fi
-            {
-              echo "run_id=$GITHUB_RUN_ID"
-              echo "run_attempt=$GITHUB_RUN_ATTEMPT"
-              echo "commit=$GITHUB_SHA"
-              echo "adb_serial=$ADB_SERIAL"
-              echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-              echo "test_command=connectedDebugAndroidTest"
-              echo "gradle_log_present=$([ -s "$RUNNER_TEMP/google-tv-instrumented-tests.log" ] && echo yes || echo no)"
-              find test-evidence -type f -printf "%p %s bytes\\n" | sort
-            } > "$evidence/diagnostics-manifest.txt"
-            find test-evidence -type f -printf "%p %s bytes\\n" | sort
-          }
-          trap collect_google_tv_evidence EXIT
-          # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
-          record_emulator_screen() {
-            local segment=0 remote status
-            while [ ! -f "$SCREEN_RECORD_STOP" ]; do
-              segment=$((segment + 1))
-              remote="/sdcard/cinehub-instrumented-tests-$(printf '%03d' "$segment").mp4"
-              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
-              status=0
-              adb -s "$ADB_SERIAL" shell screenrecord --time-limit 170 --bit-rate 2000000 --size 1280x720 "$remote" >/dev/null 2>&1 || status=$?
-              if adb -s "$ADB_SERIAL" pull "$remote" "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" >/dev/null 2>&1; then
-                if [ ! -s "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" ] || ! file "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")" | grep -Eqi 'ISO Media|MP4'; then
-                  rm -f "$SCREEN_RECORD_DIR/$(printf 'segment-%03d.mp4' "$segment")"
-                  echo "Segmento $segment descartado: MP4 vazio ou inválido."
-                fi
-              else
-                echo "Não foi possível recuperar o segmento $segment (screenrecord status=$status)."
-              fi
-              adb -s "$ADB_SERIAL" shell rm -f "$remote" >/dev/null 2>&1 || true
-              [ -f "$SCREEN_RECORD_STOP" ] && break
-              [ "$status" -ne 0 ] && sleep 2
-            done
-          }
-          record_emulator_screen >"$SCREEN_RECORD_LOG" 2>&1 &
-          SCREEN_RECORD_PID=$!
-          sleep 2
-          if ! kill -0 "$SCREEN_RECORD_PID" 2>/dev/null; then
-            echo "::error::O processo local de gravação da TV não iniciou."
-            cat "$SCREEN_RECORD_LOG" || true
-            exit 1
-          fi
-          recording_started=false
-          for attempt in $(seq 1 10); do
-            if adb -s "$ADB_SERIAL" shell pidof screenrecord >/dev/null 2>&1; then
-              recording_started=true
-              break
-            fi
-            sleep 1
-          done
-          if [ "$recording_started" != true ]; then
-            echo "::error::O screenrecord remoto não iniciou no emulador Google TV."
-            cat "$SCREEN_RECORD_LOG" || true
-            exit 1
-          fi
-          (
-            cd src-tauri/gen/android
-            # Preserva o código de saída do Gradle através do tee.
-            set -o pipefail
-            # O plugin Android ainda possui tarefas incompatíveis com a serialização
-            # do configuration cache. Desabilitá-lo aqui não afeta o build cache.
-            for attempt in 1 2 3; do
-              log_file="$RUNNER_TEMP/google-tv-instrumented-tests.log"
-              if ./gradlew --no-configuration-cache -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false connectedDebugAndroidTest 2>&1 | tee "$log_file"; then
-                break
-              else
-                gradle_status=${PIPESTATUS[0]}
-              fi
-
-              # Maven Central pode aplicar rate limit (HTTP 429) em runners
-              # compartilhados. Repetir apenas falhas transitórias de resolução.
-              if [ "$attempt" -ge 3 ] || ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
-                exit "$gradle_status"
-              fi
-
-              delay=$((attempt * 20))
-              echo "::warning::Maven Central respondeu HTTP 429; repetindo testes instrumentados em ${delay}s (tentativa $((attempt + 1))/3)."
-              sleep "$delay"
-            done
-          )
-          # A captura de tela é evidência dos testes, não parte da medição de memória.
-          # O trap mantém a coleta em caso de falha; aqui encerramos antes do perfil.
-          stop_screen_recording
-          # PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.
-          mkdir -p memory-profile
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            profile_duration=180
-            echo "Executando perfil completo de memória (180s)."
-          else
-            profile_duration=30
-            echo "Executando smoke de memória (30s); perfil completo fica no nightly/manual."
-          fi
-          bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile
-          check_app_alive "após os testes instrumentados da shell Jetpack Compose"
-          # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
-          adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"
-          if ! grep -E 'mResumedActivity|topResumedActivity|Resumed:' "$RUNNER_TEMP/cinehub-activity.txt" | grep -Fq 'com.cinehub.app'; then
-            echo "::error::CineHub permanece em execução, mas não está em primeiro plano no Google TV."
-            cat "$RUNNER_TEMP/cinehub-activity.txt"
-            exit 1
-          fi
-          mkdir -p test-evidence
-          adb exec-out screencap -p > test-evidence/google-tv-home-after-instrumentation.png
-          test -s test-evidence/google-tv-home-after-instrumentation.png
-          file test-evidence/google-tv-home-after-instrumentation.png | grep -Fq 'PNG image data'
-          test "$(stat -c '%s' test-evidence/google-tv-home-after-instrumentation.png)" -gt 10000
-          adb_action "dump final foreground Home hierarchy" "uiautomator dump /sdcard/cinehub-home-final.xml"
-          adb_action "read final foreground Home hierarchy" "cat /sdcard/cinehub-home-final.xml" > "$RUNNER_TEMP/cinehub-home-final.xml"
-          python3 - "$RUNNER_TEMP/cinehub-home-final.xml" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-
-          root = ET.parse(sys.argv[1]).getroot()
-          labels = [
-              (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).strip()
-              for node in root.iter("node")
-          ]
-          if any("Ajude a melhorar o CineHub" in label for label in labels):
-              raise SystemExit("Screenshot final incorreto: consentimento ainda está em primeiro plano.")
-          if not any(label in {"Início", "Pesquisar", "Biblioteca"} for label in labels):
-              raise SystemExit(f"Screenshot final sem navegação Home identificável: {labels}")
-          PY
-          cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
-          adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
-      - name: Testes instrumentados e gravação em emulador mobile
-        if: ${{ success() }}
-        timeout-minutes: 25
-        shell: bash
-        env:
-          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-        run: bash tests/android/run-mobile-emulator.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: cinehub-android-mobile-evidence
-          if-no-files-found: warn
-          retention-days: 14
-          path: test-evidence/mobile/**
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: cinehub-android-phone-tv
-          if-no-files-found: warn
-          retention-days: 14
-          path: |
-            signed/*.apk
-            signed/*.apk.idsig
-            audit/*.txt
-            test-evidence/**
-            !test-evidence/mobile/**
-            memory-profile/
-  release:
-    # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
-    # Pull requests apenas validam, sem publicar artefatos como release.
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && (needs.android.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android.result == 'skipped')) }}
-    needs: [prepare-release, test, lint, web-smoke, desktop, android]
-    concurrency:
-      group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
-      cancel-in-progress: false
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Revalidar se ainda existem commits para uma Stable
-        id: stable-gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          should_publish=true
-          if [ "$EVENT_NAME" != "push" ]; then
-            latest_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false)][0].tagName // empty')
-            if [ -n "$latest_tag" ]; then
-              git fetch --force --tags origin
-              if ! git cat-file -e "$latest_tag^{commit}" 2>/dev/null; then
-                echo "::error::A tag Stable não está disponível localmente: $latest_tag"
-                exit 1
-              fi
-              if ! git merge-base --is-ancestor "$latest_tag" "$GITHUB_SHA"; then
-                echo "::error::A última Stable não é ancestral do commit atual de main; publicação bloqueada."
-                exit 1
-              fi
-              commits_since_release=$(git rev-list --count "$latest_tag..$GITHUB_SHA")
-              if [ "$commits_since_release" -eq 0 ]; then
-                should_publish=false
-                echo "Nenhum commit novo desde $latest_tag; publicação duplicada ignorada."
-              fi
-            fi
-          fi
-          echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
-      - name: Gerar notas automáticas da versão
-        if: steps.stable-gate.outputs.should_publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-        # O script usa gh api .../releases/generate-notes com fallback testado.
-        run: bash .github/scripts/generate-release-notes.sh
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: steps.stable-gate.outputs.should_publish == 'true'
-        with:
-          path: artifacts
-      # Stable, Beta e homologação geram manifestos assinados independentes.
-      - name: Instalar minisign para validar criptograficamente os artefatos
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="0.12"
-          archive="${RUNNER_TEMP}/minisign-${version}-linux.tar.gz"
-          install_dir="${RUNNER_TEMP}/minisign"
-          curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
-            --connect-timeout 10 --max-time 120 --retry 3 --retry-all-errors \
-            --output "$archive" \
-            "https://github.com/jedisct1/minisign/releases/download/${version}/minisign-${version}-linux.tar.gz"
-          printf '%s  %s\n' \
-            "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73" \
-            "$archive" | sha256sum --check -
-          mkdir -p "$install_dir"
-          # O tarball contém binários x86_64 e ARM64. Extrair a árvore inteira
-          # com --strip-components=2 faria ambos sobrescreverem o mesmo destino.
-          tar -xzf "$archive" -C "$install_dir" --strip-components=2 minisign-linux/x86_64/minisign
-          printf '%s  %s\n' \
-            "2c74dffcc1c9a5ee55957c60971998ace2b89f22585631594ec2152c588af8db" \
-            "$install_dir/minisign" | sha256sum --check -
-          chmod 0755 "$install_dir/minisign"
-          echo "$install_dir" >> "$GITHUB_PATH"
-          "$install_dir/minisign" -v
-      - name: Gerar manifesto assinado do atualizador Stable ou homologação
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
-        env:
-          APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python3 .github/scripts/generate-updater-manifest.py
-      - name: Listar arquivos
-        if: steps.stable-gate.outputs.should_publish == 'true'
-        run: find artifacts -type f | sort
-      - name: Publicar binários no GitHub Releases
-        if: steps.stable-gate.outputs.should_publish == 'true'
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
-          name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
-          prerelease: ${{ github.event_name == 'push' }}
-          make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
-          target_commitish: ${{ github.sha }}
-          overwrite_files: true
-          body_path: release-notes.md
-          files: |
-            latest.json
-            artifacts/**/*.msi
-            artifacts/**/*.exe
-            artifacts/**/*.dmg
-            artifacts/**/*.app.tar.gz
-            artifacts/**/*.deb
-            artifacts/**/*.AppImage
-            artifacts/**/*.sig
-            artifacts/**/*.apk
-            artifacts/**/*.idsig
-          fail_on_unmatched_files: false
-      - name: Atualizar manifesto do canal Beta
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.stable-gate.outputs.should_publish == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if ! gh release view beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create beta --repo "$GITHUB_REPOSITORY" --prerelease \
-              --title "CineHub Beta" --notes "Manifesto móvel do canal Beta. Os pacotes versionados permanecem nas releases beta-build-*."
-          fi
-          gh release upload beta latest.json --repo "$GITHUB_REPOSITORY" --clobber
-      - name: Limpar releases antigas (manter as 10 mais recentes)
-        if: steps.stable-gate.outputs.should_publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
-        run: |
-          set -euo pipefail
-          releases_json="$(mktemp)"
-          obsolete_tags="$(mktemp)"
-          error_file="$(mktemp)"
-          trap 'rm -f "$releases_json" "$obsolete_tags" "$error_file"' EXIT
-
-          # Cada publicação limpa apenas seu próprio canal; Beta e Stable não disputam tags.
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isPrerelease > "$releases_json"
-          python3 .github/scripts/prune_release_tags.py "$releases_json" "$RELEASE_CHANNEL" > "$obsolete_tags"
-
-          delete_release_and_tag() {
-            local tag="$1"
-            echo "Removendo release antiga: $tag"
-            # A Release é removida separadamente para tolerar referências de tag já ausentes.
-            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>"$error_file"; then
-              gh api --silent --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
-              echo "Tag removida: $tag"
-            elif grep -Eqi 'HTTP 404|Not Found' "$error_file"; then
-              echo "::notice::A tag $tag já não existe; limpeza concluída sem erro."
-            else
-              cat "$error_file" >&2
-              return 1
-            fi
-          }
-
-          while IFS= read -r tag; do
-            [[ -n "$tag" ]] || continue
-            delete_release_and_tag "$tag"
-          done < "$obsolete_tags"
-\\n'/; }"
+              printf 'config_maxUiWidth_px=%s\n' "$max_ui_width"
               printf 'wm_size_state=%s\n' "${size_state//$'\n'/; }"
               printf 'wm_density_state=%s\n' "${density_state//$'\n'/; }"
               printf 'activity_display_state=%s\n' "$display_state"
@@ -2215,7 +1784,7 @@ jobs:
           mkdir -p test-evidence
           printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >> test-evidence/display-profiles.txt
           validate_home_profile "1080p" "1920x1080" 320 1920 1080
-          validate_home_profile "4k" "1920x1080" 320 1920 1080
+          validate_home_profile "4k" "3840x2160" 640 3840 2160
 
           # Restore the low-cost baseline before the instrumented suite and recording.
           adb_action "restore Google TV baseline resolution" "wm size 1280x720"
