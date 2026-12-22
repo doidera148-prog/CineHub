@@ -4155,80 +4155,93 @@ private fun CineHubTvLibraryScreen(
         modifier = Modifier.fillMaxSize().testTag("compose-tv-library-root"),
         color = Color(0xFF090B12)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    TvText(
-                        "Biblioteca",
-                        style = TvMaterialTheme.typography.headlineLarge,
-                        color = Color.White
-                    )
-                    TvText(
-                        if (items.isEmpty()) {
-                            "Sua biblioteca está vazia."
-                        } else {
-                            "${items.size} títulos salvos neste aparelho"
-                        },
-                        color = Color(0xFFCBD5E1)
-                    )
-                }
-                TvButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .focusRequester(backFocusRequester)
-                        .testTag("compose-tv-library-back")
-                ) { TvText("Voltar") }
-            }
-            if (items.isEmpty()) {
-                TvText(
-                    "Adicione títulos à biblioteca a partir dos detalhes.",
-                    color = Color(0xFF9CA3AF),
-                    modifier = Modifier.testTag("compose-tv-library-empty")
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val displayProfile = remember(maxWidth, maxHeight) {
+                resolveCineHubTvDisplayProfile(
+                    widthDp = maxWidth.value.toInt(),
+                    heightDp = maxHeight.value.toInt()
                 )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .focusRestorer { backFocusRequester },
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(
+                    horizontal = displayProfile.safeHorizontalMarginDp.dp,
+                    vertical = displayProfile.safeVerticalMarginDp.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(displayProfile.catalogSectionSpacingDp.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    itemsIndexed(
-                        items,
-                        key = { index, item -> "${item.id}-$index" }
-                    ) { index, item ->
-                        TvButton(
-                            onClick = { onSelect(item) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("compose-tv-library-item-$index")
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        TvText(
+                            "Biblioteca",
+                            style = TvMaterialTheme.typography.headlineLarge,
+                            color = Color.White
+                        )
+                        TvText(
+                            if (items.isEmpty()) {
+                                "Sua biblioteca está vazia."
+                            } else {
+                                "${items.size} títulos salvos neste aparelho"
+                            },
+                            color = Color(0xFFCBD5E1)
+                        )
+                    }
+                    TvButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .focusRequester(backFocusRequester)
+                            .testTag("compose-tv-library-back")
+                    ) { TvText("Voltar") }
+                }
+                if (items.isEmpty()) {
+                    TvText(
+                        "Adicione títulos à biblioteca a partir dos detalhes.",
+                        color = Color(0xFF9CA3AF),
+                        modifier = Modifier.testTag("compose-tv-library-empty")
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .focusRestorer { backFocusRequester },
+                        verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
+                    ) {
+                        itemsIndexed(
+                            items,
+                            key = { index, item -> "${item.id}-$index" }
+                        ) { index, item ->
+                            TvButton(
+                                onClick = { onSelect(item) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compose-tv-library-item-$index")
                             ) {
-                                if (item.poster != null) {
-                                    AsyncImage(
-                                        model = item.poster,
-                                        contentDescription = "Pôster de ${item.title}",
-                                        modifier = Modifier
-                                            .width(64.dp)
-                                            .height(92.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        displayProfile.catalogCardSpacingDp.dp
                                     )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    TvText(item.title)
-                                    if (item.subtitle.isNotBlank()) {
-                                        TvText(item.subtitle, color = Color.LightGray)
+                                ) {
+                                    if (item.poster != null) {
+                                        AsyncImage(
+                                            model = item.poster,
+                                            contentDescription = "Pôster de ${item.title}",
+                                            modifier = Modifier
+                                                .width(displayProfile.libraryPosterWidthDp.dp)
+                                                .height(displayProfile.libraryPosterHeightDp.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        TvText(item.title)
+                                        if (item.subtitle.isNotBlank()) {
+                                            TvText(item.subtitle, color = Color.LightGray)
+                                        }
                                     }
                                 }
                             }
@@ -4301,46 +4314,46 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                 verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp),
                 horizontalAlignment = Alignment.Start
             ) {
-            TvText(
-                "Ajude a melhorar o CineHub",
-                style = TvMaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
-            TvText(
-                "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
-                    "e melhorar o aplicativo?",
-                color = Color(0xFFE2E8F0)
-            )
-            TvText(
-                "A participação é opcional e fica desativada por padrão. São enviados somente " +
-                    "categorias técnicas de erros, versão do app quando disponível e " +
-                    "plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, " +
-                    "magnets, arquivos, " +
-                    "mensagens brutas ou seu endereço IP para o GitHub.",
-                color = Color(0xFFE2E8F0)
-            )
-            TvText(
-                "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula " +
-                    "um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. " +
-                    "A infraestrutura da Cloudflare também pode processar metadados de conexão. " +
-                    "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
-                    "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
-                color = Color(0xFFCBD5E1)
-            )
-            if (message.isNotBlank()) {
-                TvText(message.take(240), color = Color(0xFFFCA5A5))
+                TvText(
+                    "Ajude a melhorar o CineHub",
+                    style = TvMaterialTheme.typography.headlineMedium,
+                    color = Color.White
+                )
+                TvText(
+                    "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
+                        "e melhorar o aplicativo?",
+                    color = Color(0xFFE2E8F0)
+                )
+                TvText(
+                    "A participação é opcional e fica desativada por padrão. São enviados somente " +
+                        "categorias técnicas de erros, versão do app quando disponível e " +
+                        "plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, " +
+                        "magnets, arquivos, " +
+                        "mensagens brutas ou seu endereço IP para o GitHub.",
+                    color = Color(0xFFE2E8F0)
+                )
+                TvText(
+                    "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula " +
+                        "um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. " +
+                        "A infraestrutura da Cloudflare também pode processar metadados de conexão. " +
+                        "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
+                        "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
+                    color = Color(0xFFCBD5E1)
+                )
+                if (message.isNotBlank()) {
+                    TvText(message.take(240), color = Color(0xFFFCA5A5))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TvButton(
+                        onClick = { onDecision(false) },
+                        modifier = Modifier.testTag("compose-tv-consent-deny")
+                    ) { TvText("Não permitir") }
+                    TvButton(
+                        onClick = { onDecision(true) },
+                        modifier = Modifier.testTag("compose-tv-consent-allow")
+                    ) { TvText("Permitir") }
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TvButton(
-                    onClick = { onDecision(false) },
-                    modifier = Modifier.testTag("compose-tv-consent-deny")
-                ) { TvText("Não permitir") }
-                TvButton(
-                    onClick = { onDecision(true) },
-                    modifier = Modifier.testTag("compose-tv-consent-allow")
-                ) { TvText("Permitir") }
-            }
-        }
         }
     }
 }
@@ -4357,9 +4370,13 @@ private fun CineHubTvFeaturedHero(
     onFocused: () -> Unit,
     onTargetPositioned: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
-    heroHeightDp: Int
+    heroHeightDp: Int,
+    heroCopyHorizontalPaddingDp: Int,
+    heroCopyVerticalPaddingDp: Int,
+    heroContentSpacingDp: Int,
+    heroLogoHeightDp: Int
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(heroContentSpacingDp.dp)) {
         TvButton(
             onClick = { onSelect(item) },
             modifier = Modifier
@@ -4456,9 +4473,12 @@ private fun CineHubTvFeaturedHero(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(0.62f)
-                        .padding(horizontal = 32.dp, vertical = 26.dp)
+                        .padding(
+                            horizontal = heroCopyHorizontalPaddingDp.dp,
+                            vertical = heroCopyVerticalPaddingDp.dp
+                        )
                         .testTag("compose-tv-featured-copy"),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(heroContentSpacingDp.dp),
                     horizontalAlignment = Alignment.Start
                 ) {
                     TvText(
@@ -4472,7 +4492,7 @@ private fun CineHubTvFeaturedHero(
                             contentDescription = "Logo de ${item.title}",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(76.dp),
+                                .height(heroLogoHeightDp.dp),
                             contentScale = ContentScale.Fit,
                             alignment = Alignment.CenterStart
                         )
@@ -5034,6 +5054,10 @@ internal fun CineHubTvSessionScreen(
                     slideIndex = featuredIndex,
                     slideCount = featuredItems.size,
                     heroHeightDp = displayProfile.featuredHeroHeightDp,
+                    heroCopyHorizontalPaddingDp = displayProfile.heroCopyHorizontalPaddingDp,
+                    heroCopyVerticalPaddingDp = displayProfile.heroCopyVerticalPaddingDp,
+                    heroContentSpacingDp = displayProfile.heroContentSpacingDp,
+                    heroLogoHeightDp = displayProfile.heroLogoHeightDp,
                     focusRequester = featuredFocusRequester,
                     onFocusUp = firstFocusRequester,
                     onFocusDown = categoryFocusRequesters[

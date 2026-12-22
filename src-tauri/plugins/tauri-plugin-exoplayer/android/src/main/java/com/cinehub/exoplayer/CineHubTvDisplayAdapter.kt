@@ -16,6 +16,10 @@ internal data class CineHubTvDisplayProfile(
     val navigationGapDp: Int,
     val sectionSpacingDp: Int,
     val featuredHeroHeightDp: Int,
+    val heroCopyHorizontalPaddingDp: Int,
+    val heroCopyVerticalPaddingDp: Int,
+    val heroContentSpacingDp: Int,
+    val heroLogoHeightDp: Int,
     val categorySpacingDp: Int,
     val catalogSectionSpacingDp: Int,
     val catalogHeaderSpacingDp: Int,
@@ -23,7 +27,9 @@ internal data class CineHubTvDisplayProfile(
     val catalogCardWidthDp: Int,
     val catalogCardHeightDp: Int,
     val catalogPosterHeightDp: Int,
-    val focusedCatalogCardHeightDp: Int
+    val focusedCatalogCardHeightDp: Int,
+    val libraryPosterWidthDp: Int,
+    val libraryPosterHeightDp: Int
 )
 
 internal fun resolveCineHubTvDisplayProfile(
@@ -44,6 +50,10 @@ internal fun resolveCineHubTvDisplayProfile(
         navigationGapDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
         featuredHeroHeightDp = (availableHeight * 0.34f).roundToInt().coerceIn(156, 240),
+        heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
+        heroCopyVerticalPaddingDp = (availableHeight * 0.024f).roundToInt().coerceIn(10, 18),
+        heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(6, 9),
+        heroLogoHeightDp = (availableHeight * 0.102f).roundToInt().coerceIn(48, 76),
         categorySpacingDp = (availableWidth * 0.0125f).roundToInt().coerceIn(10, 16),
         catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt().coerceIn(14, 20),
         catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
@@ -51,6 +61,8 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogCardWidthDp = cardWidth,
         catalogCardHeightDp = cardHeight,
         catalogPosterHeightDp = posterHeight,
-        focusedCatalogCardHeightDp = cardHeight + 76
+        focusedCatalogCardHeightDp = cardHeight + 76,
+        libraryPosterWidthDp = (cardWidth * 0.348f).roundToInt(),
+        libraryPosterHeightDp = (posterHeight * 0.676f).roundToInt()
     )
 }
