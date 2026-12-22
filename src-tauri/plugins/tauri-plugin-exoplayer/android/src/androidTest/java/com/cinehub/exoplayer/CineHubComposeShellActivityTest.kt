@@ -1735,6 +1735,21 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Drama · Aventura", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
 
+        val homeBounds = composeRule.onNodeWithTag("compose-tv-root")
+            .fetchSemanticsNode().boundsInRoot
+        val focusedCardBounds = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded TV card is clipped above the Home viewport: " +
+                "card=$focusedCardBounds viewport=$homeBounds",
+            focusedCardBounds.top >= homeBounds.top - 1f
+        )
+        assertTrue(
+            "Expanded TV card is clipped below the Home viewport: " +
+                "card=$focusedCardBounds viewport=$homeBounds",
+            focusedCardBounds.bottom <= homeBounds.bottom + 1f
+        )
+
         device.pressDPadRight()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
