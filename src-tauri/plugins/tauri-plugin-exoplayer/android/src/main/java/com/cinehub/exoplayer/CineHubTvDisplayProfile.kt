@@ -80,7 +80,6 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogCardWidthDp = cardWidth,
         catalogCardHeightDp = cardHeight,
         catalogPosterHeightDp = posterHeight,
-        focusedCatalogCardHeightDp = cardHeight + 56,
         libraryPosterWidthDp = libraryPosterWidth,
         libraryPosterHeightDp = libraryPosterHeight
     )
