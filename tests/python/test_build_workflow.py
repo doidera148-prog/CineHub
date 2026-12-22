@@ -804,7 +804,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_google_tv_4k_capture_resets_previous_size_override(self):
         android = job_block(self.workflow, "android")
         profile = android.split("validate_home_profile() {", 1)[1].split(
-            'mkdir -p test-evidence', 1
+            "mkdir -p test-evidence", 1
         )[0]
 
         self.assertIn('if [[ "$profile" == "4k" ]]; then', profile)
