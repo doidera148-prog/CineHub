@@ -1574,6 +1574,62 @@ jobs:
           adb exec-out screencap -p > test-evidence/google-tv-home-after-consent.png
           test -s test-evidence/google-tv-home-after-consent.png
           file test-evidence/google-tv-home-after-consent.png | grep -Fq 'PNG image data'
+
+          validate_home_profile() {
+            local profile="$1"
+            local resolution="$2"
+            local density="$3"
+            local expected_width="$4"
+            local expected_height="$5"
+            local screenshot="test-evidence/google-tv-home-${profile}.png"
+            local context="test-evidence/display-profiles.txt"
+
+            adb_action "set ${profile} display resolution" "wm size ${resolution}"
+            adb_action "set ${profile} display density" "wm density ${density}"
+            sleep 5
+            check_app_alive "após configurar ${profile}"
+            adb exec-out screencap -p > "$screenshot"
+            test -s "$screenshot"
+            python3 - "$screenshot" "$expected_width" "$expected_height" <<'PY'
+          import struct
+          import sys
+          from pathlib import Path
+
+          image_path = Path(sys.argv[1])
+          expected_width, expected_height = map(int, sys.argv[2:4])
+          with image_path.open("rb") as image_file:
+              header = image_file.read(24)
+          if header[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+              raise SystemExit(f"{image_path}: captura não é PNG")
+          width, height = struct.unpack(">II", header[16:24])
+          if (width, height) != (expected_width, expected_height):
+              raise SystemExit(
+                  f"{image_path}: esperado {expected_width}x{expected_height}, "
+                  f"recebido {width}x{height}"
+              )
+          PY
+            {
+              printf 'profile=%s\\n' "$profile"
+              printf 'resolution=%s\\n' "$resolution"
+              printf 'density_dpi=%s\\n' "$density"
+              printf 'logical_size='
+              adb shell wm size | tr -d '\\r'
+              printf 'logical_density='
+              adb shell wm density | tr -d '\\r'
+              printf 'screenshot=%s\\n' "$screenshot"
+            } >> "$context"
+          }
+
+          mkdir -p test-evidence
+          printf 'profile=720p\\nresolution=1280x720\\ndensity_dpi=213\\nscreenshot=test-evidence/google-tv-home-after-consent.png\\n' > test-evidence/display-profiles.txt
+          validate_home_profile "1080p" "1920x1080" 320 1920 1080
+          validate_home_profile "4k" "3840x2160" 640 3840 2160
+
+          # Restore the low-cost baseline before the instrumented suite and recording.
+          adb_action "restore Google TV baseline resolution" "wm size 1280x720"
+          adb_action "restore Google TV baseline density" "wm density 213"
+          sleep 5
+          check_app_alive "após restaurar perfil de 720p"
           mkdir -p test-evidence/compose-focus
           cat > test-evidence/compose-focus/capture-context.txt <<'EOF'
           production-home screenshots: CineHubTvComposeShellActivity, launched from LEANBACK_LAUNCHER after explicit telemetry opt-out in the disposable CI AVD.
