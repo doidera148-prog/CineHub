@@ -95,6 +95,8 @@ O Marco 1 exige que os oito destinos Compose já inventariados tenham entrada, e
 
 ### Critérios visuais e comportamentais verificáveis da Home
 
+A adaptação da Home Google TV deve seguir a especificação e as checklists de [`docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md`](ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md), que reúne as fontes oficiais Android TV/Compose, a auditoria do código atual, decisões de APIs e matriz de evidências. Os itens adaptativos permanecem abertos até a validação do SHA final.
+
 - [ ] **Billboard:** teste instrumentado comprova conteúdo válido e fallback quando arte/metadados opcionais estão ausentes; rotação avança somente em foreground e pausa em background; atualização do item não move foco D-pad para fora do hero.
 - [ ] **Rail/topbar:** teste Google TV percorre Home, Pesquisa, Biblioteca, Addons e Configurações com D-pad/OK/Back; foco inicial, foco restaurado e retorno ao conteúdo são assertivos.
 - [ ] **Cards:** teste verifica dimensões/estado visual normal e expandido ao foco, sem clipping, sobreposição ou alteração da ordem dos itens.

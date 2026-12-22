@@ -2,7 +2,7 @@
 
 **PR obrigatória:** [#365 — Fundação Compose + Home](https://github.com/doidera148-prog/CineHub/pull/365)  
 **Branch de trabalho:** `fix/android-compose-shell-hide-webview`  
-**Fonte de verdade:** este documento, em conjunto com `PARITY_ROADMAP.md`, `AI_LOG.md` e a descrição integral da PR #365.
+**Fonte de verdade:** este documento, `docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md` (layout responsivo e validação visual da Google TV), `PARITY_ROADMAP.md`, `AI_LOG.md` e a descrição integral da PR #365.
 
 ## Integração incremental
 
@@ -20,7 +20,7 @@ A execução da PR #365 ocorre em blocos coesos, sem aguardar a matriz completa 
 
 1. Agrupar tarefas relacionadas por fluxo (Shell/ponte, Home, Details/Streams, Player, perfis/offline e rede/addons), mantendo a ordem de prioridade P0 → P1 → P2 → P3 e as dependências explícitas.
 2. Antes de cada bloco, auditar os arquivos da camada, o estado do roadmap, a descrição da PR, os últimos 15 commits e a referência dxbi correspondente.
-3. Durante a implementação, executar verificações locais/rápidas e testes direcionados da camada alterada. Corrigir imediatamente falhas determinísticas, regressões de contrato, segurança, compilação ou formatação; não acumular defeitos conhecidos.
+3. Antes de qualquer alteração visual na Google TV, ler `docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md` e conferir as referências oficiais/decisões de escopo. Durante a implementação, executar verificações locais/rápidas e testes direcionados da camada alterada. Corrigir imediatamente falhas determinísticas, regressões de contrato, segurança, compilação ou formatação; não acumular defeitos conhecidos.
 4. Atualizar o roadmap e o AI_LOG no mesmo commit da entrega. Marcar como concluídas somente subtarefas com implementação e evidência adequada; não usar testes ignorados, workflows antigos ou resultados de outro SHA.
 5. A validação integrada completa fica concentrada no gate final: Mobile e Google TV instrumentados separadamente, KtLint/Gradle, contratos JS↔Kotlin↔Tauri, Rust tests/Clippy/cargo-deny, Web Smoke, CodeQL, Prettier e builds desktop no SHA final.
 6. Se uma verificação seletiva revelar risco sistêmico, ampliar a validação imediatamente. A cadência em blocos reduz esperas repetitivas, mas não autoriza deixar falhas conhecidas para o final.
@@ -94,7 +94,7 @@ Implementar a direção aprovada: topo com identidade CineHub, pesquisa e acesso
 - [ ] Loading, vazio, offline, erro, timeout, retry e conteúdo parcial por seção.
 - [ ] Personalização: nome/ordem/visibilidade, persistência, restauração e isolamento por perfil quando perfis existirem.
 - [ ] Mobile mantém composição e gestos apropriados sem fragmentar regras de negócio da TV.
-- [ ] Validar resoluções/densidades suportadas, safe margins/overscan, textos longos, fonte escalada e orientação.
+- [ ] Validar resoluções/densidades suportadas, safe margins/overscan, textos longos, fonte escalada e orientação conforme `docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md`; a checklist adaptativa desse documento permanece aberta até evidência visual por SHA.
 
 **Saída da etapa:** Home visualmente coerente com o esboço, funcional com controle remoto/toque e alimentada exclusivamente por dados reais.
 

@@ -97,6 +97,19 @@ Este protocolo evita depender do histórico da conversa. Sempre que o trabalho f
 
 A gravação anexada mostra a Home em navegação real por D-pad, mudança de categorias, rotação do Billboard, abertura de Configurações e retorno à Home. Ela é evidência de comportamento visual observado, não prova isolada da causa interna. Os itens abaixo permanecem pendentes até implementação e teste instrumentado no AVD Google TV; não marcar como concluídos apenas pela gravação.
 
+A auditoria e o plano executável de layout adaptativo, com referências oficiais do Google e critérios de aceite, estão em [`docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md`](docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md). Os itens abaixo devem seguir esse documento; nenhuma resolução isolada ou CI geométrica substitui inspeção visual real.
+
+### Arquitetura adaptativa Google TV — implementação pendente
+
+- [ ] **Medidas locais:** substituir heurísticas globais que tentam representar todo o layout por métricas derivadas das constraints reais das regiões Home; sem ramificações por resolução/modelo de TV.
+- [ ] **Orçamento vertical:** medir topo, Billboard, indicadores, categorias, mensagens/status, cabeçalho de catálogo e primeira fileira; reservar espaço para pôster, título e metadados essenciais antes de distribuir o espaço restante.
+- [ ] **Cards responsivos:** derivar largura/altura de região e proporção da arte; remover constantes globais para texto/metadados quando o tamanho real puder ser calculado; não sacrificar legibilidade.
+- [ ] **Insets/overscan:** distinguir WindowInsets de margens seguras de TV, sem padding duplicado; manter backgrounds full-bleed e elementos essenciais dentro da área segura.
+- [ ] **Foundation TV:** manter LazyRow/LazyColumn e BringIntoViewSpec atual; validar versão Foundation >= 1.7.0, foco/scroll nos dois eixos, keys estáveis e contentType quando a lista for heterogênea.
+- [ ] **Validação visual por SHA:** capturar e inspecionar a Activity de produção em 720p/tvdpi, 1080p/xhdpi e 4K/xxxhdpi, além de altura lógica reduzida, escala de fonte ampliada, textos longos e estados normal/foco/empty/error/retry.
+- [ ] **RAM e fluidez:** comprovar carregamento dimensionado de imagens, ausência de bitmaps retidos/decoders por card e scroll sem regressão em TV Box/AVD representativo.
+- [ ] **Gate de evidência:** screenshots/vídeos e JUnit ligados ao mesmo SHA; teste skipped, host sintético ou captura antiga não conclui o item.
+
 - [ ] **Integridade da Home durante transições:** manter a última composição válida enquanto categorias/catálogos atualizam; não limpar fileiras, Billboard ou navegação antes de uma resposta válida/substituição atômica.
 - [ ] **Regressão de tela vazia/azul:** reproduzir alternância Home → Filmes → Séries → Animes → Configurações → Home e mudanças rápidas de foco; garantir que falha, resposta vazia, timeout, cancelamento ou resultado obsoleto não substituam conteúdo válido por uma superfície vazia/azul.
 - [ ] **Concorrência e ordenação de respostas:** respostas assíncronas de categorias/catalog providers devem ser vinculadas à rota/categoria/sessão atual; ignorar respostas antigas, duplicadas ou fora de ordem sem apagar o estado atual.
