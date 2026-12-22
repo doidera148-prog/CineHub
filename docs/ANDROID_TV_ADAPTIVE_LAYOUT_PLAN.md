@@ -1,7 +1,7 @@
 # Plano de Layout Adaptativo — Google TV / Jetpack Compose
 
 **PR:** [#365 — Fundação Compose + Home](https://github.com/doidera148-prog/CineHub/pull/365)  
-**Branch:** \`fix/android-compose-shell-hide-webview\`  
+**Branch:** `fix/android-compose-shell-hide-webview`  
 **Estado:** especificação e checklist de implementação; nenhum item abaixo é considerado concluído apenas pela documentação.  
 **Auditoria das fontes:** 22/12/2026. As páginas oficiais podem evoluir; conferir a versão atual antes de alterar APIs/dependências.
 
@@ -15,9 +15,9 @@ Esta especificação aplica-se à Home Google TV da PR #365. Ela não autoriza m
 
 ### 2.1 Canvas e densidade: não detectar 720p/1080p/4K para redimensionar tudo
 
-O guia de TV recomenda projetar no canvas MDPI de **960 × 540 px**, usando \`dp\` e recursos gráficos de referência 1080p. O sistema Android pode escalar os recursos para 720p. O guia também fornece densidades típicas de painel: 720p/tvdpi, 1080p/xhdpi e 4K/xxxhdpi.
+O guia de TV recomenda projetar no canvas MDPI de **960 × 540 px**, usando `dp` e recursos gráficos de referência 1080p. O sistema Android pode escalar os recursos para 720p. O guia também fornece densidades típicas de painel: 720p/tvdpi, 1080p/xhdpi e 4K/xxxhdpi.
 
-**Decisão para o CineHub:** não implementar ramificações por resolução física, marca, modelo ou nome de TV. Usar as dimensões \`dp\` realmente entregues pelo Android/Compose e as restrições locais de cada região. Resoluções e densidades diferentes continuam na matriz de validação para detectar variações reais de fabricante, escala e recursos.
+**Decisão para o CineHub:** não implementar ramificações por resolução física, marca, modelo ou nome de TV. Usar as dimensões `dp` realmente entregues pelo Android/Compose e as restrições locais de cada região. Resoluções e densidades diferentes continuam na matriz de validação para detectar variações reais de fabricante, escala e recursos.
 
 A referência de 960 × 540 é um canvas de design MDPI, não uma garantia de que qualquer janela, modo de exibição ou dispositivo sempre entregará exatamente esse tamanho lógico.
 
@@ -37,48 +37,48 @@ TV é uma interface de 10 pés: textos e controles precisam ser legíveis à dis
 
 | Recurso | Uso correto | Decisão |
 |---|---|---|
-| \`dp\` / \`sp\` e densidade Android | Escalonamento lógico de dimensões e textos entre densidades. | Obrigatório; sem pixels físicos hardcoded. |
-| \`BoxWithConstraints\` | Adaptar a composição às constraints que o pai realmente concede. | Mecanismo principal para dimensionamento local da Home. |
-| \`Layout\` / medição Compose | Medir e posicionar filhos quando uma distribuição dinâmica exigir orçamento explícito. | Usar somente se \`Row\`/\`Column\`/\`weight\` e constraints locais não forem suficientes. |
-| \`WindowInsets\` (\`safeDrawing\`, \`safeContent\`) | Evitar que conteúdo importante fique sob UI do sistema/áreas inseguras. | Considerar os insets efetivos da Activity; não confundir com overscan da TV. |
-| \`WindowSizeClass\` / \`currentWindowAdaptiveInfoV2()\` | Decisões estruturais sobre tamanho da janela (por exemplo, layouts multi-pane ou janelas redimensionáveis). | Complementar e opcional; não usar para diferenciar 720p, 1080p e 4K em tela cheia de TV. |
-| Foundation \`LazyRow\` / \`LazyColumn\` | Catálogos grandes, composição sob demanda e scroll orientado por foco a partir do Foundation 1.7.0. | Manter; já são usados no CineHub. |
-| \`BringIntoViewSpec\` / \`LocalBringIntoViewSpec\` | Ajustar pivot/posição do item focado quando o design exige isso. | Manter a implementação atual, que segue o padrão oficial de pivot de 30%, salvo regressão comprovada. |
-| \`focusRestorer()\`, \`focusGroup()\`, \`FocusRequester\` | Agrupar destinos, restaurar foco e controlar transições D-pad. | Manter e ampliar testes, sem criar outro motor de foco. |
-| Lazy keys / \`contentType\` | Preservar identidade e reutilizar composição apenas entre itens de estrutura compatível. | Auditar; não trocar IDs estáveis existentes por índices. |
+| `dp` / `sp` e densidade Android | Escalonamento lógico de dimensões e textos entre densidades. | Obrigatório; sem pixels físicos hardcoded. |
+| `BoxWithConstraints` | Adaptar a composição às constraints que o pai realmente concede. | Mecanismo principal para dimensionamento local da Home. |
+| `Layout` / medição Compose | Medir e posicionar filhos quando uma distribuição dinâmica exigir orçamento explícito. | Usar somente se `Row`/`Column`/`weight` e constraints locais não forem suficientes. |
+| `WindowInsets` (`safeDrawing`, `safeContent`) | Evitar que conteúdo importante fique sob UI do sistema/áreas inseguras. | Considerar os insets efetivos da Activity; não confundir com overscan da TV. |
+| `WindowSizeClass` / `currentWindowAdaptiveInfoV2()` | Decisões estruturais sobre tamanho da janela (por exemplo, layouts multi-pane ou janelas redimensionáveis). | Complementar e opcional; não usar para diferenciar 720p, 1080p e 4K em tela cheia de TV. |
+| Foundation `LazyRow` / `LazyColumn` | Catálogos grandes, composição sob demanda e scroll orientado por foco a partir do Foundation 1.7.0. | Manter; já são usados no CineHub. |
+| `BringIntoViewSpec` / `LocalBringIntoViewSpec` | Ajustar pivot/posição do item focado quando o design exige isso. | Manter a implementação atual, que segue o padrão oficial de pivot de 30%, salvo regressão comprovada. |
+| `focusRestorer()`, `focusGroup()`, `FocusRequester` | Agrupar destinos, restaurar foco e controlar transições D-pad. | Manter e ampliar testes, sem criar outro motor de foco. |
+| Lazy keys / `contentType` | Preservar identidade e reutilizar composição apenas entre itens de estrutura compatível. | Auditar; não trocar IDs estáveis existentes por índices. |
 | Coil e carregamento de imagem limitado | Decodificar imagens conforme o tamanho visível e evitar pressão de bitmap/heap. | Obrigatório; não decodificar arte 4K em tamanho integral para cards pequenos. |
 
-### Por que \`WindowAdaptiveInfoV2\` não é o motor principal da Home TV
+### Por que `WindowAdaptiveInfoV2` não é o motor principal da Home TV
 
-\`currentWindowAdaptiveInfoV2()\` retorna informações/classes da janela e suporta classes de largura L/XL. O guia de Adaptive Apps usa classes de janela para decisões que mudam quando a janela dobra, gira ou é redimensionada (incluindo multi-window). Já o guia de TV fornece um canvas de design 16:9 e dimensões em \`dp\`.
+`currentWindowAdaptiveInfoV2()` retorna informações/classes da janela e suporta classes de largura L/XL. O guia de Adaptive Apps usa classes de janela para decisões que mudam quando a janela dobra, gira ou é redimensionada (incluindo multi-window). Já o guia de TV fornece um canvas de design 16:9 e dimensões em `dp`.
 
 Em uma TV full-screen, a classe de janela pode permanecer a mesma em painéis com resoluções físicas diferentes. Portanto, ela não resolve o defeito atual de uma fileira que recebe altura insuficiente. Para esse problema, as constraints locais de Compose e a medição da área útil são mais diretas.
 
-Não adicionar \`androidx.compose.material3.adaptive\` apenas para “detectar resolução”. Reavaliar essa dependência somente se CineHub passar a suportar janelas redimensionáveis ou se surgir uma necessidade real de rearranjo estrutural de panes.
+Não adicionar `androidx.compose.material3.adaptive` apenas para “detectar resolução”. Reavaliar essa dependência somente se CineHub passar a suportar janelas redimensionáveis ou se surgir uma necessidade real de rearranjo estrutural de panes.
 
 ## 4. Auditoria do código atual
 
-Fontes lidas no HEAD \`f13bb860c0be495c2f5832277550ff29c51eee09\`:
+Fontes lidas no HEAD `f13bb860c0be495c2f5832277550ff29c51eee09`:
 
-- \`src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubTvDisplayProfile.kt\`
-- \`src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt\`
-- \`src-tauri/plugins/tauri-plugin-exoplayer/android/build.gradle.kts\`
-- \`CineHubTvDisplayAdapterTest.kt\` e \`CineHubComposeShellActivityTest.kt\`.
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubTvDisplayProfile.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt`
+- `src-tauri/plugins/tauri-plugin-exoplayer/android/build.gradle.kts`
+- `CineHubTvDisplayAdapterTest.kt` e `CineHubComposeShellActivityTest.kt`.
 
 ### O que já existe e deve ser preservado
 
-- \`CineHubTvSessionScreen\` já utiliza \`BoxWithConstraints\` e resolve um perfil a partir de dimensões em dp, sem identificar fabricante/modelo.
-- A Home já usa \`LazyColumn\` aninhada com \`LazyRow\`, chaves estáveis e estados de rolagem.
-- \`FocusPositionedTvCatalogList\` usa \`BringIntoViewSpec\` via \`LocalBringIntoViewSpec\`; o cálculo segue o exemplo oficial de pivot e já existe teste que percorre oito cards horizontalmente e entra na fileira seguinte verticalmente.
-- Há \`focusRestorer\`, \`focusGroup\`, \`FocusRequester\` e rotas D-pad explícitas.
-- O build declara Compose BOM \`2024.12.01\`, Compose UI test \`1.7.6\` e \`androidx.tv:tv-material:1.0.1\`. Confirmar a versão resolvida de \`androidx.compose.foundation\`/runtime no Gradle antes de qualquer decisão de migração; a documentação de listas de TV requer 1.7.0 ou superior.
+- `CineHubTvSessionScreen` já utiliza `BoxWithConstraints` e resolve um perfil a partir de dimensões em dp, sem identificar fabricante/modelo.
+- A Home já usa `LazyColumn` aninhada com `LazyRow`, chaves estáveis e estados de rolagem.
+- `FocusPositionedTvCatalogList` usa `BringIntoViewSpec` via `LocalBringIntoViewSpec`; o cálculo segue o exemplo oficial de pivot e já existe teste que percorre oito cards horizontalmente e entra na fileira seguinte verticalmente.
+- Há `focusRestorer`, `focusGroup`, `FocusRequester` e rotas D-pad explícitas.
+- O build declara Compose BOM `2024.12.01`, Compose UI test `1.7.6` e `androidx.tv:tv-material:1.0.1`. Confirmar a versão resolvida de `androidx.compose.foundation`/runtime no Gradle antes de qualquer decisão de migração; a documentação de listas de TV requer 1.7.0 ou superior.
 - O módulo usa Coil; manter carregamento e cache limitados para a memória das TVs.
 
 ### Lacuna observada
 
-O perfil global ainda usa percentuais e limites fixos para dimensões de componentes. Exemplos no HEAD auditado: Billboard calculado como fração da altura global; card calculado como \`posterHeight + 72dp\`; dimensões resolvidas antes de medir especificamente o espaço restante da coluna de conteúdo.
+O perfil global ainda usa percentuais e limites fixos para dimensões de componentes. Exemplos no HEAD auditado: Billboard calculado como fração da altura global; card calculado como `posterHeight + 72dp`; dimensões resolvidas antes de medir especificamente o espaço restante da coluna de conteúdo.
 
-O screenshot real da Activity de produção em 1280 × 720 mostrou a primeira fileira no limite inferior, com título/metadados comprimidos ou cortados. O teste de navegação horizontal/vertical passou, mas visibilidade do título e do preview ainda falhou no SHA anterior \`dacc3c5e\`. O commit \`f13bb86\` reduziu o Billboard e ajustou o texto/asserções; ele é uma correção intermediária, não prova de que o orçamento de layout esteja resolvido.
+O screenshot real da Activity de produção em 1280 × 720 mostrou a primeira fileira no limite inferior, com título/metadados comprimidos ou cortados. O teste de navegação horizontal/vertical passou, mas visibilidade do título e do preview ainda falhou no SHA anterior `dacc3c5e`. O commit `f13bb86` reduziu o Billboard e ajustou o texto/asserções; ele é uma correção intermediária, não prova de que o orçamento de layout esteja resolvido.
 
 **Hipótese arquitetural a validar:** o problema não é simplesmente a resolução do painel. A composição superior consome uma porção variável da altura disponível e a lista recebe somente o restante; a dimensão fixa de card/metadata não é conciliada com a altura real do viewport da Home.
 
@@ -88,9 +88,9 @@ O screenshot real da Activity de produção em 1280 × 720 mostrou a primeira fi
 2. **Criar métricas locais da Home.** Separar dimensões de rail, topo, Billboard, categorias, estados e catálogos. O perfil global pode fornecer tokens/base, mas cada região deve receber constraints reais do pai.
 3. **Calcular um orçamento vertical.** A composição deve reservar espaço para o primeiro catálogo (título da seção, pôster, título e metadados essenciais) e distribuir o espaço restante para o Billboard/elementos secundários. Em janelas baixas, reduzir gradualmente apenas o que for secundário; não cortar texto/controles essenciais e não permitir sobreposição.
 4. **Dimensionar cards pelo conteúdo e proporção.** Largura conforme a região de catálogo; pôster mantém proporção apropriada ao tipo de conteúdo; altura de texto/metadados calculada por estilos/limites conhecidos, sem uma soma mágica global. Não reduzir a legibilidade para “fazer caber”.
-5. **Usar scroll como comportamento, não como correção de clipping.** \`LazyColumn\`/\`LazyRow\` devem manter o item focado visível; o viewport ainda precisa ser medido e a primeira fileira inicial deve apresentar conteúdo útil. Não aceitar card parcialmente cortado como solução de scroll.
+5. **Usar scroll como comportamento, não como correção de clipping.** `LazyColumn`/`LazyRow` devem manter o item focado visível; o viewport ainda precisa ser medido e a primeira fileira inicial deve apresentar conteúdo útil. Não aceitar card parcialmente cortado como solução de scroll.
 6. **Preservar eixo/foco.** Manter o pivot customizado documentado; provar que Down entra na fileira correta, Up retorna, Right/Left percorrem os cards, e foco/seleção sobrevivem a snapshot/recomposição.
-7. **Tratar insets separadamente de overscan.** Observar os valores de WindowInsets do modo real da Activity TV. Aplicar \`safeDrawing\` somente para áreas de sistema que de fato ocupem a janela; não acrescentar esse padding sobre uma margem de overscan já aplicada.
+7. **Tratar insets separadamente de overscan.** Observar os valores de WindowInsets do modo real da Activity TV. Aplicar `safeDrawing` somente para áreas de sistema que de fato ocupem a janela; não acrescentar esse padding sobre uma margem de overscan já aplicada.
 8. **Proteger RAM/I/O.** Usar imagens dimensionadas para o destino, virtualização das listas, chaves estáveis, cancelamento de cargas fora de tela e ausência de players/decoders por card.
 
 Não introduzir dependência Material 3 Adaptive para esta implementação. Não migrar para RecyclerView, View system, React ou uma nova biblioteca de navegação.
@@ -101,7 +101,7 @@ Não introduzir dependência Material 3 Adaptive para esta implementação. Não
 
 - [ ] Revalidar CI e artefatos do commit de código que serve de base; registrar SHA, workflow, job, AVD e falhas conhecidas.
 - [ ] Confirmar via Gradle a versão resolvida de Compose Foundation e Runtime; exigir >= 1.7.0 para o comportamento recomendado de foco/scroll em Lazy layouts.
-- [ ] Capturar dimensões \`screenWidthDp\`, \`screenHeightDp\`, density, fontScale, constraints do root e constraints locais da coluna principal em log/diagnóstico de teste.
+- [ ] Capturar dimensões `screenWidthDp`, `screenHeightDp`, density, fontScale, constraints do root e constraints locais da coluna principal em log/diagnóstico de teste.
 - [ ] Distinguir dimensão da janela, insets de sistema e margem de overscan; verificar se qualquer padding está sendo aplicado em duplicidade.
 - [ ] Criar testes puros para as métricas de Home cobrindo constraints pequenas, de referência e grandes, incluindo valores extremos sem dimensões negativas.
 
@@ -112,15 +112,15 @@ Não introduzir dependência Material 3 Adaptive para esta implementação. Não
 - [ ] Garantir área mínima suficiente para a primeira fileira, título da seção, pôster e metadados essenciais dentro do viewport inicial.
 - [ ] Adaptar o Billboard ao espaço residual disponível; preservar CTA, texto legível e foco. A compactação não pode depender do modelo do fabricante.
 - [ ] Definir comportamento quando a altura é insuficiente: compactar elementos secundários em ordem explícita e permitir scroll natural do catálogo; nunca sobrepor/cortar elementos essenciais.
-- [ ] Remover cálculos do tipo \`posterHeight + constante global\` quando a altura real exigida pelo conteúdo puder ser calculada a partir dos estilos e limites textuais.
+- [ ] Remover cálculos do tipo `posterHeight + constante global` quando a altura real exigida pelo conteúdo puder ser calculada a partir dos estilos e limites textuais.
 - [ ] Validar mudança de constraints em runtime (recriação/configuration change/redimensionamento suportado), sem estado obsoleto ou reinicialização desnecessária.
 
 ### Fase C — cards, listas e foco
 
 - [ ] Manter proporções intencionais por tipo de arte/card; validar o pôster vertical sem stretch/crop indevido e o Billboard horizontal.
 - [ ] Garantir que título, subtítulo, gêneros e nota IMDb respeitem a largura real do card, com política de linhas/ellipsis explícita sem remover metadado essencial.
-- [ ] Manter \`LazyRow\`/\`LazyColumn\`, keys estáveis, estados de lista e \`BringIntoViewSpec\` customizado apenas onde o pivot melhorar a navegação.
-- [ ] Revisar se todas as listas heterogêneas precisam de \`contentType\`; não adicionar tipos artificiais quando uma lista é homogênea.
+- [ ] Manter `LazyRow`/`LazyColumn`, keys estáveis, estados de lista e `BringIntoViewSpec` customizado apenas onde o pivot melhorar a navegação.
+- [ ] Revisar se todas as listas heterogêneas precisam de `contentType`; não adicionar tipos artificiais quando uma lista é homogênea.
 - [ ] Confirmar que o foco nunca fica fora dos limites de viewport horizontal/vertical e que previews expandidos não são cortados.
 - [ ] Confirmar restauração do card/categoria após navegação, snapshots progressivos e recriação de Activity.
 
@@ -157,13 +157,13 @@ A arquitetura adaptativa somente pode ser considerada concluída quando:
 
 ## 8. Fora do escopo / decisões para evitar regressões
 
-- Não usar \`WindowSizeClass\` para descobrir se a TV é 720p, 1080p ou 4K.
-- Não introduzir \`currentWindowAdaptiveInfoV2()\`/Material 3 Adaptive somente para corrigir a altura da Home TV.
+- Não usar `WindowSizeClass` para descobrir se a TV é 720p, 1080p ou 4K.
+- Não introduzir `currentWindowAdaptiveInfoV2()`/Material 3 Adaptive somente para corrigir a altura da Home TV.
 - Não adicionar heurísticas por marca/modelo de televisão.
 - Não aplicar margens de overscan e WindowInsets duas vezes; manter fundos em full-bleed.
 - Não resolver clipping reduzindo fontes abaixo de tamanhos legíveis ou ocultando controles essenciais.
 - Não multiplicar instâncias ExoPlayer, bitmaps ou snapshots para antecipar a UI.
-- Não refazer o \`BringIntoViewSpec\` atual sem uma regressão que demonstre necessidade.
+- Não refazer o `BringIntoViewSpec` atual sem uma regressão que demonstre necessidade.
 
 ## 9. Referências oficiais Google / Android Developers
 
@@ -172,7 +172,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 ### Design e qualidade para Android TV
 
 1. [Layouts — Android TV Design](https://developer.android.com/design/ui/tv/guides/styles/layouts) — canvas 960 × 540 MDPI, densidade, recursos 1080p, overscan, grid e padrões de layout.
-2. [Build TV layouts](https://developer.android.com/training/tv/playback/compose/layouts) — orientação landscape, rail lateral, sizing relativo \`dp\`/\`sp\`, overscan, legibilidade a 10 pés, densidade 720p/1080p/4K e memória de bitmaps.
+2. [Build TV layouts](https://developer.android.com/training/tv/playback/compose/layouts) — orientação landscape, rail lateral, sizing relativo `dp`/`sp`, overscan, legibilidade a 10 pés, densidade 720p/1080p/4K e memória de bitmaps.
 3. [TV navigation](https://developer.android.com/training/tv/get-started/navigation) — princípios e teste de navegação D-pad.
 4. [Navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv) — traversal espacial e comportamento de setas/seleção.
 5. [Focus system — TV Design](https://developer.android.com/design/ui/tv/guides/styles/focus-system) — estados default/focused/pressed, foco único, grupos e indicadores visuais.
@@ -183,13 +183,13 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 
 ### Compose, medidas, insets, foco e listas
 
-10. [Compose layout basics](https://developer.android.com/develop/ui/compose/layouts/basics) — layouts responsivos e \`BoxWithConstraints\`.
+10. [Compose layout basics](https://developer.android.com/develop/ui/compose/layouts/basics) — layouts responsivos e `BoxWithConstraints`.
 11. [Constraints and modifier order](https://developer.android.com/develop/ui/compose/layouts/constraints-modifiers) — medição, constraints e efeito da ordem dos modifiers.
-12. [About window insets](https://developer.android.com/develop/ui/compose/system/insets) e [Set up window insets](https://developer.android.com/develop/ui/compose/system/insets-ui) — \`safeDrawing\`, \`safeContent\`, edge-to-edge e proteção contra UI de sistema.
+12. [About window insets](https://developer.android.com/develop/ui/compose/system/insets) e [Set up window insets](https://developer.android.com/develop/ui/compose/system/insets-ui) — `safeDrawing`, `safeContent`, edge-to-edge e proteção contra UI de sistema.
 13. [Focus in Compose](https://developer.android.com/develop/ui/compose/touch-input/focus) — foco e travessia direcional.
 14. [Focus groups](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-group) — agrupamento e navegação entre regiões.
 15. [Focus restoration](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-restoration) — restauração em contêineres roláveis e limite entre runtime focus e state restoration.
-16. [Scrollable layouts for TV](https://developer.android.com/training/tv/playback/compose/lists) — Lazy layouts Foundation 1.7+, rolagem orientada por foco, \`BringIntoViewSpec\` e migração de TV Foundation.
+16. [Scrollable layouts for TV](https://developer.android.com/training/tv/playback/compose/lists) — Lazy layouts Foundation 1.7+, rolagem orientada por foco, `BringIntoViewSpec` e migração de TV Foundation.
 17. [Lazy lists and grids](https://developer.android.com/develop/ui/compose/lists) — virtualização, chaves, contentType e medição de desempenho.
 18. [Compose performance best practices](https://developer.android.com/develop/ui/compose/performance/bestpractices) — chaves estáveis, contentType, recomposição e reutilização de slots.
 
@@ -198,14 +198,14 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 19. [Get started with adaptive apps](https://developer.android.com/develop/adaptive-apps/guides/get-started-with-adaptive-apps) — uso de window size classes, layouts adaptativos, entradas e testes multi-form-factor.
 20. [Use window size classes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes) — adaptação quando a janela dobra, gira ou muda de tamanho.
 21. [WindowAdaptiveInfo](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/WindowAdaptiveInfo) — dados que orientam decisões de adaptação.
-22. [currentWindowAdaptiveInfoV2](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/currentWindowAdaptiveInfoV2.composable) — API V2, substituta de \`currentWindowAdaptiveInfo\`, com classes L/XL por padrão; disponível no artefato \`androidx.compose.material3.adaptive:adaptive\` a partir de 1.3.0.
+22. [currentWindowAdaptiveInfoV2](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/currentWindowAdaptiveInfoV2.composable) — API V2, substituta de `currentWindowAdaptiveInfo`, com classes L/XL por padrão; disponível no artefato `androidx.compose.material3.adaptive:adaptive` a partir de 1.3.0.
 23. [WindowSizeClass](https://developer.android.com/reference/kotlin/androidx/compose/material3/windowsizeclass/WindowSizeClass) — classes de largura/altura da janela e breakpoints.
 
 ## 10. Histórico de implementação
 
 | SHA | Alteração | Build / job | Evidência visual | Estado |
 |---|---|---|---|---|
-| \`dacc3c5e\` | Pivot D-pad e teste de dois eixos; detectado clipping de título/preview em 720p. | Build \`51060660791\`, job Android \`157655901837\`. | Screenshot real de produção e JUnit inspecionados; duas falhas de visibilidade no Android. | Baseline com falha conhecida. |
-| \`f13bb86\` | Billboard 18%, preview limitado à largura, bounds de título/subtítulo no teste. | Build \`51093177049\`, job Android \`157768387093\` (estado a reconsultar para aceite). | Artefato visual ainda não usado como aceite deste plano no momento da criação. | Correção intermediária; arquitetura adaptativa pendente. |
+| `dacc3c5e` | Pivot D-pad e teste de dois eixos; detectado clipping de título/preview em 720p. | Build `51060660791`, job Android `157655901837`. | Screenshot real de produção e JUnit inspecionados; duas falhas de visibilidade no Android. | Baseline com falha conhecida. |
+| `f13bb86` | Billboard 18%, preview limitado à largura, bounds de título/subtítulo no teste. | Build `51093177049`, job Android `157768387093` (estado a reconsultar para aceite). | Artefato visual ainda não usado como aceite deste plano no momento da criação. | Correção intermediária; arquitetura adaptativa pendente. |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
