@@ -112,8 +112,101 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsDisplayed()
-        composeRule.onNodeWithText("Título completo 720p").assertIsDisplayed()
-        composeRule.onNodeWithText("2026 · movie").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-tv-visible-720p")
+            .assertIsDisplayed()
+            .assertTextEquals("Título completo 720p")
+        composeRule.onNodeWithTag("compose-tv-catalog-subtitle-tv-visible-720p")
+            .assertIsDisplayed()
+            .assertTextEquals("2026 · movie")
+    }
+
+
+    @Test
+    fun googleTvCatalogFocusScrollsHorizontallyAndVertically() {
+        assumeGoogleTvDevice()
+        val itemsPerRow = 8
+        fun catalogItems(rowId: String) = List(itemsPerRow) { index ->
+            PreviewItem(
+                id = "$rowId-$index",
+                kind = "movie",
+                contentKind = "",
+                title = "Filme $index da $rowId",
+                subtitle = "2026 · movie"
+            )
+        }
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog("Primeira fileira", catalogItems("row-one"), "scroll-row-one"),
+                    PreviewCatalog("Segunda fileira", catalogItems("row-two"), "scroll-row-two"),
+                    PreviewCatalog("Terceira fileira", catalogItems("row-three"), "scroll-row-three")
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+
+        repeat(itemsPerRow - 1) {
+            device.pressDPadRight()
+            composeRule.waitForIdle()
+        }
+
+        val horizontalCard = composeRule.onNodeWithTag("compose-tv-catalog-item-row-one-7")
+        horizontalCard.assertIsFocused().assertIsDisplayed()
+        val horizontalViewportBounds = composeRule.onNodeWithTag(
+            "compose-tv-catalog-row-scroll-row-one",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val horizontalCardBounds = horizontalCard.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Focused card must remain inside the horizontal LazyRow viewport: " +
+                "card=$horizontalCardBounds viewport=$horizontalViewportBounds",
+            horizontalCardBounds.left >= horizontalViewportBounds.left - 1f &&
+                horizontalCardBounds.right <= horizontalViewportBounds.right + 1f
+        )
+
+        device.pressDPadDown()
+        composeRule.waitUntil(5_000) {
+            (0 until itemsPerRow).any { index ->
+                runCatching {
+                    composeRule.onNodeWithTag("compose-tv-catalog-item-row-two-$index")
+                        .assertIsFocused()
+                }.isSuccess
+            }
+        }
+        val focusedSecondRowIndex = (0 until itemsPerRow).firstOrNull { index ->
+            runCatching {
+                composeRule.onNodeWithTag("compose-tv-catalog-item-row-two-$index")
+                    .assertIsFocused()
+            }.isSuccess
+        }
+        assertTrue(
+            "D-pad down must enter the next catalog row",
+            focusedSecondRowIndex != null
+        )
+        val verticalCard = composeRule.onNodeWithTag(
+            "compose-tv-catalog-item-row-two-${requireNotNull(focusedSecondRowIndex)}"
+        )
+        verticalCard.assertIsDisplayed()
+        val verticalCardBounds = verticalCard.fetchSemanticsNode().boundsInRoot
+        val verticalViewportBounds = composeRule.onNodeWithTag(
+            "compose-tv-catalog-viewport"
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Focused card must remain inside the vertical LazyColumn viewport: " +
+                "card=$verticalCardBounds viewport=$verticalViewportBounds",
+            verticalCardBounds.top >= verticalViewportBounds.top - 1f &&
+                verticalCardBounds.bottom <= verticalViewportBounds.bottom + 1f
+        )
     }
 
     @Test
@@ -1585,7 +1678,7 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.onNodeWithTag("compose-tv-featured-artwork-fallback", useUnmergedTree = true)
             .assertIsDisplayed()
-        composeRule.onNodeWithText("Ver detalhes").assertExists()
+        composeRule.onNodeWithText("Ver detalhes").assertIsDisplayed()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()
         composeRule.runOnIdle {

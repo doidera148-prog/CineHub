@@ -18,7 +18,7 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(8, profile.heroCopyVerticalPaddingDp)
         assertEquals(44, profile.heroLogoHeightDp)
         assertEquals(103, profile.catalogCardWidthDp)
-        assertEquals(215, profile.catalogCardHeightDp)
+        assertEquals(229, profile.catalogCardHeightDp)
         assertEquals(157, profile.catalogPosterHeightDp)
         assertEquals(45, profile.libraryPosterWidthDp)
         assertEquals(69, profile.libraryPosterHeightDp)

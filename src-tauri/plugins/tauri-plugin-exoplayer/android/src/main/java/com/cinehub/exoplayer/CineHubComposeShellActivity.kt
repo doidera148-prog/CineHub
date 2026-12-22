@@ -42,8 +42,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,13 +81,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -118,6 +118,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border as TvBorder
@@ -131,9 +132,7 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
@@ -4435,7 +4434,15 @@ private fun CineHubTvFeaturedHero(
         0.62f
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(heroContentSpacingDp.dp)) {
+    val compactHeroCopy = heroHeightDp < 140
+    val effectiveHeroCopyVerticalPaddingDp =
+        if (compactHeroCopy) minOf(heroCopyVerticalPaddingDp, 4) else heroCopyVerticalPaddingDp
+    val effectiveHeroContentSpacingDp =
+        if (compactHeroCopy) minOf(heroContentSpacingDp, 4) else heroContentSpacingDp
+    val effectiveHeroLogoHeightDp =
+        if (compactHeroCopy) minOf(heroLogoHeightDp, 32) else heroLogoHeightDp
+
+    Column(verticalArrangement = Arrangement.spacedBy(effectiveHeroContentSpacingDp.dp)) {
         TvButton(
             onClick = { onSelect(item) },
             modifier = Modifier
@@ -4536,11 +4543,11 @@ private fun CineHubTvFeaturedHero(
                         .fillMaxWidth(featuredCopyWidthFraction)
                         .padding(
                             horizontal = heroCopyHorizontalPaddingDp.dp,
-                            vertical = heroCopyVerticalPaddingDp.dp
+                            vertical = effectiveHeroCopyVerticalPaddingDp.dp
                         )
                         .testTag("compose-tv-featured-copy"),
                     verticalArrangement = Arrangement.spacedBy(
-                        if (isCompact) 0.dp else heroContentSpacingDp.dp
+                        if (isCompact) 0.dp else effectiveHeroContentSpacingDp.dp
                     ),
                     horizontalAlignment = Alignment.Start
                 ) {
@@ -4563,7 +4570,7 @@ private fun CineHubTvFeaturedHero(
                                 contentDescription = "Logo de ${item.title}",
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(heroLogoHeightDp.dp),
+                                    .height(effectiveHeroLogoHeightDp.dp),
                                 contentScale = ContentScale.Fit,
                                 alignment = Alignment.CenterStart
                             )
@@ -4572,7 +4579,7 @@ private fun CineHubTvFeaturedHero(
                                 item.title,
                                 color = Color.White,
                                 style = TvMaterialTheme.typography.headlineMedium,
-                                maxLines = if (heroHeightDp < 140) 1 else 2
+                                maxLines = if (heroHeightDp < 160) 1 else 2
                             )
                         }
                         TvText(
@@ -4612,6 +4619,49 @@ private fun CineHubTvFeaturedHero(
                 }
             }
         }
+    }
+}
+
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FocusPositionedTvCatalogList(
+    state: androidx.compose.foundation.lazy.LazyListState,
+    modifier: Modifier,
+    verticalArrangement: Arrangement.Vertical,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    val bringIntoViewSpec = remember {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(
+                offset: Float,
+                size: Float,
+                containerSize: Float
+            ): Float {
+                val parentFraction = 0.3f
+                val childFraction = 0f
+                val initialTargetForLeadingEdge =
+                    parentFraction * containerSize - childFraction * size
+                val targetForLeadingEdge = if (
+                    size <= containerSize &&
+                    (containerSize - initialTargetForLeadingEdge) < size
+                ) {
+                    containerSize - size
+                } else {
+                    initialTargetForLeadingEdge
+                }
+                return offset - targetForLeadingEdge
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
+        LazyColumn(
+            state = state,
+            modifier = modifier,
+            verticalArrangement = verticalArrangement,
+            content = content
+        )
     }
 }
 
@@ -4717,7 +4767,6 @@ internal fun CineHubTvSessionScreen(
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
     val catalogListState = rememberLazyListState()
-    val catalogBringIntoViewScope = rememberCoroutineScope()
     val catalogRowStates = remember {
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
@@ -5703,7 +5752,7 @@ internal fun CineHubTvSessionScreen(
                             }
                         )
                     }
-                    LazyColumn(
+                    FocusPositionedTvCatalogList(
                         state = catalogListState,
                         modifier = Modifier
                             .weight(1f)
@@ -5769,7 +5818,8 @@ internal fun CineHubTvSessionScreen(
                                         state = rowState,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .focusGroup(),
+                                            .focusGroup()
+                                            .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                         horizontalArrangement = Arrangement.spacedBy(
                                             displayProfile.catalogCardSpacingDp.dp
                                         )
@@ -5803,9 +5853,6 @@ internal fun CineHubTvSessionScreen(
                                                         catalogItemFocusRequesters.remove(itemKey)
                                                     }
                                                 }
-                                            }
-                                            val catalogItemBringIntoViewRequester = remember(itemKey) {
-                                                BringIntoViewRequester()
                                             }
                                             var cardFocused by remember(itemKey) {
                                                 mutableStateOf(false)
@@ -5861,11 +5908,11 @@ internal fun CineHubTvSessionScreen(
                                                         shape = RoundedCornerShape(14.dp)
                                                     )
                                                 ),
+                                                contentPadding = PaddingValues(0.dp),
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .width(displayProfile.catalogCardWidthDp.dp)
                                                     .height(displayProfile.catalogCardHeightDp.dp)
-                                                    .bringIntoViewRequester(catalogItemBringIntoViewRequester)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5893,22 +5940,6 @@ internal fun CineHubTvSessionScreen(
                                                                     lastFocusedCatalogItemKey
                                                                 )
                                                         ) {
-                                                            catalogBringIntoViewScope.launch {
-                                                                withFrameNanos { }
-                                                                try {
-                                                                    catalogItemBringIntoViewRequester
-                                                                        .bringIntoView()
-                                                                } catch (cancellation: CancellationException) {
-                                                                    throw cancellation
-                                                                } catch (error: Exception) {
-                                                                    Log.w(
-                                                                        "CineHubFocusDiag",
-                                                                        "catalog bring-into-view failed " +
-                                                                            "key=$itemKey",
-                                                                        error
-                                                                    )
-                                                                }
-                                                            }
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
@@ -5939,7 +5970,7 @@ internal fun CineHubTvSessionScreen(
                                                 Column(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalArrangement =
-                                                        Arrangement.spacedBy(8.dp),
+                                                        Arrangement.spacedBy(6.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
                                                     Box(
@@ -6008,14 +6039,24 @@ internal fun CineHubTvSessionScreen(
                                                         item.title,
                                                         color = Color.White,
                                                         style =
-                                                        TvMaterialTheme.typography.titleMedium
+                                                            TvMaterialTheme.typography.titleMedium,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.testTag(
+                                                            "compose-tv-catalog-title-${item.id}"
+                                                        )
                                                     )
                                                     if (item.subtitle.isNotBlank()) {
                                                         TvText(
                                                             item.subtitle,
                                                             color = Color.LightGray,
                                                             style =
-                                                            TvMaterialTheme.typography.bodySmall
+                                                                TvMaterialTheme.typography.bodySmall,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.testTag(
+                                                                "compose-tv-catalog-subtitle-${item.id}"
+                                                            )
                                                         )
                                                     }
                                                 }

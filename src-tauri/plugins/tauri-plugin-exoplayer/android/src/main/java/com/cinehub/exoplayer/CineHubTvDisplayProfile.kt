@@ -57,7 +57,7 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogWidth
     ).coerceIn(80, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
-    val cardHeight = posterHeight + 58
+    val cardHeight = posterHeight + 72
     val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
     val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
 
