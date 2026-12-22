@@ -1595,7 +1595,7 @@ jobs:
             if [[ "$resumed_activity" != *"com.cinehub.app"* ||
                   "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
               echo "::error::A captura ${profile} não está na Activity Compose de produção."
-              printf 'Activity em primeiro plano: %s\\n' "$resumed_activity"
+              printf 'Activity em primeiro plano: %s\n' "$resumed_activity"
               cat "$activity_dump"
               return 1
             fi
