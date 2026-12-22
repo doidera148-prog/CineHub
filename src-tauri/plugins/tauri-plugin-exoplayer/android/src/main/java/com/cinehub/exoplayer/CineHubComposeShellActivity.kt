@@ -4603,11 +4603,7 @@ private fun CineHubTvFeaturedHero(
                         TvText(
                             "Ver detalhes",
                             color = Color(0xFFDDD6FE),
-                            style = if (compactHeroCopy) {
-                                TvMaterialTheme.typography.labelMedium
-                            } else {
-                                TvMaterialTheme.typography.labelLarge
-                            },
+                            style = TvMaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             modifier = Modifier.testTag("compose-tv-featured-cta")
                         )
