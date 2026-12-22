@@ -4581,7 +4581,7 @@ private fun CineHubTvFeaturedHero(
                                 item.title,
                                 color = Color.White,
                                 style = if (compactHeroCopy) {
-                                    TvMaterialTheme.typography.titleLarge
+                                    TvMaterialTheme.typography.headlineSmall
                                 } else {
                                     TvMaterialTheme.typography.headlineMedium
                                 },

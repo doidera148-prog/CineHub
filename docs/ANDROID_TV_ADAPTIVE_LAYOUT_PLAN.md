@@ -40,7 +40,7 @@ O guia de tipografia do Android TV define `labelLarge` como o papel tipográfico
 **Implementação na PR #365 (regra local por altura disponível):**
 
 - Quando `heroHeightDp < 140`, omitir o selo secundário “DESTAQUE”.
-- Usar `titleLarge` para o título e `bodyMedium` para os metadados; manter o CTA em `labelLarge`.
+- Usar `headlineSmall` para o título de destaque e `bodyMedium` para os metadados; manter o CTA em `labelLarge`. O papel `headline` é o recomendado para títulos de carrosséis em destaque; `title` é mais adequado para cards e listas.
 - Reduzir apenas o espaçamento interno e o padding vertical do texto. Manter título/metadados em uma linha com ellipsis quando necessário.
 - Não ocultar o CTA, não diminuir sua tipografia e não alterar o dimensionamento por resolução física, fabricante ou modelo.
 - Manter o fundo/arte do Billboard em full-bleed; somente a cópia e os controles essenciais precisam permanecer totalmente dentro dos limites do componente e da área segura.
@@ -221,6 +221,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 21. [WindowAdaptiveInfo](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/WindowAdaptiveInfo) — dados que orientam decisões de adaptação.
 22. [currentWindowAdaptiveInfoV2](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/currentWindowAdaptiveInfoV2.composable) — API V2, substituta de `currentWindowAdaptiveInfo`, com classes L/XL por padrão; disponível no artefato `androidx.compose.material3.adaptive:adaptive` a partir de 1.3.0.
 23. [WindowSizeClass](https://developer.android.com/reference/kotlin/androidx/compose/material3/windowsizeclass/WindowSizeClass) — classes de largura/altura da janela e breakpoints.
+24. [Featured carousels — TV Design](https://developer.android.com/design/ui/tv/guides/components/featured-carousel) — anatomia do bloco de conteúdo (headline, detalhes e ação), scrim e hierarquia do destaque.
 
 ## 10. Histórico de implementação
 
