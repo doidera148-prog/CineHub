@@ -53,7 +53,7 @@ internal fun resolveCineHubTvDisplayProfile(
     // category chips and safe margins all consume space above the catalog.
     val cardWidth = minOf(
         (availableWidth * 0.154f).roundToInt().coerceAtLeast(96),
-        (availableHeight * 0.20f).roundToInt().coerceAtLeast(96),
+        (availableHeight * 0.19f).roundToInt().coerceAtLeast(96),
         catalogWidth
     ).coerceIn(96, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
@@ -67,11 +67,11 @@ internal fun resolveCineHubTvDisplayProfile(
         navigationRailWidthDp = navigationRailWidth,
         navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
-        featuredHeroHeightDp = (availableHeight * 0.20f).roundToInt().coerceIn(96, 200),
+        featuredHeroHeightDp = (availableHeight * 0.27f).roundToInt().coerceIn(120, 220),
         heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
-        heroCopyVerticalPaddingDp = (availableHeight * 0.024f).roundToInt().coerceIn(10, 18),
-        heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(6, 9),
-        heroLogoHeightDp = (availableHeight * 0.102f).roundToInt().coerceIn(48, 76),
+        heroCopyVerticalPaddingDp = (availableHeight * 0.015f).roundToInt().coerceIn(8, 16),
+        heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(5, 8),
+        heroLogoHeightDp = (availableHeight * 0.082f).roundToInt().coerceIn(36, 64),
         categorySpacingDp = (availableWidth * 0.0125f).roundToInt().coerceIn(10, 16),
         catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt().coerceIn(14, 20),
         catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
@@ -79,7 +79,7 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogCardWidthDp = cardWidth,
         catalogCardHeightDp = cardHeight,
         catalogPosterHeightDp = posterHeight,
-        focusedCatalogCardHeightDp = cardHeight + 76,
+        focusedCatalogCardHeightDp = cardHeight + 56,
         libraryPosterWidthDp = libraryPosterWidth,
         libraryPosterHeightDp = libraryPosterHeight
     )
