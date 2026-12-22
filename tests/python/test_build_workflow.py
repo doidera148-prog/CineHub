@@ -1861,6 +1861,26 @@ inspect_node(root)
         self.assertLess(load_settings.start(), configure_notifications.start())
         self.assertLess(configure_notifications.start(), check_update.start())
 
+    def test_pull_request_template_requires_root_cause_and_same_sha_evidence(self):
+        template_path = ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md"
+        self.assertTrue(template_path.is_file())
+        template = template_path.read_text(encoding="utf-8")
+
+        required_sections = (
+            "Problema e diagnóstico",
+            "Causa raiz comprovada",
+            "Plano e escopo",
+            "Implementação e testes",
+            "Evidência de CI — SHA exato",
+            "HEAD SHA validado",
+            "Revisão visual",
+            "Todos os artefatos pertencem ao mesmo SHA",
+            "Critério de conclusão",
+        )
+        for section in required_sections:
+            with self.subTest(section=section):
+                self.assertIn(section, template)
+
 
 if __name__ == "__main__":
     unittest.main()
