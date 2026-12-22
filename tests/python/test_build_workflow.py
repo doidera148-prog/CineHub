@@ -391,7 +391,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" verify',
             "system-images;android-34;google-tv;x86",
             "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
-            "test-evidence/google-tv-home.png",
+            "test-evidence/google-tv-home-after-consent.png",
+            "test-evidence/google-tv-home-after-instrumentation.png",
+            "test-evidence/compose-focus/capture-context.txt",
             "adb exec-out screencap -p",
             "topResumedActivity",
             "if: always()",
@@ -434,6 +436,20 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(signing_guard=required):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
+
+    def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(self):
+        android = job_block(self.workflow, "android")
+        for required in (
+            "test-evidence/google-tv-first-run-consent.png",
+            "test-evidence/google-tv-home-after-consent.png",
+            "test-evidence/google-tv-home-after-instrumentation.png",
+            "test-evidence/compose-focus/capture-context.txt",
+            "CineHubTvDpadTestHostActivity",
+            "Test-host Home uses synthetic catalog data",
+            "Não permitir",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, android)
 
     def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
         android = job_block(self.workflow, "android")
