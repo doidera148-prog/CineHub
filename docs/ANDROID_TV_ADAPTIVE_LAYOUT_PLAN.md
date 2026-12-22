@@ -33,6 +33,27 @@ TV é uma interface de 10 pés: textos e controles precisam ser legíveis à dis
 
 **Decisão para o CineHub:** manter Compose for TV, controles acionáveis por D-pad/OK/Back, hierarquia visual de conteúdo e foco visível. Adaptação de tamanho nunca pode esconder controles focáveis nem criar saltos de foco.
 
+### 2.4 Orçamento de conteúdo do Billboard compacto
+
+O guia de tipografia do Android TV define `labelLarge` como o papel tipográfico para texto de botões. Portanto, o CTA “Ver detalhes” não deve ser rebaixado para uma legenda para caber em um Billboard baixo. O espaço deve ser recuperado primeiro dos elementos secundários.
+
+**Implementação na PR #365 (regra local por altura disponível):**
+
+- Quando `heroHeightDp < 140`, omitir o selo secundário “DESTAQUE”.
+- Usar `titleLarge` para o título e `bodyMedium` para os metadados; manter o CTA em `labelLarge`.
+- Reduzir apenas o espaçamento interno e o padding vertical do texto. Manter título/metadados em uma linha com ellipsis quando necessário.
+- Não ocultar o CTA, não diminuir sua tipografia e não alterar o dimensionamento por resolução física, fabricante ou modelo.
+- Manter o fundo/arte do Billboard em full-bleed; somente a cópia e os controles essenciais precisam permanecer totalmente dentro dos limites do componente e da área segura.
+
+**Regressões cobertas pelos testes adicionados:**
+
+- Em 720p, medir os limites superior/inferior do nó “Ver detalhes” e exigir que estejam dentro dos limites do Billboard; a primeira fileira e seus textos continuam visíveis.
+- No card focado, inspecionar os nós reais de gênero e nota IMDb e exigir que seus limites permaneçam dentro do pôster; ao mover o foco, a prévia anterior deve desaparecer e a nova deve aparecer.
+- Esses testes verificam bounds/semantics. O aceite visual ainda exige screenshot/vídeo de produção no SHA final; bounds verdes não substituem inspeção de imagem.
+
+**Fonte de tipografia:** [Typography — Android TV Design](https://developer.android.com/design/ui/tv/guides/styles/typography) (botões usam `labelLarge`; títulos, body e labels têm papéis distintos).  
+**Fonte de layout:** [Layouts — Android TV Design](https://developer.android.com/design/ui/tv/guides/styles/layouts) (canvas 960 × 540 MDPI, área segura/overscan e conteúdo essencial visível).
+
 ## 3. APIs e recursos Google/Android aplicáveis
 
 | Recurso                                             | Uso correto                                                                                                 | Decisão                                                                                               |
@@ -207,5 +228,8 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 | ---------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `dacc3c5e` | Pivot D-pad e teste de dois eixos; detectado clipping de título/preview em 720p. | Build `51060660791`, job Android `157655901837`.                                    | Screenshot real de produção e JUnit inspecionados; duas falhas de visibilidade no Android. | Baseline com falha conhecida.                            |
 | `f13bb86`  | Billboard 18%, preview limitado à largura, bounds de título/subtítulo no teste.  | Build `51093177049`, job Android `157768387093` (estado a reconsultar para aceite). | Artefato visual ainda não usado como aceite deste plano no momento da criação.             | Correção intermediária; arquitetura adaptativa pendente. |
+| `0273fa3`  | Compacta o Billboard baixo, mantém CTA e adiciona bounds do CTA + preview por texto/bounds do pôster. | Build `51111203011` cancelado após commit seguinte. | Sem novo artefato; alteração ainda não aceita visualmente. | Implementação aguardando CI/artefatos. |
+| `f009ef8`  | Mantém CTA em `labelLarge`, conforme a escala tipográfica para botões do Android TV. | Build `51111474540`: falhou em KtLint por duas linhas acima de 120 caracteres. | Sem APK/screenshot do novo código; etapas Android posteriores ignoradas. | Estilo corrigido em `109756f`; revalidar. |
+| `109756f` | Quebra as duas linhas KtLint sem relaxar `max_line_length`. | Build `51116229337` no SHA desse commit; andamento a conferir. | Ainda sem artefato de instrumentação/produção no momento da atualização. | Validação pendente; não marcar aceite. |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
