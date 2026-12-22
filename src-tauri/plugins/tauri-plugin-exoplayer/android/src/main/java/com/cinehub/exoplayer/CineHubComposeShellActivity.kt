@@ -4556,7 +4556,8 @@ private fun CineHubTvFeaturedHero(
                             item.title,
                             color = Color.White,
                             style = TvMaterialTheme.typography.titleMedium,
-                            maxLines = 1
+                            maxLines = 1,
+                            modifier = Modifier.testTag("compose-tv-featured-title")
                         )
                     } else {
                         if (!compactHeroCopy) {
@@ -4586,7 +4587,8 @@ private fun CineHubTvFeaturedHero(
                                     TvMaterialTheme.typography.headlineMedium
                                 },
                                 maxLines = if (heroHeightDp < 160) 1 else 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("compose-tv-featured-title")
                             )
                         }
                         TvText(

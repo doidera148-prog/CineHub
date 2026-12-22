@@ -117,13 +117,25 @@ class CineHubComposeShellActivityTest {
             useUnmergedTree = true
         )
         heroNode.assertExists().assertIsDisplayed()
+        val heroTitleNode = composeRule.onNodeWithTag(
+            "compose-tv-featured-title",
+            useUnmergedTree = true
+        )
         val heroCtaNode = composeRule.onNodeWithTag(
             "compose-tv-featured-cta",
             useUnmergedTree = true
         )
+        heroTitleNode.assertExists().assertIsDisplayed()
         heroCtaNode.assertExists().assertIsDisplayed()
         val heroBounds = heroNode.fetchSemanticsNode().boundsInRoot
+        val heroTitleBounds = heroTitleNode.fetchSemanticsNode().boundsInRoot
         val heroCtaBounds = heroCtaNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "720p Billboard headline must remain fully inside the hero: " +
+                "title=$heroTitleBounds hero=$heroBounds",
+            heroTitleBounds.top >= heroBounds.top - 1f &&
+                heroTitleBounds.bottom <= heroBounds.bottom + 1f
+        )
         assertTrue(
             "720p Billboard CTA must remain fully inside the hero: " +
                 "cta=$heroCtaBounds hero=$heroBounds",
