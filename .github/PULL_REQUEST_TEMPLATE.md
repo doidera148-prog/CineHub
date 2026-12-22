@@ -52,7 +52,7 @@
 
 **Achados visuais e correções:**
 
-> Para Android TV, distinguir o framebuffer físico da área gráfica da UI. O perfil 4K físico da CI do CineHub usa display 3840×2160 e UI 1920×1080 @320 dpi (960×540 dp), conforme o limite de UI do Android TV de referência. Esse screenshot não valida superfícies de vídeo 4K.
+> Para Android TV, distinguir framebuffer físico, density e UI efetiva. O AOSP usa `config_maxUiWidth` por bucket (tvdpi=1280, xhdpi=1920, xxxhdpi=3840); o SDK overlay pode retornar 0. A CI consulta o recurso em runtime. O perfil 4K usa framebuffer 3840×2160 + xxxhdpi 640 dpi, área 960×540 dp e PNG/Activity 3840×2160. Isso não valida por si só superfícies de vídeo 4K ou desempenho de GPU física.
 
 ## Critério de conclusão
 
