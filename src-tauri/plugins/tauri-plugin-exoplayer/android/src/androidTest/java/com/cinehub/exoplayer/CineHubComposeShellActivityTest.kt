@@ -1530,7 +1530,8 @@ class CineHubComposeShellActivityTest {
             "O pôster fallback deve ficar à direita, sem invadir a coluna de texto",
             copyBounds.right <= artBounds.left + 1f
         )
-        composeRule.onNodeWithTag("compose-tv-featured-artwork-fallback").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-featured-artwork-fallback", useUnmergedTree = true)
+            .assertIsDisplayed()
         composeRule.onNodeWithText("Ver detalhes").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
         composeRule.waitForIdle()
@@ -1755,8 +1756,10 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-second-catalog-item").assertIsFocused()
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertDoesNotExist()
-        composeRule.onNodeWithTag("compose-tv-card-artwork-fallback-tv-expand-2")
-            .assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-tv-card-artwork-fallback-tv-expand-2",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2", useUnmergedTree = true)
             .assertExists()
             .assertIsDisplayed()
