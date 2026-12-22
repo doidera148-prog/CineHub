@@ -1670,7 +1670,10 @@ jobs:
             adb_action "capture ${profile} foreground Activity" "dumpsys activity activities" > "$activity_dump"
             local resumed_activity display_state
             resumed_activity="$(grep -E 'topResumedActivity|mResumedActivity' "$activity_dump" | head -n 1 || true)"
-            display_state="$(grep -E 'Display: mDisplayId=0' "$activity_dump" | head -n 1 || true)"
+            display_state="$(
+              grep -A 2 -E 'Display: mDisplayId=0' "$activity_dump" |
+                grep -m1 -E '(^|[[:space:]])cur=' || true
+            )"
             if [[ "$resumed_activity" != *"com.cinehub.app"* ||
                   "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
               echo "::error::A captura ${profile} não está na Activity Compose de produção."
