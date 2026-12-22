@@ -1588,6 +1588,17 @@ jobs:
             adb_action "set ${profile} display density" "wm density ${density}"
             sleep 5
             check_app_alive "após configurar ${profile}"
+            local activity_dump="test-evidence/google-tv-home-${profile}-activity.txt"
+            adb_action "capture ${profile} foreground Activity" "dumpsys activity activities" > "$activity_dump"
+            local resumed_activity
+            resumed_activity="$(grep -E 'topResumedActivity|mResumedActivity' "$activity_dump" | head -n 1 || true)"
+            if [[ "$resumed_activity" != *"com.cinehub.app"* ||
+                  "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
+              echo "::error::A captura ${profile} não está na Activity Compose de produção."
+              printf 'Activity em primeiro plano: %s\\n' "$resumed_activity"
+              cat "$activity_dump"
+              return 1
+            fi
             adb exec-out screencap -p > "$screenshot"
             test -s "$screenshot"
             python3 - "$screenshot" "$expected_width" "$expected_height" <<'PY'
@@ -1632,7 +1643,7 @@ jobs:
           check_app_alive "após restaurar perfil de 720p"
           mkdir -p test-evidence/compose-focus
           cat > test-evidence/compose-focus/capture-context.txt <<'EOF'
-          production-home screenshots: CineHubTvComposeShellActivity, launched from LEANBACK_LAUNCHER after explicit telemetry opt-out in the disposable CI AVD.
+          production-home screenshots: CineHubComposeShellActivity, launched from LEANBACK_LAUNCHER after explicit telemetry opt-out in the disposable CI AVD. Each 1080p/4K capture is accepted only when topResumedActivity/mResumedActivity still identifies com.cinehub.app/CineHubComposeShellActivity.
           google-tv-first-run-consent.png: the real first-run production consent screen before the AVD-only opt-out.
           screen-recording/*.mp4: continuous AVD recording; includes production startup and separate instrumented CineHubTvDpadTestHostActivity sessions.
           compose-focus screenshots captured by the instrumentation cleanup hook may show whichever Activity is foreground at test completion; inspect activity.txt and window-hierarchy.xml before classifying them.
