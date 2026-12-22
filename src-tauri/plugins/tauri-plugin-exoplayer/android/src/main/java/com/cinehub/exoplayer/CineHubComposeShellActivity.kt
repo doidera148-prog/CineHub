@@ -127,6 +127,9 @@ import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
 import kotlinx.coroutines.delay
 
 /**
@@ -4358,6 +4361,42 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
     }
 }
 
+@Composable
+private fun CineHubTvArtwork(
+    model: String?,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier
+) {
+    SubcomposeAsyncImage(
+        model = model,
+        contentDescription = description,
+        modifier = modifier,
+        contentScale = ContentScale.Crop
+    ) {
+        if (painter.state is AsyncImagePainter.State.Success) {
+            SubcomposeAsyncImageContent()
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF252B3A), Color(0xFF111827))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                TvText(
+                    title.trim().take(2).uppercase().ifBlank { "CH" },
+                    color = Color(0xFFE2E8F0),
+                    style = TvMaterialTheme.typography.headlineLarge
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CineHubTvFeaturedHero(
@@ -4376,11 +4415,9 @@ private fun CineHubTvFeaturedHero(
     heroContentSpacingDp: Int,
     heroLogoHeightDp: Int
 ) {
-    val featuredCopyWidthFraction = if (
-        item.backdrop.isNullOrBlank() && !item.poster.isNullOrBlank()
-    ) {
-        // The right-aligned poster occupies the final 42% of the hero.
-        // Keep a 4% gutter so the copy column never overlaps the fallback art.
+    val featuredCopyWidthFraction = if (item.backdrop.isNullOrBlank()) {
+        // The right-aligned artwork fallback occupies the final 42% of the hero.
+        // Keep a 4% gutter so the copy column never overlaps it, even without a poster.
         0.54f
     } else {
         0.62f
@@ -4435,13 +4472,13 @@ private fun CineHubTvFeaturedHero(
                     .background(Color(0xFF111827))
             ) {
                 if (!item.backdrop.isNullOrBlank()) {
-                    AsyncImage(
+                    CineHubTvArtwork(
                         model = item.backdrop,
-                        contentDescription = "Imagem de fundo de ${item.title}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        title = item.title,
+                        description = "Imagem de fundo de ${item.title}",
+                        modifier = Modifier.fillMaxSize()
                     )
-                } else if (!item.poster.isNullOrBlank()) {
+                } else {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -4449,11 +4486,11 @@ private fun CineHubTvFeaturedHero(
                             .fillMaxHeight()
                             .testTag("compose-tv-featured-art")
                     ) {
-                        AsyncImage(
+                        CineHubTvArtwork(
                             model = item.poster,
-                            contentDescription = "Pôster de ${item.title}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                            title = item.title,
+                            description = "Pôster de ${item.title}",
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -5764,17 +5801,47 @@ internal fun CineHubTvSessionScreen(
                                                     )
                                                 else -> Modifier
                                             }
+                                            val cardHasPreview = item.genres.isNotEmpty() ||
+                                                item.rating.isNotBlank()
                                             TvButton(
                                                 onClick = {
                                                     catalogListFocusRequester.saveFocusedChild()
                                                     rootFocusRequester.saveFocusedChild()
                                                     onSelect(item)
                                                 },
+                                                shape = TvButtonDefaults.shape(
+                                                    shape = RoundedCornerShape(14.dp)
+                                                ),
+                                                colors = TvButtonDefaults.colors(
+                                                    containerColor = Color(0xFF151925),
+                                                    contentColor = Color(0xFFE6E8F0),
+                                                    focusedContainerColor = Color(0xFF493879),
+                                                    focusedContentColor = Color.White,
+                                                    pressedContainerColor = Color(0xFF36265F),
+                                                    pressedContentColor = Color.White
+                                                ),
+                                                border = TvButtonDefaults.border(
+                                                    border = TvBorder.None,
+                                                    focusedBorder = TvBorder(
+                                                        border = BorderStroke(
+                                                            2.dp,
+                                                            Color(0xFFA88BFA)
+                                                        ),
+                                                        shape = RoundedCornerShape(14.dp)
+                                                    ),
+                                                    pressedBorder = TvBorder(
+                                                        border = BorderStroke(
+                                                            2.dp,
+                                                            Color(0xFFC4B5FD)
+                                                        ),
+                                                        shape = RoundedCornerShape(14.dp)
+                                                    )
+                                                ),
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .width(displayProfile.catalogCardWidthDp.dp)
                                                     .height(
-                                                        if (cardFocused) {
+                                                        if (cardFocused && cardHasPreview) {
                                                             displayProfile.focusedCatalogCardHeightDp.dp
                                                         } else {
                                                             displayProfile.catalogCardHeightDp.dp
@@ -5840,32 +5907,16 @@ internal fun CineHubTvSessionScreen(
                                                         Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
-                                                    if (!item.poster.isNullOrBlank()) {
-                                                        AsyncImage(
-                                                            model = item.poster,
-                                                            contentDescription =
-                                                                "Pôster de ${item.title}",
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .height(displayProfile.catalogPosterHeightDp.dp)
-                                                                .clip(RoundedCornerShape(10.dp)),
-                                                            contentScale = ContentScale.Crop
-                                                        )
-                                                    } else {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .height(displayProfile.catalogPosterHeightDp.dp)
-                                                                .clip(RoundedCornerShape(10.dp))
-                                                                .background(Color(0xFF252B3A)),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            TvText(
-                                                                item.title.take(2).uppercase(),
-                                                                color = Color(0xFFCBD5E1)
-                                                            )
-                                                        }
-                                                    }
+                                                    CineHubTvArtwork(
+                                                        model = item.poster,
+                                                        title = item.title,
+                                                        description = "Pôster de ${item.title}",
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(displayProfile.catalogPosterHeightDp.dp)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .testTag("compose-tv-card-artwork-${item.id}")
+                                                    )
                                                     TvText(
                                                         item.title,
                                                         color = Color.White,
@@ -5880,10 +5931,7 @@ internal fun CineHubTvSessionScreen(
                                                             TvMaterialTheme.typography.bodySmall
                                                         )
                                                     }
-                                                    if (cardFocused &&
-                                                        (item.genres.isNotEmpty() ||
-                                                            item.rating.isNotBlank())
-                                                    ) {
+                                                    if (cardFocused && cardHasPreview) {
                                                         Column(
                                                             modifier = Modifier
                                                                 .bringIntoViewRequester(
