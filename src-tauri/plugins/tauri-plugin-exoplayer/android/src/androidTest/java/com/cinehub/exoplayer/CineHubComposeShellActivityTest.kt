@@ -88,6 +88,35 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomeKeepsFirstCatalogCardAndTitleVisibleOn720p() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = listOf(
+                    PreviewCatalog(
+                        "Popular",
+                        listOf(
+                            PreviewItem(
+                                id = "tv-visible-720p",
+                                kind = "movie",
+                                contentKind = "",
+                                title = "Título completo 720p",
+                                subtitle = "2026 · movie"
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsDisplayed()
+        composeRule.onNodeWithText("Título completo 720p").assertIsDisplayed()
+        composeRule.onNodeWithText("2026 · movie").assertIsDisplayed()
+    }
+
+    @Test
     fun mobileSettingsShowsDeterminateApkDownloadProgress() {
         assumeMobileDevice()
         composeRule.activity.isGoogleTv = false
@@ -1744,6 +1773,11 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
+        composeRule.waitUntil(3_000) {
+            runCatching {
+                composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsDisplayed()
+            }.isSuccess
+        }
         val compactHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
             .fetchSemanticsNode().boundsInRoot
         assertTrue(

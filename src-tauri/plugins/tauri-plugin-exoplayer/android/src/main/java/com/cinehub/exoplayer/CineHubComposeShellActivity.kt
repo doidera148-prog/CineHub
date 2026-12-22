@@ -42,6 +42,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,6 +87,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -128,7 +131,9 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
@@ -4712,6 +4717,7 @@ internal fun CineHubTvSessionScreen(
     val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
     val catalogListState = rememberLazyListState()
+    val catalogBringIntoViewScope = rememberCoroutineScope()
     val catalogRowStates = remember {
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
@@ -5798,6 +5804,9 @@ internal fun CineHubTvSessionScreen(
                                                     }
                                                 }
                                             }
+                                            val catalogItemBringIntoViewRequester = remember(itemKey) {
+                                                BringIntoViewRequester()
+                                            }
                                             var cardFocused by remember(itemKey) {
                                                 mutableStateOf(false)
                                             }
@@ -5856,6 +5865,7 @@ internal fun CineHubTvSessionScreen(
                                                     .animateContentSize()
                                                     .width(displayProfile.catalogCardWidthDp.dp)
                                                     .height(displayProfile.catalogCardHeightDp.dp)
+                                                    .bringIntoViewRequester(catalogItemBringIntoViewRequester)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5883,6 +5893,22 @@ internal fun CineHubTvSessionScreen(
                                                                     lastFocusedCatalogItemKey
                                                                 )
                                                         ) {
+                                                            catalogBringIntoViewScope.launch {
+                                                                withFrameNanos { }
+                                                                try {
+                                                                    catalogItemBringIntoViewRequester
+                                                                        .bringIntoView()
+                                                                } catch (cancellation: CancellationException) {
+                                                                    throw cancellation
+                                                                } catch (error: Exception) {
+                                                                    Log.w(
+                                                                        "CineHubFocusDiag",
+                                                                        "catalog bring-into-view failed " +
+                                                                            "key=$itemKey",
+                                                                        error
+                                                                    )
+                                                                }
+                                                            }
                                                             focusedDpadTarget =
                                                                 "catalog:$catalogIndex:$itemIndex"
                                                             lastFocusedHomeTarget = "catalog"
