@@ -16,9 +16,16 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(184, profile.featuredHeroHeightDp)
         assertEquals(13, profile.heroCopyVerticalPaddingDp)
         assertEquals(55, profile.heroLogoHeightDp)
-        assertEquals(184, profile.catalogCardWidthDp)
-        assertEquals(204, profile.catalogCardHeightDp)
-        assertEquals(136, profile.catalogPosterHeightDp)
+        assertEquals(148, profile.catalogCardWidthDp)
+        assertEquals(284, profile.catalogCardHeightDp)
+        assertEquals(226, profile.catalogPosterHeightDp)
+        assertEquals(64, profile.libraryPosterWidthDp)
+        assertEquals(98, profile.libraryPosterHeightDp)
+        assertEquals(
+            10.5f / 16f,
+            profile.catalogCardWidthDp.toFloat() / profile.catalogPosterHeightDp,
+            0.01f
+        )
     }
 
     @Test
@@ -28,9 +35,9 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(36, profile.safeHorizontalMarginDp)
         assertEquals(20, profile.safeVerticalMarginDp)
         assertEquals(156, profile.featuredHeroHeightDp)
-        assertEquals(160, profile.catalogCardWidthDp)
-        assertTrue(profile.catalogPosterHeightDp < 136)
-        assertTrue(profile.catalogCardHeightDp < 204)
+        assertEquals(111, profile.catalogCardWidthDp)
+        assertTrue(profile.catalogPosterHeightDp < 226)
+        assertTrue(profile.catalogCardHeightDp < 284)
     }
 
     @Test
@@ -42,8 +49,8 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(220, profile.navigationRailWidthDp)
         assertEquals(240, profile.featuredHeroHeightDp)
         assertEquals(220, profile.catalogCardWidthDp)
-        assertTrue(profile.catalogPosterHeightDp > 136)
-        assertTrue(profile.libraryPosterHeightDp > 92)
+        assertTrue(profile.catalogPosterHeightDp > 226)
+        assertTrue(profile.libraryPosterHeightDp > 98)
     }
 
     @Test
@@ -56,5 +63,6 @@ class CineHubTvDisplayAdapterTest {
         assertTrue(profile.featuredHeroHeightDp > 0)
         assertTrue(profile.catalogCardWidthDp > 0)
         assertTrue(profile.catalogPosterHeightDp > 0)
+        assertTrue(profile.catalogCardHeightDp > profile.catalogPosterHeightDp)
     }
 }

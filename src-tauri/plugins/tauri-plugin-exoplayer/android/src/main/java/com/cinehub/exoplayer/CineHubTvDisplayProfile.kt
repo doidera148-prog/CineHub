@@ -38,16 +38,31 @@ internal fun resolveCineHubTvDisplayProfile(
 ): CineHubTvDisplayProfile {
     val availableWidth = widthDp.coerceAtLeast(1)
     val availableHeight = heightDp.coerceAtLeast(1)
+    val safeHorizontalMargin = (availableWidth * 0.05f).roundToInt().coerceIn(16, 58)
+    val safeVerticalMargin = (availableHeight * 0.05f).roundToInt().coerceIn(12, 28)
+    val navigationRailWidth = (availableWidth * 0.171f).roundToInt().coerceIn(112, 220)
+    val navigationGap = (availableWidth * 0.025f).roundToInt().coerceIn(8, 32)
+    val catalogWidth = (
+        availableWidth - 2 * safeHorizontalMargin - navigationRailWidth - navigationGap
+        ).coerceAtLeast(96)
 
-    val cardWidth = (availableWidth * 0.192f).roundToInt().coerceIn(160, 220)
-    val cardHeight = (cardWidth * 1.1087f).roundToInt()
-    val posterHeight = (cardWidth * 0.7391f).roundToInt()
+    // Match JetStream Compose TV's vertical poster ratio (10.5:16), while
+    // constraining card width by both available width and height.
+    val cardWidth = minOf(
+        (availableWidth * 0.154f).roundToInt().coerceAtLeast(104),
+        (availableHeight * 0.28f).roundToInt().coerceAtLeast(104),
+        catalogWidth
+    ).coerceIn(96, 220)
+    val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
+    val cardHeight = posterHeight + 58
+    val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
+    val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
 
     return CineHubTvDisplayProfile(
-        safeHorizontalMarginDp = (availableWidth * 0.05f).roundToInt().coerceIn(24, 58),
-        safeVerticalMarginDp = (availableHeight * 0.05f).roundToInt().coerceIn(16, 28),
-        navigationRailWidthDp = (availableWidth * 0.171f).roundToInt().coerceIn(136, 220),
-        navigationGapDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
+        safeHorizontalMarginDp = safeHorizontalMargin,
+        safeVerticalMarginDp = safeVerticalMargin,
+        navigationRailWidthDp = navigationRailWidth,
+        navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
         featuredHeroHeightDp = (availableHeight * 0.34f).roundToInt().coerceIn(156, 240),
         heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
@@ -62,7 +77,7 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogCardHeightDp = cardHeight,
         catalogPosterHeightDp = posterHeight,
         focusedCatalogCardHeightDp = cardHeight + 76,
-        libraryPosterWidthDp = (cardWidth * 0.348f).roundToInt(),
-        libraryPosterHeightDp = (posterHeight * 0.676f).roundToInt()
+        libraryPosterWidthDp = libraryPosterWidth,
+        libraryPosterHeightDp = libraryPosterHeight
     )
 }
