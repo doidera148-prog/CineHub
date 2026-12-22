@@ -404,12 +404,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
             'adb_action "reset first-run consent state" "pm clear com.cinehub.app"',
             "test-evidence/google-tv-first-run-consent.png",
-            "Não enviar D-pad aqui",
+            "test-evidence/google-tv-first-run-consent.xml",
+            'adb_action "activate default first-run consent denial with Google TV D-pad" "input keyevent KEYCODE_DPAD_CENTER"',
             "connectedDebugAndroidTest",
             "check_app_alive",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, android)
+
+        self.assertNotIn("input tap $consent_x", android)
+        self.assertNotIn("consent_tap=", android)
 
         signing_secrets = (
             "ANDROID_KEYSTORE_BASE64",
@@ -443,12 +447,13 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         android = job_block(self.workflow, "android")
         for required in (
             "test-evidence/google-tv-first-run-consent.png",
+            "test-evidence/google-tv-first-run-consent.xml",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
             "test-evidence/compose-focus/capture-context.txt",
             "CineHubTvDpadTestHostActivity",
             "Test-host Home uses synthetic catalog data",
-            "Não permitir",
+            "activate default first-run consent denial with Google TV D-pad",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, android)

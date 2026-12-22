@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
@@ -61,6 +62,30 @@ class CineHubComposeShellActivityTest {
                 composeRule.onNodeWithTag(tag).assertIsFocused()
             }.isSuccess
         }
+    }
+
+    @Test
+    fun googleTvFirstRunConsentDefaultsFocusToDenialAndSupportsDpadCenter() {
+        assumeGoogleTvDevice()
+        composeRule.activity.lastTelemetryConsentDecision = null
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                telemetryConsentRequired = true
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-telemetry-consent").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-consent-deny").assertIsFocused()
+
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressDPadCenter()
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.lastTelemetryConsentDecision == false
+        }
+
+        assertEquals(false, composeRule.activity.lastTelemetryConsentDecision)
+        composeRule.onNodeWithTag("compose-tv-telemetry-consent").assertDoesNotExist()
     }
 
     @Test

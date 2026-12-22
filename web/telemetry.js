@@ -243,11 +243,9 @@
 
     function setEnabled(enabled) {
         try {
-            localStorage.setItem(
-                CONSENT_KEY,
-                enabled === true ? "true" : "false",
-            );
-            return isEnabled() === (enabled === true);
+            const serialized = enabled === true ? "true" : "false";
+            localStorage.setItem(CONSENT_KEY, serialized);
+            return localStorage.getItem(CONSENT_KEY) === serialized;
         } catch {
             return false;
         }

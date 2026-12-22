@@ -4294,6 +4294,10 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> Unit) {
+    val denyFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(denyFocusRequester) {
+        denyFocusRequester.requestFocus()
+    }
     // A decisão inicial é uma barreira de primeira execução: a navegação
     // principal nem sequer é composta enquanto a escolha estiver pendente.
     Surface(
@@ -4347,7 +4351,9 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TvButton(
                         onClick = { onDecision(false) },
-                        modifier = Modifier.testTag("compose-tv-consent-deny")
+                        modifier = Modifier
+                            .focusRequester(denyFocusRequester)
+                            .testTag("compose-tv-consent-deny")
                     ) { TvText("Não permitir") }
                     TvButton(
                         onClick = { onDecision(true) },

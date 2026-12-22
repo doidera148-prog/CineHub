@@ -1549,28 +1549,10 @@ jobs:
           # O primeiro screenshot é explicitamente o consentimento. Para validar a Home
           # real da Activity de produção, opt-out somente neste AVD descartável de CI.
           adb_action "dump first-run consent hierarchy" "uiautomator dump /sdcard/cinehub-consent.xml"
-          adb_action "read first-run consent hierarchy" "cat /sdcard/cinehub-consent.xml" > "$RUNNER_TEMP/cinehub-consent.xml"
-          consent_tap="$(python3 - "$RUNNER_TEMP/cinehub-consent.xml" <<'PY'
-          import re
-          import sys
-          import xml.etree.ElementTree as ET
-
-          root = ET.parse(sys.argv[1]).getroot()
-          for node in root.iter("node"):
-              label = (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).casefold()
-              if "não permitir" not in label:
-                  continue
-              match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
-              if match:
-                  left, top, right, bottom = map(int, match.groups())
-                  print(f"{(left + right) // 2} {(top + bottom) // 2}")
-                  break
-          else:
-              raise SystemExit("Não foi possível localizar o botão explícito 'Não permitir' no consentimento.")
-          PY
-          )"
-          read -r consent_x consent_y <<< "$consent_tap"
-          adb_action "decline optional telemetry consent in disposable AVD" "input tap $consent_x $consent_y"
+          adb_action "read first-run consent hierarchy" "cat /sdcard/cinehub-consent.xml" > "test-evidence/google-tv-first-run-consent.xml"
+          # Use the actual Google TV remote action. The production Compose consent
+          # explicitly focuses "Não permitir" first; do not synthesize touchscreen taps.
+          adb_action "activate default first-run consent denial with Google TV D-pad" "input keyevent KEYCODE_DPAD_CENTER"
           sleep 12
           check_app_alive "após a escolha de consentimento no AVD"
           adb_action "dump production Home hierarchy" "uiautomator dump /sdcard/cinehub-home.xml"

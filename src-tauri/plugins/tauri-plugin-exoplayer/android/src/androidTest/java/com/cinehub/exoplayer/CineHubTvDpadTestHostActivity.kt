@@ -26,6 +26,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var selectedStreamAction by mutableStateOf<String?>(null)
     internal var lastBackEvent by mutableStateOf<String?>(null)
     internal var lastBackPayload by mutableStateOf<Map<String, String>>(emptyMap())
+    internal var lastTelemetryConsentDecision by mutableStateOf<Boolean?>(null)
     internal var backSessionId: String? = "compose-test-session-1234567890"
 
     internal var snapshot by mutableStateOf(
@@ -135,7 +136,10 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     onAddonManualInstall = {},
                     onSettingsSave = {},
                     onUpdaterAction = { _, _ -> },
-                    onTelemetryConsent = {},
+                    onTelemetryConsent = { allowed ->
+                        lastTelemetryConsentDecision = allowed
+                        showSnapshot(snapshot.copy(telemetryConsentRequired = false))
+                    },
                     onDiagnosticsExport = {},
                     onTorrentStatsRefresh = {},
                     onHomePreferencesSave = {},
