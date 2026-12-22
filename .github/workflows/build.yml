@@ -1335,7 +1335,7 @@ jobs:
           # depois via wm size/density; sobrescrever 4K num AVD 1080p é limitado
           # pelo framebuffer original e pode deixar a área lógica incorreta.
           AVD_CONFIG="$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
-          sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_CONFIG"
+          sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d; /^skin.dynamic=/d; /^skin.name=/d; /^skin.path=/d' "$AVD_CONFIG"
           cat >> "$AVD_CONFIG" <<'EOF'
           hw.ramSize=1536
           vm.heapSize=256
@@ -1343,6 +1343,11 @@ jobs:
           hw.lcd.width=3840
           hw.lcd.height=2160
           hw.lcd.density=320
+          # Dynamic magic skin must match the framebuffer dimensions. Keeping
+          # tv_1080p here can reintroduce a 1920x1080 skin/display mismatch.
+          skin.dynamic=yes
+          skin.name=3840x2160
+          skin.path=3840x2160
           EOF
           command -v adb
           # O runner é efêmero: reinicia o servidor ADB e desativa a autorização
