@@ -1633,11 +1633,11 @@ jobs:
             local screenshot="test-evidence/google-tv-home-${profile}.png"
             local context="test-evidence/display-profiles.txt"
 
-            # O AVD tem framebuffer físico 4K confirmado. Force também o
-            # tamanho lógico para os mesmos 3840x2160 pixels; não dependa de
-            # wm size reset, que manteve um override 1080p neste runner.
+            # 4K usa o modo físico nativo do AVD. Aplicar wm size 3840x2160
+            # cria um override que o Android pode limitar a 1920x1080; reset
+            # remove o override 1080p e deixa o framebuffer 4K efetivamente ativo.
             if [[ "$profile" == "4k" ]]; then
-              adb_action "set 4K display resolution to native framebuffer size" "wm size ${resolution}"
+              adb_action "restore native 4K display resolution" "wm size reset"
             else
               adb_action "set ${profile} display resolution" "wm size ${resolution}"
             fi
@@ -1653,9 +1653,15 @@ jobs:
               printf '%s\n%s\n' "$size_state" "$density_state"
               return 1
             fi
-            if [[ "$size_state" != *"Override size: ${resolution}"* ]]; then
+            if [[ "$profile" == "4k" ]]; then
+              if [[ "$size_state" == *"Override size:"* ]]; then
+                echo "::error::O perfil 4K deve usar o framebuffer nativo, sem override de resolução."
+                printf '%s\\n' "$size_state"
+                return 1
+              fi
+            elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then
               echo "::error::O override de resolução ${resolution} não foi aplicado exatamente no perfil ${profile}."
-              printf '%s\n' "$size_state"
+              printf '%s\\n' "$size_state"
               return 1
             fi
             if [[ "$density_state" != *"Physical density: 320"* ]]; then
