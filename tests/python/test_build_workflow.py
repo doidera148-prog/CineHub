@@ -801,19 +801,21 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("cur=1920x1080", result.stdout)
 
-    def test_google_tv_4k_capture_sets_full_framebuffer_resolution(self):
+    def test_google_tv_4k_capture_uses_native_framebuffer_resolution(self):
         android = job_block(self.workflow, "android")
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
         )[0]
 
         self.assertIn('if [[ "$profile" == "4k" ]]; then', profile)
-        self.assertIn("set 4K display resolution to native framebuffer size", profile)
-        self.assertIn('adb_action "set ${profile} display resolution"', profile)
-        self.assertIn('"wm size ${resolution}"', profile)
-        self.assertNotIn("wm size reset", profile)
         self.assertIn(
-            'if [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
+            'adb_action "restore native 4K display resolution" "wm size reset"',
+            profile,
+        )
+        self.assertIn('adb_action "set ${profile} display resolution" "wm size ${resolution}"', profile)
+        self.assertIn('if [[ "$size_state" == *"Override size:"* ]]; then', profile)
+        self.assertIn(
+            'elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
             profile,
         )
         self.assertIn(
