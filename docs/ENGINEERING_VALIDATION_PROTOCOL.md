@@ -50,7 +50,7 @@ Para alterações visuais, os artefatos devem pertencer ao mesmo SHA que está s
 - screenshot PNG, gravação de navegação, dump de Activity e resultado JUnit;
 - estado exercitado (Home normal, foco/expansão, loading, vazio, erro e retry, quando aplicável).
 
-A matriz atual do AVD Google TV utiliza framebuffer físico 3840×2160. O Android TV de referência limita deliberadamente a largura gráfica da UI a 1920 px para reduzir overhead de GPU. Portanto, o perfil de **4K físico** desta CI valida a UI Compose em 1920×1080 @320 dpi (960×540 dp), com PNG de UI 1920×1080. Não se deve exigir uma superfície Compose 3840×2160 para chamar o framebuffer físico de 4K.
+O AOSP Android TV configura `config_maxUiWidth` por bucket de density: tvdpi=1280 px, xhdpi=1920 px e xxxhdpi=3840 px. O SDK overlay pode retornar 0 (sem limite). A CI consulta o recurso efetivo com `cmd overlay lookup`; em 4K/xxxhdpi usa framebuffer 3840×2160 + 640 dpi e exige área lógica 960×540 dp, `cur/app=3840×2160` e PNG 3840×2160. Não presumir um teto universal de 1920 px nem aceitar override 1080p residual como 4K.
 
 Esse teste não valida superfícies Media3/ExoPlayer, vídeo 4K, HDR, HDCP ou desempenho de GPU física. Essas áreas exigem testes específicos de reprodução e/ou dispositivos reais.
 
