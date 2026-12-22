@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
