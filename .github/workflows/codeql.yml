@@ -123,6 +123,39 @@ jobs:
         working-directory: src-tauri
         run: python3 ../.github/scripts/patch-tauri-android-lifecycle.py --cargo-lock Cargo.lock
 
+      - name: Configure Gradle repositories for CodeQL
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/00-cinehub-codeql-maven-central-mirror.gradle" <<'GRADLE'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven {
+                      name = "CineHubMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+
+          allprojects {
+              buildscript.repositories {
+                  maven {
+                      name = "CineHubMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+              repositories {
+                  maven {
+                      name = "CineHubMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
+
       - name: Build Android APK and capture Kotlin compilation for CodeQL
         if: matrix.language == 'java-kotlin'
         working-directory: src-tauri
@@ -131,7 +164,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo tauri android build --apk --split-per-abi
+          build_log="${RUNNER_TEMP:-/tmp}/cinehub-codeql-android-gradle.log"
+          for attempt in 1 2 3; do
+            echo "Compilação Android para CodeQL (tentativa $attempt/3)..."
+            if cargo tauri android build --apk --split-per-abi 2>&1 | tee "$build_log"; then
+              break
+            else
+              build_status=$?
+            fi
+            if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests' "$build_log"; then
+              exit "$build_status"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Maven Central continuou limitando requisições após 3 tentativas."
+              exit "$build_status"
+            fi
+            sleep $((attempt * 20))
+          done
           test -f gen/android/tauri.settings.gradle || {
             echo "::error::O build Android não gerou gen/android/tauri.settings.gradle."
             exit 1
