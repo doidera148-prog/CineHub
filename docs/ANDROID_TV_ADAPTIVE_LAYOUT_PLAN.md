@@ -21,6 +21,22 @@ O guia de TV recomenda projetar no canvas MDPI de **960 × 540 px**, usando `dp`
 
 A referência de 960 × 540 é um canvas de design MDPI, não uma garantia de que qualquer janela, modo de exibição ou dispositivo sempre entregará exatamente esse tamanho lógico.
 
+### 2.1.1 Matriz de resolução física e validação do AVD
+
+O Device Manager permite definir a resolução em pixels do display simulado no hardware profile. As propriedades do AVD prevalecem sobre esse perfil, e as alterações de display feitas durante a execução prevalecem sobre ambas. Portanto, um `wm size 3840x2160` aplicado a um AVD cujo framebuffer físico continua em 1920 × 1080 não constitui uma captura 4K: o limite físico do emulador continua valendo.
+
+**Regra de CI:** o AVD Google TV nasce com framebuffer nativo de 3840 × 2160. A execução aplica 720p, 1080p e 4K como perfis temporários e registra a resolução corrente, densidade, área lógica reportada pela Activity Compose de produção e dimensão real do PNG. A captura 4K só passa se o PNG for 3840 × 2160 e a janela efetiva tiver a mesma resolução.
+
+| Perfil | Resolução de captura | Densidade | Área lógica esperada |
+|---|---:|---:|---:|
+| 720p | 1280 × 720 | 213 dpi (tvdpi) | aproximadamente 962 × 541 dp |
+| 1080p | 1920 × 1080 | 320 dpi (xhdpi) | 960 × 540 dp |
+| 4K | 3840 × 2160 | 640 dpi (xxxhdpi) | 960 × 540 dp |
+
+Não aceitar como 4K um PNG 1920 × 1080 combinado com 640 dpi: essa combinação reduz a área lógica a 480 × 270 dp, distorce a validação de layout e pode produzir falsos defeitos de escala. O tamanho físico do PNG, a área lógica e a Activity em primeiro plano precisam concordar antes da inspeção visual.
+
+**Fonte do AVD:** [Create and manage virtual devices — Android Developers](https://developer.android.com/studio/run/managing-avds) (hardware profile e resolução de tela do display simulado).
+
 ### 2.2 Overscan, margens e fundo
 
 O guia oficial descreve uma margem segura de aproximadamente 5% (48 dp nas laterais e 27 dp em cima/baixo no canvas 960 × 540) e também apresenta valores arredondados de 58 dp laterais e 28 dp verticais para seu grid. A maioria das TVs modernas não tem overscan, mas elementos essenciais devem continuar afastados das bordas. Fundos e elementos decorativos podem preencher a tela inteira e não devem ser recortados pela margem segura.
@@ -222,6 +238,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 22. [currentWindowAdaptiveInfoV2](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/currentWindowAdaptiveInfoV2.composable) — API V2, substituta de `currentWindowAdaptiveInfo`, com classes L/XL por padrão; disponível no artefato `androidx.compose.material3.adaptive:adaptive` a partir de 1.3.0.
 23. [WindowSizeClass](https://developer.android.com/reference/kotlin/androidx/compose/material3/windowsizeclass/WindowSizeClass) — classes de largura/altura da janela e breakpoints.
 24. [Featured carousels — TV Design](https://developer.android.com/design/ui/tv/guides/components/featured-carousel) — anatomia do bloco de conteúdo (headline, detalhes e ação), scrim e hierarquia do destaque.
+25. [Create and manage virtual devices — Android Developers](https://developer.android.com/studio/run/managing-avds) — resolução total em pixels do display simulado, hardware profiles e precedência das configurações do AVD.
 
 ## 10. Histórico de implementação
 
@@ -232,5 +249,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 | `0273fa3`  | Compacta o Billboard baixo, mantém CTA e adiciona bounds do CTA + preview por texto/bounds do pôster. | Build `51111203011` cancelado após commit seguinte.                                 | Sem novo artefato; alteração ainda não aceita visualmente.                                 | Implementação aguardando CI/artefatos.                   |
 | `f009ef8`  | Mantém CTA em `labelLarge`, conforme a escala tipográfica para botões do Android TV.                  | Build `51111474540`: falhou em KtLint por duas linhas acima de 120 caracteres.      | Sem APK/screenshot do novo código; etapas Android posteriores ignoradas.                   | Estilo corrigido em `109756f`; revalidar.                |
 | `109756f`  | Quebra as duas linhas KtLint sem relaxar `max_line_length`.                                           | Build `51116229337` no SHA desse commit; andamento a conferir.                      | Ainda sem artefato de instrumentação/produção no momento da atualização.                   | Validação pendente; não marcar aceite.                   |
+| `3877f72`  | A tentativa de 4K usou `wm size 3840x2160` sobre framebuffer físico 1280 × 720; a Activity registrou display ativo 1920 × 1080 a 640 dpi (480 × 270 dp). O PNG “4K” veio em 1920 × 1080: logotipo quebra, controles crescem e fileira é cortada. | Build `51119042464`, job Android `157859833233`; artefato `17573338594`. | Capturas da Activity Compose de produção 720p/1080p/“4K”; o arquivo 4K falhou o gate de dimensão e foi inspecionado visualmente. | Falha de configuração do AVD confirmada; não considerar captura 4K nem aprovar o layout com ela. |
+| `fdd73c9`  | Configura framebuffer nativo 3840 × 2160 no `config.ini` do AVD; aplica o baseline 720p antes do launch e valida resolução real, densidade, área lógica 960 × 540 dp e PNG. | Build/Android do novo HEAD ainda pendente. | Aguardando novos screenshots 720p/1080p/4K e inspeção visual do mesmo SHA. | Correção da infraestrutura de teste; aceite visual ainda aberto. |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
