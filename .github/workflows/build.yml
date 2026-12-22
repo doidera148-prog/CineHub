@@ -1633,7 +1633,13 @@ jobs:
             local screenshot="test-evidence/google-tv-home-${profile}.png"
             local context="test-evidence/display-profiles.txt"
 
-            adb_action "set ${profile} display resolution" "wm size ${resolution}"
+            # 4K é o framebuffer nativo do AVD. Remova o override 1080p
+            # em vez de reaplicar o mesmo tamanho físico como novo override.
+            if [[ "$profile" == "4k" ]]; then
+              adb_action "restore native 4K display resolution" "wm size reset"
+            else
+              adb_action "set ${profile} display resolution" "wm size ${resolution}"
+            fi
             adb_action "set ${profile} display density" "wm density ${density}"
             sleep 5
             check_app_alive "após configurar ${profile}"
@@ -1641,15 +1647,35 @@ jobs:
             local size_state density_state logical_size_dp
             size_state="$(adb_action "verify ${profile} display resolution" "wm size")"
             density_state="$(adb_action "verify ${profile} display density" "wm density")"
-            if [[ "$size_state" != *"Physical size: ${resolution}"* &&
-                  "$size_state" != *"Override size: ${resolution}"* ]]; then
-              echo "::error::O Android não aplicou a resolução efetiva ${resolution} no perfil ${profile}."
+            if [[ "$size_state" != *"Physical size: 3840x2160"* ]]; then
+              echo "::error::O framebuffer físico nativo 4K foi alterado durante o perfil ${profile}."
               printf '%s\n%s\n' "$size_state" "$density_state"
               return 1
             fi
-            if [[ "$density_state" != *"Physical density: ${density}"* &&
-                  "$density_state" != *"Override density: ${density}"* ]]; then
-              echo "::error::O Android não aplicou a densidade ${density} dpi no perfil ${profile}."
+            if [[ "$profile" == "4k" ]]; then
+              if [[ "$size_state" == *"Override size:"* ]]; then
+                echo "::error::O perfil 4K deve usar o framebuffer nativo sem override de resolução."
+                printf '%s\n' "$size_state"
+                return 1
+              fi
+            elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then
+              echo "::error::O override de resolução ${resolution} não foi aplicado no perfil ${profile}."
+              printf '%s\n' "$size_state"
+              return 1
+            fi
+            if [[ "$density_state" != *"Physical density: 320"* ]]; then
+              echo "::error::A densidade física nativa do AVD mudou durante o perfil ${profile}."
+              printf '%s\n' "$density_state"
+              return 1
+            fi
+            if [[ "$density" == "320" ]]; then
+              if [[ "$density_state" == *"Override density:"* ]]; then
+                echo "::error::O perfil 1080p deve usar a densidade física xhdpi sem override."
+                printf '%s\n' "$density_state"
+                return 1
+              fi
+            elif [[ "$density_state" != *"Override density: ${density}"* ]]; then
+              echo "::error::O override de densidade ${density} dpi não foi aplicado no perfil ${profile}."
               printf '%s\n' "$density_state"
               return 1
             fi
@@ -1681,9 +1707,12 @@ jobs:
               cat "$activity_dump"
               return 1
             fi
-            if [[ "$display_state" != *"cur=${resolution}"* ]]; then
+            if [[ "$display_state" != *"cur=${resolution}"* ||
+                  "$display_state" != *"app=${resolution}"* ]]; then
               echo "::error::A área ativa do Android difere da resolução pedida no perfil ${profile}."
               printf 'Display: %s\n' "$display_state"
+              printf 'Display ativo completo:\n'
+              grep -A 2 -E 'Display: mDisplayId=0' "$activity_dump" || true
               return 1
             fi
             {
