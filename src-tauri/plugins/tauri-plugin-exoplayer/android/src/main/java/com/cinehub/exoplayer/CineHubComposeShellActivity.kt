@@ -4366,6 +4366,7 @@ private fun CineHubTvArtwork(
     model: String?,
     title: String,
     description: String,
+    fallbackTestTag: String,
     modifier: Modifier = Modifier
 ) {
     SubcomposeAsyncImage(
@@ -4389,6 +4390,7 @@ private fun CineHubTvArtwork(
             ) {
                 TvText(
                     title.trim().take(2).uppercase().ifBlank { "CH" },
+                    modifier = Modifier.testTag(fallbackTestTag),
                     color = Color(0xFFE2E8F0),
                     style = TvMaterialTheme.typography.headlineLarge
                 )
@@ -4476,6 +4478,7 @@ private fun CineHubTvFeaturedHero(
                         model = item.backdrop,
                         title = item.title,
                         description = "Imagem de fundo de ${item.title}",
+                        fallbackTestTag = "compose-tv-featured-backdrop-fallback",
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -4490,6 +4493,7 @@ private fun CineHubTvFeaturedHero(
                             model = item.poster,
                             title = item.title,
                             description = "Pôster de ${item.title}",
+                            fallbackTestTag = "compose-tv-featured-artwork-fallback",
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -5911,6 +5915,8 @@ internal fun CineHubTvSessionScreen(
                                                         model = item.poster,
                                                         title = item.title,
                                                         description = "Pôster de ${item.title}",
+                                                        fallbackTestTag =
+                                                            "compose-tv-card-artwork-fallback-${item.id}",
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .height(displayProfile.catalogPosterHeightDp.dp)
