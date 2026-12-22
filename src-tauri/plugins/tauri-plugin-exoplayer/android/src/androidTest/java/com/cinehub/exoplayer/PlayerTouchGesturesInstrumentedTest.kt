@@ -584,29 +584,67 @@ class PlayerTouchGesturesInstrumentedTest {
             }
             val swipeX = fixture.playerView.width * 0.15f
             val swipeY = fixture.playerView.height * 0.5f
+            val swipeDistance = fixture.playerView.height * 0.18f
             val downTime = SystemClock.uptimeMillis()
             dispatchSingle(fixture, MotionEvent.ACTION_DOWN, swipeX, swipeY, downTime, downTime)
-            dispatchSingle(
-                fixture,
-                MotionEvent.ACTION_MOVE,
-                swipeX,
-                swipeY - fixture.playerView.height * 0.18f,
-                downTime,
-                SystemClock.uptimeMillis()
-            )
+
+            // Deliver a realistic vertical gesture instead of one large synthetic jump.
+            // This gives GestureDetector the same ordered motion samples it receives from touch.
+            Thread.sleep(40L)
+            repeat(3) { step ->
+                val progress = (step + 1) / 3f
+                dispatchSingle(
+                    fixture,
+                    MotionEvent.ACTION_MOVE,
+                    swipeX,
+                    swipeY - swipeDistance * progress,
+                    downTime,
+                    SystemClock.uptimeMillis()
+                )
+                Thread.sleep(24L)
+            }
+
             composeRule.runOnIdle {
                 val window = requireNotNull(fixture.dialog.window)
-                assertTrue(window.attributes.screenBrightness > 0.5f)
-                assertTrue(fixture.seeks.isEmpty())
+                val brightnessTrace = fixture.eventTrace.lastOrNull {
+                    it.startsWith("Drag.BRIGHTNESS level=")
+                }
+                assertNotNull(
+                    "Vertical swipe never entered the brightness route: ${fixture.eventTrace}",
+                    brightnessTrace
+                )
+                val appliedBrightness = requireNotNull(brightnessTrace)
+                    .substringAfter("level=")
+                    .toFloat()
+                assertTrue(
+                    "Brightness target did not increase: target=$appliedBrightness; " +
+                        "trace=${fixture.eventTrace}",
+                    appliedBrightness > 0.5f
+                )
+                assertTrue(
+                    "Window brightness was not updated: actual=" +
+                        "${window.attributes.screenBrightness}; trace=${fixture.eventTrace}",
+                    window.attributes.screenBrightness > 0.5f
+                )
+                assertTrue(
+                    "Vertical swipe must not seek: ${fixture.seeks}; trace=${fixture.eventTrace}",
+                    fixture.seeks.isEmpty()
+                )
             }
             dispatchSingle(
                 fixture,
                 MotionEvent.ACTION_UP,
                 swipeX,
-                swipeY,
+                swipeY - swipeDistance,
                 downTime,
                 SystemClock.uptimeMillis()
             )
+            composeRule.runOnIdle {
+                assertTrue(
+                    "Finishing a vertical brightness gesture must not seek: ${fixture.seeks}",
+                    fixture.seeks.isEmpty()
+                )
+            }
         } finally {
             composeRule.runOnIdle {
                 fixture.dialog.window?.let { window ->
