@@ -130,6 +130,7 @@ internal class PlayerTouchGestures(
                         start.x < playerView.width / 2f -> Drag.BRIGHTNESS
                         else -> Drag.VOLUME
                     }
+                    onGestureTrace("Drag.selected=$drag")
                     startPosition = mediaPositionMs().coerceAtLeast(0L)
                     targetPosition = startPosition
                     startBrightness = window.attributes.screenBrightness.takeIf { it >= 0f }
@@ -161,6 +162,7 @@ internal class PlayerTouchGestures(
                         val level = (startBrightness - moveY / (playerView.height * 0.8f))
                             .coerceIn(0.01f, 1f)
                         window.attributes = window.attributes.apply { screenBrightness = level }
+                        onGestureTrace("Drag.BRIGHTNESS level=$level")
                         showFeedback("Brilho ${(level * 100).roundToInt()}%", 60_000L)
                     }
                     Drag.VOLUME -> {
