@@ -4552,7 +4552,7 @@ private fun CineHubTvFeaturedHero(
                             item.title,
                             color = Color.White,
                             style = TvMaterialTheme.typography.headlineMedium,
-                            maxLines = 2
+                            maxLines = if (heroHeightDp < 140) 1 else 2
                         )
                     }
                     TvText(
