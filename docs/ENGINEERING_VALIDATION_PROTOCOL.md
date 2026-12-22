@@ -93,4 +93,6 @@ Se um critério não puder ser comprovado, mantê-lo explicitamente pendente. N�
 - [Test your Compose layout](https://developer.android.com/develop/ui/compose/testing): semantics, APIs de teste e sincronização.
 - [Test different screen and window sizes](https://developer.android.com/training/testing/different-screens): regressões automatizadas entre tamanhos/form factors.
 - [Android TV layouts](https://developer.android.com/design/ui/tv/guides/styles/layouts): canvas 960×540 dp, overscan e layout de TV.
-- [AOSP Android TV: config_maxUiWidth=1920](https://android.googlesource.com/device/google/atv/%2B/20826d638874ff788f14baa875a34ca557cd0b19): limite de UI 1080p para reduzir overhead de GPU.
+- [AOSP Android TV: config_maxUiWidth por density](https://android.googlesource.com/device/google/atv/%2B/6b0eaafdbe7456087a97555726341efab3e2d1cc): tvdpi=1280, xhdpi=1920, xxxhdpi=3840.
+- [AOSP SDK overlay](https://android.googlesource.com/device/google/atv/%2B/933f694/sdk_overlay/frameworks/base/core/res/res/values/config.xml): `config_maxUiWidth=0` permite resolução nativa.
+- [AOSP cmd overlay lookup](https://android.googlesource.com/platform/frameworks/base/%2B/4ea02d10de97): inspeciona o recurso resolvido para a configuração/density ativa.
