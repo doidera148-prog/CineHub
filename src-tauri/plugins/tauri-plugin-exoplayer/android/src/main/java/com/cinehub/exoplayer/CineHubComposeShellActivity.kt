@@ -5503,8 +5503,8 @@ internal fun CineHubTvSessionScreen(
                                                 model = item.poster,
                                                 contentDescription = "Pôster de ${item.title}",
                                                 modifier = Modifier
-                                                    .width(76.dp)
-                                                    .height(108.dp)
+                                                    .width(displayProfile.libraryPosterWidthDp.dp)
+                                                    .height(displayProfile.libraryPosterHeightDp.dp)
                                                     .clip(RoundedCornerShape(8.dp)),
                                                 contentScale = ContentScale.Crop
                                             )
