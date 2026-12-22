@@ -801,29 +801,39 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("cur=1920x1080", result.stdout)
 
-    def test_google_tv_4k_capture_uses_native_framebuffer_resolution(self):
+    def test_google_tv_4k_profile_uses_android_tv_1080p_ui_cap(self):
         android = job_block(self.workflow, "android")
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
         )[0]
 
-        self.assertIn('if [[ "$profile" == "4k" ]]; then', profile)
+        self.assertIn("hw.lcd.width=3840", android)
+        self.assertIn("hw.lcd.height=2160", android)
+        self.assertIn('adb_action "set ${profile} display resolution"', profile)
+        self.assertIn('"wm size ${resolution}"', profile)
+        self.assertNotIn("wm size reset", profile)
+        self.assertIn('"Physical size: 3840x2160"', profile)
         self.assertIn(
-            'adb_action "restore native 4K display resolution" "wm size reset"',
+            'if [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
             profile,
         )
-        self.assertIn('adb_action "set ${profile} display resolution" "wm size ${resolution}"', profile)
-        self.assertIn('if [[ "$size_state" == *"Override size:"* ]]; then', profile)
-        self.assertIn(
-            'elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
-            profile,
-        )
+        self.assertIn('"Physical density: 320"', profile)
+        self.assertIn('"Override density: ${density}"', profile)
+        self.assertIn("logical_size_dp", profile)
+        self.assertIn('"960x540"', profile)
         self.assertIn(
             'if [[ "$display_state" != *"cur=${resolution}"* ||',
             profile,
         )
         self.assertIn('"$display_state" != *"app=${resolution}"*', profile)
-        self.assertIn('"Physical size: 3840x2160"', profile)
+        self.assertIn(
+            'validate_home_profile "4k" "1920x1080" 320 1920 1080',
+            android,
+        )
+        self.assertNotIn(
+            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
+            android,
+        )
 
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android = job_block(self.workflow, "android")
