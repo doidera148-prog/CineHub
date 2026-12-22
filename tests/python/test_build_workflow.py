@@ -812,10 +812,23 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             'adb_action "restore native 4K display resolution" "wm size reset"',
             profile,
         )
-        self.assertIn('else\n              adb_action "set ${profile} display resolution"', profile)
-        self.assertIn('if [[ "$size_state" == *"Override size:"* ]]; then', profile)
-        self.assertIn('elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then', profile)
-        self.assertIn('if [[ "$display_state" != *"cur=${resolution}"* ||', profile)
+        self.assertIn(
+            'else\n'
+            '              adb_action "set ${profile} display resolution"',
+            profile,
+        )
+        self.assertIn(
+            'if [[ "$size_state" == *"Override size:"* ]]; then',
+            profile,
+        )
+        self.assertIn(
+            'elif [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
+            profile,
+        )
+        self.assertIn(
+            'if [[ "$display_state" != *"cur=${resolution}"* ||',
+            profile,
+        )
         self.assertIn('"$display_state" != *"app=${resolution}"*', profile)
         self.assertIn('"Physical size: 3840x2160"', profile)
 
