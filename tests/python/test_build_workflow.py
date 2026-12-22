@@ -742,6 +742,47 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(check=check):
                 self.assertIn(check, emulator_step)
 
+    def test_google_tv_display_parser_reads_geometry_after_display_header(self):
+        android = job_block(self.workflow, "android")
+        self.assertIn(
+            "grep -A 2 -E 'Display: mDisplayId=0' \"$activity_dump\"",
+            android,
+        )
+        self.assertIn(
+            "grep -m1 -E '(^|[[:space:]])cur='",
+            android,
+        )
+        self.assertNotIn(
+            'display_state="$(grep -E \'Display: mDisplayId=0\' "$activity_dump" | head -n 1',
+            android,
+        )
+
+        # Actual Android 14 dumpsys places active geometry immediately after
+        # the "Display: mDisplayId=0" heading.
+        activity_dump = (
+            "  Display: mDisplayId=0 (organized)\\n"
+            "    init=3840x2160 640dpi mMinSizeOfResizeableTaskDp=220 "
+            "base=1920x1080 320dpi cur=1920x1080 app=1920x1080 "
+            "rng=1080x1080-1920x1920\\n"
+            "    deferred=false mLayoutNeeded=false\\n"
+        )
+        result = subprocess.run(
+            [
+                "bash",
+                "-o",
+                "pipefail",
+                "-c",
+                "grep -A 2 -E 'Display: mDisplayId=0' | "
+                "grep -m1 -E '(^|[[:space:]])cur='",
+            ],
+            input=activity_dump,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("cur=1920x1080", result.stdout)
+
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android = job_block(self.workflow, "android")
         cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)
