@@ -104,6 +104,23 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "CodeQL must compile the same patched Tauri Android sources as the release build.",
         )
 
+        mirror_step = codeql.index(
+            "Configure Gradle repositories for CodeQL", lifecycle_patch
+        )
+        self.assertLess(lifecycle_patch, mirror_step)
+        self.assertLess(mirror_step, android_build)
+        self.assertIn(
+            "https://maven-central.storage-download.googleapis.com/maven2/",
+            codeql,
+        )
+        self.assertIn("settings.pluginManagement.repositories", codeql)
+        self.assertIn("buildscript.repositories", codeql)
+        self.assertIn("for attempt in 1 2 3", codeql)
+        self.assertIn(
+            "grep -Eiq 'HTTP 429|status code 429|Too Many Requests'",
+            codeql,
+        )
+
     def test_workflow_has_expected_triggers_and_cancels_obsolete_builds(self):
         for trigger in (
             "push:",
