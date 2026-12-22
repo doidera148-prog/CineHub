@@ -4376,6 +4376,16 @@ private fun CineHubTvFeaturedHero(
     heroContentSpacingDp: Int,
     heroLogoHeightDp: Int
 ) {
+    val featuredCopyWidthFraction = if (
+        item.backdrop.isNullOrBlank() && !item.poster.isNullOrBlank()
+    ) {
+        // The right-aligned poster occupies the final 42% of the hero.
+        // Keep a 4% gutter so the copy column never overlaps the fallback art.
+        0.54f
+    } else {
+        0.62f
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(heroContentSpacingDp.dp)) {
         TvButton(
             onClick = { onSelect(item) },
@@ -4472,7 +4482,7 @@ private fun CineHubTvFeaturedHero(
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .fillMaxWidth(0.62f)
+                        .fillMaxWidth(featuredCopyWidthFraction)
                         .padding(
                             horizontal = heroCopyHorizontalPaddingDp.dp,
                             vertical = heroCopyVerticalPaddingDp.dp
