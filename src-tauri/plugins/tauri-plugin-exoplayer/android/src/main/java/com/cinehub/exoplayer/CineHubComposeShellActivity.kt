@@ -6020,8 +6020,10 @@ internal fun CineHubTvSessionScreen(
                                                                             .joinToString(" · ").take(18),
                                                                         color = Color(0xFFE2E8F0),
                                                                         style =
-                                                                            TvMaterialTheme.typography.bodySmall,
-                                                                        maxLines = 1
+                                                                            TvMaterialTheme.typography.labelSmall,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                        modifier = Modifier.fillMaxWidth()
                                                                     )
                                                                 }
                                                                 if (item.rating.isNotBlank()) {
@@ -6029,7 +6031,10 @@ internal fun CineHubTvSessionScreen(
                                                                         "IMDb ${item.rating}/10",
                                                                         color = Color(0xFFFFD166),
                                                                         style =
-                                                                            TvMaterialTheme.typography.labelSmall
+                                                                            TvMaterialTheme.typography.labelSmall,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                        modifier = Modifier.fillMaxWidth()
                                                                     )
                                                                 }
                                                             }

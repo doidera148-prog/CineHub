@@ -112,12 +112,32 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsDisplayed()
-        composeRule.onNodeWithTag("compose-tv-catalog-title-tv-visible-720p")
-            .assertIsDisplayed()
-            .assertTextEquals("Título completo 720p")
-        composeRule.onNodeWithTag("compose-tv-catalog-subtitle-tv-visible-720p")
-            .assertIsDisplayed()
-            .assertTextEquals("2026 · movie")
+        val titleNode = composeRule.onNodeWithTag(
+            "compose-tv-catalog-title-tv-visible-720p",
+            useUnmergedTree = true
+        )
+        val subtitleNode = composeRule.onNodeWithTag(
+            "compose-tv-catalog-subtitle-tv-visible-720p",
+            useUnmergedTree = true
+        )
+        titleNode.assertIsDisplayed().assertTextEquals("Título completo 720p")
+        subtitleNode.assertIsDisplayed().assertTextEquals("2026 · movie")
+        val viewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val titleBounds = titleNode.fetchSemanticsNode().boundsInRoot
+        val subtitleBounds = subtitleNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "720p catalog title must remain inside the visible list: " +
+                "title=$titleBounds viewport=$viewportBounds",
+            titleBounds.top >= viewportBounds.top - 1f &&
+                titleBounds.bottom <= viewportBounds.bottom + 1f
+        )
+        assertTrue(
+            "720p catalog subtitle must remain inside the visible list: " +
+                "subtitle=$subtitleBounds viewport=$viewportBounds",
+            subtitleBounds.top >= viewportBounds.top - 1f &&
+                subtitleBounds.bottom <= viewportBounds.bottom + 1f
+        )
     }
 
 

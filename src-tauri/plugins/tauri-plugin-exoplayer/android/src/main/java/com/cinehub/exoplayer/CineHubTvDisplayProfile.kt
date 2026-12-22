@@ -67,7 +67,7 @@ internal fun resolveCineHubTvDisplayProfile(
         navigationRailWidthDp = navigationRailWidth,
         navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
-        featuredHeroHeightDp = (availableHeight * 0.20f).roundToInt().coerceIn(108, 220),
+        featuredHeroHeightDp = (availableHeight * 0.18f).roundToInt().coerceIn(96, 220),
         compactFeaturedHeroHeightDp = (availableHeight * 0.115f).roundToInt().coerceIn(48, 72),
         heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
         heroCopyVerticalPaddingDp = (availableHeight * 0.015f).roundToInt().coerceIn(8, 16),
