@@ -777,11 +777,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         # Actual Android 14 dumpsys places active geometry immediately after
         # the "Display: mDisplayId=0" heading.
         activity_dump = (
-            "  Display: mDisplayId=0 (organized)\\n"
+            "  Display: mDisplayId=0 (organized)\n"
             "    init=3840x2160 640dpi mMinSizeOfResizeableTaskDp=220 "
             "base=1920x1080 320dpi cur=1920x1080 app=1920x1080 "
-            "rng=1080x1080-1920x1920\\n"
-            "    deferred=false mLayoutNeeded=false\\n"
+            "rng=1080x1080-1920x1920\n"
+            "    deferred=false mLayoutNeeded=false\n"
         )
         result = subprocess.run(
             [
