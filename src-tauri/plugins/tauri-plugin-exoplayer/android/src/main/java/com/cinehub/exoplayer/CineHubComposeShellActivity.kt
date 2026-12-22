@@ -4555,8 +4555,9 @@ private fun CineHubTvFeaturedHero(
                         TvText(
                             item.title,
                             color = Color.White,
-                            style = TvMaterialTheme.typography.titleMedium,
+                            style = TvMaterialTheme.typography.headlineSmall,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("compose-tv-featured-title")
                         )
                     } else {
