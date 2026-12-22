@@ -1330,16 +1330,19 @@ jobs:
           fi
           test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86.ini"
           test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
-          # Perfil virtual de memória para regressões reproduzíveis sem hardware físico.
+          # Perfil de hardware do emulador: framebuffer nativo 4K para que
+          # screencap consiga produzir 3840x2160. Os perfis menores são aplicados
+          # depois via wm size/density; sobrescrever 4K num AVD 1080p é limitado
+          # pelo framebuffer original e pode deixar a área lógica incorreta.
           AVD_CONFIG="$ANDROID_AVD_HOME/cinehub-google-tv-x86.avd/config.ini"
           sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_CONFIG"
           cat >> "$AVD_CONFIG" <<'EOF'
           hw.ramSize=1536
           vm.heapSize=256
           hw.cpu.ncore=2
-          hw.lcd.width=1280
-          hw.lcd.height=720
-          hw.lcd.density=213
+          hw.lcd.width=3840
+          hw.lcd.height=2160
+          hw.lcd.density=320
           EOF
           command -v adb
           # O runner é efêmero: reinicia o servidor ADB e desativa a autorização
@@ -1393,6 +1396,47 @@ jobs:
             adb devices -l || true
             exit 1
           fi
+
+          # Confirma que o AVD possui framebuffer 4K nativo antes de aplicar
+          # overrides. Android não pode capturar mais pixels que o display-base.
+          native_display_size="$(adb -s "$ADB_SERIAL" shell wm size | tr -d '\r')"
+          native_display_density="$(adb -s "$ADB_SERIAL" shell wm density | tr -d '\r')"
+          if [[ "$native_display_size" != *"Physical size: 3840x2160"* ]]; then
+            echo "::error::O AVD Google TV não iniciou com framebuffer físico 3840x2160."
+            printf '%s\n' "$native_display_size"
+            adb -s "$ADB_SERIAL" shell dumpsys display || true
+            exit 1
+          fi
+          if [[ "$native_display_density" != *"Physical density: 320"* ]]; then
+            echo "::error::Densidade física inicial inesperada no AVD Google TV."
+            printf '%s\n' "$native_display_density"
+            exit 1
+          fi
+          mkdir -p test-evidence
+          {
+            echo "avd_native_framebuffer=3840x2160"
+            echo "avd_native_density_dpi=320"
+            echo "avd_native_resolution_source=config.ini"
+            echo "capture_gpu=swiftshader_indirect"
+          } > test-evidence/display-profiles.txt
+
+          # Inicia o app no baseline 720p; 1080p e 4K serão aplicados depois.
+          adb -s "$ADB_SERIAL" shell wm size 1280x720
+          adb -s "$ADB_SERIAL" shell wm density 213
+          sleep 5
+          baseline_size="$(adb -s "$ADB_SERIAL" shell wm size | tr -d '\r')"
+          baseline_density="$(adb -s "$ADB_SERIAL" shell wm density | tr -d '\r')"
+          if [[ "$baseline_size" != *"Override size: 1280x720"* ]]; then
+            echo "::error::Não foi possível aplicar o baseline 720p ao AVD."
+            printf '%s\n' "$baseline_size"
+            exit 1
+          fi
+          if [[ "$baseline_density" != *"Override density: 213"* ]]; then
+            echo "::error::Não foi possível aplicar densidade tvdpi ao AVD."
+            printf '%s\n' "$baseline_density"
+            exit 1
+          fi
+
           apk=$(for candidate in signed/*.apk; do
             [ -f "$candidate" ] || continue
             if unzip -Z1 "$candidate" | grep -q '^lib/x86/'; then echo "$candidate"; break; fi
@@ -1588,10 +1632,40 @@ jobs:
             adb_action "set ${profile} display density" "wm density ${density}"
             sleep 5
             check_app_alive "após configurar ${profile}"
+
+            local size_state density_state logical_size_dp
+            size_state="$(adb_action "verify ${profile} display resolution" "wm size")"
+            density_state="$(adb_action "verify ${profile} display density" "wm density")"
+            if [[ "$size_state" != *"Physical size: ${resolution}"* &&
+                  "$size_state" != *"Override size: ${resolution}"* ]]; then
+              echo "::error::O Android não aplicou a resolução efetiva ${resolution} no perfil ${profile}."
+              printf '%s\n%s\n' "$size_state" "$density_state"
+              return 1
+            fi
+            if [[ "$density_state" != *"Physical density: ${density}"* &&
+                  "$density_state" != *"Override density: ${density}"* ]]; then
+              echo "::error::O Android não aplicou a densidade ${density} dpi no perfil ${profile}."
+              printf '%s\n' "$density_state"
+              return 1
+            fi
+            logical_size_dp="$(python3 - "$resolution" "$density" <<'PY'
+          import sys
+          width, height = map(int, sys.argv[1].split("x"))
+          density = int(sys.argv[2])
+          print(f"{round(width * 160 / density)}x{round(height * 160 / density)}")
+          PY
+          )"
+            if [[ ( "${profile}" == "1080p" || "${profile}" == "4k" ) &&
+                  "$logical_size_dp" != "960x540" ]]; then
+              echo "::error::O perfil ${profile} deveria expor 960x540 dp, recebeu ${logical_size_dp} dp."
+              return 1
+            fi
+
             local activity_dump="test-evidence/google-tv-home-${profile}-activity.txt"
             adb_action "capture ${profile} foreground Activity" "dumpsys activity activities" > "$activity_dump"
-            local resumed_activity
+            local resumed_activity display_state
             resumed_activity="$(grep -E 'topResumedActivity|mResumedActivity' "$activity_dump" | head -n 1 || true)"
+            display_state="$(grep -E 'Display: mDisplayId=0' "$activity_dump" | head -n 1 || true)"
             if [[ "$resumed_activity" != *"com.cinehub.app"* ||
                   "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
               echo "::error::A captura ${profile} não está na Activity Compose de produção."
@@ -1599,6 +1673,22 @@ jobs:
               cat "$activity_dump"
               return 1
             fi
+            if [[ "$display_state" != *"cur=${resolution}"* ]]; then
+              echo "::error::A área ativa do Android difere da resolução pedida no perfil ${profile}."
+              printf 'Display: %s\n' "$display_state"
+              return 1
+            fi
+            {
+              printf 'profile=%s\n' "$profile"
+              printf 'resolution=%s\n' "$resolution"
+              printf 'density_dpi=%s\n' "$density"
+              printf 'logical_size_dp=%s\n' "$logical_size_dp"
+              printf 'wm_size_state=%s\n' "${size_state//$'\n'/; }"
+              printf 'wm_density_state=%s\n' "${density_state//$'\n'/; }"
+              printf 'activity_display_state=%s\n' "$display_state"
+              printf 'screenshot=%s\n' "$screenshot"
+            } >> "$context"
+
             adb exec-out screencap -p > "$screenshot"
             test -s "$screenshot"
             python3 - "$screenshot" "$expected_width" "$expected_height" <<'PY'
@@ -1619,20 +1709,10 @@ jobs:
                   f"recebido {width}x{height}"
               )
           PY
-            {
-              printf 'profile=%s\n' "$profile"
-              printf 'resolution=%s\n' "$resolution"
-              printf 'density_dpi=%s\n' "$density"
-              printf 'logical_size='
-              adb shell wm size | tr -d '\r'
-              printf 'logical_density='
-              adb shell wm density | tr -d '\r'
-              printf 'screenshot=%s\n' "$screenshot"
-            } >> "$context"
           }
 
           mkdir -p test-evidence
-          printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' > test-evidence/display-profiles.txt
+          printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >> test-evidence/display-profiles.txt
           validate_home_profile "1080p" "1920x1080" 320 1920 1080
           validate_home_profile "4k" "3840x2160" 640 3840 2160
 
