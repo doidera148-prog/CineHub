@@ -48,9 +48,12 @@ internal fun resolveCineHubTvDisplayProfile(
 
     // Match JetStream Compose TV's vertical poster ratio (10.5:16), while
     // constraining card width by both available width and height.
+    // Reserve enough vertical room for the first catalog row on 720p/1080p TVs.
+    // The content viewport is shorter than the physical canvas because rail, hero,
+    // category chips and safe margins all consume space above the catalog.
     val cardWidth = minOf(
-        (availableWidth * 0.154f).roundToInt().coerceAtLeast(104),
-        (availableHeight * 0.28f).roundToInt().coerceAtLeast(104),
+        (availableWidth * 0.154f).roundToInt().coerceAtLeast(96),
+        (availableHeight * 0.20f).roundToInt().coerceAtLeast(96),
         catalogWidth
     ).coerceIn(96, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
@@ -64,7 +67,7 @@ internal fun resolveCineHubTvDisplayProfile(
         navigationRailWidthDp = navigationRailWidth,
         navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
-        featuredHeroHeightDp = (availableHeight * 0.34f).roundToInt().coerceIn(156, 240),
+        featuredHeroHeightDp = (availableHeight * 0.20f).roundToInt().coerceIn(96, 200),
         heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
         heroCopyVerticalPaddingDp = (availableHeight * 0.024f).roundToInt().coerceIn(10, 18),
         heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(6, 9),
