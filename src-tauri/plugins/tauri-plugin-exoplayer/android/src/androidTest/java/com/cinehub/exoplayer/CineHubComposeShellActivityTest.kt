@@ -1709,6 +1709,9 @@ class CineHubComposeShellActivityTest {
             )
         )
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+        val expandedHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .fetchSemanticsNode().boundsInRoot
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
@@ -1717,8 +1720,14 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsFocused()
-        // waitForIdle() does not wait for the card's delayed bringIntoView coroutine.
-        // Wait for the expanded content to enter the viewport before asserting its layout.
+        val compactHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Billboard must compact when D-pad focus moves into the catalog: " +
+                "expanded=$expandedHeroBounds compact=$compactHeroBounds",
+            compactHeroBounds.height < expandedHeroBounds.height
+        )
+        // Preview is overlaid on the poster; card height stays constant while focused.
         composeRule.waitUntil(3_000) {
             runCatching {
                 composeRule.onNodeWithTag(
@@ -1731,24 +1740,23 @@ class CineHubComposeShellActivityTest {
             .assertExists()
             .assertIsDisplayed()
 
-        // The preview Column has no merged text of its own; assert the actual
-        // descendant Text nodes so the test checks what the user can see.
+        // Assert the actual descendant Text nodes so the test checks visible metadata.
         composeRule.onNodeWithText("Drama · Aventura", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
 
-        val homeBounds = composeRule.onNodeWithTag("compose-tv-root")
+        val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot
         val focusedCardBounds = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Expanded TV card is clipped above the Home viewport: " +
-                "card=$focusedCardBounds viewport=$homeBounds",
-            focusedCardBounds.top >= homeBounds.top - 1f
+            "Focused TV card is clipped above the catalog viewport: " +
+                "card=$focusedCardBounds viewport=$catalogViewportBounds",
+            focusedCardBounds.top >= catalogViewportBounds.top - 1f
         )
         assertTrue(
-            "Expanded TV card is clipped below the Home viewport: " +
-                "card=$focusedCardBounds viewport=$homeBounds",
-            focusedCardBounds.bottom <= homeBounds.bottom + 1f
+            "Focused TV card is clipped below the catalog viewport: " +
+                "card=$focusedCardBounds viewport=$catalogViewportBounds",
+            focusedCardBounds.bottom <= catalogViewportBounds.bottom + 1f
         )
 
         device.pressDPadRight()

@@ -63,8 +63,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -4412,6 +4410,7 @@ private fun CineHubTvFeaturedHero(
     onTargetPositioned: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
     heroHeightDp: Int,
+    isCompact: Boolean,
     heroCopyHorizontalPaddingDp: Int,
     heroCopyVerticalPaddingDp: Int,
     heroContentSpacingDp: Int,
@@ -4529,47 +4528,58 @@ private fun CineHubTvFeaturedHero(
                             vertical = heroCopyVerticalPaddingDp.dp
                         )
                         .testTag("compose-tv-featured-copy"),
-                    verticalArrangement = Arrangement.spacedBy(heroContentSpacingDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (isCompact) 0.dp else heroContentSpacingDp.dp
+                    ),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    TvText(
-                        "DESTAQUE",
-                        color = Color(0xFFC4B5FD),
-                        style = TvMaterialTheme.typography.labelLarge
-                    )
-                    if (!item.logo.isNullOrBlank()) {
-                        AsyncImage(
-                            model = item.logo,
-                            contentDescription = "Logo de ${item.title}",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(heroLogoHeightDp.dp),
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.CenterStart
-                        )
-                    } else {
+                    if (isCompact) {
                         TvText(
                             item.title,
                             color = Color.White,
-                            style = TvMaterialTheme.typography.headlineMedium,
-                            maxLines = if (heroHeightDp < 140) 1 else 2
+                            style = TvMaterialTheme.typography.titleMedium,
+                            maxLines = 1
+                        )
+                    } else {
+                        TvText(
+                            "DESTAQUE",
+                            color = Color(0xFFC4B5FD),
+                            style = TvMaterialTheme.typography.labelLarge
+                        )
+                        if (!item.logo.isNullOrBlank()) {
+                            AsyncImage(
+                                model = item.logo,
+                                contentDescription = "Logo de ${item.title}",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(heroLogoHeightDp.dp),
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.CenterStart
+                            )
+                        } else {
+                            TvText(
+                                item.title,
+                                color = Color.White,
+                                style = TvMaterialTheme.typography.headlineMedium,
+                                maxLines = if (heroHeightDp < 140) 1 else 2
+                            )
+                        }
+                        TvText(
+                            item.genres.take(3).joinToString("  ·  ").ifBlank { item.subtitle },
+                            color = Color(0xFFE2E8F0),
+                            style = TvMaterialTheme.typography.bodyLarge,
+                            maxLines = 1
+                        )
+                        TvText(
+                            "Ver detalhes",
+                            color = Color(0xFFDDD6FE),
+                            style = TvMaterialTheme.typography.labelLarge
                         )
                     }
-                    TvText(
-                        item.genres.take(3).joinToString("  ·  ").ifBlank { item.subtitle },
-                        color = Color(0xFFE2E8F0),
-                        style = TvMaterialTheme.typography.bodyLarge,
-                        maxLines = 1
-                    )
-                    TvText(
-                        "Ver detalhes",
-                        color = Color(0xFFDDD6FE),
-                        style = TvMaterialTheme.typography.labelLarge
-                    )
                 }
             }
         }
-        if (slideCount > 1) {
+        if (slideCount > 1 && !isCompact) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -5104,7 +5114,12 @@ internal fun CineHubTvSessionScreen(
                     item = featuredItem,
                     slideIndex = featuredIndex,
                     slideCount = featuredItems.size,
-                    heroHeightDp = displayProfile.featuredHeroHeightDp,
+                    heroHeightDp = if (lastFocusedHomeTarget == "featured") {
+                        displayProfile.featuredHeroHeightDp
+                    } else {
+                        displayProfile.compactFeaturedHeroHeightDp
+                    },
+                    isCompact = lastFocusedHomeTarget != "featured",
                     heroCopyHorizontalPaddingDp = displayProfile.heroCopyHorizontalPaddingDp,
                     heroCopyVerticalPaddingDp = displayProfile.heroCopyVerticalPaddingDp,
                     heroContentSpacingDp = displayProfile.heroContentSpacingDp,
@@ -5687,7 +5702,8 @@ internal fun CineHubTvSessionScreen(
                                 } else {
                                     Modifier.focusRestorer()
                                 }
-                            ),
+                            )
+                            .testTag("compose-tv-catalog-viewport"),
                         verticalArrangement = Arrangement.spacedBy(
                             displayProfile.catalogSectionSpacingDp.dp
                         )
@@ -5779,17 +5795,6 @@ internal fun CineHubTvSessionScreen(
                                             var cardFocused by remember(itemKey) {
                                                 mutableStateOf(false)
                                             }
-                                            val cardPreviewBringIntoViewRequester = remember(itemKey) {
-                                                BringIntoViewRequester()
-                                            }
-                                            LaunchedEffect(cardFocused) {
-                                                if (cardFocused) {
-                                                    // Wait until the conditional preview has been composed
-                                                    // and measured before asking the LazyColumn to reveal it.
-                                                    withFrameNanos { }
-                                                    cardPreviewBringIntoViewRequester.bringIntoView()
-                                                }
-                                            }
                                             val catalogFocusModifier = when {
                                                 catalogIndex == firstVisibleCatalogIndex &&
                                                     itemIndex == 0 ->
@@ -5844,13 +5849,7 @@ internal fun CineHubTvSessionScreen(
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .width(displayProfile.catalogCardWidthDp.dp)
-                                                    .height(
-                                                        if (cardFocused && cardHasPreview) {
-                                                            displayProfile.focusedCatalogCardHeightDp.dp
-                                                        } else {
-                                                            displayProfile.catalogCardHeightDp.dp
-                                                        }
-                                                    )
+                                                    .height(displayProfile.catalogCardHeightDp.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5911,18 +5910,68 @@ internal fun CineHubTvSessionScreen(
                                                         Arrangement.spacedBy(8.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
-                                                    CineHubTvArtwork(
-                                                        model = item.poster,
-                                                        title = item.title,
-                                                        description = "Pôster de ${item.title}",
-                                                        fallbackTestTag =
-                                                            "compose-tv-card-artwork-fallback-${item.id}",
+                                                    Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .height(displayProfile.catalogPosterHeightDp.dp)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .testTag("compose-tv-card-artwork-${item.id}")
-                                                    )
+                                                    ) {
+                                                        CineHubTvArtwork(
+                                                            model = item.poster,
+                                                            title = item.title,
+                                                            description = "Pôster de ${item.title}",
+                                                            fallbackTestTag =
+                                                                "compose-tv-card-artwork-fallback-${item.id}",
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
+                                                        if (cardFocused && cardHasPreview) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxSize()
+                                                                    .background(
+                                                                        Brush.verticalGradient(
+                                                                            0f to Color.Transparent,
+                                                                            0.35f to Color(0x66090B12),
+                                                                            1f to Color(0xF2090B12)
+                                                                        )
+                                                                    )
+                                                            )
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.BottomStart)
+                                                                    .fillMaxWidth()
+                                                                    .padding(8.dp)
+                                                                    .testTag(
+                                                                        "compose-tv-card-preview-${item.id}"
+                                                                    ),
+                                                                verticalArrangement =
+                                                                    Arrangement.spacedBy(3.dp)
+                                                            ) {
+                                                                if (
+                                                                    item.genres.isNotEmpty() &&
+                                                                        displayProfile.catalogCardWidthDp >= 100
+                                                                ) {
+                                                                    TvText(
+                                                                        item.genres.take(3)
+                                                                            .joinToString(" · ").take(18),
+                                                                        color = Color(0xFFE2E8F0),
+                                                                        style =
+                                                                            TvMaterialTheme.typography.bodySmall,
+                                                                        maxLines = 1
+                                                                    )
+                                                                }
+                                                                if (item.rating.isNotBlank()) {
+                                                                    TvText(
+                                                                        "IMDb ${item.rating}/10",
+                                                                        color = Color(0xFFFFD166),
+                                                                        style =
+                                                                            TvMaterialTheme.typography.labelSmall
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                     TvText(
                                                         item.title,
                                                         color = Color.White,
@@ -5936,38 +5985,6 @@ internal fun CineHubTvSessionScreen(
                                                             style =
                                                             TvMaterialTheme.typography.bodySmall
                                                         )
-                                                    }
-                                                    if (cardFocused && cardHasPreview) {
-                                                        Column(
-                                                            modifier = Modifier
-                                                                .bringIntoViewRequester(
-                                                                    cardPreviewBringIntoViewRequester
-                                                                )
-                                                                .testTag(
-                                                                    "compose-tv-card-preview-${item.id}"
-                                                                ),
-                                                            verticalArrangement =
-                                                            Arrangement.spacedBy(3.dp)
-                                                        ) {
-                                                            if (item.genres.isNotEmpty()) {
-                                                                TvText(
-                                                                    item.genres.take(3)
-                                                                        .joinToString(" · ").take(52),
-                                                                    color = Color(0xFFCBD5E1),
-                                                                    style =
-                                                                    TvMaterialTheme.typography.bodySmall,
-                                                                    maxLines = 1
-                                                                )
-                                                            }
-                                                            if (item.rating.isNotBlank()) {
-                                                                TvText(
-                                                                    "IMDb ${item.rating}/10",
-                                                                    color = Color(0xFFFFD166),
-                                                                    style =
-                                                                    TvMaterialTheme.typography.labelSmall
-                                                                )
-                                                            }
-                                                        }
                                                     }
                                                 }
                                             }

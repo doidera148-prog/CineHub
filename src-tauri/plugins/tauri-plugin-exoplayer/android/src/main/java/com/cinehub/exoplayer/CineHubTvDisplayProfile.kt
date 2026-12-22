@@ -16,6 +16,7 @@ internal data class CineHubTvDisplayProfile(
     val navigationGapDp: Int,
     val sectionSpacingDp: Int,
     val featuredHeroHeightDp: Int,
+    val compactFeaturedHeroHeightDp: Int,
     val heroCopyHorizontalPaddingDp: Int,
     val heroCopyVerticalPaddingDp: Int,
     val heroContentSpacingDp: Int,
@@ -27,7 +28,6 @@ internal data class CineHubTvDisplayProfile(
     val catalogCardWidthDp: Int,
     val catalogCardHeightDp: Int,
     val catalogPosterHeightDp: Int,
-    val focusedCatalogCardHeightDp: Int,
     val libraryPosterWidthDp: Int,
     val libraryPosterHeightDp: Int
 )
@@ -44,7 +44,7 @@ internal fun resolveCineHubTvDisplayProfile(
     val navigationGap = (availableWidth * 0.025f).roundToInt().coerceIn(8, 32)
     val catalogWidth = (
         availableWidth - 2 * safeHorizontalMargin - navigationRailWidth - navigationGap
-        ).coerceAtLeast(96)
+        ).coerceAtLeast(80)
 
     // Match JetStream Compose TV's vertical poster ratio (10.5:16), while
     // constraining card width by both available width and height.
@@ -52,10 +52,10 @@ internal fun resolveCineHubTvDisplayProfile(
     // The content viewport is shorter than the physical canvas because rail, hero,
     // category chips and safe margins all consume space above the catalog.
     val cardWidth = minOf(
-        (availableWidth * 0.154f).roundToInt().coerceAtLeast(96),
-        (availableHeight * 0.19f).roundToInt().coerceAtLeast(96),
+        (availableWidth * 0.154f).roundToInt().coerceAtLeast(80),
+        (availableHeight * 0.19f).roundToInt().coerceAtLeast(80),
         catalogWidth
-    ).coerceIn(96, 220)
+    ).coerceIn(80, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
     val cardHeight = posterHeight + 58
     val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
@@ -68,6 +68,7 @@ internal fun resolveCineHubTvDisplayProfile(
         navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
         featuredHeroHeightDp = (availableHeight * 0.27f).roundToInt().coerceIn(120, 220),
+        compactFeaturedHeroHeightDp = (availableHeight * 0.115f).roundToInt().coerceIn(48, 72),
         heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
         heroCopyVerticalPaddingDp = (availableHeight * 0.015f).roundToInt().coerceIn(8, 16),
         heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(5, 8),
