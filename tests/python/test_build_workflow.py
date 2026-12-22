@@ -801,7 +801,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("cur=1920x1080", result.stdout)
 
-    def test_google_tv_4k_profile_uses_android_tv_1080p_ui_cap(self):
+    def test_google_tv_profiles_follow_android_tv_density_qualified_ui_limits(self):
         android = job_block(self.workflow, "android")
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
@@ -809,14 +809,24 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         self.assertIn("hw.lcd.width=3840", android)
         self.assertIn("hw.lcd.height=2160", android)
-        self.assertIn('adb_action "set ${profile} display resolution"', profile)
-        self.assertIn('"wm size ${resolution}"', profile)
-        self.assertNotIn("wm size reset", profile)
-        self.assertIn('"Physical size: 3840x2160"', profile)
         self.assertIn(
-            'if [[ "$size_state" != *"Override size: ${resolution}"* ]]; then',
+            'adb_action "restore native 4K framebuffer resolution" "wm size reset"',
             profile,
         )
+        self.assertIn(
+            "cmd overlay lookup --verbose android android:integer/config_maxUiWidth",
+            profile,
+        )
+        self.assertIn("expected_max_ui_width=1280", profile)
+        self.assertIn("expected_max_ui_width=1920", profile)
+        self.assertIn("expected_max_ui_width=3840", profile)
+        self.assertIn(
+            '[[ "$max_ui_width" != "0" && "$max_ui_width" != "$expected_max_ui_width" ]]',
+            profile,
+        )
+        self.assertIn('"Physical size: 3840x2160"', profile)
+        self.assertIn('if [[ "$size_state" == *"Override size:"* &&', profile)
+        self.assertIn('"Override size: ${resolution}"', profile)
         self.assertIn('"Physical density: 320"', profile)
         self.assertIn('"Override density: ${density}"', profile)
         self.assertIn("logical_size_dp", profile)
@@ -827,11 +837,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertIn('"$display_state" != *"app=${resolution}"*', profile)
         self.assertIn(
-            'validate_home_profile "4k" "1920x1080" 320 1920 1080',
+            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
             android,
         )
         self.assertNotIn(
-            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
+            'validate_home_profile "4k" "1920x1080" 320 1920 1080',
             android,
         )
 
