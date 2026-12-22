@@ -822,6 +822,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertIn('"$display_state" != *"app=${resolution}"*', profile)
         self.assertIn('"Physical size: 3840x2160"', profile)
+
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android = job_block(self.workflow, "android")
         cache = android.split("      - name: Restaurar cache do emulador Google TV", 1)

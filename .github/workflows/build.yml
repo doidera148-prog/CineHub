@@ -1650,7 +1650,7 @@ jobs:
             density_state="$(adb_action "verify ${profile} display density" "wm density")"
             if [[ "$size_state" != *"Physical size: 3840x2160"* ]]; then
               echo "::error::O framebuffer físico nativo 4K foi alterado durante o perfil ${profile}."
-              printf '%s\n%s\n' "$size_state" "$density_state"
+              printf '%s\n' "$size_state"
               return 1
             fi
             if [[ "$size_state" != *"Override size: ${resolution}"* ]]; then
