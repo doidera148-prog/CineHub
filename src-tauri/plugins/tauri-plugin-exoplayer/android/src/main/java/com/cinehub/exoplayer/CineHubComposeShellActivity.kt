@@ -4438,7 +4438,7 @@ private fun CineHubTvFeaturedHero(
     val effectiveHeroCopyVerticalPaddingDp =
         if (compactHeroCopy) minOf(heroCopyVerticalPaddingDp, 4) else heroCopyVerticalPaddingDp
     val effectiveHeroContentSpacingDp =
-        if (compactHeroCopy) minOf(heroContentSpacingDp, 4) else heroContentSpacingDp
+        if (compactHeroCopy) minOf(heroContentSpacingDp, 2) else heroContentSpacingDp
     val effectiveHeroLogoHeightDp =
         if (compactHeroCopy) minOf(heroLogoHeightDp, 32) else heroLogoHeightDp
 
@@ -4559,11 +4559,13 @@ private fun CineHubTvFeaturedHero(
                             maxLines = 1
                         )
                     } else {
-                        TvText(
-                            "DESTAQUE",
-                            color = Color(0xFFC4B5FD),
-                            style = TvMaterialTheme.typography.labelLarge
-                        )
+                        if (!compactHeroCopy) {
+                            TvText(
+                                "DESTAQUE",
+                                color = Color(0xFFC4B5FD),
+                                style = TvMaterialTheme.typography.labelLarge
+                            )
+                        }
                         if (!item.logo.isNullOrBlank()) {
                             AsyncImage(
                                 model = item.logo,
@@ -4578,20 +4580,36 @@ private fun CineHubTvFeaturedHero(
                             TvText(
                                 item.title,
                                 color = Color.White,
-                                style = TvMaterialTheme.typography.headlineMedium,
-                                maxLines = if (heroHeightDp < 160) 1 else 2
+                                style = if (compactHeroCopy) {
+                                    TvMaterialTheme.typography.titleLarge
+                                } else {
+                                    TvMaterialTheme.typography.headlineMedium
+                                },
+                                maxLines = if (heroHeightDp < 160) 1 else 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         TvText(
                             item.genres.take(3).joinToString("  ·  ").ifBlank { item.subtitle },
                             color = Color(0xFFE2E8F0),
-                            style = TvMaterialTheme.typography.bodyLarge,
-                            maxLines = 1
+                            style = if (compactHeroCopy) {
+                                TvMaterialTheme.typography.bodyMedium
+                            } else {
+                                TvMaterialTheme.typography.bodyLarge
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         TvText(
                             "Ver detalhes",
                             color = Color(0xFFDDD6FE),
-                            style = TvMaterialTheme.typography.labelLarge
+                            style = if (compactHeroCopy) {
+                                TvMaterialTheme.typography.labelMedium
+                            } else {
+                                TvMaterialTheme.typography.labelLarge
+                            },
+                            maxLines = 1,
+                            modifier = Modifier.testTag("compose-tv-featured-cta")
                         )
                     }
                 }
@@ -6023,7 +6041,11 @@ internal fun CineHubTvSessionScreen(
                                                                             TvMaterialTheme.typography.labelSmall,
                                                                         maxLines = 1,
                                                                         overflow = TextOverflow.Ellipsis,
-                                                                        modifier = Modifier.fillMaxWidth()
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .testTag(
+                                                                                "compose-tv-card-preview-genres-${item.id}"
+                                                                            )
                                                                     )
                                                                 }
                                                                 if (item.rating.isNotBlank()) {
@@ -6034,7 +6056,11 @@ internal fun CineHubTvSessionScreen(
                                                                             TvMaterialTheme.typography.labelSmall,
                                                                         maxLines = 1,
                                                                         overflow = TextOverflow.Ellipsis,
-                                                                        modifier = Modifier.fillMaxWidth()
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .testTag(
+                                                                                "compose-tv-card-preview-rating-${item.id}"
+                                                                            )
                                                                     )
                                                                 }
                                                             }

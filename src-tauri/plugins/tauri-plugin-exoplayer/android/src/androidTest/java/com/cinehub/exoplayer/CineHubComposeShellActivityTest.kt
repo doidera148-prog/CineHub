@@ -110,6 +110,26 @@ class CineHubComposeShellActivityTest {
             )
         )
         composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
+
+        val heroNode = composeRule.onNodeWithTag(
+            "compose-tv-featured-hero",
+            useUnmergedTree = true
+        )
+        heroNode.assertExists().assertIsDisplayed()
+        val heroCtaNode = composeRule.onNodeWithTag(
+            "compose-tv-featured-cta",
+            useUnmergedTree = true
+        )
+        heroCtaNode.assertExists().assertIsDisplayed()
+        val heroBounds = heroNode.fetchSemanticsNode().boundsInRoot
+        val heroCtaBounds = heroCtaNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "720p Billboard CTA must remain fully inside the hero: " +
+                "cta=$heroCtaBounds hero=$heroBounds",
+            heroCtaBounds.top >= heroBounds.top - 1f &&
+                heroCtaBounds.bottom <= heroBounds.bottom + 1f
+        )
 
         composeRule.onNodeWithTag("compose-tv-first-catalog-item").assertIsDisplayed()
         val titleNode = composeRule.onNodeWithTag(
@@ -1898,22 +1918,58 @@ class CineHubComposeShellActivityTest {
                 "expanded=$expandedHeroBounds compact=$compactHeroBounds",
             compactHeroBounds.height < expandedHeroBounds.height
         )
-        // Preview is overlaid on the poster; card height stays constant while focused.
+        // The preview Column is a semantic container, not a painted control.
+        // Verify its real text descendants and geometry instead of treating the
+        // container's aggregate bounds as visible pixels.
         composeRule.waitUntil(3_000) {
             runCatching {
                 composeRule.onNodeWithTag(
-                    "compose-tv-card-preview-tv-expand-1",
+                    "compose-tv-card-preview-genres-tv-expand-1",
                     useUnmergedTree = true
-                ).assertIsDisplayed()
+                ).assertExists()
+                composeRule.onNodeWithTag(
+                    "compose-tv-card-preview-rating-tv-expand-1",
+                    useUnmergedTree = true
+                ).assertExists()
             }.isSuccess
         }
-        composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
-            .assertExists()
-            .assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-tv-card-preview-tv-expand-1",
+            useUnmergedTree = true
+        ).assertExists()
 
-        // Assert the actual descendant Text nodes so the test checks visible metadata.
-        composeRule.onNodeWithText("Drama · Aventura", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("IMDb 8.7/10", useUnmergedTree = true).assertIsDisplayed()
+        val posterBounds = composeRule.onNodeWithTag(
+            "compose-tv-card-artwork-tv-expand-1",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val genresNode = composeRule.onNodeWithTag(
+            "compose-tv-card-preview-genres-tv-expand-1",
+            useUnmergedTree = true
+        )
+        val ratingNode = composeRule.onNodeWithTag(
+            "compose-tv-card-preview-rating-tv-expand-1",
+            useUnmergedTree = true
+        )
+        genresNode.assertExists().assertIsDisplayed()
+        ratingNode.assertExists().assertIsDisplayed()
+        val genresBounds = genresNode.fetchSemanticsNode().boundsInRoot
+        val ratingBounds = ratingNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Focused card genres must remain inside the poster: " +
+                "genres=$genresBounds poster=$posterBounds",
+            genresBounds.top >= posterBounds.top - 1f &&
+                genresBounds.bottom <= posterBounds.bottom + 1f &&
+                genresBounds.left >= posterBounds.left - 1f &&
+                genresBounds.right <= posterBounds.right + 1f
+        )
+        assertTrue(
+            "Focused card rating must remain inside the poster: " +
+                "rating=$ratingBounds poster=$posterBounds",
+            ratingBounds.top >= posterBounds.top - 1f &&
+                ratingBounds.bottom <= posterBounds.bottom + 1f &&
+                ratingBounds.left >= posterBounds.left - 1f &&
+                ratingBounds.right <= posterBounds.right + 1f
+        )
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot
@@ -1936,13 +1992,27 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-1", useUnmergedTree = true)
             .assertDoesNotExist()
         composeRule.onNodeWithTag(
+            "compose-tv-card-preview-genres-tv-expand-1",
+            useUnmergedTree = true
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag(
+            "compose-tv-card-preview-rating-tv-expand-1",
+            useUnmergedTree = true
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag(
             "compose-tv-card-artwork-fallback-tv-expand-2",
             useUnmergedTree = true
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("compose-tv-card-preview-tv-expand-2", useUnmergedTree = true)
             .assertExists()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("IMDb 7.4/10", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-tv-card-preview-genres-tv-expand-2",
+            useUnmergedTree = true
+        ).assertExists().assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "compose-tv-card-preview-rating-tv-expand-2",
+            useUnmergedTree = true
+        ).assertExists().assertIsDisplayed()
     }
 
     @Test
