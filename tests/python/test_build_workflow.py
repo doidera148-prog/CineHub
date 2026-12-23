@@ -430,8 +430,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "zipalign",
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
-            "system-images;android-36;google-tv;x86_64",
-            "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
+            "system-images/android-36/google-tv/x86_64",
+            "emulator create tv_1080p",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
             "test-evidence/compose-focus/capture-context.txt",
@@ -439,7 +439,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "topResumedActivity",
             "if: always()",
             'if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then',
-            "-skip-adb-auth",
+            "emulator start --cold --headless",
             "adb install -r",
             'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
             'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
@@ -483,6 +483,36 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
         self.assertIn("lib/x86_64/", android)
+
+    def test_google_tv_emulator_uses_official_android_cli_and_waits_for_adb_readiness(
+        self,
+    ):
+        android = job_block(self.workflow, "android")
+        install = android.split(
+            "- name: Instalar Android CLI oficial", 1
+        )[1].split("- name: Restaurar cache da imagem do sistema Google TV", 1)[0]
+        startup = android.split(
+            "- name: Criar e iniciar Google TV pela Android CLI oficial", 1
+        )[1].split("# Inicia o app no baseline 720p;", 1)[0]
+
+        self.assertIn(
+            "https://dl.google.com/android/cli/latest/linux_x86_64/install_root.sh",
+            install,
+        )
+        self.assertIn("android --no-metrics --sdk=", install)
+        self.assertIn("emulator create --list-profiles", startup)
+        self.assertIn('grep -Fq "tv_1080p"', startup)
+        self.assertIn("emulator create tv_1080p", startup)
+        self.assertIn("emulator list --long", startup)
+        self.assertIn("sdk install system-images/android-36/google-tv/x86_64", startup)
+        self.assertIn("emulator start --cold --headless", startup)
+        self.assertIn("sys.boot_completed", startup)
+        self.assertIn('adb -s "$ADB_SERIAL" get-state', startup)
+        self.assertIn("google-tv-emulator-start.log", startup)
+        self.assertNotIn("avdmanager", android)
+        self.assertNotIn("sdkmanager", startup)
+        self.assertNotIn("-skip-adb-auth", startup)
+        self.assertNotIn('emulator" -avd', startup)
 
     def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
         self,

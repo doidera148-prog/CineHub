@@ -2,6 +2,14 @@
 
 O fluxo padrão de regressão de memória usa o Google TV Emulator no GitHub Actions. Não é necessário conectar celular, TV Box ou dispositivo físico.
 
+## Gerenciamento do emulador no CI
+
+O job Android usa a Android CLI oficial para descobrir perfis, instalar a imagem Google TV, criar o AVD e iniciá-lo em cold boot/headless. O gerenciamento legado é substituído por `android emulator`; a criação só prossegue quando `tv_1080p` aparece na lista de perfis fornecida pela própria ferramenta. O workflow não substitui silenciosamente esse perfil por um telefone ou por um emulador genérico.
+
+O comando `android emulator start --cold --headless` bloqueia até o emulador concluir a inicialização e aceitar comandos ADB. O CI ainda confirma que existe exatamente um emulador no estado `device` e que `sys.boot_completed=1` antes de instalar o CineHub. A inicialização é guardada em `test-evidence/google-tv-emulator-start.log`; em caso de falha, o job anexa também o estado do ADB e o logcat.
+
+O AVD mantém a imagem Google TV API 36 x86_64 e o framebuffer físico 3840×2160. RAM, CPU, densidade e perfis lógicos usados nos testes continuam explícitos; capturas 4K só são aceitas depois da verificação da resolução física real.
+
 ## Perfil automatizado no CI
 
 O job Android cria um emulador Google TV x86 com:
