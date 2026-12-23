@@ -363,12 +363,12 @@ Correção aplicada:
 
 O fator vertical 0.62 foi removido: a Home deixa a imagem determinar sua própria altura intrínseca e deixa o fallback envolver o conteúdo. A aprovação ainda depende de CI e inspeção visual do SHA produzido por esta correção; não transferir evidências dos SHAs anteriores.
 
-
 ### Revisão adaptativa — imagem intrínseca e constraints reais
 
 A tentativa anterior utilizou `fillParentMaxHeight(fraction = 0.62f)` dentro de uma `LazyRow` que é medida como conteúdo de um item da `LazyColumn`. A altura do eixo de rolagem externo pode ser ilimitada durante a medição do item; nesse caso, `fillParentMaxHeight` não fornece o limite finito esperado. O fator vertical foi removido.
 
 A Home agora:
+
 - obtém a largura do card a partir da viewport horizontal da própria `LazyRow`;
 - permite que `AsyncImage` meça a altura conforme as dimensões intrínsecas do bitmap carregado;
 - usa `ContentScale.Fit` para não cortar imagens com proporções diferentes;
