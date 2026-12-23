@@ -617,33 +617,41 @@ jobs:
           # Cache apenas da imagem imutável; o AVD/userdata é recriado em cada execução.
           path: /usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64
           key: ${{ runner.os }}-android-api35-google-apis-x86_64-system-image-v1
+      - name: Instalar Android CLI oficial
+        run: |
+          set -euo pipefail
+          installer="$RUNNER_TEMP/android-cli-install_root.sh"
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install_root.sh -o "$installer"
+          bash -n "$installer"
+          sudo bash "$installer"
+          command -v android
+          android --no-metrics --sdk="$ANDROID_HOME" -V | tee "$RUNNER_TEMP/android-cli-version.txt"
       - name: Android SDK e NDK
         shell: bash
         run: |
           set -euo pipefail
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-
           packages=(
             "platform-tools"
-            "platforms;android-37.0"
-            "build-tools;36.0.0"
-            "ndk;27.0.12077973"
+            "platforms/android-37.0"
+            "build-tools/36.0.0"
+            "ndk/27.0.12077973"
             "emulator"
-            "system-images;android-35;google_apis;x86_64"
+            "system-images/android-35/google_apis/x86_64"
           )
 
-          # O sdkmanager pode receber um ZIP truncado/corrompido do espelho.
-          # Limpa apenas caches temporários e tenta novamente; mantém os SDKs já instalados.
+          # Instala todos os pacotes pelo gerenciador oficial da Android CLI.
           for attempt in 1 2 3; do
             echo "Instalando componentes Android (tentativa $attempt/3)..."
-            if "$SDKMANAGER" --verbose "${packages[@]}"; then
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            install_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$install_status" -eq 0 ]; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
               echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
-              exit 1
+              exit "$install_status"
             fi
             rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
             sleep $((attempt * 10))
@@ -656,6 +664,7 @@ jobs:
           test -d "$ANDROID_HOME/platforms/android-37.0"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Extensão FFmpeg do Media3 (opcional, artefato SHA-256 fixado)
         env:
@@ -1085,6 +1094,7 @@ jobs:
             echo "APK $abi validado com versionCode $actual_version_code"
           done
       - name: Assinar APK
+        id: sign_apk
         env:
           # Pull requests nunca recebem a chave de release; usam apenas uma chave efêmera para o smoke test.
           KEYSTORE_B64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
@@ -1294,15 +1304,6 @@ jobs:
           sudo chmod 0666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
-      - name: Instalar Android CLI oficial
-        run: |
-          set -euo pipefail
-          installer="$RUNNER_TEMP/android-cli-install_root.sh"
-          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install_root.sh -o "$installer"
-          bash -n "$installer"
-          sudo bash "$installer"
-          command -v android
-          android --no-metrics --sdk="$ANDROID_HOME" -V | tee "$RUNNER_TEMP/android-cli-version.txt"
       - name: Restaurar cache da imagem do sistema Google TV
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -2000,7 +2001,7 @@ jobs:
           cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
           adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
       - name: Testes instrumentados e gravação em emulador mobile
-        if: ${{ success() }}
+        if: ${{ !cancelled() && steps.sign_apk.outcome == 'success' }}
         timeout-minutes: 25
         shell: bash
         env:

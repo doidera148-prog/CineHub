@@ -489,7 +489,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     ):
         android = job_block(self.workflow, "android")
         install = android.split("- name: Instalar Android CLI oficial", 1)[1].split(
-            "- name: Restaurar cache da imagem do sistema Google TV", 1
+            "- name: Android SDK e NDK", 1
         )[0]
         startup = android.split(
             "- name: Criar e iniciar Google TV pela Android CLI oficial", 1
@@ -513,6 +513,58 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("sdkmanager", startup)
         self.assertNotIn("-skip-adb-auth", startup)
         self.assertNotIn('emulator" -avd', startup)
+
+    def test_mobile_avd_uses_official_android_cli(self):
+        android = job_block(self.workflow, "android")
+        mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
+        sdk_setup = android.split("- name: Android SDK e NDK", 1)[1].split(
+            "- name: Extensão FFmpeg do Media3", 1
+        )[0]
+
+        self.assertLess(
+            android.index("- name: Instalar Android CLI oficial"),
+            android.index("- name: Android SDK e NDK"),
+        )
+        self.assertIn(
+            'android --no-metrics --sdk="$ANDROID_HOME" sdk install',
+            sdk_setup,
+        )
+        self.assertNotIn("sdkmanager", sdk_setup)
+        self.assertNotIn("avdmanager", android)
+        self.assertNotIn("avdmanager", mobile)
+        self.assertNotIn('emulator" -avd', mobile)
+        for required in (
+            "emulator create --list-profiles",
+            'grep -Fq "medium_phone"',
+            'emulator create "$AVD_NAME"',
+            "emulator list --long",
+            "system-images/android-35/google_apis/x86_64",
+            "emulator start --cold --headless",
+            'emulator stop "$serial"',
+            'emulator stop "$MOBILE_SERIAL"',
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, mobile)
+
+    def test_mobile_avd_tests_run_after_tv_provisioning_failure_when_apk_signed(
+        self,
+    ):
+        android = job_block(self.workflow, "android")
+        signing = android.split("- name: Assinar APK", 1)[1].split(
+            "- name: Verificar APK Google TV ARM64", 1
+        )[0]
+        mobile = android.split(
+            "- name: Testes instrumentados e gravação em emulador mobile", 1
+        )[1].split("- uses: actions/upload-artifact@", 1)[0]
+
+        self.assertIn("id: sign_apk", signing)
+        self.assertIn(
+            "if: ${{ !cancelled() && steps.sign_apk.outcome == 'success' }}",
+            mobile,
+        )
+        self.assertNotIn("if: ${{ success() }}", mobile)
 
     def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
         self,
@@ -1056,8 +1108,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(step=marker):
                 self.assertIn(marker, android)
         self.assertGreaterEqual(android.count("set -euo pipefail"), 4)
-        self.assertIn("system-images;android-35;google_apis;x86_64", android)
-        self.assertIn("cinehub-mobile-api35-x86_64", mobile)
+        self.assertIn("system-images/android-35/google_apis/x86_64", android)
+        self.assertIn('AVD_NAME="medium_phone"', mobile)
         for lifecycle_trigger in (
             "wm density 520",
             "settings put system font_scale 1.3",

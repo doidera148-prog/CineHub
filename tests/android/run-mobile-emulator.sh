@@ -65,11 +65,11 @@ cleanup() {
     cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/" 2>/dev/null
   fi
   if [ -n "$MOBILE_SERIAL" ]; then
-    adb -s "$MOBILE_SERIAL" emu kill >/dev/null 2>&1
+    android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$MOBILE_SERIAL" >/dev/null 2>&1 || true
   fi
   {
     echo "device_profile=Android 15 mobile phone API 35"
-    echo "avd=cinehub-mobile-api35-x86_64"
+    echo "avd=medium_phone"
     echo "resolution=1080x1920"
     echo "density=420"
     echo "run_id=$GITHUB_RUN_ID"
@@ -82,9 +82,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Desliga o AVD Google TV antes de iniciar o celular para economizar RAM.
+# Desliga os AVDs ativos pela Android CLI oficial antes de iniciar o celular.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 for serial in $(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}'); do
-  adb -s "$serial" emu kill || true
+  android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$serial" || true
 done
 for attempt in $(seq 1 30); do
   if ! adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
@@ -93,32 +95,40 @@ for attempt in $(seq 1 30); do
   sleep 2
 done
 if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
-  echo "::error::O emulador Google TV não encerrou antes da inicialização mobile."
+  echo "::error::Um emulador anterior não encerrou antes da inicialização mobile."
   adb devices -l
   exit 1
 fi
 
-SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
-SDKTOOLS=$(dirname "$SDKMANAGER")
-if [ ! -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" ]; then
-  "$SDKMANAGER" "system-images;android-35;google_apis;x86_64"
+image_dir="$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+if [ ! -d "$image_dir" ]; then
+  echo "::error::A imagem Android 15 Google APIs x86_64 não foi instalada pelo step de SDK."
+  exit 1
 fi
 
-export ANDROID_AVD_HOME="$HOME/.android/avd"
-mkdir -p "$ANDROID_AVD_HOME"
-AVD_NAME="cinehub-mobile-api35-x86_64"
+AVD_NAME="medium_phone"
 AVD_DIR="$ANDROID_AVD_HOME/$AVD_NAME.avd"
-if [ ! -s "$ANDROID_AVD_HOME/$AVD_NAME.ini" ] || [ ! -f "$AVD_DIR/config.ini" ]; then
-  rm -rf "$AVD_DIR" "$ANDROID_AVD_HOME/$AVD_NAME.ini"
-  printf 'no\n' | "$SDKTOOLS/avdmanager" create avd \
-    --name "$AVD_NAME" \
-    --package "system-images;android-35;google_apis;x86_64" \
-    --device pixel_2 \
-    --path "$AVD_DIR" \
-    --force
+profiles_file="$RUNNER_TEMP/cinehub-mobile-emulator-profiles.txt"
+android --no-metrics --sdk="$ANDROID_HOME" emulator create --list-profiles | tee "$profiles_file"
+if ! grep -Fq "medium_phone" "$profiles_file"; then
+  echo "::error::A Android CLI não oferece o perfil oficial medium_phone."
+  cat "$profiles_file"
+  exit 1
+fi
+android --no-metrics --sdk="$ANDROID_HOME" emulator create "$AVD_NAME"
+test -s "$AVD_DIR/config.ini"
+android --no-metrics --sdk="$ANDROID_HOME" emulator list --long | tee "$RUNNER_TEMP/cinehub-mobile-avd-list.txt"
+if ! grep -Fq "$AVD_NAME" "$RUNNER_TEMP/cinehub-mobile-avd-list.txt"; then
+  echo "::error::A Android CLI não listou o AVD mobile criado."
+  exit 1
+fi
+if ! grep -Eq '(^|/)system-images/android-35/google_apis/x86_64/?$' "$AVD_DIR/config.ini"; then
+  echo "::error::O AVD medium_phone não usa a imagem Android 15 Google APIs x86_64 esperada."
+  grep -E '^(image\.sysdir\.1|tag\.id|tag\.display|hw\.device\.name)=' "$AVD_DIR/config.ini" || true
+  exit 1
 fi
 
-sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$AVD_DIR/config.ini"
+sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d; /^hw.gpu.enabled=/d; /^hw.gpu.mode=/d; /^hw.audioInput=/d; /^hw.audioOutput=/d' "$AVD_DIR/config.ini"
 cat >>"$AVD_DIR/config.ini" <<'EOF'
 hw.ramSize=1536
 vm.heapSize=256
@@ -126,6 +136,10 @@ hw.cpu.ncore=2
 hw.lcd.width=1080
 hw.lcd.height=1920
 hw.lcd.density=420
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+hw.audioInput=no
+hw.audioOutput=no
 EOF
 
 # GitHub-hosted runners podem expor /dev/kvm sem conceder acesso ao usuário runner.
@@ -144,9 +158,17 @@ else
 fi
 
 adb start-server
-"$ANDROID_HOME/emulator/emulator" -avd "$AVD_NAME" -memory 1536 \
-  -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save \
-  -skip-adb-auth -accel on -gpu swiftshader_indirect >"$EMULATOR_LOG" 2>&1 &
+set +e
+timeout --signal=TERM --kill-after=30s 480s \
+  android --no-metrics --sdk="$ANDROID_HOME" emulator start --cold --headless "$AVD_NAME" 2>&1 \
+  | tee "$EMULATOR_LOG"
+start_status=${PIPESTATUS[0]}
+set -e
+if [ "$start_status" -ne 0 ]; then
+  echo "::error::Android CLI não conseguiu iniciar o AVD mobile (status $start_status)."
+  tail -n 200 "$EMULATOR_LOG" || true
+  exit "$start_status"
+fi
 for attempt in $(seq 1 60); do
   MOBILE_SERIAL=$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')
   [ -n "$MOBILE_SERIAL" ] && break
