@@ -4369,6 +4369,124 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
     }
 }
 
+/**
+ * Catalog artwork follows the intrinsic dimensions of the loaded source image.
+ *
+ * The LazyRow provides the width constraint; Coil measures/downsamples against that
+ * width and ContentScale.Fit preserves the source aspect ratio. When no image is
+ * available, the fallback wraps its real text content instead of manufacturing a
+ * poster-shaped rectangle with a hard-coded ratio.
+ */
+@Composable
+private fun CineHubTvCatalogArtwork(
+    item: PreviewItem,
+    focused: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val hasPreview = item.genres.isNotEmpty() || item.rating.isNotBlank()
+    var imageLoaded by remember(item.poster) { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        if (!item.poster.isNullOrBlank()) {
+            AsyncImage(
+                model = item.poster,
+                contentDescription = "Pôster de ${item.title}",
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.Fit,
+                onSuccess = { imageLoaded = true },
+                onError = { imageLoaded = false }
+            )
+        }
+
+        if (imageLoaded) {
+            if (focused && hasPreview) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.35f to Color(0x66090B12),
+                                1f to Color(0xF2090B12)
+                            )
+                        )
+                )
+                CineHubTvCatalogPreview(
+                    item = item,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(8.dp)
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF252B3A), Color(0xFF111827))
+                        )
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                TvText(
+                    item.title.trim().take(2).uppercase().ifBlank { "CH" },
+                    modifier = Modifier.testTag(
+                        "compose-tv-card-artwork-fallback-${item.id}"
+                    ),
+                    color = Color(0xFFE2E8F0),
+                    style = TvMaterialTheme.typography.headlineLarge
+                )
+                if (focused && hasPreview) {
+                    CineHubTvCatalogPreview(
+                        item = item,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CineHubTvCatalogPreview(
+    item: PreviewItem,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.testTag("compose-tv-card-preview-${item.id}"),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (item.genres.isNotEmpty()) {
+            TvText(
+                item.genres.take(3).joinToString(" · ").take(18),
+                color = Color(0xFFE2E8F0),
+                style = TvMaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compose-tv-card-preview-genres-${item.id}")
+            )
+        }
+        if (item.rating.isNotBlank()) {
+            TvText(
+                "IMDb ${item.rating}/10",
+                color = Color(0xFFFFD166),
+                style = TvMaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compose-tv-card-preview-rating-${item.id}")
+            )
+        }
+    }
+}
+
 @Composable
 private fun CineHubTvArtwork(
     model: String?,
@@ -5990,83 +6108,14 @@ internal fun CineHubTvSessionScreen(
                                                         Arrangement.spacedBy(6.dp),
                                                     horizontalAlignment = Alignment.Start
                                                 ) {
-                                                    Box(
+                                                    CineHubTvCatalogArtwork(
+                                                        item = item,
+                                                        focused = cardFocused,
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .fillParentMaxHeight(fraction = 0.62f)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .testTag("compose-tv-card-artwork-${item.id}")
-                                                    ) {
-                                                        CineHubTvArtwork(
-                                                            model = item.poster,
-                                                            title = item.title,
-                                                            description = "Pôster de ${item.title}",
-                                                            fallbackTestTag =
-                                                                "compose-tv-card-artwork-fallback-${item.id}",
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            contentScale = ContentScale.Fit
-                                                        )
-                                                        if (cardFocused && cardHasPreview) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .fillMaxSize()
-                                                                    .background(
-                                                                        Brush.verticalGradient(
-                                                                            0f to Color.Transparent,
-                                                                            0.35f to Color(0x66090B12),
-                                                                            1f to Color(0xF2090B12)
-                                                                        )
-                                                                    )
-                                                            )
-                                                            Column(
-                                                                modifier = Modifier
-                                                                    .align(Alignment.BottomStart)
-                                                                    .fillMaxWidth()
-                                                                    .padding(8.dp)
-                                                                    .testTag(
-                                                                        "compose-tv-card-preview-${item.id}"
-                                                                    ),
-                                                                verticalArrangement =
-                                                                    Arrangement.spacedBy(3.dp)
-                                                            ) {
-                                                                if (
-                                                                    item.genres.isNotEmpty()
-                                                                ) {
-                                                                    TvText(
-                                                                        item.genres.take(3)
-                                                                            .joinToString(" · ").take(18),
-                                                                        color = Color(0xFFE2E8F0),
-                                                                        style =
-                                                                            TvMaterialTheme.typography.labelSmall,
-                                                                        maxLines = 1,
-                                                                        overflow = TextOverflow.Ellipsis,
-                                                                        modifier = Modifier
-                                                                            .fillMaxWidth()
-                                                                            .testTag(
-                                                                                "compose-tv-card-preview-genres-" +
-                                                                                    item.id
-                                                                            )
-                                                                    )
-                                                                }
-                                                                if (item.rating.isNotBlank()) {
-                                                                    TvText(
-                                                                        "IMDb ${item.rating}/10",
-                                                                        color = Color(0xFFFFD166),
-                                                                        style =
-                                                                            TvMaterialTheme.typography.labelSmall,
-                                                                        maxLines = 1,
-                                                                        overflow = TextOverflow.Ellipsis,
-                                                                        modifier = Modifier
-                                                                            .fillMaxWidth()
-                                                                            .testTag(
-                                                                                "compose-tv-card-preview-rating-" +
-                                                                                    item.id
-                                                                            )
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
+                                                    )
                                                     TvText(
                                                         item.title,
                                                         color = Color.White,
