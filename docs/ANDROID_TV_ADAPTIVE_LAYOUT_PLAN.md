@@ -318,7 +318,7 @@ As classes de largura e altura são independentes. A documentação indica que l
 
 ### 9.3 Consequências para a implementação existente
 
-A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação usa os modifiers oficiais LazyItemScope.fillParentMaxWidth(fraction) e fillParentMaxHeight(fraction) para dimensionar largura e altura da arte a partir das constraints da própria LazyRow, sem impor aspectRatio universal ou medir a janela global. O botão deixa a altura total ser determinada pelo conteúdo, sem footer fixo. O fator 0.154 e os limites de largura são decisões de composição do app, não valores prescritos pelo Google. A proporção 10.5:16 foi removida da Home: a área da arte agora usa LazyItemScope.fillParentMaxHeight(fraction = 0.62f) e largura local da LazyRow. O fator 0.62 é uma decisão de composição do app, não uma recomendação do Google. As dimensões fixas remanescentes em CineHubTvDisplayProfile aplicam-se apenas às miniaturas compactas da Biblioteca.
+A função resolveCineHubTvDisplayProfile(widthDp, heightDp) calcula tokens a partir das constraints reais da janela em dp; não consulta resolução física nem fabricante. Na Home, a largura dos cards é obtida com LazyItemScope.fillParentMaxWidth(fraction) a partir da viewport da LazyRow. A altura da arte não recebe fração, altura fixa ou aspectRatio: AsyncImage mede a imagem pelas dimensões intrínsecas da fonte, mantendo ContentScale.Fit; o placeholder sem imagem envolve apenas o conteúdo textual disponível. A proporção e a altura variam, portanto, com a arte realmente fornecida. O fator horizontal 0.154 é uma decisão visual relativa à largura disponível para determinar quantos cards aparecem na fileira; não é um valor do Google nem um tamanho em pixels. As dimensões fixas remanescentes em CineHubTvDisplayProfile aplicam-se apenas às miniaturas compactas da Biblioteca.
 
 Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 
@@ -361,4 +361,18 @@ Correção aplicada:
 - manter as dimensões da Biblioteca separadas, pois são outro componente/uso;
 - substituir a asserção de proporção fixa por verificações de geometria positiva e largura contida no card.
 
-O fator 0.62 é uma escolha de composição do CineHub para distribuir o espaço disponível, não um valor recomendado pelo Google. A aprovação ainda depende de CI e inspeção visual do SHA produzido por esta correção; não transferir evidências dos SHAs anteriores.
+O fator vertical 0.62 foi removido: a Home deixa a imagem determinar sua própria altura intrínseca e deixa o fallback envolver o conteúdo. A aprovação ainda depende de CI e inspeção visual do SHA produzido por esta correção; não transferir evidências dos SHAs anteriores.
+
+
+### Revisão adaptativa — imagem intrínseca e constraints reais
+
+A tentativa anterior utilizou `fillParentMaxHeight(fraction = 0.62f)` dentro de uma `LazyRow` que é medida como conteúdo de um item da `LazyColumn`. A altura do eixo de rolagem externo pode ser ilimitada durante a medição do item; nesse caso, `fillParentMaxHeight` não fornece o limite finito esperado. O fator vertical foi removido.
+
+A Home agora:
+- obtém a largura do card a partir da viewport horizontal da própria `LazyRow`;
+- permite que `AsyncImage` meça a altura conforme as dimensões intrínsecas do bitmap carregado;
+- usa `ContentScale.Fit` para não cortar imagens com proporções diferentes;
+- dimensiona o fallback pela tipografia/metadados existentes, sem simular um pôster com proporção fixa;
+- evita `SubcomposeAsyncImage` na lista de cards, usando `AsyncImage` sem subcomposição, para não adicionar custo de composição em cada item lazy.
+
+Isso não significa que o Google prescreva uma proporção, fração ou largura específica para pôsteres. O único token numérico restante na largura é uma escolha visual proporcional à largura efetivamente disponível, independente de resolução física. Os critérios de aceite devem ser confirmados em imagens reais e em configurações de janela diferentes.
