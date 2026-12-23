@@ -4375,6 +4375,7 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
 /**
  * Catalog poster artwork uses the official Compose for TV vertical card ratio.
  */
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CineHubTvCatalogImage(
     item: PreviewItem,
