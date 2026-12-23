@@ -307,7 +307,7 @@ As classes de largura e altura são independentes. A documentação indica que l
 
 ### 9.3 Consequências para a implementação existente
 
-A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação agora lê maxWidth no BoxWithConstraints do painel de conteúdo (depois da rail e das margens), calcula a largura do card a partir desse espaço local e deixa a altura total do botão ser determinada pelo conteúdo, sem footer fixo. O BoxWithConstraints foi colocado no painel pai, e não em cada card, para evitar adiar a composição repetidamente. A proporção 10.5:16 permanece apenas como fallback visual local para a arte de pôster; não é uma recomendação do Google nem uma proporção universal de filme/série/anime.
+A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação usa o modifier oficial LazyItemScope.fillParentMaxWidth(fraction) para receber uma largura relativa às constraints da LazyRow, com limites locais de largura, e aspectRatio para derivar a altura da arte sem medir a janela global. O botão deixa a altura total ser determinada pelo conteúdo, sem footer fixo. O fator 0.154 e os limites de largura são decisões de composição do app, não valores prescritos pelo Google. A proporção 10.5:16 permanece apenas como fallback visual local para a arte de pôster; não é uma recomendação do Google nem uma proporção universal de filme/série/anime.
 
 Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 
