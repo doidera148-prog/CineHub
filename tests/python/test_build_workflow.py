@@ -488,9 +488,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self,
     ):
         android = job_block(self.workflow, "android")
-        install = android.split(
-            "- name: Instalar Android CLI oficial", 1
-        )[1].split("- name: Restaurar cache da imagem do sistema Google TV", 1)[0]
+        install = android.split("- name: Instalar Android CLI oficial", 1)[1].split(
+            "- name: Restaurar cache da imagem do sistema Google TV", 1
+        )[0]
         startup = android.split(
             "- name: Criar e iniciar Google TV pela Android CLI oficial", 1
         )[1].split("# Inicia o app no baseline 720p;", 1)[0]
