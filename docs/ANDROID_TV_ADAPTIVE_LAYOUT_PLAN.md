@@ -298,10 +298,10 @@ Esta seção separa o que o Android Developers efetivamente orienta das decisõe
 
 ### 9.2 Classes de tamanho de janela — breakpoints oficiais
 
-| Eixo | Compact | Medium | Expanded | Large | Extra-large |
-|---|---:|---:|---:|---:|---:|
-| Largura | < 600 dp | 600–839 dp | 840–1199 dp | 1200–1599 dp | ≥ 1600 dp |
-| Altura | < 480 dp | 480–899 dp | ≥ 900 dp | — | — |
+| Eixo    |  Compact |     Medium |    Expanded |        Large | Extra-large |
+| ------- | -------: | ---------: | ----------: | -----------: | ----------: |
+| Largura | < 600 dp | 600–839 dp | 840–1199 dp | 1200–1599 dp |   ≥ 1600 dp |
+| Altura  | < 480 dp | 480–899 dp |    ≥ 900 dp |            — |           — |
 
 As classes de largura e altura são independentes. A documentação indica que largura costuma ser a dimensão principal, mas altura também deve ser considerada quando limita o layout. Essas classes orientam decisões de alto nível; não são presets para converter 720p, 1080p ou 4K em tamanhos de cards.
 
@@ -337,4 +337,3 @@ Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 - [Android TV — Focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system) — estados de foco e indicadores.
 - [Compose — Focus in Compose](https://developer.android.com/develop/ui/compose/touch-input/focus) e [Restore focus](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-restoration) — comportamento padrão, grupos e restauração de foco.
 - [Compose Material 3 Adaptive release notes](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive) — versões e mudanças de API.
-
