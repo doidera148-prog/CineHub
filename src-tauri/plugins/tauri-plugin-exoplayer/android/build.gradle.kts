@@ -11,7 +11,7 @@ android {
     }
 
     namespace = "com.cinehub.exoplayer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 24

@@ -627,7 +627,7 @@ jobs:
 
           packages=(
             "platform-tools"
-            "platforms;android-36"
+            "platforms;android-37"
             "build-tools;36.0.0"
             "ndk;27.0.12077973"
             "emulator"
@@ -653,7 +653,7 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/emulator/emulator"
-          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
@@ -757,30 +757,29 @@ jobs:
       - name: Inicializar projeto Android
         working-directory: src-tauri
         run: cargo tauri android init
-      - name: Fixar compileSdk e targetSdk em API 36
+      - name: Fixar compileSdk 37 e preservar targetSdk 36
         working-directory: src-tauri
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          gradle = Path("gen/android/app/build.gradle.kts")
+          generated_root = Path("gen/android")
+          root_gradle = (generated_root / "build.gradle.kts").read_text(encoding="utf-8")
+          agp = re.search(r'classpath\("com\.android\.tools\.build:gradle:([0-9.]+)"\)', root_gradle)
+          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
+              raise SystemExit("O template Tauri exige AGP >= 9.1.1 para compileSdk 37.")
+          gradle = generated_root / "app/build.gradle.kts"
           content = gradle.read_text(encoding="utf-8")
-
-          for setting in ("compileSdk", "targetSdk"):
+          for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
               pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
-              content, count = pattern.subn(r"\g<1>36\g<2>", content)
+              content, count = pattern.subn(rf"\g<1>{version}\g<2>", content)
               if count != 1:
-                  raise SystemExit(
-                      f"Esperada exatamente uma definição de {setting} no template Tauri; "
-                      f"encontradas {count}. Build bloqueado."
-                  )
-
+                  raise SystemExit(f"Esperada uma definição de {setting}; encontradas {count}.")
           if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
               raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
-
           gradle.write_text(content, encoding="utf-8")
-          print("Android app configurado: compileSdk=36, targetSdk=36, minSdk=24")
+          print(f"Android app: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
           PY
       - name: Remover dependências de teste obsoletas do módulo Tauri
         run: |
@@ -931,7 +930,7 @@ jobs:
             exit 1
           }
           APP_GRADLE=src-tauri/gen/android/app/build.gradle.kts
-          grep -Eq '^[[:space:]]*compileSdk = 36[[:space:]]*$' "$APP_GRADLE"
+          grep -Eq '^[[:space:]]*compileSdk = 37[[:space:]]*$' "$APP_GRADLE"
           grep -Eq '^[[:space:]]*targetSdk = 36[[:space:]]*$' "$APP_GRADLE"
           grep -Eq '^[[:space:]]*minSdk = 24[[:space:]]*$' "$APP_GRADLE"
       - name: Testes unitários do plugin ExoPlayer

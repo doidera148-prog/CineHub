@@ -68,7 +68,7 @@ jobs:
 
           packages=(
             "platform-tools"
-            "platforms;android-36"
+            "platforms;android-37"
             "build-tools;36.0.0"
             "ndk;27.0.12077973"
           )
@@ -87,7 +87,7 @@ jobs:
 
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
-          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
 
@@ -112,6 +112,34 @@ jobs:
         if: matrix.language == 'java-kotlin'
         working-directory: src-tauri
         run: cargo tauri android init
+
+      - name: Configure generated Android SDK levels for CodeQL
+        if: matrix.language == 'java-kotlin'
+        working-directory: src-tauri
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("gen/android")
+          root_gradle = (root / "build.gradle.kts").read_text(encoding="utf-8")
+          agp = re.search(r'classpath\("com\.android\.tools\.build:gradle:([0-9.]+)"\)', root_gradle)
+          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
+              raise SystemExit("O template Tauri exige AGP >= 9.1.1 para compileSdk 37.")
+          gradle = root / "app/build.gradle.kts"
+          content = gradle.read_text(encoding="utf-8")
+          for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              content, count = pattern.subn(rf"\g<1>{version}\g<2>", content)
+              if count != 1:
+                  raise SystemExit(f"Esperada uma definição de {setting}; encontradas {count}.")
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
+              raise SystemExit("minSdk deixou de ser 24; CodeQL bloqueado.")
+          gradle.write_text(content, encoding="utf-8")
+          print(f"CodeQL Android: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
+          PY
+
 
       - name: Fetch locked Rust dependencies for the Android lifecycle patch
         if: matrix.language == 'java-kotlin'
