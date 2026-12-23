@@ -25,12 +25,17 @@ internal data class CineHubTvDisplayProfile(
     val catalogSectionSpacingDp: Int,
     val catalogHeaderSpacingDp: Int,
     val catalogCardSpacingDp: Int,
-    val catalogCardWidthDp: Int,
-    val catalogCardHeightDp: Int,
-    val catalogPosterHeightDp: Int,
     val libraryPosterWidthDp: Int,
     val libraryPosterHeightDp: Int
 )
+
+internal fun resolveCineHubTvCatalogCardWidth(availableWidthDp: Int): Int {
+    return (availableWidthDp.coerceAtLeast(1) * 0.154f).roundToInt().coerceIn(80, 220)
+}
+
+internal fun resolveCineHubTvCatalogPosterHeight(cardWidthDp: Int): Int {
+    return (cardWidthDp.coerceAtLeast(1) * (16f / 10.5f)).roundToInt()
+}
 
 internal fun resolveCineHubTvDisplayProfile(
     widthDp: Int,
@@ -59,7 +64,6 @@ internal fun resolveCineHubTvDisplayProfile(
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
     // Two-line titles plus the metadata line need a real footer budget.
     // The previous 72dp allocation clipped the second title line/metadata on TV.
-    val cardHeight = posterHeight + 88
     val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
     val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
 
@@ -79,9 +83,6 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt().coerceIn(14, 20),
         catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
         catalogCardSpacingDp = (availableWidth * 0.0167f).roundToInt().coerceIn(12, 20),
-        catalogCardWidthDp = cardWidth,
-        catalogCardHeightDp = cardHeight,
-        catalogPosterHeightDp = posterHeight,
         libraryPosterWidthDp = libraryPosterWidth,
         libraryPosterHeightDp = libraryPosterHeight
     )
