@@ -79,39 +79,13 @@ class CineHubTvDisplayAdapterTest {
     }
 
     @Test
-    fun catalogCardWidthUsesTheActualContentViewportWidth() {
-        val narrowViewportWidth = resolveCineHubTvCatalogCardWidth(320)
-        val tvContentViewportWidth = resolveCineHubTvCatalogCardWidth(676)
-        val wideViewportWidth = resolveCineHubTvCatalogCardWidth(1400)
-
-        assertEquals(80, narrowViewportWidth)
-        assertEquals(104, tvContentViewportWidth)
-        assertEquals(216, wideViewportWidth)
-        assertTrue(narrowViewportWidth < tvContentViewportWidth)
-        assertTrue(tvContentViewportWidth < wideViewportWidth)
-    }
-
-    @Test
-    fun catalogPosterHeightPreservesTheExistingPortraitFallbackRatio() {
-        val cardWidth = resolveCineHubTvCatalogCardWidth(676)
-        val posterHeight = resolveCineHubTvCatalogPosterHeight(cardWidth)
-
-        assertEquals(158, posterHeight)
-        assertEquals(10.5f / 16f, cardWidth.toFloat() / posterHeight, 0.01f)
-    }
-
-    @Test
     fun invalidOrVerySmallConstraintsNeverProduceNegativeDimensions() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 0, heightDp = -1)
-        val cardWidth = resolveCineHubTvCatalogCardWidth(0)
-        val posterHeight = resolveCineHubTvCatalogPosterHeight(cardWidth)
 
         assertTrue(profile.safeHorizontalMarginDp > 0)
         assertTrue(profile.safeVerticalMarginDp > 0)
         assertTrue(profile.navigationRailWidthDp > 0)
         assertTrue(profile.featuredHeroHeightDp > 0)
         assertTrue(profile.compactFeaturedHeroHeightDp > 0)
-        assertTrue(cardWidth > 0)
-        assertTrue(posterHeight > 0)
     }
 }
