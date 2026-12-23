@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.tv.material3.CardDefaults as TvCardDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -1893,8 +1895,9 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
     }
 
+    @OptIn(ExperimentalTvMaterial3Api::class)
     @Test
-    fun focusedCatalogCardExpandsMetadataAndCollapsesWhenFocusMoves() {
+    fun focusedCatalogCardUsesClassicCardAndRevealsMetadataOnFocus() {
         assumeGoogleTvDevice()
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
@@ -1984,44 +1987,42 @@ class CineHubComposeShellActivityTest {
         )
         genresNode.assertExists().assertIsDisplayed()
         ratingNode.assertExists().assertIsDisplayed()
+        val focusedCardBounds = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
+            .fetchSemanticsNode().boundsInRoot
         val genresBounds = genresNode.fetchSemanticsNode().boundsInRoot
         val ratingBounds = ratingNode.fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Focused card genres must remain inside the poster: " +
-                "genres=$genresBounds poster=$posterBounds",
-            genresBounds.top >= posterBounds.top - 1f &&
-                genresBounds.bottom <= posterBounds.bottom + 1f &&
-                genresBounds.left >= posterBounds.left - 1f &&
-                genresBounds.right <= posterBounds.right + 1f
+            "Focused card genres must remain inside the TV card content: " +
+                "genres=$genresBounds card=$focusedCardBounds",
+            genresBounds.top >= focusedCardBounds.top - 1f &&
+                genresBounds.bottom <= focusedCardBounds.bottom + 1f &&
+                genresBounds.left >= focusedCardBounds.left - 1f &&
+                genresBounds.right <= focusedCardBounds.right + 1f
         )
         assertTrue(
-            "Focused card rating must remain inside the poster: " +
-                "rating=$ratingBounds poster=$posterBounds",
-            ratingBounds.top >= posterBounds.top - 1f &&
-                ratingBounds.bottom <= posterBounds.bottom + 1f &&
-                ratingBounds.left >= posterBounds.left - 1f &&
-                ratingBounds.right <= posterBounds.right + 1f
+            "Focused card rating must remain inside the TV card content: " +
+                "rating=$ratingBounds card=$focusedCardBounds",
+            ratingBounds.top >= focusedCardBounds.top - 1f &&
+                ratingBounds.bottom <= focusedCardBounds.bottom + 1f &&
+                ratingBounds.left >= focusedCardBounds.left - 1f &&
+                ratingBounds.right <= focusedCardBounds.right + 1f
         )
         composeRule.onNodeWithTag(
             "compose-tv-card-artwork-fallback-tv-expand-1",
             useUnmergedTree = true
         ).assertIsDisplayed()
-        assertTrue(
-            "Content-driven fallback must include the focused card metadata: ${posterBounds}",
-            posterBounds.width > 0f &&
-                posterBounds.height > genresBounds.height + ratingBounds.height
+        assertEquals(
+            "Poster artwork must use the documented vertical TV card ratio",
+            TvCardDefaults.VerticalImageAspectRatio,
+            posterBounds.width / posterBounds.height,
+            0.02f
         )
         assertTrue(
-            "Artwork must remain inside the card width derived from the LazyRow viewport: " +
-                "artwork=${posterBounds.width}",
-            posterBounds.width <= composeRule.onNodeWithTag(
-                "compose-tv-first-catalog-item"
-            ).fetchSemanticsNode().boundsInRoot.width + 1f
+            "Artwork must remain inside its card width: artwork=${posterBounds.width}",
+            posterBounds.width <= focusedCardBounds.width + 1f
         )
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
-            .fetchSemanticsNode().boundsInRoot
-        val focusedCardBounds = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
             .fetchSemanticsNode().boundsInRoot
         val titleBounds = composeRule.onNodeWithTag(
             "compose-tv-catalog-title-tv-expand-1",

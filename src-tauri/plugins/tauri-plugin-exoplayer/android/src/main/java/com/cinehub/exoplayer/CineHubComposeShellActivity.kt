@@ -45,6 +45,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -122,6 +123,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border as TvBorder
+import androidx.tv.material3.CardDefaults as TvCardDefaults
+import androidx.tv.material3.ClassicCard
 import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.ButtonDefaults as TvButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -4370,67 +4373,37 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
 }
 
 /**
- * Catalog artwork follows the intrinsic dimensions of the loaded source image.
- *
- * The LazyRow provides the width constraint; Coil measures/downsamples against that
- * width and ContentScale.Fit preserves the source aspect ratio. When no image is
- * available, the fallback wraps its real text content instead of manufacturing a
- * poster-shaped rectangle with a hard-coded ratio.
+ * Catalog poster artwork uses the official Compose for TV vertical card ratio.
  */
 @Composable
-private fun CineHubTvCatalogArtwork(
+private fun CineHubTvCatalogImage(
     item: PreviewItem,
-    focused: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val hasPreview = item.genres.isNotEmpty() || item.rating.isNotBlank()
-    var imageLoaded by remember(item.poster) { mutableStateOf(false) }
-
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(TvCardDefaults.VerticalImageAspectRatio)
+            .testTag("compose-tv-card-artwork-${item.id}"),
+        contentAlignment = Alignment.Center
+    ) {
         if (!item.poster.isNullOrBlank()) {
             AsyncImage(
                 model = item.poster,
                 contentDescription = "Pôster de ${item.title}",
-                modifier = Modifier.fillMaxWidth(),
-                contentScale = ContentScale.Fit,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false }
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
-        }
-
-        if (imageLoaded) {
-            if (focused && hasPreview) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.35f to Color(0x66090B12),
-                                1f to Color(0xF2090B12)
-                            )
-                        )
-                )
-                CineHubTvCatalogPreview(
-                    item = item,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(8.dp)
-                )
-            }
         } else {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .background(
                         Brush.linearGradient(
                             listOf(Color(0xFF252B3A), Color(0xFF111827))
                         )
-                    )
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalAlignment = Alignment.Start
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 TvText(
                     item.title.trim().take(2).uppercase().ifBlank { "CH" },
@@ -4440,12 +4413,6 @@ private fun CineHubTvCatalogArtwork(
                     color = Color(0xFFE2E8F0),
                     style = TvMaterialTheme.typography.headlineLarge
                 )
-                if (focused && hasPreview) {
-                    CineHubTvCatalogPreview(
-                        item = item,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
             }
         }
     }
@@ -4801,7 +4768,11 @@ private fun FocusPositionedTvCatalogList(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@OptIn(
+    ExperimentalComposeUiApi::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalTvMaterial3Api::class
+)
 @Composable
 internal fun CineHubTvSessionScreen(
     isActivityResumed: Boolean = true,
@@ -6010,41 +5981,49 @@ internal fun CineHubTvSessionScreen(
                                             }
                                             val cardHasPreview = item.genres.isNotEmpty() ||
                                                 item.rating.isNotBlank()
-                                            TvButton(
+                                            ClassicCard(
                                                 onClick = {
                                                     catalogListFocusRequester.saveFocusedChild()
                                                     rootFocusRequester.saveFocusedChild()
                                                     onSelect(item)
                                                 },
-                                                shape = TvButtonDefaults.shape(
-                                                    shape = RoundedCornerShape(14.dp)
-                                                ),
-                                                colors = TvButtonDefaults.colors(
-                                                    containerColor = Color(0xFF151925),
-                                                    contentColor = Color(0xFFE6E8F0),
-                                                    focusedContainerColor = Color(0xFF493879),
-                                                    focusedContentColor = Color.White,
-                                                    pressedContainerColor = Color(0xFF36265F),
-                                                    pressedContentColor = Color.White
-                                                ),
-                                                border = TvButtonDefaults.border(
-                                                    border = TvBorder.None,
-                                                    focusedBorder = TvBorder(
-                                                        border = BorderStroke(
-                                                            2.dp,
-                                                            Color(0xFFA88BFA)
-                                                        ),
-                                                        shape = RoundedCornerShape(14.dp)
-                                                    ),
-                                                    pressedBorder = TvBorder(
-                                                        border = BorderStroke(
-                                                            2.dp,
-                                                            Color(0xFFC4B5FD)
-                                                        ),
-                                                        shape = RoundedCornerShape(14.dp)
+                                                image = {
+                                                    CineHubTvCatalogImage(
+                                                        item = item,
+                                                        modifier = Modifier.fillMaxWidth()
                                                     )
-                                                ),
-                                                contentPadding = PaddingValues(0.dp),
+                                                },
+                                                title = {
+                                                    TvText(
+                                                        item.title,
+                                                        color = Color.White,
+                                                        style = TvMaterialTheme.typography.titleMedium,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.testTag(
+                                                            "compose-tv-catalog-title-${item.id}"
+                                                        )
+                                                    )
+                                                },
+                                                subtitle = {
+                                                    if (item.subtitle.isNotBlank()) {
+                                                        TvText(
+                                                            item.subtitle,
+                                                            color = Color.LightGray,
+                                                            style = TvMaterialTheme.typography.bodySmall,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.testTag(
+                                                                "compose-tv-catalog-subtitle-${item.id}"
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                description = {
+                                                    if (cardFocused && cardHasPreview) {
+                                                        CineHubTvCatalogPreview(item = item)
+                                                    }
+                                                },
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .fillParentMaxWidth(fraction = 0.154f)
@@ -6101,47 +6080,7 @@ internal fun CineHubTvSessionScreen(
                                                                 "compose-tv-catalog-item-${item.id}"
                                                         }
                                                     )
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalArrangement =
-                                                        Arrangement.spacedBy(6.dp),
-                                                    horizontalAlignment = Alignment.Start
-                                                ) {
-                                                    CineHubTvCatalogArtwork(
-                                                        item = item,
-                                                        focused = cardFocused,
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .testTag("compose-tv-card-artwork-${item.id}")
-                                                    )
-                                                    TvText(
-                                                        item.title,
-                                                        color = Color.White,
-                                                        style =
-                                                            TvMaterialTheme.typography.titleMedium,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.testTag(
-                                                            "compose-tv-catalog-title-${item.id}"
-                                                        )
-                                                    )
-                                                    if (item.subtitle.isNotBlank()) {
-                                                        TvText(
-                                                            item.subtitle,
-                                                            color = Color.LightGray,
-                                                            style =
-                                                                TvMaterialTheme.typography.bodySmall,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.testTag(
-                                                                "compose-tv-catalog-subtitle-${item.id}"
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            )
                                         }
                                     }
                                 }
