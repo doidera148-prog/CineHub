@@ -13,6 +13,7 @@ O AVD mantém a imagem Google TV API 36 x86_64 e o framebuffer físico 3840×216
 ## Perfil automatizado no CI
 
 O job Android cria um emulador Google TV x86 com:
+
 - limite de 1.536 MiB de RAM virtual;
 - 2 vCPUs;
 - resolução virtual de 1280×720.
@@ -28,10 +29,11 @@ Os comandos executados no emulador usam `tests/android/adb-shell-retry.sh`: o he
     bash tests/android/test-adb-shell-retry.sh
 
 Os arquivos são anexados ao artefato do job Android:
+
 - metadata.txt: configuração e memória reportada pelo emulador;
 - samples.tsv: série temporal com PSS/RSS e memória disponível;
 - events.tsv: ações aplicadas em cada fase;
-- meminfo-*.txt: dumps completos por amostra;
+- meminfo-\*.txt: dumps completos por amostra;
 - final-diagnostics.txt e failure-diagnostics.txt: diagnóstico final ou de falha do app.
 - adb-failure-diagnostics.txt: falha de transporte ADB após esgotar as tentativas, separada de crash do app.
 - android-shell-command-failure.txt: falha do comando Android após uma tentativa, separada da falha de transporte.
