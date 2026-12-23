@@ -140,7 +140,6 @@ jobs:
           print(f"CodeQL Android: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
           PY
 
-
       - name: Fetch locked Rust dependencies for the Android lifecycle patch
         if: matrix.language == 'java-kotlin'
         working-directory: src-tauri
