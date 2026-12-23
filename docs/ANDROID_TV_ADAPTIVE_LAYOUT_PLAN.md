@@ -377,12 +377,12 @@ A Home agora:
 
 Isso não significa que o Google prescreva uma proporção, fração ou largura específica para pôsteres. O único token numérico restante na largura é uma escolha visual proporcional à largura efetivamente disponível, independente de resolução física. Os critérios de aceite devem ser confirmados em imagens reais e em configurações de janela diferentes.
 
-
 ## 11. Alinhamento dos cards do catálogo com Compose for TV — 23/12/2026
 
 A Home TV passa a usar o componente oficial `ClassicCard` do `androidx.tv.material3`, que organiza imagem, título, subtítulo e descrição e fornece estados e interações de foco da biblioteca. A arte de pôster usa `CardDefaults.VerticalImageAspectRatio`, em vez de uma proporção calculada pelo CineHub. A prévia de gêneros e avaliação ocupa o slot de descrição e aparece apenas quando o card recebe foco.
 
 Fontes oficiais:
+
 - [TV Cards](https://developer.android.com/design/ui/tv/guides/components/cards) — variantes, blocos de conteúdo, proporções comuns e largura conforme a quantidade de cards visíveis.
 - [ClassicCard API](https://developer.android.com/reference/kotlin/androidx/tv/material3/ClassicCard.composable) — componente e slots de imagem/conteúdo.
 - [CardDefaults API](https://developer.android.com/reference/kotlin/androidx/tv/material3/CardDefaults) — proporções vertical/horizontal e estados padrão de foco.
