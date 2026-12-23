@@ -53,11 +53,13 @@ internal fun resolveCineHubTvDisplayProfile(
     // category chips and safe margins all consume space above the catalog.
     val cardWidth = minOf(
         (availableWidth * 0.154f).roundToInt().coerceAtLeast(80),
-        (availableHeight * 0.19f).roundToInt().coerceAtLeast(80),
+        (availableHeight * 0.18f).roundToInt().coerceAtLeast(80),
         catalogWidth
     ).coerceIn(80, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
-    val cardHeight = posterHeight + 72
+    // Two-line titles plus the metadata line need a real footer budget.
+    // The previous 72dp allocation clipped the second title line/metadata on TV.
+    val cardHeight = posterHeight + 88
     val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
     val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
 
