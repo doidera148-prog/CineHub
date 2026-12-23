@@ -5931,7 +5931,6 @@ internal fun CineHubTvSessionScreen(
                                                 modifier = Modifier
                                                     .animateContentSize()
                                                     .fillParentMaxWidth(fraction = 0.154f)
-                                                    .widthIn(min = 80.dp, max = 220.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5995,7 +5994,7 @@ internal fun CineHubTvSessionScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .aspectRatio(10.5f / 16f)
+                                                            .fillParentMaxHeight(fraction = 0.62f)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .testTag("compose-tv-card-artwork-${item.id}")
                                                     ) {
