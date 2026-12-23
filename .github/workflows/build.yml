@@ -1302,7 +1302,7 @@ jobs:
           # contém userdata-qemu.img.qcow2, alterado enquanto o emulador roda;
           # incluí-lo causa "file changed as we read it" no tar do post-job.
           path: /usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64
-          key: ${{ runner.os }}-google-tv-api36-x86_64-density-overlay-v1
+          key: ${{ runner.os }}-google-tv-api36-x86_64-r4-density-overlay-v1
       - name: Instalar e iniciar CineHub em emulador Google TV
         timeout-minutes: 18
         run: |
