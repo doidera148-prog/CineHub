@@ -1051,7 +1051,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "      - name: Assinar APK",
             "      - name: Verificar APK Google TV ARM64",
             "      - name: Habilitar aceleração KVM no Ubuntu",
-            "      - name: Instalar e iniciar CineHub em emulador Google TV",
+            "      - name: Criar e iniciar Google TV pela Android CLI oficial",
         ):
             with self.subTest(step=marker):
                 self.assertIn(marker, android)
