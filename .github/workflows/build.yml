@@ -627,7 +627,7 @@ jobs:
 
           packages=(
             "platform-tools"
-            "platforms;android-37"
+            "platforms;android-37.0"
             "build-tools;36.0.0"
             "ndk;27.0.12077973"
             "emulator"
@@ -653,7 +653,7 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/emulator/emulator"
-          test -d "$ANDROID_HOME/platforms/android-37"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"

@@ -394,8 +394,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         for workflow_name, workflow in (("build", android), ("CodeQL", codeql)):
             with self.subTest(workflow=workflow_name):
-                self.assertIn('"platforms;android-37"', workflow)
-                self.assertIn('test -d "$ANDROID_HOME/platforms/android-37"', workflow)
+                self.assertIn('"platforms;android-37.0"', workflow)
+                self.assertIn('test -d "$ANDROID_HOME/platforms/android-37.0"', workflow)
                 self.assertIn('("compileSdk", 37), ("targetSdk", 36)', workflow)
                 self.assertIn("AGP >= 9.1.1", workflow)
         self.assertIn("compileSdk = 37", android)
