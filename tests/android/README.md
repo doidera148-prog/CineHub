@@ -14,6 +14,20 @@ Quando um AVD de TV compatível estiver disponível, `android emulator start --c
 
 O perfil de teste pretendido usa a imagem Google TV API 36 x86_64 e framebuffer físico 3840×2160. RAM, CPU, densidade e perfis lógicos permanecem explícitos; capturas 4K só serão aceitas depois da verificação da resolução física real.
 
+## Alternativas oficiais de teste remoto para Google TV
+
+A documentação do Google recomenda migrar do Firebase Test Lab para o Developer Device Platform (DDP). O Test Lab será encerrado em **30 de setembro de 2027**, então não deve ser adotado como dependência permanente para este CI: [FAQ oficial de descontinuação](https://firebase.google.com/docs/test-lab/migrate-faq).
+
+A documentação consultada em **23/12/2026** ainda lista os emuladores `Google TV Amati` (`AmatiTvEmulator/29`) e `Google TV` (`GoogleTvEmulator/30`) na seção de dispositivos descontinuados, com remoção planejada em 31/05/2025; o substituto `GoogleTv.arm/31` continua descrito como “available soon”. Isso não comprova que esses IDs ainda aceitem execuções. A disponibilidade real teria de ser confirmada no projeto autenticado com `gcloud firebase test android models list`: [catálogo do Test Lab](https://firebase.google.com/docs/test-lab/android/available-testing-devices).
+
+O DDP é o destino de migração recomendado pelo Google, mas a tabela pública consultada informa 276 configurações e não apresenta uma entrada com fator de forma TV/Google TV. A API define o enum `formFactor=TV`, porém a existência do enum não significa que haja um dispositivo TV alocável. Após configurar e autenticar um projeto Google Cloud, a consulta oficial para validar disponibilidade é:
+
+    gcloud beta device-run devices list --filter="platform=ANDROID AND formFactor=TV"
+
+O DDP está em Preview e requer projeto Google Cloud com faturamento ativo; não será introduzido no CI sem confirmar dispositivo TV disponível, custos, permissões IAM e credenciais do projeto. Referências: [catálogo DDP](https://docs.cloud.google.com/developer-device-platform/device-run/device-catalog) e [visão geral DDP](https://docs.cloud.google.com/developer-device-platform/overview).
+
+**Decisão para este repositório:** manter a criação local via Android CLI oficial como caminho preferencial quando o perfil TV for disponibilizado; não trocar por telefone/tablet, não voltar a ferramentas obsoletas e não adicionar dependência cloud paga sem comprovar que existe um dispositivo TV suportado e autorizado. Até lá, a execução visual/instrumentada de Google TV permanece bloqueada e não pode ser declarada aprovada.
+
 ## Perfil automatizado no CI
 
 Quando o provisionamento Google TV estiver disponível, o perfil de laboratório será configurado para:
