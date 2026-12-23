@@ -1,24 +1,28 @@
 # Android: profiling de memória sem TV Box física
 
-O fluxo padrão de regressão de memória usa o Google TV Emulator no GitHub Actions. Não é necessário conectar celular, TV Box ou dispositivo físico.
+**Estado verificado em 2026-12-23:** o job Android no GitHub Actions compila e assina os APKs, mas a regressão instrumentada de Google TV ainda não é executada. No run `51459085969`, no HEAD `9350563a685be17502383737776c536496a88bdd`, a Android CLI `1.1.17205650` não listou o perfil `tv_1080p`. O job encerrou antes de criar/iniciar um AVD de TV, instalar o CineHub ou gerar capturas e testes instrumentados. Portanto, as seções abaixo descrevem o perfil e o roteiro pretendidos; não são evidência de uma execução Google TV aprovada.
 
 ## Gerenciamento do emulador no CI
 
-O job Android usa a Android CLI oficial para descobrir perfis, instalar a imagem Google TV, criar o AVD e iniciá-lo em cold boot/headless. O gerenciamento legado é substituído por `android emulator`; a criação só prossegue quando `tv_1080p` aparece na lista de perfis fornecida pela própria ferramenta. O workflow não substitui silenciosamente esse perfil por um telefone ou por um emulador genérico.
+O Device Manager do Android Studio documenta perfis Android TV/Google TV e a criação/importação de perfis personalizados pela interface: [criar e gerenciar AVDs](https://developer.android.com/studio/run/managing-avds). Isso não equivale a uma interface headless documentada pela Android CLI. Também não é possível contornar a lacuna com Gradle Managed Devices: o código atual do Android Gradle Plugin rejeita explicitamente perfis/imagens Wear, TV e Automotive ([validação no código-fonte do Android Gradle Plugin](https://android.googlesource.com/platform/tools/base/+/3a6e5387f10c029789efdbd7a27060f76bf060c6/build-system/gradle-core/src/main/java/com/android/build/gradle/internal/tasks/ManagedDeviceInstrumentationTestSetupTask.kt)). `avdmanager` está obsoleto e o Google orienta usar a Android CLI para gestão de AVDs ([avdmanager](https://developer.android.com/tools/avdmanager)).
 
-O comando `android emulator start --cold --headless` bloqueia até o emulador concluir a inicialização e aceitar comandos ADB. O CI ainda confirma que existe exatamente um emulador no estado `device` e que `sys.boot_completed=1` antes de instalar o CineHub. A inicialização é guardada em `test-evidence/google-tv-emulator-start.log`; em caso de falha, o job anexa também o estado do ADB e o logcat.
+Até a CLI disponibilizar `tv_1080p` ou documentar uma API headless suportada para perfis TV personalizados, a etapa deve continuar falhando explicitamente. Não marque o job como aprovado, não use um perfil de telefone/tablet como substituto e não edite `config.ini` para fingir que um perfil genérico é Google TV.
 
-O AVD mantém a imagem Google TV API 36 x86_64 e o framebuffer físico 3840×2160. RAM, CPU, densidade e perfis lógicos usados nos testes continuam explícitos; capturas 4K só são aceitas depois da verificação da resolução física real.
+O workflow instala a Android CLI oficial e só tenta provisionar a TV quando `android emulator create --list-profiles` retorna `tv_1080p`. Na versão observada no CI (`1.1.17205650`), esse perfil não aparece; por isso a etapa falha explicitamente e não substitui a TV por telefone/tablet nem usa criação manual de AVD. A referência oficial de `android emulator create` documenta a seleção entre os perfis disponibilizados pela CLI, mas não documenta importação headless de perfis personalizados: [Android CLI — emulator create](https://developer.android.com/tools/agents/android-cli/commands/emulator_create).
+
+Quando um AVD de TV compatível estiver disponível, `android emulator start --cold --headless` deverá aguardar a inicialização e a disponibilidade do ADB. O workflow também confirma que existe exatamente um emulador no estado `device` e que `sys.boot_completed=1` antes de instalar o CineHub. A inicialização é guardada em `test-evidence/google-tv-emulator-start.log`; em caso de falha, o job anexa também o estado do ADB e o logcat.
+
+O perfil de teste pretendido usa a imagem Google TV API 36 x86_64 e framebuffer físico 3840×2160. RAM, CPU, densidade e perfis lógicos permanecem explícitos; capturas 4K só serão aceitas depois da verificação da resolução física real.
 
 ## Perfil automatizado no CI
 
-O job Android cria um emulador Google TV x86 com:
+Quando o provisionamento Google TV estiver disponível, o perfil de laboratório será configurado para:
 
 - limite de 1.536 MiB de RAM virtual;
 - 2 vCPUs;
 - resolução virtual de 1280×720.
 
-Depois de instalar e iniciar o CineHub, o workflow executa:
+Somente depois de criar o AVD, iniciar o sistema e instalar o CineHub, o workflow deverá executar:
 
     bash tests/android/profile-emulator-memory.sh 180 5 memory-profile
 
@@ -40,7 +44,7 @@ Os arquivos são anexados ao artefato do job Android:
 
 ## O que esse teste valida — e o que não valida
 
-Valida automaticamente: inicialização do APK no Android, footprint do processo sob um limite de RAM virtual, regressões de heap Java/nativo observáveis por dumpsys meminfo, sobrevivência a eventos de trim enviados pelo Activity Manager, navegação e ciclos de encerramento/reabertura.
+Quando a etapa Google TV puder ser executada, o roteiro valida: inicialização do APK no Android, footprint do processo sob um limite de RAM virtual, regressões de heap Java/nativo observáveis por dumpsys meminfo, sobrevivência a eventos de trim enviados pelo Activity Manager, navegação e ciclos de encerramento/reabertura. No estado do CI registrado acima, essas verificações instrumentadas ainda não foram executadas.
 
 Importante: limitar a RAM do AVD e enviar eventos trim **não transforma automaticamente a imagem Google TV em um dispositivo low-RAM**. O perfil não afirma que ActivityManager.isLowRamDevice() retorne true; por isso também não afirma exercitar a política do ExoPlayer condicionada a essa flag. Essa política possui testes unitários próprios no plugin ExoPlayer.
 
