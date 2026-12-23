@@ -407,7 +407,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "zipalign",
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
-            "system-images;android-35;google-tv;x86_64",
+            "system-images;android-36;google-tv;x86_64",
             "printf 'no\\n' | \"$SDKTOOLS/avdmanager\" create avd",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
@@ -460,6 +460,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
         self.assertIn("lib/x86_64/", android)
+
     def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
         self,
     ):
@@ -857,10 +858,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "      - name: Instalar e iniciar CineHub em emulador Google TV", 1
         )[0]
         self.assertIn(
-            "/usr/local/lib/android/sdk/system-images/android-35/google-tv/x86_64",
+            "/usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64",
             cache_step,
         )
-        self.assertIn("google-tv-api35-x86_64-density-overlay-v1", cache_step)
+        self.assertIn("google-tv-api36-x86_64-density-overlay-v1", cache_step)
         self.assertNotIn("~/.android/avd/", cache_step)
         self.assertIn("userdata-qemu.img.qcow2", cache_step)
 
