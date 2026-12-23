@@ -50,7 +50,7 @@ Para alterações visuais, os artefatos devem pertencer ao mesmo SHA que está s
 - screenshot PNG, gravação de navegação, dump de Activity e resultado JUnit;
 - estado exercitado (Home normal, foco/expansão, loading, vazio, erro e retry, quando aplicável).
 
-O AOSP Android TV configura `config_maxUiWidth` por bucket de density: tvdpi=1280 px, xhdpi=1920 px e xxxhdpi=3840 px. O SDK overlay pode retornar 0 (sem limite). A CI consulta o recurso efetivo com `cmd overlay lookup`; em 4K/xxxhdpi usa framebuffer 3840×2160 + 640 dpi e exige área lógica 960×540 dp, `cur/app=3840×2160` e PNG 3840×2160. Não presumir um teto universal de 1920 px nem aceitar override 1080p residual como 4K.
+O AOSP Android TV configura `config_maxUiWidth` por bucket de density: tvdpi=1280 px, xhdpi=1920 px e xxxhdpi=3840 px. Para evitar imagens antigas que não contêm esse overlay por density, o AVD de CI é fixado em **Google TV API 35 x86_64**; API 34/x86 reportou 1920 px também em `xxxhdpi` e foi rejeitado como baseline 4K. O SDK overlay pode retornar 0 (sem limite). A CI consulta o recurso efetivo com `cmd overlay lookup`; em 4K/xxxhdpi usa framebuffer 3840×2160 + 640 dpi e exige área lógica 960×540 dp, `cur/app=3840×2160` e PNG 3840×2160. Não presumir um teto universal de 1920 px nem aceitar override 1080p residual como 4K.
 
 Esse teste não valida superfícies Media3/ExoPlayer, vídeo 4K, HDR, HDCP ou desempenho de GPU física. Essas áreas exigem testes específicos de reprodução e/ou dispositivos reais.
 
