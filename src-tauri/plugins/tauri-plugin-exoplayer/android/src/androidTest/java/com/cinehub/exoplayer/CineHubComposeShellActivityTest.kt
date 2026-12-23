@@ -2002,13 +2002,21 @@ class CineHubComposeShellActivityTest {
                 ratingBounds.left >= posterBounds.left - 1f &&
                 ratingBounds.right <= posterBounds.right + 1f
         )
+        composeRule.onNodeWithTag(
+            "compose-tv-card-artwork-fallback-tv-expand-1",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         assertTrue(
-            "Artwork must derive its size from the LazyRow constraints: $posterBounds",
+            "Content-driven fallback must include the focused card metadata: ${posterBounds}",
             posterBounds.width > 0f &&
-                posterBounds.height > 0f &&
-                posterBounds.width <= composeRule.onNodeWithTag(
-                    "compose-tv-first-catalog-item"
-                ).fetchSemanticsNode().boundsInRoot.width + 1f
+                posterBounds.height > genresBounds.height + ratingBounds.height
+        )
+        assertTrue(
+            "Artwork must remain inside the card width derived from the LazyRow viewport: " +
+                "artwork=${posterBounds.width}",
+            posterBounds.width <= composeRule.onNodeWithTag(
+                "compose-tv-first-catalog-item"
+            ).fetchSemanticsNode().boundsInRoot.width + 1f
         )
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
