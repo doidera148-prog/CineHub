@@ -29,14 +29,6 @@ internal data class CineHubTvDisplayProfile(
     val libraryPosterHeightDp: Int
 )
 
-internal fun resolveCineHubTvCatalogCardWidth(availableWidthDp: Int): Int {
-    return (availableWidthDp.coerceAtLeast(1) * 0.154f).roundToInt().coerceIn(80, 220)
-}
-
-internal fun resolveCineHubTvCatalogPosterHeight(cardWidthDp: Int): Int {
-    return (cardWidthDp.coerceAtLeast(1) * (16f / 10.5f)).roundToInt()
-}
-
 internal fun resolveCineHubTvDisplayProfile(
     widthDp: Int,
     heightDp: Int
@@ -51,11 +43,8 @@ internal fun resolveCineHubTvDisplayProfile(
         availableWidth - 2 * safeHorizontalMargin - navigationRailWidth - navigationGap
         ).coerceAtLeast(80)
 
-    // Match JetStream Compose TV's vertical poster ratio (10.5:16), while
-    // constraining card width by both available width and height.
-    // Reserve enough vertical room for the first catalog row on 720p/1080p TVs.
-    // The content viewport is shorter than the physical canvas because rail, hero,
-    // category chips and safe margins all consume space above the catalog.
+    // Keep the existing reference dimensions only for compact Library thumbnails.
+    // Home catalog cards are measured by LazyItemScope from their own parent constraints.
     val cardWidth = minOf(
         (availableWidth * 0.154f).roundToInt().coerceAtLeast(80),
         (availableHeight * 0.18f).roundToInt().coerceAtLeast(80),
