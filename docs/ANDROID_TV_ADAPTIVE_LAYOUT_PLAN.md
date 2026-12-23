@@ -281,3 +281,60 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 | `TBD`      | API 35 Google TV x86_64 não existe no catálogo do SDK Manager. A CI passa a usar Google TV API 36 x86_64 (Android 16, rev. 4; Emulator ≥35.2.10), mantendo assert de density/4K sem fallback para imagem genérica.                               | Build/CodeQL do SHA novo.                                                                                                           | Capturas 720p/1080p/4K e vídeo da Activity de produção, todos do mesmo SHA; revisão visual manual.                               | Não aceito até CI verde e revisão real dos artefatos.                                                                                         |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
+
+## 9. Auditoria normativa — documentação oficial consultada em 22/12/2026
+
+Esta seção separa o que o Android Developers efetivamente orienta das decisões locais de implementação. Uma decisão local não deve ser descrita como requisito do Google.
+
+### 9.1 Regras oficiais aplicáveis
+
+1. **Decisões estruturais no nível da janela:** usar as métricas da janela do aplicativo e WindowSizeClass; não usar resolução física, diagonal, fabricante ou categoria comercial do dispositivo como substituto do espaço disponível. A classe pode mudar durante a execução.
+2. **Composables reutilizáveis:** não devem depender implicitamente das métricas globais da janela. Um componente interno deve responder ao espaço que seu pai realmente lhe concede.
+3. **Adaptação local:** para mudar disposição, preferir modifiers/custom layouts quando suficientes. Usar BoxWithConstraints quando for necessário escolher conteúdo/composição conforme as constraints locais; a documentação alerta que ele posterga a composição para a fase de layout e pode adicionar trabalho.
+4. **Material 3 Adaptive:** usar os componentes adaptativos quando o padrão de interface for apropriado. currentWindowAdaptiveInfoV2() é a API atual para obter WindowAdaptiveInfo com classes L/XL por padrão; currentWindowAdaptiveInfo() está substituída/depreciada na linha 1.3.0. Isso não significa que todo componente de uma tela de TV deva virar um scaffold de múltiplos painéis.
+5. **TV:** projetar no canvas de referência 960 × 540 dp/MDPI; usar dp para dimensões e sp para tipografia; manter conteúdo essencial na área segura; não recortar o fundo para a área segura; usar layouts eixos horizontal/vertical com percurso D-pad previsível.
+6. **Foco TV:** garantir que todos os controles visíveis sejam alcançáveis pelo D-pad, com estado focado claramente identificável. O framework faz a navegação direcional automaticamente na maioria dos casos; customizações só devem resolver problemas reproduzidos. Listas lazy já funcionam como grupos de foco; focusRestorer é o mecanismo documentado para restaurar o filho anteriormente focado.
+7. **Teste:** validar mudanças de layout nos breakpoints aplicáveis e em dispositivos/configurações relevantes. Para TV, testar a navegação com controle D-pad e inspecionar os estados visuais reais.
+
+### 9.2 Classes de tamanho de janela — breakpoints oficiais
+
+| Eixo | Compact | Medium | Expanded | Large | Extra-large |
+|---|---:|---:|---:|---:|---:|
+| Largura | < 600 dp | 600–839 dp | 840–1199 dp | 1200–1599 dp | ≥ 1600 dp |
+| Altura | < 480 dp | 480–899 dp | ≥ 900 dp | — | — |
+
+As classes de largura e altura são independentes. A documentação indica que largura costuma ser a dimensão principal, mas altura também deve ser considerada quando limita o layout. Essas classes orientam decisões de alto nível; não são presets para converter 720p, 1080p ou 4K em tamanhos de cards.
+
+### 9.3 Consequências para a implementação existente
+
+A função resolveCineHubTvDisplayProfile(widthDp, heightDp) deriva diversos tamanhos de percentuais da área total e o card usa largura/altura fechadas no modifier. Isso é uma decisão local existente, não uma API nem uma fórmula prescrita pelo Google.
+
+Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
+
+- **Janela/raiz:** obter e propagar o estado adaptativo da janela para decisões estruturais, quando houver mais de uma estrutura de layout a escolher.
+- **Componente interno:** usar as constraints locais do pai para decisões próprias; não recalcular o card a partir de dimensões globais quando ele recebe uma área menor por causa de rail, padding ou cabeçalho.
+- **Arte:** preservar a proporção real da imagem fornecida pelo contrato de dados. A documentação Android TV consultada não determina proporções universais diferentes para filme, série ou anime; portanto, não inventar essas proporções nem inferi-las apenas de contentKind.
+- **Texto:** manter tipografia e conteúdo legíveis à distância, evitando comprimir ou cortar metadados para obedecer a uma altura fixa. A documentação não fornece uma fórmula universal para altura de footer; medir/organizar o conteúdo é decisão de implementação.
+- **Custo:** não adicionar BoxWithConstraints em todos os cards automaticamente. A própria documentação alerta para o custo de composição adiada; usar apenas onde a mudança de composição conforme constraints for necessária.
+
+### 9.4 Critérios de aceite derivados das fontes oficiais
+
+- [ ] Decisões estruturais usam a janela do app e classes oficiais, sem heurísticas de resolução física/modelo.
+- [ ] Componentes reutilizáveis respondem às constraints que realmente recebem.
+- [ ] BoxWithConstraints é usado somente onde a composição muda conforme constraints; justificativa registrada.
+- [ ] Não há proporção de arte inventada por tipo de conteúdo; a proporção vem do contrato/arte disponível ou de um fallback explicitamente documentado.
+- [ ] Conteúdo essencial respeita a margem segura de TV; fundos continuam full-bleed.
+- [ ] D-pad alcança todos os controles visíveis, segue eixos previsíveis e apresenta foco visível; restauração de foco é testada em listas.
+- [ ] Screenshots e vídeos da Activity de produção são inspecionados no SHA final. Testes de bounds/semantics não substituem inspeção visual.
+
+### 9.5 Fontes oficiais primárias
+
+- [Adaptive do's and don'ts](https://developer.android.com/develop/adaptive-apps/guides/adaptive-dos-and-donts) — métricas da janela, APIs atuais e recomendações/anti-padrões.
+- [Support different display sizes](https://developer.android.com/develop/adaptive-apps/guides/support-different-display-sizes) — distinção entre app-level e individual composables; uso de constraints locais e custo de BoxWithConstraints.
+- [Use window size classes](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes) — breakpoints, escopo das classes e estratégia de testes.
+- [Android TV — Layouts](https://developer.android.com/design/ui/tv/guides/styles/layouts) — canvas 960 × 540, margens seguras, grades e padrões de navegação.
+- [Android TV — Navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv) — navegação D-pad, direções e controles alcançáveis.
+- [Android TV — Focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system) — estados de foco e indicadores.
+- [Compose — Focus in Compose](https://developer.android.com/develop/ui/compose/touch-input/focus) e [Restore focus](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-restoration) — comportamento padrão, grupos e restauração de foco.
+- [Compose Material 3 Adaptive release notes](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive) — versões e mudanças de API.
+
