@@ -17,9 +17,9 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(62, profile.compactFeaturedHeroHeightDp)
         assertEquals(8, profile.heroCopyVerticalPaddingDp)
         assertEquals(44, profile.heroLogoHeightDp)
-        assertEquals(103, profile.catalogCardWidthDp)
-        assertEquals(229, profile.catalogCardHeightDp)
-        assertEquals(157, profile.catalogPosterHeightDp)
+        assertEquals(97, profile.catalogCardWidthDp)
+        assertEquals(236, profile.catalogCardHeightDp)
+        assertEquals(148, profile.catalogPosterHeightDp)
         assertEquals(45, profile.libraryPosterWidthDp)
         assertEquals(69, profile.libraryPosterHeightDp)
         assertEquals(
@@ -38,8 +38,8 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(96, profile.featuredHeroHeightDp)
         assertEquals(48, profile.compactFeaturedHeroHeightDp)
         assertEquals(80, profile.catalogCardWidthDp)
-        assertTrue(profile.catalogPosterHeightDp < 226)
-        assertTrue(profile.catalogCardHeightDp < 284)
+        assertEquals(122, profile.catalogPosterHeightDp)
+        assertEquals(210, profile.catalogCardHeightDp)
     }
 
     @Test
@@ -51,7 +51,7 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(220, profile.navigationRailWidthDp)
         assertEquals(194, profile.featuredHeroHeightDp)
         assertEquals(72, profile.compactFeaturedHeroHeightDp)
-        assertEquals(205, profile.catalogCardWidthDp)
+        assertEquals(194, profile.catalogCardWidthDp)
         assertTrue(profile.catalogPosterHeightDp > 226)
         assertTrue(profile.libraryPosterHeightDp > 98)
     }
