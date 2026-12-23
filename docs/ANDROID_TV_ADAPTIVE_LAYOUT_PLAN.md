@@ -307,7 +307,7 @@ As classes de largura e altura são independentes. A documentação indica que l
 
 ### 9.3 Consequências para a implementação existente
 
-A função resolveCineHubTvDisplayProfile(widthDp, heightDp) deriva diversos tamanhos de percentuais da área total e o card usa largura/altura fechadas no modifier. Isso é uma decisão local existente, não uma API nem uma fórmula prescrita pelo Google.
+A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação agora lê maxWidth no BoxWithConstraints do painel de conteúdo (depois da rail e das margens), calcula a largura do card a partir desse espaço local e deixa a altura total do botão ser determinada pelo conteúdo, sem footer fixo. O BoxWithConstraints foi colocado no painel pai, e não em cada card, para evitar adiar a composição repetidamente. A proporção 10.5:16 permanece apenas como fallback visual local para a arte de pôster; não é uma recomendação do Google nem uma proporção universal de filme/série/anime.
 
 Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 
