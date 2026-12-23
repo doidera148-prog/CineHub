@@ -594,7 +594,7 @@ jobs:
   android:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
-    # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86 (API 34).
+    # Ubuntu 24.04 LTS oferece KVM para acelerar o emulador Google TV x86_64 (API 36).
     # O APK arm64-v8a continua sendo gerado e verificado separadamente.
     runs-on: ubuntu-24.04
     steps:
@@ -1301,8 +1301,8 @@ jobs:
           # Cache somente a imagem imutável do sistema. O diretório AVD
           # contém userdata-qemu.img.qcow2, alterado enquanto o emulador roda;
           # incluí-lo causa "file changed as we read it" no tar do post-job.
-          path: /usr/local/lib/android/sdk/system-images/android-35/google-tv/x86_64
-          key: ${{ runner.os }}-google-tv-api35-x86_64-density-overlay-v1
+          path: /usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64
+          key: ${{ runner.os }}-google-tv-api36-x86_64-density-overlay-v1
       - name: Instalar e iniciar CineHub em emulador Google TV
         timeout-minutes: 18
         run: |
@@ -1313,9 +1313,9 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)
           SDKTOOLS=$(dirname "$SDKMANAGER")
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          if [ ! -d "$ANDROID_HOME/system-images/android-35/google-tv/x86_64" ]; then
+          if [ ! -d "$ANDROID_HOME/system-images/android-36/google-tv/x86_64" ]; then
             echo "Imagem Google TV ausente do cache; instalando..."
-            "$SDKMANAGER" "system-images;android-35;google-tv;x86_64"
+            "$SDKMANAGER" "system-images;android-36;google-tv;x86_64"
           else
             echo "Imagem Google TV restaurada do cache."
           fi
@@ -1326,7 +1326,7 @@ jobs:
           else
             echo "AVD ausente/inválido; criando configuração..."
             rm -rf "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.avd" "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.ini"
-            printf 'no\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86_64 --package "system-images;android-35;google-tv;x86_64" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.avd" --force
+            printf 'no\n' | "$SDKTOOLS/avdmanager" create avd --name cinehub-google-tv-x86_64 --package "system-images;android-36;google-tv;x86_64" --device tv_1080p --path "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.avd" --force
           fi
           test -s "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.ini"
           test -f "$ANDROID_AVD_HOME/cinehub-google-tv-x86_64.avd/config.ini"
