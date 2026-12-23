@@ -51,8 +51,7 @@ internal fun resolveCineHubTvDisplayProfile(
         catalogWidth
     ).coerceIn(80, 220)
     val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
-    // Two-line titles plus the metadata line need a real footer budget.
-    // The previous 72dp allocation clipped the second title line/metadata on TV.
+    // Library thumbnails keep the existing reference poster dimensions.
     val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
     val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
 
