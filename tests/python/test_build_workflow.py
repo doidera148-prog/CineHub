@@ -387,15 +387,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("path: ~/.cache/ms-playwright", web)
         self.assertIn("key: playwright-browsers-", web)
 
-    def test_android_compile_sdk37_keeps_target_sdk36_and_guards_agp_compatibility(self):
+    def test_android_compile_sdk37_keeps_target_sdk36_and_guards_agp_compatibility(
+        self,
+    ):
         android = job_block(self.workflow, "android")
-        codeql = (
-            ROOT / ".github" / "workflows" / "codeql.yml"
-        ).read_text(encoding="utf-8")
+        codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
+            encoding="utf-8"
+        )
         for workflow_name, workflow in (("build", android), ("CodeQL", codeql)):
             with self.subTest(workflow=workflow_name):
                 self.assertIn('"platforms;android-37.0"', workflow)
-                self.assertIn('test -d "$ANDROID_HOME/platforms/android-37.0"', workflow)
+                self.assertIn(
+                    'test -d "$ANDROID_HOME/platforms/android-37.0"', workflow
+                )
                 self.assertIn('("compileSdk", 37), ("targetSdk", 36)', workflow)
                 self.assertIn("AGP >= 9.1.1", workflow)
         self.assertIn("compileSdk = 37", android)
