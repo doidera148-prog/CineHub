@@ -1,12 +1,29 @@
 package com.cinehub.exoplayer
 
+import androidx.window.core.layout.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
+
 /**
- * Responsive dimensions for the native Android shell.
+ * CineHub presentation tokens selected from the AndroidX window size classes.
  *
- * Width is measured in dp (the actual available logical window width), not physical pixels.
- * Compose already applies Android density and font scaling; do not scale sp values by density.
+ * The width and height classifications use Google's recommended WindowSizeClass breakpoints.
+ * Spacing, typography, and image dimensions are product styling tokens: Google does not define
+ * universal values for these individual CineHub components.
  */
 internal enum class CineHubWidthClass {
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+    LARGE,
+    EXTRA_LARGE
+}
+
+internal enum class CineHubHeightClass {
     COMPACT,
     MEDIUM,
     EXPANDED
@@ -14,6 +31,7 @@ internal enum class CineHubWidthClass {
 
 internal data class CineHubDisplayProfile(
     val widthClass: CineHubWidthClass,
+    val heightClass: CineHubHeightClass,
     val contentPaddingDp: Int,
     val verticalPaddingDp: Int,
     val sectionSpacingDp: Int,
@@ -27,10 +45,30 @@ internal data class CineHubDisplayProfile(
     val posterSubtitleSp: Int
 )
 
-internal fun resolveCineHubDisplayProfile(widthDp: Int): CineHubDisplayProfile {
-    return when {
-        widthDp < 360 -> CineHubDisplayProfile(
-            widthClass = CineHubWidthClass.COMPACT,
+internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): CineHubDisplayProfile {
+    val widthClass = when {
+        windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXTRA_LARGE_LOWER_BOUND) ->
+            CineHubWidthClass.EXTRA_LARGE
+        windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_LARGE_LOWER_BOUND) ->
+            CineHubWidthClass.LARGE
+        windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND) ->
+            CineHubWidthClass.EXPANDED
+        windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND) ->
+            CineHubWidthClass.MEDIUM
+        else -> CineHubWidthClass.COMPACT
+    }
+    val heightClass = when {
+        windowSizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_EXPANDED_LOWER_BOUND) ->
+            CineHubHeightClass.EXPANDED
+        windowSizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND) ->
+            CineHubHeightClass.MEDIUM
+        else -> CineHubHeightClass.COMPACT
+    }
+
+    return when (widthClass) {
+        CineHubWidthClass.COMPACT -> CineHubDisplayProfile(
+            widthClass = widthClass,
+            heightClass = heightClass,
             contentPaddingDp = 12,
             verticalPaddingDp = 10,
             sectionSpacingDp = 10,
@@ -43,8 +81,9 @@ internal fun resolveCineHubDisplayProfile(widthDp: Int): CineHubDisplayProfile {
             posterTitleSp = 12,
             posterSubtitleSp = 10
         )
-        widthDp < 600 -> CineHubDisplayProfile(
-            widthClass = CineHubWidthClass.MEDIUM,
+        CineHubWidthClass.MEDIUM -> CineHubDisplayProfile(
+            widthClass = widthClass,
+            heightClass = heightClass,
             contentPaddingDp = 16,
             verticalPaddingDp = 12,
             sectionSpacingDp = 12,
@@ -57,8 +96,11 @@ internal fun resolveCineHubDisplayProfile(widthDp: Int): CineHubDisplayProfile {
             posterTitleSp = 13,
             posterSubtitleSp = 11
         )
-        else -> CineHubDisplayProfile(
-            widthClass = CineHubWidthClass.EXPANDED,
+        CineHubWidthClass.EXPANDED,
+        CineHubWidthClass.LARGE,
+        CineHubWidthClass.EXTRA_LARGE -> CineHubDisplayProfile(
+            widthClass = widthClass,
+            heightClass = heightClass,
             contentPaddingDp = 24,
             verticalPaddingDp = 16,
             sectionSpacingDp = 16,

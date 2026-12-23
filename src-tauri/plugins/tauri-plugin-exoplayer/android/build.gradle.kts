@@ -45,6 +45,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3.adaptive:adaptive:1.3.0")
     // TV Material 1.0.1 inclui a correção de composição que evita ocultar o ExoPlayer em Surface.
     implementation("androidx.tv:tv-material:1.0.1")
     implementation("androidx.media3:media3-exoplayer:1.4.1")

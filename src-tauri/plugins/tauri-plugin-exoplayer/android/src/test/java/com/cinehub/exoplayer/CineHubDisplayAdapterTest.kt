@@ -1,36 +1,83 @@
 package com.cinehub.exoplayer
 
+import androidx.window.core.layout.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CineHubDisplayAdapterTest {
-    @Test
-    fun selectsCompactProfileBelow360Dp() {
-        val profile = resolveCineHubDisplayProfile(widthDp = 359)
-
-        assertEquals(CineHubWidthClass.COMPACT, profile.widthClass)
-        assertEquals(108, profile.posterWidthDp)
-        assertEquals(12, profile.contentPaddingDp)
-    }
+    private fun profile(widthDp: Int, heightDp: Int = 900) =
+        resolveCineHubDisplayProfile(WindowSizeClass(widthDp, heightDp))
 
     @Test
-    fun selectsMediumProfileFrom360Through599Dp() {
+    fun usesOfficialWidthSizeClassBreakpoints() {
         assertEquals(
-            CineHubWidthClass.MEDIUM,
-            resolveCineHubDisplayProfile(360).widthClass
+            CineHubWidthClass.COMPACT,
+            profile(WIDTH_DP_MEDIUM_LOWER_BOUND - 1).widthClass
         )
         assertEquals(
             CineHubWidthClass.MEDIUM,
-            resolveCineHubDisplayProfile(599).widthClass
+            profile(WIDTH_DP_MEDIUM_LOWER_BOUND).widthClass
+        )
+        assertEquals(
+            CineHubWidthClass.EXPANDED,
+            profile(WIDTH_DP_EXPANDED_LOWER_BOUND).widthClass
+        )
+        assertEquals(
+            CineHubWidthClass.LARGE,
+            profile(WIDTH_DP_LARGE_LOWER_BOUND).widthClass
+        )
+        assertEquals(
+            CineHubWidthClass.EXTRA_LARGE,
+            profile(WIDTH_DP_EXTRA_LARGE_LOWER_BOUND).widthClass
         )
     }
 
     @Test
-    fun selectsExpandedProfileFrom600Dp() {
-        val profile = resolveCineHubDisplayProfile(widthDp = 600)
+    fun usesOfficialHeightSizeClassBreakpointsIndependently() {
+        assertEquals(
+            CineHubHeightClass.COMPACT,
+            profile(
+                widthDp = WIDTH_DP_EXPANDED_LOWER_BOUND,
+                heightDp = HEIGHT_DP_MEDIUM_LOWER_BOUND - 1
+            ).heightClass
+        )
+        assertEquals(
+            CineHubHeightClass.MEDIUM,
+            profile(
+                widthDp = WIDTH_DP_EXPANDED_LOWER_BOUND,
+                heightDp = HEIGHT_DP_MEDIUM_LOWER_BOUND
+            ).heightClass
+        )
+        assertEquals(
+            CineHubHeightClass.EXPANDED,
+            profile(
+                widthDp = WIDTH_DP_EXPANDED_LOWER_BOUND,
+                heightDp = HEIGHT_DP_EXPANDED_LOWER_BOUND
+            ).heightClass
+        )
+    }
 
-        assertEquals(CineHubWidthClass.EXPANDED, profile.widthClass)
-        assertEquals(148, profile.posterWidthDp)
-        assertEquals(24, profile.contentPaddingDp)
+    @Test
+    fun largeWidthClassesRetainTheirOfficialClassification() {
+        assertEquals(
+            CineHubWidthClass.LARGE,
+            profile(
+                WIDTH_DP_LARGE_LOWER_BOUND,
+                HEIGHT_DP_EXPANDED_LOWER_BOUND
+            ).widthClass
+        )
+        assertEquals(
+            CineHubWidthClass.EXTRA_LARGE,
+            profile(
+                WIDTH_DP_EXTRA_LARGE_LOWER_BOUND,
+                HEIGHT_DP_EXPANDED_LOWER_BOUND
+            ).widthClass
+        )
     }
 }

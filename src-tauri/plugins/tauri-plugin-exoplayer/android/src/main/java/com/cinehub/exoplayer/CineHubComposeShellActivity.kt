@@ -69,6 +69,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -109,7 +110,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -131,6 +131,13 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.ColorScheme as TvColorScheme
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
+import androidx.window.core.layout.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
@@ -714,7 +721,8 @@ private fun CineHubSettingsScreen(
     onOpenLibrary: () -> Unit,
     onExportDiagnostics: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
-    onUpdaterAction: (String, String) -> Unit = { _, _ -> }
+    onUpdaterAction: (String, String) -> Unit = { _, _ -> },
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
     val settingsContent: @Composable () -> Unit = {
         CineHubComposeSettings(
@@ -725,7 +733,8 @@ private fun CineHubSettingsScreen(
             onOpenLibrary = onOpenLibrary,
             onExportDiagnostics = onExportDiagnostics,
             onTorrentStatsRefresh = onTorrentStatsRefresh,
-            onUpdaterAction = onUpdaterAction
+            onUpdaterAction = onUpdaterAction,
+            windowSizeClass = windowSizeClass
         )
     }
     if (isGoogleTv) {
@@ -1495,11 +1504,10 @@ private fun CineHubComposeAddons(
     payload: String,
     onClose: () -> Unit,
     onAction: (String, String) -> Unit,
-    onManualInstall: (String) -> Unit = { url -> onAction("install", url) }
+    onManualInstall: (String) -> Unit = { url -> onAction("install", url) },
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp
-    )
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
@@ -1711,8 +1719,12 @@ private fun CineHubComposeAddons(
 }
 
 @Composable
-internal fun CineHubComposeTelemetryConsent(onDecision: (Boolean) -> Unit, message: String = "") {
-    val displayProfile = resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
+internal fun CineHubComposeTelemetryConsent(
+    onDecision: (Boolean) -> Unit,
+    message: String = "",
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+) {
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -1958,12 +1970,13 @@ internal fun CineHubComposeSettings(
     onExportDiagnostics: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
     onUpdaterAction: (String, String) -> Unit = { _, _ -> },
-    isGoogleTv: Boolean = false
+    isGoogleTv: Boolean = false,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
     val displayProfile = if (isGoogleTv) {
         null
     } else {
-        resolveCineHubDisplayProfile(LocalConfiguration.current.screenWidthDp)
+        resolveCineHubDisplayProfile(windowSizeClass)
     }
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
@@ -2826,11 +2839,10 @@ private fun CineHubComposeLibrary(
     catalogs: List<PreviewCatalog>,
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit,
-    onRemove: (String) -> Unit
+    onRemove: (String) -> Unit,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp
-    )
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
@@ -2910,11 +2922,10 @@ private fun CineHubComposeStreams(
     message: String = "",
     isBusy: Boolean = false,
     onClose: () -> Unit,
-    onSelect: (Int, String) -> Unit
+    onSelect: (Int, String) -> Unit,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp
-    )
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -3044,11 +3055,10 @@ private fun CineHubComposeStreams(
 private fun CineHubComposeDetailScreen(
     detail: ComposeDetailData,
     onClose: () -> Unit,
-    onSelect: (String, String, String, String) -> Unit
+    onSelect: (String, String, String, String) -> Unit,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp
-    )
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
         mutableStateOf(seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 0)
@@ -3474,7 +3484,8 @@ internal fun CineHubPlatformSessionScreen(
     onDiagnosticsExport: () -> Unit,
     onTorrentStatsRefresh: () -> Unit,
     onHomePreferencesSave: (String) -> Unit,
-    onHomeRetry: (String) -> Unit = {}
+    onHomeRetry: (String) -> Unit = {},
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
     if (snapshot.telemetryConsentRequired) {
         if (isGoogleTv) {
@@ -3485,7 +3496,8 @@ internal fun CineHubPlatformSessionScreen(
             CineHubComposeTheme {
                 CineHubComposeTelemetryConsent(
                     onDecision = onTelemetryConsent,
-                    message = snapshot.message
+                    message = snapshot.message,
+                    windowSizeClass = windowSizeClass
                 )
             }
         }
@@ -3516,7 +3528,8 @@ internal fun CineHubPlatformSessionScreen(
             onOpenLibrary = { onNavigate("library") },
             onExportDiagnostics = onDiagnosticsExport,
             onTorrentStatsRefresh = onTorrentStatsRefresh,
-            onUpdaterAction = onUpdaterAction
+            onUpdaterAction = onUpdaterAction,
+            windowSizeClass = windowSizeClass
         )
         return
     }
@@ -3548,9 +3561,7 @@ internal fun CineHubPlatformSessionScreen(
         }
         return
     }
-    val displayProfile = resolveCineHubDisplayProfile(
-        widthDp = LocalConfiguration.current.screenWidthDp
-    )
+    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
         var selectedCategory by remember { mutableStateOf(initialHomeUiState.selectedCategory) }
@@ -3569,7 +3580,8 @@ internal fun CineHubPlatformSessionScreen(
         if (snapshot.screen == "home" && snapshot.telemetryConsentRequired) {
             CineHubComposeTelemetryConsent(
                 onDecision = onTelemetryConsent,
-                message = snapshot.message
+                message = snapshot.message,
+                windowSizeClass = windowSizeClass
             )
             return@CineHubComposeTheme
         }
@@ -3579,7 +3591,9 @@ internal fun CineHubPlatformSessionScreen(
                 retryLabel = snapshot.streams.retryLabel, options = snapshot.streams.options,
                 errorCount = snapshot.streams.errorCount, message = snapshot.streams.message,
                 isBusy = snapshot.streams.isBusy,
-                onClose = { onNavigate("back") }, onSelect = onStreamPick
+                onClose = { onNavigate("back") },
+                onSelect = onStreamPick,
+                windowSizeClass = windowSizeClass
             )
             return@CineHubComposeTheme
         }
@@ -3588,7 +3602,8 @@ internal fun CineHubPlatformSessionScreen(
                 payload = snapshot.addonsPayload,
                 onClose = { onNavigate("back") },
                 onAction = onAddonAction,
-                onManualInstall = onAddonManualInstall
+                onManualInstall = onAddonManualInstall,
+                windowSizeClass = windowSizeClass
             )
             return@CineHubComposeTheme
         }
@@ -3596,7 +3611,8 @@ internal fun CineHubPlatformSessionScreen(
             CineHubComposeDetailScreen(
                 detail = snapshot.detail,
                 onClose = { onNavigate("back") },
-                onSelect = onStreamSelect
+                onSelect = onStreamSelect,
+                windowSizeClass = windowSizeClass
             )
             return@CineHubComposeTheme
         }
