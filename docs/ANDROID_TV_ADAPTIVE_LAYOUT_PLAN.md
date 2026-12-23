@@ -289,6 +289,7 @@ As páginas abaixo foram consultadas em 22/12/2026. São especificações e refe
 | `9f70452` | Ajusta testes para a tentativa anterior de medição local; substituídos para remover dependência de helper não utilizado na implementação final. | Nenhum run associado ao SHA. | Nenhum artefato visual novo. | Testes intermediários. |
 | `0a6faf8` | Implementação final usa LazyItemScope.fillParentMaxWidth(fraction) + widthIn para dimensionar cada item pela largura da LazyRow; aspectRatio deriva a altura da arte; o card não impõe altura total nem footer fixo. | Nenhum run associado ao SHA. | Nenhuma captura/vídeo do SHA; inspeção visual pendente. | Código final da alteração, ainda não validado por CI/artefatos. |
 | `7384577` | Remove comentário obsoleto sobre footer fixo e esclarece que as métricas restantes no perfil são usadas para miniaturas da Biblioteca. | Nenhum run associado ao SHA. | Nenhuma captura/vídeo do SHA; inspeção visual pendente. | HEAD atual; CI e aceite visual bloqueados por ausência de execução/artefatos. |
+| `f29e049` | Estende o teste instrumentado da Home para conferir a proporção real do pôster e garantir que o card contenha título/subtítulo sem altura total fixa. | Nenhum run associado ao SHA. | Sem screenshots/vídeo novos; inspeção visual pendente. | Teste adicionado, ainda não executado no CI. |
 
 A tabela deve receber uma nova linha para cada commit de implementação e seus artefatos. Não transferir sucesso ou screenshot de SHA anterior para o SHA atual.
 
