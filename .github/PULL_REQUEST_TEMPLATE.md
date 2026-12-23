@@ -52,7 +52,7 @@
 
 **Achados visuais e correções:**
 
-> Para Android TV, distinguir framebuffer físico, density e UI efetiva. O AOSP usa `config_maxUiWidth` por bucket (tvdpi=1280, xhdpi=1920, xxxhdpi=3840); o SDK overlay pode retornar 0. A CI consulta o recurso em runtime. O perfil 4K usa framebuffer 3840×2160 + xxxhdpi 640 dpi, área 960×540 dp e PNG/Activity 3840×2160. Isso não valida por si só superfícies de vídeo 4K ou desempenho de GPU física.
+> Para Android TV, usar o AVD Google TV API 35 x86_64 na CI e distinguir framebuffer físico, density e UI efetiva. O AOSP usa `config_maxUiWidth` por bucket (tvdpi=1280, xhdpi=1920, xxxhdpi=3840); o SDK overlay pode retornar 0. A CI consulta o recurso em runtime. O perfil 4K usa framebuffer 3840×2160 + xxxhdpi 640 dpi, área 960×540 dp e PNG/Activity 3840×2160. Isso não valida por si só superfícies de vídeo 4K ou desempenho de GPU física.
 
 ## Critério de conclusão
 
