@@ -160,8 +160,8 @@ fi
 adb start-server
 set +e
 timeout --signal=TERM --kill-after=30s 480s \
-  android --no-metrics --sdk="$ANDROID_HOME" emulator start --cold --headless "$AVD_NAME" 2>&1 \
-  | tee "$EMULATOR_LOG"
+  android --no-metrics --sdk="$ANDROID_HOME" emulator start --cold --headless "$AVD_NAME" 2>&1 |
+  tee "$EMULATOR_LOG"
 start_status=${PIPESTATUS[0]}
 set -e
 if [ "$start_status" -ne 0 ]; then
