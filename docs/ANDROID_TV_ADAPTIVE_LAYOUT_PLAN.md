@@ -349,12 +349,12 @@ Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 - [Compose — Focus in Compose](https://developer.android.com/develop/ui/compose/touch-input/focus) e [Restore focus](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-restoration) — comportamento padrão, grupos e restauração de foco.
 - [Compose Material 3 Adaptive release notes](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive) — versões e mudanças de API.
 
-
 ### Correção posterior — remoção da proporção fixa dos cards
 
 A auditoria confirmou que aspectRatio(10.5f / 16f) ainda impunha uma geometria universal à arte e que o teste instrumentado validava exatamente essa proporção. Isso contrariava a intenção de adaptação por constraints.
 
 Correção aplicada:
+
 - remover aspectRatio(10.5f / 16f) do artwork da Home;
 - dimensionar a área de arte com LazyItemScope.fillParentMaxHeight(fraction = 0.62f), usando a altura máxima concedida à LazyRow;
 - manter a largura do card proporcional à largura disponível na própria LazyRow, sem os limites arbitrários de 80–220 dp;
