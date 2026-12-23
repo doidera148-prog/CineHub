@@ -318,7 +318,7 @@ As classes de largura e altura são independentes. A documentação indica que l
 
 ### 9.3 Consequências para a implementação existente
 
-A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação usa o modifier oficial LazyItemScope.fillParentMaxWidth(fraction) para receber uma largura relativa às constraints da LazyRow, com limites locais de largura, e aspectRatio para derivar a altura da arte sem medir a janela global. O botão deixa a altura total ser determinada pelo conteúdo, sem footer fixo. O fator 0.154 e os limites de largura são decisões de composição do app, não valores prescritos pelo Google. A proporção 10.5:16 permanece apenas como fallback visual local para a arte de pôster; não é uma recomendação do Google nem uma proporção universal de filme/série/anime.
+A função resolveCineHubTvDisplayProfile(widthDp, heightDp) ainda deriva dimensões estruturais da janela raiz. Para os cards do catálogo, a implementação usa os modifiers oficiais LazyItemScope.fillParentMaxWidth(fraction) e fillParentMaxHeight(fraction) para dimensionar largura e altura da arte a partir das constraints da própria LazyRow, sem impor aspectRatio universal ou medir a janela global. O botão deixa a altura total ser determinada pelo conteúdo, sem footer fixo. O fator 0.154 e os limites de largura são decisões de composição do app, não valores prescritos pelo Google. A proporção 10.5:16 foi removida da Home: a área da arte agora usa LazyItemScope.fillParentMaxHeight(fraction = 0.62f) e largura local da LazyRow. O fator 0.62 é uma decisão de composição do app, não uma recomendação do Google. As dimensões fixas remanescentes em CineHubTvDisplayProfile aplicam-se apenas às miniaturas compactas da Biblioteca.
 
 Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 
@@ -348,3 +348,17 @@ Antes de alterar essa lógica, a implementação deve ser avaliada por nível:
 - [Android TV — Focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system) — estados de foco e indicadores.
 - [Compose — Focus in Compose](https://developer.android.com/develop/ui/compose/touch-input/focus) e [Restore focus](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-restoration) — comportamento padrão, grupos e restauração de foco.
 - [Compose Material 3 Adaptive release notes](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive) — versões e mudanças de API.
+
+
+### Correção posterior — remoção da proporção fixa dos cards
+
+A auditoria confirmou que aspectRatio(10.5f / 16f) ainda impunha uma geometria universal à arte e que o teste instrumentado validava exatamente essa proporção. Isso contrariava a intenção de adaptação por constraints.
+
+Correção aplicada:
+- remover aspectRatio(10.5f / 16f) do artwork da Home;
+- dimensionar a área de arte com LazyItemScope.fillParentMaxHeight(fraction = 0.62f), usando a altura máxima concedida à LazyRow;
+- manter a largura do card proporcional à largura disponível na própria LazyRow, sem os limites arbitrários de 80–220 dp;
+- manter as dimensões da Biblioteca separadas, pois são outro componente/uso;
+- substituir a asserção de proporção fixa por verificações de geometria positiva e largura contida no card.
+
+O fator 0.62 é uma escolha de composição do CineHub para distribuir o espaço disponível, não um valor recomendado pelo Google. A aprovação ainda depende de CI e inspeção visual do SHA produzido por esta correção; não transferir evidências dos SHAs anteriores.
