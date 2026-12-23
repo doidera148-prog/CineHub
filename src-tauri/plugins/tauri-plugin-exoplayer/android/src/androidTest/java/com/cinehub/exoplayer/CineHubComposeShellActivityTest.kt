@@ -2002,11 +2002,30 @@ class CineHubComposeShellActivityTest {
                 ratingBounds.left >= posterBounds.left - 1f &&
                 ratingBounds.right <= posterBounds.right + 1f
         )
+        assertTrue(
+            "Poster must preserve the documented local fallback ratio 10.5:16: " +
+                "poster=$posterBounds",
+            kotlin.math.abs(posterBounds.width / posterBounds.height - 10.5f / 16f) < 0.02f
+        )
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot
         val focusedCardBounds = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
             .fetchSemanticsNode().boundsInRoot
+        val titleBounds = composeRule.onNodeWithTag(
+            "compose-tv-catalog-title-tv-expand-1",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val subtitleBounds = composeRule.onNodeWithTag(
+            "compose-tv-catalog-subtitle-tv-expand-1",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Card height must contain its title and subtitle without a fixed footer: " +
+                "card=$focusedCardBounds title=$titleBounds subtitle=$subtitleBounds",
+            focusedCardBounds.bottom >= titleBounds.bottom - 1f &&
+                focusedCardBounds.bottom >= subtitleBounds.bottom - 1f
+        )
         assertTrue(
             "Focused TV card is clipped above the catalog viewport: " +
                 "card=$focusedCardBounds viewport=$catalogViewportBounds",
