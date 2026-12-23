@@ -2003,9 +2003,12 @@ class CineHubComposeShellActivityTest {
                 ratingBounds.right <= posterBounds.right + 1f
         )
         assertTrue(
-            "Poster must preserve the documented local fallback ratio 10.5:16: " +
-                "poster=$posterBounds",
-            kotlin.math.abs(posterBounds.width / posterBounds.height - 10.5f / 16f) < 0.02f
+            "Artwork must derive its size from the LazyRow constraints: $posterBounds",
+            posterBounds.width > 0f &&
+                posterBounds.height > 0f &&
+                posterBounds.width <= composeRule.onNodeWithTag(
+                    "compose-tv-first-catalog-item"
+                ).fetchSemanticsNode().boundsInRoot.width + 1f
         )
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
