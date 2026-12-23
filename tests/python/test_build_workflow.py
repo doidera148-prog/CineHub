@@ -861,7 +861,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "/usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64",
             cache_step,
         )
-        self.assertIn("google-tv-api36-x86_64-density-overlay-v1", cache_step)
+        self.assertIn("google-tv-api36-x86_64-r4-density-overlay-v1", cache_step)
         self.assertNotIn("~/.android/avd/", cache_step)
         self.assertIn("userdata-qemu.img.qcow2", cache_step)
 
