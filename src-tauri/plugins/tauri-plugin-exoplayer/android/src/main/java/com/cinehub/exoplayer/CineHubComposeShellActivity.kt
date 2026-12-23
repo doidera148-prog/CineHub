@@ -4375,13 +4375,14 @@ private fun CineHubTvArtwork(
     title: String,
     description: String,
     fallbackTestTag: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
 ) {
     SubcomposeAsyncImage(
         model = model,
         contentDescription = description,
         modifier = modifier,
-        contentScale = ContentScale.Crop
+        contentScale = contentScale
     ) {
         if (painter.state is AsyncImagePainter.State.Success) {
             SubcomposeAsyncImageContent()
@@ -6002,7 +6003,8 @@ internal fun CineHubTvSessionScreen(
                                                             description = "Pôster de ${item.title}",
                                                             fallbackTestTag =
                                                                 "compose-tv-card-artwork-fallback-${item.id}",
-                                                            modifier = Modifier.fillMaxSize()
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            contentScale = ContentScale.Fit
                                                         )
                                                         if (cardFocused && cardHasPreview) {
                                                             Box(
