@@ -6,11 +6,14 @@ import org.junit.Test
 
 class CineHubTvDisplayAdapterTest {
     @Test
-    fun referenceTvCanvasUsesAndroidTvSafeAreaAndBaselineDimensions() {
+    fun referenceTvCanvasUsesGoogleOverscanMarginsAndCineHubBaselineMetrics() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540)
 
+        // Google TV layout guidance: 5% overscan-safe margins on a 960x540 dp canvas.
         assertEquals(48, profile.safeHorizontalMarginDp)
         assertEquals(27, profile.safeVerticalMarginDp)
+
+        // These component dimensions are CineHub presentation tokens, not Google mandates.
         assertEquals(164, profile.navigationRailWidthDp)
         assertEquals(24, profile.navigationGapDp)
         assertEquals(97, profile.featuredHeroHeightDp)
@@ -44,6 +47,22 @@ class CineHubTvDisplayAdapterTest {
     }
 
     @Test
+    fun libraryArtworkScalesIndependentlyOfHomeCatalogSizing() {
+        val smaller = resolveCineHubTvDisplayProfile(widthDp = 720, heightDp = 405)
+        val reference = resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540)
+        val larger = resolveCineHubTvDisplayProfile(widthDp = 1920, heightDp = 1080)
+
+        assertEquals(35, smaller.libraryPosterWidthDp)
+        assertEquals(53, smaller.libraryPosterHeightDp)
+        assertEquals(45, reference.libraryPosterWidthDp)
+        assertEquals(69, reference.libraryPosterHeightDp)
+        assertEquals(89, larger.libraryPosterWidthDp)
+        assertEquals(136, larger.libraryPosterHeightDp)
+        assertTrue(smaller.libraryPosterWidthDp < reference.libraryPosterWidthDp)
+        assertTrue(reference.libraryPosterWidthDp < larger.libraryPosterWidthDp)
+    }
+
+    @Test
     fun standardTvResolutionDensitiesKeepWindowMetricsEquivalentInDp() {
         // The reference TV canvas is 960x540 dp. 720p/tvdpi rounds to 962x541 dp;
         // 1080p/xhdpi and 4K/xxxhdpi resolve to 960x540 dp.
@@ -67,11 +86,16 @@ class CineHubTvDisplayAdapterTest {
             )
             assertTrue(
                 "navigation rail width should vary by at most 1 dp for profile $index",
-                kotlin.math.abs(profile.navigationRailWidthDp - reference.navigationRailWidthDp) <= 1
+                kotlin.math.abs(
+                    profile.navigationRailWidthDp - reference.navigationRailWidthDp
+                ) <= 1
             )
             assertEquals(reference.navigationGapDp, profile.navigationGapDp)
             assertEquals(reference.featuredHeroHeightDp, profile.featuredHeroHeightDp)
-            assertEquals(reference.compactFeaturedHeroHeightDp, profile.compactFeaturedHeroHeightDp)
+            assertEquals(
+                reference.compactFeaturedHeroHeightDp,
+                profile.compactFeaturedHeroHeightDp
+            )
             assertEquals(reference.heroLogoHeightDp, profile.heroLogoHeightDp)
             assertEquals(reference.libraryPosterWidthDp, profile.libraryPosterWidthDp)
             assertEquals(reference.libraryPosterHeightDp, profile.libraryPosterHeightDp)

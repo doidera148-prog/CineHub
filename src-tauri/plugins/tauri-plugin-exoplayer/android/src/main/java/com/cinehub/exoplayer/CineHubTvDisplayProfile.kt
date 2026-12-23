@@ -9,6 +9,11 @@ package com.cinehub.exoplayer
 
 import kotlin.math.roundToInt
 
+private const val LIBRARY_LAYOUT_WIDTH_FRACTION = 0.154f
+private const val LIBRARY_LAYOUT_HEIGHT_FRACTION = 0.19f
+private const val LIBRARY_POSTER_WIDTH_FRACTION = 0.4324f
+private const val LIBRARY_POSTER_HEIGHT_TO_WIDTH_RATIO = 16f / 10.5f
+
 internal data class CineHubTvDisplayProfile(
     val safeHorizontalMarginDp: Int,
     val safeVerticalMarginDp: Int,
@@ -43,17 +48,18 @@ internal fun resolveCineHubTvDisplayProfile(
         availableWidth - 2 * safeHorizontalMargin - navigationRailWidth - navigationGap
         ).coerceAtLeast(80)
 
-    // Keep the existing reference dimensions only for compact Library thumbnails.
-    // Home catalog cards are measured by LazyItemScope from their own parent constraints.
-    val cardWidth = minOf(
-        (availableWidth * 0.154f).roundToInt().coerceAtLeast(80),
-        (availableHeight * 0.18f).roundToInt().coerceAtLeast(80),
+    // Library artwork has its own adaptive envelope, separate from Home cards.
+    // The fractions below are CineHub presentation tokens, not Google mandates.
+    // Home cards measure against their LazyRow constraints; reusing that height
+    // fraction here would silently resize Library posters when Home changes.
+    val libraryLayoutWidth = minOf(
+        (availableWidth * LIBRARY_LAYOUT_WIDTH_FRACTION).roundToInt().coerceAtLeast(80),
+        (availableHeight * LIBRARY_LAYOUT_HEIGHT_FRACTION).roundToInt().coerceAtLeast(80),
         catalogWidth
     ).coerceIn(80, 220)
-    val posterHeight = (cardWidth * (16f / 10.5f)).roundToInt()
-    // Library thumbnails keep the existing reference poster dimensions.
-    val libraryPosterWidth = (cardWidth * 0.4324f).roundToInt()
-    val libraryPosterHeight = (libraryPosterWidth * (16f / 10.5f)).roundToInt()
+    val libraryPosterWidth = (libraryLayoutWidth * LIBRARY_POSTER_WIDTH_FRACTION).roundToInt()
+    val libraryPosterHeight =
+        (libraryPosterWidth * LIBRARY_POSTER_HEIGHT_TO_WIDTH_RATIO).roundToInt()
 
     return CineHubTvDisplayProfile(
         safeHorizontalMarginDp = safeHorizontalMargin,
