@@ -5103,14 +5103,20 @@ internal fun CineHubTvSessionScreen(
                     TvText("Personalizar Home")
                 }
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .focusRequester(rootFocusRequester)
-                    .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
+            BoxWithConstraints(
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
+                // This is the actual content viewport after the rail and safe margins.
+                // Catalog cards must not size themselves from the full activity window.
+                val catalogCardWidthDp = resolveCineHubTvCatalogCardWidth(maxWidth.value.toInt())
+                val catalogPosterHeightDp = resolveCineHubTvCatalogPosterHeight(catalogCardWidthDp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusRequester(rootFocusRequester)
+                        .focusGroup(),
+                    verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
+                ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (snapshot.screen != "home") {
                     TvText(
@@ -5928,8 +5934,7 @@ internal fun CineHubTvSessionScreen(
                                                 contentPadding = PaddingValues(0.dp),
                                                 modifier = Modifier
                                                     .animateContentSize()
-                                                    .width(displayProfile.catalogCardWidthDp.dp)
-                                                    .height(displayProfile.catalogCardHeightDp.dp)
+                                                    .width(catalogCardWidthDp.dp)
                                                     .focusRequester(itemFocusRequester)
                                                     .then(catalogFocusModifier)
                                                     .onGloballyPositioned {
@@ -5993,7 +5998,7 @@ internal fun CineHubTvSessionScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .height(displayProfile.catalogPosterHeightDp.dp)
+                                                            .height(catalogPosterHeightDp.dp)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .testTag("compose-tv-card-artwork-${item.id}")
                                                     ) {
@@ -6030,7 +6035,7 @@ internal fun CineHubTvSessionScreen(
                                                             ) {
                                                                 if (
                                                                     item.genres.isNotEmpty() &&
-                                                                        displayProfile.catalogCardWidthDp >= 100
+                                                                        catalogCardWidthDp >= 100
                                                                 ) {
                                                                     TvText(
                                                                         item.genres.take(3)
@@ -6101,6 +6106,7 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
             }
+                }
             }
         }
     }
