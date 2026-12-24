@@ -545,38 +545,35 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
 
-        self.assertIn('node-version: "24"', android)
         self.assertIn(
-            "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
-            android,
-        )
-        self.assertIn(
-            '          INPUT_API-LEVEL: "37.0"\n'
-            '          INPUT_SYSTEM-IMAGE-API-LEVEL: "36"',
+            "uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
             action_step,
         )
+        self.assertEqual(
+            self.workflow.count("uses: reactivecircus/android-emulator-runner@"),
+            1,
+        )
         for required in (
-            "REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731",
-            "https://github.com/ReactiveCircus/android-emulator-runner.git",
-            'INPUT_API-LEVEL: "37.0"',
-            'INPUT_SYSTEM-IMAGE-API-LEVEL: "36"',
-            "INPUT_TARGET: google-tv",
-            "INPUT_ARCH: x86_64",
-            "INPUT_PROFILE: tv_1080p",
-            "INPUT_AVD-NAME: cinehub_google_tv_api36",
-            'INPUT_FORCE-AVD-CREATION: "true"',
-            'INPUT_CORES: "2"',
-            "INPUT_RAM-SIZE: 1536M",
-            "INPUT_HEAP-SIZE: 256M",
-            'INPUT_EMULATOR-PORT: "5554"',
-            'INPUT_EMULATOR-BOOT-TIMEOUT: "600"',
-            'INPUT_EMULATOR-OPTIONS: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"',
-            'INPUT_DISABLE-LINUX-HW-ACCEL: "false"',
-            'INPUT_DISABLE-ANIMATIONS: "false"',
-            'INPUT_PRE-EMULATOR-LAUNCH-SCRIPT: "bash .github/scripts/configure-google-tv-avd.sh"',
-            'INPUT_SCRIPT: "bash tests/android/run-google-tv-emulator.sh"',
-            "npm ci --omit=dev --ignore-scripts",
-            'node "$action_dir/lib/main.js"',
+            'api-level: "37.0"',
+            'system-image-api-level: "36"',
+            "target: google-tv",
+            "arch: x86_64",
+            "profile: tv_1080p",
+            "avd-name: cinehub_google_tv_api36",
+            "force-avd-creation: true",
+            "cores: 2",
+            'ram-size: "1536M"',
+            'heap-size: "256M"',
+            'emulator-port: "5554"',
+            'emulator-boot-timeout: "600"',
+            'emulator-options: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"',
+            "disable-linux-hw-accel: false",
+            "disable-animations: false",
+            "disable-spellchecker: false",
+            "enable-hw-keyboard: false",
+            "channel: stable",
+            "pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh",
+            "script: bash tests/android/run-google-tv-emulator.sh",
             "-gpu auto",
         ):
             with self.subTest(action_input=required):
@@ -1092,7 +1089,7 @@ fi
             "- name: Provisionar Google TV real com ReactiveCircus", 1
         )[1].split("- name: Testes instrumentados e gravação em emulador mobile", 1)[0]
         self.assertRegex(action_step, r"(?m)^        timeout-minutes: 18$")
-        self.assertIn('INPUT_EMULATOR-BOOT-TIMEOUT: "600"', action_step)
+        self.assertIn('emulator-boot-timeout: "600"', action_step)
 
         google_tv_script = (
             ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
