@@ -132,38 +132,27 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Instalar Android CLI e componentes usados pelo build
+      - name: Formatar Kotlin com KtLint
         run: |
           set -euo pipefail
-          bash .github/scripts/install-android-cli.sh
-          packages=("platform-tools" "platforms/android-37.0" "build-tools/36.0.0" "ndk/27.0.12077973")
-          for attempt in 1 2 3; do
-            set +e
-            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
-            status=${PIPESTATUS[1]}
-            set -e
-            if [[ "$status" -eq 0 ]]; then break; fi
-            if [[ "$attempt" -eq 3 ]]; then exit "$status"; fi
-            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
-            sleep $((attempt * 10))
-          done
-
-      - name: Gerar projeto Android e formatar Kotlin com KtLint
-        run: |
-          set -euo pipefail
-          cargo install tauri-cli --version "2.12.5" --locked --force
-          (
-            cd src-tauri
-            cargo tauri android init --ci
-            # Tauri documents that android init does not generate all Gradle
-            # integration files; the Android build command completes them.
-            # Reuse the same APK build entry point as the repository CI.
-            cargo tauri android build --apk --split-per-abi
+          # Match ktlint-gradle 12.1.2's default KtLint engine version.
+          version="1.5.0"
+          ktlint="$RUNNER_TEMP/ktlint"
+          curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 10 --max-time 120 --retry 3 --retry-all-errors \
+            --output "$ktlint" \
+            "https://github.com/pinterest/ktlint/releases/download/${version}/ktlint"
+          chmod 0755 "$ktlint"
+          mapfile -d '' files < <(
+            find \
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src \
+              src-tauri/plugins/tauri-plugin-android-updater/android/src \
+              -type f \( -name '*.kt' -o -name '*.kts' \) -print0
           )
-          cd src-tauri/gen/android
-          test -s tauri.settings.gradle
-          ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-exoplayer:ktlintFormat
-          ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-android-updater:ktlintFormat
+          if (("${#files[@]}" > 0)); then
+            "$ktlint" --format "${files[@]}"
+            "$ktlint" "${files[@]}"
+          fi
 
       - name: Validar diff e remover o workflow temporário
         run: |
