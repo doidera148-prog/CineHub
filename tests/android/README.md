@@ -8,7 +8,6 @@
 
 Os scripts Bash alterados são analisados com ShellCheck (`--severity=warning`) e formatados/verificados com shfmt. A Android CLI é instalada localmente para o usuário do runner, sem privilégios elevados. Build e CodeQL instalam os pacotes SDK pela Android CLI usando caminhos com barras.
 
-
 O Device Manager do Android Studio documenta perfis Android TV/Google TV e a criação/importação de perfis personalizados pela interface: [criar e gerenciar AVDs](https://developer.android.com/studio/run/managing-avds). Isso não equivale a uma interface headless documentada pela Android CLI. Também não é possível contornar a lacuna com Gradle Managed Devices: o código atual do Android Gradle Plugin rejeita explicitamente perfis/imagens Wear, TV e Automotive ([validação no código-fonte do Android Gradle Plugin](https://android.googlesource.com/platform/tools/base/+/3a6e5387f10c029789efdbd7a27060f76bf060c6/build-system/gradle-core/src/main/java/com/android/build/gradle/internal/tasks/ManagedDeviceInstrumentationTestSetupTask.kt)). `avdmanager` está obsoleto e o Google orienta usar a Android CLI para gestão de AVDs ([avdmanager](https://developer.android.com/tools/avdmanager)).
 
 Até a CLI disponibilizar `tv_1080p` ou documentar uma API headless suportada para perfis TV personalizados, a etapa deve continuar falhando explicitamente. Não marque o job como aprovado, não use um perfil de telefone/tablet como substituto e não edite `config.ini` para fingir que um perfil genérico é Google TV.
