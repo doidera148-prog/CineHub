@@ -429,12 +429,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
         self.assertIn("api(composeBom)", gradle)
-        self.assertIn(
-            "sourceCompatibility = JavaVersion.VERSION_17", gradle
-        )
-        self.assertIn(
-            "targetCompatibility = JavaVersion.VERSION_17", gradle
-        )
+        self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", gradle)
+        self.assertIn("targetCompatibility = JavaVersion.VERSION_17", gradle)
         self.assertIn('jvmTarget = JvmTarget.fromTarget("17")', gradle)
         self.assertNotIn("kotlinOptions", gradle)
         self.assertIn(
