@@ -27,7 +27,7 @@ if [[ -z "$ANDROID_BIN" || ! -x "$ANDROID_BIN" ]]; then
 fi
 
 ANDROID_BIN_DIR="$(dirname "$ANDROID_BIN")"
-echo "$ANDROID_BIN_DIR" >> "$GITHUB_PATH"
+echo "$ANDROID_BIN_DIR" >>"$GITHUB_PATH"
 export PATH="$ANDROID_BIN_DIR:$PATH"
 
 command -v android
