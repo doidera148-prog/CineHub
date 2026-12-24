@@ -909,7 +909,7 @@ fi
             "lint": "runs-on: ubuntu-24.04",
             "web-smoke": "runs-on: ubuntu-24.04",
             "desktop": "runs-on: ${{ matrix.platform }}",
-            "android": "runs-on: ubuntu-24.04",
+            "android": "runs-on: ubuntu-latest",
         }
         for name, runner_line in expected_runners.items():
             with self.subTest(job=name):
@@ -2128,7 +2128,7 @@ inspect_node(root)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
         self.assertIn("needs.android.result == 'success'", release)
-        self.assertIn("runs-on: ubuntu-24.04", android)
+        self.assertIn("runs-on: ubuntu-latest", android)
 
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
