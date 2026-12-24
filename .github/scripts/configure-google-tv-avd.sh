@@ -86,3 +86,22 @@ cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
   echo "cpu_cores=2"
   echo "gpu_mode=auto"
 } >"$EVIDENCE_DIR/google-tv-avd-profile.txt"
+
+# Start the host ADB daemon before ReactiveCircus launches the emulator.
+# The action sends KEYCODE_MENU after sys.boot_completed; the host server
+# must already be accepting clients when the emulator registers on port 5037.
+if ! adb start-server >"$EVIDENCE_DIR/google-tv-adb-server-start.txt" 2>&1; then
+  echo "::error::Não foi possível iniciar o daemon ADB antes do boot Google TV."
+  cat "$EVIDENCE_DIR/google-tv-adb-server-start.txt"
+  exit 1
+fi
+if ! adb devices -l >"$EVIDENCE_DIR/google-tv-adb-host-before-boot.txt" 2>&1; then
+  echo "::error::O daemon ADB não respondeu antes do boot Google TV."
+  cat "$EVIDENCE_DIR/google-tv-adb-host-before-boot.txt"
+  exit 1
+fi
+if ! grep -Fqx "List of devices attached" "$EVIDENCE_DIR/google-tv-adb-host-before-boot.txt"; then
+  echo "::error::Resposta inesperada do daemon ADB antes do boot Google TV."
+  cat "$EVIDENCE_DIR/google-tv-adb-host-before-boot.txt"
+  exit 1
+fi

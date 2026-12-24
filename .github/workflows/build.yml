@@ -1278,6 +1278,8 @@ jobs:
           printf 'Certificados SHA-256 dos signatários:\n%s\n' "$reference_signers"
       - name: Testar recuperação de falhas transitórias do ADB
         run: bash tests/android/test-adb-shell-retry.sh
+      - name: Validar bootstrap do ADB Google TV
+        run: bash tests/android/test-google-tv-avd-bootstrap.sh
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
