@@ -1,0 +1,58 @@
+name: Temporary Marco 1 formatting
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - .github/workflows/temporary-format-marco1.yml
+      - .github/scripts/google-tv-avd-config.sh
+      - tests/android/test-google-tv-avd-runtime-config.sh
+      - tests/python/test_build_workflow.py
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Format only Marco 1 CI regression files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_ACTOR" == "github-actions[bot]" ]]; then
+            echo "Commit do formatador já foi publicado; nenhuma nova formatação necessária."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y shfmt
+          python3 -m pip install --user ruff==0.14.10
+          export PATH="$HOME/.local/bin:$PATH"
+          shfmt -w -i 2 -ci \
+            .github/scripts/google-tv-avd-config.sh \
+            tests/android/test-google-tv-avd-runtime-config.sh
+          ruff format tests/python/test_build_workflow.py
+          shfmt -d -i 2 -ci \
+            .github/scripts/google-tv-avd-config.sh \
+            tests/android/test-google-tv-avd-runtime-config.sh
+          ruff format --check tests/python/test_build_workflow.py
+          git diff --check
+          if git diff --quiet -- \
+            .github/scripts/google-tv-avd-config.sh \
+            tests/android/test-google-tv-avd-runtime-config.sh \
+            tests/python/test_build_workflow.py; then
+            echo "Os arquivos já estão formatados."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            .github/scripts/google-tv-avd-config.sh \
+            tests/android/test-google-tv-avd-runtime-config.sh \
+            tests/python/test_build_workflow.py
+          git commit -m "style(ci): format Marco 1 AVD regression checks"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

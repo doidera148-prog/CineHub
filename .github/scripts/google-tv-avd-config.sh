@@ -5,11 +5,23 @@ read_google_tv_avd_config_value() {
   local config_file="$1"
   local key="$2"
 
-  awk -F= -v key="$key" '
-    $1 == key {
-      count++
-      value = substr($0, index($0, "=") + 1)
+  awk -v key="$key" '
+    function trim(value, cleaned) {
+      cleaned = value
+      sub(/^[[:space:]]+/, "", cleaned)
+      sub(/[[:space:]]+$/, "", cleaned)
+      return cleaned
     }
+
+    index($0, "=") {
+      separator = index($0, "=")
+      config_key = trim(substr($0, 1, separator - 1))
+      if (config_key == key) {
+        count++
+        value = trim(substr($0, separator + 1))
+      }
+    }
+
     END {
       if (count != 1) {
         exit 1
