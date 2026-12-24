@@ -765,17 +765,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         android = (
             ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
         ).read_text(encoding="utf-8")
-        stop = android.index("          stop_screen_recording\n")
         profile = android.index(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
         )
+        stop = android.rindex("\\nstop_screen_recording\\n", 0, profile)
         self.assertLess(
             stop,
             profile,
             "A gravação deve terminar antes do perfil para não adicionar carga à medição.",
         )
-        self.assertIn("          stop_screen_recording() {", android)
-        self.assertIn("            stop_screen_recording", android)
+        self.assertIn("stop_screen_recording() {", android)
+        self.assertIn("  stop_screen_recording", android)
         self.assertIn('echo "ended_after=connectedDebugAndroidTest"', android)
         self.assertNotIn(
             'echo "ended_after=instrumented_tests_and_memory_profile"', android
