@@ -10,6 +10,7 @@ CONFIG_RESTORE_REQUIRED=false
 ORIGINAL_FONT_SCALE=""
 ORIGINAL_DENSITY_OVERRIDE=""
 ORIGINAL_NAV_OVERLAY=""
+AVD_IMAGE_RELATIVE=""
 
 restore_device_configuration() {
   if [ -n "$ORIGINAL_FONT_SCALE" ]; then
@@ -68,8 +69,9 @@ cleanup() {
     android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$MOBILE_SERIAL" >/dev/null 2>&1 || true
   fi
   {
-    echo "device_profile=Android 15 mobile phone API 35"
+    echo "device_profile=Android CLI medium_phone"
     echo "avd=medium_phone"
+    echo "android_system_image=$AVD_IMAGE_RELATIVE"
     echo "resolution=1080x1920"
     echo "density=420"
     echo "run_id=$GITHUB_RUN_ID"
@@ -85,10 +87,10 @@ trap cleanup EXIT
 # Desliga os AVDs ativos pela Android CLI oficial antes de iniciar o celular.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-for serial in $(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}'); do
+while IFS= read -r serial; do
   android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$serial" || true
-done
-for attempt in $(seq 1 30); do
+done < <(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}')
+for ((attempt = 1; attempt <= 30; attempt++)); do
   if ! adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
     break
   fi
@@ -97,12 +99,6 @@ done
 if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
   echo "::error::Um emulador anterior não encerrou antes da inicialização mobile."
   adb devices -l
-  exit 1
-fi
-
-image_dir="$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
-if [ ! -d "$image_dir" ]; then
-  echo "::error::A imagem Android 15 Google APIs x86_64 não foi instalada pelo step de SDK."
   exit 1
 fi
 
@@ -122,9 +118,15 @@ if ! grep -Fq "$AVD_NAME" "$RUNNER_TEMP/cinehub-mobile-avd-list.txt"; then
   echo "::error::A Android CLI não listou o AVD mobile criado."
   exit 1
 fi
-if ! grep -Eq '(^|/)system-images/android-35/google_apis/x86_64/?$' "$AVD_DIR/config.ini"; then
-  echo "::error::O AVD medium_phone não usa a imagem Android 15 Google APIs x86_64 esperada."
+AVD_IMAGE_RELATIVE="$(sed -n 's/^image\.sysdir\.1=//p' "$AVD_DIR/config.ini")"
+AVD_IMAGE_RELATIVE="${AVD_IMAGE_RELATIVE%/}"
+if [[ ! "$AVD_IMAGE_RELATIVE" =~ ^system-images/android-[0-9]+/google_apis(_playstore)?/x86_64$ ]]; then
+  echo "::error::A Android CLI selecionou uma imagem incompatível com o perfil Mobile."
   grep -E '^(image\.sysdir\.1|tag\.id|tag\.display|hw\.device\.name)=' "$AVD_DIR/config.ini" || true
+  exit 1
+fi
+if [[ ! -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE" ]]; then
+  echo "::error::A imagem selecionada pelo AVD não existe no SDK: $AVD_IMAGE_RELATIVE"
   exit 1
 fi
 
@@ -169,7 +171,7 @@ if [ "$start_status" -ne 0 ]; then
   tail -n 200 "$EMULATOR_LOG" || true
   exit "$start_status"
 fi
-for attempt in $(seq 1 60); do
+for ((attempt = 1; attempt <= 60; attempt++)); do
   MOBILE_SERIAL=$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')
   [ -n "$MOBILE_SERIAL" ] && break
   sleep 5
@@ -180,7 +182,7 @@ if [ -z "$MOBILE_SERIAL" ]; then
   exit 1
 fi
 
-for attempt in $(seq 1 96); do
+for ((attempt = 1; attempt <= 96; attempt++)); do
   booted=$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
   [ "$booted" = "1" ] && break
   sleep 5
@@ -425,7 +427,7 @@ if [ -n "$app_pid" ]; then
         return 1
       fi
 
-      for attempt in $(seq 1 20); do
+      for ((attempt = 1; attempt <= 20; attempt++)); do
         if ! check_app_alive "ao trazer MainActivity ao foreground ($stage)"; then
           return 1
         fi
@@ -469,7 +471,7 @@ if [ -n "$app_pid" ]; then
       local previous_cleanups="$3"
       local previous_relaunches="$4"
       local rebinds=0 cleanups=0 relaunches=0 resumed_activity=""
-      for attempt in $(seq 1 30); do
+      for ((attempt = 1; attempt <= 30; attempt++)); do
         if ! check_app_alive "após recriação Tauri por $stage"; then
           return 1
         fi

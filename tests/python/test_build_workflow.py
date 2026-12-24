@@ -396,7 +396,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         for workflow_name, workflow in (("build", android), ("CodeQL", codeql)):
             with self.subTest(workflow=workflow_name):
-                self.assertIn('"platforms;android-37.0"', workflow)
+                self.assertIn('"platforms/android-37.0"', workflow)
                 self.assertIn(
                     'test -d "$ANDROID_HOME/platforms/android-37.0"', workflow
                 )
@@ -496,10 +496,18 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )[1].split("# Inicia o app no baseline 720p;", 1)[0]
 
         self.assertIn(
-            "https://dl.google.com/android/cli/latest/linux_x86_64/install_root.sh",
-            install,
+            "bash .github/scripts/install-android-cli.sh", install
         )
-        self.assertIn("android --no-metrics --sdk=", install)
+        cli_installer = (
+            ROOT / ".github" / "scripts" / "install-android-cli.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "https://dl.google.com/android/cli/latest/linux_x86_64/install.sh",
+            cli_installer,
+        )
+        self.assertNotIn("install_root.sh", cli_installer)
+        self.assertNotIn("sudo", cli_installer)
+        self.assertIn('echo "$ANDROID_BIN_DIR" >> "$GITHUB_PATH"', cli_installer)
         self.assertIn("emulator create --list-profiles", startup)
         self.assertIn('grep -Fq "tv_1080p"', startup)
         self.assertIn("emulator create tv_1080p", startup)
@@ -524,7 +532,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )[0]
 
         self.assertLess(
-            android.index("- name: Instalar Android CLI oficial"),
+            android.index("- name: Instalar Android CLI oficial sem privilégios elevados"),
             android.index("- name: Android SDK e NDK"),
         )
         self.assertIn(
@@ -540,13 +548,47 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             'grep -Fq "medium_phone"',
             'emulator create "$AVD_NAME"',
             "emulator list --long",
-            "system-images/android-35/google_apis/x86_64",
+            'AVD_IMAGE_RELATIVE="$(sed -n \'s/^image\\.sysdir\\.1=//p\' "$AVD_DIR/config.ini")"',
+            "google_apis(_playstore)?/x86_64",
+            'test -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE"',
             "emulator start --cold --headless",
             'emulator stop "$serial"',
             'emulator stop "$MOBILE_SERIAL"',
         ):
             with self.subTest(required=required):
                 self.assertIn(required, mobile)
+
+    def test_linux_shell_lint_runs_shellcheck_and_shfmt(self):
+        shell_lint = self.workflow.split(
+            "- name: Formatação de scripts shell (shfmt)", 1
+        )[1].split("- name: Formatação TOML", 1)[0]
+
+        self.assertIn("install -y shellcheck shfmt", shell_lint)
+        self.assertIn(
+            'shellcheck --severity=warning -x "${files[@]}"', shell_lint
+        )
+        self.assertIn('shfmt -d -i 2 -ci "${files[@]}"', shell_lint)
+
+    def test_android_cli_is_installed_user_locally_in_build_and_codeql(self):
+        android = job_block(self.workflow, "android")
+        codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
+            encoding="utf-8"
+        )
+        helper = (
+            ROOT / ".github" / "scripts" / "install-android-cli.sh"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("bash .github/scripts/install-android-cli.sh", android)
+        self.assertIn("bash .github/scripts/install-android-cli.sh", codeql)
+        self.assertIn("linux_x86_64/install.sh", helper)
+        self.assertNotIn("install_root.sh", helper)
+        self.assertNotIn("sudo", helper)
+        self.assertIn('echo "$ANDROID_BIN_DIR" >> "$GITHUB_PATH"', helper)
+        self.assertNotIn("sdkmanager", android)
+        self.assertNotIn("sdkmanager", codeql)
+        self.assertIn(
+            'android --no-metrics --sdk="$ANDROID_HOME" sdk install', codeql
+        )
 
     def test_mobile_avd_tests_run_after_tv_provisioning_failure_when_apk_signed(
         self,
@@ -1108,8 +1150,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(step=marker):
                 self.assertIn(marker, android)
         self.assertGreaterEqual(android.count("set -euo pipefail"), 4)
-        self.assertIn("system-images/android-35/google_apis/x86_64", android)
+        self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
         self.assertIn('AVD_NAME="medium_phone"', mobile)
+        self.assertIn("AVD_IMAGE_RELATIVE", mobile)
         for lifecycle_trigger in (
             "wm density 520",
             "settings put system font_scale 1.3",

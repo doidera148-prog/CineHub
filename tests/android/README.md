@@ -4,11 +4,16 @@
 
 ## Gerenciamento do emulador no CI
 
+## Ferramentas de shell no CI Linux
+
+Os scripts Bash alterados são analisados com ShellCheck (`--severity=warning`) e formatados/verificados com shfmt. A Android CLI é instalada localmente para o usuário do runner, sem privilégios elevados. Build e CodeQL instalam os pacotes SDK pela Android CLI usando caminhos com barras.
+
+
 O Device Manager do Android Studio documenta perfis Android TV/Google TV e a criação/importação de perfis personalizados pela interface: [criar e gerenciar AVDs](https://developer.android.com/studio/run/managing-avds). Isso não equivale a uma interface headless documentada pela Android CLI. Também não é possível contornar a lacuna com Gradle Managed Devices: o código atual do Android Gradle Plugin rejeita explicitamente perfis/imagens Wear, TV e Automotive ([validação no código-fonte do Android Gradle Plugin](https://android.googlesource.com/platform/tools/base/+/3a6e5387f10c029789efdbd7a27060f76bf060c6/build-system/gradle-core/src/main/java/com/android/build/gradle/internal/tasks/ManagedDeviceInstrumentationTestSetupTask.kt)). `avdmanager` está obsoleto e o Google orienta usar a Android CLI para gestão de AVDs ([avdmanager](https://developer.android.com/tools/avdmanager)).
 
 Até a CLI disponibilizar `tv_1080p` ou documentar uma API headless suportada para perfis TV personalizados, a etapa deve continuar falhando explicitamente. Não marque o job como aprovado, não use um perfil de telefone/tablet como substituto e não edite `config.ini` para fingir que um perfil genérico é Google TV.
 
-O AVD de Mobile segue o fluxo suportado pela mesma CLI: a imagem `system-images/android-35/google_apis/x86_64` é instalada com `android sdk install`, o perfil oficial `medium_phone` é criado com `android emulator create`, a imagem API 35 é conferida no `config.ini`, e o dispositivo é iniciado/encerrado com `android emulator start/stop`. O laboratório preserva resolução 1080×1920 e densidade 420 dpi para esse cenário de teste; esses overrides são parâmetros do laboratório Mobile, não um perfil Google TV. O script não usa `sdkmanager`, `avdmanager` nem o executável legado `emulator -avd`.
+O AVD Mobile usa o perfil oficial `medium_phone` da Android CLI. A ferramenta cria o dispositivo e seleciona a imagem de sistema; o script lê `image.sysdir.1`, valida que a imagem é Google APIs ou Google Play para x86_64 e confirma que ela existe no SDK. A versão da API não é fixada pelo script: fica registrada no manifesto de evidências junto do SHA do build. O laboratório preserva resolução 1080×1920 e densidade 420 dpi para o cenário Mobile; esses overrides são parâmetros de teste, não um perfil Google TV. Não são usados `sdkmanager`, `avdmanager` nem o executável legado `emulator -avd`.
 
 O workflow instala a Android CLI oficial e só tenta provisionar a TV quando `android emulator create --list-profiles` retorna `tv_1080p`. Na versão observada no CI (`1.1.17205650`), esse perfil não aparece; por isso a etapa falha explicitamente e não substitui a TV por telefone/tablet nem usa criação manual de AVD. A referência oficial de `android emulator create` documenta a seleção entre os perfis disponibilizados pela CLI, mas não documenta importação headless de perfis personalizados: [Android CLI — emulator create](https://developer.android.com/tools/agents/android-cli/commands/emulator_create).
 

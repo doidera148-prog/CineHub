@@ -53,7 +53,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK for the generated Tauri project
+      - name: Install Android CLI without elevated privileges
+        if: matrix.language == 'java-kotlin'
+        run: bash .github/scripts/install-android-cli.sh
+
+      - name: Set up Android SDK with Android CLI for the generated Tauri project
         if: matrix.language == 'java-kotlin'
         shell: bash
         run: |
@@ -62,24 +66,25 @@ jobs:
             echo "::error::ANDROID_HOME não está configurado no runner."
             exit 1
           }
-          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)"
-          test -x "$sdkmanager"
-          yes | "$sdkmanager" --licenses >/dev/null || true
 
           packages=(
             "platform-tools"
-            "platforms;android-37.0"
-            "build-tools;36.0.0"
-            "ndk;27.0.12077973"
+            "platforms/android-37.0"
+            "build-tools/36.0.0"
+            "ndk/27.0.12077973"
           )
           for attempt in 1 2 3; do
             echo "Instalando componentes Android (tentativa $attempt/3)..."
-            if "$sdkmanager" --verbose "${packages[@]}"; then
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            install_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$install_status" -eq 0 ]; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
               echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
-              exit 1
+              exit "$install_status"
             fi
             rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
             sleep $((attempt * 10))

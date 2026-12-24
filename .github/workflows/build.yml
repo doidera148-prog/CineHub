@@ -205,7 +205,8 @@ jobs:
           if (("${#files[@]}" == 0)); then
             echo "Nenhum script shell foi alterado; shfmt não precisa ser instalado."
           else
-            sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
+            sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shellcheck shfmt
+            shellcheck --severity=warning -x "${files[@]}"
             shfmt -d -i 2 -ci "${files[@]}"
           fi
       - name: Formatação TOML (Taplo)
@@ -611,21 +612,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Restaurar cache da imagem Android mobile API 35
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Cache apenas da imagem imutável; o AVD/userdata é recriado em cada execução.
-          path: /usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64
-          key: ${{ runner.os }}-android-api35-google-apis-x86_64-system-image-v1
-      - name: Instalar Android CLI oficial
-        run: |
-          set -euo pipefail
-          installer="$RUNNER_TEMP/android-cli-install_root.sh"
-          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install_root.sh -o "$installer"
-          bash -n "$installer"
-          sudo bash "$installer"
-          command -v android
-          android --no-metrics --sdk="$ANDROID_HOME" -V | tee "$RUNNER_TEMP/android-cli-version.txt"
+      - name: Instalar Android CLI oficial sem privilégios elevados
+        run: bash .github/scripts/install-android-cli.sh
       - name: Android SDK e NDK
         shell: bash
         run: |
@@ -636,7 +624,6 @@ jobs:
             "build-tools/36.0.0"
             "ndk/27.0.12077973"
             "emulator"
-            "system-images/android-35/google_apis/x86_64"
           )
 
           # Instala todos os pacotes pelo gerenciador oficial da Android CLI.
@@ -664,7 +651,6 @@ jobs:
           test -d "$ANDROID_HOME/platforms/android-37.0"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
-          test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Extensão FFmpeg do Media3 (opcional, artefato SHA-256 fixado)
         env:
