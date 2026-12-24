@@ -490,13 +490,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
         android = job_block(self.workflow, "android")
-        action_step = (
-            android.split(
-                "- name: Provisionar Google TV real com ReactiveCircus", 1
-            )[1].split(
-                "- name: Testes instrumentados e gravação em emulador mobile", 1
-            )[0]
-        )
+        action_step = android.split(
+            "- name: Provisionar Google TV real com ReactiveCircus", 1
+        )[1].split("- name: Testes instrumentados e gravação em emulador mobile", 1)[0]
         configure_script = (
             ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
         ).read_text(encoding="utf-8")
@@ -762,9 +758,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
 
     def test_android_screen_recording_stops_before_memory_profile(self):
-        android = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         profile = android.index(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
         )
@@ -993,13 +989,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
-        action_step = (
-            android.split(
-                "- name: Provisionar Google TV real com ReactiveCircus", 1
-            )[1].split(
-                "- name: Testes instrumentados e gravação em emulador mobile", 1
-            )[0]
-        )
+        action_step = android.split(
+            "- name: Provisionar Google TV real com ReactiveCircus", 1
+        )[1].split("- name: Testes instrumentados e gravação em emulador mobile", 1)[0]
         self.assertRegex(action_step, r"(?m)^        timeout-minutes: 18$")
         self.assertIn("emulator-boot-timeout: 600", action_step)
 
