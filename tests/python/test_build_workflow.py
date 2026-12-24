@@ -427,9 +427,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             / "android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
         ).read_text(encoding="utf-8")
 
-        self.assertIn(
-            'platform("androidx.compose:compose-bom:2026.09.00")', gradle
-        )
+        self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
         self.assertIn("api(composeBom)", gradle)
         self.assertIn(
             "Modifier.focusRestorer(fallback = firstCatalogItemFocusRequester)",
