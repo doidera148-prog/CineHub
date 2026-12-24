@@ -11,7 +11,7 @@ export MOCK_ADB_STATE="$TMP_DIR/adb-attempts"
 export CINEHUB_ADB_MAX_ATTEMPTS=3
 export CINEHUB_ADB_RETRY_DELAY_SECONDS=0
 
-cat > "$TMP_DIR/adb" <<'MOCK_ADB'
+cat >"$TMP_DIR/adb" <<'MOCK_ADB'
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -62,14 +62,14 @@ chmod +x "$TMP_DIR/adb"
 # Duas falhas transitórias devem ser recuperadas sem perder o PID.
 source "$SCRIPT_DIR/adb-shell-retry.sh"
 export MOCK_ADB_MODE=transient_then_success
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")"
 [[ "$output" == "24680" ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "3" ]]
 
 # pidof sem processo retorna status 1, mas não é falha de transporte.
 export MOCK_ADB_MODE=process_absent
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 [[ "$status" -eq 1 ]]
@@ -78,7 +78,7 @@ output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 
 # O esgotamento de retries usa o status reservado 125 e não vira PID ausente.
 export MOCK_ADB_MODE=persistent_transport_failure
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 [[ "$status" -eq 125 ]]
@@ -86,14 +86,14 @@ output="$(adb_shell_checked emulator-5554 "pidof com.cinehub.app")" || status=$?
 
 # Ações não idempotentes só repetem quando o adbd confirma que não criou o shell.
 export MOCK_ADB_MODE=fork_failure_then_success
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)"
 [[ "$output" == "24680" ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "3" ]]
 
 # Em falha genérica de transporte, uma ação não idempotente nunca é repetida.
 export MOCK_ADB_MODE=persistent_device_offline
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)" || status=$?
 [[ "$status" -eq 125 ]]
@@ -101,7 +101,7 @@ output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)" 
 
 # Erros reais do comando remoto são preservados e não entram em retry.
 export MOCK_ADB_MODE=remote_command_failure
-: > "$MOCK_ADB_STATE"
+: >"$MOCK_ADB_STATE"
 status=0
 output="$(adb_shell_checked emulator-5554 "comando-invalido")" || status=$?
 [[ "$status" -eq 7 ]]

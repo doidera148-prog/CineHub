@@ -60,7 +60,7 @@ android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-ve
   echo "capture_gpu=auto"
   echo "started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   adb -s "$ADB_SERIAL" emu avd name
-} > test-evidence/google-tv-emulator-action-start.txt
+} >test-evidence/google-tv-emulator-action-start.txt
 cp "$AVD_CONFIG" test-evidence/google-tv-avd-config.ini
 
 dump_emulator_diagnostics() {
@@ -112,16 +112,22 @@ fi
 
 apk=$(for candidate in signed/*.apk; do
   [ -f "$candidate" ] || continue
-  if unzip -Z1 "$candidate" | grep -q '^lib/x86_64/'; then echo "$candidate"; break; fi
+  if unzip -Z1 "$candidate" | grep -q '^lib/x86_64/'; then
+    echo "$candidate"
+    break
+  fi
 done)
-test -n "$apk" || { echo "APK com bibliotecas nativas x86_64 para o teste no emulador não foi gerado"; exit 1; }
+test -n "$apk" || {
+  echo "APK com bibliotecas nativas x86_64 para o teste no emulador não foi gerado"
+  exit 1
+}
 adb install -r "$apk"
 elapsed=$((SECONDS - started_at))
 echo "Emulador pronto e APK instalado em ${elapsed}s."
 # Preserve o buffer crash: ele contém stack traces que podem desaparecer
 # quando os buffers gerais são limpos ou sobrescritos durante o boot do Google TV.
 mkdir -p test-evidence
-adb logcat -b crash -d -v threadtime > test-evidence/prelaunch-crash-buffer.txt || true
+adb logcat -b crash -d -v threadtime >test-evidence/prelaunch-crash-buffer.txt || true
 # Limpa apenas buffers ruidosos; não apaga o buffer crash.
 adb logcat -b main -b system -b events -c
 # Em Google TV, iniciar pela categoria Leanback evita depender do launcher de celular.
@@ -146,7 +152,7 @@ diagnose_app_exit() {
   echo "===== Últimas linhas do logcat ====="
   adb logcat -d -b all -v threadtime -t 500 | tail -n 500 || true
   echo "===== Evidência de saída do processo ====="
-  adb shell dumpsys activity exit-info com.cinehub.app > test-evidence/android-exit-info.txt 2>&1 || true
+  adb shell dumpsys activity exit-info com.cinehub.app >test-evidence/android-exit-info.txt 2>&1 || true
   cat test-evidence/android-exit-info.txt || true
   exit 1
 }
@@ -162,7 +168,7 @@ diagnose_adb_unavailable() {
     adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime -t 500 2>/dev/null | tail -n 200 || true
     echo "===== Logcat disponível ====="
     adb logcat -d -b all -v threadtime -t 500 2>&1 || true
-  } > test-evidence/adb-failure-diagnostics.txt
+  } >test-evidence/adb-failure-diagnostics.txt
   cat test-evidence/adb-failure-diagnostics.txt >&2
   exit 1
 }
@@ -177,7 +183,7 @@ diagnose_android_shell_failure() {
     adb devices -l 2>&1 || true
     echo "===== Logcat disponível ====="
     adb logcat -d -b all -v threadtime -t 500 2>&1 || true
-  } > test-evidence/android-shell-command-failure.txt
+  } >test-evidence/android-shell-command-failure.txt
   cat test-evidence/android-shell-command-failure.txt >&2
   exit 1
 }
@@ -225,10 +231,10 @@ check_app_alive() {
     # persistent process/provider restarts during first-boot provisioning.
     # Recover only this explicit platform exit reason, once; all app crashes
     # and other exit reasons remain hard failures.
-    if [ "$transient_recovery_attempted" -eq 0 ] \
-      && grep -Fq 'reason=12 (DEPENDENCY DIED)' <<< "$exit_info" \
-      && grep -Fq 'com.google.android.gms/.fonts.provider.FontsProvider' <<< "$exit_info" \
-      && grep -Fq 'com.google.android.gms.persistent' <<< "$exit_info"; then
+    if [ "$transient_recovery_attempted" -eq 0 ] &&
+      grep -Fq 'reason=12 (DEPENDENCY DIED)' <<<"$exit_info" &&
+      grep -Fq 'com.google.android.gms/.fonts.provider.FontsProvider' <<<"$exit_info" &&
+      grep -Fq 'com.google.android.gms.persistent' <<<"$exit_info"; then
       transient_recovery_attempted=1
       echo "::warning::Android encerrou o CineHub porque o processo do provedor FontsProvider do Google Play Services morreu. Aguardando estabilização e repetindo a inicialização uma única vez."
       sleep 15
@@ -260,20 +266,20 @@ check_app_alive "após a inicialização"
 # Não enviar D-pad aqui: a primeira tela pode ser o consentimento obrigatório.
 # O teste instrumentado real localiza e aciona Permitir antes de navegar.
 mkdir -p test-evidence
-adb exec-out screencap -p > test-evidence/google-tv-first-run-consent.png
+adb exec-out screencap -p >test-evidence/google-tv-first-run-consent.png
 test -s test-evidence/google-tv-first-run-consent.png
 file test-evidence/google-tv-first-run-consent.png | grep -Fq 'PNG image data'
 # O primeiro screenshot é explicitamente o consentimento. Para validar a Home
 # real da Activity de produção, opt-out somente neste AVD descartável de CI.
 adb_action "dump first-run consent hierarchy" "uiautomator dump /sdcard/cinehub-consent.xml"
-adb_action "read first-run consent hierarchy" "cat /sdcard/cinehub-consent.xml" > "test-evidence/google-tv-first-run-consent.xml"
+adb_action "read first-run consent hierarchy" "cat /sdcard/cinehub-consent.xml" >"test-evidence/google-tv-first-run-consent.xml"
 # Use the actual Google TV remote action. The production Compose consent
 # explicitly focuses "Não permitir" first; do not synthesize touchscreen taps.
 adb_action "activate default first-run consent denial with Google TV D-pad" "input keyevent KEYCODE_DPAD_CENTER"
 sleep 12
 check_app_alive "após a escolha de consentimento no AVD"
 adb_action "dump production Home hierarchy" "uiautomator dump /sdcard/cinehub-home.xml"
-adb_action "read production Home hierarchy" "cat /sdcard/cinehub-home.xml" > "$RUNNER_TEMP/cinehub-home.xml"
+adb_action "read production Home hierarchy" "cat /sdcard/cinehub-home.xml" >"$RUNNER_TEMP/cinehub-home.xml"
 python3 - "$RUNNER_TEMP/cinehub-home.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
@@ -288,7 +294,7 @@ if any("Ajude a melhorar o CineHub" in label for label in labels):
 if not any(label in {"Início", "Pesquisar", "Biblioteca"} for label in labels):
     raise SystemExit(f"Não foi possível identificar a navegação da Home de produção: {labels}")
 PY
-adb exec-out screencap -p > test-evidence/google-tv-home-after-consent.png
+adb exec-out screencap -p >test-evidence/google-tv-home-after-consent.png
 test -s test-evidence/google-tv-home-after-consent.png
 file test-evidence/google-tv-home-after-consent.png | grep -Fq 'PNG image data'
 
@@ -371,21 +377,22 @@ validate_home_profile() {
     printf '%s\n' "$density_state"
     return 1
   fi
-  logical_size_dp="$(python3 - "$resolution" "$density" <<'PY'
+  logical_size_dp="$(
+    python3 - "$resolution" "$density" <<'PY'
 import sys
 width, height = map(int, sys.argv[1].split("x"))
 density = int(sys.argv[2])
 print(f"{round(width * 160 / density)}x{round(height * 160 / density)}")
 PY
-)"
-  if [[ ( "${profile}" == "1080p" || "${profile}" == "4k" ) &&
-        "$logical_size_dp" != "960x540" ]]; then
+  )"
+  if [[ ("${profile}" == "1080p" || "${profile}" == "4k") &&
+    "$logical_size_dp" != "960x540" ]]; then
     echo "::error::O perfil ${profile} deveria expor 960x540 dp, recebeu ${logical_size_dp} dp."
     return 1
   fi
 
   local activity_dump="test-evidence/google-tv-home-${profile}-activity.txt"
-  adb_action "capture ${profile} foreground Activity" "dumpsys activity activities" > "$activity_dump"
+  adb_action "capture ${profile} foreground Activity" "dumpsys activity activities" >"$activity_dump"
   local resumed_activity display_state
   resumed_activity="$(grep -E 'topResumedActivity|mResumedActivity' "$activity_dump" | head -n 1 || true)"
   display_state="$(
@@ -393,14 +400,14 @@ PY
       grep -m1 -E '(^|[[:space:]])cur=' || true
   )"
   if [[ "$resumed_activity" != *"com.cinehub.app"* ||
-        "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
+    "$resumed_activity" != *"CineHubComposeShellActivity"* ]]; then
     echo "::error::A captura ${profile} não está na Activity Compose de produção."
     printf 'Activity em primeiro plano: %s\n' "$resumed_activity"
     cat "$activity_dump"
     return 1
   fi
   if [[ "$display_state" != *"cur=${resolution}"* ||
-        "$display_state" != *"app=${resolution}"* ]]; then
+    "$display_state" != *"app=${resolution}"* ]]; then
     echo "::error::A área ativa do Android difere da resolução pedida no perfil ${profile}."
     printf 'Display: %s\n' "$display_state"
     printf 'Display ativo completo:\n'
@@ -417,9 +424,9 @@ PY
     printf 'wm_density_state=%s\n' "${density_state//$'\n'/; }"
     printf 'activity_display_state=%s\n' "$display_state"
     printf 'screenshot=%s\n' "$screenshot"
-  } >> "$context"
+  } >>"$context"
 
-  adb exec-out screencap -p > "$screenshot"
+  adb exec-out screencap -p >"$screenshot"
   test -s "$screenshot"
   python3 - "$screenshot" "$expected_width" "$expected_height" <<'PY'
 import struct
@@ -442,7 +449,7 @@ PY
 }
 
 mkdir -p test-evidence
-printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >> test-evidence/display-profiles.txt
+printf 'profile=720p\nresolution=1280x720\ndensity_dpi=213\nlogical_size_dp=962x541\nscreenshot=test-evidence/google-tv-home-after-consent.png\n' >>test-evidence/display-profiles.txt
 validate_home_profile "1080p" "1920x1080" 320 1920 1080
 validate_home_profile "4k" "3840x2160" 640 3840 2160
 
@@ -452,7 +459,7 @@ adb_action "restore Google TV baseline density" "wm density 213"
 sleep 5
 check_app_alive "após restaurar perfil de 720p"
 mkdir -p test-evidence/compose-focus
-cat > test-evidence/compose-focus/capture-context.txt <<'EOF'
+cat >test-evidence/compose-focus/capture-context.txt <<'EOF'
 production-home screenshots: CineHubComposeShellActivity, launched from LEANBACK_LAUNCHER after explicit telemetry opt-out in the disposable CI AVD. Each 1080p/4K capture is accepted only when topResumedActivity/mResumedActivity still identifies com.cinehub.app/CineHubComposeShellActivity.
 google-tv-first-run-consent.png: the real first-run production consent screen before the AVD-only opt-out.
 screen-recording/*.mp4: continuous AVD recording; includes production startup and separate instrumented CineHubTvDpadTestHostActivity sessions.
@@ -497,7 +504,7 @@ stop_screen_recording() {
       echo "started_before=connectedDebugAndroidTest"
       echo "ended_after=connectedDebugAndroidTest"
       find test-evidence/screen-recording -maxdepth 1 -name '*.mp4' -printf '%f %s bytes\\n' | sort
-    } > test-evidence/screen-recording/recording-index.txt
+    } >test-evidence/screen-recording/recording-index.txt
   else
     echo "::warning::Nenhum segmento MP4 válido foi produzido pelo emulador."
   fi
@@ -507,19 +514,19 @@ collect_google_tv_evidence() {
   stop_screen_recording
   evidence="test-evidence/compose-focus"
   mkdir -p "$evidence" test-evidence/android-test-results
-  adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime > "$evidence/logcat-full.txt" 2>&1
-  adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" > "$evidence/focus-logcat.txt" 2>&1
-  adb -s "$ADB_SERIAL" exec-out screencap -p > "$evidence/focus-screen.png" 2>/dev/null
+  adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime >"$evidence/logcat-full.txt" 2>&1
+  adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" >"$evidence/focus-logcat.txt" 2>&1
+  adb -s "$ADB_SERIAL" exec-out screencap -p >"$evidence/focus-screen.png" 2>/dev/null
   if [ -s "$evidence/focus-screen.png" ] && ! file "$evidence/focus-screen.png" | grep -Fq "PNG image data"; then
     rm -f "$evidence/focus-screen.png"
   fi
-  adb -s "$ADB_SERIAL" shell dumpsys activity activities > "$evidence/activity.txt" 2>&1
-  adb -s "$ADB_SERIAL" shell dumpsys window windows > "$evidence/windows.txt" 2>&1
-  adb -s "$ADB_SERIAL" shell dumpsys input > "$evidence/input.txt" 2>&1
-  adb -s "$ADB_SERIAL" shell dumpsys accessibility > "$evidence/accessibility.txt" 2>&1
-  adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app > "$evidence/app-meminfo.txt" 2>&1
-  adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml > "$evidence/uiautomator-dump-command.txt" 2>&1
-  adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >> "$evidence/uiautomator-dump-command.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell dumpsys activity activities >"$evidence/activity.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell dumpsys window windows >"$evidence/windows.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell dumpsys input >"$evidence/input.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell dumpsys accessibility >"$evidence/accessibility.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell dumpsys meminfo com.cinehub.app >"$evidence/app-meminfo.txt" 2>&1
+  adb -s "$ADB_SERIAL" shell uiautomator dump /sdcard/cinehub-window.xml >"$evidence/uiautomator-dump-command.txt" 2>&1
+  adb -s "$ADB_SERIAL" pull /sdcard/cinehub-window.xml "$evidence/window-hierarchy.xml" >>"$evidence/uiautomator-dump-command.txt" 2>&1
   cp "$RUNNER_TEMP/google-tv-instrumented-tests.log" "$evidence/gradle-instrumented-tests.log" 2>/dev/null
   cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected "$RUNNER_TEMP/cinehub-android-test-results" 2>/dev/null
   cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/reports/androidTests/connected "$RUNNER_TEMP/cinehub-android-test-reports" 2>/dev/null
@@ -539,7 +546,7 @@ collect_google_tv_evidence() {
     echo "test_command=connectedDebugAndroidTest"
     echo "gradle_log_present=$([ -s "$RUNNER_TEMP/google-tv-instrumented-tests.log" ] && echo yes || echo no)"
     find test-evidence -type f -printf "%p %s bytes\\n" | sort
-  } > "$evidence/diagnostics-manifest.txt"
+  } >"$evidence/diagnostics-manifest.txt"
   find test-evidence -type f -printf "%p %s bytes\\n" | sort
 }
 trap collect_google_tv_evidence EXIT
@@ -626,19 +633,19 @@ fi
 bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile
 check_app_alive "após os testes instrumentados da shell Jetpack Compose"
 # Valida a Activity em primeiro plano e guarda evidência visual do estado final.
-adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" > "$RUNNER_TEMP/cinehub-activity.txt"
+adb_shell_checked "$ADB_SERIAL" "dumpsys activity activities" >"$RUNNER_TEMP/cinehub-activity.txt"
 if ! grep -E 'mResumedActivity|topResumedActivity|Resumed:' "$RUNNER_TEMP/cinehub-activity.txt" | grep -Fq 'com.cinehub.app'; then
   echo "::error::CineHub permanece em execução, mas não está em primeiro plano no Google TV."
   cat "$RUNNER_TEMP/cinehub-activity.txt"
   exit 1
 fi
 mkdir -p test-evidence
-adb exec-out screencap -p > test-evidence/google-tv-home-after-instrumentation.png
+adb exec-out screencap -p >test-evidence/google-tv-home-after-instrumentation.png
 test -s test-evidence/google-tv-home-after-instrumentation.png
 file test-evidence/google-tv-home-after-instrumentation.png | grep -Fq 'PNG image data'
 test "$(stat -c '%s' test-evidence/google-tv-home-after-instrumentation.png)" -gt 10000
 adb_action "dump final foreground Home hierarchy" "uiautomator dump /sdcard/cinehub-home-final.xml"
-adb_action "read final foreground Home hierarchy" "cat /sdcard/cinehub-home-final.xml" > "$RUNNER_TEMP/cinehub-home-final.xml"
+adb_action "read final foreground Home hierarchy" "cat /sdcard/cinehub-home-final.xml" >"$RUNNER_TEMP/cinehub-home-final.xml"
 python3 - "$RUNNER_TEMP/cinehub-home-final.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
@@ -654,4 +661,4 @@ if not any(label in {"Início", "Pesquisar", "Biblioteca"} for label in labels):
     raise SystemExit(f"Screenshot final sem navegação Home identificável: {labels}")
 PY
 cp "$RUNNER_TEMP/cinehub-activity.txt" test-evidence/
-adb logcat -d -b all -v threadtime -t 1000 > test-evidence/google-tv-logcat.txt
+adb logcat -d -b all -v threadtime -t 1000 >test-evidence/google-tv-logcat.txt

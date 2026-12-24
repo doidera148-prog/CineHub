@@ -25,7 +25,11 @@ class ReleaseVersionTests(unittest.TestCase):
         self.assertEqual(MODULE.resolve("0.3.0", [{"name": "CineHub 0.2.9"}]), "0.3.0")
 
     def test_ignores_non_cinehub_and_malformed_release_names(self):
-        releases = [{"name": "CineHub build 900"}, {"name": "CineHub 0.2"}, {"name": "Other 9.9.9"}]
+        releases = [
+            {"name": "CineHub build 900"},
+            {"name": "CineHub 0.2"},
+            {"name": "Other 9.9.9"},
+        ]
         self.assertEqual(MODULE.resolve("0.2.5", releases), "0.2.6")
 
     def test_rejects_invalid_current_version(self):
@@ -36,7 +40,9 @@ class ReleaseVersionTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
         self.assertIn("prepare-release:", workflow)
         self.assertIn("needs.prepare-release.outputs.version", workflow)
-        self.assertIn("Aplicar versão resolvida antes de compilar os pacotes desktop", workflow)
+        self.assertIn(
+            "Aplicar versão resolvida antes de compilar os pacotes desktop", workflow
+        )
         self.assertIn("Aplicar versão resolvida para o APK", workflow)
         self.assertIn("gh api", workflow)
         self.assertIn("releases/generate-notes", workflow)
@@ -47,9 +53,19 @@ class ReleaseVersionTests(unittest.TestCase):
             path = pathlib.Path(directory) / "releases.json"
             path.write_text(json.dumps([{"name": "CineHub 0.2.5"}]), encoding="utf-8")
             import subprocess
+
             result = subprocess.run(
-                ["python3", str(SCRIPT), "--current-version", "0.2.5", "--releases-json", str(path)],
-                capture_output=True, text=True, check=True,
+                [
+                    "python3",
+                    str(SCRIPT),
+                    "--current-version",
+                    "0.2.5",
+                    "--releases-json",
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
             )
             self.assertEqual(result.stdout.strip(), "0.2.6")
 

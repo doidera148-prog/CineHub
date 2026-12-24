@@ -9,11 +9,7 @@ import androidx.media3.common.PlaybackException
  * this policy is intentionally limited to stable error-code categories.
  */
 internal object PlaybackErrorPolicy {
-    internal data class Classification(
-        val message: String,
-        val phase: String,
-        val codeRef: String
-    )
+    internal data class Classification(val message: String, val phase: String, val codeRef: String)
 
     fun classify(errorCode: Int): Classification = when (errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->

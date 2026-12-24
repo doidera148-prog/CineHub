@@ -23,10 +23,10 @@ internal object ComposePlatformHooks {
     ): Boolean = isResumed && !isFinishing && !isDestroyed
 
     internal fun resolveBackAction(sessionId: String?, screen: String): BackAction = when {
-            sessionId == null -> BackAction.FINISH_ACTIVITY
-            screen != "home" -> BackAction.NAVIGATE_BACK
-            else -> BackAction.EXIT_SESSION
-        }
+        sessionId == null -> BackAction.FINISH_ACTIVITY
+        screen != "home" -> BackAction.NAVIGATE_BACK
+        else -> BackAction.EXIT_SESSION
+    }
 
     fun installBackHandler(
         activity: ComponentActivity,

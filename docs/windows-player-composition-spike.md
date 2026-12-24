@@ -17,7 +17,6 @@ The chronological notes below record how the Windows composition work evolved. S
 
 Android/Google TV remains on ExoPlayer; Linux/macOS and Windows builds without `mpv` retain the WebView player path. No Android ABI or platform player behavior is changed by this Windows integration.
 
-
 ## Verified constraints
 
 - libmpv exposes a Direct3D 11 render backend: create a render context with MPV_RENDER_API_TYPE_D3D11, then render into an application-owned ID3D11Texture2D render target.
@@ -46,7 +45,6 @@ Android/Google TV remains on ExoPlayer; Linux/macOS and Windows builds without `
 ## Safety / rollout
 
 This is a spike on fix/windows-mpv-composition. Do not merge into main, remove the existing player path, or publish a release until the Windows proof of concept and regression checks pass on a real Windows machine. CI compilation alone does not validate visual composition or physical mouse input.
-
 
 ## Exact dependency baseline and Wry patch surface
 
@@ -88,7 +86,6 @@ Proceed in this order:
 
 No dependency override, player switch, or production code path is changed by this investigation.
 
-
 ## Source-level Wry inspection
 
 The upstream Windows backend source inspected at `src/webview2/mod.rs` confirms the key ownership seam:
@@ -118,7 +115,6 @@ The later “In-repository vendor strategy” and “Native libmpv D3D11 render 
 
 The exact upstream source seam has been identified, but no Wry fork or production source patch is claimed by this commit. The available GitHub integration for this task can create and update files/branches in accessible repositories, but does not expose the GitHub **Fork repository** operation. Creating a new repository fork therefore requires the repository owner to create the fork in GitHub first; after that, the fork can be updated with the pinned patch and referenced from CineHub. No unverified repository URL or dependency override should be added.
 
-
 ## In-repository vendor strategy (no user-created fork required)
 
 To avoid requiring the repository owner to create a separate GitHub fork, the exact Wry `0.57.2` source is vendored under `src-tauri/vendor/wry` and selected with the existing Cargo `[patch.crates-io]` mechanism. This keeps the upstream source baseline, licenses and package metadata inside CineHub, while all changes remain reviewable in the CineHub branch. The upstream baseline is tag `wry-v0.57.2`, commit `bbba6b6312af92fbb969789a63768f4b4bb6d268`.
@@ -126,7 +122,6 @@ To avoid requiring the repository owner to create a separate GitHub fork, the ex
 The vendor baseline is connected to Cargo and the lockfile points to the local package. The standard WebView2 controller remains the default. An experimental Windows-only composition path now exists behind `CINEHUB_WEBVIEW2_COMPOSITION_POC`; it creates `ICoreWebView2CompositionController`, attaches a DirectComposition visual to the existing Wry container HWND, and retains the COM objects for the WebView lifetime. The path is deliberately opt-in. Win32 mouse, touch and pen input forwarding plus cursor/focus/bounds integration are now present, but this was the initial hosting slice; later sections below document the connected D3D11 renderer and runtime smoke test, while physical Windows input/visual validation remains outstanding.
 
 The normal `.github/workflows/build.yml` is the validation path. The first gate is that the existing Linux, Windows and macOS Rust builds/tests continue to compile against the vendored Wry package before any composition behavior is added.
-
 
 ## Hosting POC progress — 2026-11-20
 
@@ -144,8 +139,6 @@ The opt-in Windows hosting slice now has a mouse-input implementation in the ven
 
 The existing Python regression test was expanded to guard the API module paths and ensure mouse events are sent through the composition interface, not the common controller. The existing `.github/workflows/build.yml` is still the sole CI workflow.
 
-
-
 The `WM_MOUSELEAVE` message is declared locally as the Win32 value `0x02A3` because the pinned `windows` 0.62.2 feature set does not expose that constant in the generated `WindowsAndMessaging` module. A failed `SetWindowSubclass` call now returns an explicit `E_FAIL` with a diagnostic message through `windows::core::Error::new`, avoiding APIs absent from `windows-result` 0.4.x.
 
 - Handles `WM_POINTERDOWN`, `WM_POINTERUPDATE`, `WM_POINTERUP`, `WM_POINTERENTER` and `WM_POINTERLEAVE` for `PT_TOUCH` and `PT_PEN`; pointer-mouse and touchpad types are left to the normal Win32 procedure.
@@ -157,9 +150,7 @@ The `WM_MOUSELEAVE` message is declared locally as the Win32 value `0x02A3` beca
 
 Next gate: compile and run the Windows job, then validate click/double-click, both wheel axes, drag outside the WebView, cursor changes, focus, resize and repeated close/reopen on a physical Windows machine. CI compilation does not prove physical mouse behavior or visual correctness.
 
-
 The pointer path uses the existing pinned `windows 0.62.2` and `webview2-com 0.39.1` APIs. The Windows CI job validates compilation and static regression assertions only; physical touch/pen testing remains a separate gate.
-
 
 ## Native libmpv D3D11 render bridge — 2026-11-20
 
@@ -178,7 +169,6 @@ When CINEHUB_WEBVIEW2_COMPOSITION_POC is set before app startup, Windows libmpv 
 This is still a rendering integration prototype, not a verified player fix: CI validates compilation and regression guards, but does not prove actual GPU presentation, transparency of the WebView content over the video, DPI/fullscreen behavior, physical mouse/touch input, frame pacing, or repeated create/close safety on a real Windows desktop. The WebView must expose a transparent player region for the surface behind it to be visible. Do not enable this mode for normal CineHub use or remove the existing player path until the full acceptance criteria below pass.
 
 The existing Windows CI build compiles this module with the mpv feature. The existing Rust OSC test now also checks the native ABI structure layout/constants, and the existing Python regression test checks the bridge entry points and feature gate. No additional workflow or duplicate test run was added.
-
 
 ## Shared D3D11 composition surface — 2026-11-20
 
@@ -208,7 +198,6 @@ This exercises the libmpv D3D11 backend at runtime, the texture/backbuffer contr
 
 **What it does not prove:** when WARP is selected, this is software rasterization rather than the user's physical GPU. The test does not create the full WebView2/DirectComposition visual tree, prove alpha transparency or z-order, or simulate physical mouse/touch input. Those remain acceptance checks on a real Windows desktop. The standard player remains the default, and composition stays opt-in.
 
-
 ## Revisão de ciclo de vida — após o build 609
 
 A composição WebView2/DirectComposition é selecionada nos builds Windows com a feature `mpv` antes da criação da janela Tauri. A variável `CINEHUB_DISABLE_WEBVIEW2_COMPOSITION=1` continua disponível para diagnóstico e rollback; quando definida, `main.rs` remove a flag de composição e o Wry usa o controller HWND convencional.
@@ -221,7 +210,6 @@ A inicialização do host agora é transacional nas duas últimas etapas de publ
 - Após a instalação bem-sucedida, o ponteiro bruto passa a ser propriedade do host e é liberado por `CompositionHost::shutdown`, antes do fechamento do controller comum.
 
 O caminho padrão HWND continua preservado para rollback. O smoke test de CI exercita libmpv/D3D11/DXGI, mas não simula perda real do dispositivo gráfico nem substitui a validação de transparência, escala DPI e interação física em hardware Windows. **Naquele checkpoint**, a recuperação automática após remoção do dispositivo D3D11 ainda era um item separado; a implementação posterior está descrita na seção seguinte.
-
 
 ## Recuperação de perda do dispositivo D3D11 — 2026-11-20
 

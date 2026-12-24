@@ -494,8 +494,10 @@ class PlayerTouchGesturesInstrumentedTest {
                 assertTrue(
                     "Pinch scale did not cross the zoom threshold: ${fixture.eventTrace}",
                     fixture.eventTrace.any { trace ->
-                        (trace.startsWith("Pinch.totalScale=") ||
-                            trace.startsWith("ScaleGestureDetector.totalScale=")) &&
+                        (
+                            trace.startsWith("Pinch.totalScale=") ||
+                                trace.startsWith("ScaleGestureDetector.totalScale=")
+                            ) &&
                             trace.substringAfter("=").substringBefore(" ").toFloatOrNull()
                                 ?.let { it > 1.12f } == true
                     }

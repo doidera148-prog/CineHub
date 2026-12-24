@@ -38,6 +38,7 @@ class CineHubComposeAddonsFlowTest {
             )
         }
     }
+
     @Test
     fun emptyAddonStateExplainsAutomaticDefaultSetup() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -69,5 +70,4 @@ class CineHubComposeAddonsFlowTest {
             )
         }
     }
-
 }

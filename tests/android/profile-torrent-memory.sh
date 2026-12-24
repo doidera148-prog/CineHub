@@ -37,13 +37,13 @@ start_epoch=$(date +%s)
   echo "device=$(adb shell getprop ro.product.manufacturer | tr -d '\r') $(adb shell getprop ro.product.model | tr -d '\r')"
   echo "android_release=$(adb shell getprop ro.build.version.release | tr -d '\r')"
   echo "sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-} > "$OUTPUT_DIR/metadata.txt"
+} >"$OUTPUT_DIR/metadata.txt"
 
 echo "Capturando $PACKAGE por ${DURATION_SECONDS}s; saída: $OUTPUT_DIR"
 end_epoch=$((start_epoch + DURATION_SECONDS))
 sample=0
 
-while (( $(date +%s) < end_epoch )); do
+while (($(date +%s) < end_epoch)); do
   sample=$((sample + 1))
   timestamp=$(date -u +%Y%m%dT%H%M%SZ)
   snapshot="$OUTPUT_DIR/meminfo-$sample-$timestamp.txt"
@@ -54,8 +54,8 @@ while (( $(date +%s) < end_epoch )); do
     adb shell pidof "$PACKAGE" 2>&1 || true
     echo "---- dumpsys meminfo ----"
     adb shell dumpsys meminfo "$PACKAGE" 2>&1 || true
-  } > "$snapshot"
-  printf 'sample=%s timestamp=%s file=%s\n' "$sample" "$timestamp" "$(basename "$snapshot")" >> "$OUTPUT_DIR/index.txt"
+  } >"$snapshot"
+  printf 'sample=%s timestamp=%s file=%s\n' "$sample" "$timestamp" "$(basename "$snapshot")" >>"$OUTPUT_DIR/index.txt"
   sleep "$INTERVAL_SECONDS"
 done
 
@@ -68,7 +68,7 @@ done
   adb shell dumpsys cpuinfo 2>&1 || true
   echo "---- recent error logcat ----"
   adb logcat -d -v threadtime -t 5000 '*:E' 2>&1 || true
-} > "$OUTPUT_DIR/final-diagnostics.txt"
+} >"$OUTPUT_DIR/final-diagnostics.txt"
 
 echo "Captura concluída: $OUTPUT_DIR"
 echo "Use mark-torrent-profile-phase.sh em outro terminal para marcar cada etapa da captura."

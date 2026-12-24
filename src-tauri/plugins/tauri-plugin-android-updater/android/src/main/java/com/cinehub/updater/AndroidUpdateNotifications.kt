@@ -77,10 +77,8 @@ internal object AndroidUpdateNotifications {
     internal fun notificationKey(channel: String) = "$LAST_NOTIFIED_PREFIX$channel"
 }
 
-internal class AndroidUpdateNotificationWorker(
-    context: Context,
-    parameters: WorkerParameters
-) : Worker(context, parameters) {
+internal class AndroidUpdateNotificationWorker(context: Context, parameters: WorkerParameters) :
+    Worker(context, parameters) {
     override fun doWork(): Result {
         val channel = inputData.getString("channel")
             ?: applicationContext.getSharedPreferences(

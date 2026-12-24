@@ -134,7 +134,8 @@ internal object ComposeSessionBridge {
             val existingActivity = existing.activity?.get()
             if (
                 existingActivity == null ||
-                !existingActivity.isFinishing && !existingActivity.isDestroyed
+                !existingActivity.isFinishing &&
+                !existingActivity.isDestroyed
             ) {
                 Log.w(TAG, "stage=begin_session result=rejected reason=session_already_active")
                 return false
@@ -238,19 +239,18 @@ internal object ComposeSessionBridge {
         ).edit().putString(HOME_UI_STATE_KEY, serializeHomeUiState(normalized)).apply()
     }
 
-    private fun normalizeHomeUiState(state: ComposeHomeUiState): ComposeHomeUiState =
-        state.copy(
-            selectedCategory = state.selectedCategory.takeIf {
-                it in setOf("movie", "series", "anime")
-            } ?: "movie",
-            featuredIndex = state.featuredIndex.coerceIn(0, 4),
-            lastFocusedCategoryIndex = state.lastFocusedCategoryIndex.coerceIn(0, 2),
-            lastFocusedHomeTarget = state.lastFocusedHomeTarget.takeIf {
-                it in setOf("featured", "category", "catalog")
-            } ?: "featured",
-            focusedCatalogItemKey = state.focusedCatalogItemKey
-                ?.takeIf { it.isNotBlank() && it.length <= 512 }
-        )
+    private fun normalizeHomeUiState(state: ComposeHomeUiState): ComposeHomeUiState = state.copy(
+        selectedCategory = state.selectedCategory.takeIf {
+            it in setOf("movie", "series", "anime")
+        } ?: "movie",
+        featuredIndex = state.featuredIndex.coerceIn(0, 4),
+        lastFocusedCategoryIndex = state.lastFocusedCategoryIndex.coerceIn(0, 2),
+        lastFocusedHomeTarget = state.lastFocusedHomeTarget.takeIf {
+            it in setOf("featured", "category", "catalog")
+        } ?: "featured",
+        focusedCatalogItemKey = state.focusedCatalogItemKey
+            ?.takeIf { it.isNotBlank() && it.length <= 512 }
+    )
 
     private fun loadHomeUiState(context: Context): ComposeHomeUiState {
         val preferences = context.getSharedPreferences(
@@ -289,14 +289,13 @@ internal object ComposeSessionBridge {
         preferences.edit().remove(HOME_UI_STATE_KEY).apply()
     }
 
-    private fun serializeHomeUiState(state: ComposeHomeUiState): String =
-        JSONObject().apply {
-            put("selectedCategory", state.selectedCategory)
-            put("featuredIndex", state.featuredIndex)
-            put("lastFocusedCategoryIndex", state.lastFocusedCategoryIndex)
-            put("lastFocusedHomeTarget", state.lastFocusedHomeTarget)
-            put("focusedCatalogItemKey", state.focusedCatalogItemKey)
-        }.toString()
+    private fun serializeHomeUiState(state: ComposeHomeUiState): String = JSONObject().apply {
+        put("selectedCategory", state.selectedCategory)
+        put("featuredIndex", state.featuredIndex)
+        put("lastFocusedCategoryIndex", state.lastFocusedCategoryIndex)
+        put("lastFocusedHomeTarget", state.lastFocusedHomeTarget)
+        put("focusedCatalogItemKey", state.focusedCatalogItemKey)
+    }.toString()
 
     @Synchronized
     fun updateSnapshot(
@@ -418,7 +417,8 @@ internal object ComposeSessionBridge {
     ): Boolean {
         if (!sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
             !playbackId.matches(Regex("[A-Za-z0-9_-]{16,64}")) ||
-            positionMs < 0L || durationMs < 0L
+            positionMs < 0L ||
+            durationMs < 0L
         ) {
             return false
         }

@@ -8,10 +8,8 @@ import java.net.UnknownHostException
 import java.security.MessageDigest
 import javax.net.ssl.SSLException
 
-internal class UpdaterNetworkTimeoutException(
-    val diagnosticType: String,
-    cause: Throwable
-) : IOException("Updater network timeout", cause)
+internal class UpdaterNetworkTimeoutException(val diagnosticType: String, cause: Throwable) :
+    IOException("Updater network timeout", cause)
 
 internal class UpdaterHttpException(
     val statusCode: Int,

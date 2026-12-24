@@ -53,7 +53,6 @@ nativos.
 - [mpv manual — D3D11 output mode](https://mpv.io/manual/stable/)
 - [libmpv2 Rust API](https://docs.rs/libmpv2/7.0.1/libmpv2/)
 
-
 ## Etapa 2 — apresentação via DirectComposition
 
 O exemplo `src-tauri/examples/windows_mpv_directcomposition_probe.rs` vai além
@@ -94,7 +93,6 @@ informada. O CI padrão não compila esses exemplos opt-in com a feature `mpv`.
   WebView2 CompositionController ou controles nativos em vez de esconder isso
   atrás de uma falsa integração HTML.
 
-
 ## Compilação Windows automatizada
 
 O workflow `.github/workflows/windows-mpv-probe.yml` compila os exemplos com
@@ -106,7 +104,6 @@ ou quando os exemplos, o manifesto Rust ou o próprio workflow mudam.
 Esse teste valida compilação e ligação dos exemplos, mas não testa apresentação
 de vídeo: para isso ainda é necessário executar o probe em uma sessão Windows
 com GPU/D3D11 e uma URL de mídia acessível.
-
 
 ## Etapa 3 — composição sob a WebView2
 
@@ -124,6 +121,7 @@ a reprodução. O probe foi ajustado para testar essa ordem Z sem ativar a mudan
 produção.
 
 Referências:
+
 - [Wry — WebView2 controller e transparência](https://github.com/tauri-apps/wry/blob/dev/src/webview2/mod.rs)
 - [Tauri — acesso ao controller com with_webview](https://v2.tauri.app/reference/webview/)
 - [WebView2 — DefaultBackgroundColor transparente](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller2)

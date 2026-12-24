@@ -57,9 +57,9 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
-import app.tauri.plugin.PluginManager
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import app.tauri.plugin.PluginManager
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -397,10 +397,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     // to the Activity being destroyed, even if a replacement Activity has already rebound.
     private val runtimeWebViewsByActivity = WeakHashMap<Activity, WeakReference<WebView>>()
 
-    private fun currentHostActivity(): Activity? =
-        hostActivityReference?.get()?.takeIf {
-            !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
-        }
+    private fun currentHostActivity(): Activity? = hostActivityReference?.get()?.takeIf {
+        !it.isFinishing && !it.isDestroyed && !it.isChangingConfigurations
+    }
 
     private fun activityFromContext(context: Context): Activity? {
         var current = context
@@ -1275,7 +1274,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             }
             ?: currentHostActivity()
         if (activity == null) {
-            Log.e(COMPOSE_INIT_TAG, "stage=plugin_load result=deferred reason=host_activity_unavailable")
+            Log.e(
+                COMPOSE_INIT_TAG,
+                "stage=plugin_load result=deferred reason=host_activity_unavailable"
+            )
             ComposeSessionBridge.registerWebView(webView)
             diagnosticWebViewReference = WeakReference(webView)
             return

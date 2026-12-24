@@ -60,11 +60,12 @@ def build_manifest(
                     if line.strip()
                 ]
             except (ValueError, UnicodeDecodeError) as error:
-                raise ValueError("Chave pública minisign inválida em tauri.conf.json") from error
+                raise ValueError(
+                    "Chave pública minisign inválida em tauri.conf.json"
+                ) from error
 
-            if (
-                len(key_lines) < 2
-                or not key_lines[0].startswith("untrusted comment: minisign public key:")
+            if len(key_lines) < 2 or not key_lines[0].startswith(
+                "untrusted comment: minisign public key:"
             ):
                 raise ValueError("Formato da chave pública minisign inválido")
 
@@ -79,7 +80,9 @@ def build_manifest(
 
             payload_path = signature_path.with_name(payload_name)
             if not payload_path.is_file():
-                raise ValueError(f"Pacote correspondente à assinatura não existe: {payload_path}")
+                raise ValueError(
+                    f"Pacote correspondente à assinatura não existe: {payload_path}"
+                )
 
             if target in platforms:
                 raise ValueError(f"Mais de um artefato encontrado para {target}")
@@ -153,9 +156,9 @@ def build_manifest(
     manifest = {
         "version": version,
         "notes": notes.strip(),
-        "pub_date": datetime.now(timezone.utc).isoformat(timespec="seconds").replace(
-            "+00:00", "Z"
-        ),
+        "pub_date": datetime.now(timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z"),
         "platforms": platforms,
     }
     return manifest

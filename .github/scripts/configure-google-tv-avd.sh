@@ -39,8 +39,8 @@ set_avd_value() {
   local key="$1"
   local value="$2"
   local temporary_config="$AVD_CONFIG.tmp"
-  awk -F= -v setting="$key" '$1 != setting' "$AVD_CONFIG" > "$temporary_config"
-  printf '%s=%s\n' "$key" "$value" >> "$temporary_config"
+  awk -F= -v setting="$key" '$1 != setting' "$AVD_CONFIG" >"$temporary_config"
+  printf '%s=%s\n' "$key" "$value" >>"$temporary_config"
   mv "$temporary_config" "$AVD_CONFIG"
 }
 
@@ -85,4 +85,4 @@ cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
   echo "heap_mib=256"
   echo "cpu_cores=2"
   echo "gpu_mode=auto"
-} > "$EVIDENCE_DIR/google-tv-avd-profile.txt"
+} >"$EVIDENCE_DIR/google-tv-avd-profile.txt"

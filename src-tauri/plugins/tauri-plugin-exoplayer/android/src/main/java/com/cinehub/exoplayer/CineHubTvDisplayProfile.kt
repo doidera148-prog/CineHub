@@ -34,10 +34,7 @@ internal data class CineHubTvDisplayProfile(
     val libraryPosterHeightDp: Int
 )
 
-internal fun resolveCineHubTvDisplayProfile(
-    widthDp: Int,
-    heightDp: Int
-): CineHubTvDisplayProfile {
+internal fun resolveCineHubTvDisplayProfile(widthDp: Int, heightDp: Int): CineHubTvDisplayProfile {
     val availableWidth = widthDp.coerceAtLeast(1)
     val availableHeight = heightDp.coerceAtLeast(1)
     val safeHorizontalMargin = (availableWidth * 0.05f).roundToInt().coerceIn(16, 58)

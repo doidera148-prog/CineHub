@@ -1017,9 +1017,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(check, google_tv_script)
 
     def test_google_tv_display_parser_reads_geometry_after_display_header(self):
-        android = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         self.assertIn(
             "grep -A 2 -E 'Display: mDisplayId=0' \"$activity_dump\"",
             android,
@@ -1060,9 +1060,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("cur=1920x1080", result.stdout)
 
     def test_google_tv_profiles_follow_android_tv_density_qualified_ui_limits(self):
-        android = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
         )[0]

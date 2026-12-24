@@ -8,8 +8,8 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -19,17 +19,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.tv.material3.CardDefaults as TvCardDefaults
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import androidx.tv.material3.CardDefaults as TvCardDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -194,7 +194,6 @@ class CineHubComposeShellActivityTest {
         ).assertDoesNotExist()
     }
 
-
     @Test
     fun googleTvCatalogFocusScrollsHorizontallyAndVertically() {
         assumeGoogleTvDevice()
@@ -214,7 +213,11 @@ class CineHubComposeShellActivityTest {
                 catalogs = listOf(
                     PreviewCatalog("Primeira fileira", catalogItems("row-one"), "scroll-row-one"),
                     PreviewCatalog("Segunda fileira", catalogItems("row-two"), "scroll-row-two"),
-                    PreviewCatalog("Terceira fileira", catalogItems("row-three"), "scroll-row-three")
+                    PreviewCatalog(
+                        "Terceira fileira",
+                        catalogItems("row-three"),
+                        "scroll-row-three"
+                    )
                 )
             )
         )
@@ -800,7 +803,10 @@ class CineHubComposeShellActivityTest {
         try {
             ActivityScenario.launch<CineHubComposeShellActivity>(intent).use { scenario ->
                 scenario.onActivity { activity ->
-                    assertFalse("Replacement Compose Activity must remain alive", activity.isFinishing)
+                    assertFalse(
+                        "Replacement Compose Activity must remain alive",
+                        activity.isFinishing
+                    )
                     assertEquals(View.INVISIBLE, replacementWebView.visibility)
                     assertTrue(ComposeSessionBridge.foregroundActivity() === activity)
                 }
@@ -1251,7 +1257,7 @@ class CineHubComposeShellActivityTest {
 
         val routes = listOf(
             "search" to """{"rows":[]}""",
-"library" to """
+            "library" to """
                 {
                   "rows": [
                     {
@@ -1269,7 +1275,7 @@ class CineHubComposeShellActivityTest {
             """.trimIndent(),
             "addons" to """{"installed":[],"community":[]}""",
             "settings" to """{"title":"Configurações"}""",
-"streams" to """
+            "streams" to """
                 {
                   "heading": "Fontes",
                   "title": "Filme de teste",
@@ -1283,7 +1289,7 @@ class CineHubComposeShellActivityTest {
                   ]
                 }
             """.trimIndent(),
-"details" to """
+            "details" to """
                 {
                   "id": "tt123",
                   "kind": "series",
@@ -1292,7 +1298,7 @@ class CineHubComposeShellActivityTest {
                   "videos": []
                 }
             """.trimIndent(),
-"home_customize" to """
+            "home_customize" to """
                 {
                   "customizationRows": [
                     {
@@ -1334,7 +1340,7 @@ class CineHubComposeShellActivityTest {
 
         val routes = listOf(
             "search" to """{"rows":[]}""",
-"library" to """
+            "library" to """
                 {
                   "rows": [
                     {
@@ -1352,7 +1358,7 @@ class CineHubComposeShellActivityTest {
             """.trimIndent(),
             "addons" to """{"installed":[],"community":[]}""",
             "settings" to """{"title":"Configurações"}""",
-"streams" to """
+            "streams" to """
                 {
                   "heading": "Fontes",
                   "title": "Filme de teste",
@@ -1366,7 +1372,7 @@ class CineHubComposeShellActivityTest {
                   ]
                 }
             """.trimIndent(),
-"details" to """
+            "details" to """
                 {
                   "id": "tt-tv",
                   "kind": "series",
@@ -1382,7 +1388,7 @@ class CineHubComposeShellActivityTest {
                   ]
                 }
             """.trimIndent(),
-"home_customize" to """
+            "home_customize" to """
                 {
                   "customizationRows": [
                     {
@@ -1462,7 +1468,7 @@ class CineHubComposeShellActivityTest {
                         }
                       ]
                     }
-                """.trimIndent()
+""".trimIndent()
             )
         )
         composeRule.activity.showSnapshot(streams)
@@ -1495,7 +1501,7 @@ class CineHubComposeShellActivityTest {
                         }
                       ]
                     }
-                """.trimIndent()
+""".trimIndent()
             )
         )
         composeRule.activity.showSnapshot(detail)
@@ -1530,7 +1536,7 @@ class CineHubComposeShellActivityTest {
                         }
                       ]
                     }
-                """.trimIndent()
+""".trimIndent()
             )
         )
         composeRule.activity.showSnapshot(streams)
@@ -1589,7 +1595,9 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-featured").assertExists()
-        composeRule.onNodeWithTag("compose-mobile-featured-title").assertTextEquals("Primeiro filme")
+        composeRule.onNodeWithTag(
+            "compose-mobile-featured-title"
+        ).assertTextEquals("Primeiro filme")
         composeRule.onNodeWithTag("compose-mobile-catalog")
             .performScrollToNode(hasTestTag("compose-mobile-featured-action"))
         composeRule.onNodeWithTag("compose-mobile-featured-action")
@@ -2452,7 +2460,7 @@ class CineHubComposeShellActivityTest {
     window.CineHubNative = { onEvent: function(event) { window.__events.push(event); } };
   </script>
 </html>
-""".trimIndent(),
+                    """.trimIndent(),
                     "text/html",
                     "UTF-8",
                     null
@@ -2837,7 +2845,6 @@ class CineHubComposeShellActivityTest {
         }
     }
 
-
     @Test
     fun wrongTypedPersistedHomeStateIsClearedBeforeStartingANewSession() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -2903,5 +2910,4 @@ class CineHubComposeShellActivityTest {
             assertTrue("The test must restore its original preference", editor.commit())
         }
     }
-
 }

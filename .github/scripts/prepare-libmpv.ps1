@@ -48,7 +48,8 @@ $libOut = Join-Path $libDir 'mpv.lib'
 $lib = Get-ChildItem $extract -Recurse -Filter '*.lib' | Where-Object { $_.Name -match '^(lib)?mpv\.lib$' } | Select-Object -First 1
 if ($lib) {
     Copy-Item $lib.FullName $libOut -Force
-} else {
+}
+else {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vsPath = & $vswhere -latest -products * -property installationPath
     $dumpbin = Get-ChildItem (Join-Path $vsPath 'VC\Tools\MSVC') -Recurse -Filter 'dumpbin.exe' |

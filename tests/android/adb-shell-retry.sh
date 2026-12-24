@@ -47,8 +47,8 @@ adb_shell_checked() {
     output="$(printf '%s\n' "$output" | tr -d '\r')"
     remote_status="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) == 1 { status = substr($0, length(prefix) + 1) } END { if (status != "") print status }')"
 
-    if [[ "$remote_status" =~ ^[0-9]+$ ]] \
-      && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed|device offline|device not found|no devices/emulators found|connection reset|error: closed|transport error' <<< "$output"; then
+    if [[ "$remote_status" =~ ^[0-9]+$ ]] &&
+      ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed|device offline|device not found|no devices/emulators found|connection reset|error: closed|transport error' <<<"$output"; then
       cleaned_output="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) != 1 { print }')"
       if [[ -n "$cleaned_output" ]]; then
         printf '%s\n' "$cleaned_output"
@@ -57,8 +57,8 @@ adb_shell_checked() {
     fi
 
     if [[ "$attempt" -lt "$max_attempts" ]]; then
-      if [[ "$retry_policy" == "safe-fork-retry" ]] \
-        && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed' <<< "$output"; then
+      if [[ "$retry_policy" == "safe-fork-retry" ]] &&
+        ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed' <<<"$output"; then
         break
       fi
       echo "::warning::ADB shell sem confirmação de execução (tentativa $attempt/$max_attempts); aguardando estabilização antes de repetir." >&2

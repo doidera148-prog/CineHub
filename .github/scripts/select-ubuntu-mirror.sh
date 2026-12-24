@@ -9,7 +9,10 @@ if [[ -z "$codename" ]]; then
   [[ ! -r /etc/os-release ]] || source /etc/os-release
   codename="${VERSION_CODENAME:-jammy}"
 fi
-[[ "$codename" =~ ^[a-z][a-z0-9.-]*$ ]] || { echo "::warning::Codename Ubuntu inválido; mantendo espelhos atuais."; exit 0; }
+[[ "$codename" =~ ^[a-z][a-z0-9.-]*$ ]] || {
+  echo "::warning::Codename Ubuntu inválido; mantendo espelhos atuais."
+  exit 0
+}
 
 declare -a candidates=()
 mirror_index=$(curl --silent --show-error --fail --location --connect-timeout 4 --max-time 8 https://mirrors.ubuntu.com/mirrors.txt 2>/dev/null || true)
@@ -17,7 +20,7 @@ while IFS= read -r mirror; do
   mirror="${mirror%/}"
   [[ "$mirror" =~ ^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9._/-]*)?$ ]] || continue
   candidates+=("$mirror")
-done <<< "$mirror_index"
+done <<<"$mirror_index"
 fallback_candidates=(
   "https://ubuntu.c3sl.ufpr.br/ubuntu" "https://mirror.ufscar.br/ubuntu"
   "https://br.archive.ubuntu.com/ubuntu" "https://archive.ubuntu.com/ubuntu"
@@ -34,12 +37,12 @@ tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 candidate_file="$tmp_dir/candidates"
 result_file="$tmp_dir/reachable"
-: > "$candidate_file"
+: >"$candidate_file"
 declare -A seen=()
 for mirror in "${candidates[@]}"; do
   [[ -n "$mirror" && -z "${seen[$mirror]+x}" ]] || continue
   seen["$mirror"]=1
-  printf '%s\n' "$mirror" >> "$candidate_file"
+  printf '%s\n' "$mirror" >>"$candidate_file"
 done
 
 probe_mirror() {
@@ -50,14 +53,14 @@ probe_mirror() {
     [[ "$request_time" =~ ^[0-9]+([.][0-9]+)?$ ]] || return 1
     elapsed=$(awk -v total="$elapsed" -v current="$request_time" 'BEGIN { printf "%.6f", total + current }')
   done
-  printf '%s\t%s\n' "$elapsed" "$mirror" >> "$result_file"
+  printf '%s\t%s\n' "$elapsed" "$mirror" >>"$result_file"
 }
 export -f probe_mirror
 export codename result_file
 while IFS= read -r mirror; do
   probe_mirror "$mirror" &
-  while (( $(jobs -rp | wc -l) >= 12 )); do wait -n || true; done
-done < "$candidate_file"
+  while (($(jobs -rp | wc -l) >= 12)); do wait -n || true; done
+done <"$candidate_file"
 wait || true
 
 if [[ ! -s "$result_file" ]]; then
@@ -65,21 +68,21 @@ if [[ ! -s "$result_file" ]]; then
   exit 0
 fi
 sorted="$tmp_dir/sorted"
-sort -n -k1,1 "$result_file" > "$sorted"
+sort -n -k1,1 "$result_file" >"$sorted"
 best_time=$(head -n1 "$sorted" | cut -f1)
 best_mirror=$(head -n1 "$sorted" | cut -f2-)
-: > "$mirror_list"
+: >"$mirror_list"
 while IFS=$'\t' read -r elapsed mirror; do
   [[ -n "$mirror" ]] || continue
   if [[ "$mirror" == "$best_mirror" ]]; then
-    printf '%s\tpriority:1\n' "$mirror" >> "$mirror_list"
+    printf '%s\tpriority:1\n' "$mirror" >>"$mirror_list"
   else
-    printf '%s\tpriority:2\n' "$mirror" >> "$mirror_list"
+    printf '%s\tpriority:2\n' "$mirror" >>"$mirror_list"
   fi
-done < "$sorted"
+done <"$sorted"
 absolute_mirror_list="$(cd "$(dirname "$mirror_list")" && pwd)/$(basename "$mirror_list")"
 mirror_uri="mirror+file:$absolute_mirror_list"
-count=$(wc -l < "$sorted" | tr -d ' ')
+count=$(wc -l <"$sorted" | tr -d ' ')
 echo "Ubuntu Mirrors V3: $best_mirror (${best_time}s); ${count} espelho(s) completo(s) para $codename, com failover APT."
 shopt -s nullglob
 files=("$sources_dir"/*.list "$sources_dir"/*.sources)
