@@ -529,6 +529,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         google_tv_script = (
             ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
         ).read_text(encoding="utf-8")
+        avd_config_validation = (
+            ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
+        ).read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
 
         self.assertIn('node-version: "24"', android)
@@ -581,6 +584,21 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(avd_configuration=required):
                 self.assertIn(required, configure_script)
 
+        self.assertIn("source .github/scripts/google-tv-avd-config.sh", google_tv_script)
+        self.assertIn("validate_google_tv_avd_config", google_tv_script)
+        for required in (
+            "expect_google_tv_avd_memory_mib",
+            "1536",
+            "256",
+            "hw.lcd.width 3840",
+        ):
+            with self.subTest(avd_validation=required):
+                self.assertIn(required, avd_config_validation)
+        self.assertIn(
+            "bash tests/android/test-google-tv-avd-runtime-config.sh",
+            android,
+        )
+
         for required in (
             'validate_home_profile "1080p" "1920x1080" 320 1920 1080',
             'validate_home_profile "4k" "3840x2160" 640 3840 2160',
@@ -610,8 +628,23 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 root / "sdk" / "system-images" / "android-36" / "google-tv" / "x86_64"
             )
             evidence_dir = root / "evidence"
+            mock_bin = root / "bin"
             avd_config_dir.mkdir(parents=True)
             image_dir.mkdir(parents=True)
+            mock_bin.mkdir()
+
+            adb_mock = mock_bin / "adb"
+            adb_mock.write_text(
+                "#!/usr/bin/env bash\\n"
+                "set -euo pipefail\\n"
+                "case \\"$*\\" in\\n"
+                "  start-server) printf '* daemon started successfully\\n' ;;\\n"
+                "  'devices -l') printf 'List of devices attached\\n' ;;\\n"
+                "  *) echo \\"Comando ADB inesperado: $*\\" >&2; exit 64 ;;\\n"
+                "esac\\n",
+                encoding="utf-8",
+            )
+            adb_mock.chmod(0o755)
             avd_config = avd_config_dir / "config.ini"
             avd_config.write_text(
                 "\n".join(
@@ -639,6 +672,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                     "ANDROID_AVD_HOME": str(avd_home),
                     "CINEHUB_AVD_NAME": "cinehub_google_tv_api36",
                     "CINEHUB_EVIDENCE_DIR": str(evidence_dir),
+                    "PATH": f"{mock_bin}{os.pathsep}{env.get('PATH', '')}",
                 }
             )
             result = subprocess.run(

@@ -40,21 +40,13 @@ case "$image_sysdir" in
     exit 1
     ;;
 esac
-for expected in \
-  "hw.ramSize=1536" \
-  "vm.heapSize=256" \
-  "hw.cpu.ncore=2" \
-  "hw.lcd.width=3840" \
-  "hw.lcd.height=2160" \
-  "hw.lcd.density=320" \
-  "hw.gpu.mode=auto"; do
-  if ! grep -Fqx "$expected" "$AVD_CONFIG"; then
-    echo "::error::Configuração Google TV 4K ausente ou divergente: $expected"
-    exit 1
-  fi
-done
-
 mkdir -p test-evidence
+# The emulator may normalize memory sizes (e.g. 1536 -> 1536M) on boot.
+# Keep the post-boot snapshot and validate the effective values semantically.
+cp "$AVD_CONFIG" test-evidence/google-tv-avd-config-after-boot.ini
+source .github/scripts/google-tv-avd-config.sh
+validate_google_tv_avd_config "$AVD_CONFIG"
+
 android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-version.txt
 {
   echo "action=ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731"
@@ -68,9 +60,6 @@ android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-ve
   echo "started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   adb -s "$ADB_SERIAL" emu avd name
 } >test-evidence/google-tv-emulator-action-start.txt
-# Mantém o snapshot pré-boot intacto e registra a configuração após a inicialização.
-cp "$AVD_CONFIG" test-evidence/google-tv-avd-config-after-boot.ini
-
 dump_emulator_diagnostics() {
   echo "===== Diagnóstico Google TV / ReactiveCircus ====="
   adb devices -l || true

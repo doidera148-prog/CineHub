@@ -1280,6 +1280,8 @@ jobs:
         run: bash tests/android/test-adb-shell-retry.sh
       - name: Validar bootstrap do ADB Google TV
         run: bash tests/android/test-google-tv-avd-bootstrap.sh
+      - name: Validar propriedades normalizadas do AVD Google TV
+        run: bash tests/android/test-google-tv-avd-runtime-config.sh
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
