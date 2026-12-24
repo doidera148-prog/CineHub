@@ -14,7 +14,6 @@ permissions:
 
 jobs:
   format:
-    if: ${{ github.event.head_commit.message == 'ci: enable temporary Marco 1 shell formatting' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
