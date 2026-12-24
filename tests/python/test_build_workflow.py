@@ -411,6 +411,34 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("compileSdk = 37", plugin_gradle)
 
+    def test_compose_dependency_alignment_and_focus_restorer_api(self):
+        gradle = (
+            ROOT
+            / "src-tauri"
+            / "plugins"
+            / "tauri-plugin-exoplayer"
+            / "android/build.gradle.kts"
+        ).read_text(encoding="utf-8")
+        activity = (
+            ROOT
+            / "src-tauri"
+            / "plugins"
+            / "tauri-plugin-exoplayer"
+            / "android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(
+            'platform("androidx.compose:compose-bom:2026.09.00")', gradle
+        )
+        self.assertIn("api(composeBom)", gradle)
+        self.assertIn(
+            "Modifier.focusRestorer(fallback = firstCatalogItemFocusRequester)",
+            activity,
+        )
+        self.assertNotIn(
+            "Modifier.focusRestorer { firstCatalogItemFocusRequester }", activity
+        )
+
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
         google_tv_script = (
@@ -486,7 +514,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
-        self.assertIn("lib/x86_64/", android)
+        self.assertIn("lib/x86_64/", google_tv_script)
 
     def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
         android = job_block(self.workflow, "android")
@@ -501,18 +529,33 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
 
+        self.assertIn('node-version: "24"', android)
+        self.assertIn(
+            "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+            android,
+        )
         for required in (
-            "ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731",
-            "api-level: 37",
-            "system-image-api-level: 36",
-            "target: google-tv",
-            "arch: x86_64",
-            "profile: tv_1080p",
-            "avd-name: cinehub_google_tv_api36",
-            "pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh",
-            "script: bash tests/android/run-google-tv-emulator.sh",
-            "emulator-boot-timeout: 600",
-            "disable-linux-hw-accel: false",
+            "REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731",
+            "https://github.com/ReactiveCircus/android-emulator-runner.git",
+            'INPUT_API_LEVEL: "37"',
+            'INPUT_SYSTEM_IMAGE_API_LEVEL: "36"',
+            "INPUT_TARGET: google-tv",
+            "INPUT_ARCH: x86_64",
+            "INPUT_PROFILE: tv_1080p",
+            "INPUT_AVD_NAME: cinehub_google_tv_api36",
+            'INPUT_FORCE_AVD_CREATION: "true"',
+            'INPUT_CORES: "2"',
+            "INPUT_RAM_SIZE: 1536M",
+            "INPUT_HEAP_SIZE: 256M",
+            'INPUT_EMULATOR_PORT: "5554"',
+            'INPUT_EMULATOR_BOOT_TIMEOUT: "600"',
+            'INPUT_EMULATOR_OPTIONS: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"',
+            'INPUT_DISABLE_LINUX_HW_ACCEL: "false"',
+            'INPUT_DISABLE_ANIMATIONS: "false"',
+            'INPUT_PRE_EMULATOR_LAUNCH_SCRIPT: "bash .github/scripts/configure-google-tv-avd.sh"',
+            'INPUT_SCRIPT: "bash tests/android/run-google-tv-emulator.sh"',
+            "npm ci --omit=dev --ignore-scripts",
+            'node "$action_dir/lib/main.js"',
             "-gpu auto",
         ):
             with self.subTest(action_input=required):
@@ -762,7 +805,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         profile = android.index(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
         )
-        stop = android.rindex("\\nstop_screen_recording\\n", 0, profile)
+        stop = android.rindex("\nstop_screen_recording\n", 0, profile)
         self.assertLess(
             stop,
             profile,
@@ -1272,6 +1315,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
         self.assertIn('AVD_NAME="medium_phone"', mobile)
         self.assertIn("AVD_IMAGE_RELATIVE", mobile)
+        self.assertNotIn('if [ "$SYSTEM_DEBUGGABLE" != "1" ]', mobile)
         for lifecycle_trigger in (
             "wm density 520",
             "settings put system font_scale 1.3",
@@ -1287,7 +1331,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "CineHubComposeShellActivity",
             "am dumpheap -g com.cinehub.app",
             "getprop ro.debuggable",
-            'if [ "$SYSTEM_DEBUGGABLE" != "1" ]',
+            "switch_navigation_overlay() {",
+            'grep -Fq "[x] $target_overlay"',
             "baseline_activities",
             "final_activities",
             "baseline_webviews",

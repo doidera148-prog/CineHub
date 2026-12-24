@@ -338,7 +338,7 @@ if [ -n "$app_pid" ]; then
   test -s "$EVIDENCE/app-launch.png"
   file "$EVIDENCE/app-launch.png" | grep -Fq 'PNG image data'
 
-  # Reproduz no Android 15 as mudanças que recriam a Activity Tauri:
+  # Reproduz no AVD Mobile provisionado pela Android CLI as mudanças que recriam a Activity Tauri:
   # density, font scale e troca dos overlays de navegação gesture/3-button.
   RECREATE_EVIDENCE="$EVIDENCE/activity-recreation"
   mkdir -p "$RECREATE_EVIDENCE"
@@ -352,11 +352,10 @@ if [ -n "$app_pid" ]; then
   ORIGINAL_NAV_OVERLAY="$(printf '%s\n' "$overlay_output" | awk '/\[x\].*com\.android\.internal\.systemui\.navbar\.(gestural|threebutton)/ {print $2; exit}')"
   GESTURAL_OVERLAY="com.android.internal.systemui.navbar.gestural"
   THREE_BUTTON_OVERLAY="com.android.internal.systemui.navbar.threebutton"
-  if [ "$SYSTEM_DEBUGGABLE" != "1" ] ||
-    ! grep -Fq "$GESTURAL_OVERLAY" <<<"$overlay_output" ||
+  if ! grep -Fq "$GESTURAL_OVERLAY" <<<"$overlay_output" ||
     ! grep -Fq "$THREE_BUTTON_OVERLAY" <<<"$overlay_output" ||
     [ -z "$ORIGINAL_NAV_OVERLAY" ]; then
-    echo "::error::O AVD Android 15 precisa ser userdebug e expor os overlays gestural/threebutton esperados."
+    echo "::error::O AVD Mobile precisa expor os overlays gestural/threebutton e um modo de navegação ativo."
     printf '%s\n' "$overlay_output" >"$RECREATE_EVIDENCE/navigation-overlays.txt"
     launch_status=1
   else
@@ -500,6 +499,26 @@ if [ -n "$app_pid" ]; then
       return 1
     }
 
+    switch_navigation_overlay() {
+      local target_overlay="$1"
+      local overlay_state
+
+      if ! adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$target_overlay"; then
+        echo "::error::Não foi possível habilitar o overlay de navegação: $target_overlay."
+        return 1
+      fi
+      if ! overlay_state="$(adb -s "$MOBILE_SERIAL" shell cmd overlay list)"; then
+        echo "::error::Não foi possível verificar os overlays após a troca de navegação."
+        return 1
+      fi
+      overlay_state="$(printf '%s\n' "$overlay_state" | tr -d '\r')"
+      if ! grep -Fq "[x] $target_overlay" <<<"$overlay_state"; then
+        echo "::error::O overlay solicitado não ficou ativo: $target_overlay."
+        printf '%s\n' "$overlay_state"
+        return 1
+      fi
+    }
+
     run_configuration_change() {
       local stage="$1"
       shift
@@ -568,11 +587,11 @@ if [ -n "$app_pid" ]; then
       alternate_nav_overlay="$GESTURAL_OVERLAY"
     fi
     if [ "$launch_status" -eq 0 ] && ! run_configuration_change navigation-mode-switch \
-      adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$alternate_nav_overlay"; then
+      switch_navigation_overlay "$alternate_nav_overlay"; then
       launch_status=1
     fi
     if [ "$launch_status" -eq 0 ] && ! run_configuration_change navigation-mode-restore \
-      adb -s "$MOBILE_SERIAL" shell cmd overlay enable "$ORIGINAL_NAV_OVERLAY"; then
+      switch_navigation_overlay "$ORIGINAL_NAV_OVERLAY"; then
       launch_status=1
     fi
 

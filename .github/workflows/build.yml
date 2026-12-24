@@ -1296,30 +1296,53 @@ jobs:
           # Cache apenas a imagem imutável. O AVD e userdata são criados a cada runner.
           path: /usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64
           key: ${{ runner.os }}-google-tv-api36-x86_64-r4-density-overlay-v2
-# Esta Action administra somente criação/boot do AVD TV; a validação de ADB, Home Compose, D-pad, matriz 720p/1080p/4K e evidências permanece no script do CineHub.
+      # O SHA upstream permanece imutável; instalamos as dependências de produção pelo lockfile
+      # porque o commit (#500) não inclui node_modules no pacote da Action.
+      - name: Preparar Node 24 para o provisionador Google TV
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+      # O entrypoint oficial continua sendo o da Action pinada; somente sua instalação é explícita.
       - name: Provisionar Google TV real com ReactiveCircus (inclui framebuffer 4K)
-        uses: ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731 # fix de dependências upstream (#500), SHA imutável
         timeout-minutes: 18
+        shell: bash
         env:
           CINEHUB_AVD_NAME: cinehub_google_tv_api36
-        with:
-          api-level: 37
-          system-image-api-level: 36
-          target: google-tv
-          arch: x86_64
-          profile: tv_1080p
-          avd-name: cinehub_google_tv_api36
-          force-avd-creation: true
-          cores: 2
-          ram-size: 1536M
-          heap-size: 256M
-          emulator-port: 5554
-          emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
-          disable-linux-hw-accel: false
-          disable-animations: false
-          pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh
-          script: bash tests/android/run-google-tv-emulator.sh
+          REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731
+          INPUT_API_LEVEL: "37"
+          INPUT_SYSTEM_IMAGE_API_LEVEL: "36"
+          INPUT_TARGET: google-tv
+          INPUT_ARCH: x86_64
+          INPUT_PROFILE: tv_1080p
+          INPUT_AVD_NAME: cinehub_google_tv_api36
+          INPUT_FORCE_AVD_CREATION: "true"
+          INPUT_CORES: "2"
+          INPUT_RAM_SIZE: 1536M
+          INPUT_HEAP_SIZE: 256M
+          INPUT_EMULATOR_PORT: "5554"
+          INPUT_EMULATOR_BOOT_TIMEOUT: "600"
+          INPUT_EMULATOR_OPTIONS: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"
+          INPUT_DISABLE_LINUX_HW_ACCEL: "false"
+          INPUT_DISABLE_ANIMATIONS: "false"
+          INPUT_DISABLE_SPELLCHECKER: "false"
+          INPUT_ENABLE_HW_KEYBOARD: "false"
+          INPUT_CHANNEL: stable
+          INPUT_PRE_EMULATOR_LAUNCH_SCRIPT: "bash .github/scripts/configure-google-tv-avd.sh"
+          INPUT_SCRIPT: "bash tests/android/run-google-tv-emulator.sh"
+        run: |
+          set -euo pipefail
+          action_dir="$RUNNER_TEMP/reactivecircus-android-emulator-runner"
+          rm -rf "$action_dir"
+          git init "$action_dir"
+          git -C "$action_dir" remote add origin https://github.com/ReactiveCircus/android-emulator-runner.git
+          git -C "$action_dir" fetch --depth=1 origin "$REACTIVECIRCUS_SHA"
+          git -C "$action_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$action_dir" rev-parse HEAD)" = "$REACTIVECIRCUS_SHA"
+          test -s "$action_dir/package-lock.json"
+          test -s "$action_dir/lib/main.js"
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$action_dir"
+          node -e 'const { createRequire } = require("node:module"); const actionRequire = createRequire(process.argv[1]); for (const dependency of ["@actions/core", "@actions/exec", "@actions/tool-cache"]) actionRequire(dependency);' "$action_dir/lib/main.js"
+          node "$action_dir/lib/main.js"
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ !cancelled() && steps.sign_apk.outcome == 'success' }}
         timeout-minutes: 25

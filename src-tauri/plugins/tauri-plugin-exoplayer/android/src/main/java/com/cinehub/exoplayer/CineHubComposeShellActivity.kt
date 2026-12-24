@@ -5852,7 +5852,7 @@ internal fun CineHubTvSessionScreen(
                                 .focusRequester(catalogListFocusRequester)
                                 .then(
                                     if (firstVisibleCatalogIndex >= 0) {
-                                        Modifier.focusRestorer { firstCatalogItemFocusRequester }
+                                        Modifier.focusRestorer(fallback = firstCatalogItemFocusRequester)
                                     } else {
                                         Modifier.focusRestorer()
                                     }
