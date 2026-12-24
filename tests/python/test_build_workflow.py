@@ -499,9 +499,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         google_tv_script = (
             ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
         ).read_text(encoding="utf-8")
-        readme = (ROOT / "tests" / "android" / "README.md").read_text(
-            encoding="utf-8"
-        )
+        readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
 
         for required in (
             "ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731",
@@ -732,9 +730,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android + google_tv_script)
 
     def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
-        android = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         profile = android.split(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
             1,
@@ -1267,7 +1265,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(marker, android)
         self.assertIn("set -euo pipefail", google_tv_script)
         self.assertGreaterEqual(
-            android.count("set -euo pipefail") + google_tv_script.count("set -euo pipefail"),
+            android.count("set -euo pipefail")
+            + google_tv_script.count("set -euo pipefail"),
             4,
         )
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
