@@ -31,12 +31,12 @@ if [[ ! -s "$AVD_CONFIG_EVIDENCE" ]]; then
   echo "::error::Snapshot pré-boot da configuração Google TV não encontrado: $AVD_CONFIG_EVIDENCE"
   exit 1
 fi
-image_sysdir="$(sed -n 's/^image\\.sysdir\\.1=//p' "$AVD_CONFIG_EVIDENCE" | head -n 1)"
+image_sysdir="$(sed -n 's/^image\.sysdir\.1=//p' "$AVD_CONFIG_EVIDENCE" | head -n 1)"
 case "$image_sysdir" in
   *system-images/android-36/google-tv/x86_64*) ;;
   *)
     echo "::error::O snapshot pré-boot não selecionou a imagem Google TV API 36 x86_64."
-    printf 'image.sysdir.1=%s\\n' "$image_sysdir"
+    printf 'image.sysdir.1=%s\n' "$image_sysdir"
     exit 1
     ;;
 esac
@@ -102,29 +102,29 @@ if [[ "$adb_state" != "device" || "$booted" != "1" ]]; then
 fi
 
 # Valida o guest que realmente iniciou, não apenas a configuração pré-boot.
-runtime_avd_name="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.boot.qemu.avd_name | tr -d '\\r')"
-runtime_api_level="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.version.sdk | tr -d '\\r')"
-runtime_characteristics="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.characteristics | tr -d '\\r')"
-runtime_features="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list features | tr -d '\\r')"
+runtime_avd_name="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.boot.qemu.avd_name | tr -d '\r')"
+runtime_api_level="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
+runtime_characteristics="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.characteristics | tr -d '\r')"
+runtime_features="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list features | tr -d '\r')"
 if [[ "$runtime_avd_name" != "$AVD_NAME" ]]; then
   echo "::error::O guest iniciado não corresponde ao AVD Google TV solicitado."
-  printf 'AVD esperado: %s\\nAVD iniciado: %s\\n' "$AVD_NAME" "$runtime_avd_name"
+  printf 'AVD esperado: %s\nAVD iniciado: %s\n' "$AVD_NAME" "$runtime_avd_name"
   exit 1
 fi
 if [[ "$runtime_api_level" != "36" ]]; then
   echo "::error::O guest Google TV deveria executar API 36."
-  printf 'API esperada: 36\\nAPI iniciada: %s\\n' "$runtime_api_level"
+  printf 'API esperada: 36\nAPI iniciada: %s\n' "$runtime_api_level"
   exit 1
 fi
 if ! grep -Fxq 'feature:android.software.leanback' <<<"$runtime_features"; then
   echo "::error::O guest iniciado não declara android.software.leanback."
-  printf '%s\\n' "$runtime_features"
+  printf '%s\n' "$runtime_features"
   exit 1
 fi
 {
-  printf 'avd_name=%s\\n' "$runtime_avd_name"
-  printf 'api_level=%s\\n' "$runtime_api_level"
-  printf 'build_characteristics=%s\\n' "$runtime_characteristics"
+  printf 'avd_name=%s\n' "$runtime_avd_name"
+  printf 'api_level=%s\n' "$runtime_api_level"
+  printf 'build_characteristics=%s\n' "$runtime_characteristics"
   echo 'leanback_feature=true'
 } >test-evidence/google-tv-runtime-profile.txt
 
