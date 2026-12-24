@@ -1153,12 +1153,39 @@ fi
         android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
             encoding="utf-8"
         )
+        configure_avd = (
+            ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
+        ).read_text(encoding="utf-8")
+        avd_config_validation = (
+            ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
+        ).read_text(encoding="utf-8")
+        abi_detector = (
+            ROOT / ".github" / "scripts" / "find-apk-with-native-abi.sh"
+        ).read_text(encoding="utf-8")
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
         )[0]
 
-        self.assertIn("hw.lcd.width=3840", android)
-        self.assertIn("hw.lcd.height=2160", android)
+        self.assertIn("source .github/scripts/find-apk-with-native-abi.sh", android)
+        self.assertIn("find_apk_with_native_abi x86_64 signed/*.apk", android)
+        self.assertNotIn("grep -q '^lib/x86_64/'", android)
+        self.assertIn("set_avd_value hw.lcd.width 3840", configure_avd)
+        self.assertIn("set_avd_value hw.lcd.height 2160", configure_avd)
+        self.assertIn(
+            'expect_google_tv_avd_value "$config_file" hw.lcd.width 3840',
+            avd_config_validation,
+        )
+        self.assertIn(
+            'expect_google_tv_avd_value "$config_file" hw.lcd.height 2160',
+            avd_config_validation,
+        )
+        for required in ("grep -E", ">/dev/null", "unzip -Z1"):
+            with self.subTest(abi_detector=required):
+                self.assertIn(required, abi_detector)
+        self.assertIn(
+            "bash tests/android/test-google-tv-apk-abi-detection.sh",
+            self.workflow,
+        )
         self.assertIn(
             'adb_action "restore native 4K framebuffer resolution" "wm size reset"',
             profile,

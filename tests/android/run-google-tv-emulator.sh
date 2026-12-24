@@ -2,6 +2,7 @@
 set -euo pipefail
 
 source tests/android/adb-shell-retry.sh
+source .github/scripts/find-apk-with-native-abi.sh
 
 started_at=$SECONDS
 AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_google_tv_api36}"
@@ -134,17 +135,11 @@ if [[ "$baseline_density" != *"Override density: 213"* ]]; then
   exit 1
 fi
 
-apk=$(for candidate in signed/*.apk; do
-  [ -f "$candidate" ] || continue
-  if unzip -Z1 "$candidate" | grep -q '^lib/x86_64/'; then
-    echo "$candidate"
-    break
-  fi
-done)
-test -n "$apk" || {
-  echo "APK com bibliotecas nativas x86_64 para o teste no emulador não foi gerado"
+if ! apk="$(find_apk_with_native_abi x86_64 signed/*.apk)"; then
+  echo "::error::APK com bibliotecas nativas x86_64 para o teste no emulador não foi gerado."
+  find signed -maxdepth 1 -type f -name '*.apk' -print | sort
   exit 1
-}
+fi
 adb install -r "$apk"
 elapsed=$((SECONDS - started_at))
 echo "Emulador pronto e APK instalado em ${elapsed}s."

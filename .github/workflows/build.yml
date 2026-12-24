@@ -1282,6 +1282,8 @@ jobs:
         run: bash tests/android/test-google-tv-avd-bootstrap.sh
       - name: Validar propriedades normalizadas do AVD Google TV
         run: bash tests/android/test-google-tv-avd-runtime-config.sh
+      - name: Validar detecção de APK Google TV por ABI sem SIGPIPE
+        run: bash tests/android/test-google-tv-apk-abi-detection.sh
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
