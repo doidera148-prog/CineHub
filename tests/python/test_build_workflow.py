@@ -495,9 +495,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "- name: Criar e iniciar Google TV pela Android CLI oficial", 1
         )[1].split("# Inicia o app no baseline 720p;", 1)[0]
 
-        self.assertIn(
-            "bash .github/scripts/install-android-cli.sh", install
-        )
+        self.assertIn("bash .github/scripts/install-android-cli.sh", install)
         cli_installer = (
             ROOT / ".github" / "scripts" / "install-android-cli.sh"
         ).read_text(encoding="utf-8")
@@ -532,7 +530,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )[0]
 
         self.assertLess(
-            android.index("- name: Instalar Android CLI oficial sem privilégios elevados"),
+            android.index(
+                "- name: Instalar Android CLI oficial sem privilégios elevados"
+            ),
             android.index("- name: Android SDK e NDK"),
         )
         self.assertIn(
@@ -564,9 +564,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )[1].split("- name: Formatação TOML", 1)[0]
 
         self.assertIn("install -y shellcheck shfmt", shell_lint)
-        self.assertIn(
-            'shellcheck --severity=warning -x "${files[@]}"', shell_lint
-        )
+        self.assertIn('shellcheck --severity=warning -x "${files[@]}"', shell_lint)
         self.assertIn('shfmt -d -i 2 -ci "${files[@]}"', shell_lint)
 
     def test_android_cli_is_installed_user_locally_in_build_and_codeql(self):
@@ -574,9 +572,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
         )
-        helper = (
-            ROOT / ".github" / "scripts" / "install-android-cli.sh"
-        ).read_text(encoding="utf-8")
+        helper = (ROOT / ".github" / "scripts" / "install-android-cli.sh").read_text(
+            encoding="utf-8"
+        )
 
         self.assertIn("bash .github/scripts/install-android-cli.sh", android)
         self.assertIn("bash .github/scripts/install-android-cli.sh", codeql)
@@ -586,9 +584,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('echo "$ANDROID_BIN_DIR" >> "$GITHUB_PATH"', helper)
         self.assertNotIn("sdkmanager", android)
         self.assertNotIn("sdkmanager", codeql)
-        self.assertIn(
-            'android --no-metrics --sdk="$ANDROID_HOME" sdk install', codeql
-        )
+        self.assertIn('android --no-metrics --sdk="$ANDROID_HOME" sdk install', codeql)
 
     def test_mobile_avd_tests_run_after_tv_provisioning_failure_when_apk_signed(
         self,
