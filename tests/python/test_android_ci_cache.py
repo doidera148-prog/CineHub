@@ -48,9 +48,7 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
         self.assertNotIn(
             "Restaurar cache da imagem Android mobile API 35", self.android
         )
-        self.assertNotIn(
-            "system-images/android-35/google_apis/x86_64", self.android
-        )
+        self.assertNotIn("system-images/android-35/google_apis/x86_64", self.android)
         self.assertIn('"emulator"', sdk)
         self.assertIn(
             'android --no-metrics --sdk="$ANDROID_HOME" sdk install',
