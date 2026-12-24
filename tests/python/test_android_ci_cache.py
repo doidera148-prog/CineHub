@@ -35,23 +35,46 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
             "A chave de restore precisa ser idêntica à chave de save para permitir cache hit exato",
         )
 
-    def test_mobile_system_image_is_cached_before_sdk_installation(self):
-        cache = self.android.find("Restaurar cache da imagem Android mobile API 35")
-        sdk = self.android.find("Android SDK e NDK")
-        self.assertGreaterEqual(cache, 0, "Cache da imagem mobile ausente")
-        self.assertGreater(
-            sdk, cache, "A imagem precisa ser restaurada antes do sdkmanager"
+    def test_mobile_system_image_follows_cli_profile_and_is_validated_from_avd(
+        self,
+    ):
+        mobile_runner = (
+            ROOT / "tests" / "android" / "run-mobile-emulator.sh"
+        ).read_text(encoding="utf-8")
+        sdk = self.android.split("- name: Android SDK e NDK", 1)[1].split(
+            "- name: Extensão FFmpeg do Media3", 1
+        )[0]
+
+        self.assertNotIn(
+            "Restaurar cache da imagem Android mobile API 35", self.android
         )
-        cache_block = self.android[cache:sdk]
+        self.assertNotIn(
+            "system-images/android-35/google_apis/x86_64", self.android
+        )
+        self.assertIn('"emulator"', sdk)
         self.assertIn(
-            "/usr/local/lib/android/sdk/system-images/android-35/google_apis/x86_64",
-            cache_block,
+            'android --no-metrics --sdk="$ANDROID_HOME" sdk install',
+            sdk,
+        )
+        self.assertIn('AVD_NAME="medium_phone"', mobile_runner)
+        self.assertIn(
+            'android --no-metrics --sdk="$ANDROID_HOME" emulator create "$AVD_NAME"',
+            mobile_runner,
         )
         self.assertIn(
-            "android-api35-google-apis-x86_64-system-image-v1",
-            cache_block,
+            'AVD_IMAGE_RELATIVE="$(sed -n \'s/^image\\.sysdir\\.1=//p\' "$AVD_DIR/config.ini")"',
+            mobile_runner,
         )
-        self.assertNotIn(".android/avd", cache_block)
+        self.assertIn(
+            "system-images/android-[0-9]+/google_apis(_playstore)?/x86_64",
+            mobile_runner,
+        )
+        self.assertIn(
+            'if [[ ! -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE" ]]; then',
+            mobile_runner,
+        )
+        self.assertNotIn("sdkmanager", mobile_runner)
+        self.assertNotIn("avdmanager", mobile_runner)
 
 
 if __name__ == "__main__":

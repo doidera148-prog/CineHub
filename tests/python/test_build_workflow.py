@@ -550,7 +550,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "emulator list --long",
             'AVD_IMAGE_RELATIVE="$(sed -n \'s/^image\\.sysdir\\.1=//p\' "$AVD_DIR/config.ini")"',
             "google_apis(_playstore)?/x86_64",
-            'test -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE"',
+            'if [[ ! -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE" ]]; then',
             "emulator start --cold --headless",
             'emulator stop "$serial"',
             'emulator stop "$MOBILE_SERIAL"',
