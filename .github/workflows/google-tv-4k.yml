@@ -20,6 +20,157 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Configurar Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar toolchain Rust e targets Android
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Android SDK e NDK para o projeto Tauri
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 2 -maxdepth 3 -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+          packages=(
+            "platform-tools"
+            "platforms;android-36"
+            "build-tools;36.0.0"
+            "ndk;27.0.12077973"
+            "emulator"
+          )
+
+          for attempt in 1 2 3; do
+            echo "Instalando componentes Android (tentativa $attempt/3)..."
+            if "$SDKMANAGER" --verbose "\${packages[@]}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
+              exit 1
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+
+      - name: Instalar Tauri CLI
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
+
+      - name: Restaurar dependências Cargo fixadas
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Inicializar projeto Gradle Android do Tauri
+        working-directory: src-tauri
+        run: cargo tauri android init
+
+      - name: Fixar compileSdk e targetSdk em API 36
+        working-directory: src-tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("gen/android/app/build.gradle.kts")
+          content = gradle.read_text(encoding="utf-8")
+
+          for setting in ("compileSdk", "targetSdk"):
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              content, count = pattern.subn(r"\g<1>36\g<2>", content)
+              if count != 1:
+                  raise SystemExit(
+                      f"Esperada exatamente uma definição de {setting}; encontradas {count}."
+                  )
+
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
+              raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
+
+          gradle.write_text(content, encoding="utf-8")
+          print("Android app configurado: compileSdk=36, targetSdk=36, minSdk=24")
+          PY
+
+      - name: Remover dependências de teste obsoletas do módulo Tauri
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          import tomllib
+
+          lock = tomllib.loads(Path("src-tauri/Cargo.lock").read_text(encoding="utf-8"))
+          versions = {
+              package["version"]
+              for package in lock["package"]
+              if package["name"] == "tauri"
+          }
+          if len(versions) != 1:
+              raise SystemExit(f"Esperada uma versão de Tauri; encontradas: {sorted(versions)}.")
+          tauri_version = next(iter(versions))
+
+          registry = Path.home() / ".cargo" / "registry" / "src"
+          candidates = list(
+              registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
+          )
+          if len(candidates) != 1:
+              raise SystemExit(
+                  "Esperado exatamente um build.gradle.kts do módulo Tauri "
+                  f"{tauri_version}; encontrados {len(candidates)}."
+              )
+
+          gradle_file = candidates[0]
+          obsolete = (
+              'androidTestImplementation("androidx.test.ext:junit:1.1.5")',
+              'androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")',
+          )
+          lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
+          filtered = [line for line in lines if not any(dep in line for dep in obsolete)]
+          removed = len(lines) - len(filtered)
+          if removed != len(obsolete):
+              raise SystemExit(
+                  "Esperadas as duas dependências AndroidTest legadas do módulo Tauri; "
+                  f"removidas {removed} de {len(obsolete)}."
+              )
+          gradle_file.write_text("".join(filtered), encoding="utf-8")
+
+          sample = (
+              gradle_file.parent
+              / "src/androidTest/java/app/tauri/ExampleInstrumentedTest.kt"
+          )
+          if sample.exists():
+              source = sample.read_text(encoding="utf-8")
+              if "class ExampleInstrumentedTest" not in source:
+                  raise SystemExit(f"Teste de exemplo Tauri mudou; remoção bloqueada: {sample}")
+              sample.unlink()
+          print(f"Dependências AndroidTest legadas removidas de {gradle_file}")
+          PY
+
+      - name: Ajustar manifesto para Google TV
+        working-directory: src-tauri
+        run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
+
+      - name: Compilar APKs Android antes de iniciar o emulador
+        working-directory: src-tauri
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: cargo tauri android build --apk --split-per-abi
+
       - name: Habilitar aceleração KVM no Linux
         shell: bash
         run: |
@@ -33,153 +184,8 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
 
-      - name: Configurar Java 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Configurar toolchain Rust e targets Android
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
-        with:
-          toolchain: 1.100.1
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-
-      - name: Instalar Android CLI e componentes para compilar o CineHub
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash .github/scripts/install-android-cli.sh
-          packages=(
-            "platform-tools"
-            "platforms/android-37.0"
-            "build-tools/36.0.0"
-            "ndk/27.0.12077973"
-          )
-          for attempt in 1 2 3; do
-            echo "Instalando componentes Android (tentativa $attempt/3)..."
-            set +e
-            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "\${packages[@]}"
-            install_status=\${PIPESTATUS[1]}
-            set -e
-            if [ "$install_status" -eq 0 ]; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Não foi possível instalar os componentes Android."
-              exit "$install_status"
-            fi
-            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
-            sleep $((attempt * 10))
-          done
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
-          test -x "$ANDROID_HOME/platform-tools/adb"
-          test -d "$ANDROID_HOME/platforms/android-37.0"
-          test -d "$ANDROID_HOME/build-tools/36.0.0"
-          test -d "$ANDROID_HOME/ndk/27.0.12077973"
-
-      - name: Instalar Tauri CLI
-        run: cargo install tauri-cli --version "2.12.5" --locked --force
-
-      - name: Baixar dependências Rust fixadas
-        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
-
-      - name: Inicializar projeto Gradle Android do Tauri
-        working-directory: src-tauri
-        run: cargo tauri android init
-
-      - name: Fixar SDK Android do projeto gerado
-        shell: bash
-        run: |
-          set -euo pipefail
-          APP_GRADLE="src-tauri/gen/android/app/build.gradle.kts"
-          ROOT_GRADLE="src-tauri/gen/android/build.gradle.kts"
-          test -s "$APP_GRADLE"
-          test -s "$ROOT_GRADLE"
-          python3 - "$APP_GRADLE" "$ROOT_GRADLE" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          app_gradle = Path(sys.argv[1])
-          root_gradle = Path(sys.argv[2])
-          root_source = root_gradle.read_text(encoding="utf-8")
-          agp = re.search(
-              r'classpath\("com\.android\.tools\.build:gradle:([0-9.]+)"\)',
-              root_source,
-          )
-          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
-              raise SystemExit("O template Tauri exige AGP >= 9.1.1 para compileSdk 37.")
-
-          content = app_gradle.read_text(encoding="utf-8")
-          for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
-              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
-              content, count = pattern.subn(rf"\g<1>{version}\g<2>", content)
-              if count != 1:
-                  raise SystemExit(f"Esperada uma definição de {setting}; encontradas {count}.")
-          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
-              raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
-          app_gradle.write_text(content, encoding="utf-8")
-          print(f"Android app: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
-          PY
-
-      - name: Remover dependências de teste obsoletas do módulo Tauri
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import tomllib
-
-          lock = tomllib.loads(Path("src-tauri/Cargo.lock").read_text(encoding="utf-8"))
-          versions = {
-              package["version"]
-              for package in lock["package"]
-              if package["name"] == "tauri"
-          }
-          if versions != {"2.12.5"}:
-              raise SystemExit(f"Patch revisado suporta tauri 2.12.5; encontrado: {sorted(versions)}")
-
-          registry = Path.home() / ".cargo" / "registry" / "src"
-          candidates = list(registry.glob("*/tauri-2.12.5/mobile/android/build.gradle.kts"))
-          if len(candidates) != 1:
-              raise SystemExit(f"Esperado exatamente um build.gradle.kts Tauri; encontrados {len(candidates)}.")
-
-          gradle_file = candidates[0]
-          obsolete = (
-              'androidTestImplementation("androidx.test.ext:junit:1.1.5")',
-              'androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")',
-          )
-          lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
-          filtered = [line for line in lines if not any(dep in line for dep in obsolete)]
-          removed = len(lines) - len(filtered)
-          if removed != len(obsolete):
-              raise SystemExit(f"Esperadas duas dependências AndroidTest legadas; removidas {removed}.")
-          gradle_file.write_text("".join(filtered), encoding="utf-8")
-
-          sample = gradle_file.parent / "src/androidTest/java/app/tauri/ExampleInstrumentedTest.kt"
-          if sample.exists():
-              source = sample.read_text(encoding="utf-8")
-              if "class ExampleInstrumentedTest" not in source:
-                  raise SystemExit(f"Teste de exemplo Tauri mudou; remoção bloqueada: {sample}")
-              sample.unlink()
-          print(f"Dependências AndroidTest legadas removidas de {gradle_file}")
-          PY
-
-      - name: Corrigir ownership e rebind do lifecycle Android Tauri
-        run: python3 .github/scripts/patch-tauri-android-lifecycle.py
-
-      - name: Ajustar manifesto para Google TV
-        run: python3 src-tauri/google-tv/patch_manifest.py src-tauri/gen/android/app/src/main/AndroidManifest.xml
-
-      - name: Compilar APKs Android antes de iniciar o emulador
-        working-directory: src-tauri
-        env:
-          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-        run: cargo tauri android build --apk --split-per-abi
-
-      # tv_1080p é o perfil de TV já utilizado pelo CI do CineHub.
-      # O script pré-boot altera o framebuffer físico para 4K, sem depender de tv_4k existir.
+      # tv_1080p é o perfil de TV já usado pelo CI do CineHub.
+      # O hook pré-boot altera o framebuffer para 4K sem depender de tv_4k existir.
       - name: Rodar Emulador Google TV 4K com ReactiveCircus
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         timeout-minutes: 40
