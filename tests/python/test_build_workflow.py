@@ -461,7 +461,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images/android-36/google-tv/x86_64",
-            "profile: tv_1080p",
+            "INPUT_PROFILE: tv_1080p",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
             "test-evidence/compose-focus/capture-context.txt",
@@ -1032,7 +1032,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "- name: Provisionar Google TV real com ReactiveCircus", 1
         )[1].split("- name: Testes instrumentados e gravação em emulador mobile", 1)[0]
         self.assertRegex(action_step, r"(?m)^        timeout-minutes: 18$")
-        self.assertIn("emulator-boot-timeout: 600", action_step)
+        self.assertIn('INPUT_EMULATOR-BOOT-TIMEOUT: "600"', action_step)
 
         google_tv_script = (
             ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
