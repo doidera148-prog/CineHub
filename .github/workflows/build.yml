@@ -1296,6 +1296,7 @@ jobs:
           # Cache apenas a imagem imutável. O AVD e userdata são criados a cada runner.
           path: /usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64
           key: ${{ runner.os }}-google-tv-api36-x86_64-r4-density-overlay-v2
+# Esta Action administra somente criação/boot do AVD TV; a validação de ADB, Home Compose, D-pad, matriz 720p/1080p/4K e evidências permanece no script do CineHub.
       - name: Provisionar Google TV real com ReactiveCircus (inclui framebuffer 4K)
         uses: ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731 # fix de dependências upstream (#500), SHA imutável
         timeout-minutes: 18
