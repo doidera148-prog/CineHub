@@ -1,0 +1,174 @@
+name: Temporary repository-wide formatting
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - ".github/workflows/format-all-temporary.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cinehub-temporary-format-all
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout da branch da PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+
+      - name: Configurar Rust e rustfmt
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          components: rustfmt
+
+      - name: Formatar Rust
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all
+
+      - name: Formatar todos os arquivos suportados pelo Prettier
+        env:
+          npm_config_audit: "false"
+          npm_config_fund: "false"
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
+          prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
+          plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
+          mapfile -d '' files < <(
+            git ls-files -z -- '*.js' '*.mjs' '*.cjs' '*.css' '*.html' '*.json' '*.jsonc' '*.json5' '*.yml' '*.yaml' '*.md' '*.mdx' '*.xml' '*.svg' |
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                # Preservar as exclusões deliberadas do lint do projeto.
+                .github/workflows/build.yml|.github/workflows/prettier-autofix.yml|.github/workflows/format-all-temporary.yml|web/app.js|*/vendor/*|*/target/*|*/gen/*) continue ;;
+              esac
+              [[ -f "$file" ]] && printf '%s\0' "$file"
+            done
+          )
+          if (("${#files[@]}" > 0)); then
+            "$prettier" --plugin "$plugin" --write "${files[@]}"
+            "$prettier" --plugin "$plugin" --check "${files[@]}"
+          fi
+
+      - name: Formatar todos os arquivos Python (Ruff)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check ruff==0.14.10
+          mapfile -d '' files < <(git ls-files -z -- '*.py' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          if (("${#files[@]}" > 0)); then
+            ruff format "${files[@]}"
+            ruff format --check "${files[@]}"
+          fi
+
+      - name: Formatar todos os scripts shell (shfmt)
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y shfmt
+          mapfile -d '' files < <(git ls-files -z -- '*.sh' '*.bash' | while IFS= read -r -d '' file; do [[ -f "$file" ]] && printf '%s\0' "$file"; done)
+          if (("${#files[@]}" > 0)); then
+            shfmt -w -i 2 -ci "${files[@]}"
+            shfmt -d -i 2 -ci "${files[@]}"
+          fi
+
+      - name: Formatar todos os arquivos TOML (Taplo)
+        run: |
+          set -euo pipefail
+          cargo install taplo-cli --version 0.9.3 --locked
+          mapfile -d '' files < <(
+            git ls-files -z -- '*.toml' |
+            while IFS= read -r -d '' file; do
+              [[ "$file" == "src-tauri/Cargo.toml" ]] && continue
+              [[ -f "$file" ]] && printf '%s\0' "$file"
+            done
+          )
+          if (("${#files[@]}" > 0)); then
+            taplo fmt "${files[@]}"
+            taplo fmt --check "${files[@]}"
+          fi
+
+      - name: Formatar todos os scripts PowerShell
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -AllowClobber
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+          $files = @(git ls-files '*.ps1' '*.psm1' '*.psd1')
+          foreach ($file in $files) {
+            $original = [System.IO.File]::ReadAllText($file)
+            $formatted = Invoke-Formatter -ScriptDefinition $original
+            [System.IO.File]::WriteAllText($file, $formatted, [System.Text.UTF8Encoding]::new($false))
+          }
+          foreach ($file in $files) {
+            $original = [System.IO.File]::ReadAllText($file)
+            $formatted = Invoke-Formatter -ScriptDefinition $original
+            if ($formatted -cne $original) { throw "PowerShell formatter não estabilizou: $file" }
+          }
+
+      - name: Configurar Java e Android SDK para KtLint
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Android CLI e componentes usados pelo build
+        run: |
+          set -euo pipefail
+          bash .github/scripts/install-android-cli.sh
+          packages=("platform-tools" "platforms/android-37.0" "build-tools/36.0.0" "ndk/27.0.12077973")
+          for attempt in 1 2 3; do
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            status=${PIPESTATUS[1]}
+            set -e
+            if [[ "$status" -eq 0 ]]; then break; fi
+            if [[ "$attempt" -eq 3 ]]; then exit "$status"; fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+
+      - name: Gerar projeto Android e formatar Kotlin com KtLint
+        run: |
+          set -euo pipefail
+          cargo install tauri-cli --version "2.12.5" --locked --force
+          cargo tauri android init --ci
+          cd src-tauri/gen/android
+          ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-exoplayer:ktlintFormat
+          ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-android-updater:ktlintFormat
+
+      - name: Validar diff e remover o workflow temporário
+        run: |
+          set -euo pipefail
+          git diff --check
+          rm .github/workflows/format-all-temporary.yml
+          git add -u
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração de formatação foi necessária."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style: apply repository-wide formatting"
+          for attempt in 1 2 3; do
+            git fetch origin fix/android-compose-shell-hide-webview
+            git rebase FETCH_HEAD
+            if git push origin HEAD:fix/android-compose-shell-hide-webview; then
+              exit 0
+            fi
+          done
+          echo "::error::Não foi possível publicar o commit de formatação após três tentativas."
+          exit 1
