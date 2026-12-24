@@ -42,11 +42,11 @@ MOCK_ADB
 chmod +x "$MOCK_BIN/adb"
 
 ANDROID_HOME="$SDK_DIR" \
-ANDROID_AVD_HOME="$AVD_DIR" \
-CINEHUB_AVD_NAME="$AVD_NAME" \
-CINEHUB_EVIDENCE_DIR="$EVIDENCE_DIR" \
-ADB_CALL_LOG="$ADB_CALL_LOG" \
-PATH="$MOCK_BIN:$PATH" \
+  ANDROID_AVD_HOME="$AVD_DIR" \
+  CINEHUB_AVD_NAME="$AVD_NAME" \
+  CINEHUB_EVIDENCE_DIR="$EVIDENCE_DIR" \
+  ADB_CALL_LOG="$ADB_CALL_LOG" \
+  PATH="$MOCK_BIN:$PATH" \
   bash "$REPO_ROOT/.github/scripts/configure-google-tv-avd.sh"
 
 [[ "$(sed -n '1p' "$ADB_CALL_LOG")" == "start-server" ]]
