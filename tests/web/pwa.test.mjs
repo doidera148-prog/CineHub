@@ -206,7 +206,7 @@ try {
     );
 
     const sw = await (await page.request.get(base + "sw.js")).text();
-    assert.match(sw, /request\.method !== 'GET'/);
+    assert.match(sw, /request\.method\s*!==\s*(['"])GET\1/);
     assert.match(sw, /url\.origin !== self\.location\.origin/);
     assert.match(
         sw,
