@@ -536,10 +536,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
             android,
         )
+        self.assertIn(
+            '          INPUT_API-LEVEL: "37.0"\n'
+            '          INPUT_SYSTEM-IMAGE-API-LEVEL: "36"',
+            action_step,
+        )
         for required in (
             "REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731",
             "https://github.com/ReactiveCircus/android-emulator-runner.git",
-            'INPUT_API-LEVEL: "37"',
+            'INPUT_API-LEVEL: "37.0"',
             'INPUT_SYSTEM-IMAGE-API-LEVEL: "36"',
             "INPUT_TARGET: google-tv",
             "INPUT_ARCH: x86_64",

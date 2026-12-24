@@ -1309,7 +1309,8 @@ jobs:
         env:
           CINEHUB_AVD_NAME: cinehub_google_tv_api36
           REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731
-          INPUT_API-LEVEL: "37"
+# ReactiveCircus installs platforms;android-${api-level}; API 37 uses the 37.0 package.
+          INPUT_API-LEVEL: "37.0"
           INPUT_SYSTEM-IMAGE-API-LEVEL: "36"
           INPUT_TARGET: google-tv
           INPUT_ARCH: x86_64
