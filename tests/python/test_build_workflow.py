@@ -635,13 +635,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
             adb_mock = mock_bin / "adb"
             adb_mock.write_text(
-                "#!/usr/bin/env bash\\n"
-                "set -euo pipefail\\n"
-                "case \\"$*\\" in\\n"
-                "  start-server) printf '* daemon started successfully\\n' ;;\\n"
-                "  'devices -l') printf 'List of devices attached\\n' ;;\\n"
-                "  *) echo \\"Comando ADB inesperado: $*\\" >&2; exit 64 ;;\\n"
-                "esac\\n",
+                """#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$1" == "start-server" && "$#" -eq 1 ]]; then
+  echo '* daemon started successfully'
+elif [[ "$1" == "devices" && "${2:-}" == "-l" ]]; then
+  echo 'List of devices attached'
+else
+  echo "Comando ADB inesperado: $*" >&2
+  exit 64
+fi
+""",
                 encoding="utf-8",
             )
             adb_mock.chmod(0o755)
