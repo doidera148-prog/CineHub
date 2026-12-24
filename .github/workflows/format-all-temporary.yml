@@ -152,8 +152,16 @@ jobs:
         run: |
           set -euo pipefail
           cargo install tauri-cli --version "2.12.5" --locked --force
-          cargo tauri android init --ci
+          (
+            cd src-tauri
+            cargo tauri android init --ci
+            # Tauri documents that android init does not generate all Gradle
+            # integration files; the Android build command completes them.
+            # Reuse the same APK build entry point as the repository CI.
+            cargo tauri android build --apk --split-per-abi
+          )
           cd src-tauri/gen/android
+          test -s tauri.settings.gradle
           ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-exoplayer:ktlintFormat
           ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks :tauri-plugin-android-updater:ktlintFormat
 
