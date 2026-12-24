@@ -2,23 +2,29 @@
 
 **Falha histórica de provisionamento Google TV (23/12/2026):** no run `51459085969`, SHA `9350563a685be17502383737776c536496a88bdd`, a Android CLI `1.1.17205650` não listou `tv_1080p`. O job encerrou antes de criar/iniciar o AVD de TV, instalar o CineHub ou gerar capturas/testes instrumentados. Esse registro é histórico e não descreve o resultado de execuções posteriores.
 
-## Gerenciamento do emulador no CI
+## Gerenciamento do emulador Google TV no CI
 
-## Ferramentas de shell no CI Linux
+O job mantém a Android CLI oficial para a instalação dos pacotes SDK, mas usa [ReactiveCircus Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner) para criar e iniciar o AVD Google TV. A Action está fixada no commit upstream `bc6881294d70f2a1aaa232c6811e34c993376731`, que inclui a atualização de dependências para corrigir CVEs altas/críticas (PR upstream #500); não se usa uma tag móvel.
 
-Os scripts Bash alterados são analisados com ShellCheck (`--severity=warning`) e formatados/verificados com shfmt. A Android CLI é instalada localmente para o usuário do runner, sem privilégios elevados. Build e CodeQL instalam os pacotes SDK pela Android CLI usando caminhos com barras.
+**Esta é uma exceção delimitada às recomendações atuais do Google:** a implementação da Action ainda usa internamente `sdkmanager`, `avdmanager` e o executável `emulator`. Esses comandos estão depreciados pelo Google em favor da Android CLI. A Action é adotada aqui porque reconhece o target `google-tv` e o perfil de hardware `tv_1080p`, enquanto a versão da Android CLI disponível no runner não lista esse perfil. Esta escolha resolve a lacuna operacional do CI, mas não é apresentada como recomendação oficial do Google nem como conformidade com a nova CLI. A exceção fica restrita ao provisionamento/boot do AVD; os testes e critérios de aprovação continuam pertencendo ao CineHub.
 
-O Device Manager do Android Studio documenta perfis Android TV/Google TV e a criação/importação de perfis personalizados pela interface: [criar e gerenciar AVDs](https://developer.android.com/studio/run/managing-avds). Isso não equivale a uma interface headless documentada pela Android CLI. Também não é possível contornar a lacuna com Gradle Managed Devices: o código atual do Android Gradle Plugin rejeita explicitamente perfis/imagens Wear, TV e Automotive ([validação no código-fonte do Android Gradle Plugin](https://android.googlesource.com/platform/tools/base/+/3a6e5387f10c029789efdbd7a27060f76bf060c6/build-system/gradle-core/src/main/java/com/android/build/gradle/internal/tasks/ManagedDeviceInstrumentationTestSetupTask.kt)). `avdmanager` está obsoleto e o Google orienta usar a Android CLI para gestão de AVDs ([avdmanager](https://developer.android.com/tools/avdmanager)).
+A configuração da Action usa API 37 para a plataforma/compile SDK e imagem `system-images;android-36;google-tv;x86_64`, perfil real `tv_1080p`, 2 vCPUs, 1.536 MiB de RAM e heap de 256 MiB. O workflow mantém KVM habilitado e sobrescreve explicitamente o GPU default da Action com `-gpu auto`; o modo `swiftshader_indirect` não é usado.
 
-Até a CLI disponibilizar `tv_1080p` ou documentar uma API headless suportada para perfis TV personalizados, a etapa deve continuar falhando explicitamente. Não marque o job como aprovado, não use um perfil de telefone/tablet como substituto e não edite `config.ini` para fingir que um perfil genérico é Google TV.
+Antes do boot, `.github/scripts/configure-google-tv-avd.sh` valida a imagem Google TV e ajusta o framebuffer físico do AVD para **3840×2160**, densidade física inicial 320 dpi, 2 CPUs e 1.536 MiB de RAM. A Action inicia o emulador e fornece `ANDROID_SERIAL`; `tests/android/run-google-tv-emulator.sh` valida novamente a imagem/configuração, estado ADB e boot completo antes de instalar o APK de produção e executar o roteiro existente. O restante do job não foi transferido para a Action: permanecem os testes instrumentados Compose, D-pad/OK/Back, a Home da Activity de produção, screenshots, gravação MP4, relatórios JUnit, logcat e perfil de memória.
 
-O AVD Mobile usa o perfil oficial `medium_phone` da Android CLI. A ferramenta cria o dispositivo e seleciona a imagem de sistema; o script lê `image.sysdir.1`, valida que a imagem é Google APIs ou Google Play para x86_64 e confirma que ela existe no SDK. A versão da API não é fixada pelo script: fica registrada no manifesto de evidências junto do SHA do build. O laboratório preserva resolução 1080×1920 e densidade 420 dpi para o cenário Mobile; esses overrides são parâmetros de teste, não um perfil Google TV. Não são usados `sdkmanager`, `avdmanager` nem o executável legado `emulator -avd`.
+### Matriz de resolução validada
 
-O workflow instala a Android CLI oficial e só tenta provisionar a TV quando `android emulator create --list-profiles` retorna `tv_1080p`. Na versão observada no CI (`1.1.17205650`), esse perfil não aparece; por isso a etapa falha explicitamente e não substitui a TV por telefone/tablet nem usa criação manual de AVD. A referência oficial de `android emulator create` documenta a seleção entre os perfis disponibilizados pela CLI, mas não documenta importação headless de perfis personalizados: [Android CLI — emulator create](https://developer.android.com/tools/agents/android-cli/commands/emulator_create).
+- **720p:** 1280×720, 213 dpi.
+- **1080p:** 1920×1080, 320 dpi.
+- **4K:** framebuffer físico 3840×2160; a validação restaura a resolução nativa com `wm size reset` e aplica 640 dpi, esperando 960×540 dp.
 
-Quando um AVD de TV compatível estiver disponível, `android emulator start --cold --headless` deverá aguardar a inicialização e a disponibilidade do ADB. O workflow também confirma que existe exatamente um emulador no estado `device` e que `sys.boot_completed=1` antes de instalar o CineHub. A inicialização é guardada em `test-evidence/google-tv-emulator-start.log`; em caso de falha, o job anexa também o estado do ADB e o logcat.
+As capturas só são aceitas quando o AVD continua usando a Activity Compose de produção e a CI verifica os valores físicos e lógicos do Display, incluindo `cur`, `app`, densidade e `config_maxUiWidth`. Um perfil de telefone redimensionado não substitui o AVD Google TV. O fato de a Action usar um perfil de TV não aprova o teste por si só: a imagem/tag, framebuffer e evidências precisam passar os gates do script.
 
-O perfil de teste pretendido usa a imagem Google TV API 36 x86_64 e framebuffer físico 3840×2160. RAM, CPU, densidade e perfis lógicos permanecem explícitos; capturas 4K só serão aceitas depois da verificação da resolução física real.
+A configuração e o perfil AVD são anexados ao artefato de evidências antes do boot e após a inicialização. O AVD é criado novamente a cada runner; apenas a imagem imutável do sistema é armazenada em cache, nunca o AVD ou o userdata mutável.
+
+### Android Mobile
+
+O AVD Mobile permanece no fluxo oficial Android CLI: usa o perfil `medium_phone`, valida a imagem Google APIs/Google Play x86_64 selecionada pela ferramenta, inicia com `android emulator start --cold --headless` e executa `tests/android/run-mobile-emulator.sh`. A configuração Mobile continua separada da Google TV e não pode ser usada como evidência de layout/controle remoto de TV.
 
 ## Alternativas oficiais de teste remoto para Google TV
 

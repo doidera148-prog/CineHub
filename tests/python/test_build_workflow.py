@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import pathlib
 import re
 import subprocess
@@ -412,6 +413,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
+        google_tv_script = (\n            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"\n        ).read_text(encoding="utf-8")
         targets = (
             "aarch64-linux-android",
             "armv7-linux-androideabi",
@@ -431,7 +433,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images/android-36/google-tv/x86_64",
-            "emulator create tv_1080p",
+            "profile: tv_1080p",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
             "test-evidence/compose-focus/capture-context.txt",
@@ -439,7 +441,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "topResumedActivity",
             "if: always()",
             'if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then',
-            "emulator start --cold --headless",
+            "bash tests/android/run-google-tv-emulator.sh",
             "adb install -r",
             'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
             'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
@@ -451,7 +453,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "check_app_alive",
         ):
             with self.subTest(required=required):
-                self.assertIn(required, android)
+                self.assertIn(required, android + google_tv_script)
 
         self.assertNotIn("input tap $consent_x", android)
         self.assertNotIn("consent_tap=", android)
@@ -484,41 +486,148 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
         self.assertIn("lib/x86_64/", android)
 
-    def test_google_tv_emulator_uses_official_android_cli_and_waits_for_adb_readiness(
-        self,
-    ):
+    def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
         android = job_block(self.workflow, "android")
-        install = android.split("- name: Instalar Android CLI oficial", 1)[1].split(
-            "- name: Android SDK e NDK", 1
-        )[0]
-        startup = android.split(
-            "- name: Criar e iniciar Google TV pela Android CLI oficial", 1
-        )[1].split("# Inicia o app no baseline 720p;", 1)[0]
-
-        self.assertIn("bash .github/scripts/install-android-cli.sh", install)
-        cli_installer = (
-            ROOT / ".github" / "scripts" / "install-android-cli.sh"
-        ).read_text(encoding="utf-8")
-        self.assertIn(
-            "https://dl.google.com/android/cli/latest/linux_x86_64/install.sh",
-            cli_installer,
+        action_step = (
+            android.split(
+                "- name: Provisionar Google TV real com ReactiveCircus", 1
+            )[1].split(
+                "- name: Testes instrumentados e gravação em emulador mobile", 1
+            )[0]
         )
-        self.assertNotIn("install_root.sh", cli_installer)
-        self.assertNotIn("sudo", cli_installer)
-        self.assertIn('echo "$ANDROID_BIN_DIR" >>"$GITHUB_PATH"', cli_installer)
-        self.assertIn("emulator create --list-profiles", startup)
-        self.assertIn('grep -Fq "tv_1080p"', startup)
-        self.assertIn("emulator create tv_1080p", startup)
-        self.assertIn("emulator list --long", startup)
-        self.assertIn("sdk install system-images/android-36/google-tv/x86_64", startup)
-        self.assertIn("emulator start --cold --headless", startup)
-        self.assertIn("sys.boot_completed", startup)
-        self.assertIn('adb -s "$ADB_SERIAL" get-state', startup)
-        self.assertIn("google-tv-emulator-start.log", startup)
-        self.assertNotIn("avdmanager", android)
-        self.assertNotIn("sdkmanager", startup)
-        self.assertNotIn("-skip-adb-auth", startup)
-        self.assertNotIn('emulator" -avd', startup)
+        configure_script = (
+            ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
+        ).read_text(encoding="utf-8")
+        google_tv_script = (
+            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        ).read_text(encoding="utf-8")
+        readme = (ROOT / "tests" / "android" / "README.md").read_text(
+            encoding="utf-8"
+        )
+
+        for required in (
+            "ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731",
+            "api-level: 37",
+            "system-image-api-level: 36",
+            "target: google-tv",
+            "arch: x86_64",
+            "profile: tv_1080p",
+            "avd-name: cinehub_google_tv_api36",
+            "pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh",
+            "script: bash tests/android/run-google-tv-emulator.sh",
+            "emulator-boot-timeout: 600",
+            "disable-linux-hw-accel: false",
+            "-gpu auto",
+        ):
+            with self.subTest(action_input=required):
+                self.assertIn(required, action_step)
+
+        for required in (
+            "set_avd_value hw.lcd.width 3840",
+            "set_avd_value hw.lcd.height 2160",
+            "set_avd_value hw.lcd.density 320",
+            "set_avd_value hw.ramSize 1536",
+            "set_avd_value vm.heapSize 256",
+            "set_avd_value hw.cpu.ncore 2",
+            "set_avd_value hw.gpu.mode auto",
+            "system-images/android-36/google-tv/x86_64",
+        ):
+            with self.subTest(avd_configuration=required):
+                self.assertIn(required, configure_script)
+
+        for required in (
+            'validate_home_profile "1080p" "1920x1080" 320 1920 1080',
+            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
+            '"Physical size: 3840x2160"',
+            '"Physical density: 320"',
+            "sys.boot_completed",
+            'adb -s "$ADB_SERIAL" get-state',
+            "ANDROID_SERIAL",
+            "connectedDebugAndroidTest",
+            "google-tv-home-after-instrumentation.png",
+        ):
+            with self.subTest(google_tv_test=required):
+                self.assertIn(required, google_tv_script)
+
+        self.assertNotIn("swiftshader_indirect", action_step + configure_script)
+        self.assertNotIn("avdmanager", self.workflow)
+        self.assertNotIn("sdkmanager", self.workflow)
+        self.assertIn("exceção delimitada", readme)
+        self.assertIn("3840×2160", readme)
+        self.assertIn("640 dpi", readme)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            avd_home = root / ".android" / "avd"
+            avd_config_dir = avd_home / "cinehub_google_tv_api36.avd"
+            image_dir = (
+                root / "sdk" / "system-images" / "android-36" / "google-tv" / "x86_64"
+            )
+            evidence_dir = root / "evidence"
+            avd_config_dir.mkdir(parents=True)
+            image_dir.mkdir(parents=True)
+            avd_config = avd_config_dir / "config.ini"
+            avd_config.write_text(
+                "\n".join(
+                    (
+                        "image.sysdir.1=system-images/android-36/google-tv/x86_64/",
+                        "hw.device.name=tv_1080p",
+                        "hw.ramSize=512",
+                        "vm.heapSize=64",
+                        "hw.cpu.ncore=1",
+                        "hw.lcd.width=1920",
+                        "hw.lcd.width=1280",
+                        "hw.lcd.height=1080",
+                        "hw.lcd.density=320",
+                        "hw.gpu.enabled=no",
+                        "hw.gpu.mode=swiftshader_indirect",
+                    )
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            env = os.environ.copy()
+            env.update(
+                {
+                    "ANDROID_HOME": str(root / "sdk"),
+                    "ANDROID_AVD_HOME": str(avd_home),
+                    "CINEHUB_AVD_NAME": "cinehub_google_tv_api36",
+                    "CINEHUB_EVIDENCE_DIR": str(evidence_dir),
+                }
+            )
+            result = subprocess.run(
+                [
+                    "bash",
+                    str(ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"),
+                ],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            configured = avd_config.read_text(encoding="utf-8").splitlines()
+            for required in (
+                "hw.ramSize=1536",
+                "vm.heapSize=256",
+                "hw.cpu.ncore=2",
+                "hw.lcd.width=3840",
+                "hw.lcd.height=2160",
+                "hw.lcd.density=320",
+                "hw.gpu.enabled=yes",
+                "hw.gpu.mode=auto",
+            ):
+                with self.subTest(configured_value=required):
+                    self.assertEqual(configured.count(required), 1)
+            self.assertFalse(any("swiftshader_indirect" in line for line in configured))
+            self.assertTrue((evidence_dir / "google-tv-avd-config.ini").is_file())
+            profile_evidence = (evidence_dir / "google-tv-avd-profile.txt").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn(
+                "physical_framebuffer_before_boot=3840x2160", profile_evidence
+            )
 
     def test_mobile_avd_uses_official_android_cli(self):
         android = job_block(self.workflow, "android")
@@ -608,6 +717,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self,
     ):
         android = job_block(self.workflow, "android")
+        google_tv_script = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(encoding="utf-8")
         for required in (
             "test-evidence/google-tv-first-run-consent.png",
             "test-evidence/google-tv-first-run-consent.xml",
@@ -619,10 +729,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "activate default first-run consent denial with Google TV D-pad",
         ):
             with self.subTest(required=required):
-                self.assertIn(required, android)
+                self.assertIn(required, android + google_tv_script)
 
     def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
-        android = job_block(self.workflow, "android")
+        android = (\n            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"\n        ).read_text(encoding="utf-8")
         profile = android.split(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
             1,
@@ -646,7 +756,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
 
     def test_android_screen_recording_stops_before_memory_profile(self):
-        android = job_block(self.workflow, "android")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(encoding="utf-8")
         stop = android.index("          stop_screen_recording\n")
         profile = android.index(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
@@ -875,16 +985,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android = job_block(self.workflow, "android")
-        emulator = android.split(
-            "      - name: Criar e iniciar Google TV pela Android CLI oficial", 1
+        action_step = (
+            android.split(
+                "- name: Provisionar Google TV real com ReactiveCircus", 1
+            )[1].split(
+                "- name: Testes instrumentados e gravação em emulador mobile", 1
+            )[0]
         )
-        self.assertEqual(
-            len(emulator), 2, "Etapa do emulador Google TV ausente ou duplicada"
-        )
-        emulator_step = emulator[1].split("      - uses: actions/upload-artifact@", 1)[
-            0
-        ]
-        self.assertRegex(emulator_step, r"(?m)^        timeout-minutes: 18$")
+        self.assertRegex(action_step, r"(?m)^        timeout-minutes: 18$")
+        self.assertIn("emulator-boot-timeout: 600", action_step)
+
+        google_tv_script = (
+            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        ).read_text(encoding="utf-8")
         for check in (
             "sys.boot_completed",
             "adb devices",
@@ -903,10 +1016,10 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "Aguardando estabilização",
         ):
             with self.subTest(check=check):
-                self.assertIn(check, emulator_step)
+                self.assertIn(check, google_tv_script)
 
     def test_google_tv_display_parser_reads_geometry_after_display_header(self):
-        android = job_block(self.workflow, "android")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(encoding="utf-8")
         self.assertIn(
             "grep -A 2 -E 'Display: mDisplayId=0' \"$activity_dump\"",
             android,
@@ -947,7 +1060,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("cur=1920x1080", result.stdout)
 
     def test_google_tv_profiles_follow_android_tv_density_qualified_ui_limits(self):
-        android = job_block(self.workflow, "android")
+        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(encoding="utf-8")
         profile = android.split("validate_home_profile() {", 1)[1].split(
             "mkdir -p test-evidence", 1
         )[0]
@@ -1000,7 +1113,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             len(cache), 2, "Cache do emulador Google TV ausente ou duplicado"
         )
         cache_step = cache[1].split(
-            "      - name: Criar e iniciar Google TV pela Android CLI oficial", 1
+            "      - name: Provisionar Google TV real com ReactiveCircus", 1
         )[0]
         self.assertIn(
             "/usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64",
@@ -1136,16 +1249,23 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
             encoding="utf-8"
         )
+        google_tv_script = (
+            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        ).read_text(encoding="utf-8")
         for marker in (
             "      - name: Verificar geração dos APKs",
             "      - name: Assinar APK",
             "      - name: Verificar APK Google TV ARM64",
             "      - name: Habilitar aceleração KVM no Ubuntu",
-            "      - name: Criar e iniciar Google TV pela Android CLI oficial",
+            "      - name: Provisionar Google TV real com ReactiveCircus",
         ):
             with self.subTest(step=marker):
                 self.assertIn(marker, android)
-        self.assertGreaterEqual(android.count("set -euo pipefail"), 4)
+        self.assertIn("set -euo pipefail", google_tv_script)
+        self.assertGreaterEqual(
+            android.count("set -euo pipefail") + google_tv_script.count("set -euo pipefail"),
+            4,
+        )
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
         self.assertIn('AVD_NAME="medium_phone"', mobile)
         self.assertIn("AVD_IMAGE_RELATIVE", mobile)

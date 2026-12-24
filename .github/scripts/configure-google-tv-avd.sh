@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_google_tv_api36}"
+AVD_CONFIG="$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
+EVIDENCE_DIR="${CINEHUB_EVIDENCE_DIR:-test-evidence}"
+
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  echo "::error::ANDROID_HOME não foi definido pelo runner."
+  exit 1
+fi
+if [[ ! -s "$AVD_CONFIG" ]]; then
+  echo "::error::ReactiveCircus não criou o AVD esperado: $AVD_CONFIG"
+  exit 1
+fi
+
+image_sysdir="$(sed -n 's/^image\.sysdir\.1=//p' "$AVD_CONFIG" | head -n 1)"
+case "$image_sysdir" in
+  *system-images/android-36/google-tv/x86_64*) ;;
+  *)
+    echo "::error::O AVD precisa usar system-images/android-36/google-tv/x86_64."
+    printf 'image.sysdir.1=%s\n' "$image_sysdir"
+    exit 1
+    ;;
+esac
+
+if [[ "$image_sysdir" = /* ]]; then
+  image_dir="$image_sysdir"
+else
+  image_dir="$ANDROID_HOME/${image_sysdir%/}"
+fi
+if [[ ! -d "$image_dir" ]]; then
+  echo "::error::Imagem Google TV API 36 não instalada: $image_dir"
+  exit 1
+fi
+
+set_avd_value() {
+  local key="$1"
+  local value="$2"
+  local temporary_config="$AVD_CONFIG.tmp"
+  awk -F= -v setting="$key" '$1 != setting' "$AVD_CONFIG" > "$temporary_config"
+  printf '%s=%s\n' "$key" "$value" >> "$temporary_config"
+  mv "$temporary_config" "$AVD_CONFIG"
+}
+
+# AVD hardware profile stays Google TV (tv_1080p); only the lab framebuffer
+# is provisioned at native 4K before Android boots.
+set_avd_value hw.ramSize 1536
+set_avd_value vm.heapSize 256
+set_avd_value hw.cpu.ncore 2
+set_avd_value hw.lcd.width 3840
+set_avd_value hw.lcd.height 2160
+set_avd_value hw.lcd.density 320
+set_avd_value hw.gpu.enabled yes
+set_avd_value hw.gpu.mode auto
+set_avd_value hw.audioInput no
+set_avd_value hw.audioOutput no
+set_avd_value skin.dynamic yes
+set_avd_value skin.name 3840x2160
+set_avd_value skin.path 3840x2160
+
+for expected in \
+  "hw.ramSize=1536" \
+  "vm.heapSize=256" \
+  "hw.cpu.ncore=2" \
+  "hw.lcd.width=3840" \
+  "hw.lcd.height=2160" \
+  "hw.lcd.density=320" \
+  "hw.gpu.mode=auto"; do
+  if ! grep -Fqx "$expected" "$AVD_CONFIG"; then
+    echo "::error::Falha ao configurar o AVD Google TV: $expected"
+    exit 1
+  fi
+done
+
+mkdir -p "$EVIDENCE_DIR"
+cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
+{
+  echo "avd_name=$AVD_NAME"
+  echo "system_image=$image_sysdir"
+  echo "physical_framebuffer_before_boot=3840x2160"
+  echo "physical_density_before_boot=320"
+  echo "ram_mib=1536"
+  echo "heap_mib=256"
+  echo "cpu_cores=2"
+  echo "gpu_mode=auto"
+} > "$EVIDENCE_DIR/google-tv-avd-profile.txt"
