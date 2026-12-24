@@ -413,7 +413,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
         android = job_block(self.workflow, "android")
-        google_tv_script = (\n            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"\n        ).read_text(encoding="utf-8")
+        google_tv_script = (
+            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        ).read_text(encoding="utf-8")
         targets = (
             "aarch64-linux-android",
             "armv7-linux-androideabi",
@@ -732,7 +734,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android + google_tv_script)
 
     def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
-        android = (\n            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"\n        ).read_text(encoding="utf-8")
+        android = (
+            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        ).read_text(encoding="utf-8")
         profile = android.split(
             "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
             1,
