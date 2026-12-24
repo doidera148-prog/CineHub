@@ -516,7 +516,18 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn(required, android)
         self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
 
-        self.assertIn("lib/x86_64/", google_tv_script)
+        abi_detector = (
+            ROOT / ".github" / "scripts" / "find-apk-with-native-abi.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "find_apk_with_native_abi x86_64 signed/*.apk",
+            google_tv_script,
+        )
+        self.assertIn('grep -E "^lib/${abi}/"', abi_detector)
+        self.assertIn(
+            "tests/android/test-google-tv-apk-abi-detection.sh",
+            self.workflow,
+        )
 
     def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
         android = job_block(self.workflow, "android")

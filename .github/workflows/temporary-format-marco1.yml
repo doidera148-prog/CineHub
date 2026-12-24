@@ -1,0 +1,42 @@
+name: Temporary Marco 1 Python formatting
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - .github/workflows/temporary-format-marco1.yml
+      - tests/python/test_build_workflow.py
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Format the Marco 1 Python regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_ACTOR" == "github-actions[bot]" ]]; then
+            echo "Commit do formatador publicado; nenhuma nova formatação necessária."
+            exit 0
+          fi
+          python3 -m pip install --user ruff==0.14.10
+          export PATH="$HOME/.local/bin:$PATH"
+          ruff format tests/python/test_build_workflow.py
+          ruff format --check tests/python/test_build_workflow.py
+          git diff --check
+          if git diff --quiet -- tests/python/test_build_workflow.py; then
+            echo "O arquivo já está formatado."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- tests/python/test_build_workflow.py
+          git commit -m "style(ci): format Marco 1 Python ABI regression"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
