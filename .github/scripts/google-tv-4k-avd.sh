@@ -16,8 +16,8 @@ configure_avd() {
 
   local image_sysdir
   image_sysdir="$(awk -F= '$1 == "image.sysdir.1" { print $2; exit }' "$AVD_CONFIG")"
-  [[ "$image_sysdir" == *"system-images/android-34/google-tv/x86_64"* ]] ||
-    fail "A imagem precisa ser Google TV API 34 x86_64; recebida: ${image_sysdir:-ausente}"
+  [[ "$image_sysdir" == *"system-images/android-36/google-tv/x86_64"* ]] ||
+    fail "A imagem precisa ser Google TV API 36 x86_64; recebida: ${image_sysdir:-ausente}"
 
   mkdir -p "$EVIDENCE_DIR"
   python3 - "$AVD_CONFIG" <<'PY'
@@ -118,7 +118,7 @@ run_connected_checks() {
 
   [[ "$state" == "device" ]] || fail "ADB retornou estado inesperado: $state"
   [[ "$boot_completed" == "1" ]] || fail "Android ainda não concluiu o boot."
-  [[ "$api_level" == "34" ]] || fail "Esperada API 34; recebida ${api_level:-ausente}."
+  [[ "$api_level" == "36" ]] || fail "Esperada API 36; recebida ${api_level:-ausente}."
   [[ "$avd_name" == "$AVD_NAME" ]] || fail "O guest iniciado não corresponde ao AVD $AVD_NAME."
   grep -Fxq 'feature:android.software.leanback' <<<"$features" ||
     fail "A imagem iniciada não declara android.software.leanback."
