@@ -1309,25 +1309,25 @@ jobs:
         env:
           CINEHUB_AVD_NAME: cinehub_google_tv_api36
           REACTIVECIRCUS_SHA: bc6881294d70f2a1aaa232c6811e34c993376731
-          INPUT_API_LEVEL: "37"
-          INPUT_SYSTEM_IMAGE_API_LEVEL: "36"
+          INPUT_API-LEVEL: "37"
+          INPUT_SYSTEM-IMAGE-API-LEVEL: "36"
           INPUT_TARGET: google-tv
           INPUT_ARCH: x86_64
           INPUT_PROFILE: tv_1080p
-          INPUT_AVD_NAME: cinehub_google_tv_api36
-          INPUT_FORCE_AVD_CREATION: "true"
+          INPUT_AVD-NAME: cinehub_google_tv_api36
+          INPUT_FORCE-AVD-CREATION: "true"
           INPUT_CORES: "2"
-          INPUT_RAM_SIZE: 1536M
-          INPUT_HEAP_SIZE: 256M
-          INPUT_EMULATOR_PORT: "5554"
-          INPUT_EMULATOR_BOOT_TIMEOUT: "600"
-          INPUT_EMULATOR_OPTIONS: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"
-          INPUT_DISABLE_LINUX_HW_ACCEL: "false"
-          INPUT_DISABLE_ANIMATIONS: "false"
-          INPUT_DISABLE_SPELLCHECKER: "false"
-          INPUT_ENABLE_HW_KEYBOARD: "false"
+          INPUT_RAM-SIZE: 1536M
+          INPUT_HEAP-SIZE: 256M
+          INPUT_EMULATOR-PORT: "5554"
+          INPUT_EMULATOR-BOOT-TIMEOUT: "600"
+          INPUT_EMULATOR-OPTIONS: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"
+          INPUT_DISABLE-LINUX-HW-ACCEL: "false"
+          INPUT_DISABLE-ANIMATIONS: "false"
+          INPUT_DISABLE-SPELLCHECKER: "false"
+          INPUT_ENABLE-HW-KEYBOARD: "false"
           INPUT_CHANNEL: stable
-          INPUT_PRE_EMULATOR_LAUNCH_SCRIPT: "bash .github/scripts/configure-google-tv-avd.sh"
+          INPUT_PRE-EMULATOR-LAUNCH-SCRIPT: "bash .github/scripts/configure-google-tv-avd.sh"
           INPUT_SCRIPT: "bash tests/android/run-google-tv-emulator.sh"
         run: |
           set -euo pipefail
