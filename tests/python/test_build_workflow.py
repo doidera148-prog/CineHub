@@ -584,7 +584,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(avd_configuration=required):
                 self.assertIn(required, configure_script)
 
-        self.assertIn("source .github/scripts/google-tv-avd-config.sh", google_tv_script)
+        self.assertIn(
+            "source .github/scripts/google-tv-avd-config.sh", google_tv_script
+        )
         self.assertIn("validate_google_tv_avd_config", google_tv_script)
         for required in (
             "expect_google_tv_avd_memory_mib",

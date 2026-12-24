@@ -59,7 +59,7 @@ expect_google_tv_avd_memory_mib() {
   fi
 
   case "$actual" in
-    *M|*m) actual="${actual%?}" ;;
+    *M | *m) actual="${actual%?}" ;;
   esac
   if [[ ! "$actual" =~ ^[0-9]+$ || "$actual" != "$expected_mib" ]]; then
     echo "::error::Memória Google TV divergente: $key (esperado=${expected_mib} MiB, recebido=$actual)"
