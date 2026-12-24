@@ -32,9 +32,9 @@ android {
 // e o desempacota aqui: classes.jar em libs/ e as bibliotecas nativas em src/main/jniLibs/.
 // Sem esses arquivos, o app compila normalmente e usa só os decodificadores do aparelho.
 val ffmpegClasses = file("libs/media3-decoder-ffmpeg-1.4.1-classes.jar")
-val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
-
 dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+
     if (ffmpegClasses.exists()) {
         implementation(files(ffmpegClasses))
     }
