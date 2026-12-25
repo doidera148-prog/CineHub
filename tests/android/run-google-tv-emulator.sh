@@ -56,7 +56,7 @@ android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-ve
   echo "emulator_port=${EMULATOR_PORT:-unknown}"
   echo "system_image=$image_sysdir"
   echo "configured_physical_framebuffer=3840x2160"
-  echo "configured_physical_density_dpi=320"
+  echo "configured_initial_density_dpi=640"
   echo "capture_gpu=auto"
   echo "started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   adb -s "$ADB_SERIAL" emu avd name
@@ -326,19 +326,12 @@ validate_home_profile() {
   local screenshot="test-evidence/google-tv-home-${profile}.png"
   local context="test-evidence/display-profiles.txt"
 
-  # O AOSP Android TV seleciona config_maxUiWidth por bucket de density:
-  # tvdpi=1280, xhdpi=1920 e xxxhdpi=3840. O SDK overlay pode usar 0
-  # para remover o limite e usar a resolução física nativa. Consultamos
-  # o recurso efetivo em vez de presumir qual overlay a imagem contém.
-  # Em TV AVDs com perfil tv_1080p, "wm size reset" pode manter o override
-  # de 1920x1080 mesmo com framebuffer físico 3840x2160. Aplicar a resolução
-  # explicitamente garante que o app receba o tamanho validado para o perfil.
-  # The API 36 overlay selects config_maxUiWidth from the active density
-  # qualifier. Keep the proven 1080p order; the 4K bucket must be active before
-  # setForcedSize or Android clamps 3840x2160 to the previous xhdpi limit.
+    # The AVD boots at 640 dpi so WindowManager loads the xxxhdpi 3840 px
+  # config_maxUiWidth before display overrides are applied. For 4K, restore
+  # that boot-time density and physical framebuffer instead of forcing a size.
   if [[ "$profile" == "4k" ]]; then
-    adb_action "set ${profile} display density" "wm density ${density}"
-    adb_action "set ${profile} display resolution" "wm size ${resolution}"
+    adb_action "restore 4K native display density" "wm density reset"
+    adb_action "restore 4K native display resolution" "wm size reset"
   else
     adb_action "set ${profile} display resolution" "wm size ${resolution}"
     adb_action "set ${profile} display density" "wm density ${density}"
@@ -377,8 +370,8 @@ validate_home_profile() {
     return 1
   fi
   if [[ "$profile" == "4k" ]]; then
-    if [[ "$size_state" == *"Override size:"* && "$size_state" != *"Override size: ${resolution}"* ]]; then
-      echo "::error::A resolução efetiva do perfil 4K não corresponde ao bucket xxxhdpi nativo."
+    if [[ "$size_state" == *"Override size:"* ]]; then
+      echo "::error::O perfil 4K deve restaurar o framebuffer físico sem override de resolução."
       printf '%s\n' "$size_state"
       return 1
     fi
@@ -387,14 +380,14 @@ validate_home_profile() {
     printf '%s\n' "$size_state"
     return 1
   fi
-  if [[ "$density_state" != *"Physical density: 320"* ]]; then
+  if [[ "$density_state" != *"Physical density: 640"* ]]; then
     echo "::error::A densidade física nativa do AVD mudou durante o perfil ${profile}."
     printf '%s\n' "$density_state"
     return 1
   fi
-  if [[ "$density" == "320" ]]; then
+  if [[ "$profile" == "4k" ]]; then
     if [[ "$density_state" == *"Override density:"* ]]; then
-      echo "::error::O perfil 1080p deve usar a densidade física xhdpi sem override."
+      echo "::error::O perfil 4K deve restaurar a densidade inicial xxxhdpi sem override."
       printf '%s\n' "$density_state"
       return 1
     fi

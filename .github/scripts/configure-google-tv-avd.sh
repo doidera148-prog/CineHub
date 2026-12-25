@@ -45,14 +45,15 @@ set_avd_value() {
   mv "$temporary_config" "$AVD_CONFIG"
 }
 
-# AVD hardware profile stays Google TV (tv_1080p); only the lab framebuffer
-# is provisioned at native 4K before Android boots.
+# Keep the Google TV hardware profile and provision the 4K/xxxhdpi display
+# before Android boots. WindowManager reads config_maxUiWidth from this initial
+# density; changing density later does not reliably refresh its cached limit.
 set_avd_value hw.ramSize 1536
 set_avd_value vm.heapSize 256
 set_avd_value hw.cpu.ncore 2
 set_avd_value hw.lcd.width 3840
 set_avd_value hw.lcd.height 2160
-set_avd_value hw.lcd.density 320
+set_avd_value hw.lcd.density 640
 set_avd_value hw.gpu.enabled yes
 set_avd_value hw.gpu.mode auto
 set_avd_value hw.audioInput no
@@ -67,7 +68,7 @@ for expected in \
   "hw.cpu.ncore=2" \
   "hw.lcd.width=3840" \
   "hw.lcd.height=2160" \
-  "hw.lcd.density=320" \
+  "hw.lcd.density=640" \
   "hw.gpu.mode=auto"; do
   if ! grep -Fqx "$expected" "$AVD_CONFIG"; then
     echo "::error::Falha ao configurar o AVD Google TV: $expected"
@@ -81,7 +82,7 @@ cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
   echo "avd_name=$AVD_NAME"
   echo "system_image=$image_sysdir"
   echo "physical_framebuffer_before_boot=3840x2160"
-  echo "physical_density_before_boot=320"
+  echo "initial_density_before_boot=640"
   echo "ram_mib=1536"
   echo "heap_mib=256"
   echo "cpu_cores=2"

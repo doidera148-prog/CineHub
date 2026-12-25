@@ -82,9 +82,9 @@ validate_google_tv_avd_config() {
   expect_google_tv_avd_value "$config_file" hw.cpu.ncore 2 || return 1
   expect_google_tv_avd_value "$config_file" hw.lcd.width 3840 || return 1
   expect_google_tv_avd_value "$config_file" hw.lcd.height 2160 || return 1
-  expect_google_tv_avd_value "$config_file" hw.lcd.density 320 || return 1
+  expect_google_tv_avd_value "$config_file" hw.lcd.density 640 || return 1
   expect_google_tv_avd_value "$config_file" hw.gpu.enabled yes || return 1
   expect_google_tv_avd_value "$config_file" hw.gpu.mode auto || return 1
 
-  echo "AVD Google TV validado: RAM=1536 MiB, heap=256 MiB, framebuffer=3840x2160."
+  echo "AVD Google TV validado: RAM=1536 MiB, heap=256 MiB, framebuffer=3840x2160, initial_density=640 dpi."
 }

@@ -18,7 +18,7 @@ vm.heapSize = 256
 hw.cpu.ncore = 2
 hw.lcd.width = 3840
 hw.lcd.height = 2160
-hw.lcd.density = 320
+hw.lcd.density = 640
 hw.gpu.enabled = yes
 hw.gpu.mode = auto
 CONFIG
