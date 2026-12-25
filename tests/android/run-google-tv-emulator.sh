@@ -326,7 +326,7 @@ validate_home_profile() {
   local screenshot="test-evidence/google-tv-home-${profile}.png"
   local context="test-evidence/display-profiles.txt"
 
-    # The AVD boots at 640 dpi so WindowManager loads the xxxhdpi 3840 px
+  # The AVD boots at 640 dpi so WindowManager loads the xxxhdpi 3840 px
   # config_maxUiWidth before display overrides are applied. For 4K, restore
   # that boot-time density and physical framebuffer instead of forcing a size.
   if [[ "$profile" == "4k" ]]; then

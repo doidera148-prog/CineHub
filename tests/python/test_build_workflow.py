@@ -1211,12 +1211,10 @@ fi
         self.assertIn(four_k_size_reset, profile)
         self.assertIn(density_command, profile)
         self.assertIn(resolution_command, profile)
-        profile_ordering = profile.split(
-            'if [[ "$profile" == "4k" ]]; then', 1
-        )[1].split("  fi\n  sleep 5", 1)[0]
-        four_k_order, lower_profiles_order = profile_ordering.split(
-            "  else\n", 1
-        )
+        profile_ordering = profile.split('if [[ "$profile" == "4k" ]]; then', 1)[
+            1
+        ].split("  fi\n  sleep 5", 1)[0]
+        four_k_order, lower_profiles_order = profile_ordering.split("  else\n", 1)
         self.assertLess(
             four_k_order.index(four_k_density_reset),
             four_k_order.index(four_k_size_reset),
