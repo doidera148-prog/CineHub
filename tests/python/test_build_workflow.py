@@ -599,7 +599,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         for required in (
             "set_avd_value hw.lcd.width 3840",
             "set_avd_value hw.lcd.height 2160",
-            "set_avd_value hw.lcd.density 320",
+            "set_avd_value hw.lcd.density 640",
             "set_avd_value hw.ramSize 1536",
             "set_avd_value vm.heapSize 256",
             "set_avd_value hw.cpu.ncore 2",
@@ -630,7 +630,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             'validate_home_profile "1080p" "1920x1080" 320 1920 1080',
             'validate_home_profile "4k" "3840x2160" 640 3840 2160',
             '"Physical size: 3840x2160"',
-            '"Physical density: 320"',
+            '"Physical density: 640"',
             "sys.boot_completed",
             'adb -s "$ADB_SERIAL" get-state',
             "ANDROID_SERIAL",
@@ -688,7 +688,7 @@ fi
                         "hw.lcd.width=1920",
                         "hw.lcd.width=1280",
                         "hw.lcd.height=1080",
-                        "hw.lcd.density=320",
+                        "hw.lcd.density=640",
                         "hw.gpu.enabled=no",
                         "hw.gpu.mode=swiftshader_indirect",
                     )
@@ -728,7 +728,7 @@ fi
                 "hw.cpu.ncore=2",
                 "hw.lcd.width=3840",
                 "hw.lcd.height=2160",
-                "hw.lcd.density=320",
+                "hw.lcd.density=640",
                 "hw.gpu.enabled=yes",
                 "hw.gpu.mode=auto",
             ):
@@ -742,6 +742,7 @@ fi
             self.assertIn(
                 "physical_framebuffer_before_boot=3840x2160", profile_evidence
             )
+            self.assertIn("initial_density_before_boot=640", profile_evidence)
 
     def test_mobile_avd_uses_official_android_cli(self):
         android = job_block(self.workflow, "android")
@@ -1200,33 +1201,42 @@ fi
         resolution_command = (
             'adb_action "set ${profile} display resolution" "wm size ${resolution}"'
         )
+        four_k_density_reset = (
+            'adb_action "restore 4K native display density" "wm density reset"'
+        )
+        four_k_size_reset = (
+            'adb_action "restore 4K native display resolution" "wm size reset"'
+        )
+        self.assertIn(four_k_density_reset, profile)
+        self.assertIn(four_k_size_reset, profile)
         self.assertIn(density_command, profile)
         self.assertIn(resolution_command, profile)
         profile_ordering = profile.split(
             'if [[ "$profile" == "4k" ]]; then', 1
         )[1].split("  fi\n  sleep 5", 1)[0]
-        four_k_order, other_profiles_order = profile_ordering.split(
+        four_k_order, lower_profiles_order = profile_ordering.split(
             "  else\n", 1
         )
         self.assertLess(
-            four_k_order.index(density_command),
-            four_k_order.index(resolution_command),
-            "4K must activate xxxhdpi before forcing the 4K display size.",
+            four_k_order.index(four_k_density_reset),
+            four_k_order.index(four_k_size_reset),
+            "4K must restore the boot-time xxxhdpi density before native resolution.",
         )
         self.assertLess(
-            other_profiles_order.index(resolution_command),
-            other_profiles_order.index(density_command),
-            "1080p must preserve the validated xhdpi resolution-then-density order.",
-        )
-        self.assertNotIn(
-            'adb_action "restore native 4K framebuffer resolution" "wm size reset"',
-            profile,
+            lower_profiles_order.index(resolution_command),
+            lower_profiles_order.index(density_command),
+            "Lower-resolution profiles must apply size before density overrides.",
         )
         self.assertIn("source .github/scripts/find-apk-with-native-abi.sh", android)
         self.assertIn("find_apk_with_native_abi x86_64 signed/*.apk", android)
         self.assertNotIn("grep -q '^lib/x86_64/'", android)
         self.assertIn("set_avd_value hw.lcd.width 3840", configure_avd)
         self.assertIn("set_avd_value hw.lcd.height 2160", configure_avd)
+        self.assertIn("set_avd_value hw.lcd.density 640", configure_avd)
+        self.assertIn(
+            'expect_google_tv_avd_value "$config_file" hw.lcd.density 640',
+            avd_config_validation,
+        )
         self.assertIn(
             'expect_google_tv_avd_value "$config_file" hw.lcd.width 3840',
             avd_config_validation,
@@ -1255,9 +1265,12 @@ fi
             profile,
         )
         self.assertIn('"Physical size: 3840x2160"', profile)
-        self.assertIn('if [[ "$size_state" == *"Override size:"* &&', profile)
+        self.assertIn('if [[ "$size_state" == *"Override size:"* ]]; then', profile)
         self.assertIn('"Override size: ${resolution}"', profile)
-        self.assertIn('"Physical density: 320"', profile)
+        self.assertIn('"Physical density: 640"', profile)
+        self.assertIn(
+            'if [[ "$density_state" == *"Override density:"* ]]; then', profile
+        )
         self.assertIn('"Override density: ${density}"', profile)
         self.assertIn("logical_size_dp", profile)
         self.assertIn('"960x540"', profile)
