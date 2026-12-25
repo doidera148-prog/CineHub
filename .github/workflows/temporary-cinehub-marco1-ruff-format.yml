@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - fix/android-compose-shell-hide-webview
-    paths:
-      - .github/workflows/temporary-cinehub-marco1-ruff-format.yml
 
 permissions:
   contents: write
