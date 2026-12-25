@@ -330,11 +330,10 @@ validate_home_profile() {
   # tvdpi=1280, xhdpi=1920 e xxxhdpi=3840. O SDK overlay pode usar 0
   # para remover o limite e usar a resolução física nativa. Consultamos
   # o recurso efetivo em vez de presumir qual overlay a imagem contém.
-  if [[ "$profile" == "4k" ]]; then
-    adb_action "restore native 4K framebuffer resolution" "wm size reset"
-  else
-    adb_action "set ${profile} display resolution" "wm size ${resolution}"
-  fi
+  # Em TV AVDs com perfil tv_1080p, "wm size reset" pode manter o override
+  # de 1920x1080 mesmo com framebuffer físico 3840x2160. Aplicar a resolução
+  # explicitamente garante que o app receba o tamanho validado para o perfil.
+  adb_action "set ${profile} display resolution" "wm size ${resolution}"
   adb_action "set ${profile} display density" "wm density ${density}"
   sleep 5
   check_app_alive "após configurar ${profile}"

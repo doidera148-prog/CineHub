@@ -1194,6 +1194,11 @@ fi
             "mkdir -p test-evidence", 1
         )[0]
 
+        self.assertIn(
+            'adb_action "set ${profile} display resolution" "wm size ${resolution}"',
+            profile,
+        )
+        self.assertNotIn("wm size reset", profile)
         self.assertIn("source .github/scripts/find-apk-with-native-abi.sh", android)
         self.assertIn("find_apk_with_native_abi x86_64 signed/*.apk", android)
         self.assertNotIn("grep -q '^lib/x86_64/'", android)

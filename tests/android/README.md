@@ -18,7 +18,7 @@ A versão fixada da Action verifica `sys.boot_completed`, mas esse sinal não ga
 
 - **720p:** 1280×720, 213 dpi.
 - **1080p:** 1920×1080, 320 dpi.
-- **4K:** framebuffer físico 3840×2160; a validação restaura a resolução nativa com `wm size reset` e aplica 640 dpi, esperando 960×540 dp.
+- **4K:** framebuffer físico 3840×2160; a validação aplica explicitamente `wm size 3840x2160` e 640 dpi, esperando 960×540 dp. O override explícito evita preservar o tamanho lógico 1920×1080 do perfil AVD `tv_1080p`.
 
 As capturas só são aceitas quando o AVD continua usando a Activity Compose de produção e a CI verifica os valores físicos e lógicos do Display, incluindo `cur`, `app`, densidade e `config_maxUiWidth`. Um perfil de telefone redimensionado não substitui o AVD Google TV. O fato de a Action usar um perfil de TV não aprova o teste por si só: a imagem/tag, framebuffer e evidências precisam passar os gates do script.
 
