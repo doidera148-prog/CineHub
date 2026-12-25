@@ -655,12 +655,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 root / "sdk" / "system-images" / "android-36" / "google-tv" / "x86_64"
             )
             evidence_dir = root / "evidence"
-            mock_bin = root / "bin"
+            platform_tools_dir = root / "sdk" / "platform-tools"
             avd_config_dir.mkdir(parents=True)
             image_dir.mkdir(parents=True)
-            mock_bin.mkdir()
+            platform_tools_dir.mkdir(parents=True)
 
-            adb_mock = mock_bin / "adb"
+            adb_mock = platform_tools_dir / "adb"
             adb_mock.write_text(
                 """#!/usr/bin/env bash
 set -euo pipefail
@@ -703,7 +703,7 @@ fi
                     "ANDROID_AVD_HOME": str(avd_home),
                     "CINEHUB_AVD_NAME": "cinehub_google_tv_api36",
                     "CINEHUB_EVIDENCE_DIR": str(evidence_dir),
-                    "PATH": f"{mock_bin}{os.pathsep}{env.get('PATH', '')}",
+                    "PATH": f"{platform_tools_dir}{os.pathsep}{env.get('PATH', '')}",
                 }
             )
             result = subprocess.run(
@@ -718,6 +718,9 @@ fi
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((platform_tools_dir / "adb.cinehub-real").is_file())
+            self.assertTrue((platform_tools_dir / "adb").is_file())
+            self.assertTrue((evidence_dir / "google-tv-adb-wrapper.txt").is_file())
             configured = avd_config.read_text(encoding="utf-8").splitlines()
             for required in (
                 "hw.ramSize=1536",
