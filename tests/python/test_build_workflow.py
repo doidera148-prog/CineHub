@@ -1194,9 +1194,18 @@ fi
             "mkdir -p test-evidence", 1
         )[0]
 
-        self.assertIn(
-            'adb_action "set ${profile} display resolution" "wm size ${resolution}"',
-            profile,
+        density_command = (
+            'adb_action "set ${profile} display density" "wm density ${density}"'
+        )
+        resolution_command = (
+            'adb_action "set ${profile} display resolution" "wm size ${resolution}"'
+        )
+        self.assertIn(density_command, profile)
+        self.assertIn(resolution_command, profile)
+        self.assertLess(
+            profile.index(density_command),
+            profile.index(resolution_command),
+            "Google TV must select the density bucket before forcing display size.",
         )
         self.assertNotIn(
             'adb_action "restore native 4K framebuffer resolution" "wm size reset"',

@@ -333,8 +333,11 @@ validate_home_profile() {
   # Em TV AVDs com perfil tv_1080p, "wm size reset" pode manter o override
   # de 1920x1080 mesmo com framebuffer físico 3840x2160. Aplicar a resolução
   # explicitamente garante que o app receba o tamanho validado para o perfil.
-  adb_action "set ${profile} display resolution" "wm size ${resolution}"
+  # Android TV chooses config_maxUiWidth for the active density bucket. Set
+  # density first so the xxxhdpi 4K limit is active before setForcedSize clamps
+  # the requested dimensions (otherwise a stale xhdpi limit keeps 1920x1080).
   adb_action "set ${profile} display density" "wm density ${density}"
+  adb_action "set ${profile} display resolution" "wm size ${resolution}"
   sleep 5
   check_app_alive "após configurar ${profile}"
 
