@@ -544,15 +544,21 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
         ).read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
-        adb_wrapper = (ROOT / ".github" / "scripts" / "google-tv-adb-wrapper.sh").read_text(encoding="utf-8")
-        bootstrap_test = (ROOT / "tests" / "android" / "test-google-tv-avd-bootstrap.sh").read_text(encoding="utf-8")
+        adb_wrapper = (
+            ROOT / ".github" / "scripts" / "google-tv-adb-wrapper.sh"
+        ).read_text(encoding="utf-8")
+        bootstrap_test = (
+            ROOT / "tests" / "android" / "test-google-tv-avd-bootstrap.sh"
+        ).read_text(encoding="utf-8")
 
         self.assertIn("google-tv-adb-wrapper.sh", configure_script)
         self.assertIn("service check input", adb_wrapper)
         self.assertIn("CINEHUB_ADB_INPUT_SERVICE_TIMEOUT", adb_wrapper)
         self.assertIn("Service input: found", bootstrap_test)
         self.assertIn("KEYCODE_MENU não foi enviado", adb_wrapper)
-        self.assertIn("a421e43855164a8197daf9d8d40fe71c6996bb0d (v2.38.0)", google_tv_script)
+        self.assertIn(
+            "a421e43855164a8197daf9d8d40fe71c6996bb0d (v2.38.0)", google_tv_script
+        )
         self.assertIn("a421e43855164a8197daf9d8d40fe71c6996bb0d", readme)
 
         self.assertIn(
