@@ -1202,10 +1202,21 @@ fi
         )
         self.assertIn(density_command, profile)
         self.assertIn(resolution_command, profile)
+        profile_ordering = profile.split(
+            'if [[ "$profile" == "4k" ]]; then', 1
+        )[1].split("  fi\n  sleep 5", 1)[0]
+        four_k_order, other_profiles_order = profile_ordering.split(
+            "  else\n", 1
+        )
         self.assertLess(
-            profile.index(density_command),
-            profile.index(resolution_command),
-            "Google TV must select the density bucket before forcing display size.",
+            four_k_order.index(density_command),
+            four_k_order.index(resolution_command),
+            "4K must activate xxxhdpi before forcing the 4K display size.",
+        )
+        self.assertLess(
+            other_profiles_order.index(resolution_command),
+            other_profiles_order.index(density_command),
+            "1080p must preserve the validated xhdpi resolution-then-density order.",
         )
         self.assertNotIn(
             'adb_action "restore native 4K framebuffer resolution" "wm size reset"',

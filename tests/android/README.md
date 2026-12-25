@@ -18,7 +18,7 @@ A versão fixada da Action verifica `sys.boot_completed`, mas esse sinal não ga
 
 - **720p:** 1280×720, 213 dpi.
 - **1080p:** 1920×1080, 320 dpi.
-- **4K:** framebuffer físico 3840×2160; a validação aplica primeiro `wm density 640` e depois `wm size 3840x2160`, esperando 960×540 dp. A ordem é intencional: o Android TV seleciona `config_maxUiWidth` conforme o bucket de densidade, e `DisplayContent.setForcedSize()` aplica esse limite ao tamanho solicitado. Aplicar a resolução antes da densidade pode manter o limite xhdpi de 1920 px mesmo após mudar para xxxhdpi. O override explícito evita preservar o tamanho lógico 1920×1080 do perfil AVD `tv_1080p`.
+- **4K:** framebuffer físico 3840×2160 e densidade de 640 dpi; a validação aplica primeiro `wm density 640` e depois `wm size 3840x2160`, esperando 960×540 dp. A ordem é intencional: o Android TV seleciona `config_maxUiWidth` conforme o bucket de densidade, e `DisplayContent.setForcedSize()` aplica esse limite ao tamanho solicitado. Em 4K, a resolução precisa ser aplicada depois de ativar o bucket xxxhdpi para evitar o limite xhdpi de 1920 px. O perfil 1080p mantém a ordem previamente aprovada (resolução → densidade). O override explícito evita preservar o tamanho lógico 1920×1080 do perfil AVD `tv_1080p`.
 
 As capturas só são aceitas quando o AVD continua usando a Activity Compose de produção e a CI verifica os valores físicos e lógicos do Display, incluindo `cur`, `app`, densidade e `config_maxUiWidth`. Um perfil de telefone redimensionado não substitui o AVD Google TV. O fato de a Action usar um perfil de TV não aprova o teste por si só: a imagem/tag, framebuffer e evidências precisam passar os gates do script.
 
