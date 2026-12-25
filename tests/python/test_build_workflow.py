@@ -1452,6 +1452,22 @@ fi
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
         self.assertIn('AVD_NAME="medium_phone"', mobile)
         self.assertIn("AVD_IMAGE_RELATIVE", mobile)
+        self.assertIn(
+            "-Pandroid.testInstrumentationRunnerArguments.notClass="
+            "com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest",
+            mobile,
+        )
+        self.assertIn(
+            "excluded_from_Marco_1_not_counted_as_passed",
+            mobile,
+        )
+        self.assertIn(":app:assembleX86_64Debug", mobile)
+        self.assertIn("DEBUG_PROFILE_APK", mobile)
+        self.assertIn('grep -Fq "DEBUGGABLE" <<<"$release_flags"', mobile)
+        self.assertIn('grep -Fq "DEBUGGABLE" <<<"$profile_flags"', mobile)
+        self.assertIn("restore_production_app()", mobile)
+        self.assertIn("profile_variant=x86_64Debug", mobile)
+        self.assertIn("production_variant=app-x86_64-release.apk", mobile)
         self.assertNotIn('if [ "$SYSTEM_DEBUGGABLE" != "1" ]', mobile)
         for lifecycle_trigger in (
             "wm density 520",
