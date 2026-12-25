@@ -1,0 +1,43 @@
+name: Temporary Ruff format (PR 365)
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - .github/workflows/temporary-ruff-format.yml
+
+permissions:
+  contents: write
+
+jobs:
+  format-and-remove:
+    if: ${{ github.ref == 'refs/heads/fix/android-compose-shell-hide-webview' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Format only the changed Python regression test
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check ruff==0.14.10
+          ruff format tests/python/test_build_workflow.py
+          git diff --check
+
+      - name: Commit formatted test and remove temporary workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/python/test_build_workflow.py
+          git rm .github/workflows/temporary-ruff-format.yml
+          if git diff --cached --quiet; then
+            echo "No formatting changes were necessary."
+            exit 0
+          fi
+          git commit -m "style(ci): format Python workflow regression tests"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
