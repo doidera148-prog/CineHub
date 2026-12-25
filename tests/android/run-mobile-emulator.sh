@@ -390,8 +390,8 @@ fi
 
 if [ "$launch_status" -eq 0 ]; then
   if ! (
-    cd src-tauri/gen/android
-    ./gradlew --no-configuration-cache :app:assembleX86_64Debug
+    cd src-tauri
+    cargo tauri android build --debug --target x86_64 --apk --ci
   ); then
     echo "::error::Não foi possível compilar a variante x86_64Debug usada somente para heap profiling."
     launch_status=1

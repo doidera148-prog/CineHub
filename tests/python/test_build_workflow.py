@@ -1461,7 +1461,11 @@ fi
             "excluded_from_Marco_1_not_counted_as_passed",
             mobile,
         )
-        self.assertIn(":app:assembleX86_64Debug", mobile)
+        self.assertIn(
+            "cargo tauri android build --debug --target x86_64 --apk --ci",
+            mobile,
+        )
+        self.assertNotIn("./gradlew --no-configuration-cache :app:assembleX86_64Debug", mobile)
         self.assertIn("DEBUG_PROFILE_APK", mobile)
         self.assertIn('grep -Fq "DEBUGGABLE" <<<"$release_flags"', mobile)
         self.assertIn('grep -Fq "DEBUGGABLE" <<<"$profile_flags"', mobile)
