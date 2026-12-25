@@ -39,7 +39,6 @@ restore_device_configuration() {
 
 mkdir -p "$EVIDENCE"
 
-
 restore_production_app() {
   if [ "$DEBUG_PROFILE_INSTALLED" != true ]; then
     return 0
@@ -277,7 +276,7 @@ else
 fi
 
 if [ "$test_status" -eq 0 ]; then
-  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'
+  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'; then
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -308,7 +307,6 @@ print(
     "was excluded with AndroidJUnitRunner notClass and is not counted as passed."
 )
 PY
-  then
     test_status=1
     echo "::error::O filtro de escopo Marco 1 não excluiu os testes instrumentados do Player."
   fi
