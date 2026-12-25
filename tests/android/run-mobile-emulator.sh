@@ -277,7 +277,7 @@ else
 fi
 
 if [ "$test_status" -eq 0 ]; then
-  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'; then
+  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
