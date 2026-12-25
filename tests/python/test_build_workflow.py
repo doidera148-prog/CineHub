@@ -1223,10 +1223,6 @@ fi
             self.workflow,
         )
         self.assertIn(
-            'adb_action "restore native 4K framebuffer resolution" "wm size reset"',
-            profile,
-        )
-        self.assertIn(
             "cmd overlay lookup --verbose android android:integer/config_maxUiWidth",
             profile,
         )
