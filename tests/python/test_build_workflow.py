@@ -465,7 +465,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
             "system-images/android-36/google-tv/x86_64",
-            "INPUT_PROFILE: tv_1080p",
+            "profile: tv_1080p",
             "test-evidence/google-tv-home-after-consent.png",
             "test-evidence/google-tv-home-after-instrumentation.png",
             "test-evidence/compose-focus/capture-context.txt",
@@ -544,6 +544,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
         ).read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
+        adb_wrapper = (ROOT / ".github" / "scripts" / "google-tv-adb-wrapper.sh").read_text(encoding="utf-8")
+        bootstrap_test = (ROOT / "tests" / "android" / "test-google-tv-avd-bootstrap.sh").read_text(encoding="utf-8")
+
+        self.assertIn("google-tv-adb-wrapper.sh", configure_script)
+        self.assertIn("service check input", adb_wrapper)
+        self.assertIn("CINEHUB_ADB_INPUT_SERVICE_TIMEOUT", adb_wrapper)
+        self.assertIn("Service input: found", bootstrap_test)
+        self.assertIn("KEYCODE_MENU não foi enviado", adb_wrapper)
+        self.assertIn("a421e43855164a8197daf9d8d40fe71c6996bb0d (v2.38.0)", google_tv_script)
+        self.assertIn("a421e43855164a8197daf9d8d40fe71c6996bb0d", readme)
 
         self.assertIn(
             "uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
@@ -572,6 +582,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "disable-spellchecker: false",
             "enable-hw-keyboard: false",
             "channel: stable",
+            'CINEHUB_ADB_INPUT_SERVICE_TIMEOUT: "30"',
             "pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh",
             "script: bash tests/android/run-google-tv-emulator.sh",
             "-gpu auto",

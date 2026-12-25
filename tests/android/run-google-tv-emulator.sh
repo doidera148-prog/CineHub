@@ -50,7 +50,7 @@ validate_google_tv_avd_config "$AVD_CONFIG"
 
 android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-version.txt
 {
-  echo "action=ReactiveCircus/android-emulator-runner@bc6881294d70f2a1aaa232c6811e34c993376731"
+  echo "action=ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d (v2.38.0)"
   echo "avd_name=$AVD_NAME"
   echo "avd_serial=$ADB_SERIAL"
   echo "emulator_port=${EMULATOR_PORT:-unknown}"

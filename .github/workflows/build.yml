@@ -1309,6 +1309,7 @@ jobs:
         timeout-minutes: 18
         env:
           CINEHUB_AVD_NAME: cinehub_google_tv_api36
+          CINEHUB_ADB_INPUT_SERVICE_TIMEOUT: "30"
         with:
           api-level: "37.0"
           system-image-api-level: "36"

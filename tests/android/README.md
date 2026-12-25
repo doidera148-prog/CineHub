@@ -4,13 +4,15 @@
 
 ## Gerenciamento do emulador Google TV no CI
 
-O job mantém a Android CLI oficial para a instalação dos pacotes SDK, mas usa [ReactiveCircus Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner) para criar e iniciar o AVD Google TV. A Action está fixada no commit upstream `bc6881294d70f2a1aaa232c6811e34c993376731`, que inclui a atualização de dependências para corrigir CVEs altas/críticas (PR upstream #500); não se usa uma tag móvel.
+O job mantém a Android CLI oficial para a instalação dos pacotes SDK, mas usa [ReactiveCircus Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner) para criar e iniciar o AVD Google TV. A Action oficial do Marketplace está fixada no commit upstream `a421e43855164a8197daf9d8d40fe71c6996bb0d` (release `v2.38.0`), que contém as dependências empacotadas; não se usa uma tag móvel.
 
 **Esta é uma exceção delimitada às recomendações atuais do Google:** a implementação da Action ainda usa internamente `sdkmanager`, `avdmanager` e o executável `emulator`. Esses comandos estão depreciados pelo Google em favor da Android CLI. A Action é adotada aqui porque reconhece o target `google-tv` e o perfil de hardware `tv_1080p`, enquanto a versão da Android CLI disponível no runner não lista esse perfil. Esta escolha resolve a lacuna operacional do CI, mas não é apresentada como recomendação oficial do Google nem como conformidade com a nova CLI. A exceção fica restrita ao provisionamento/boot do AVD; os testes e critérios de aprovação continuam pertencendo ao CineHub.
 
 A configuração da Action usa API 37 para a plataforma/compile SDK e imagem `system-images;android-36;google-tv;x86_64`, perfil real `tv_1080p`, 2 vCPUs, 1.536 MiB de RAM e heap de 256 MiB. O workflow mantém KVM habilitado e sobrescreve explicitamente o GPU default da Action com `-gpu auto`; o modo `swiftshader_indirect` não é usado.
 
 Antes do boot, `.github/scripts/configure-google-tv-avd.sh` valida a imagem Google TV e ajusta o framebuffer físico do AVD para **3840×2160**, densidade física inicial 320 dpi, 2 CPUs e 1.536 MiB de RAM. A Action inicia o emulador e fornece `ANDROID_SERIAL`; `tests/android/run-google-tv-emulator.sh` valida novamente a imagem/configuração, estado ADB e boot completo antes de instalar o APK de produção e executar o roteiro existente. O restante do job não foi transferido para a Action: permanecem os testes instrumentados Compose, D-pad/OK/Back, a Home da Activity de produção, screenshots, gravação MP4, relatórios JUnit, logcat e perfil de memória.
+
+A versão fixada da Action verifica `sys.boot_completed`, mas esse sinal não garante que o serviço Android `input` já esteja registrado. O pre-launch instala `.github/scripts/google-tv-adb-wrapper.sh`: somente a chamada interna `adb -s emulator-PORT shell input keyevent 82` aguarda `service check input` por até 30 segundos. O evento é enviado uma única vez, depois de o serviço existir; todos os outros comandos ADB passam diretamente ao binário original. O timeout é fatal e impede que o job prossiga com o emulador parcialmente inicializado. A espera local acompanha a correção proposta em [ReactiveCircus#495](https://github.com/ReactiveCircus/android-emulator-runner/pull/495), ainda não incorporada à release fixada.
 
 ### Matriz de resolução validada
 

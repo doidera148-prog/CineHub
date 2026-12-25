@@ -5,6 +5,7 @@ ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_google_tv_api36}"
 AVD_CONFIG="$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
 EVIDENCE_DIR="${CINEHUB_EVIDENCE_DIR:-test-evidence}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ -z "${ANDROID_HOME:-}" ]]; then
   echo "::error::ANDROID_HOME não foi definido pelo runner."
@@ -86,6 +87,38 @@ cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
   echo "cpu_cores=2"
   echo "gpu_mode=auto"
 } >"$EVIDENCE_DIR/google-tv-avd-profile.txt"
+
+# ReactiveCircus v2.38.0 usa sys.boot_completed como único sinal de boot e
+# envia KEYCODE_MENU imediatamente. O serviço Android "input" pode registrar
+# depois desse sinal; o wrapper aguarda service check input sem repetir o evento.
+ADB_EXECUTABLE="$ANDROID_HOME/platform-tools/adb"
+ADB_DISCOVERED="$(command -v adb || true)"
+if [[ ! -x "$ADB_EXECUTABLE" || -z "$ADB_DISCOVERED" ]]; then
+  echo "::error::ADB oficial não encontrado em ANDROID_HOME/platform-tools."
+  exit 1
+fi
+if [[ "$(readlink -f "$ADB_DISCOVERED")" != "$(readlink -f "$ADB_EXECUTABLE")" ]]; then
+  echo "::error::O ADB resolvido pelo PATH não corresponde ao SDK selecionado."
+  printf 'ADB no PATH: %s\nADB esperado: %s\n' "$ADB_DISCOVERED" "$ADB_EXECUTABLE"
+  exit 1
+fi
+if [[ ! -s "$SCRIPT_DIR/google-tv-adb-wrapper.sh" ]]; then
+  echo "::error::Wrapper de prontidão do serviço input ausente."
+  exit 1
+fi
+REAL_ADB="${ADB_EXECUTABLE}.cinehub-real"
+if [[ ! -x "$REAL_ADB" ]]; then
+  mv "$ADB_EXECUTABLE" "$REAL_ADB"
+fi
+if [[ ! -x "$REAL_ADB" ]]; then
+  echo "::error::Binário ADB original não foi preservado."
+  exit 1
+fi
+install -m 0755 "$SCRIPT_DIR/google-tv-adb-wrapper.sh" "$ADB_EXECUTABLE"
+{
+  echo "adb_wrapper=google-tv-adb-wrapper.sh"
+  echo "input_service_wait_timeout_seconds=${CINEHUB_ADB_INPUT_SERVICE_TIMEOUT:-30}"
+} >"$EVIDENCE_DIR/google-tv-adb-wrapper.txt"
 
 # Start the host ADB daemon before ReactiveCircus launches the emulator.
 # The action sends KEYCODE_MENU after sys.boot_completed; the host server
