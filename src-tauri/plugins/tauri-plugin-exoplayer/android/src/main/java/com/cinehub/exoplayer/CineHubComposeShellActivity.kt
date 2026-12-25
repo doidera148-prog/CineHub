@@ -5909,6 +5909,8 @@ internal fun CineHubTvSessionScreen(
                                     } else {
                                         LazyRow(
                                             state = rowState,
+                                            // Keep the 1.1x focused ClassicCard scale inside the clipped viewport.
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .focusGroup()
