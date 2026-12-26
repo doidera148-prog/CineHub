@@ -1,0 +1,42 @@
+name: Temporary PR 365 shell formatting
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - .github/workflows/pr365-temp-shfmt.yml
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Install shfmt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shfmt
+      - name: Format the two Marco 1 evidence scripts
+        run: |
+          shfmt -w -i 2 -ci tests/android/run-mobile-emulator.sh tests/android/run-google-tv-emulator.sh
+          git diff --check
+      - name: Publish formatting commit and remove this temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/android/run-mobile-emulator.sh tests/android/run-google-tv-emulator.sh
+          git rm .github/workflows/pr365-temp-shfmt.yml
+          git commit -m "style(android): format Marco 1 evidence scripts"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          gh workflow run build.yml --ref "${GITHUB_REF_NAME}"
+          gh workflow run codeql.yml --ref "${GITHUB_REF_NAME}"
