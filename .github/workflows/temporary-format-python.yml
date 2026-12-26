@@ -24,7 +24,7 @@ jobs:
 
       - name: Switch to the target CineHub branch
         env:
-          TARGET_BRANCH: \${{ github.event.pull_request.base.ref }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin "$TARGET_BRANCH"
@@ -35,9 +35,9 @@ jobs:
 
       - name: Format only the two Python regression-test files
         env:
-          GH_TOKEN: \${{ github.token }}
-          TARGET_BRANCH: \${{ github.event.pull_request.base.ref }}
-          TEMP_PR: \${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
+          TEMP_PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
