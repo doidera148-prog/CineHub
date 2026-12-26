@@ -138,6 +138,7 @@ class CineHubComposeShellActivityTest {
             "shared_evidence_directory=/sdcard/Download/cinehub-marco1-evidence"
         )
     }
+
     @Test
     fun googleTvFirstRunConsentDefaultsFocusToDenialAndSupportsDpadCenter() {
         assumeGoogleTvDevice()
@@ -1764,26 +1765,90 @@ class CineHubComposeShellActivityTest {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
-        composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
-
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.pressDPadUp()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+        val homeSnapshot = composeRule.activity.snapshot.copy(
+            screen = "home",
+            title = "Home",
+            addonsPayload = """{"installed":[],"community":[]}""",
+            settingsPayload = """{"updateChannel":"stable"}"""
+        )
+        val railRoutes = listOf("home", "search", "library", "addons", "settings")
+        val destinations = listOf("search", "library", "addons", "settings", "home")
 
-        device.pressDPadLeft()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-nav-home").assertIsFocused()
+        composeRule.activity.showSnapshot(homeSnapshot)
+        waitForTvNodeFocus("compose-tv-featured-hero")
 
-        device.pressDPadDown()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("compose-tv-nav-search").assertIsFocused()
-        device.pressDPadCenter()
-        composeRule.waitForIdle()
+        destinations.forEach { route ->
+            if (composeRule.activity.snapshot.screen != "home") {
+                // The test host records the native Back event; it does not run the JS
+                // session reducer, so the fixture restores Home explicitly.
+                composeRule.activity.showSnapshot(homeSnapshot)
+                waitForTvNodeFocus("compose-tv-featured-hero")
+            }
+            composeRule.runOnIdle {
+                composeRule.activity.lastNavigation = null
+                composeRule.activity.lastBackEvent = null
+                composeRule.activity.lastBackPayload = emptyMap()
+            }
 
-        composeRule.runOnIdle {
-            assertEquals("search", composeRule.activity.lastNavigation)
+            composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
+            device.pressDPadUp()
+            composeRule.waitForIdle()
+            waitForTvNodeFocus("compose-tv-root-back")
+
+            device.pressDPadLeft()
+            composeRule.waitForIdle()
+            waitForTvNodeFocus("compose-tv-nav-home")
+
+            val destinationIndex = railRoutes.indexOf(route)
+            assertTrue("Unexpected rail destination: $route", destinationIndex >= 0)
+            for (index in 0 until destinationIndex) {
+                device.pressDPadDown()
+                composeRule.waitForIdle()
+                waitForTvNodeFocus("compose-tv-nav-${railRoutes[index + 1]}")
+            }
+            waitForTvNodeFocus("compose-tv-nav-$route")
+            device.pressDPadCenter()
+            composeRule.waitForIdle()
+
+            composeRule.runOnIdle {
+                assertEquals(route, composeRule.activity.lastNavigation)
+            }
+            when (route) {
+                "search" -> {
+                    composeRule.onNodeWithText("Pesquisar em todos os catálogos")
+                        .assertIsDisplayed()
+                    waitForTvNodeFocus("compose-tv-root-back")
+                }
+                "library" -> {
+                    composeRule.onNodeWithTag("compose-tv-library-root").assertIsDisplayed()
+                    waitForTvNodeFocus("compose-tv-library-back")
+                }
+                "addons" -> {
+                    composeRule.onNodeWithText("Addons instalados (0)").assertIsDisplayed()
+                    waitForTvNodeFocus("compose-tv-root-back")
+                }
+                "settings" -> {
+                    composeRule.onNodeWithText("Configurações").assertIsDisplayed()
+                    waitForTvNodeFocus("compose-settings-back")
+                }
+                "home" -> {
+                    composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsDisplayed()
+                }
+            }
+
+            if (route != "home") {
+                device.pressBack()
+                composeRule.waitForIdle()
+                composeRule.runOnIdle {
+                    assertEquals("navigate", composeRule.activity.lastBackEvent)
+                    assertEquals(mapOf("route" to "back"), composeRule.activity.lastBackPayload)
+                    assertFalse(
+                        "Back on a nested native route must not finish the Compose host",
+                        composeRule.activity.isFinishing
+                    )
+                }
+            }
         }
     }
 
