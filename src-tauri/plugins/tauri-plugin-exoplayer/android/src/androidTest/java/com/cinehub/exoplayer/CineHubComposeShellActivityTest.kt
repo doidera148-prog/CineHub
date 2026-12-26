@@ -81,13 +81,16 @@ class CineHubComposeShellActivityTest {
         check(evidenceDirectory.isDirectory || evidenceDirectory.mkdirs()) {
             "Could not create the Marco 1 visual-evidence directory"
         }
-        Log.i("CineHubM1Evidence", "evidence_directory=${evidenceDirectory.absolutePath}")
         val destination = File(evidenceDirectory, fileName)
         val device = UiDevice.getInstance(instrumentation)
         check(device.takeScreenshot(destination)) {
             "Could not capture Marco 1 visual evidence: $fileName"
         }
-        check(destination.isFile         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        check(destination.isFile && destination.length() > 0L) {
+            "Marco 1 visual evidence was not written: ${destination.absolutePath}"
+        }
+
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "Marco 1 visual evidence export requires Android 10 or later"
         }
 
@@ -133,10 +136,8 @@ class CineHubComposeShellActivityTest {
         Log.i(
             "CineHubM1Evidence",
             "shared_evidence_directory=/sdcard/Download/cinehub-marco1-evidence"
-        )ure=$fileName bytes=${destination.length()}")
-        Log.i("CineHubM1Evidence", "shared_evidence_directory=$sharedDirectory")
+        )
     }
-
     @Test
     fun googleTvFirstRunConsentDefaultsFocusToDenialAndSupportsDpadCenter() {
         assumeGoogleTvDevice()
