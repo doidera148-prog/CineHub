@@ -1,7 +1,11 @@
 package com.cinehub.exoplayer
 
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -83,24 +87,53 @@ class CineHubComposeShellActivityTest {
         check(device.takeScreenshot(destination)) {
             "Could not capture Marco 1 visual evidence: $fileName"
         }
-        check(destination.isFile && destination.length() > 0L) {
-            "Marco 1 visual evidence was not written: ${destination.absolutePath}"
+        check(destination.isFile         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Marco 1 visual evidence export requires Android 10 or later"
         }
 
-        // Copy through UiAutomation's shell identity before Gradle uninstalls
-        // the instrumentation APK at the end of the connected-test task.
-        val sharedDirectory = "/sdcard/Download/cinehub-marco1-evidence"
-        val sharedDestination = "$sharedDirectory/$fileName"
-        val copyResult = device.executeShellCommand(
-            "mkdir -p '$sharedDirectory' && " +
-                "cp '${destination.absolutePath}' '$sharedDestination' && " +
-                "test -s '$sharedDestination' && " +
-                "printf 'CINEHUB_MARCO1_EVIDENCE_COPIED\\n'"
-        )
-        check("CINEHUB_MARCO1_EVIDENCE_COPIED" in copyResult) {
-            "Could not export Marco 1 visual evidence to shared storage: $sharedDestination"
+        // Publish from the app process; shell cannot reliably read Android/data
+        // app-specific directories on modern Android because of scoped storage.
+        val sharedDirectory = "${Environment.DIRECTORY_DOWNLOADS}/cinehub-marco1-evidence"
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, sharedDirectory)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
+        val contentUri = requireNotNull(
+            resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        ) {
+            "Could not create the Marco 1 visual-evidence entry in Downloads"
+        }
+
+        try {
+            val copiedBytes = destination.inputStream().use { input ->
+                requireNotNull(resolver.openOutputStream(contentUri, "w")) {
+                    "Could not open the Marco 1 visual-evidence output stream"
+                }.use { output -> input.copyTo(output) }
+            }
+            check(copiedBytes == destination.length()) {
+                "Marco 1 visual evidence copy was incomplete: " +
+                    "copied=$copiedBytes expected=${destination.length()}"
+            }
+
+            val publishValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            check(resolver.update(contentUri, publishValues, null, null) == 1) {
+                "Could not publish the Marco 1 visual-evidence entry in Downloads"
+            }
+        } catch (failure: Exception) {
+            resolver.delete(contentUri, null, null)
+            throw failure
+        }
+
         Log.i("CineHubM1Evidence", "capture=$fileName bytes=${destination.length()}")
+        Log.i(
+            "CineHubM1Evidence",
+            "shared_evidence_directory=/sdcard/Download/cinehub-marco1-evidence"
+        )ure=$fileName bytes=${destination.length()}")
         Log.i("CineHubM1Evidence", "shared_evidence_directory=$sharedDirectory")
     }
 
