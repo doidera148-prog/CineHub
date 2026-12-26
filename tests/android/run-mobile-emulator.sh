@@ -92,7 +92,8 @@ capture_mobile_production_home() {
   adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null
   adb -s "$MOBILE_SERIAL" pull "$remote_hierarchy" "$hierarchy" >/dev/null
 
-  tap_action="$(python3 - "$hierarchy" <<'PY'
+  tap_action="$(
+    python3 - "$hierarchy" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
@@ -118,7 +119,7 @@ else:
     else:
         raise SystemExit("Neither first-run consent nor Compose Home navigation was found.")
 PY
-)"
+  )"
 
   if [[ "$tap_action" == tap:* ]]; then
     IFS=: read -r _ tap_x tap_y <<<"$tap_action"
