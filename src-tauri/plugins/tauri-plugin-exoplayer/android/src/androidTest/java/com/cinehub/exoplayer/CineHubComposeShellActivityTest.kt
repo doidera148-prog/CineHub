@@ -576,6 +576,134 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvHomePreservesValidRowsWhenMovieCatalogFailsPartially() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+
+        val partialHomeSnapshot = ComposeSessionSnapshot(
+            screen = "home",
+            catalogs = listOf(
+                PreviewCatalog(
+                    title = "Filmes",
+                    items = listOf(
+                        PreviewItem(
+                            id = "partial-movie",
+                            kind = "movie",
+                            contentKind = "",
+                            title = "Filme preservado durante falha parcial",
+                            subtitle = ""
+                        )
+                    ),
+                    id = "partial-movies"
+                ),
+                PreviewCatalog(
+                    title = "Séries",
+                    items = listOf(
+                        PreviewItem(
+                            id = "partial-series",
+                            kind = "series",
+                            contentKind = "",
+                            title = "Série disponível",
+                            subtitle = ""
+                        )
+                    ),
+                    id = "partial-series"
+                ),
+                PreviewCatalog(
+                    title = "Animes",
+                    items = listOf(
+                        PreviewItem(
+                            id = "partial-anime",
+                            kind = "series",
+                            contentKind = "anime",
+                            title = "Anime disponível",
+                            subtitle = ""
+                        )
+                    ),
+                    id = "partial-anime"
+                )
+            ),
+            homeLoadState = ComposeHomeLoadState(
+                status = "partial",
+                failedKinds = listOf("movie"),
+                message = "O catálogo de Filmes falhou. Os demais continuam disponíveis."
+            )
+        )
+        composeRule.activity.showSnapshot(partialHomeSnapshot)
+        composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
+
+        composeRule.onNodeWithTag("compose-tv-home-load-status").assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-row-partial-movies")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-partial-movie")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-home-retry-movie").assertExists()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-catalog-row-partial-series")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-partial-series")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("✓ Séries").assertIsDisplayed()
+        captureUiEvidence("google-tv-home-partial-series-test-host.png")
+
+        device.pressDPadRight()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-anime").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-catalog-row-partial-anime")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-partial-anime")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("✓ Animes").assertIsDisplayed()
+        captureUiEvidence("google-tv-home-partial-anime-test-host.png")
+
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-series").assertIsFocused()
+        device.pressDPadLeft()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-category-movie").assertIsFocused()
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-partial-movie")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-home-retry-movie").assertExists()
+
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("compose-tv-home-retry-movie").assertIsFocused()
+        composeRule.activity.lastHomeRetryKind = null
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+        assertEquals("movie", composeRule.activity.lastHomeRetryKind)
+
+        composeRule.activity.showSnapshot(
+            partialHomeSnapshot.copy(
+                homeLoadState = ComposeHomeLoadState(
+                    status = "partial",
+                    pendingKinds = listOf("movie"),
+                    retryingKinds = listOf("movie"),
+                    message = "Tentando novamente…"
+                )
+            )
+        )
+        composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-home-retry-movie")
+    }
+
+    @Test
     fun googleTvLibraryShowsExplicitEmptyStateAndRestoresBackFocus() {
         assumeGoogleTvDevice()
         composeRule.activity.isGoogleTv = true
