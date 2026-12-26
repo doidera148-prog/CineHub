@@ -1478,9 +1478,7 @@ fi
             4,
         )
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
-        self.assertIn(
-            'AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"', mobile
-        )
+        self.assertIn('AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"', mobile)
         self.assertIn("system-images/android-35/google_apis/x86_64", mobile)
         self.assertIn('MOBILE_SERIAL="${ANDROID_SERIAL:-}"', mobile)
         self.assertIn(
