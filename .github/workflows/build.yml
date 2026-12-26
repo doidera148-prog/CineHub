@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "**.md"
   pull_request:
+    paths-ignore:
+      - "ci-format-trigger.txt"
   workflow_dispatch:
   repository_dispatch:
     types: [stable-watchdog]
