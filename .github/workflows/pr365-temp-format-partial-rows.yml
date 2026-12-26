@@ -33,7 +33,7 @@ jobs:
           )
           source = path.read_text(encoding="utf-8")
           marker = (
-              "    @Test\\n"
+              "    @Test\n"
               "    fun googleTvLibraryShowsExplicitEmptyStateAndRestoresBackFocus()"
           )
           test = r'''    @Test
