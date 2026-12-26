@@ -34,6 +34,39 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
         cls.android = android_job(workflow)
         cls.android_tests = android_tests_job(workflow)
 
+    def test_mobile_heap_profile_reuses_android_job_tauri_cli_cache(self):
+        mobile_script = (
+            ROOT / "tests" / "android" / "run-mobile-emulator.sh"
+        ).read_text(encoding="utf-8")
+        cache_steps = self.android_tests.split(
+            "- name: Restaurar cache do Tauri CLI para perfil de heap Mobile", 1
+        )[1].split("- name: Preparar dependências de teste do Tauri Android", 1)[0]
+
+        android_cli_keys = [
+            line.strip()
+            for line in self.android.splitlines()
+            if line.strip().startswith("key: tauri-cli-2.12.5-")
+        ]
+        mobile_cli_keys = [
+            line.strip()
+            for line in cache_steps.splitlines()
+            if line.strip().startswith("key: tauri-cli-2.12.5-")
+        ]
+
+        self.assertEqual(len(android_cli_keys), 2)
+        self.assertEqual(len(mobile_cli_keys), 2)
+        self.assertEqual(android_cli_keys[0], mobile_cli_keys[0])
+        self.assertEqual(mobile_cli_keys[0], mobile_cli_keys[1])
+        self.assertIn("if: matrix.id == 'mobile'", cache_steps)
+        self.assertIn(
+            "steps.mobile-tauri-cli-cache.outputs.cache-hit != 'true'",
+            cache_steps,
+        )
+        self.assertIn(
+            "cargo tauri android build --debug --target x86_64 --apk",
+            mobile_script,
+        )
+
     def test_gradle_cache_restore_and_save_use_identical_dependency_keys(self):
         keys = [
             line.strip()
