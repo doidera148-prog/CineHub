@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 
-def obsolete_tags(releases: list[dict[str, Any]], channel: str, keep: int = 10) -> list[str]:
+def obsolete_tags(
+    releases: list[dict[str, Any]], channel: str, keep: int = 10
+) -> list[str]:
     if channel == "stable":
         prerelease = False
         prefix = "build-"

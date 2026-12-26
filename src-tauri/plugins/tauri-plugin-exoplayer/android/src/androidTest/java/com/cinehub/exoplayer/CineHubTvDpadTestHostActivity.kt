@@ -14,7 +14,20 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
 
     internal var selectedItemId by mutableStateOf<String?>(null)
     internal var isGoogleTv by mutableStateOf(true)
+    internal var isActivityResumed by mutableStateOf(false)
+        private set
     internal var lastNavigation by mutableStateOf<String?>(null)
+    internal var lastHomeRetryKind by mutableStateOf<String?>(null)
+    internal var selectedDetailAction by mutableStateOf<String?>(null)
+    internal var selectedDetailId by mutableStateOf<String?>(null)
+    internal var selectedDetailKind by mutableStateOf<String?>(null)
+    internal var selectedDetailContentKind by mutableStateOf<String?>(null)
+    internal var selectedStreamIndex by mutableStateOf<Int?>(null)
+    internal var selectedStreamAction by mutableStateOf<String?>(null)
+    internal var lastBackEvent by mutableStateOf<String?>(null)
+    internal var lastBackPayload by mutableStateOf<Map<String, String>>(emptyMap())
+    internal var lastTelemetryConsentDecision by mutableStateOf<Boolean?>(null)
+    internal var backSessionId: String? = "compose-test-session-1234567890"
 
     internal var snapshot by mutableStateOf(
         ComposeSessionSnapshot(
@@ -23,7 +36,14 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                 PreviewCatalog(
                     "Catálogo de teste",
                     listOf(
-                        PreviewItem("tt123", "movie", "", "Primeiro filme", ""),
+                        PreviewItem(
+                            "tt123",
+                            "movie",
+                            "",
+                            "Primeiro filme",
+                            "",
+                            poster = "https://example.com/poster.jpg"
+                        ),
                         PreviewItem("tt456", "movie", "", "Segundo filme", ""),
                         PreviewItem("tt789", "series", "", "Série de teste", ""),
                         PreviewItem("anime-1", "series", "anime", "Anime de teste", "")
@@ -41,8 +61,32 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
     internal var updateChannel by mutableStateOf("stable")
         private set
 
+    override fun onResume() {
+        super.onResume()
+        isActivityResumed = true
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ComposePlatformHooks.installBackHandler(
+            activity = this,
+            sessionId = { backSessionId },
+            screen = { snapshot.screen },
+            emit = { sessionId, event, payload ->
+                if (sessionId != backSessionId) {
+                    false
+                } else {
+                    lastBackEvent = event
+                    lastBackPayload = payload
+                    true
+                }
+            }
+        )
         setContent {
             if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
                 CineHubTvTheme {
@@ -66,7 +110,10 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
             } else {
                 CineHubPlatformSessionScreen(
                     isGoogleTv = isGoogleTv,
+                    isActivityResumed = isActivityResumed,
                     snapshot = snapshot,
+                    initialHomeUiState = ComposeHomeUiState(),
+                    onHomeUiStateChanged = {},
                     onNavigate = { route ->
                         lastNavigation = route
                         if (route != "back") {
@@ -75,16 +122,28 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     },
                     onSearch = {},
                     onSelect = { selectedItemId = it.id },
-                    onStreamSelect = { _, _, _, _ -> },
-                    onStreamPick = { _, _ -> },
+                    onStreamSelect = { action, id, kind, contentKind ->
+                        selectedDetailAction = action
+                        selectedDetailId = id
+                        selectedDetailKind = kind
+                        selectedDetailContentKind = contentKind
+                    },
+                    onStreamPick = { index, action ->
+                        selectedStreamIndex = index
+                        selectedStreamAction = action
+                    },
                     onAddonAction = { _, _ -> },
                     onAddonManualInstall = {},
                     onSettingsSave = {},
                     onUpdaterAction = { _, _ -> },
-                    onTelemetryConsent = {},
+                    onTelemetryConsent = { allowed ->
+                        lastTelemetryConsentDecision = allowed
+                        showSnapshot(snapshot.copy(telemetryConsentRequired = false))
+                    },
                     onDiagnosticsExport = {},
                     onTorrentStatsRefresh = {},
-                    onHomePreferencesSave = {}
+                    onHomePreferencesSave = {},
+                    onHomeRetry = { lastHomeRetryKind = it }
                 )
             }
         }

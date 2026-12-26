@@ -12,13 +12,13 @@ tag="build-${GITHUB_RUN_NUMBER}"
 if ! gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
   -f tag_name="$tag" \
   -f target_commitish="$GITHUB_SHA" \
-  --jq '.body // empty' > release-notes.md; then
+  --jq '.body // empty' >release-notes.md; then
   echo "::warning::A API do GitHub não conseguiu gerar as notas automaticamente; usando texto padrão."
-  : > release-notes.md
+  : >release-notes.md
 fi
 
 if [ ! -s release-notes.md ]; then
-  printf 'Atualização do CineHub (versão %s).\n' "$APP_VERSION" > release-notes.md
+  printf 'Atualização do CineHub (versão %s).\n' "$APP_VERSION" >release-notes.md
 fi
 
 echo "Notas de lançamento preparadas para a versão: ${APP_VERSION}"

@@ -17,19 +17,21 @@ O backend atual está acoplado ao processo nativo: AppState, armazenamento em ar
 Um Worker Free poderá ser avaliado somente como gateway estreito para operações públicas de catálogos padrão e metadados. Essa opção não reutiliza diretamente o backend Rust e só será aceita após revisão de segurança e confirmação das cotas/custos vigentes.
 
 Rotas candidatas:
+
 - GET /v1/catalogs/{kind}
 - GET /v1/catalogs/{kind}/{catalogId}
 - GET /v1/meta/{kind}/{contentId}
 - GET /health
 
 Regras obrigatórias:
+
 1. Upstreams e caminhos mapeados no código do servidor; cliente não escolhe host, esquema, porta ou URL.
 2. Sem /proxy?url=, sem URL de addon fornecida pelo usuário e sem encaminhamento genérico.
 3. Redirects manuais; validar cada destino contra allowlist exata e limite pequeno de saltos.
 4. HTTPS obrigatório; bloquear IP literal, localhost, redes privadas, link-local e protocolos/portas não permitidos.
 5. Validar parâmetros, tipo de conteúdo, status, JSON e tamanho máximo.
 6. Timeout, concorrência e rate limit compatíveis com as cotas gratuitas; falhar fechado ao exceder limites.
-7. CORS somente para a origem HTTPS exata da PWA, sem * com credenciais.
+7. CORS somente para a origem HTTPS exata da PWA, sem \* com credenciais.
 8. Não registrar buscas, títulos, IDs de conteúdo, URLs de addons, tokens ou cabeçalhos sensíveis.
 9. Cache apenas para respostas públicas e normalizadas; nunca mídia, streams, dados pessoais ou respostas privadas.
 10. Testar redirects, DNS/SSRF, payload excessivo, CORS, rate limit e upstream indisponível.

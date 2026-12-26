@@ -13,6 +13,7 @@ adb_shell_checked() {
   local retry_policy="${3:-retry}"
   local max_attempts="${CINEHUB_ADB_MAX_ATTEMPTS:-3}"
   local retry_delay="${CINEHUB_ADB_RETRY_DELAY_SECONDS:-2}"
+  local command_timeout="${CINEHUB_ADB_COMMAND_TIMEOUT_SECONDS:-30}"
   local marker="__CINEHUB_ADB_SHELL_STATUS__"
   local remote_command
   local output=""
@@ -35,6 +36,9 @@ adb_shell_checked() {
   if ! [[ "$retry_delay" =~ ^[0-9]+$ ]]; then
     retry_delay=2
   fi
+  if ! [[ "$command_timeout" =~ ^[1-9][0-9]*$ ]]; then
+    command_timeout=30
+  fi
 
   # O marcador é escrito por um builtin do shell remoto após o comando.
   # Sua ausência indica que o adbd não conseguiu iniciar/executar o shell.
@@ -43,12 +47,12 @@ adb_shell_checked() {
   remote_command="${command}; cinehub_adb_status=\$?; printf '\n%s:%s\n' '$marker' \"\$cinehub_adb_status\""
 
   for ((attempt = 1; attempt <= max_attempts; attempt++)); do
-    output="$(adb -s "$serial" shell "$remote_command" 2>&1)" || true
+    output="$(timeout "${command_timeout}s" adb -s "$serial" shell "$remote_command" 2>&1)" || true
     output="$(printf '%s\n' "$output" | tr -d '\r')"
     remote_status="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) == 1 { status = substr($0, length(prefix) + 1) } END { if (status != "") print status }')"
 
-    if [[ "$remote_status" =~ ^[0-9]+$ ]] \
-      && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed|device offline|device not found|no devices/emulators found|connection reset|error: closed|transport error' <<< "$output"; then
+    if [[ "$remote_status" =~ ^[0-9]+$ ]] &&
+      ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed|device offline|device not found|no devices/emulators found|connection reset|error: closed|transport error' <<<"$output"; then
       cleaned_output="$(printf '%s\n' "$output" | awk -v prefix="$marker:" 'index($0, prefix) != 1 { print }')"
       if [[ -n "$cleaned_output" ]]; then
         printf '%s\n' "$cleaned_output"
@@ -57,8 +61,8 @@ adb_shell_checked() {
     fi
 
     if [[ "$attempt" -lt "$max_attempts" ]]; then
-      if [[ "$retry_policy" == "safe-fork-retry" ]] \
-        && ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed' <<< "$output"; then
+      if [[ "$retry_policy" == "safe-fork-retry" ]] &&
+        ! grep -Eiq 'adbd: failed to start subprocess|failed to start subprocess|fork failed' <<<"$output"; then
         break
       fi
       echo "::warning::ADB shell sem confirmação de execução (tentativa $attempt/$max_attempts); aguardando estabilização antes de repetir." >&2

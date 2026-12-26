@@ -7,7 +7,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "generate-updater-manifest.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[2]
+    / ".github"
+    / "scripts"
+    / "generate-updater-manifest.py"
+)
 SPEC = importlib.util.spec_from_file_location("generate_updater_manifest", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
@@ -94,7 +99,9 @@ class UpdaterManifestTests(unittest.TestCase):
             root = Path(temp)
             payload = root / "CineHub.AppImage"
             payload.write_bytes(b"test")
-            Path(f"{payload}.sig").write_text(self.encoded_signature(), encoding="utf-8")
+            Path(f"{payload}.sig").write_text(
+                self.encoded_signature(), encoding="utf-8"
+            )
 
             with self.assertRaisesRegex(ValueError, "windows-x86_64"):
                 MODULE.build_manifest(
@@ -138,6 +145,7 @@ class UpdaterManifestTests(unittest.TestCase):
                     "build-1420",
                     "",
                 )
+
     def test_manifest_verifies_each_signed_payload_with_minisign(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -209,7 +217,9 @@ class UpdaterManifestTests(unittest.TestCase):
 
     def test_manifest_rejects_a_malformed_public_key(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaisesRegex(ValueError, "Formato da chave pública minisign"):
+            with self.assertRaisesRegex(
+                ValueError, "Formato da chave pública minisign"
+            ):
                 MODULE.build_manifest(
                     Path(temp),
                     "0.2.6",
@@ -219,13 +229,11 @@ class UpdaterManifestTests(unittest.TestCase):
                     public_key=base64.b64encode(b"not-a-minisign-key").decode("ascii"),
                 )
 
-
     def test_signature_fixture_uses_real_minisign_envelope_newlines(self) -> None:
         decoded = base64.b64decode(self.encoded_signature(), validate=True)
         self.assertIn(b"untrusted comment: signature from tauri secret key\n", decoded)
         self.assertIn(b"trusted comment: timestamp:1\n", decoded)
         self.assertNotIn(b"\\n", decoded)
-
 
 
 if __name__ == "__main__":

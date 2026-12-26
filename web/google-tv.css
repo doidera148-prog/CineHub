@@ -64,9 +64,6 @@ body.tv-mode {
     writing-mode: horizontal-tb;
     transform: none;
 }
-.tv-mode .sidebar-toggle {
-    display: none !important;
-}
 .tv-mode #nav-main {
     order: 0;
     flex: 1 1 auto;

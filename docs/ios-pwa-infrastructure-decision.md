@@ -23,6 +23,7 @@ A decisão anterior de Cloudflare Workers + Containers está **revogada** para e
 GitHub Pages não executa Rust, Node ou funções de servidor. Portanto, não pode hospedar a API por conta própria.
 
 Um Cloudflare Worker no plano Free pode ser avaliado como gateway mínimo, sem Containers e sem upgrade, mas **não está aprovado para produção por esta decisão**. Antes de qualquer uso, confirmar:
+
 - acesso real ao plano Free e quotas atuais na conta;
 - limites e política de cobrança, sem ativar Workers Paid;
 - upstreams fixos e rotas explícitas;

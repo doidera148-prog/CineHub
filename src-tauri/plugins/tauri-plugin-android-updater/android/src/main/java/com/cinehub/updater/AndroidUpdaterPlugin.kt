@@ -337,9 +337,12 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     ): UpdateRelease {
         val cached = cachedRelease
         val ageMs = cached?.let { android.os.SystemClock.elapsedRealtime() - it.cachedAtElapsedMs }
-        if (cached != null && cached.channel == channel &&
-            cached.release.tagName == tagName && cached.release.versionCode == versionCode &&
-            ageMs != null && ageMs in 0..RELEASE_CACHE_TTL_MS
+        if (cached != null &&
+            cached.channel == channel &&
+            cached.release.tagName == tagName &&
+            cached.release.versionCode == versionCode &&
+            ageMs != null &&
+            ageMs in 0..RELEASE_CACHE_TTL_MS
         ) {
             return cached.release
         }
@@ -785,7 +788,8 @@ class AndroidUpdaterPlugin(private val activity: Activity) : Plugin(activity) {
         for (redirect in 0..MAX_REDIRECTS) {
             val host = target.host?.lowercase(Locale.ROOT)
             if (target.scheme?.equals("https", ignoreCase = true) != true ||
-                host == null || host !in ALLOWED_HTTPS_HOSTS ||
+                host == null ||
+                host !in ALLOWED_HTTPS_HOSTS ||
                 target.userInfo != null
             ) {
                 throw IOException(

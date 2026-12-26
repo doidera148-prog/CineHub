@@ -49,7 +49,7 @@ else
   echo "ERRO: não foi possível consultar o pacote pelo ADB (status=$adb_status)." >&2
   exit 1
 fi
-if ! grep -q '^package:' <<< "$(printf '%s\\n' "$package_path" | tr -d '\r')"; then
+if ! grep -q '^package:' <<<"$(printf '%s\\n' "$package_path" | tr -d '\r')"; then
   echo "ERRO: pacote $PACKAGE não está instalado no emulador." >&2
   exit 1
 fi
@@ -78,12 +78,12 @@ fi
   echo "interval_seconds=$INTERVAL_SECONDS"
   echo "started_epoch=$START_EPOCH"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-} > "$OUTPUT_DIR/metadata.txt"
-printf 'sample\ttimestamp_utc\telapsed_seconds\tpid\ttotal_pss_kb\ttotal_rss_kb\tmem_available_kb\tsnapshot\n' > "$OUTPUT_DIR/samples.tsv"
-printf 'timestamp_utc\tsample\taction\n' > "$OUTPUT_DIR/events.tsv"
+} >"$OUTPUT_DIR/metadata.txt"
+printf 'sample\ttimestamp_utc\telapsed_seconds\tpid\ttotal_pss_kb\ttotal_rss_kb\tmem_available_kb\tsnapshot\n' >"$OUTPUT_DIR/samples.tsv"
+printf 'timestamp_utc\tsample\taction\n' >"$OUTPUT_DIR/events.tsv"
 
 record_event() {
-  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >> "$OUTPUT_DIR/events.tsv"
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >>"$OUTPUT_DIR/events.tsv"
 }
 
 diagnose_failure() {
@@ -97,12 +97,12 @@ diagnose_failure() {
     echo "===== foreground activity ====="
     adb_cmd shell dumpsys activity activities 2>&1 | grep -E 'mResumedActivity|topResumedActivity|Resumed:' || true
     echo "===== app crash / ANR logcat ====="
-    adb_cmd logcat -d -b all -v threadtime -t 2000 2>&1 \
-      | grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|ANR in com.cinehub.app|com.cinehub.app.*(fatal|crash|exception)' \
-      | tail -n 200 || true
+    adb_cmd logcat -d -b all -v threadtime -t 2000 2>&1 |
+      grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|ANR in com.cinehub.app|com.cinehub.app.*(fatal|crash|exception)' |
+      tail -n 200 || true
     echo "===== emulator memory ====="
     adb_cmd shell cat /proc/meminfo 2>&1 || true
-  } > "$OUTPUT_DIR/failure-diagnostics.txt"
+  } >"$OUTPUT_DIR/failure-diagnostics.txt"
   cat "$OUTPUT_DIR/failure-diagnostics.txt" >&2
   exit 1
 }
@@ -116,7 +116,7 @@ diagnose_adb_failure() {
     adb devices -l 2>&1 || true
     echo "===== host-side logcat ====="
     adb_cmd logcat -d -b all -v threadtime -t 500 2>&1 || true
-  } > "$OUTPUT_DIR/adb-failure-diagnostics.txt"
+  } >"$OUTPUT_DIR/adb-failure-diagnostics.txt"
   cat "$OUTPUT_DIR/adb-failure-diagnostics.txt" >&2
   exit 1
 }
@@ -132,7 +132,7 @@ diagnose_shell_command_failure() {
     adb devices -l 2>&1 || true
     echo "===== host-side logcat ====="
     adb_cmd logcat -d -b all -v threadtime -t 500 2>&1 || true
-  } > "$OUTPUT_DIR/android-shell-command-failure.txt"
+  } >"$OUTPUT_DIR/android-shell-command-failure.txt"
   cat "$OUTPUT_DIR/android-shell-command-failure.txt" >&2
   exit 1
 }
@@ -184,7 +184,7 @@ capture_sample() {
   local timestamp snapshot pss rss available pid elapsed system_meminfo adb_status=0
   timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
   snapshot="$OUTPUT_DIR/meminfo-$sample-$timestamp.txt"
-  if adb_shell "dumpsys meminfo $PACKAGE" > "$snapshot" 2>&1; then
+  if adb_shell "dumpsys meminfo $PACKAGE" >"$snapshot" 2>&1; then
     :
   else
     adb_status=$?
@@ -215,7 +215,7 @@ capture_sample() {
   elapsed="$(($(date +%s) - START_EPOCH))"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$sample" "$timestamp" "$elapsed" "$pid" "$pss" "$rss" "$available" "$(basename "$snapshot")" \
-    >> "$OUTPUT_DIR/samples.tsv"
+    >>"$OUTPUT_DIR/samples.tsv"
   record_event "$sample" "memory_snapshot"
 }
 
@@ -283,7 +283,7 @@ for sample in $(seq 1 "$SAMPLE_COUNT"); do
       record_event "$sample" "trim_memory:COMPLETE"
       launch_app
       ;;
-    24|30)
+    24 | 30)
       adb_action "force-stop CineHub" "am force-stop $PACKAGE"
       record_event "$sample" "force_stop"
       sleep 2
@@ -309,10 +309,10 @@ ensure_app_running "fim da captura"
   echo "===== app exit info ====="
   adb_cmd shell dumpsys activity exit-info "$PACKAGE" 2>&1 || true
   echo "===== app crash / ANR logcat ====="
-  adb_cmd logcat -d -b all -v threadtime -t 2000 2>&1 \
-    | grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|ANR in com.cinehub.app|com.cinehub.app.*(fatal|crash|exception)' \
-    | tail -n 200 || true
-} > "$OUTPUT_DIR/final-diagnostics.txt"
+  adb_cmd logcat -d -b all -v threadtime -t 2000 2>&1 |
+    grep -i -E 'FATAL EXCEPTION|AndroidRuntime|am_crash|ANR in com.cinehub.app|com.cinehub.app.*(fatal|crash|exception)' |
+    tail -n 200 || true
+} >"$OUTPUT_DIR/final-diagnostics.txt"
 
 echo "Perfil de RAM restrita do emulador concluído: $OUTPUT_DIR"
 echo "Consulte metadata.txt, samples.tsv, events.tsv e os dumps meminfo-*.txt."

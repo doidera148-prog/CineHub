@@ -36,7 +36,7 @@ ELAPSED="$((NOW_EPOCH - START_EPOCH))"
 MARKERS="$OUTPUT_DIR/phase-markers.tsv"
 
 if [[ ! -f "$MARKERS" ]]; then
-  printf 'timestamp_utc\telapsed_seconds\tphase\tnote\n' > "$MARKERS"
+  printf 'timestamp_utc\telapsed_seconds\tphase\tnote\n' >"$MARKERS"
 fi
-printf '%s\t%s\t%s\t%s\n' "$TIMESTAMP" "$ELAPSED" "$PHASE" "$NOTE" >> "$MARKERS"
+printf '%s\t%s\t%s\t%s\n' "$TIMESTAMP" "$ELAPSED" "$PHASE" "$NOTE" >>"$MARKERS"
 printf 'Fase registrada: %s (+%ss) em %s\n' "$PHASE" "$ELAPSED" "$MARKERS"
