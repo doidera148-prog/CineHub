@@ -85,14 +85,14 @@ jobs:
 
           generated_root = Path("gen/android")
           root_gradle = (generated_root / "build.gradle.kts").read_text(encoding="utf-8")
-          agp = re.search(r'classpath\\("com\\.android\\.tools\\.build:gradle:([0-9.]+)"\\)', root_gradle)
+          agp = re.search(r'classpath\("com\.android\.tools\.build:gradle:([0-9.]+)"\)', root_gradle)
           if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
               raise SystemExit("The Tauri Android template requires AGP >= 9.1.1.")
           gradle = generated_root / "app/build.gradle.kts"
           content = gradle.read_text(encoding="utf-8")
           for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
               pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
-              content, count = pattern.subn(rf"\\g<1>{version}\\g<2>", content)
+              content, count = pattern.subn(rf"\g<1>{version}\g<2>", content)
               if count != 1:
                   raise SystemExit(f"Expected one {setting} declaration; found {count}.")
           if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
