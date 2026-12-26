@@ -53,7 +53,22 @@ jobs:
             "ndk/27.0.12077973"
             "emulator"
           )
-          yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+          for attempt in 1 2 3; do
+            echo "Installing Android SDK components (attempt $attempt/3)..."
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            install_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$install_status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Could not install Android SDK components after 3 attempts."
+              exit "$install_status"
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
       - name: Initialize generated Android Gradle project
         working-directory: src-tauri
         run: cargo tauri android init
