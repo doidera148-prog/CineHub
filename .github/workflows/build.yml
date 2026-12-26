@@ -8,6 +8,8 @@ on:
   pull_request:
     paths-ignore:
       - "ci-format-trigger.txt"
+      - ".github/workflows/temporary-format-python.yml"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
   repository_dispatch:
     types: [stable-watchdog]
