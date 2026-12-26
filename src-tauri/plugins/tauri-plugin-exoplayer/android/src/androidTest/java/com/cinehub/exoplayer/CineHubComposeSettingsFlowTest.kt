@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -10,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -17,8 +19,17 @@ class CineHubComposeSettingsFlowTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
+    private fun assumeGoogleTvDpadContract() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(
+            "O foco de controle remoto é validado no Google TV com FEATURE_LEANBACK.",
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        )
+    }
+
     @Test
     fun activitySemanticsConfirmsInitialBackButtonFocus() {
+        assumeGoogleTvDpadContract()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val intent =
@@ -44,6 +55,7 @@ class CineHubComposeSettingsFlowTest {
 
     @Test
     fun updateChannelCanBeFocusedWithTvRemote() {
+        assumeGoogleTvDpadContract()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val intent =
@@ -81,6 +93,7 @@ class CineHubComposeSettingsFlowTest {
 
     @Test
     fun updateChannelSelectionChangesToBetaAfterDpadCenter() {
+        assumeGoogleTvDpadContract()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val intent =

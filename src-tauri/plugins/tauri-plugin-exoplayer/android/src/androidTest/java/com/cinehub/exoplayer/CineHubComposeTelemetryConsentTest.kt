@@ -2,16 +2,22 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.os.SystemClock
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Rule
 import org.junit.Test
 
 class CineHubComposeTelemetryConsentTest {
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     private fun waitForDecision(expected: Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 5_000
         while (
@@ -29,55 +35,38 @@ class CineHubComposeTelemetryConsentTest {
 
     @Test
     fun firstRunConsentExplainsDataAndAllowsExplicitDenial() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val intent =
-            Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
         ComposeTelemetryConsentHostActivity.lastDecision = null
 
-        ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
-            val device = UiDevice.getInstance(instrumentation)
-            assertNotNull(
-                "O consentimento inicial deve ser apresentado pela UI nativa",
-                device.wait(Until.findObject(By.text("Ajude a melhorar o CineHub")), 10_000)
-            )
-            assertNotNull(
-                "A explicação de privacidade deve mencionar retenção temporária",
-                device.wait(
-                    Until.findObject(By.textContains("Cloudflare KV por até 2 minutos")),
-                    5_000
-                )
-            )
-            val deny =
-                device.wait(Until.findObject(By.text("Não permitir")), 5_000)
-            assertNotNull(deny)
-            deny.click()
+        ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use {
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Ajude a melhorar o CineHub").assertExists()
+            composeRule.onNodeWithText(
+                "Cloudflare KV por até 2 minutos",
+                substring = true
+            ).assertExists()
+            composeRule.onNodeWithTag("compose-telemetry-consent-deny").performClick()
             waitForDecision(false)
         }
     }
 
     @Test
     fun firstRunConsentCanBeExplicitlyAllowed() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val intent =
-            Intent(context, ComposeTelemetryConsentHostActivity::class.java)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, ComposeTelemetryConsentHostActivity::class.java)
         ComposeTelemetryConsentHostActivity.lastDecision = null
 
-        ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use { scenario ->
-            val device = UiDevice.getInstance(instrumentation)
-            val allow =
-                device.wait(Until.findObject(By.text("Permitir")), 10_000)
-            assertNotNull(allow)
-            allow.click()
+        ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use {
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-telemetry-consent-allow").performClick()
             waitForDecision(true)
         }
     }
 
     @Test
     fun consentStorageFailureMessageIsVisibleInNativeCompose() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent =
             Intent(context, ComposeTelemetryConsentHostActivity::class.java)
                 .putExtra(
@@ -86,23 +75,10 @@ class CineHubComposeTelemetryConsentTest {
                 )
 
         ActivityScenario.launch<ComposeTelemetryConsentHostActivity>(intent).use {
-            val device = UiDevice.getInstance(instrumentation)
-            assertNotNull(
-                "A falha de persistência precisa ser explicada na própria UI Compose",
-                device.wait(
-                    Until.findObject(
-                        By.text(
-                            "Não foi possível salvar sua escolha. " +
-                                "O consentimento continua pendente."
-                        )
-                    ),
-                    10_000
-                )
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-telemetry-consent-status").assertTextEquals(
+                "Não foi possível salvar sua escolha. O consentimento continua pendente."
             )
-            assertNotNull(
-                "O usuário ainda precisa poder negar o consentimento",
-                device.findObject(By.text("Não permitir"))
-            )
+            composeRule.onNodeWithTag("compose-telemetry-consent-deny").assertExists()
         }
     }
-}
