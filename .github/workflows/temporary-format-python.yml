@@ -64,7 +64,7 @@ jobs:
 
           rm -f .github/workflows/temporary-format-python.yml ci-format-trigger.txt
           git add tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py
-          git add .github/workflows/build.yml .github/workflows/temporary-format-python.yml ci-format-trigger.txt
+          git add -A tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py .github/workflows/build.yml .github/workflows/temporary-format-python.yml
           git commit -m "style(ci): format Python regression tests with Ruff"
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"
 
