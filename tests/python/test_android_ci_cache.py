@@ -67,6 +67,7 @@ class AndroidCiCacheRegressionTests(unittest.TestCase):
             "avd-name: cinehub_mobile_api35",
             'ram-size: "1536M"',
             'heap-size: "256M"',
+            'emulator-port: "5556"',
             "script: bash tests/android/run-mobile-emulator.sh",
         ):
             with self.subTest(action_input=required):

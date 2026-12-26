@@ -1306,7 +1306,7 @@ jobs:
       # O working-directory permanece na raiz: os hooks acessam .github/ e tests/.
       - name: Provisionar Google TV real com ReactiveCircus (inclui framebuffer 4K)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        timeout-minutes: 18
+        timeout-minutes: 22
         env:
           CINEHUB_AVD_NAME: cinehub_google_tv_api36
           CINEHUB_ADB_INPUT_SERVICE_TIMEOUT: "30"
@@ -1349,6 +1349,8 @@ jobs:
           cores: 2
           ram-size: "1536M"
           heap-size: "256M"
+          # Isolate the Mobile AVD from the preceding Google TV emulator port.
+          emulator-port: "5556"
           emulator-boot-timeout: "480"
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-linux-hw-accel: false

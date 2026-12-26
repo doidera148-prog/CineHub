@@ -1137,7 +1137,7 @@ fi
         action_step = android.split(
             "- name: Provisionar Google TV real com ReactiveCircus", 1
         )[1].split("- name: Testes instrumentados e gravação em emulador mobile", 1)[0]
-        self.assertRegex(action_step, r"(?m)^        timeout-minutes: 18$")
+        self.assertRegex(action_step, r"(?m)^        timeout-minutes: 22$")
         self.assertIn('emulator-boot-timeout: "600"', action_step)
 
         google_tv_script = (
