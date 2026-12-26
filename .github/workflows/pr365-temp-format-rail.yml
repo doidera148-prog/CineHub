@@ -1,0 +1,232 @@
+name: Temporary PR 365 Marco 1 rail-test formatter
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+    paths:
+      - .github/workflows/pr365-temp-format-rail.yml
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  format-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download and apply the reviewed KtLint patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          patch_dir="$RUNNER_TEMP/cinehub-ktlint-patch"
+          mkdir -p "$patch_dir"
+          gh run download 51977656922 --repo "$GITHUB_REPOSITORY" \
+            --name cinehub-android-ktlint-format-patch --dir "$patch_dir"
+          patch_file="$patch_dir/ktlint-format.patch"
+          test -s "$patch_file"
+          while IFS= read -r changed; do
+            case "$changed" in
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt) ;;
+              *) echo "::error::Unexpected KtLint patch path: $changed"; exit 1 ;;
+            esac
+          done < <(git apply --numstat "$patch_file" | cut -f3)
+          git apply --check "$patch_file"
+          git apply "$patch_file"
+
+      - name: Extend Google TV rail traversal to every native destination and Back
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path(
+              "src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/"
+              "com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt"
+          )
+          source = path.read_text(encoding="utf-8")
+          old = '''\
+              @Test
+              fun googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes() {
+                  assumeGoogleTvDevice()
+                  composeRule.waitForIdle()
+
+                  composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
+                  composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
+
+                  val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                  device.pressDPadUp()
+                  composeRule.waitForIdle()
+                  composeRule.onNodeWithTag("compose-tv-root-back").assertIsFocused()
+
+                  device.pressDPadLeft()
+                  composeRule.waitForIdle()
+                  composeRule.onNodeWithTag("compose-tv-nav-home").assertIsFocused()
+
+                  device.pressDPadDown()
+                  composeRule.waitForIdle()
+                  composeRule.onNodeWithTag("compose-tv-nav-search").assertIsFocused()
+                  device.pressDPadCenter()
+                  composeRule.waitForIdle()
+
+                  composeRule.runOnIdle {
+                      assertEquals("search", composeRule.activity.lastNavigation)
+                  }
+              }
+          '''
+          new = '''\
+              @Test
+              fun googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes() {
+                  assumeGoogleTvDevice()
+                  composeRule.waitForIdle()
+
+                  val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                  val homeSnapshot = composeRule.activity.snapshot.copy(
+                      screen = "home",
+                      title = "Home",
+                      addonsPayload = """{"installed":[],"community":[]}""",
+                      settingsPayload = """{"updateChannel":"stable"}"""
+                  )
+                  val railRoutes = listOf("home", "search", "library", "addons", "settings")
+                  val destinations = listOf("search", "library", "addons", "settings", "home")
+
+                  composeRule.activity.showSnapshot(homeSnapshot)
+                  waitForTvNodeFocus("compose-tv-featured-hero")
+
+                  destinations.forEach { route ->
+                      if (composeRule.activity.snapshot.screen != "home") {
+                          // The test host records the native Back event; it does not run the JS
+                          // session reducer, so the fixture restores Home explicitly.
+                          composeRule.activity.showSnapshot(homeSnapshot)
+                          waitForTvNodeFocus("compose-tv-featured-hero")
+                      }
+                      composeRule.runOnIdle {
+                          composeRule.activity.lastNavigation = null
+                          composeRule.activity.lastBackEvent = null
+                          composeRule.activity.lastBackPayload = emptyMap()
+                      }
+
+                      composeRule.onNodeWithTag("compose-tv-navigation-rail").assertExists()
+                      device.pressDPadUp()
+                      composeRule.waitForIdle()
+                      waitForTvNodeFocus("compose-tv-root-back")
+
+                      device.pressDPadLeft()
+                      composeRule.waitForIdle()
+                      waitForTvNodeFocus("compose-tv-nav-home")
+
+                      val destinationIndex = railRoutes.indexOf(route)
+                      assertTrue("Unexpected rail destination: $route", destinationIndex >= 0)
+                      for (index in 0 until destinationIndex) {
+                          device.pressDPadDown()
+                          composeRule.waitForIdle()
+                          waitForTvNodeFocus("compose-tv-nav-${railRoutes[index + 1]}")
+                      }
+                      waitForTvNodeFocus("compose-tv-nav-$route")
+                      device.pressDPadCenter()
+                      composeRule.waitForIdle()
+
+                      composeRule.runOnIdle {
+                          assertEquals(route, composeRule.activity.lastNavigation)
+                      }
+                      when (route) {
+                          "search" -> {
+                              composeRule.onNodeWithText("Pesquisar em todos os catálogos")
+                                  .assertIsDisplayed()
+                              waitForTvNodeFocus("compose-tv-root-back")
+                          }
+                          "library" -> {
+                              composeRule.onNodeWithTag("compose-tv-library-root").assertIsDisplayed()
+                              waitForTvNodeFocus("compose-tv-library-back")
+                          }
+                          "addons" -> {
+                              composeRule.onNodeWithText("Addons instalados (0)").assertIsDisplayed()
+                              waitForTvNodeFocus("compose-tv-root-back")
+                          }
+                          "settings" -> {
+                              composeRule.onNodeWithText("Configurações").assertIsDisplayed()
+                              waitForTvNodeFocus("compose-settings-back")
+                          }
+                          "home" -> {
+                              composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsDisplayed()
+                          }
+                      }
+
+                      if (route != "home") {
+                          device.pressBack()
+                          composeRule.waitForIdle()
+                          composeRule.runOnIdle {
+                              assertEquals("navigate", composeRule.activity.lastBackEvent)
+                              assertEquals(mapOf("route" to "back"), composeRule.activity.lastBackPayload)
+                              assertFalse(
+                                  "Back on a nested native route must not finish the Compose host",
+                                  composeRule.activity.isFinishing
+                              )
+                          }
+                      }
+                  }
+              }
+          '''
+          if source.count(old) != 1:
+              raise SystemExit("Expected exactly one existing Google TV rail test.")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          PY
+
+      - name: Run the same KtLint version pinned by the Android Gradle plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          ktlint_version="1.1.0"
+          curl --fail --location --silent --show-error \
+            --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 180 \
+            --retry 3 --retry-all-errors \
+            --output "$RUNNER_TEMP/ktlint" \
+            "https://github.com/ktlint/ktlint/releases/download/$ktlint_version/ktlint"
+          chmod +x "$RUNNER_TEMP/ktlint"
+          "$RUNNER_TEMP/ktlint" --version
+          test_path="src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt"
+          "$RUNNER_TEMP/ktlint" --format "$test_path"
+          "$RUNNER_TEMP/ktlint" "$test_path"
+
+      - name: Verify only the Marco 1 rail test was changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_path="src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt"
+          mapfile -t changed < <(git diff --name-only)
+          if [ "${#changed[@]}" -ne 1 ] || [ "${changed[0]}" != "$test_path" ]; then
+            printf 'Unexpected changed paths:\n%s\n' "${changed[*]}"
+            exit 1
+          fi
+          grep -Fq 'fun googleTvHomeNavigationRailSupportsDpadFocusAndNativeRoutes()' "$test_path"
+          git diff --check
+
+      - name: Commit the single test change and remove this temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_path="src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$test_path"
+          git rm .github/workflows/pr365-temp-format-rail.yml
+          while IFS= read -r changed; do
+            case "$changed" in
+              "$test_path"|".github/workflows/pr365-temp-format-rail.yml") ;;
+              *) echo "::error::Unexpected staged path: $changed"; exit 1 ;;
+            esac
+          done < <(git diff --cached --name-only)
+          git diff --cached --check
+          git commit -m "test(android-tv): cover native rail destinations and Back"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          gh workflow run build.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run codeql.yml --ref "$GITHUB_REF_NAME"
