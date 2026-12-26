@@ -1209,25 +1209,31 @@ jobs:
           set -euo pipefail
           test -s signed/app-x86_64-release.apk
           test -s src-tauri/gen/android/gradlew
+          test -d signed
+          test -d audit
+          prepared_dir="$RUNNER_TEMP/cinehub-android-prepared"
+          mkdir -p "$prepared_dir"
+          cp -R signed "$prepared_dir/signed"
+          cp -R audit "$prepared_dir/audit"
           mkdir -p src-tauri/plugins/tauri-plugin-exoplayer/android/libs
           mkdir -p src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/jniLibs
           tar \
             --exclude='*/build' \
             --exclude='*/build/**' \
             --exclude='*/.gradle' \
-            -czf "$RUNNER_TEMP/cinehub-android-prepared.tar.gz" \
-            signed audit src-tauri/gen/android \
+            -czf "$prepared_dir/android-project.tar.gz" \
+            src-tauri/gen/android \
             src-tauri/plugins/tauri-plugin-exoplayer/android/libs \
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/jniLibs
-          if tar -tzf "$RUNNER_TEMP/cinehub-android-prepared.tar.gz" | grep -Eq '(^|/)build/'; then
+          if tar -tzf "$prepared_dir/android-project.tar.gz" | grep -Eq '(^|/)build/'; then
             echo "::error::O pacote Android preparado incluiu saídas Gradle que deveriam ser recompiladas no runner de testes."
             exit 1
           fi
-          sha256sum "$RUNNER_TEMP/cinehub-android-prepared.tar.gz"
+          sha256sum "$prepared_dir/android-project.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cinehub-android-prepared
-          path: ${{ runner.temp }}/cinehub-android-prepared.tar.gz
+          path: ${{ runner.temp }}/cinehub-android-prepared/
           if-no-files-found: error
           retention-days: 14
 
@@ -1295,7 +1301,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -xzf "$RUNNER_TEMP/cinehub-android-prepared/cinehub-android-prepared.tar.gz" -C "$GITHUB_WORKSPACE"
+          cp -R "$RUNNER_TEMP/cinehub-android-prepared/signed" "$GITHUB_WORKSPACE/signed"
+          cp -R "$RUNNER_TEMP/cinehub-android-prepared/audit" "$GITHUB_WORKSPACE/audit"
+          tar -xzf "$RUNNER_TEMP/cinehub-android-prepared/android-project.tar.gz" -C "$GITHUB_WORKSPACE"
           test -s signed/app-x86_64-release.apk
           test -s src-tauri/gen/android/gradlew
           chmod +x src-tauri/gen/android/gradlew
