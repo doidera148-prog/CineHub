@@ -89,9 +89,9 @@ cp "$AVD_CONFIG" "$EVIDENCE_DIR/google-tv-avd-config.ini"
   echo "gpu_mode=auto"
 } >"$EVIDENCE_DIR/google-tv-avd-profile.txt"
 
-# ReactiveCircus v2.38.0 usa sys.boot_completed como único sinal de boot e
-# envia KEYCODE_MENU imediatamente. O serviço Android "input" pode registrar
-# depois desse sinal; o wrapper aguarda service check input sem repetir o evento.
+# ReactiveCircus v2.38.0 uses sys.boot_completed as its boot signal and sends
+# KEYCODE_MENU immediately. The wrapper also requires two consecutive healthy
+# ADB/input-service checks, then forwards that one-shot event without retries.
 ADB_EXECUTABLE="$ANDROID_HOME/platform-tools/adb"
 ADB_DISCOVERED="$(command -v adb || true)"
 if [[ ! -x "$ADB_EXECUTABLE" || -z "$ADB_DISCOVERED" ]]; then
@@ -119,6 +119,7 @@ install -m 0755 "$SCRIPT_DIR/google-tv-adb-wrapper.sh" "$ADB_EXECUTABLE"
 {
   echo "adb_wrapper=google-tv-adb-wrapper.sh"
   echo "input_service_wait_timeout_seconds=${CINEHUB_ADB_INPUT_SERVICE_TIMEOUT:-30}"
+  echo "input_service_stable_checks=2"
 } >"$EVIDENCE_DIR/google-tv-adb-wrapper.txt"
 
 # Start the host ADB daemon before ReactiveCircus launches the emulator.

@@ -8,8 +8,9 @@ if [[ ! -x "$real_adb" ]]; then
 fi
 
 # ReactiveCircus v2.38.0 sends KEYCODE_MENU as soon as sys.boot_completed=1.
-# That property does not guarantee InputManagerService is registered yet.
-# Wait only for the input service; all other ADB commands remain untouched.
+# That property does not guarantee InputManagerService or the ADB transport is
+# stable. Require two consecutive healthy checks before sending the event once.
+# All other ADB commands are forwarded unchanged.
 if [[ "$#" -eq 6 &&
   "$1" == "-s" &&
   "$2" =~ ^emulator-[0-9]+$ &&
@@ -24,25 +25,55 @@ if [[ "$#" -eq 6 &&
     exit 64
   fi
 
+  required_stable_checks=2
+  stable_checks=0
+  state_output=""
+  boot_output=""
   service_output=""
   for ((attempt = 1; attempt <= max_attempts; attempt++)); do
-    service_status=0
-    service_output="$("$real_adb" -s "$serial" shell service check input 2>&1)" || service_status=$?
-    if [[ "$service_status" -eq 0 &&
+    state_status=0
+    state_output="$("$real_adb" -s "$serial" get-state 2>&1)" || state_status=$?
+    state_output="${state_output//$'\r'/}"
+
+    boot_status=1
+    boot_output="skipped: ADB transport is not online"
+    if [[ "$state_status" -eq 0 && "$state_output" == "device" ]]; then
+      boot_status=0
+      boot_output="$("$real_adb" -s "$serial" shell getprop sys.boot_completed 2>&1)" || boot_status=$?
+      boot_output="${boot_output//$'\r'/}"
+    fi
+
+    service_status=1
+    service_output="skipped: Android boot is not complete"
+    if [[ "$boot_status" -eq 0 && "$boot_output" == "1" ]]; then
+      service_status=0
+      service_output="$("$real_adb" -s "$serial" shell service check input 2>&1)" || service_status=$?
+    fi
+
+    if [[ "$state_status" -eq 0 &&
+      "$state_output" == "device" &&
+      "$boot_status" -eq 0 &&
+      "$boot_output" == "1" &&
+      "$service_status" -eq 0 &&
       "$service_output" == *found* &&
       "$service_output" != *"not found"* ]]; then
-      if [[ "$attempt" -gt 1 ]]; then
-        echo "Google TV: serviço input ficou disponível após $((attempt - 1))s; enviando KEYCODE_MENU." >&2
+      stable_checks=$((stable_checks + 1))
+      if [[ "$stable_checks" -ge "$required_stable_checks" ]]; then
+        echo "Google TV: ADB e serviço input estáveis em $stable_checks verificações; enviando KEYCODE_MENU uma única vez." >&2
+        exec "$real_adb" "$@"
       fi
-      exec "$real_adb" "$@"
+    else
+      stable_checks=0
     fi
+
     if [[ "$attempt" -lt "$max_attempts" ]]; then
       sleep 1
     fi
   done
 
-  echo "::error::Timeout aguardando o serviço Android 'input' após ${max_attempts}s; KEYCODE_MENU não foi enviado." >&2
-  printf '%s\n' "$service_output" >&2
+  echo "::error::Timeout aguardando ADB estável e serviço Android 'input' após ${max_attempts}s; KEYCODE_MENU não foi enviado." >&2
+  printf 'ADB state: %s\nBoot completed: %s\nInput service: %s\n' \
+    "$state_output" "$boot_output" "$service_output" >&2
   exit 124
 fi
 
