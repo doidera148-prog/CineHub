@@ -125,6 +125,27 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             codeql,
         )
 
+    def test_codeql_reuses_the_ubuntu_tauri_cli_cache(self):
+        codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
+            encoding="utf-8"
+        )
+        cache_restore = codeql.index("id: tauri-cli-cache")
+        install = codeql.index("name: Install Tauri CLI", cache_restore)
+        cache_save = codeql.index("name: Save Tauri CLI cache", install)
+        android_init = codeql.index("run: cargo tauri android init")
+
+        self.assertIn(
+            "key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04",
+            codeql,
+        )
+        self.assertIn(
+            "if: matrix.language == 'java-kotlin' && steps.tauri-cli-cache.outputs.cache-hit != 'true'",
+            codeql,
+        )
+        self.assertLess(cache_restore, install)
+        self.assertLess(install, cache_save)
+        self.assertLess(cache_save, android_init)
+
     def test_workflow_has_expected_triggers_and_cancels_obsolete_builds(self):
         for trigger in (
             "push:",
@@ -385,8 +406,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ]
         self.assertTrue(tauri_cli_keys, "O cache do Tauri CLI desktop deve existir.")
         self.assertTrue(
-            all("${{ matrix.platform }}" in line for line in tauri_cli_keys),
-            "O binário Tauri CLI deve ser isolado por imagem de runner/GLIBC.",
+            all(
+                "${{ matrix.platform == 'ubuntu-24.04' && '-ubuntu-24.04' || '' }}"
+                in line
+                for line in tauri_cli_keys
+            ),
+            "Somente Ubuntu 24.04 deve isolar o cache; Windows e macOS preservam as chaves existentes.",
         )
         self.assertIn(
             "if: success() && steps.gradle-cache.outputs.cache-hit != 'true'", android

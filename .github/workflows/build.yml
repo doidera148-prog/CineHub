@@ -461,7 +461,7 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-tauri
             ~/.cargo/bin/cargo-tauri.exe
-          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-${{ matrix.platform }}
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}${{ matrix.platform == 'ubuntu-24.04' && '-ubuntu-24.04' || '' }}
       - name: Instalar Tauri CLI
         if: steps.tauri-cache.outputs.cache-hit != 'true'
         run: cargo install tauri-cli --version "2.12.5" --locked --force
