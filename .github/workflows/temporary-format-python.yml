@@ -33,7 +33,7 @@ jobs:
       - name: Install the repository-pinned Ruff version
         run: python3 -m pip install --disable-pip-version-check ruff==0.14.10
 
-      - name: Format only the two Python regression-test files
+      - name: Format and commit only the two Python regression-test files
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
@@ -46,29 +46,11 @@ jobs:
           ruff format tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py
           ruff format --check tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py
 
-          python3 - <<'PY'
-          from pathlib import Path
-
-          workflow = Path(".github/workflows/build.yml")
-          source = workflow.read_text(encoding="utf-8")
-          for marker in (
-              '      - "ci-format-trigger.txt"\n',
-              '      - ".github/workflows/temporary-format-python.yml"\n',
-              '      - ".github/workflows/build.yml"\n',
-          ):
-              if source.count(marker) != 1:
-                  raise SystemExit(f"Temporary paths-ignore entry missing or duplicated: {marker!r}")
-              source = source.replace(marker, "", 1)
-          workflow.write_text(source, encoding="utf-8")
-          PY
-
-          rm -f .github/workflows/temporary-format-python.yml ci-format-trigger.txt
           git add tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py
-          git add -A tests/python/test_build_workflow.py tests/python/test_android_ci_cache.py .github/workflows/build.yml .github/workflows/temporary-format-python.yml
           git commit -m "style(ci): format Python regression tests with Ruff"
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"
 
           gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
           gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
           gh pr close "$TEMP_PR" --repo "$GITHUB_REPOSITORY" \
-            --comment "Ruff format executado pelo CI; arquivos temporários removidos e Build/CodeQL despachados no SHA formatado."
+            --comment "Ruff format aplicado e validado pelo CI; Build e CodeQL despachados no SHA formatado."
