@@ -776,89 +776,8 @@ jobs:
           gradle.write_text(content, encoding="utf-8")
           print(f"Android app: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
           PY
-      - name: Remover dependências de teste obsoletas do módulo Tauri
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          import subprocess
-
-          subprocess.run(
-              ["cargo", "fetch", "--locked", "--manifest-path", "src-tauri/Cargo.toml"],
-              check=True,
-          )
-          cargo_lock = Path("src-tauri/Cargo.lock").read_text(encoding="utf-8")
-          tauri_package = next(
-              (
-                  package for package in cargo_lock.split("[[package]]")
-                  if package.lstrip().startswith('name = "tauri"')
-              ),
-              None,
-          )
-          if tauri_package is None:
-              raise SystemExit("Não foi possível resolver a versão de Tauri em Cargo.lock.")
-
-          version_line = next(
-              (line for line in tauri_package.splitlines() if line.startswith('version = "')),
-              None,
-          )
-          if version_line is None:
-              raise SystemExit("A versão de Tauri não está declarada no Cargo.lock.")
-
-          tauri_version = version_line.split('"')[1]
-          registry = Path.home() / ".cargo" / "registry" / "src"
-          candidates = list(
-              registry.glob(f"*/tauri-{tauri_version}/mobile/android/build.gradle.kts")
-          )
-          if len(candidates) != 1:
-              raise SystemExit(
-                  "Esperado exatamente um build.gradle.kts do módulo Android Tauri "
-                  f"{tauri_version}; encontrados {len(candidates)}."
-              )
-
-          gradle_file = candidates[0]
-          obsolete = (
-              'androidTestImplementation("androidx.test.ext:junit:1.1.5")',
-              'androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")',
-          )
-          lines = gradle_file.read_text(encoding="utf-8").splitlines(keepends=True)
-          filtered = [
-              line for line in lines
-              if not any(dependency in line for dependency in obsolete)
-          ]
-          removed = len(lines) - len(filtered)
-          if removed != len(obsolete):
-              raise SystemExit(
-                  "Esperadas as duas dependências instrumentadas legadas do módulo Tauri; "
-                  f"removidas {removed} de {len(obsolete)}. Build bloqueado para evitar "
-                  "alteração silenciosa do classpath."
-              )
-
-          gradle_file.write_text("".join(filtered), encoding="utf-8")
-
-          # O crate Tauri inclui um teste Android de exemplo que depende das
-          # bibliotecas JUnit/AndroidX que acabamos de retirar. Ele não testa
-          # o CineHub e é compilado junto com os testes do plugin consumidor.
-          # Removê-lo evita reintroduzir dependências legadas (e javawriter).
-          sample_test = (
-              gradle_file.parent
-              / "src/androidTest/java/app/tauri/ExampleInstrumentedTest.kt"
-          )
-          if sample_test.exists():
-              sample_source = sample_test.read_text(encoding="utf-8")
-              if "class ExampleInstrumentedTest" not in sample_source:
-                  raise SystemExit(
-                      "O teste de exemplo Tauri mudou inesperadamente; "
-                      f"remoção bloqueada: {sample_test}"
-                  )
-              sample_test.unlink()
-              print(f"Removido teste Android de exemplo não utilizado: {sample_test}")
-
-          print(
-              "Removidas dependências AndroidTest não utilizadas do módulo Tauri "
-              f"{tauri_version}: {gradle_file}"
-          )
-          PY
+      - name: Preparar dependências de teste do Tauri Android
+        run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
       - name: Corrigir ownership e rebind do lifecycle Android Tauri
         run: python3 .github/scripts/patch-tauri-android-lifecycle.py
       - name: Ajustar manifesto para Google TV
@@ -1284,6 +1203,181 @@ jobs:
         run: bash tests/android/test-google-tv-avd-runtime-config.sh
       - name: Validar detecção de APK Google TV por ABI sem SIGPIPE
         run: bash tests/android/test-google-tv-apk-abi-detection.sh
+      - name: Empacotar projeto Android e APKs para testes paralelos
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s signed/app-x86_64-release.apk
+          test -s src-tauri/gen/android/gradlew
+          mkdir -p src-tauri/plugins/tauri-plugin-exoplayer/android/libs
+          mkdir -p src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/jniLibs
+          tar \
+            --exclude='*/build' \
+            --exclude='*/build/**' \
+            --exclude='*/.gradle' \
+            -czf "$RUNNER_TEMP/cinehub-android-prepared.tar.gz" \
+            signed audit src-tauri/gen/android \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/libs \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/jniLibs
+          if tar -tzf "$RUNNER_TEMP/cinehub-android-prepared.tar.gz" | grep -Eq '(^|/)build/'; then
+            echo "::error::O pacote Android preparado incluiu saídas Gradle que deveriam ser recompiladas no runner de testes."
+            exit 1
+          fi
+          sha256sum "$RUNNER_TEMP/cinehub-android-prepared.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cinehub-android-prepared
+          path: ${{ runner.temp }}/cinehub-android-prepared.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  android-tests:
+    needs: [prepare-release, android]
+    if: ${{ needs.prepare-release.outputs.should_release == 'true' && needs.android.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: google-tv
+            avd_name: cinehub_google_tv_api36
+            api_level: "37.0"
+            system_image_api_level: "36"
+            system_image_package: google-tv
+            image_cache_suffix: google-tv-api36-x86_64-r4-density-overlay-v2
+            target: google-tv
+            profile: tv_1080p
+            emulator_port: "5554"
+            emulator_boot_timeout: "600"
+            emulator_options: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"
+            emulator_timeout: 22
+            job_timeout: 35
+            disable_animations: false
+            disable_spellchecker: false
+            enable_hw_keyboard: false
+            pre_emulator_launch_script: bash .github/scripts/configure-google-tv-avd.sh
+            test_script: bash tests/android/run-google-tv-emulator.sh
+            adb_input_service_timeout: "30"
+          - id: mobile
+            avd_name: cinehub_mobile_api35
+            api_level: "35"
+            system_image_api_level: "35"
+            system_image_package: google_apis
+            image_cache_suffix: android-api35-google-apis-x86_64-v1
+            target: google_apis
+            profile: pixel_2
+            emulator_port: "5556"
+            emulator_boot_timeout: "480"
+            emulator_options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
+            emulator_timeout: 25
+            job_timeout: 38
+            disable_animations: true
+            disable_spellchecker: false
+            enable_hw_keyboard: false
+            pre_emulator_launch_script: ""
+            test_script: bash tests/android/run-mobile-emulator.sh
+            adb_input_service_timeout: ""
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.job_timeout }}
+    env:
+      CINEHUB_AVD_NAME: ${{ matrix.avd_name }}
+      CINEHUB_ADB_INPUT_SERVICE_TIMEOUT: ${{ matrix.adb_input_service_timeout }}
+      GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cinehub-android-prepared
+          path: ${{ runner.temp }}/cinehub-android-prepared
+      - name: Restaurar projeto Gradle gerado e APKs assinados
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/cinehub-android-prepared/cinehub-android-prepared.tar.gz" -C "$GITHUB_WORKSPACE"
+          test -s signed/app-x86_64-release.apk
+          test -s src-tauri/gen/android/gradlew
+          chmod +x src-tauri/gen/android/gradlew
+          test -s src-tauri/gen/android/app/src/main/AndroidManifest.xml
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Instalar Android CLI oficial sem privilégios elevados
+        run: bash .github/scripts/install-android-cli.sh
+      - name: Android SDK e NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(
+            "platform-tools"
+            "platforms/android-37.0"
+            "build-tools/36.0.0"
+            "ndk/27.0.12077973"
+            "emulator"
+          )
+          for attempt in 1 2 3; do
+            echo "Instalando componentes Android (tentativa $attempt/3)..."
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            install_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$install_status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Não foi possível instalar os componentes Android após 3 tentativas."
+              exit "$install_status"
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - name: Preparar dependências de teste do Tauri Android
+        run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
+      - name: Aplicar patch de ownership/lifecycle Android do Tauri
+        run: python3 .github/scripts/patch-tauri-android-lifecycle.py
+      - name: Restaurar cache do Gradle Android
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*', 'src-tauri/plugins/**/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/**/gradle/libs.versions.toml', 'src-tauri/gen/android/**/build.gradle*', 'src-tauri/gen/android/**/settings.gradle*', 'src-tauri/gen/android/**/gradle.properties') }}
+          restore-keys: |
+            gradle-android-${{ runner.os }}-
+      - name: Configurar espelho Maven Central para Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/00-cinehub-maven-central-mirror.gradle" <<'GRADLE'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "MavenCentralGoogleMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
       - name: Habilitar aceleração KVM no Ubuntu
         run: |
           set -euo pipefail
@@ -1291,96 +1385,62 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
-          # Reaplica a permissão no device já criado pelo runner; a regra udev isolada não basta.
           sudo chgrp kvm /dev/kvm
           sudo chmod 0666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
-      - name: Restaurar cache da imagem do sistema Google TV
+      - name: Restaurar cache da imagem do sistema Android
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # Cache apenas a imagem imutável. O AVD e userdata são criados a cada runner.
-          path: /usr/local/lib/android/sdk/system-images/android-36/google-tv/x86_64
-          key: ${{ runner.os }}-google-tv-api36-x86_64-r4-density-overlay-v2
-      # Release oficial do Marketplace; SHA imutável correspondente à v2.38.0.
-      # O working-directory permanece na raiz: os hooks acessam .github/ e tests/.
-      - name: Provisionar Google TV real com ReactiveCircus (inclui framebuffer 4K)
+          path: /usr/local/lib/android/sdk/system-images/android-${{ matrix.system_image_api_level }}/${{ matrix.system_image_package }}/x86_64
+          key: ${{ runner.os }}-${{ matrix.image_cache_suffix }}
+      # Mantém a Action ReactiveCircus como responsável por criar/iniciar cada AVD.
+      - name: Executar testes instrumentados ${{ matrix.id }} com ReactiveCircus
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        timeout-minutes: 22
-        env:
-          CINEHUB_AVD_NAME: cinehub_google_tv_api36
-          CINEHUB_ADB_INPUT_SERVICE_TIMEOUT: "30"
+        timeout-minutes: ${{ matrix.emulator_timeout }}
         with:
-          api-level: "37.0"
-          system-image-api-level: "36"
-          target: google-tv
+          api-level: ${{ matrix.api_level }}
+          system-image-api-level: ${{ matrix.system_image_api_level }}
+          target: ${{ matrix.target }}
           arch: x86_64
-          profile: tv_1080p
-          avd-name: cinehub_google_tv_api36
+          profile: ${{ matrix.profile }}
+          avd-name: ${{ matrix.avd_name }}
           force-avd-creation: true
           cores: 2
           ram-size: "1536M"
           heap-size: "256M"
-          emulator-port: "5554"
-          emulator-boot-timeout: "600"
-          emulator-options: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"
+          emulator-port: ${{ matrix.emulator_port }}
+          emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}
+          emulator-options: ${{ matrix.emulator_options }}
           disable-linux-hw-accel: false
-          disable-animations: false
-          disable-spellchecker: false
-          enable-hw-keyboard: false
+          disable-animations: ${{ matrix.disable_animations }}
+          disable-spellchecker: ${{ matrix.disable_spellchecker }}
+          enable-hw-keyboard: ${{ matrix.enable_hw_keyboard }}
           channel: stable
-          pre-emulator-launch-script: bash .github/scripts/configure-google-tv-avd.sh
-          script: bash tests/android/run-google-tv-emulator.sh
-      - name: Testes instrumentados e gravação em emulador mobile
-        if: ${{ !cancelled() && steps.sign_apk.outcome == 'success' }}
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        timeout-minutes: 25
-        env:
-          CINEHUB_AVD_NAME: cinehub_mobile_api35
-          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-        with:
-          api-level: "35"
-          system-image-api-level: "35"
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          avd-name: cinehub_mobile_api35
-          force-avd-creation: true
-          cores: 2
-          ram-size: "1536M"
-          heap-size: "256M"
-          # Isolate the Mobile AVD from the preceding Google TV emulator port.
-          emulator-port: "5556"
-          emulator-boot-timeout: "480"
-          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
-          disable-linux-hw-accel: false
-          disable-animations: true
-          script: bash tests/android/run-mobile-emulator.sh
+          pre-emulator-launch-script: ${{ matrix.pre_emulator_launch_script }}
+          script: ${{ matrix.test_script }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: cinehub-android-mobile-evidence
-          if-no-files-found: warn
-          retention-days: 14
-          path: test-evidence/mobile/**
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && matrix.id == 'google-tv' }}
         with:
           name: cinehub-android-phone-tv
           if-no-files-found: warn
           retention-days: 14
           path: |
-            signed/*.apk
-            signed/*.apk.idsig
-            audit/*.txt
             test-evidence/**
-            !test-evidence/mobile/**
             memory-profile/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && matrix.id == 'mobile' }}
+        with:
+          name: cinehub-android-mobile-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-evidence/mobile/**
+
   release:
     # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && (needs.android.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android.result == 'skipped')) }}
-    needs: [prepare-release, test, lint, web-smoke, desktop, android]
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && (needs.android.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android.result == 'skipped')) && (needs.android-tests.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android-tests.result == 'skipped')) }}
+    needs: [prepare-release, test, lint, web-smoke, desktop, android, android-tests]
     concurrency:
       group: cinehub-release-${{ github.event_name == 'push' && 'beta' || 'stable' }}
       cancel-in-progress: false
