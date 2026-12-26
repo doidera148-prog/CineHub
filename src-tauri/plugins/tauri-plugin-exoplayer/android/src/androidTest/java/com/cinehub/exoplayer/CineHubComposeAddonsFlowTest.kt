@@ -59,3 +59,4 @@ class CineHubComposeAddonsFlowTest {
             composeRule.onNodeWithText("Catálogo da comunidade").assertExists()
         }
     }
+}
