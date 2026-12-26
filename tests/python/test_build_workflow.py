@@ -1656,7 +1656,7 @@ fi
             android,
         )
         self.assertLess(
-            android.index("Remover dependências de teste obsoletas do módulo Tauri"),
+            android.index("Preparar dependências de teste do Tauri Android"),
             android.index("Corrigir ownership e rebind do lifecycle Android Tauri"),
             "O código-fonte Tauri precisa estar em cache antes de aplicar o patch.",
         )
