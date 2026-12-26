@@ -5784,6 +5784,23 @@ internal fun CineHubTvSessionScreen(
                                                     }
                                                 }
                                                 .dpadInputTrace("category:$category")
+                                                .onPreviewKeyEvent { event ->
+                                                    val nativeEvent = event.nativeKeyEvent
+                                                    when (nativeEvent.keyCode) {
+                                                        KeyEvent.KEYCODE_DPAD_CENTER,
+                                                        KeyEvent.KEYCODE_ENTER,
+                                                        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                                            if (nativeEvent.action == KeyEvent.ACTION_UP) {
+                                                                selectedCategory = category
+                                                            }
+                                                            true
+                                                        }
+                                                        else -> false
+                                                    }
+                                                }
+                                                .semantics {
+                                                    selected = selectedCategory == category
+                                                }
                                                 .dpadRoute(
                                                     up = if (featuredItem != null) {
                                                         featuredFocusRequester
