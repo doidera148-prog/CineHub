@@ -533,6 +533,9 @@ collect_google_tv_evidence() {
   stop_screen_recording
   evidence="test-evidence/compose-focus"
   mkdir -p "$evidence" test-evidence/android-test-results
+  UI_EVIDENCE_REMOTE="/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence"
+  mkdir -p "$evidence/ui-states"
+  adb -s "$ADB_SERIAL" pull "$UI_EVIDENCE_REMOTE" "$evidence/ui-states" >/dev/null 2>&1
   adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime >"$evidence/logcat-full.txt" 2>&1
   adb -s "$ADB_SERIAL" logcat -d -v threadtime -s CineHubFocusDiag:I "*:S" >"$evidence/focus-logcat.txt" 2>&1
   adb -s "$ADB_SERIAL" exec-out screencap -p >"$evidence/focus-screen.png" 2>/dev/null
@@ -637,6 +640,19 @@ fi
     sleep "$delay"
   done
 )
+mkdir -p test-evidence/compose-focus/ui-states
+if ! adb -s "$ADB_SERIAL" pull \
+  "/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence" \
+  "test-evidence/compose-focus/ui-states"; then
+  echo "::error::Não foi possível recuperar as capturas instrumentadas Google TV."
+  exit 1
+fi
+for screenshot in google-tv-home-retry-test-host.png google-tv-card-expanded-test-host.png; do
+  if [ ! -s "test-evidence/compose-focus/ui-states/cinehub-marco1-evidence/$screenshot" ]; then
+    echo "::error::Captura instrumentada Google TV ausente: $screenshot"
+    exit 1
+  fi
+done
 # A captura de tela é evidência dos testes, não parte da medição de memória.
 # O trap mantém a coleta em caso de falha; aqui encerramos antes do perfil.
 stop_screen_recording

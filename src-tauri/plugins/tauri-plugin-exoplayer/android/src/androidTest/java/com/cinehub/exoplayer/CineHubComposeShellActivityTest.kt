@@ -26,6 +26,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import androidx.tv.material3.CardDefaults as TvCardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,6 +63,22 @@ class CineHubComposeShellActivityTest {
             runCatching {
                 composeRule.onNodeWithTag(tag).assertIsFocused()
             }.isSuccess
+        }
+    }
+
+    private fun captureUiEvidence(fileName: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val evidenceDirectory = File(
+            requireNotNull(context.getExternalFilesDir(null)),
+            "cinehub-marco1-evidence"
+        )
+        check(evidenceDirectory.isDirectory || evidenceDirectory.mkdirs()) {
+            "Could not create the Marco 1 visual-evidence directory"
+        }
+        val destination = File(evidenceDirectory, fileName)
+        check(UiDevice.getInstance(instrumentation).takeScreenshot(destination)) {
+            "Could not capture Marco 1 visual evidence: $fileName"
         }
     }
 
@@ -364,6 +381,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-root").assertIsDisplayed()
+        captureUiEvidence("mobile-home-empty-error-test-host.png")
         composeRule.onNodeWithText("Não foi possível atualizar os catálogos.").assertIsDisplayed()
         composeRule.onNodeWithText(
             "Nenhum título disponível nesta categoria."
@@ -419,6 +437,7 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Carregando catálogos…").assertIsDisplayed()
         composeRule.onNodeWithText("Nenhum título disponível nesta categoria.")
             .assertDoesNotExist()
+        captureUiEvidence("mobile-home-loading-test-host.png")
     }
 
     @Test
@@ -445,7 +464,8 @@ class CineHubComposeShellActivityTest {
             .assertDoesNotExist()
         composeRule.onNodeWithTag("compose-mobile-home-retry-movie")
             .assertIsDisplayed()
-            .performClick()
+        captureUiEvidence("mobile-home-retry-test-host.png")
+        composeRule.onNodeWithTag("compose-mobile-home-retry-movie").performClick()
         assertEquals("movie", composeRule.activity.lastHomeRetryKind)
     }
 
@@ -479,6 +499,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("compose-tv-home-retry-movie")
             .assertIsFocused()
+        captureUiEvidence("google-tv-home-retry-test-host.png")
         device.pressDPadCenter()
         composeRule.waitForIdle()
         assertEquals("movie", composeRule.activity.lastHomeRetryKind)
@@ -1567,6 +1588,7 @@ class CineHubComposeShellActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("compose-mobile-root").assertExists()
+        captureUiEvidence("mobile-home-normal-test-host.png")
         composeRule.onNodeWithTag("compose-mobile-catalog")
             .performScrollToNode(hasTestTag("compose-catalog-item-tt123"))
         composeRule.onNodeWithTag("compose-catalog-item-tt123").assertExists()
@@ -2056,6 +2078,7 @@ class CineHubComposeShellActivityTest {
                 "card=$focusedCardBounds viewport=$catalogViewportBounds",
             focusedCardBounds.bottom <= catalogViewportBounds.bottom + 1f
         )
+        captureUiEvidence("google-tv-card-expanded-test-host.png")
 
         device.pressDPadRight()
         composeRule.waitForIdle()

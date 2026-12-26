@@ -84,6 +84,81 @@ restore_production_app() {
   echo "APK release assinado restaurado para a captura final de produção."
 }
 
+capture_mobile_production_home() {
+  local remote_hierarchy="/sdcard/cinehub-mobile-home.xml"
+  local hierarchy="$EVIDENCE/mobile-home-production-hierarchy.xml"
+  local tap_action
+
+  adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null
+  adb -s "$MOBILE_SERIAL" pull "$remote_hierarchy" "$hierarchy" >/dev/null
+
+  tap_action="$(python3 - "$hierarchy" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+for node in root.iter("node"):
+    if node.attrib.get("text", "").strip() == "Não permitir":
+        bounds = node.attrib.get("bounds", "")
+        try:
+            left_top, right_bottom = bounds.strip("[]").split("][")
+            left, top = (int(value) for value in left_top.split(","))
+            right, bottom = (int(value) for value in right_bottom.split(","))
+        except (TypeError, ValueError) as error:
+            raise SystemExit(f"Invalid consent button bounds: {bounds!r}") from error
+        print(f"tap:{(left + right) // 2}:{(top + bottom) // 2}")
+        break
+else:
+    labels = {
+        (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).strip()
+        for node in root.iter("node")
+    }
+    if labels.intersection({"Início", "Pesquisar", "Biblioteca"}):
+        print("home")
+    else:
+        raise SystemExit("Neither first-run consent nor Compose Home navigation was found.")
+PY
+)"
+
+  if [[ "$tap_action" == tap:* ]]; then
+    IFS=: read -r _ tap_x tap_y <<<"$tap_action"
+    adb -s "$MOBILE_SERIAL" shell input tap "$tap_x" "$tap_y"
+    sleep 8
+  fi
+
+  adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null
+  adb -s "$MOBILE_SERIAL" pull "$remote_hierarchy" "$hierarchy" >/dev/null
+  python3 - "$hierarchy" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+labels = {
+    (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).strip()
+    for node in root.iter("node")
+}
+if any("Ajude a melhorar o CineHub" in label for label in labels):
+    raise SystemExit("Mobile production screenshot is still on first-run consent.")
+if not labels.intersection({"Início", "Pesquisar", "Biblioteca"}):
+    raise SystemExit(f"Mobile production screenshot does not expose Home navigation: {sorted(labels)}")
+PY
+
+  adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/mobile-home-production.png"
+  test -s "$EVIDENCE/mobile-home-production.png"
+  file "$EVIDENCE/mobile-home-production.png" | grep -Fq "PNG image data"
+  {
+    echo "capture=production-release-app"
+    echo "screen=Compose Home after explicit telemetry opt-out"
+    echo "telemetry_consent=denied only on disposable CI emulator"
+    echo "resolution=1080x1920"
+    echo "density=420"
+    echo "avd=$AVD_NAME"
+    echo "android_api_level=$DEVICE_API_LEVEL"
+    echo "commit=$GITHUB_SHA"
+  } >"$EVIDENCE/mobile-home-production-context.txt"
+  echo "Captura da Home Mobile de produção validada após opt-out no AVD descartável."
+}
+
 cleanup() {
   set +e
   if [ "$CONFIG_RESTORE_REQUIRED" = true ] && [ -n "$MOBILE_SERIAL" ]; then
@@ -263,6 +338,25 @@ PY
     echo "runner_filter=android.testInstrumentationRunnerArguments.notClass"
   } >"$EVIDENCE/scope-exclusions.txt"
 fi
+if [ "$test_status" -eq 0 ]; then
+  UI_EVIDENCE_REMOTE="/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence"
+  UI_EVIDENCE_LOCAL="$EVIDENCE/compose-ui-test-host"
+  mkdir -p "$UI_EVIDENCE_LOCAL"
+  if ! adb -s "$MOBILE_SERIAL" pull "$UI_EVIDENCE_REMOTE" "$UI_EVIDENCE_LOCAL"; then
+    echo "::error::Não foi possível recuperar as capturas da Home Compose Mobile."
+    test_status=1
+  fi
+  for screenshot in \
+    mobile-home-normal-test-host.png \
+    mobile-home-loading-test-host.png \
+    mobile-home-empty-error-test-host.png \
+    mobile-home-retry-test-host.png; do
+    if [ ! -s "$UI_EVIDENCE_LOCAL/cinehub-marco1-evidence/$screenshot" ]; then
+      echo "::error::Captura instrumentada Mobile ausente: $screenshot"
+      test_status=1
+    fi
+  done
+fi
 # A captura acontece depois da instrumentação: nenhum screenrecord ou encoder
 # permanece ativo enquanto os testes Compose/Media3 consomem memória do AVD.
 adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/post-instrumentation-screen.png" 2>/dev/null || true
@@ -323,6 +417,7 @@ if [ -n "$release_pid" ]; then
   adb -s "$MOBILE_SERIAL" exec-out screencap -p >"$EVIDENCE/app-launch.png"
   test -s "$EVIDENCE/app-launch.png"
   file "$EVIDENCE/app-launch.png" | grep -Fq "PNG image data"
+  capture_mobile_production_home
   release_flags="$(adb -s "$MOBILE_SERIAL" shell dumpsys package com.cinehub.app)"
   if grep -Fq "DEBUGGABLE" <<<"$release_flags"; then
     echo "::error::O APK release de produção não pode ser DEBUGGABLE."
