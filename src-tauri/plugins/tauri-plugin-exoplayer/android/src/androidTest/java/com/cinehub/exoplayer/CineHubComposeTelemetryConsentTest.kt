@@ -2,7 +2,6 @@ package com.cinehub.exoplayer
 
 import android.content.Intent
 import android.os.SystemClock
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag

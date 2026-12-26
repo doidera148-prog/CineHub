@@ -1,7 +1,6 @@
 package com.cinehub.exoplayer
 
 import android.content.Intent
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
