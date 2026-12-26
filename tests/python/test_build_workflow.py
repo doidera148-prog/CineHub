@@ -567,7 +567,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertEqual(
             self.workflow.count("uses: reactivecircus/android-emulator-runner@"),
-            1,
+            2,
+            "Google TV e Mobile devem usar o mesmo runner oficial para gerenciar seus AVDs.",
         )
         for required in (
             'api-level: "37.0"',
@@ -744,7 +745,7 @@ fi
             )
             self.assertIn("initial_density_before_boot=640", profile_evidence)
 
-    def test_mobile_avd_uses_official_android_cli(self):
+    def test_mobile_avd_uses_pinned_reactivecircus_api35_runner(self):
         android = job_block(self.workflow, "android")
         mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
             encoding="utf-8"
@@ -752,6 +753,9 @@ fi
         sdk_setup = android.split("- name: Android SDK e NDK", 1)[1].split(
             "- name: Extensão FFmpeg do Media3", 1
         )[0]
+        action_step = android.split(
+            "- name: Testes instrumentados e gravação em emulador mobile", 1
+        )[1].split("- uses: actions/upload-artifact", 1)[0]
 
         self.assertLess(
             android.index(
@@ -765,22 +769,46 @@ fi
         )
         self.assertNotIn("sdkmanager", sdk_setup)
         self.assertNotIn("avdmanager", android)
-        self.assertNotIn("avdmanager", mobile)
-        self.assertNotIn('emulator" -avd', mobile)
+        self.assertIn(
+            "uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
+            action_step,
+        )
         for required in (
-            "emulator create --list-profiles",
-            'grep -Fq "medium_phone"',
-            'emulator create "$AVD_NAME"',
-            "emulator list --long",
-            'AVD_IMAGE_RELATIVE="$(sed -n \'s/^image\\.sysdir\\.1=//p\' "$AVD_DIR/config.ini")"',
-            "google_apis(_playstore)?/x86_64",
-            'if [[ ! -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE" ]]; then',
-            "emulator start --cold --headless",
-            'emulator stop "$serial"',
-            'emulator stop "$MOBILE_SERIAL"',
+            'api-level: "35"',
+            'system-image-api-level: "35"',
+            "target: google_apis",
+            "arch: x86_64",
+            "profile: pixel_2",
+            "avd-name: cinehub_mobile_api35",
+            "cores: 2",
+            'ram-size: "1536M"',
+            'heap-size: "256M"',
+            'emulator-boot-timeout: "480"',
+            "disable-linux-hw-accel: false",
+            "script: bash tests/android/run-mobile-emulator.sh",
         ):
-            with self.subTest(required=required):
+            with self.subTest(action_input=required):
+                self.assertIn(required, action_step)
+
+        for required in (
+            'MOBILE_SERIAL="${ANDROID_SERIAL:-}"',
+            'AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"',
+            'if [ "$DEVICE_API_LEVEL" != "35" ]; then',
+            "system-images/android-35/google_apis/x86_64",
+            "1080x1920",
+            "420 dpi",
+        ):
+            with self.subTest(script_contract=required):
                 self.assertIn(required, mobile)
+        for forbidden in (
+            "emulator create --list-profiles",
+            'emulator create "$AVD_NAME"',
+            "emulator start --cold --headless",
+            'emulator stop "$MOBILE_SERIAL"',
+            "android --no-metrics --sdk=",
+        ):
+            with self.subTest(manual_emulator_lifecycle=forbidden):
+                self.assertNotIn(forbidden, mobile)
 
     def test_linux_shell_lint_runs_shellcheck_and_shfmt(self):
         shell_lint = self.workflow.split(
@@ -1450,8 +1478,11 @@ fi
             4,
         )
         self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
-        self.assertIn('AVD_NAME="medium_phone"', mobile)
-        self.assertIn("AVD_IMAGE_RELATIVE", mobile)
+        self.assertIn(
+            'AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"', mobile
+        )
+        self.assertIn("system-images/android-35/google_apis/x86_64", mobile)
+        self.assertIn('MOBILE_SERIAL="${ANDROID_SERIAL:-}"', mobile)
         self.assertIn(
             "-Pandroid.testInstrumentationRunnerArguments.notClass="
             "com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest",

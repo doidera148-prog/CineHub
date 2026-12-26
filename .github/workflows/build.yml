@@ -1333,11 +1333,27 @@ jobs:
           script: bash tests/android/run-google-tv-emulator.sh
       - name: Testes instrumentados e gravação em emulador mobile
         if: ${{ !cancelled() && steps.sign_apk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         timeout-minutes: 25
-        shell: bash
         env:
+          CINEHUB_AVD_NAME: cinehub_mobile_api35
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
-        run: bash tests/android/run-mobile-emulator.sh
+        with:
+          api-level: "35"
+          system-image-api-level: "35"
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          avd-name: cinehub_mobile_api35
+          force-avd-creation: true
+          cores: 2
+          ram-size: "1536M"
+          heap-size: "256M"
+          emulator-boot-timeout: "480"
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: bash tests/android/run-mobile-emulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

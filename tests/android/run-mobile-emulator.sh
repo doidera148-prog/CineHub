@@ -4,13 +4,14 @@ set -euo pipefail
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
 MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
 ANDROID_TEST_RESULTS="src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected"
-EMULATOR_LOG="$RUNNER_TEMP/cinehub-mobile-emulator.log"
-MOBILE_SERIAL=""
+MOBILE_SERIAL="${ANDROID_SERIAL:-}"
+AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"
+DEVICE_API_LEVEL=""
 CONFIG_RESTORE_REQUIRED=false
 ORIGINAL_FONT_SCALE=""
 ORIGINAL_DENSITY_OVERRIDE=""
 ORIGINAL_NAV_OVERLAY=""
-AVD_IMAGE_RELATIVE=""
+AVD_IMAGE_RELATIVE="system-images/android-35/google_apis/x86_64"
 APP_APK="$GITHUB_WORKSPACE/signed/app-x86_64-release.apk"
 DEBUG_PROFILE_APK="$GITHUB_WORKSPACE/src-tauri/gen/android/app/build/outputs/apk/x86_64/debug/app-x86_64-debug.apk"
 DEBUG_PROFILE_INSTALLED=false
@@ -104,9 +105,6 @@ cleanup() {
     adb -s "$MOBILE_SERIAL" shell dumpsys activity activities >"$EVIDENCE/activity.txt" 2>&1
     adb -s "$MOBILE_SERIAL" shell dumpsys meminfo com.cinehub.app >"$EVIDENCE/app-meminfo.txt" 2>&1
   fi
-  if [ -f "$EMULATOR_LOG" ]; then
-    cp "$EMULATOR_LOG" "$EVIDENCE/emulator.log"
-  fi
   find "$EVIDENCE" -maxdepth 1 -name '*.png' -printf '%f %s bytes\n' | sort >"$EVIDENCE/screen-capture-index.txt"
   if [ -s "$MOBILE_LOG" ]; then
     cp "$MOBILE_LOG" "$EVIDENCE/gradle-instrumented-tests.log"
@@ -115,15 +113,14 @@ cleanup() {
     mkdir -p "$EVIDENCE/android-test-results"
     cp -R src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected/. "$EVIDENCE/android-test-results/" 2>/dev/null
   fi
-  if [ -n "$MOBILE_SERIAL" ]; then
-    android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$MOBILE_SERIAL" >/dev/null 2>&1 || true
-  fi
   {
-    echo "device_profile=Android CLI medium_phone"
-    echo "avd=medium_phone"
+    echo "device_profile=ReactiveCircus pixel_2"
+    echo "avd=$AVD_NAME"
+    echo "android_api_level=$DEVICE_API_LEVEL"
     echo "android_system_image=$AVD_IMAGE_RELATIVE"
     echo "resolution=1080x1920"
     echo "density=420"
+    echo "logical_size_dp=411x731"
     echo "run_id=$GITHUB_RUN_ID"
     echo "run_attempt=$GITHUB_RUN_ATTEMPT"
     echo "commit=$GITHUB_SHA"
@@ -137,114 +134,63 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Desliga os AVDs ativos pela Android CLI oficial antes de iniciar o celular.
-export ANDROID_AVD_HOME="$HOME/.android/avd"
-mkdir -p "$ANDROID_AVD_HOME"
-while IFS= read -r serial; do
-  android --no-metrics --sdk="$ANDROID_HOME" emulator stop "$serial" || true
-done < <(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}')
+# ReactiveCircus provisiona e inicia o AVD antes de executar este script.
+# Este script valida a imagem/perfil entregue pela action; nunca cria, inicia ou encerra emuladores.
+if [ -z "$MOBILE_SERIAL" ]; then
+  echo "::error::ReactiveCircus não forneceu ANDROID_SERIAL ao script mobile."
+  exit 1
+fi
+
+device_state=""
 for ((attempt = 1; attempt <= 30; attempt++)); do
-  if ! adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
-    break
-  fi
+  device_state="$(adb devices | awk -v serial="$MOBILE_SERIAL" '$1 == serial {print $2; exit}')"
+  [ "$device_state" = "device" ] && break
   sleep 2
 done
-if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then
-  echo "::error::Um emulador anterior não encerrou antes da inicialização mobile."
+if [ "$device_state" != "device" ]; then
+  echo "::error::O emulador provisionado pelo ReactiveCircus não está disponível no ADB."
   adb devices -l
   exit 1
 fi
 
-AVD_NAME="medium_phone"
-AVD_DIR="$ANDROID_AVD_HOME/$AVD_NAME.avd"
-profiles_file="$RUNNER_TEMP/cinehub-mobile-emulator-profiles.txt"
-android --no-metrics --sdk="$ANDROID_HOME" emulator create --list-profiles | tee "$profiles_file"
-if ! grep -Fq "medium_phone" "$profiles_file"; then
-  echo "::error::A Android CLI não oferece o perfil oficial medium_phone."
-  cat "$profiles_file"
-  exit 1
-fi
-android --no-metrics --sdk="$ANDROID_HOME" emulator create "$AVD_NAME"
-test -s "$AVD_DIR/config.ini"
-android --no-metrics --sdk="$ANDROID_HOME" emulator list --long | tee "$RUNNER_TEMP/cinehub-mobile-avd-list.txt"
-if ! grep -Fq "$AVD_NAME" "$RUNNER_TEMP/cinehub-mobile-avd-list.txt"; then
-  echo "::error::A Android CLI não listou o AVD mobile criado."
-  exit 1
-fi
-AVD_IMAGE_RELATIVE="$(sed -n 's/^image\.sysdir\.1=//p' "$AVD_DIR/config.ini")"
-AVD_IMAGE_RELATIVE="${AVD_IMAGE_RELATIVE%/}"
-if [[ ! "$AVD_IMAGE_RELATIVE" =~ ^system-images/android-[0-9]+/google_apis(_playstore)?/x86_64$ ]]; then
-  echo "::error::A Android CLI selecionou uma imagem incompatível com o perfil Mobile."
-  grep -E '^(image\.sysdir\.1|tag\.id|tag\.display|hw\.device\.name)=' "$AVD_DIR/config.ini" || true
-  exit 1
-fi
-if [[ ! -d "$ANDROID_HOME/$AVD_IMAGE_RELATIVE" ]]; then
-  echo "::error::A imagem selecionada pelo AVD não existe no SDK: $AVD_IMAGE_RELATIVE"
+DEVICE_API_LEVEL="$(adb -s "$MOBILE_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "$DEVICE_API_LEVEL" != "35" ]; then
+  echo "::error::O runner mobile exige Android API 35; recebido: ${DEVICE_API_LEVEL:-ausente}."
+  adb -s "$MOBILE_SERIAL" shell getprop ro.build.fingerprint || true
   exit 1
 fi
 
-sed -i '/^hw.ramSize=/d; /^vm.heapSize=/d; /^hw.cpu.ncore=/d; /^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d; /^hw.gpu.enabled=/d; /^hw.gpu.mode=/d; /^hw.audioInput=/d; /^hw.audioOutput=/d' "$AVD_DIR/config.ini"
-cat >>"$AVD_DIR/config.ini" <<'EOF'
-hw.ramSize=1536
-vm.heapSize=256
-hw.cpu.ncore=2
-hw.lcd.width=1080
-hw.lcd.height=1920
-hw.lcd.density=420
-hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
-hw.audioInput=no
-hw.audioOutput=no
-EOF
-
-# GitHub-hosted runners podem expor /dev/kvm sem conceder acesso ao usuário runner.
-# Ajusta somente o owner do dispositivo efêmero para habilitar a aceleração do AVD.
-if [[ -e /dev/kvm ]]; then
-  sudo chown "$(id -un)" /dev/kvm
-  sudo chmod u+rw /dev/kvm
-  if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-    echo "::error::O runner não recebeu acesso de leitura/escrita a /dev/kvm."
-    ls -l /dev/kvm || true
-    exit 1
-  fi
-else
-  echo "::error::/dev/kvm não está disponível neste runner; não é possível iniciar o AVD x86_64 com aceleração."
-  exit 1
-fi
-
-adb start-server
-set +e
-timeout --signal=TERM --kill-after=30s 480s \
-  android --no-metrics --sdk="$ANDROID_HOME" emulator start --cold --headless "$AVD_NAME" 2>&1 |
-  tee "$EMULATOR_LOG"
-start_status=${PIPESTATUS[0]}
-set -e
-if [ "$start_status" -ne 0 ]; then
-  echo "::error::Android CLI não conseguiu iniciar o AVD mobile (status $start_status)."
-  tail -n 200 "$EMULATOR_LOG" || true
-  exit "$start_status"
-fi
 for ((attempt = 1; attempt <= 60; attempt++)); do
-  MOBILE_SERIAL=$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')
-  [ -n "$MOBILE_SERIAL" ] && break
-  sleep 5
-done
-if [ -z "$MOBILE_SERIAL" ]; then
-  echo "::error::O emulador Android mobile não apareceu no ADB."
-  tail -n 200 "$EMULATOR_LOG" || true
-  exit 1
-fi
-
-for ((attempt = 1; attempt <= 96; attempt++)); do
-  booted=$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+  booted="$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   [ "$booted" = "1" ] && break
   sleep 5
 done
 if [ "$(adb -s "$MOBILE_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" != "1" ]; then
-  echo "::error::O emulador Android mobile não concluiu o boot."
-  tail -n 200 "$EMULATOR_LOG" || true
+  echo "::error::O AVD ReactiveCircus API 35 não concluiu o boot."
+  adb -s "$MOBILE_SERIAL" shell getprop || true
   exit 1
 fi
+
+display_size="$(adb -s "$MOBILE_SERIAL" shell wm size | tr -d '\r')"
+display_density="$(adb -s "$MOBILE_SERIAL" shell wm density | tr -d '\r')"
+if ! grep -Eq '(Physical|Override) size: 1080x1920' <<<"$display_size"; then
+  echo "::error::O perfil Mobile precisa expor 1080x1920; recebido:"
+  printf '%s\n' "$display_size"
+  exit 1
+fi
+if ! grep -Eq '(Physical|Override) density: 420' <<<"$display_density"; then
+  echo "::error::O perfil Mobile precisa expor 420 dpi; recebido:"
+  printf '%s\n' "$display_density"
+  exit 1
+fi
+{
+  echo "avd=$AVD_NAME"
+  echo "android_api_level=$DEVICE_API_LEVEL"
+  echo "android_system_image=$AVD_IMAGE_RELATIVE"
+  printf '%s\n' "$display_size" "$display_density"
+  echo "logical_size_dp=411x731"
+  adb -s "$MOBILE_SERIAL" shell getprop ro.build.fingerprint
+} >"$EVIDENCE/device-profile.txt"
 
 adb -s "$MOBILE_SERIAL" shell settings put system accelerometer_rotation 0
 adb -s "$MOBILE_SERIAL" shell settings put system user_rotation 0
