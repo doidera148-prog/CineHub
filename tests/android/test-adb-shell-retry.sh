@@ -41,6 +41,10 @@ case "$MOCK_ADB_MODE" in
     echo "error: device offline" >&2
     exit 1
     ;;
+  slow_transport)
+    sleep 5
+    printf '24680\n__CINEHUB_ADB_SHELL_STATUS__:0\n'
+    ;;
   fork_failure_then_success)
     if [[ "$count" -lt 3 ]]; then
       echo "adbd: failed to start subprocess: fork failed: Out of memory" >&2
@@ -98,6 +102,18 @@ status=0
 output="$(adb_shell_checked emulator-5554 "input keyevent 21" safe-fork-retry)" || status=$?
 [[ "$status" -eq 125 ]]
 [[ "$(cat "$MOCK_ADB_STATE")" == "1" ]]
+
+# ADB shell travado recebe timeout por tentativa, em vez de bloquear o runner.
+export MOCK_ADB_MODE=slow_transport
+export CINEHUB_ADB_COMMAND_TIMEOUT_SECONDS=1
+export CINEHUB_ADB_MAX_ATTEMPTS=2
+: >"$MOCK_ADB_STATE"
+status=0
+output="$(adb_shell_checked emulator-5554 "getprop sys.boot_completed")" || status=$?
+[[ "$status" -eq 125 ]]
+[[ "$(cat "$MOCK_ADB_STATE")" == "2" ]]
+unset CINEHUB_ADB_COMMAND_TIMEOUT_SECONDS
+export CINEHUB_ADB_MAX_ATTEMPTS=3
 
 # Erros reais do comando remoto são preservados e não entram em retry.
 export MOCK_ADB_MODE=remote_command_failure

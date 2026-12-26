@@ -100,9 +100,10 @@ if [[ "$adb_state" != "device" ]]; then
   dump_emulator_diagnostics
   exit 1
 fi
+export CINEHUB_ADB_COMMAND_TIMEOUT_SECONDS="${CINEHUB_ADB_COMMAND_TIMEOUT_SECONDS:-30}"
 adb_read() {
   local remote_command="$1"
-  timeout 30s adb_shell_checked "$ADB_SERIAL" "$remote_command"
+  adb_shell_checked "$ADB_SERIAL" "$remote_command"
 }
 if ! booted="$(adb_read 'getprop sys.boot_completed' | tr -d '\r')"; then
   echo "::error::Não foi possível confirmar sys.boot_completed após estabilizar ADB."
@@ -574,7 +575,7 @@ collect_google_tv_evidence() {
   stop_screen_recording
   evidence="test-evidence/compose-focus"
   mkdir -p "$evidence" test-evidence/android-test-results
-  UI_EVIDENCE_REMOTE="/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence"
+  UI_EVIDENCE_REMOTE="/sdcard/Download/cinehub-marco1-evidence"
   mkdir -p "$evidence/ui-states"
   adb -s "$ADB_SERIAL" pull "$UI_EVIDENCE_REMOTE" "$evidence/ui-states" >/dev/null 2>&1
   adb -s "$ADB_SERIAL" logcat -d -b all -v threadtime >"$evidence/logcat-full.txt" 2>&1
@@ -613,6 +614,9 @@ collect_google_tv_evidence() {
   find test-evidence -type f -printf "%p %s bytes\\n" | sort
 }
 trap collect_google_tv_evidence EXIT
+# Remove stale images so every collected screenshot belongs to this test run.
+UI_EVIDENCE_REMOTE="/sdcard/Download/cinehub-marco1-evidence"
+adb -s "$ADB_SERIAL" shell rm -rf "$UI_EVIDENCE_REMOTE"
 # Gravação contínua do emulador Google TV em segmentos MP4 de até 170s.
 record_emulator_screen() {
   local segment=0 remote status
@@ -683,7 +687,7 @@ fi
 )
 mkdir -p test-evidence/compose-focus/ui-states
 if ! adb -s "$ADB_SERIAL" pull \
-  "/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence" \
+  "$UI_EVIDENCE_REMOTE" \
   "test-evidence/compose-focus/ui-states"; then
   echo "::error::Não foi possível recuperar as capturas instrumentadas Google TV."
   exit 1

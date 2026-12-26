@@ -79,13 +79,29 @@ class CineHubComposeShellActivityTest {
         }
         Log.i("CineHubM1Evidence", "evidence_directory=${evidenceDirectory.absolutePath}")
         val destination = File(evidenceDirectory, fileName)
-        check(UiDevice.getInstance(instrumentation).takeScreenshot(destination)) {
+        val device = UiDevice.getInstance(instrumentation)
+        check(device.takeScreenshot(destination)) {
             "Could not capture Marco 1 visual evidence: $fileName"
         }
         check(destination.isFile && destination.length() > 0L) {
             "Marco 1 visual evidence was not written: ${destination.absolutePath}"
         }
+
+        // Copy through UiAutomation's shell identity before Gradle uninstalls
+        // the instrumentation APK at the end of the connected-test task.
+        val sharedDirectory = "/sdcard/Download/cinehub-marco1-evidence"
+        val sharedDestination = "$sharedDirectory/$fileName"
+        val copyResult = device.executeShellCommand(
+            "mkdir -p '$sharedDirectory' && " +
+                "cp '${destination.absolutePath}' '$sharedDestination' && " +
+                "test -s '$sharedDestination' && " +
+                "printf 'CINEHUB_MARCO1_EVIDENCE_COPIED\\n'"
+        )
+        check("CINEHUB_MARCO1_EVIDENCE_COPIED" in copyResult) {
+            "Could not export Marco 1 visual evidence to shared storage: $sharedDestination"
+        }
         Log.i("CineHubM1Evidence", "capture=$fileName bytes=${destination.length()}")
+        Log.i("CineHubM1Evidence", "shared_evidence_directory=$sharedDirectory")
     }
 
     @Test
