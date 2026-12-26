@@ -1462,7 +1462,7 @@ fi
             mobile,
         )
         self.assertIn(
-            "cargo tauri android build --debug --target x86_64 --apk --ci",
+            "cargo tauri android build --debug --target x86_64 --apk --split-per-abi --ci",
             mobile,
         )
         self.assertNotIn(

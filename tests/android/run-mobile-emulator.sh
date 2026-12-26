@@ -391,7 +391,7 @@ fi
 if [ "$launch_status" -eq 0 ]; then
   if ! (
     cd src-tauri
-    cargo tauri android build --debug --target x86_64 --apk --ci
+    cargo tauri android build --debug --target x86_64 --apk --split-per-abi --ci
   ); then
     echo "::error::Não foi possível compilar a variante x86_64Debug usada somente para heap profiling."
     launch_status=1
