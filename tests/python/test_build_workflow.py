@@ -544,8 +544,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
         android = job_block(self.workflow, "android")
         android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split("- id: mobile", 1)[0]
-        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[1].split("- uses: actions/upload-artifact", 1)[0]
+        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
+            "- id: mobile", 1
+        )[0]
+        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
+            1
+        ].split("- uses: actions/upload-artifact", 1)[0]
         configure_script = (
             ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
         ).read_text(encoding="utf-8")
@@ -775,16 +779,18 @@ fi
 
     def test_mobile_avd_uses_pinned_reactivecircus_api35_runner(self):
         android_tests = job_block(self.workflow, "android-tests")
-        mobile_matrix = android_tests.split("- id: mobile", 1)[1].split("runs-on:", 1)[0]
+        mobile_matrix = android_tests.split("- id: mobile", 1)[1].split("runs-on:", 1)[
+            0
+        ]
         mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
             encoding="utf-8"
         )
         sdk_setup = android_tests.split("- name: Android SDK e NDK", 1)[1].split(
             "- name: Habilitar aceleração KVM no Ubuntu", 1
         )[0]
-        action_step = android_tests.split(
-            "- name: Executar testes instrumentados", 1
-        )[1].split("- uses: actions/upload-artifact", 1)[0]
+        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
+            1
+        ].split("- uses: actions/upload-artifact", 1)[0]
 
         self.assertLess(
             android_tests.index(
@@ -895,16 +901,21 @@ fi
         signing = android.split("- name: Assinar APK", 1)[1].split(
             "- name: Verificar APK Google TV ARM64", 1
         )[0]
-        google_tv = android_tests.split("- id: google-tv", 1)[1].split("- id: mobile", 1)[0]
+        google_tv = android_tests.split("- id: google-tv", 1)[1].split(
+            "- id: mobile", 1
+        )[0]
         mobile = android_tests.split("- id: mobile", 1)[1].split("runs-on:", 1)[0]
 
         self.assertIn("id: sign_apk", signing)
         self.assertIn("needs: [prepare-release, android]", android_tests)
         self.assertIn("fail-fast: false", android_tests)
-        self.assertIn("test_script: bash tests/android/run-google-tv-emulator.sh", google_tv)
+        self.assertIn(
+            "test_script: bash tests/android/run-google-tv-emulator.sh", google_tv
+        )
         self.assertIn("test_script: bash tests/android/run-mobile-emulator.sh", mobile)
         self.assertIn("id: google-tv", android_tests)
         self.assertIn("id: mobile", android_tests)
+
     def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
         self,
     ):
@@ -1060,10 +1071,13 @@ fi
         tv_upload = android_tests.split("name: cinehub-android-phone-tv", 1)[1].split(
             "name: cinehub-android-mobile-evidence", 1
         )[0]
-        mobile_upload = android_tests.split("name: cinehub-android-mobile-evidence", 1)[1]
+        mobile_upload = android_tests.split("name: cinehub-android-mobile-evidence", 1)[
+            1
+        ]
         self.assertIn("matrix.id", android_tests)
         self.assertIn("path: |", tv_upload)
         self.assertIn("path: test-evidence/mobile/**", mobile_upload)
+
     def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
         self,
     ):
@@ -1179,11 +1193,17 @@ fi
 
     def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
         android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split("- id: mobile", 1)[0]
-        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[1].split("- uses: actions/upload-artifact", 1)[0]
+        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
+            "- id: mobile", 1
+        )[0]
+        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
+            1
+        ].split("- uses: actions/upload-artifact", 1)[0]
         self.assertIn("timeout-minutes: ${{ matrix.emulator_timeout }}", action_step)
         self.assertIn("emulator_timeout: 22", google_tv_matrix)
-        self.assertIn("emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}", action_step)
+        self.assertIn(
+            "emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}", action_step
+        )
         self.assertIn('emulator_boot_timeout: "600"', google_tv_matrix)
 
         google_tv_script = (
@@ -1208,6 +1228,7 @@ fi
         ):
             with self.subTest(check=check):
                 self.assertIn(check, google_tv_script)
+
     def test_google_tv_display_parser_reads_geometry_after_display_header(self):
         android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
             encoding="utf-8"
@@ -1361,16 +1382,26 @@ fi
 
     def test_google_tv_cache_excludes_mutable_avd_userdata(self):
         android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split("- id: mobile", 1)[0]
-        cache = android_tests.split("      - name: Restaurar cache da imagem do sistema Android", 1)
-        self.assertEqual(len(cache), 2, "Cache da imagem do sistema Android ausente ou duplicado")
-        cache_step = cache[1].split("      # Mantém a Action ReactiveCircus como responsável por criar/iniciar cada AVD.", 1)[0]
+        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
+            "- id: mobile", 1
+        )[0]
+        cache = android_tests.split(
+            "      - name: Restaurar cache da imagem do sistema Android", 1
+        )
+        self.assertEqual(
+            len(cache), 2, "Cache da imagem do sistema Android ausente ou duplicado"
+        )
+        cache_step = cache[1].split(
+            "      # Mantém a Action ReactiveCircus como responsável por criar/iniciar cada AVD.",
+            1,
+        )[0]
         self.assertIn("matrix.system_image_api_level", cache_step)
         self.assertIn("matrix.system_image_package", cache_step)
         self.assertIn("matrix.image_cache_suffix", cache_step)
         self.assertIn("google-tv-api36-x86_64-r4-density-overlay-v2", google_tv_matrix)
         self.assertNotIn("~/.android/avd/", cache_step)
         self.assertNotIn("userdata-qemu.img.qcow2", cache_step)
+
     def test_windows_player_build_is_conditional_and_runs_targeted_test(self):
         desktop = job_block(self.workflow, "desktop")
         for required in (
@@ -1397,7 +1428,8 @@ fi
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
         self.assertIn(
-            "needs: [prepare-release, test, lint, web-smoke, desktop, android, android-tests]", release
+            "needs: [prepare-release, test, lint, web-smoke, desktop, android, android-tests]",
+            release,
         )
         for job in ("test", "lint", "web-smoke", "desktop", "android", "android-tests"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
