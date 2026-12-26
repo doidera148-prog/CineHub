@@ -82,3 +82,4 @@ class CineHubComposeTelemetryConsentTest {
             composeRule.onNodeWithTag("compose-telemetry-consent-deny").assertExists()
         }
     }
+}
