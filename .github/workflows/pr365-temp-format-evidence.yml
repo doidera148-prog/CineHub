@@ -17,7 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.sha }}
           fetch-depth: 0
       - name: Install shell formatter
         run: |
@@ -25,7 +24,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y shfmt
       - name: Download KtLint patch from the successful Android Build job
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           patch_dir="$RUNNER_TEMP/cinehub-ktlint"
@@ -54,28 +53,21 @@ jobs:
           git diff --check
       - name: Commit only Marco 1 Android evidence fixes and remove this workflow
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          allowed=(
-            src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt
-            tests/android/run-mobile-emulator.sh
-            tests/android/run-google-tv-emulator.sh
-            tests/android/adb-shell-retry.sh
-            tests/android/test-adb-shell-retry.sh
-          )
           while IFS= read -r changed; do
             case "$changed" in
-              "\${allowed[0]}"|"\${allowed[1]}"|"\${allowed[2]}"|"\${allowed[3]}"|"\${allowed[4]}") ;;
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt|tests/android/run-mobile-emulator.sh|tests/android/run-google-tv-emulator.sh|tests/android/adb-shell-retry.sh|tests/android/test-adb-shell-retry.sh) ;;
               *) echo "::error::Unexpected path in formatting diff: $changed"; exit 1 ;;
             esac
           done < <(git diff --name-only)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "\${allowed[@]}"
+          git add src-tauri/plugins/tauri-plugin-exoplayer/android/src/androidTest/java/com/cinehub/exoplayer/CineHubComposeShellActivityTest.kt tests/android/run-mobile-emulator.sh tests/android/run-google-tv-emulator.sh tests/android/adb-shell-retry.sh tests/android/test-adb-shell-retry.sh
           git rm .github/workflows/pr365-temp-format-evidence.yml
           git diff --cached --check
           git commit -m "fix(ci): harden Marco 1 Android evidence capture"
-          git push origin "HEAD:\${GITHUB_REF_NAME}"
-          gh workflow run build.yml --ref "\${GITHUB_REF_NAME}"
-          gh workflow run codeql.yml --ref "\${GITHUB_REF_NAME}"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          gh workflow run build.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run codeql.yml --ref "$GITHUB_REF_NAME"
