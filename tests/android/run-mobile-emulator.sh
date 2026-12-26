@@ -340,13 +340,28 @@ PY
   } >"$EVIDENCE/scope-exclusions.txt"
 fi
 if [ "$test_status" -eq 0 ]; then
-  UI_EVIDENCE_REMOTE="/sdcard/Android/data/com.cinehub.app/files/cinehub-marco1-evidence"
   UI_EVIDENCE_LOCAL="$EVIDENCE/compose-ui-test-host"
   mkdir -p "$UI_EVIDENCE_LOCAL"
-  if ! adb -s "$MOBILE_SERIAL" pull "$UI_EVIDENCE_REMOTE" "$UI_EVIDENCE_LOCAL"; then
-    echo "::error::Não foi possível recuperar as capturas da Home Compose Mobile."
-    test_status=1
-  fi
+  UI_EVIDENCE_REMOTE="$(
+    adb -s "$MOBILE_SERIAL" logcat -d -v raw -s CineHubM1Evidence:I 2>/dev/null |
+      sed -n 's/^evidence_directory=//p' |
+      tail -n 1 |
+      tr -d '\r'
+  )"
+  case "$UI_EVIDENCE_REMOTE" in
+    /storage/emulated/0/Android/data/*/files/cinehub-marco1-evidence|/sdcard/Android/data/*/files/cinehub-marco1-evidence)
+      if ! adb -s "$MOBILE_SERIAL" pull "$UI_EVIDENCE_REMOTE" "$UI_EVIDENCE_LOCAL"; then
+        echo "::error::Não foi possível recuperar as capturas Compose do caminho publicado pelo teste."
+        test_status=1
+      fi
+      ;;
+    *)
+      echo "::error::O teste Compose não publicou um caminho externo válido para as capturas Mobile."
+      printf 'Caminho publicado: %s\n' "${UI_EVIDENCE_REMOTE:-ausente}"
+      adb -s "$MOBILE_SERIAL" logcat -d -v brief -s CineHubM1Evidence:I || true
+      test_status=1
+      ;;
+  esac
   for screenshot in \
     mobile-home-normal-test-host.png \
     mobile-home-loading-test-host.png \

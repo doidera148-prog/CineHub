@@ -3,6 +3,7 @@ package com.cinehub.exoplayer
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.KeyEvent
+import android.util.Log
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -76,10 +77,15 @@ class CineHubComposeShellActivityTest {
         check(evidenceDirectory.isDirectory || evidenceDirectory.mkdirs()) {
             "Could not create the Marco 1 visual-evidence directory"
         }
+        Log.i("CineHubM1Evidence", "evidence_directory=${evidenceDirectory.absolutePath}")
         val destination = File(evidenceDirectory, fileName)
         check(UiDevice.getInstance(instrumentation).takeScreenshot(destination)) {
             "Could not capture Marco 1 visual evidence: $fileName"
         }
+        check(destination.isFile && destination.length() > 0L) {
+            "Marco 1 visual evidence was not written: ${destination.absolutePath}"
+        }
+        Log.i("CineHubM1Evidence", "capture=$fileName bytes=${destination.length()}")
     }
 
     @Test

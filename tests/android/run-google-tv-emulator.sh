@@ -59,8 +59,12 @@ android --no-metrics --sdk="$ANDROID_HOME" -V | tee test-evidence/android-cli-ve
   echo "configured_initial_density_dpi=640"
   echo "capture_gpu=auto"
   echo "started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  adb -s "$ADB_SERIAL" emu avd name
 } >test-evidence/google-tv-emulator-action-start.txt
+# This console query is diagnostic only; a temporary ADB transport drop must
+# not prevent the runtime checks below from retrying against the booted guest.
+if ! adb -s "$ADB_SERIAL" emu avd name >>test-evidence/google-tv-emulator-action-start.txt 2>&1; then
+  echo "avd_console_name=temporarily_unavailable" >>test-evidence/google-tv-emulator-action-start.txt
+fi
 dump_emulator_diagnostics() {
   echo "===== Diagnóstico Google TV / ReactiveCircus ====="
   adb devices -l || true
@@ -83,19 +87,56 @@ if [[ "${online_emulators[0]}" != "$ADB_SERIAL" ]]; then
 fi
 
 timeout 30s adb -s "$ADB_SERIAL" wait-for-device
-adb_state="$(adb -s "$ADB_SERIAL" get-state | tr -d '\r')"
-booted="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
-if [[ "$adb_state" != "device" || "$booted" != "1" ]]; then
-  echo "::error::ReactiveCircus retornou antes de ADB estar pronto: state=$adb_state boot_completed=$booted."
+adb_state=""
+for attempt in {1..15}; do
+  adb_state="$(adb -s "$ADB_SERIAL" get-state 2>/dev/null | tr -d '\r' || true)"
+  if [[ "$adb_state" == "device" ]]; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$adb_state" != "device" ]]; then
+  echo "::error::ReactiveCircus não estabilizou o transporte ADB após o boot: state=${adb_state:-indisponível}."
+  dump_emulator_diagnostics
+  exit 1
+fi
+adb_read() {
+  local remote_command="$1"
+  timeout 30s adb_shell_checked "$ADB_SERIAL" "$remote_command"
+}
+if ! booted="$(adb_read 'getprop sys.boot_completed' | tr -d '\r')"; then
+  echo "::error::Não foi possível confirmar sys.boot_completed após estabilizar ADB."
+  dump_emulator_diagnostics
+  exit 1
+fi
+if [[ "$booted" != "1" ]]; then
+  echo "::error::ReactiveCircus retornou antes de o boot Android concluir: boot_completed=$booted."
   dump_emulator_diagnostics
   exit 1
 fi
 
 # Valida o guest que realmente iniciou, não apenas a configuração pré-boot.
-runtime_avd_name="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.boot.qemu.avd_name | tr -d '\r')"
-runtime_api_level="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
-runtime_characteristics="$(timeout 10s adb -s "$ADB_SERIAL" shell getprop ro.build.characteristics | tr -d '\r')"
-runtime_features="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list features | tr -d '\r')"
+# Leituras repetem apenas quando o adbd não confirma que criou o shell remoto.
+if ! runtime_avd_name="$(adb_read 'getprop ro.boot.qemu.avd_name' | tr -d '\r')"; then
+  echo "::error::Não foi possível ler o nome do AVD no guest Google TV."
+  dump_emulator_diagnostics
+  exit 1
+fi
+if ! runtime_api_level="$(adb_read 'getprop ro.build.version.sdk' | tr -d '\r')"; then
+  echo "::error::Não foi possível ler a API Android do guest Google TV."
+  dump_emulator_diagnostics
+  exit 1
+fi
+if ! runtime_characteristics="$(adb_read 'getprop ro.build.characteristics' | tr -d '\r')"; then
+  echo "::error::Não foi possível ler build characteristics do guest Google TV."
+  dump_emulator_diagnostics
+  exit 1
+fi
+if ! runtime_features="$(adb_read 'pm list features' | tr -d '\r')"; then
+  echo "::error::Não foi possível ler os recursos do guest Google TV."
+  dump_emulator_diagnostics
+  exit 1
+fi
 if [[ "$runtime_avd_name" != "$AVD_NAME" ]]; then
   echo "::error::O guest iniciado não corresponde ao AVD Google TV solicitado."
   printf 'AVD esperado: %s\nAVD iniciado: %s\n' "$AVD_NAME" "$runtime_avd_name"
@@ -119,11 +160,11 @@ fi
 } >test-evidence/google-tv-runtime-profile.txt
 
 # Inicia o app no baseline 720p; 1080p e 4K serão aplicados depois.
-adb -s "$ADB_SERIAL" shell wm size 1280x720
-adb -s "$ADB_SERIAL" shell wm density 213
+adb_read 'wm size 1280x720' >/dev/null
+adb_read 'wm density 213' >/dev/null
 sleep 5
-baseline_size="$(adb -s "$ADB_SERIAL" shell wm size | tr -d '\r')"
-baseline_density="$(adb -s "$ADB_SERIAL" shell wm density | tr -d '\r')"
+baseline_size="$(adb_read 'wm size' | tr -d '\r')"
+baseline_density="$(adb_read 'wm density' | tr -d '\r')"
 if [[ "$baseline_size" != *"Override size: 1280x720"* ]]; then
   echo "::error::Não foi possível aplicar o baseline 720p ao AVD."
   printf '%s\n' "$baseline_size"
