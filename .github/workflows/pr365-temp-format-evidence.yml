@@ -69,9 +69,44 @@ jobs:
             rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
             sleep $((attempt * 10))
           done
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Initialize generated Android Gradle project
         working-directory: src-tauri
         run: cargo tauri android init
+      - name: Apply the official CI Android SDK levels
+        working-directory: src-tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          generated_root = Path("gen/android")
+          root_gradle = (generated_root / "build.gradle.kts").read_text(encoding="utf-8")
+          agp = re.search(r'classpath\\("com\\.android\\.tools\\.build:gradle:([0-9.]+)"\\)', root_gradle)
+          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
+              raise SystemExit("The Tauri Android template requires AGP >= 9.1.1.")
+          gradle = generated_root / "app/build.gradle.kts"
+          content = gradle.read_text(encoding="utf-8")
+          for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              content, count = pattern.subn(rf"\\g<1>{version}\\g<2>", content)
+              if count != 1:
+                  raise SystemExit(f"Expected one {setting} declaration; found {count}.")
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", content):
+              raise SystemExit("Expected minSdk 24.")
+          gradle.write_text(content, encoding="utf-8")
+          PY
+      - name: Build Android project to generate Tauri settings
+        working-directory: src-tauri
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -euo pipefail
+          cargo tauri android build --apk --split-per-abi
+          test -f gen/android/tauri.settings.gradle
       - name: Format Kotlin through Gradle KtLint
         working-directory: src-tauri/gen/android
         env:
