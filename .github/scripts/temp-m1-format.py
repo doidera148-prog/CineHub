@@ -17,8 +17,9 @@ kotlin_path.write_text(source, encoding='utf-8')
 
 test_path = Path('tests/web/android-updater-progress.test.mjs')
 test_source = test_path.read_text(encoding='utf-8')
-old_regex = r"/listen\('plugin:android-updater\\|download-progress'/"
-new_regex = r"/listen\\s*\\(\\s*'plugin:android-updater\\|download-progress'/"
+slash = chr(92)
+old_regex = "/listen" + slash + "('plugin:android-updater" + slash + "|download-progress'/"
+new_regex = "/listen" + slash + "s*" + slash + "(" + slash + "s*'plugin:android-updater" + slash + "|download-progress'/"
 if test_source.count(old_regex) != 1:
     raise SystemExit('Expected exactly one brittle updater listener assertion')
 test_path.write_text(test_source.replace(old_regex, new_regex, 1), encoding='utf-8')
