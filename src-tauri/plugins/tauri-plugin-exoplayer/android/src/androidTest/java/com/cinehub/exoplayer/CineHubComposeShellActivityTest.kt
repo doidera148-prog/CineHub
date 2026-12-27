@@ -142,30 +142,28 @@ class CineHubComposeShellActivityTest {
         )
     }
 
-    private fun productionHomeSnapshot(): ComposeSessionSnapshot =
-        ComposeSessionSnapshot(
-            screen = "home",
-            catalogs = listOf(
-                PreviewCatalog(
-                    title = "Popular",
-                    items = listOf(
-                        PreviewItem(
-                            id = "m1-production-movie",
-                            kind = "movie",
-                            contentKind = "",
-                            title = "Título M1 de produção",
-                            subtitle = "2026 · movie",
-                            genres = listOf("Drama", "Aventura"),
-                            rating = "8.7"
-                        )
-                    ),
-                    id = "m1-production-home"
-                )
+    private fun productionHomeSnapshot(): ComposeSessionSnapshot = ComposeSessionSnapshot(
+        screen = "home",
+        catalogs = listOf(
+            PreviewCatalog(
+                title = "Popular",
+                items = listOf(
+                    PreviewItem(
+                        id = "m1-production-movie",
+                        kind = "movie",
+                        contentKind = "",
+                        title = "Título M1 de produção",
+                        subtitle = "2026 · movie",
+                        genres = listOf("Drama", "Aventura"),
+                        rating = "8.7"
+                    )
+                ),
+                id = "m1-production-home"
             )
         )
+    )
 
-    private fun productionHomePayload(): String =
-        """
+    private fun productionHomePayload(): String = """
         {
           "rows": [
             {
@@ -184,7 +182,7 @@ class CineHubComposeShellActivityTest {
             }
           ]
         }
-        """.trimIndent()
+    """.trimIndent()
 
     private fun withProductionComposeActivity(
         block: (ActivityScenario<CineHubComposeShellActivity>, UiDevice) -> Unit

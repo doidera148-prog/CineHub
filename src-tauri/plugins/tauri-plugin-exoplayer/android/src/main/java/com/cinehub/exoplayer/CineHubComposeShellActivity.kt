@@ -777,10 +777,8 @@ internal data class PreviewCatalog(
     val id: String = ""
 )
 
-private fun catalogItemFocusKey(
-    catalogIdentity: String,
-    item: PreviewItem
-): String = "catalog-item-$catalogIdentity-${item.kind}-${item.contentKind}-${item.id}"
+private fun catalogItemFocusKey(catalogIdentity: String, item: PreviewItem): String =
+    "catalog-item-$catalogIdentity-${item.kind}-${item.contentKind}-${item.id}"
 
 internal data class HomeCustomizationRow(
     val id: String,
