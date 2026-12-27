@@ -409,17 +409,27 @@ class CineHubComposeShellProductionActivityTest {
                     )
                 )
             }
-            assertTrue(
-                "The production Google TV partial state must be visible",
-                device.wait(Until.hasObject(By.text(partialMessage)), 5_000)
+            val partialMessageVisible = device.wait(
+                Until.hasObject(By.text(partialMessage)),
+                5_000
             )
-            assertTrue(
-                "The production Google TV must preserve its valid movie row",
-                device.wait(Until.hasObject(By.text(title)), 5_000)
+            val partialMovieRowVisible = device.wait(
+                Until.hasObject(By.text(title)),
+                5_000
             )
+            // Preserve the real production screen even when UiAutomator cannot
+            // resolve the Compose status text from the accessibility hierarchy.
             captureProductionActivityEvidence(
                 scenario,
                 "google-tv-production-activity-home-partial.png"
+            )
+            assertTrue(
+                "The production Google TV partial state must be visible",
+                partialMessageVisible
+            )
+            assertTrue(
+                "The production Google TV must preserve its valid movie row",
+                partialMovieRowVisible
             )
 
             scenario.onActivity { activity ->
