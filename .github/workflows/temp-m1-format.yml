@@ -1,4 +1,4 @@
-name: Temporary Marco 1 formatting runner (retry 3)
+name: Temporary Marco 1 formatting runner (retry 4)
 
 on:
   push:
@@ -38,8 +38,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- \
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt \
-            tests/web/android-updater-progress.test.mjs \
-            .github/workflows/prettier-autofix.yml
+            tests/web/android-updater-progress.test.mjs
           git commit -m "style(android): format Compose shell for ktlint"
           git push origin "HEAD:refs/heads/$target_branch"
 
