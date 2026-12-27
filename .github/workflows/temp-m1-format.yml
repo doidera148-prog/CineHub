@@ -1,4 +1,4 @@
-name: Temporary Marco 1 formatting runner (retry 2)
+name: Temporary Marco 1 formatting runner (retry 3)
 
 on:
   push:
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           git switch temp/m1-format-0051199b
-          git rm .github/workflows/temp-m1-format.yml .github/scripts/temp-m1-format.py
+          git rm .github/scripts/temp-m1-format.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(ci): remove temporary Marco 1 formatter"
