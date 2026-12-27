@@ -7,6 +7,7 @@ on:
       - feat/home-billboard-metadata
       - feat/home-hover-preview-cards
       - feat/home-customization
+      - fix/android-compose-shell-hide-webview
 
 permissions:
   contents: write
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   format-and-validate:
-    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/home-billboard-metadata' || github.ref == 'refs/heads/feat/home-hover-preview-cards' || github.ref == 'refs/heads/feat/home-customization' }}
+    if: ${{ github.ref == 'refs/heads/fix/google-tv-compose-focus-and-update-channel' || github.ref == 'refs/heads/feat/home-billboard-metadata' || github.ref == 'refs/heads/feat/home-hover-preview-cards' || github.ref == 'refs/heads/feat/home-customization' || github.ref == 'refs/heads/fix/android-compose-shell-hide-webview' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout da branch do PR
@@ -25,7 +26,7 @@ jobs:
         with:
           token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
           persist-credentials: true
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Configurar Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -40,14 +41,24 @@ jobs:
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --ignore-scripts prettier@3.6.2 @prettier/plugin-xml@3.4.2
 
-      - name: Aplicar formatação nos arquivos web e no manifesto Android
+      - name: Aplicar formatação nos arquivos web, inventário Android e manifesto
         run: |
           set -euo pipefail
           prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
           plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
           files=(
+            PARITY_ROADMAP.md
+            AI_LOG.md
+            docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md
+            docs/ANDROID_COMPOSE_INVENTORY.md
+            docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md
+            docs/ANDROID_COMPOSE_MILESTONES.md
+            docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md
             README.md
+            tests/android/README.md
+            .github/workflows/pr365-web-validation.yml
             tests/web/smoke.mjs
+            tests/web/compose-runtime-lifecycle.test.mjs
             web/cinematic-home.css
             web/index.html
             web/remote-navigation.js
@@ -74,8 +85,18 @@ jobs:
           prettier="$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier"
           plugin="$RUNNER_TEMP/cinehub-format-tools/node_modules/@prettier/plugin-xml/src/plugin.js"
           "$prettier" --plugin "$plugin" --check \
+            PARITY_ROADMAP.md \
+            AI_LOG.md \
+            docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md \
+            docs/ANDROID_COMPOSE_INVENTORY.md \
+            docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md \
+            docs/ANDROID_COMPOSE_MILESTONES.md \
+            docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md \
             README.md \
+            tests/android/README.md \
+            .github/workflows/pr365-web-validation.yml \
             tests/web/smoke.mjs \
+            tests/web/compose-runtime-lifecycle.test.mjs \
             web/cinematic-home.css \
             web/index.html \
             web/remote-navigation.js \
@@ -85,21 +106,30 @@ jobs:
             src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git diff --check
           node --check tests/web/smoke.mjs
+          node --check tests/web/compose-runtime-lifecycle.test.mjs
 
       - name: Commitar somente se houver alterações
         env:
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
+          if git diff --quiet -- PARITY_ROADMAP.md AI_LOG.md docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md docs/ANDROID_COMPOSE_MILESTONES.md docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md README.md tests/android/README.md .github/workflows/pr365-web-validation.yml tests/web/smoke.mjs tests/web/compose-runtime-lifecycle.test.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml; then
             echo "Os arquivos selecionados já estão formatados; nenhum commit necessário."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- README.md tests/web/smoke.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
+          git add -- PARITY_ROADMAP.md AI_LOG.md docs/ANDROID_COMPOSE_OWNERSHIP_AUDIT.md docs/ANDROID_COMPOSE_INVENTORY.md docs/ANDROID_COMPOSE_EXECUTION_ROUTE.md docs/ANDROID_COMPOSE_MILESTONES.md docs/ANDROID_TV_ADAPTIVE_LAYOUT_PLAN.md README.md tests/android/README.md .github/workflows/pr365-web-validation.yml tests/web/smoke.mjs tests/web/compose-runtime-lifecycle.test.mjs web/cinematic-home.css web/index.html web/remote-navigation.js web/tv-mode.js web/style.css web/google-tv.css src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/AndroidManifest.xml
           git commit -m "style: format web files and Android manifest"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase FETCH_HEAD
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+          done
+          echo "::error::Não foi possível publicar a formatação após três tentativas."
+          exit 1
 # Trigger inicial do autofix
 
       - name: Executar smoke tests web
