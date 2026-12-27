@@ -11,22 +11,21 @@ permissions:
 
 jobs:
   apply-ktlint:
-    if: \${{ startsWith(github.event.head_commit.message, 'test(android-tv): capture production Home states for M1') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          token: \${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
           persist-credentials: true
           fetch-depth: 0
 
       - name: Wait for matching Android build and retrieve KtLint patch
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: \${{ github.sha }}
-          REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
