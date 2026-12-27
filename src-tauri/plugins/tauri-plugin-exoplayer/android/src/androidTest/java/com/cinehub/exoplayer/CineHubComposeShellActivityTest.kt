@@ -17,13 +17,17 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -2914,6 +2918,56 @@ class CineHubComposeShellActivityTest {
             rows.map { it.id }
         )
         assertEquals("Primeira fileira", rows.first().title)
+    }
+
+    @Test
+    fun homeCustomizationSavesRenamedReorderedAndHiddenRowsThroughComposeBridge() {
+        composeRule.activity.isGoogleTv = hasLeanbackFeature()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home_customize",
+                title = "Personalizar Home",
+                homeCustomizationRows = listOf(
+                    HomeCustomizationRow(
+                        id = "catalog-0123456789abcdef",
+                        title = "Primeira fileira",
+                        hidden = false,
+                        order = 0
+                    ),
+                    HomeCustomizationRow(
+                        id = "catalog-fedcba9876543210",
+                        title = "Segunda fileira",
+                        hidden = false,
+                        order = 1
+                    )
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText("↓").get(0).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasSetTextAction()).get(0)
+            .performTextReplacement("Minha fileira")
+        composeRule.onAllNodesWithText("Ocultar").get(1).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.waitForIdle()
+
+        val savedPayload = requireNotNull(composeRule.activity.lastHomePreferencesSave)
+        val savedRows = org.json.JSONArray(savedPayload)
+        assertEquals(2, savedRows.length())
+        val firstRow = savedRows.getJSONObject(0)
+        assertEquals("catalog-fedcba9876543210", firstRow.getString("id"))
+        assertEquals("Minha fileira", firstRow.getString("title"))
+        assertFalse(firstRow.getBoolean("hidden"))
+        assertEquals(0, firstRow.getInt("order"))
+
+        val secondRow = savedRows.getJSONObject(1)
+        assertEquals("catalog-0123456789abcdef", secondRow.getString("id"))
+        assertEquals("Primeira fileira", secondRow.getString("title"))
+        assertTrue(secondRow.getBoolean("hidden"))
+        assertEquals(1, secondRow.getInt("order"))
     }
 
     @Test
