@@ -626,6 +626,9 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.activity.showSnapshot(failedHomeSnapshot)
         composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("compose-tv-home-load-status").assertIsDisplayed()
+        composeRule.onNodeWithText("Sem conexão. Verifique a rede.").assertIsDisplayed()
         waitForTvNodeFocus("compose-tv-featured-hero")
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
