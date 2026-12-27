@@ -771,11 +771,23 @@ internal data class PreviewItem(
     val rating: String = ""
 )
 
-internal data class PreviewCatalog(val title: String, val items: List<PreviewItem>, val id: String = "")
+internal data class PreviewCatalog(
+    val title: String,
+    val items: List<PreviewItem>,
+    val id: String = ""
+)
 
-internal data class HomeCustomizationRow(val id: String, val title: String, val hidden: Boolean, val order: Int)
+internal data class HomeCustomizationRow(
+    val id: String,
+    val title: String,
+    val hidden: Boolean,
+    val order: Int
+)
 
-internal fun filterPreviewCatalogs(catalogs: List<PreviewCatalog>, category: String): List<PreviewCatalog> {
+internal fun filterPreviewCatalogs(
+    catalogs: List<PreviewCatalog>,
+    category: String
+): List<PreviewCatalog> {
     if (category == "all") return catalogs
     return catalogs.mapNotNull { catalog ->
         val filteredItems = catalog.items.filter { item ->
@@ -1295,7 +1307,12 @@ private fun PreviewTile(
     }
 }
 
-internal data class ComposeDetailEpisode(val id: String, val title: String, val season: Int, val episode: Int)
+internal data class ComposeDetailEpisode(
+    val id: String,
+    val title: String,
+    val season: Int,
+    val episode: Int
+)
 
 internal data class ComposeDetailData(
     val id: String,
@@ -1573,8 +1590,10 @@ private fun CineHubComposeAddons(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "O CineHub tenta configurar automaticamente os catálogos padrão ao iniciar. " +
-                                    "Se eles não aparecerem, confira sua conexão e use o catálogo da comunidade " +
+                                "O CineHub tenta configurar automaticamente os catálogos padrão " +
+                                    "ao iniciar. " +
+                                    "Se eles não aparecerem, confira sua conexão e use o " +
+                                    "catálogo da comunidade " +
                                     "ou a instalação manual abaixo.",
                                 color = Color(0xFFCBD5E1),
                                 fontSize = 13.sp,
@@ -3776,7 +3795,8 @@ internal fun CineHubPlatformSessionScreen(
                                     ) {
                                         Text(
                                             featuredItem.title,
-                                            modifier = Modifier.testTag("compose-mobile-featured-title"),
+                                            modifier = Modifier
+                                                .testTag("compose-mobile-featured-title"),
                                             color = Color.White,
                                             fontSize = 25.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -4196,7 +4216,9 @@ private fun CineHubTvLibraryScreen(
                     horizontal = displayProfile.safeHorizontalMarginDp.dp,
                     vertical = displayProfile.safeVerticalMarginDp.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(displayProfile.catalogSectionSpacingDp.dp)
+                verticalArrangement = Arrangement.spacedBy(
+                    displayProfile.catalogSectionSpacingDp.dp
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -4236,7 +4258,9 @@ private fun CineHubTvLibraryScreen(
                             .fillMaxWidth()
                             .weight(1f)
                             .focusRestorer { backFocusRequester },
-                        verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
+                        verticalArrangement = Arrangement.spacedBy(
+                            displayProfile.sectionSpacingDp.dp
+                        )
                     ) {
                         itemsIndexed(
                             items,
@@ -4353,12 +4377,14 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                     color = Color.White
                 )
                 TvText(
-                    "Você permite o envio de diagnósticos técnicos para ajudar a identificar erros " +
+                    "Você permite o envio de diagnósticos técnicos para ajudar a " +
+                    "identificar erros " +
                         "e melhorar o aplicativo?",
                     color = Color(0xFFE2E8F0)
                 )
                 TvText(
-                    "A participação é opcional e fica desativada por padrão. São enviados somente " +
+                    "A participação é opcional e fica desativada por padrão. " +
+                    "São enviados somente " +
                         "categorias técnicas de erros, versão do app quando disponível e " +
                         "plataforma. Não enviamos títulos assistidos, histórico, addons, URLs, " +
                         "magnets, arquivos, " +
@@ -4366,9 +4392,12 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                     color = Color(0xFFE2E8F0)
                 )
                 TvText(
-                    "Para limitar abusos, o serviço recebe o endereço de rede da conexão, calcula " +
-                        "um hash temporário e mantém essa chave no Cloudflare KV por até 2 minutos. " +
-                        "A infraestrutura da Cloudflare também pode processar metadados de conexão. " +
+                    "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
+                    "calcula " +
+                        "um hash temporário e mantém essa chave no Cloudflare KV por " +
+                        "até 2 minutos. " +
+                        "A infraestrutura da Cloudflare também pode processar " +
+                        "metadados de conexão. " +
                         "O hash não é incluído nas Issues. O envio pode consumir dados móveis. " +
                         "Você pode mudar sua escolha em Configurações → Dados e privacidade.",
                     color = Color(0xFFCBD5E1)
@@ -4751,7 +4780,11 @@ private fun FocusPositionedTvCatalogList(
 ) {
     val bringIntoViewSpec = remember {
         object : BringIntoViewSpec {
-            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+            override fun calculateScrollDistance(
+                offset: Float,
+                size: Float,
+                containerSize: Float
+            ): Float {
                 val parentFraction = 0.3f
                 val childFraction = 0f
                 val initialTargetForLeadingEdge =
@@ -5242,7 +5275,8 @@ internal fun CineHubTvSessionScreen(
                                 )
                             }
                             .onGloballyPositioned {
-                                // Home waits for its actual entry target; other screens enter at Back.
+                                // Home waits for its actual entry target; other screens
+                                // enter at Back.
                                 if (snapshot.screen != "home") {
                                     initialFocusTarget = firstFocusRequester
                                 }
@@ -5255,7 +5289,8 @@ internal fun CineHubTvSessionScreen(
                                     snapshot.screen == "home" && featuredItem != null ->
                                         featuredFocusRequester
                                     snapshot.screen == "home" &&
-                                        !snapshot.telemetryConsentRequired -> categoryFocusRequesters[
+                                        !snapshot.telemetryConsentRequired ->
+                                            categoryFocusRequesters[
                                         lastFocusedCategoryIndex.coerceIn(0, 2)
                                     ]
                                     snapshot.screen == "details" &&
@@ -5341,19 +5376,25 @@ internal fun CineHubTvSessionScreen(
                                 "identificar erros e melhorar o aplicativo?"
                         )
                         TvText(
-                            "A participação é opcional e fica desativada por padrão. São enviados " +
-                                "somente categorias técnicas de erros, versão do app quando " +
+                            "A participação é opcional e fica desativada por " +
+                            "padrão. São enviados " +
+                                "somente categorias técnicas de erros, versão do app " +
+                                "quando " +
                                 "disponível e plataforma. Não enviamos títulos assistidos, " +
                                 "histórico, addons, URLs, magnets, arquivos, mensagens brutas " +
                                 "ou seu endereço IP para o GitHub."
                         )
                         TvText(
-                            "Para limitar abusos, o serviço recebe o endereço de rede da conexão, " +
-                                "calcula um hash temporário e mantém essa chave no Cloudflare KV por " +
-                                "até 2 minutos. A infraestrutura da Cloudflare também pode processar " +
+                            "Para limitar abusos, o serviço recebe o endereço de rede " +
+                            "da conexão, " +
+                                "calcula um hash temporário e mantém essa chave no " +
+                                "Cloudflare KV por " +
+                                "até 2 minutos. A infraestrutura da Cloudflare também " +
+                                "pode processar " +
                                 "metadados de conexão. O hash não é incluído nas Issues. " +
                                 "O envio pode " +
-                                "consumir dados móveis. Você pode mudar sua escolha em Configurações " +
+                                "consumir dados móveis. Você pode mudar sua escolha " +
+                                "em Configurações " +
                                 "→ Dados e privacidade.",
                             color = Color(0xFF9CA3AF)
                         )
@@ -5383,7 +5424,8 @@ internal fun CineHubTvSessionScreen(
                                 val entry = community.optJSONObject(index)
                                 val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
                                 entry?.optBoolean("installed", false) != true &&
-                                    (communityQuery.isBlank() || name.contains(communityQuery, true))
+                                    (communityQuery.isBlank() ||
+                                        name.contains(communityQuery, true))
                             }
                         } else {
                             null
@@ -5411,7 +5453,9 @@ internal fun CineHubTvSessionScreen(
                                 val entry = installed.optJSONObject(index)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        TvText(entry?.optString("name").orEmpty().ifBlank { "Addon" })
+                                        TvText(
+                                            entry?.optString("name").orEmpty().ifBlank { "Addon" }
+                                        )
                                         TvText(
                                             entry?.optString("description").orEmpty(),
                                             color = Color.LightGray
@@ -5421,7 +5465,10 @@ internal fun CineHubTvSessionScreen(
                                         onClick = {
                                             addonsListFocusRequester.saveFocusedChild()
                                             rootFocusRequester.saveFocusedChild()
-                                            onAddonAction("remove", entry?.optString("id").orEmpty())
+                                            onAddonAction(
+                                                "remove",
+                                                entry?.optString("id").orEmpty()
+                                            )
                                         },
                                         modifier = if (index == 0) {
                                             Modifier.focusRequester(firstAddonFocusRequester)
@@ -5440,7 +5487,10 @@ internal fun CineHubTvSessionScreen(
                             itemsIndexed((0 until community.length()).toList()) { _, index ->
                                 val entry = community.optJSONObject(index)
                                 val name = entry?.optString("name").orEmpty().ifBlank { "Addon" }
-                                if (communityQuery.isBlank() || name.contains(communityQuery, true)) {
+                                if (
+                                    communityQuery.isBlank() ||
+                                        name.contains(communityQuery, true)
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         TvText(name, modifier = Modifier.weight(1f))
                                         TvButton(
@@ -5591,7 +5641,10 @@ internal fun CineHubTvSessionScreen(
                         }
                     }
                     snapshot.screen == "details" && snapshot.detail != null -> {
-                        TvText(snapshot.detail.name, style = TvMaterialTheme.typography.headlineLarge)
+                        TvText(
+                            snapshot.detail.name,
+                            style = TvMaterialTheme.typography.headlineLarge
+                        )
                         TvText(snapshot.detail.subtitle, color = Color.LightGray)
                         TvText(snapshot.detail.description, color = Color(0xFFCBD5E1))
                         if (snapshot.detail.episodes.isEmpty()) {
@@ -5732,7 +5785,9 @@ internal fun CineHubTvSessionScreen(
                                             if (catalogIndex == firstSearchCatalogIndex &&
                                                 itemIndex == 0
                                             ) {
-                                                Modifier.focusRequester(firstSearchItemFocusRequester)
+                                                Modifier.focusRequester(
+                                                    firstSearchItemFocusRequester
+                                                )
                                             } else {
                                                 Modifier
                                             }
@@ -5748,8 +5803,12 @@ internal fun CineHubTvSessionScreen(
                                                     model = item.poster,
                                                     contentDescription = "Pôster de ${item.title}",
                                                     modifier = Modifier
-                                                        .width(displayProfile.libraryPosterWidthDp.dp)
-                                                        .height(displayProfile.libraryPosterHeightDp.dp)
+                                                        .width(
+                                                            displayProfile.libraryPosterWidthDp.dp
+                                                        )
+                                                        .height(
+                                                            displayProfile.libraryPosterHeightDp.dp
+                                                        )
                                                         .clip(RoundedCornerShape(8.dp)),
                                                     contentScale = ContentScale.Crop
                                                 )
@@ -5776,7 +5835,11 @@ internal fun CineHubTvSessionScreen(
                                     displayProfile.categorySpacingDp.dp
                                 )
                             ) {
-                                listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
+                                listOf(
+                                    "movie" to "Filmes",
+                                    "series" to "Séries",
+                                    "anime" to "Animes"
+                                )
                                     .forEachIndexed { index, (category, label) ->
                                         TvButton(
                                             onClick = { selectedCategory = category },
@@ -5788,7 +5851,10 @@ internal fun CineHubTvSessionScreen(
                                                             featuredItem == null ||
                                                                 lastFocusedHomeTarget == "category"
                                                             ) &&
-                                                        index == lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                        index == lastFocusedCategoryIndex.coerceIn(
+                                                            0,
+                                                            2
+                                                        )
                                                     ) {
                                                         initialFocusTarget =
                                                             categoryFocusRequesters[index]
@@ -5815,7 +5881,10 @@ internal fun CineHubTvSessionScreen(
                                                         KeyEvent.KEYCODE_DPAD_CENTER,
                                                         KeyEvent.KEYCODE_ENTER,
                                                         KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                                            if (nativeEvent.action == KeyEvent.ACTION_UP) {
+                                                            if (
+                                                                nativeEvent.action ==
+                                                                    KeyEvent.ACTION_UP
+                                                            ) {
                                                                 selectedCategory = category
                                                             }
                                                             true
@@ -5835,8 +5904,11 @@ internal fun CineHubTvSessionScreen(
                                                     down = if (
                                                         category == selectedCategory &&
                                                         (
-                                                            selectedCategory in snapshot.homeLoadState.failedKinds ||
-                                                                selectedCategory in snapshot.homeLoadState.retryingKinds
+                                                            selectedCategory in
+                                                                snapshot.homeLoadState
+                                                                    .failedKinds ||
+                                                                selectedCategory in
+                                                                snapshot.homeLoadState.retryingKinds
                                                             )
                                                     ) {
                                                         homeRetryFocusRequester
@@ -5845,13 +5917,21 @@ internal fun CineHubTvSessionScreen(
                                                     } else {
                                                         null
                                                     },
-                                                    left = categoryFocusRequesters.getOrNull(index - 1),
-                                                    right = categoryFocusRequesters.getOrNull(index + 1)
+                                                    left = categoryFocusRequesters.getOrNull(
+                                                        index - 1
+                                                    ),
+                                                    right = categoryFocusRequesters.getOrNull(
+                                                        index + 1
+                                                    )
                                                 )
                                                 .testTag("compose-category-$category")
                                         ) {
                                             TvText(
-                                                if (selectedCategory == category) "✓ $label" else label
+                                                if (selectedCategory == category) {
+                                                    "✓ $label"
+                                                } else {
+                                                    label
+                                                }
                                             )
                                         }
                                     }
@@ -5894,7 +5974,9 @@ internal fun CineHubTvSessionScreen(
                                 .focusRequester(catalogListFocusRequester)
                                 .then(
                                     if (firstVisibleCatalogIndex >= 0) {
-                                        Modifier.focusRestorer(fallback = firstCatalogItemFocusRequester)
+                                        Modifier.focusRestorer(
+                                            fallback = firstCatalogItemFocusRequester
+                                        )
                                     } else {
                                         Modifier.focusRestorer()
                                     }
@@ -5939,8 +6021,10 @@ internal fun CineHubTvSessionScreen(
                                         if (
                                             snapshot.screen != "home" ||
                                             (
-                                                selectedCategory !in snapshot.homeLoadState.pendingKinds &&
-                                                    selectedCategory !in snapshot.homeLoadState.failedKinds
+                                                selectedCategory !in
+                                                    snapshot.homeLoadState.pendingKinds &&
+                                                    selectedCategory !in
+                                                        snapshot.homeLoadState.failedKinds
                                                 )
                                         ) {
                                             TvText(
@@ -5951,7 +6035,8 @@ internal fun CineHubTvSessionScreen(
                                     } else {
                                         LazyRow(
                                             state = rowState,
-                                            // Keep the 1.1x focused ClassicCard scale inside the clipped viewport.
+                                            // Keep the 1.1x focused ClassicCard scale inside
+                                            // the clipped viewport.
                                             contentPadding = PaddingValues(horizontal = 12.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -5987,7 +6072,8 @@ internal fun CineHubTvSessionScreen(
                                                             catalogItemFocusRequesters[itemKey] ===
                                                             itemFocusRequester
                                                         ) {
-                                                            catalogItemFocusRequesters.remove(itemKey)
+                                                            catalogItemFocusRequesters
+                                                                .remove(itemKey)
                                                         }
                                                     }
                                                 }
@@ -5999,7 +6085,10 @@ internal fun CineHubTvSessionScreen(
                                                         itemIndex == 0 ->
                                                         Modifier.dpadRoute(
                                                             up = categoryFocusRequesters[
-                                                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                                                                lastFocusedCategoryIndex.coerceIn(
+                                                                    0,
+                                                                    2
+                                                                )
                                                             ]
                                                         )
                                                     catalogIndex == firstVisibleCatalogIndex &&
@@ -6027,11 +6116,13 @@ internal fun CineHubTvSessionScreen(
                                                         TvText(
                                                             item.title,
                                                             color = Color.White,
-                                                            style = TvMaterialTheme.typography.titleMedium,
+                                                            style = TvMaterialTheme.typography
+                                                                .titleMedium,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier.testTag(
-                                                                "compose-tv-catalog-title-${item.id}"
+                                                                "compose-tv-catalog-title-" +
+                                                                    item.id
                                                             )
                                                         )
                                                     },
@@ -6040,11 +6131,13 @@ internal fun CineHubTvSessionScreen(
                                                             TvText(
                                                                 item.subtitle,
                                                                 color = Color.LightGray,
-                                                                style = TvMaterialTheme.typography.bodySmall,
+                                                                style = TvMaterialTheme.typography
+                                                                .bodySmall,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier.testTag(
-                                                                    "compose-tv-catalog-subtitle-${item.id}"
+                                                                    "compose-tv-catalog-subtitle-" +
+                                                                        item.id
                                                                 )
                                                             )
                                                         }
@@ -6064,8 +6157,10 @@ internal fun CineHubTvSessionScreen(
                                                                 itemFocusRequester
                                                             if (
                                                                 snapshot.screen == "home" &&
-                                                                lastFocusedHomeTarget == "catalog" &&
-                                                                catalogItemPositionToRestore == null &&
+                                                                lastFocusedHomeTarget ==
+                                                                    "catalog" &&
+                                                                catalogItemPositionToRestore ==
+                                                                    null &&
                                                                 catalogIndex ==
                                                                 firstVisibleCatalogIndex &&
                                                                 itemIndex == 0
@@ -6085,14 +6180,16 @@ internal fun CineHubTvSessionScreen(
                                                                     )
                                                             ) {
                                                                 focusedDpadTarget =
-                                                                    "catalog:$catalogIndex:$itemIndex"
+                                                                    "catalog:" +
+                                                                        "$catalogIndex:$itemIndex"
                                                                 lastFocusedHomeTarget = "catalog"
                                                                 lastFocusedCatalogItemKey = itemKey
                                                                 catalogRestoreCompletedKey = itemKey
                                                                 Log.i(
                                                                     "CineHubFocusDiag",
                                                                     "catalog focus key=$itemKey " +
-                                                                        "restore=$restoringCatalogItem"
+                                                                        "restore=" +
+                                                                            "$restoringCatalogItem"
                                                                 )
                                                             }
                                                         }
@@ -6107,7 +6204,8 @@ internal fun CineHubTvSessionScreen(
                                                                     itemIndex == 1 ->
                                                                     "compose-tv-second-catalog-item"
                                                                 else ->
-                                                                    "compose-tv-catalog-item-${item.id}"
+                                                                    "compose-tv-catalog-item-" +
+                                                                        item.id
                                                             }
                                                         )
                                                 )
