@@ -11,30 +11,38 @@ permissions:
 
 jobs:
   apply-ktlint:
-    if: ${{ startsWith(github.event.head_commit.message, 'test(android-tv): capture production Home states for M1') }}
+    if: \${{ startsWith(github.event.head_commit.message, 'test(android-tv): capture production Home states for M1') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          token: \${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
           persist-credentials: true
           fetch-depth: 0
 
       - name: Wait for matching Android build and retrieve KtLint patch
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: \${{ github.sha }}
+          REPOSITORY: \${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
           run_id=""
+          run_sha=""
           artifact_id=""
+          branch="fix/android-compose-shell-hide-webview"
           for attempt in $(seq 1 90); do
-            runs=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100")
-            run_id=$(jq -r --arg sha "$HEAD_SHA" \
+            git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            run_sha=$(git rev-parse "refs/remotes/origin/$branch")
+            git merge-base --is-ancestor "$HEAD_SHA" "$run_sha" || {
+              echo "::error::The PR branch no longer descends from the commit that started formatting."
+              exit 1
+            }
+            runs=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$run_sha&event=pull_request&per_page=100")
+            run_id=$(jq -r --arg sha "$run_sha" \
               '[.workflow_runs[]? | select(.name == "Build CineHub" and .head_sha == $sha)] | sort_by(.created_at) | last | .id // empty' \
               <<<"$runs")
             if [ -n "$run_id" ]; then
@@ -50,20 +58,27 @@ jobs:
                 fi
               fi
             fi
-            echo "Aguardando o artefato KtLint do Build Android correspondente ao SHA $HEAD_SHA (tentativa $attempt/90)."
+            echo "Waiting for the KtLint patch for SHA $run_sha (attempt $attempt/90)."
             sleep 20
           done
-          test -n "$run_id" || { echo "::error::Build CineHub do SHA atual não foi localizado."; exit 1; }
-          test -n "$artifact_id" || { echo "::error::O Build Android não publicou o patch KtLint."; exit 1; }
+          test -n "$run_id" || { echo "::error::Build CineHub for the current PR branch was not found."; exit 1; }
+          test -n "$artifact_id" || { echo "::error::The Android build did not publish the KtLint patch."; exit 1; }
+
+          latest_sha=$(git ls-remote origin "refs/heads/$branch" | awk '{print $1}')
+          test "$latest_sha" = "$run_sha" || {
+            echo "::error::The PR branch changed after the patch was published; refusing stale evidence."
+            exit 1
+          }
+          git reset --hard "$run_sha"
 
           mkdir -p "$RUNNER_TEMP/m1-ktlint"
           gh api "repos/$REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/m1-ktlint.zip"
           unzip -q "$RUNNER_TEMP/m1-ktlint.zip" -d "$RUNNER_TEMP/m1-ktlint"
           patch_file=$(find "$RUNNER_TEMP/m1-ktlint" -type f -name "ktlint-format.patch" -print -quit)
           test -n "$patch_file" && test -s "$patch_file"
-          echo "KTlINT_PATCH_FILE=$patch_file" >> "$GITHUB_ENV"
+          echo "KTLINT_PATCH_FILE=$patch_file" >> "$GITHUB_ENV"
           echo "BUILD_RUN_ID=$run_id" >> "$GITHUB_ENV"
-          echo "KTlINT_ARTIFACT_ID=$artifact_id" >> "$GITHUB_ENV"
+          echo "KTLINT_ARTIFACT_ID=$artifact_id" >> "$GITHUB_ENV"
 
       - name: Apply only the CI-generated allowlisted patch
         shell: bash
@@ -74,9 +89,9 @@ jobs:
               src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
               *) echo "::error::KtLint patch contains a path outside the Android source allowlist: $path"; exit 1 ;;
             esac
-          done < <(git apply --numstat "$KTlINT_PATCH_FILE" | cut -f3)
-          git apply --check "$KTlINT_PATCH_FILE"
-          git apply "$KTlINT_PATCH_FILE"
+          done < <(git apply --numstat "$KTLINT_PATCH_FILE" | cut -f3)
+          git apply --check "$KTLINT_PATCH_FILE"
+          git apply "$KTLINT_PATCH_FILE"
           git diff --check
           git diff --stat
 
