@@ -469,9 +469,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("targetCompatibility = JavaVersion.VERSION_17", gradle)
         self.assertIn('jvmTarget = JvmTarget.fromTarget("17")', gradle)
         self.assertNotIn("kotlinOptions", gradle)
-        self.assertIn(
-            "Modifier.focusRestorer(fallback = firstCatalogItemFocusRequester)",
+        self.assertRegex(
             activity,
+            r"Modifier\\.focusRestorer\\(\\s*fallback\\s*=\\s*firstCatalogItemFocusRequester\\s*\\)",
         )
         self.assertNotIn(
             "Modifier.focusRestorer { firstCatalogItemFocusRequester }", activity
