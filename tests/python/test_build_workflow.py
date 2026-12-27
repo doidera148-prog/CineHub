@@ -471,7 +471,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("kotlinOptions", gradle)
         self.assertRegex(
             activity,
-            r"Modifier\\.focusRestorer\\(\\s*fallback\\s*=\\s*firstCatalogItemFocusRequester\\s*\\)",
+            r"Modifier\.focusRestorer\(\s*fallback\s*=\s*firstCatalogItemFocusRequester\s*\)",
         )
         self.assertNotIn(
             "Modifier.focusRestorer { firstCatalogItemFocusRequester }", activity
