@@ -1,4 +1,4 @@
-name: Temporary Marco 1 formatting runner
+name: Temporary Marco 1 formatting runner (retry)
 
 on:
   push:
