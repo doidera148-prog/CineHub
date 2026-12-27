@@ -1,0 +1,93 @@
+name: Temporary PR365 KtLint Apply
+
+on:
+  push:
+    branches:
+      - fix/android-compose-shell-hide-webview
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  apply-ktlint:
+    if: ${{ startsWith(github.event.head_commit.message, 'test(android-tv): capture production Home states for M1') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Wait for matching Android build and retrieve KtLint patch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id=""
+          artifact_id=""
+          for attempt in $(seq 1 90); do
+            runs=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100")
+            run_id=$(jq -r --arg sha "$HEAD_SHA" \
+              '[.workflow_runs[]? | select(.name == "Build CineHub" and .head_sha == $sha)] | sort_by(.created_at) | last | .id // empty' \
+              <<<"$runs")
+            if [ -n "$run_id" ]; then
+              jobs=$(gh api "repos/$REPOSITORY/actions/runs/$run_id/jobs?per_page=100")
+              android_status=$(jq -r '[.jobs[]? | select(.name == "android")] | last | .status // empty' <<<"$jobs")
+              if [ "$android_status" = "completed" ]; then
+                artifacts=$(gh api "repos/$REPOSITORY/actions/runs/$run_id/artifacts")
+                artifact_id=$(jq -r \
+                  '[.artifacts[]? | select(.name == "cinehub-android-ktlint-format-patch" and .expired == false)] | last | .id // empty' \
+                  <<<"$artifacts")
+                if [ -n "$artifact_id" ]; then
+                  break
+                fi
+              fi
+            fi
+            echo "Aguardando o artefato KtLint do Build Android correspondente ao SHA $HEAD_SHA (tentativa $attempt/90)."
+            sleep 20
+          done
+          test -n "$run_id" || { echo "::error::Build CineHub do SHA atual não foi localizado."; exit 1; }
+          test -n "$artifact_id" || { echo "::error::O Build Android não publicou o patch KtLint."; exit 1; }
+
+          mkdir -p "$RUNNER_TEMP/m1-ktlint"
+          gh api "repos/$REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/m1-ktlint.zip"
+          unzip -q "$RUNNER_TEMP/m1-ktlint.zip" -d "$RUNNER_TEMP/m1-ktlint"
+          patch_file=$(find "$RUNNER_TEMP/m1-ktlint" -type f -name "ktlint-format.patch" -print -quit)
+          test -n "$patch_file" && test -s "$patch_file"
+          echo "KTlINT_PATCH_FILE=$patch_file" >> "$GITHUB_ENV"
+          echo "BUILD_RUN_ID=$run_id" >> "$GITHUB_ENV"
+          echo "KTlINT_ARTIFACT_ID=$artifact_id" >> "$GITHUB_ENV"
+
+      - name: Apply only the CI-generated allowlisted patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
+              *) echo "::error::KtLint patch contains a path outside the Android source allowlist: $path"; exit 1 ;;
+            esac
+          done < <(git apply --numstat "$KTlINT_PATCH_FILE" | cut -f3)
+          git apply --check "$KTlINT_PATCH_FILE"
+          git apply "$KTlINT_PATCH_FILE"
+          git diff --check
+          git diff --stat
+
+      - name: Remove temporary workflow and publish formatted source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/pr365-temp-apply-ktlint.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/plugins/tauri-plugin-exoplayer/android/src src-tauri/plugins/tauri-plugin-android-updater/android/src
+          git diff --cached --check
+          git commit -m "style(android): apply CI-generated M1 KtLint patch"
+          git push origin HEAD:fix/android-compose-shell-hide-webview
