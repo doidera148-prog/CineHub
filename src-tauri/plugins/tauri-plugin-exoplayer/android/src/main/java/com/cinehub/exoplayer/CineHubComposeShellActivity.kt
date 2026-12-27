@@ -4030,6 +4030,7 @@ private fun CineHubHomeCustomizationScreen(
                         label = { Text("Nome da fileira") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                            .testTag("compose-home-customization-title-$index")
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (isGoogleTv) {
@@ -4041,7 +4042,10 @@ private fun CineHubHomeCustomizationScreen(
                                         }
                                     }
                                 },
-                                enabled = index > 0
+                                enabled = index > 0,
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-move-up-$index"
+                                )
                             ) { TvText("↑") }
                             TvButton(
                                 onClick = {
@@ -4051,7 +4055,10 @@ private fun CineHubHomeCustomizationScreen(
                                         }
                                     }
                                 },
-                                enabled = index < editedRows.lastIndex
+                                enabled = index < editedRows.lastIndex,
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-move-down-$index"
+                                )
                             ) { TvText("↓") }
                             TvButton(
                                 onClick = {
@@ -4062,7 +4069,10 @@ private fun CineHubHomeCustomizationScreen(
                                             current
                                         }
                                     }
-                                }
+                                },
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-toggle-$index"
+                                )
                             ) { TvText(if (row.hidden) "Mostrar" else "Ocultar") }
                         } else {
                             Button(
@@ -4073,7 +4083,10 @@ private fun CineHubHomeCustomizationScreen(
                                         }
                                     }
                                 },
-                                enabled = index > 0
+                                enabled = index > 0,
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-move-up-$index"
+                                )
                             ) { Text("↑") }
                             Button(
                                 onClick = {
@@ -4083,7 +4096,10 @@ private fun CineHubHomeCustomizationScreen(
                                         }
                                     }
                                 },
-                                enabled = index < editedRows.lastIndex
+                                enabled = index < editedRows.lastIndex,
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-move-down-$index"
+                                )
                             ) { Text("↓") }
                             Button(
                                 onClick = {
@@ -4094,7 +4110,10 @@ private fun CineHubHomeCustomizationScreen(
                                             current
                                         }
                                     }
-                                }
+                                },
+                                modifier = Modifier.testTag(
+                                    "compose-home-customization-toggle-$index"
+                                )
                             ) { Text(if (row.hidden) "Mostrar" else "Ocultar") }
                         }
                     }
@@ -4119,6 +4138,7 @@ private fun CineHubHomeCustomizationScreen(
                         }.toString()
                         onSave(payload)
                     }
+                    modifier = Modifier.testTag("compose-home-customization-save")
                 ) { TvText("Salvar") }
             } else {
                 Button(onClick = onClose) { Text("Cancelar") }
@@ -4137,6 +4157,7 @@ private fun CineHubHomeCustomizationScreen(
                         }.toString()
                         onSave(payload)
                     }
+                    modifier = Modifier.testTag("compose-home-customization-save")
                 ) { Text("Salvar") }
             }
         }

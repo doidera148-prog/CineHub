@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -2919,6 +2921,21 @@ class CineHubComposeShellActivityTest {
         assertEquals("Primeira fileira", rows.first().title)
     }
 
+    private fun activateHomeCustomizationControl(testTag: String) {
+        val node = composeRule.onNodeWithTag(testTag)
+        node.assertIsDisplayed()
+        if (hasLeanbackFeature()) {
+            node.performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.waitForIdle()
+            node.assertIsFocused()
+            UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                .pressDPadCenter()
+        } else {
+            node.performClick()
+        }
+        composeRule.waitForIdle()
+    }
+
     @Test
     fun homeCustomizationSavesRenamedReorderedAndHiddenRowsThroughComposeBridge() {
         composeRule.activity.isGoogleTv = hasLeanbackFeature()
@@ -2944,14 +2961,12 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
 
-        composeRule.onAllNodesWithText("↓").get(0).performClick()
-        composeRule.waitForIdle()
-        composeRule.onAllNodes(hasSetTextAction()).get(0)
+        activateHomeCustomizationControl("compose-home-customization-move-down-0")
+        composeRule.onNodeWithTag("compose-home-customization-title-0")
             .performTextReplacement("Minha fileira")
-        composeRule.onAllNodesWithText("Ocultar").get(1).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Salvar").performClick()
-        composeRule.waitForIdle()
+        activateHomeCustomizationControl("compose-home-customization-toggle-1")
+        activateHomeCustomizationControl("compose-home-customization-save")
 
         val savedPayload = requireNotNull(composeRule.activity.lastHomePreferencesSave)
         val savedRows = org.json.JSONArray(savedPayload)
