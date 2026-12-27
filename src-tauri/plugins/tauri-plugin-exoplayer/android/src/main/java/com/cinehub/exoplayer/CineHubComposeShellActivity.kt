@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -4479,7 +4480,8 @@ private fun CineHubTvCatalogImage(item: PreviewItem, modifier: Modifier = Modifi
 @Composable
 private fun CineHubTvCatalogPreview(item: PreviewItem, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.testTag("compose-tv-card-preview-${item.id}"),
+        modifier = modifier.padding(horizontal = 6.dp)
+            .testTag("compose-tv-card-preview-${item.id}"),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         if (item.genres.isNotEmpty()) {
@@ -6051,10 +6053,15 @@ internal fun CineHubTvSessionScreen(
                                             // the clipped viewport on every edge.
                                             contentPadding = PaddingValues(
                                                 horizontal = 12.dp,
-                                                vertical = 12.dp
+                                                vertical = 16.dp
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                // Reserve cross-axis space for the focused card's
+                                                // poster, title, subtitle and metadata preview.
+                                                // The nested LazyRow otherwise clips the expanded
+                                                // description against its initially measured height.
+                                                .heightIn(min = 300.dp)
                                                 .focusGroup()
                                                 .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                             horizontalArrangement = Arrangement.spacedBy(
@@ -6132,10 +6139,12 @@ internal fun CineHubTvSessionScreen(
                                                                 .titleMedium,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.testTag(
-                                                                "compose-tv-catalog-title-" +
-                                                                    item.id
-                                                            )
+                                                            modifier = Modifier
+                                                                .padding(horizontal = 6.dp)
+                                                                .testTag(
+                                                                    "compose-tv-catalog-title-" +
+                                                                        item.id
+                                                                )
                                                         )
                                                     },
                                                     subtitle = {
@@ -6147,10 +6156,12 @@ internal fun CineHubTvSessionScreen(
                                                                     .bodySmall,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.testTag(
-                                                                    "compose-tv-catalog-subtitle-" +
-                                                                        item.id
-                                                                )
+                                                                modifier = Modifier
+                                                                    .padding(horizontal = 6.dp)
+                                                                    .testTag(
+                                                                        "compose-tv-catalog-subtitle-" +
+                                                                            item.id
+                                                                    )
                                                             )
                                                         }
                                                     },

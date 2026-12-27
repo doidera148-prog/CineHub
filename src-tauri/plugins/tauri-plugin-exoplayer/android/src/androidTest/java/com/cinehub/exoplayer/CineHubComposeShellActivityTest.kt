@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -2396,6 +2397,16 @@ class CineHubComposeShellActivityTest {
 
         val catalogViewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot
+        val focusedCatalogRowBounds = composeRule.onNodeWithTag(
+            "compose-tv-catalog-row-0-Catálogo de foco",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val minimumRatingClearance = with(composeRule.density) { 8.dp.toPx() }
+        assertTrue(
+            "Focused TV row must leave room below the expanded rating: " +
+                "rating=$ratingBounds row=$focusedCatalogRowBounds",
+            focusedCatalogRowBounds.bottom - ratingBounds.bottom >= minimumRatingClearance
+        )
         val titleBounds = composeRule.onNodeWithTag(
             "compose-tv-catalog-title-tv-expand-1",
             useUnmergedTree = true
