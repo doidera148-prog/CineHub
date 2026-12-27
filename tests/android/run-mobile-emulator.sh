@@ -88,19 +88,42 @@ capture_mobile_production_home() {
   local remote_hierarchy="/sdcard/cinehub-mobile-home.xml"
   local hierarchy="$EVIDENCE/mobile-home-production-hierarchy.xml"
   local tap_action
+  local home_observations=0
+  local attempt
 
-  adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null
-  adb -s "$MOBILE_SERIAL" pull "$remote_hierarchy" "$hierarchy" >/dev/null
+  # First-run consent can be composed after Home's underlying navigation nodes.
+  # Prefer consent whenever it exists and require several stable Home observations.
+  for ((attempt = 1; attempt <= 30; attempt++)); do
+    adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null
+    adb -s "$MOBILE_SERIAL" pull "$remote_hierarchy" "$hierarchy" >/dev/null
 
-  tap_action="$(
-    python3 - "$hierarchy" <<'PY'
+    tap_action="$(
+      python3 - "$hierarchy" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
 root = ET.parse(sys.argv[1]).getroot()
-for node in root.iter("node"):
-    if node.attrib.get("text", "").strip() == "Não permitir":
-        bounds = node.attrib.get("bounds", "")
+nodes = list(root.iter("node"))
+labels = {
+    (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).strip()
+    for node in nodes
+}
+consent_visible = any("Ajude a melhorar o CineHub" in label for label in labels)
+denial = next(
+    (node for node in nodes if node.attrib.get("text", "").strip() == "Não permitir"),
+    None,
+)
+
+if consent_visible or denial is not None:
+    if denial is None:
+        print("pending")
+    else:
+        parents = {child: parent for parent in root.iter() for child in parent}
+        target = denial
+        while target is not None and target.attrib.get("clickable") != "true":
+            target = parents.get(target)
+        target = target or denial
+        bounds = target.attrib.get("bounds") or denial.attrib.get("bounds", "")
         try:
             left_top, right_bottom = bounds.strip("[]").split("][")
             left, top = (int(value) for value in left_top.split(","))
@@ -108,23 +131,34 @@ for node in root.iter("node"):
         except (TypeError, ValueError) as error:
             raise SystemExit(f"Invalid consent button bounds: {bounds!r}") from error
         print(f"tap:{(left + right) // 2}:{(top + bottom) // 2}")
-        break
+elif labels.intersection({"Início", "Pesquisar", "Biblioteca"}):
+    print("home")
 else:
-    labels = {
-        (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).strip()
-        for node in root.iter("node")
-    }
-    if labels.intersection({"Início", "Pesquisar", "Biblioteca"}):
-        print("home")
-    else:
-        raise SystemExit("Neither first-run consent nor Compose Home navigation was found.")
+    print("pending")
 PY
-  )"
+    )"
 
-  if [[ "$tap_action" == tap:* ]]; then
-    IFS=: read -r _ tap_x tap_y <<<"$tap_action"
-    adb -s "$MOBILE_SERIAL" shell input tap "$tap_x" "$tap_y"
-    sleep 8
+    if [[ "$tap_action" == tap:* ]]; then
+      IFS=: read -r _ tap_x tap_y <<<"$tap_action"
+      adb -s "$MOBILE_SERIAL" shell input tap "$tap_x" "$tap_y"
+      home_observations=0
+      sleep 3
+    elif [[ "$tap_action" == "home" ]]; then
+      home_observations=$((home_observations + 1))
+      if [ "$home_observations" -ge 4 ]; then
+        break
+      fi
+      sleep 2
+    else
+      home_observations=0
+      sleep 2
+    fi
+  done
+
+  if [ "$home_observations" -lt 4 ]; then
+    echo "::error::A Home Mobile de produção não estabilizou após tratar o consentimento de primeira execução."
+    cat "$hierarchy"
+    return 1
   fi
 
   adb -s "$MOBILE_SERIAL" shell uiautomator dump "$remote_hierarchy" >/dev/null

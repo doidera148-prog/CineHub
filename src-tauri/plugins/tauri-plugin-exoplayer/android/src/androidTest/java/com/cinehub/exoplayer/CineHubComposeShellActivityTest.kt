@@ -2963,6 +2963,13 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-home-customization-title-0")
             .performTextReplacement("Minha fileira")
         composeRule.waitForIdle()
+        if (hasLeanbackFeature()) {
+            // Dismiss the Google TV IME so DPAD_CENTER reaches the Compose control.
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.pressBack()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("compose-home-customization-toggle-1").assertIsDisplayed()
+        }
         activateHomeCustomizationControl("compose-home-customization-toggle-1")
         composeRule.onNodeWithTag("compose-home-customization-toggle-1")
             .assertTextEquals("Mostrar")
