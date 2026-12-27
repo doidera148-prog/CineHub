@@ -6159,8 +6159,8 @@ internal fun CineHubTvSessionScreen(
                                                                 modifier = Modifier
                                                                     .padding(horizontal = 6.dp)
                                                                     .testTag(
-                                                                        "compose-tv-catalog-subtitle-" +
-                                                                            item.id
+                                                                        "compose-tv-catalog-" +
+                                                                            "subtitle-${item.id}"
                                                                     )
                                                             )
                                                         }
