@@ -1,0 +1,55 @@
+name: Temporary Marco 1 formatting runner
+
+on:
+  push:
+    branches:
+      - temp/m1-format-0051199b
+    paths:
+      - .github/workflows/temp-m1-format.yml
+
+permissions:
+  contents: read
+
+jobs:
+  apply-format:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CINEHUB_AUTOFIX_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Preserve the temporary formatter
+        run: cp .github/scripts/temp-m1-format.py "$RUNNER_TEMP/temp-m1-format.py"
+
+      - name: Apply Marco 1 validation repairs on the exact PR branch
+        run: |
+          set -euo pipefail
+          target_branch="fix/android-compose-shell-hide-webview"
+          git fetch origin "$target_branch"
+          git switch -C "$target_branch" "origin/$target_branch"
+          python3 "$RUNNER_TEMP/temp-m1-format.py"
+          node --check tests/web/android-updater-progress.test.mjs
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt \
+            tests/web/android-updater-progress.test.mjs \
+            .github/workflows/prettier-autofix.yml
+          git commit -m "style(android): format Compose shell for ktlint"
+          git push origin "HEAD:refs/heads/$target_branch"
+
+      - name: Remove temporary formatter workflow and script
+        if: success()
+        run: |
+          set -euo pipefail
+          git switch temp/m1-format-0051199b
+          git rm .github/workflows/temp-m1-format.yml .github/scripts/temp-m1-format.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(ci): remove temporary Marco 1 formatter"
+          git push origin HEAD:refs/heads/temp/m1-format-0051199b
