@@ -3273,7 +3273,14 @@ private fun ComposeHomeLoadStatus(
                     strokeWidth = 2.dp
                 )
             }
-            TvText(message.take(240), color = Color(0xFFCBD5E1))
+            val visibleMessage = message.take(240)
+            TvText(
+                visibleMessage,
+                color = Color(0xFFCBD5E1),
+                modifier = Modifier.semantics {
+                    contentDescription = visibleMessage
+                }
+            )
             if (isFailed || isRetrying) {
                 TvButton(
                     onClick = {
@@ -6041,8 +6048,11 @@ internal fun CineHubTvSessionScreen(
                                         LazyRow(
                                             state = rowState,
                                             // Keep the 1.1x focused ClassicCard scale inside
-                                            // the clipped viewport.
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            // the clipped viewport on every edge.
+                                            contentPadding = PaddingValues(
+                                                horizontal = 12.dp,
+                                                vertical = 12.dp
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .focusGroup()

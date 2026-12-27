@@ -386,7 +386,7 @@ class CineHubComposeShellProductionActivityTest {
             }
             assertTrue(
                 "The production Google TV offline message must be visible",
-                device.wait(Until.hasObject(By.text(offlineMessage)), 5_000)
+                device.wait(Until.hasObject(By.desc(offlineMessage)), 5_000)
             )
             assertTrue(
                 "The production Google TV retry action must be visible",
@@ -410,7 +410,7 @@ class CineHubComposeShellProductionActivityTest {
                 )
             }
             val partialMessageVisible = device.wait(
-                Until.hasObject(By.text(partialMessage)),
+                Until.hasObject(By.desc(partialMessage)),
                 5_000
             )
             val partialMovieRowVisible = device.wait(
