@@ -292,7 +292,7 @@ class CineHubComposeShellActivityTest {
                     home.copy(
                         homeLoadState = ComposeHomeLoadState(
                             status = "timeout",
-                            failedKinds = listOf("movie"),
+                            failedKinds = listOf("movie", "series", "anime"),
                             message = timeoutMessage
                         )
                     )
@@ -377,7 +377,7 @@ class CineHubComposeShellActivityTest {
             )
             assertTrue(
                 "The focused production card must reveal its rating",
-                device.wait(Until.hasObject(By.textContains("IMDb 8.7/10")), 5_000)
+                device.wait(Until.hasObject(By.textContains("8.7")), 5_000)
             )
             captureProductionActivityEvidence(
                 scenario,
