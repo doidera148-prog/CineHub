@@ -4137,7 +4137,7 @@ private fun CineHubHomeCustomizationScreen(
                             }
                         }.toString()
                         onSave(payload)
-                    }
+                    },
                     modifier = Modifier.testTag("compose-home-customization-save")
                 ) { TvText("Salvar") }
             } else {
@@ -4156,7 +4156,7 @@ private fun CineHubHomeCustomizationScreen(
                             }
                         }.toString()
                         onSave(payload)
-                    }
+                    },
                     modifier = Modifier.testTag("compose-home-customization-save")
                 ) { Text("Salvar") }
             }
