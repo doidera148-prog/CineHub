@@ -4019,8 +4019,8 @@ private fun CineHubHomeCustomizationScreen(
                     OutlinedTextField(
                         value = row.title,
                         onValueChange = { value ->
-                            editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                if (rowIndex == index) {
+                            editedRows = editedRows.map { current ->
+                                if (current.id == row.id) {
                                     current.copy(title = value.take(64))
                                 } else {
                                     current
@@ -4036,9 +4036,10 @@ private fun CineHubHomeCustomizationScreen(
                         if (isGoogleTv) {
                             TvButton(
                                 onClick = {
-                                    if (index > 0) {
+                                    val currentIndex = editedRows.indexOfFirst { it.id == row.id }
+                                    if (currentIndex > 0) {
                                         editedRows = editedRows.toMutableList().apply {
-                                            add(index - 1, removeAt(index))
+                                            add(currentIndex - 1, removeAt(currentIndex))
                                         }
                                     }
                                 },
@@ -4049,9 +4050,10 @@ private fun CineHubHomeCustomizationScreen(
                             ) { TvText("↑") }
                             TvButton(
                                 onClick = {
-                                    if (index < editedRows.lastIndex) {
+                                    val currentIndex = editedRows.indexOfFirst { it.id == row.id }
+                                    if (currentIndex >= 0 && currentIndex < editedRows.lastIndex) {
                                         editedRows = editedRows.toMutableList().apply {
-                                            add(index + 1, removeAt(index))
+                                            add(currentIndex + 1, removeAt(currentIndex))
                                         }
                                     }
                                 },
@@ -4062,8 +4064,8 @@ private fun CineHubHomeCustomizationScreen(
                             ) { TvText("↓") }
                             TvButton(
                                 onClick = {
-                                    editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                        if (rowIndex == index) {
+                                    editedRows = editedRows.map { current ->
+                                        if (current.id == row.id) {
                                             current.copy(hidden = !current.hidden)
                                         } else {
                                             current
@@ -4077,9 +4079,10 @@ private fun CineHubHomeCustomizationScreen(
                         } else {
                             Button(
                                 onClick = {
-                                    if (index > 0) {
+                                    val currentIndex = editedRows.indexOfFirst { it.id == row.id }
+                                    if (currentIndex > 0) {
                                         editedRows = editedRows.toMutableList().apply {
-                                            add(index - 1, removeAt(index))
+                                            add(currentIndex - 1, removeAt(currentIndex))
                                         }
                                     }
                                 },
@@ -4090,9 +4093,10 @@ private fun CineHubHomeCustomizationScreen(
                             ) { Text("↑") }
                             Button(
                                 onClick = {
-                                    if (index < editedRows.lastIndex) {
+                                    val currentIndex = editedRows.indexOfFirst { it.id == row.id }
+                                    if (currentIndex >= 0 && currentIndex < editedRows.lastIndex) {
                                         editedRows = editedRows.toMutableList().apply {
-                                            add(index + 1, removeAt(index))
+                                            add(currentIndex + 1, removeAt(currentIndex))
                                         }
                                     }
                                 },
@@ -4103,8 +4107,8 @@ private fun CineHubHomeCustomizationScreen(
                             ) { Text("↓") }
                             Button(
                                 onClick = {
-                                    editedRows = editedRows.mapIndexed { rowIndex, current ->
-                                        if (rowIndex == index) {
+                                    editedRows = editedRows.map { current ->
+                                        if (current.id == row.id) {
                                             current.copy(hidden = !current.hidden)
                                         } else {
                                             current

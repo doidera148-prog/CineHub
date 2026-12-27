@@ -2959,13 +2959,13 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
 
-        activateHomeCustomizationControl("compose-home-customization-toggle-1")
-        composeRule.onNodeWithTag("compose-home-customization-toggle-1")
-            .assertTextEquals("Mostrar")
+        activateHomeCustomizationControl("compose-home-customization-move-down-0")
         composeRule.onNodeWithTag("compose-home-customization-title-0")
             .performTextReplacement("Minha fileira")
         composeRule.waitForIdle()
-        activateHomeCustomizationControl("compose-home-customization-move-down-0")
+        activateHomeCustomizationControl("compose-home-customization-toggle-1")
+        composeRule.onNodeWithTag("compose-home-customization-toggle-1")
+            .assertTextEquals("Mostrar")
         activateHomeCustomizationControl("compose-home-customization-save")
 
         val savedPayload = requireNotNull(composeRule.activity.lastHomePreferencesSave)
@@ -2973,14 +2973,14 @@ class CineHubComposeShellActivityTest {
         assertEquals(2, savedRows.length())
         val firstRow = savedRows.getJSONObject(0)
         assertEquals("catalog-fedcba9876543210", firstRow.getString("id"))
-        assertEquals("Segunda fileira", firstRow.getString("title"))
-        assertTrue(firstRow.getBoolean("hidden"))
+        assertEquals("Minha fileira", firstRow.getString("title"))
+        assertFalse(firstRow.getBoolean("hidden"))
         assertEquals(0, firstRow.getInt("order"))
 
         val secondRow = savedRows.getJSONObject(1)
         assertEquals("catalog-0123456789abcdef", secondRow.getString("id"))
-        assertEquals("Minha fileira", secondRow.getString("title"))
-        assertFalse(secondRow.getBoolean("hidden"))
+        assertEquals("Primeira fileira", secondRow.getString("title"))
+        assertTrue(secondRow.getBoolean("hidden"))
         assertEquals(1, secondRow.getInt("order"))
     }
 
