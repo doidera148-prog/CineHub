@@ -49,11 +49,11 @@ test("Android updater progress event contract reaches the Compose UI", () => {
     );
     assert.match(listener, /Number\(payload\.downloadedBytes\)/);
     assert.match(listener, /Number\(payload\.totalBytes\)/);
-    assert.match(listener, /Math\.max\(0, Math\.min\(100,/);
+    assert.match(listener, /Math\.max\(\s*0,\s*Math\.min\(\s*100,/);
     assert.match(listener, /androidUpdateProgress = \{/);
     assert.match(
         listener,
-        /\['download', 'verify', 'ready'\]\.includes\(payload\.phase\)/,
+        /\['download', 'verify', 'ready'\]\.includes\(\s*payload\.phase,?\s*\)/,
     );
     assert.match(app, /void listenAndroidUpdaterProgress\(\);/);
 
@@ -68,10 +68,9 @@ test("Android updater progress event contract reaches the Compose UI", () => {
         settings,
         /updateDownloading:\s*androidUpdateInstallInProgress/,
     );
-    assert.ok(
-        listener.includes(
-            "loadComposeSettings('', { refreshDiagnostics: false, refreshTorrentStats: false })",
-        ),
+    assert.match(
+        listener,
+        /loadComposeSettings\(\s*''\s*,\s*\{\s*refreshDiagnostics:\s*false,\s*refreshTorrentStats:\s*false,?\s*\}\s*\)/,
     );
 
     // Compose consumes the same field names and renders all documented phases.
