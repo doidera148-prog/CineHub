@@ -777,6 +777,11 @@ internal data class PreviewCatalog(
     val id: String = ""
 )
 
+private fun catalogItemFocusKey(
+    catalogIdentity: String,
+    item: PreviewItem
+): String = "catalog-item-$catalogIdentity-${item.kind}-${item.contentKind}-${item.id}"
+
 internal data class HomeCustomizationRow(
     val id: String,
     val title: String,
@@ -4966,7 +4971,7 @@ internal fun CineHubTvSessionScreen(
         visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
             catalog.items.forEachIndexed { itemIndex, item ->
                 val catalogIdentity = catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }
-                val itemKey = "catalog-item-$catalogIdentity-${item.id}-$itemIndex"
+                val itemKey = catalogItemFocusKey(catalogIdentity, item)
                 if (itemKey == lastFocusedCatalogItemKey) target = catalogIndex to itemIndex
             }
         }
@@ -6050,15 +6055,12 @@ internal fun CineHubTvSessionScreen(
                                         ) {
                                             itemsIndexed(
                                                 catalog.items,
-                                                key = { itemIndex, item ->
-                                                    "catalog-item-${catalog.id.ifBlank {
-                                                        "$catalogIndex-${catalog.title}"
-                                                    }}-${item.id}-$itemIndex"
+                                                key = { _, item ->
+                                                    catalogItemFocusKey(catalogIdentity, item)
                                                 }
                                             ) { itemIndex, item ->
                                                 val itemKey =
-                                                    "catalog-item-$catalogIdentity-${item.id}-" +
-                                                        itemIndex
+                                                    catalogItemFocusKey(catalogIdentity, item)
                                                 val itemFocusRequester = when {
                                                     catalogIndex == firstVisibleCatalogIndex &&
                                                         itemIndex == 0 ->

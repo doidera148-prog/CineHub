@@ -450,6 +450,81 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvCatalogFocusSurvivesSnapshotReordering() {
+        assumeGoogleTvDevice()
+        val items = listOf(
+            PreviewItem(
+                id = "movie-first",
+                kind = "movie",
+                contentKind = "",
+                title = "Primeiro filme",
+                subtitle = "2026 · movie"
+            ),
+            PreviewItem(
+                id = "movie-second",
+                kind = "movie",
+                contentKind = "",
+                title = "Segundo filme",
+                subtitle = "2026 · movie"
+            ),
+            PreviewItem(
+                id = "movie-focused",
+                kind = "movie",
+                contentKind = "",
+                title = "Filme focado",
+                subtitle = "2026 · movie"
+            ),
+            PreviewItem(
+                id = "movie-last",
+                kind = "movie",
+                contentKind = "",
+                title = "Último filme",
+                subtitle = "2026 · movie"
+            )
+        )
+        val catalog = PreviewCatalog(
+            title = "Catálogo com identidade estável",
+            items = items,
+            id = "stable-catalog"
+        )
+        val snapshot = ComposeSessionSnapshot(
+            screen = "home",
+            catalogs = listOf(catalog)
+        )
+        composeRule.activity.showSnapshot(snapshot)
+        composeRule.waitForIdle()
+        waitForTvNodeFocus("compose-tv-featured-hero")
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        device.pressDPadDown()
+        composeRule.waitForIdle()
+        repeat(2) {
+            device.pressDPadRight()
+            composeRule.waitForIdle()
+        }
+
+        val focusedItemTag = "compose-tv-catalog-item-${items[2].id}"
+        composeRule.onNodeWithTag(focusedItemTag).assertIsFocused().assertIsDisplayed()
+
+        val reorderedItems = listOf(items[0], items[1], items[3], items[2])
+        composeRule.activity.showSnapshot(
+            snapshot.copy(catalogs = listOf(catalog.copy(items = reorderedItems)))
+        )
+        composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) {
+            runCatching {
+                composeRule.onNodeWithTag(focusedItemTag).assertIsFocused()
+            }.isSuccess
+        }
+
+        composeRule.onNodeWithTag(focusedItemTag).assertIsFocused().assertIsDisplayed()
+        composeRule.onNodeWithTag("compose-tv-catalog-title-${items[2].id}")
+            .assertTextEquals(items[2].title)
+    }
+
+    @Test
     fun parsesBoundedHomeLoadStateFromSnapshot() {
         val snapshot = requireNotNull(
             parseComposeSessionSnapshot(
