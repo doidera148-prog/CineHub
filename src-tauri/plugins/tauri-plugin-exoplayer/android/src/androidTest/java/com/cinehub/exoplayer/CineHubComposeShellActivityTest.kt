@@ -520,8 +520,10 @@ class CineHubComposeShellActivityTest {
         }
 
         composeRule.onNodeWithTag(focusedItemTag).assertIsFocused().assertIsDisplayed()
-        composeRule.onNodeWithTag("compose-tv-catalog-title-${items[2].id}")
-            .assertTextEquals(items[2].title)
+        composeRule.onNodeWithTag(
+            "compose-tv-catalog-title-${items[2].id}",
+            useUnmergedTree = true
+        ).assertTextEquals(items[2].title)
     }
 
     @Test
