@@ -29,7 +29,9 @@ workflow_source = workflow_path.read_text(encoding='utf-8')
 stale_path = '.github/workflows/pr365-web-validation.yml'
 if stale_path not in workflow_source:
     raise SystemExit('Expected stale Prettier workflow path was not found')
-workflow_path.write_text(workflow_source.replace(stale_path, ''), encoding='utf-8')
+workflow_source = workflow_source.replace(stale_path, '')
+workflow_source = '\n'.join(line.rstrip() for line in workflow_source.splitlines()) + '\n'
+workflow_path.write_text(workflow_source, encoding='utf-8')
 
 print(f'Applied {len(pairs)} exact Kotlin line-wraps; no lines exceed 100 characters.')
 print('Updated one multiline-safe web smoke assertion and removed stale Prettier file references.')
