@@ -2337,6 +2337,14 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         val expandedHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
             .fetchSemanticsNode().boundsInRoot
+        val expandedAvailableBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-available-space"
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expanded Billboard must fill the height allocated by its parent constraints: " +
+                "hero=$expandedHeroBounds available=$expandedAvailableBounds",
+            kotlin.math.abs(expandedHeroBounds.height - expandedAvailableBounds.height) <= 1f
+        )
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
@@ -2352,6 +2360,14 @@ class CineHubComposeShellActivityTest {
         }
         val compactHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
             .fetchSemanticsNode().boundsInRoot
+        val compactAvailableBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-available-space"
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Compact Billboard must fill the height allocated by its parent constraints: " +
+                "hero=$compactHeroBounds available=$compactAvailableBounds",
+            kotlin.math.abs(compactHeroBounds.height - compactAvailableBounds.height) <= 1f
+        )
         assertTrue(
             "Billboard must compact when D-pad focus moves into the catalog: " +
                 "expanded=$expandedHeroBounds compact=$compactHeroBounds",
