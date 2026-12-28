@@ -40,10 +40,29 @@ class CiWorkflowTests(unittest.TestCase):
         ignores = re.findall(
             r'\{ id = "([^"]+)", reason = "([^"]+)" \}', deny
         )
-        self.assertEqual(len(ignores), 5)
-        self.assertEqual(len({advisory for advisory, _ in ignores}), 5)
-        self.assertTrue(all(reason.strip() for _, reason in ignores))
+        expected_advisories = {
+            "RUSTSEC-2024-0370",
+            "RUSTSEC-2026-0543",
+        }
+        self.assertEqual(
+            {advisory for advisory, _ in ignores},
+            expected_advisories,
+        )
+        self.assertEqual(len(ignores), len(expected_advisories))
+        self.assertTrue(
+            all(len(reason.strip()) >= 24 for _, reason in ignores)
+        )
+        self.assertNotIn("RUSTSEC-2026-0724", deny)
         self.assertNotIn('ignore = ["*"]', deny)
+
+    def test_cargo_lock_uses_patched_zbus_without_vulnerable_major(self):
+        lock = (ROOT / "src-tauri/Cargo.lock").read_text(encoding="utf-8")
+        zbus_packages = re.findall(
+            r'\[\[package\]\]\s+name = "zbus"\s+version = "([^"]+)"',
+            lock,
+        )
+        self.assertEqual(zbus_packages, ["6.9.0"])
+        self.assertNotIn('name = "zbus"\nversion = "5.19.0"', lock)
 
     def test_readme_matches_blocking_security_checks_and_release_gate(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
