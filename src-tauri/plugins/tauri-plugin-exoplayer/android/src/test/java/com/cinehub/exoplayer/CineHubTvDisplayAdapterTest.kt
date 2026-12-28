@@ -73,12 +73,9 @@ class CineHubTvDisplayAdapterTest {
         listOf(smaller, reference, larger).forEach { profile ->
             assertTrue(profile.libraryPosterWidthDp >= 0)
             assertTrue(profile.libraryPosterHeightDp >= profile.libraryPosterWidthDp)
-            assertTrue(
-                profile.libraryPosterWidthDp <=
-                    profile.navigationRailWidthDp + profile.catalogCardSpacingDp +
-                    profile.safeHorizontalMarginDp * 2 +
-                    profile.libraryPosterWidthDp
-            )
+            val expectedHeight =
+                (profile.libraryPosterWidthDp * (16f / 10.5f)).roundToInt()
+            assertEquals(expectedHeight, profile.libraryPosterHeightDp)
         }
     }
 
