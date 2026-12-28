@@ -955,9 +955,11 @@ class CineHubComposeShellActivityTest {
         val itemConstraints = composeRule.onNodeWithTag(
             "compose-tv-library-item-constraints-0"
         ).fetchSemanticsNode().boundsInRoot
-        val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
+        val firstItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-0")
             .fetchSemanticsNode().boundsInRoot
-        val secondItemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-1")
+        val secondItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
             .fetchSemanticsNode().boundsInRoot
 
         val contentHeightDp = content.height / composeRule.density.density
@@ -978,9 +980,9 @@ class CineHubComposeShellActivityTest {
         val expectedItemSpacingPx = expectedItemSpacingDp * composeRule.density.density
         assertTrue(
             "Library item interval must use the measured list viewport: " +
-                "first=$itemRow second=$secondItemRow expectedGap=$expectedItemSpacingPx",
+                "first=$firstItemBounds second=$secondItemBounds expectedGap=$expectedItemSpacingPx",
             kotlin.math.abs(
-                secondItemRow.top - itemRow.bottom - expectedItemSpacingPx
+                secondItemBounds.top - firstItemBounds.bottom - expectedItemSpacingPx
             ) <= 2f
         )
         assertTrue(
