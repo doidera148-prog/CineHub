@@ -1444,10 +1444,17 @@ fi
         trigger = (ROOT / ".github" / "workflows" / "beta-after-merge.yml").read_text(
             encoding="utf-8"
         )
+        self.assertIn("pull_request_target:", trigger)
         self.assertIn("types: [closed]", trigger)
         self.assertIn("github.event.pull_request.merged == true", trigger)
         self.assertIn("github.event.pull_request.base.ref == 'main'", trigger)
         self.assertIn("actions: write", trigger)
+        self.assertIn("pull-requests: read", trigger)
+        self.assertIn("gh api --paginate --jq '.[].filename'", trigger)
+        self.assertIn("*.md", trigger)
+        self.assertIn("dispatch_beta=true", trigger)
+        self.assertIn("steps.changes.outputs.dispatch_beta == 'false'", trigger)
+        self.assertNotIn("actions/checkout", trigger)
         self.assertIn(
             "gh workflow run build.yml --repo",
             trigger,
@@ -1458,16 +1465,26 @@ fi
             self.workflow,
         )
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta",
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
             job_block(self.workflow, "release"),
+        )
+        self.assertIn("PUBLISH_BETA_INPUT: ${{ inputs.publish_beta }}", self.workflow)
+        self.assertIn("CHECKOUT_REF: ${{ github.ref }}", self.workflow)
+        self.assertIn(
+            'if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$PUBLISH_BETA_INPUT" = "true" ] && [ "$CHECKOUT_REF" != "refs/heads/main" ]; then',
+            self.workflow,
+        )
+        self.assertNotIn(
+            "(github.event_name == 'workflow_dispatch' && inputs.publish_beta)",
+            self.workflow,
         )
         release = job_block(self.workflow, "release")
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && format('beta-build-{0}', github.run_number)",
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && format('beta-build-{0}', github.run_number)",
             release,
         )
         self.assertIn(
-            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}",
+            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}",
             release,
         )
         self.assertIn(
@@ -1484,7 +1501,7 @@ fi
             "github.event_name == 'push' && github.ref == 'refs/heads/main'", release
         )
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta", release
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'", release
         )
         self.assertIn("always()", release)
         self.assertIn("id: stable-gate", release)
@@ -1516,12 +1533,16 @@ fi
         self.assertIn("releases/generate-notes", release)
         self.assertIn("format('CineHub {0} Beta (build {1})'", release)
         self.assertIn(
-            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}",
+            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}",
             release,
         )
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
         self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
+        self.assertIn(
+            "steps.stable-gate.outputs.should_publish == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater'",
+            release,
+        )
         self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
         cleanup_script = (
@@ -2296,7 +2317,7 @@ inspect_node(root)
             release,
         )
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta", release
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'", release
         )
         manifest = (ROOT / ".github/scripts/generate-updater-manifest.py").read_text(
             encoding="utf-8"
