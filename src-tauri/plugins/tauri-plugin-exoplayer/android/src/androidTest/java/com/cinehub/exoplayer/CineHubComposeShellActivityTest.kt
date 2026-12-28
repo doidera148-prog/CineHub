@@ -301,6 +301,24 @@ class CineHubComposeShellActivityTest {
                 "rail=$rail content=$mainContent",
             mainContent.left >= rail.right - 1f
         )
+
+        val categoryActions = composeRule.onNodeWithTag("compose-tv-category-actions")
+            .fetchSemanticsNode().boundsInRoot
+        val firstCategory = composeRule.onNodeWithTag("compose-category-movie")
+            .fetchSemanticsNode().boundsInRoot
+        val lastCategory = composeRule.onNodeWithTag("compose-category-anime")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Category actions must use the measured main-content width: " +
+                "actions=$categoryActions content=$mainContent",
+            kotlin.math.abs(categoryActions.width - mainContent.width) <= 1f
+        )
+        assertTrue(
+            "Category actions must remain inside their measured parent: " +
+                "actions=$categoryActions first=$firstCategory last=$lastCategory",
+            firstCategory.left >= categoryActions.left - 1f &&
+                lastCategory.right <= categoryActions.right + 1f
+        )
     }
 
     @Test
