@@ -133,6 +133,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
