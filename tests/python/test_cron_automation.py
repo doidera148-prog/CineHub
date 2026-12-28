@@ -38,7 +38,7 @@ class CronWorkflowTests(unittest.TestCase):
                     self.assertNotEqual(fields[0], "0", path.name)
         self.assertEqual(
             scheduled,
-            ["build.yml", "cleanup-actions.yml", "codeql.yml"],
+            ["beta-after-merge.yml", "build.yml", "cleanup-actions.yml", "codeql.yml"],
             "Atualize esta lista quando um workflow ganhar ou perder schedule.",
         )
 
@@ -109,10 +109,17 @@ class CronWorkflowTests(unittest.TestCase):
         )
         self.assertIn("python3 .github/scripts/prune_release_tags.py", workflow)
         expected_release_channel = (
-            "RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}"
+            "RELEASE_CHANNEL: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') "
+            "|| (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) "
+            "&& 'beta' || 'stable' }}"
         )
         self.assertIn(expected_release_channel, workflow)
         self.assertIn('"$RELEASE_CHANNEL" > "$obsolete_tags"', workflow)
+        self.assertIn(
+            "steps.stable-gate.outputs.should_publish == 'true' && !(github.event_name == 'push'",
+            workflow,
+        )
+        self.assertIn("'[updater-homologation]'", workflow)
         self.assertEqual(
             workflow.count("python3 .github/scripts/prune_release_tags.py"), 1
         )

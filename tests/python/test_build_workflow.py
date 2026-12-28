@@ -245,6 +245,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_lint_checks_workflow_and_runs_python_suite_exactly_once(self):
         lint = job_block(self.workflow, "lint")
+        self.assertIn(".github/workflows/beta-after-merge.yml", lint)
         checks = (
             "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check",
             "prettier@3.6.2",
@@ -1440,6 +1441,68 @@ fi
             with self.subTest(required=required):
                 self.assertIn(required, desktop)
 
+    def test_merged_pull_request_dispatches_gated_beta_build(self):
+        trigger = (ROOT / ".github" / "workflows" / "beta-after-merge.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pull_request_target:", trigger)
+        self.assertIn("types: [closed]", trigger)
+        self.assertIn("github.event.pull_request.merged == true", trigger)
+        self.assertIn("github.event.pull_request.base.ref == 'main'", trigger)
+        self.assertIn("actions: write", trigger)
+        self.assertIn("pull-requests: read", trigger)
+        self.assertIn("gh api --paginate --jq '.[].filename'", trigger)
+        self.assertIn("*.md", trigger)
+        self.assertIn("dispatch_beta=true", trigger)
+        self.assertIn("steps.changes.outputs.dispatch_beta == 'false'", trigger)
+        self.assertIn('- cron: "13 * * * *"', trigger)
+        self.assertIn("github.event_name == 'schedule'", trigger)
+        self.assertIn(
+            "actions/workflows/build.yml/runs?branch=main&per_page=100", trigger
+        )
+        self.assertIn("target_commitish", trigger)
+        self.assertIn(
+            '"queued", "in_progress", "waiting", "requested", "pending"', trigger
+        )
+        self.assertIn("steps.reconcile.outputs.dispatch_beta == 'true'", trigger)
+        self.assertNotIn("actions/checkout", trigger)
+        self.assertIn(
+            "gh workflow run build.yml --repo",
+            trigger,
+        )
+        self.assertIn("-f publish_beta=true", trigger)
+        self.assertIn(
+            "default: false",
+            self.workflow,
+        )
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
+            job_block(self.workflow, "release"),
+        )
+        self.assertIn("PUBLISH_BETA_INPUT: ${{ inputs.publish_beta }}", self.workflow)
+        self.assertIn("CHECKOUT_REF: ${{ github.ref }}", self.workflow)
+        self.assertIn(
+            'if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$PUBLISH_BETA_INPUT" = "true" ] && [ "$CHECKOUT_REF" != "refs/heads/main" ]; then',
+            self.workflow,
+        )
+        self.assertNotIn(
+            "(github.event_name == 'workflow_dispatch' && inputs.publish_beta)",
+            self.workflow,
+        )
+        release = job_block(self.workflow, "release")
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && format('beta-build-{0}', github.run_number)",
+            release,
+        )
+        self.assertIn(
+            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}",
+            release,
+        )
+        self.assertIn(
+            "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
+            release,
+        )
+
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
         self.assertIn("github.event_name == 'schedule'", release)
@@ -1448,7 +1511,10 @@ fi
         self.assertIn(
             "github.event_name == 'push' && github.ref == 'refs/heads/main'", release
         )
-        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
+            release,
+        )
         self.assertIn("always()", release)
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
@@ -1478,10 +1544,17 @@ fi
         )
         self.assertIn("releases/generate-notes", release)
         self.assertIn("format('CineHub {0} Beta (build {1})'", release)
-        self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
+        self.assertIn(
+            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}",
+            release,
+        )
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
         self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
+        self.assertIn(
+            "steps.stable-gate.outputs.should_publish == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater'",
+            release,
+        )
         self.assertNotIn("--cleanup-tag", release)
         self.assertIn("isPrerelease == false", self.workflow)
         cleanup_script = (
@@ -2101,8 +2174,6 @@ fi
         # A inspeção da AST evita o problema do YAML 1.1 converter a chave "on" em booleano.
         ruby_check = r"""
 require "psych"
-root = Psych.parse_file(ARGV.fetch(0)).root
-abort "build.yml está vazio" unless root
 def inspect_node(node, path = "$")
   return unless node
   if node.is_a?(Psych::Nodes::Mapping)
@@ -2119,10 +2190,20 @@ def inspect_node(node, path = "$")
     Array(node.children).each_with_index { |child, index| inspect_node(child, "#{path}[#{index}]") }
   end
 end
-inspect_node(root)
+ARGV.each do |path|
+  root = Psych.parse_file(path).root
+  abort "#{path} está vazio" unless root
+  inspect_node(root, path)
+end
 """
         result = subprocess.run(
-            ["ruby", "-e", ruby_check, str(WORKFLOW)],
+            [
+                "ruby",
+                "-e",
+                ruby_check,
+                str(WORKFLOW),
+                str(ROOT / ".github" / "workflows" / "beta-after-merge.yml"),
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -2255,7 +2336,10 @@ inspect_node(root)
             "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
             release,
         )
-        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
+            release,
+        )
         manifest = (ROOT / ".github/scripts/generate-updater-manifest.py").read_text(
             encoding="utf-8"
         )

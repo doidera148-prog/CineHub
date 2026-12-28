@@ -1,0 +1,116 @@
+name: Publish Beta after merge
+
+on:
+  pull_request_target:
+    types: [closed]
+  schedule:
+    - cron: "13 * * * *"
+      timezone: "America/Maceio"
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  dispatch-beta:
+    if: ${{ github.event_name == 'schedule' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main') }}
+    runs-on: ubuntu-24.04
+    steps:
+      # pull_request_target supplies write permissions for fork PRs. Do not
+      # checkout or execute PR code in this privileged workflow.
+      - name: Detectar se o push já dispara o build de Beta
+        if: github.event_name == 'pull_request_target'
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          changed_files="$(gh api --paginate --jq '.[].filename' "repos/$GH_REPOSITORY/pulls/$PR_NUMBER/files")"
+          if [[ -z "$changed_files" ]]; then
+            echo "::error::A API do GitHub não retornou os arquivos alterados da PR #$PR_NUMBER."
+            exit 1
+          fi
+
+          # build.yml ignores **.md on push. Dispatch only for documentation-only
+          # merges, so normal code merges do not start a duplicate release matrix.
+          dispatch_beta=false
+          while IFS= read -r file; do
+            [[ -n "$file" ]] || continue
+            case "$file" in
+              *.md) ;;
+              *) dispatch_beta=true; break ;;
+            esac
+          done <<< "$changed_files"
+
+          echo "dispatch_beta=$dispatch_beta" >> "$GITHUB_OUTPUT"
+          if [[ "$dispatch_beta" == "true" ]]; then
+            echo "O push da main já cobre esta PR; não será criado um segundo build."
+          else
+            echo "PR somente documental; o push é ignorado por paths-ignore e será feito dispatch da Beta."
+          fi
+
+      - name: Disparar pipeline completo de Beta para PR somente documental
+        if: ${{ github.event_name == 'pull_request_target' && steps.changes.outputs.dispatch_beta == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run build.yml --repo "$GH_REPOSITORY" --ref main -f publish_beta=true
+          echo "Pipeline de Beta disparado para main."
+
+      # Reconciliation handles merges made with GITHUB_TOKEN, which suppresses
+      # push and pull_request_target events. It also recovers failed Beta builds.
+      - name: Verificar se a main necessita de nova Beta
+        if: github.event_name == 'schedule'
+        id: reconcile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          main_sha="$(gh api "repos/$GH_REPOSITORY/commits/main" --jq '.sha')"
+          latest_beta_sha="$(gh api "repos/$GH_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.prerelease == true and .draft == false and (.tag_name | startswith("beta-build-")))][0].target_commitish // empty')"
+          runs_file="$(mktemp)"
+          trap 'rm -f "$runs_file"' EXIT
+          gh api "repos/$GH_REPOSITORY/actions/workflows/build.yml/runs?branch=main&per_page=100" > "$runs_file"
+
+          inflight="$(python3 - "$main_sha" "$runs_file" <<'PY'
+          import json
+          import sys
+
+          main_sha, runs_path = sys.argv[1:]
+          with open(runs_path, encoding="utf-8") as stream:
+              runs = json.load(stream).get("workflow_runs", [])
+          active = any(
+              run.get("head_sha") == main_sha
+              and run.get("status") in {"queued", "in_progress", "waiting", "requested", "pending"}
+              for run in runs
+          )
+          print("true" if active else "false")
+          PY
+          )"
+
+          dispatch_beta=false
+          if [[ "$latest_beta_sha" != "$main_sha" && "$inflight" == "false" ]]; then
+            dispatch_beta=true
+          fi
+          echo "dispatch_beta=$dispatch_beta" >> "$GITHUB_OUTPUT"
+          if [[ "$dispatch_beta" == "true" ]]; then
+            echo "Não existe Beta publicada para $main_sha e não há build em andamento."
+          else
+            echo "A main já possui Beta correspondente ou um build está em andamento."
+          fi
+
+      - name: Recuperar publicação Beta ausente na main
+        if: ${{ github.event_name == 'schedule' && steps.reconcile.outputs.dispatch_beta == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run build.yml --repo "$GH_REPOSITORY" --ref main -f publish_beta=true
+          echo "Pipeline de recuperação de Beta disparado para main."
