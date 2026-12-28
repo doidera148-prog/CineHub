@@ -45,13 +45,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           IS_STABLE_TRIGGER: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
-          IS_BETA_TRIGGER: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}
+          IS_BETA_TRIGGER: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}
+          PUBLISH_BETA_INPUT: ${{ inputs.publish_beta }}
+          CHECKOUT_REF: ${{ github.ref }}
           IS_UPDATER_HOMOLOGATION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           current_version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json", encoding="utf-8"))["version"])')
           should_release=true
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$PUBLISH_BETA_INPUT" = "true" ] && [ "$CHECKOUT_REF" != "refs/heads/main" ]; then
+            echo "::error::A publicação Beta manual só é permitida a partir da branch main."
+            exit 1
+          fi
 
           if [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/feat/windows-auto-updater" ] && [ "$IS_UPDATER_HOMOLOGATION" != "true" ]; then
             should_release=false
@@ -420,7 +427,7 @@ jobs:
       # Somente Stable, Beta da main e homologação explicitamente marcada podem assinar.
       # PRs e dispatches sem publicação nunca recebem as chaves nem geram artefatos .sig.
       - name: Desativar artefatos assinados em builds sem publicação autorizada
-        if: ${{ ! (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) }}
+        if: ${{ ! (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) }}
         shell: bash
         run: |
           python3 - <<'PY'
@@ -433,7 +440,7 @@ jobs:
           path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
           PY
       - name: Validar chaves de assinatura do atualizador
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -569,8 +576,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: cargo tauri build
       - name: Gerar pacote Windows com player libmpv
         if: matrix.platform == 'windows-latest'
@@ -578,8 +585,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))))) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: cargo tauri build --config tauri.windows.conf.json --features mpv
       - name: Verificar se o instalador desktop foi gerado
         shell: bash
@@ -1474,10 +1481,10 @@ jobs:
   release:
     # Pushes na main publicam Beta; schedule e watchdog externo publicam Stable.
     # Pull requests apenas validam, sem publicar artefatos como release.
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && (needs.android.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android.result == 'skipped')) && (needs.android-tests.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android-tests.result == 'skipped')) }}
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]'))) && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.should_release == 'true' && needs.test.result == 'success' && needs.lint.result == 'success' && needs.web-smoke.result == 'success' && needs.desktop.result == 'success' && (needs.android.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android.result == 'skipped')) && (needs.android-tests.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && needs.android-tests.result == 'skipped')) }}
     needs: [prepare-release, test, lint, web-smoke, desktop, android, android-tests]
     concurrency:
-      group: cinehub-release-${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && 'beta' || 'stable' }}
+      group: cinehub-release-${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && 'beta' || 'stable' }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
@@ -1491,7 +1498,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          IS_BETA_TRIGGER: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}
+          IS_BETA_TRIGGER: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -1529,7 +1536,7 @@ jobs:
           path: artifacts
       # Stable, Beta e homologação geram manifestos assinados independentes.
       - name: Instalar minisign para validar criptograficamente os artefatos
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1554,10 +1561,10 @@ jobs:
           echo "$install_dir" >> "$GITHUB_PATH"
           "$install_dir/minisign" -v
       - name: Gerar manifesto assinado do atualizador Stable ou homologação
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')))) }}
         env:
           APP_VERSION: ${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python3 .github/scripts/generate-updater-manifest.py
       - name: Listar arquivos
@@ -1567,9 +1574,9 @@ jobs:
         if: steps.stable-gate.outputs.should_publish == 'true'
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
-          name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
-          prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}
+          tag_name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && 'updater-homologation' || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && format('beta-build-{0}', github.run_number)) || format('build-{0}', github.run_number) }}
+          name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]') && format('CineHub {0}', needs.prepare-release.outputs.version) || (((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && format('CineHub {0} Beta (build {1})', needs.prepare-release.outputs.version, github.run_number)) || format('CineHub {0}', needs.prepare-release.outputs.version) }}
+          prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main') }}
           make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
           target_commitish: ${{ github.sha }}
           overwrite_files: true
@@ -1587,7 +1594,7 @@ jobs:
             artifacts/**/*.idsig
           fail_on_unmatched_files: false
       - name: Atualizar manifesto do canal Beta
-        if: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && steps.stable-gate.outputs.should_publish == 'true' }}
+        if: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && steps.stable-gate.outputs.should_publish == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1598,10 +1605,10 @@ jobs:
           fi
           gh release upload beta latest.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: Limpar releases antigas (manter as 10 mais recentes)
-        if: steps.stable-gate.outputs.should_publish == 'true'
+        if: ${{ steps.stable-gate.outputs.should_publish == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_CHANNEL: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && 'beta' || 'stable' }}
+          RELEASE_CHANNEL: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main')) && 'beta' || 'stable' }}
         run: |
           set -euo pipefail
           releases_json="$(mktemp)"
