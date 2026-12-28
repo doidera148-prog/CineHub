@@ -136,6 +136,8 @@ import coil.compose.SubcomposeAsyncImageContent
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+private fun catalogItemTag(itemId: String) = "compose-tv-catalog-item-$itemId"
+
 private const val FIRST_ITEM_TAG = "compose-tv-first-catalog-item"
 private const val SECOND_ITEM_TAG = "compose-tv-second-catalog-item"
 private fun catalogRowTag(identity: String) = "compose-tv-catalog-row-$identity"
@@ -4937,7 +4939,7 @@ internal fun CineHubTvSessionScreen(
     val catalogRowStates = remember {
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
-    val catalogFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val focusMap = remember { mutableMapOf<String, FocusRequester>() }
     var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
@@ -5016,18 +5018,18 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 rowState?.scrollToItem(itemIndex)
-                var itemFocusRequester = catalogFocusRequesters[itemKey]
+                var itemFocusRequester = focusMap[itemKey]
                 repeat(12) {
                     if (itemFocusRequester == null) {
                         withFrameNanos { }
-                        itemFocusRequester = catalogFocusRequesters[itemKey]
+                        itemFocusRequester = focusMap[itemKey]
                     }
                 }
                 var focusRequestAttempts = 0
                 for (attempt in 0 until 12) {
                     if (catalogRestoreCompletedKey == itemKey) break
                     withFrameNanos { }
-                    val attachedRequester = catalogFocusRequesters[itemKey]
+                    val attachedRequester = focusMap[itemKey]
                     if (attachedRequester != null) {
                         itemFocusRequester = attachedRequester
                         focusRequestAttempts += 1
@@ -6070,6 +6072,8 @@ internal fun CineHubTvSessionScreen(
                                                 val catalogCardSpacingDp =
                                                     (maxWidth.value * 0.0167f).roundToInt()
                                                 val inset = (catalogCardSpacingDp / 2).dp
+                                                val previewInset = catalogCardSpacingDp / 2
+                                                val previewGap = catalogHeaderSpacingDp / 3
                                                 val rowTag = catalogRowTag(catalogIdentity)
                                                 val t = TvMaterialTheme.typography.titleMedium
                                                 val s = TvMaterialTheme.typography.bodySmall
@@ -6086,187 +6090,203 @@ internal fun CineHubTvSessionScreen(
                                                         catalogCardSpacingDp.dp
                                                     )
                                                 ) {
-                                                itemsIndexed(
-                                                    catalog.items,
-                                                    key = { _, item ->
-                                                        catalogItemFocusKey(catalogIdentity, item)
-                                                    }
-                                                ) { itemIndex, item ->
-                                                    val itemKey =
-                                                        catalogItemFocusKey(catalogIdentity, item)
-                                                    val itemFocusRequester = when {
-                                                        catalogIndex == firstVisibleCatalogIndex &&
-                                                            itemIndex == 0 ->
-                                                            firstCatalogItemFocusRequester
-                                                        catalogIndex == firstVisibleCatalogIndex &&
-                                                            itemIndex == 1 ->
-                                                            secondCatalogItemFocusRequester
-                                                        else -> remember(itemKey) {
-                                                            FocusRequester()
+                                                    itemsIndexed(
+                                                        catalog.items,
+                                                        key = { _, item ->
+                                                            catalogItemFocusKey(
+                                                                catalogIdentity,
+                                                                item
+                                                            )
                                                         }
-                                                    }
-                                                    DisposableEffect(itemKey, itemFocusRequester) {
-                                                        onDispose {
-                                                            if (
-                                                                catalogFocusRequesters[itemKey] ===
-                                                                itemFocusRequester
-                                                            ) {
-                                                                catalogFocusRequesters
-                                                                    .remove(itemKey)
+                                                    ) { itemIndex, item ->
+                                                        val itemKey =
+                                                            catalogItemFocusKey(
+                                                                catalogIdentity,
+                                                                item
+                                                            )
+                                                        val isFirstSection =
+                                                            catalogIndex ==
+                                                                firstVisibleCatalogIndex
+                                                        val itemFocusRequester = when {
+                                                            isFirstSection &&
+                                                                itemIndex == 0 ->
+                                                                firstCatalogItemFocusRequester
+                                                            isFirstSection &&
+                                                                itemIndex == 1 ->
+                                                                secondCatalogItemFocusRequester
+                                                            else -> remember(itemKey) {
+                                                                FocusRequester()
                                                             }
                                                         }
-                                                    }
-                                                    var cardFocused by remember(itemKey) {
-                                                        mutableStateOf(false)
-                                                    }
-                                                    val target = firstCatalogItemFocusRequester
-                                                    val catalogFocusModifier = when {
-                                                        catalogIndex == firstVisibleCatalogIndex &&
-                                                            itemIndex == 0 ->
-                                                            Modifier.dpadRoute(
-                                                                up = categoryFocusRequesters[
-                                                                    lastFocusedCategoryIndex
-                                                                        .coerceIn(
-                                                                            0,
-                                                                            2
-                                                                        )
-                                                                ]
-                                                            )
-                                                        catalogIndex == firstVisibleCatalogIndex &&
-                                                            itemIndex == 1 ->
-                                                            Modifier.dpadRoute(
-                                                                left = target
-                                                            )
-                                                        else -> Modifier
-                                                    }
-                                                    val cardHasPreview = item.genres.isNotEmpty() ||
-                                                        item.rating.isNotBlank()
-                                                    val titleTag = catalogTitleTag(item.id)
-                                                    val subtitleTag = catalogSubtitleTag(item.id)
-                                                    val isLast =
-                                                        itemKey == lastFocusedCatalogItemKey
-                                                    ClassicCard(
-                                                        onClick = {
-                                                            catalogListFocusRequester
-                                                                .saveFocusedChild()
-                                                            rootFocusRequester.saveFocusedChild()
-                                                            onSelect(item)
-                                                        },
-                                                        // Keep measured and drawn bounds aligned.
-                                                        // Preserve the TV Material focus border.
-                                                        scale = TvCardDefaults.scale(
-                                                            focusedScale = 1f
-                                                        ),
-                                                        image = {
-                                                            CineHubTvCatalogImage(
-                                                                item = item,
-                                                                modifier = Modifier.fillMaxWidth()
-                                                            )
-                                                        },
-                                                        title = {
-                                                            TvText(
-                                                                item.title,
-                                                                color = Color.White,
-                                                                style = t,
-                                                                modifier = Modifier
-                                                                    .padding(
-                                                                        horizontal =
-                                                                            inset
-                                                                    )
-                                                                    .testTag(
-                                                                        titleTag
-                                                                    )
-                                                            )
-                                                        },
-                                                        subtitle = {
-                                                            if (item.subtitle.isNotBlank()) {
+                                                        DisposableEffect(
+                                                            itemKey,
+                                                            itemFocusRequester
+                                                        ) {
+                                                            onDispose {
+                                                                if (
+                                                                    focusMap[itemKey] ===
+                                                                    itemFocusRequester
+                                                                ) {
+                                                                    focusMap
+                                                                        .remove(itemKey)
+                                                                }
+                                                            }
+                                                        }
+                                                        var cardFocused by remember(itemKey) {
+                                                            mutableStateOf(false)
+                                                        }
+                                                        val target = firstCatalogItemFocusRequester
+                                                        val catalogFocusModifier = when {
+                                                            isFirstSection &&
+                                                                itemIndex == 0 ->
+                                                                Modifier.dpadRoute(
+                                                                    up = categoryFocusRequesters[
+                                                                        lastFocusedCategoryIndex
+                                                                            .coerceIn(
+                                                                                0,
+                                                                                2
+                                                                            )
+                                                                    ]
+                                                                )
+                                                            isFirstSection &&
+                                                                itemIndex == 1 ->
+                                                                Modifier.dpadRoute(
+                                                                    left = target
+                                                                )
+                                                            else -> Modifier
+                                                        }
+                                                        val canRestoreFirstItem =
+                                                            catalogItemPositionToRestore == null
+                                                        val focusTarget =
+                                                            "catalog:$catalogIndex:$itemIndex"
+                                                        val cardHasPreview =
+                                                            item.genres.isNotEmpty() ||
+                                                            item.rating.isNotBlank()
+                                                        val titleTag = catalogTitleTag(item.id)
+                                                        val subtitleTag =
+                                                            catalogSubtitleTag(item.id)
+                                                        val isLast =
+                                                            itemKey == lastFocusedCatalogItemKey
+                                                        ClassicCard(
+                                                            onClick = {
+                                                                catalogListFocusRequester
+                                                                    .saveFocusedChild()
+                                                                rootFocusRequester
+                                                                    .saveFocusedChild()
+                                                                onSelect(item)
+                                                            },
+                                                            // Keep measured bounds aligned.
+                                                            // Keep focus border visible.
+                                                            scale = TvCardDefaults.scale(
+                                                                focusedScale = 1f
+                                                            ),
+                                                            image = {
+                                                                CineHubTvCatalogImage(
+                                                                    item = item,
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                )
+                                                            },
+                                                            title = {
                                                                 TvText(
-                                                                    item.subtitle,
-                                                                    color = Color.LightGray,
-                                                                    style = s,
+                                                                    item.title,
+                                                                    color = Color.White,
+                                                                    style = t,
                                                                     modifier = Modifier
                                                                         .padding(
                                                                             horizontal =
                                                                                 inset
                                                                         )
                                                                         .testTag(
-                                                                            subtitleTag
+                                                                            titleTag
                                                                         )
                                                                 )
-                                                            }
-                                                        },
-                                                        description = {
-                                                            if (cardFocused && cardHasPreview) {
-                                                                CineHubTvCatalogPreview(
-                                                                    item = item,
-                                                                    horizontalPaddingDp =
-                                                                        catalogCardSpacingDp / 2,
-                                                                    verticalSpacingDp =
-                                                                        catalogHeaderSpacingDp / 3
-                                                                )
-                                                            }
-                                                        },
-                                                        modifier = Modifier
-                                                            .fillParentMaxWidth(fraction = 0.154f)
-                                                            .focusRequester(itemFocusRequester)
-                                                            .then(catalogFocusModifier)
-                                                            .onGloballyPositioned {
-                                                                catalogFocusRequesters[itemKey] =
-                                                                    itemFocusRequester
-                                                                if (
-                                                                    snapshot.screen == "home" &&
-                                                                    lastFocusedHomeTarget ==
-                                                                    "catalog" &&
-                                                                    catalogItemPositionToRestore ==
-                                                                    null &&
-                                                                    catalogIndex ==
-                                                                    firstVisibleCatalogIndex &&
-                                                                    itemIndex == 0
-                                                                ) {
-                                                                    initialFocusTarget = target
-                                                                }
-                                                            }
-                                                            .onFocusChanged { state ->
-                                                                cardFocused = state.isFocused
-                                                                if (
-                                                                    state.isFocused &&
-                                                                    (
-                                                                        !restoringCatalogItem ||
-                                                                            isLast
-                                                                        )
-                                                                ) {
-                                                                    focusedDpadTarget =
-                                                                        "catalog:" +
-                                                                        "$catalogIndex:$itemIndex"
-                                                                    lastFocusedHomeTarget =
-                                                                        "catalog"
-                                                                    lastFocusedCatalogItemKey =
-                                                                        itemKey
-                                                                    catalogRestoreCompletedKey =
-                                                                        itemKey
-                                                                    Log.i(
-                                                                        "CineHubFocusDiag",
-                                                                        "focus=$itemKey"
+                                                            },
+                                                            subtitle = {
+                                                                if (item.subtitle.isNotBlank()) {
+                                                                    TvText(
+                                                                        item.subtitle,
+                                                                        color = Color.LightGray,
+                                                                        style = s,
+                                                                        modifier = Modifier
+                                                                            .padding(
+                                                                                horizontal =
+                                                                                    inset
+                                                                            )
+                                                                            .testTag(
+                                                                                subtitleTag
+                                                                            )
                                                                     )
                                                                 }
-                                                            }
-                                                            .testTag(
-                                                                when {
-                                                                    catalogIndex ==
-                                                                        firstVisibleCatalogIndex &&
-                                                                        itemIndex == 0 ->
-                                                                        FIRST_ITEM_TAG
-                                                                    catalogIndex ==
-                                                                        firstVisibleCatalogIndex &&
-                                                                        itemIndex == 1 ->
-                                                                        SECOND_ITEM_TAG
-                                                                    else ->
-                                                                        "compose-tv-catalog-item-" +
-                                                                            item.id
+                                                            },
+                                                            description = {
+                                                                if (cardFocused && cardHasPreview) {
+                                                                    CineHubTvCatalogPreview(
+                                                                        item = item,
+                                                                        horizontalPaddingDp =
+                                                                            previewInset,
+                                                                        verticalSpacingDp =
+                                                                            previewGap
+                                                                    )
                                                                 }
-                                                            )
-                                                    )
-                                                }
+                                                            },
+                                                            modifier = Modifier
+                                                                .fillParentMaxWidth(
+                                                                    fraction = 0.154f
+                                                                )
+                                                                .focusRequester(itemFocusRequester)
+                                                                .then(catalogFocusModifier)
+                                                                .onGloballyPositioned {
+                                                                    focusMap[itemKey] =
+                                                                        itemFocusRequester
+                                                                    if (
+                                                                        snapshot.screen == "home" &&
+                                                                        lastFocusedHomeTarget ==
+                                                                        "catalog" &&
+                                                                        canRestoreFirstItem &&
+                                                                        isFirstSection &&
+                                                                        itemIndex == 0
+                                                                    ) {
+                                                                        initialFocusTarget = target
+                                                                    }
+                                                                }
+                                                                .onFocusChanged { state ->
+                                                                    cardFocused = state.isFocused
+                                                                    if (
+                                                                        state.isFocused &&
+                                                                        (
+                                                                            !restoringCatalogItem ||
+                                                                                isLast
+                                                                            )
+                                                                    ) {
+                                                                        focusedDpadTarget =
+                                                                            focusTarget
+                                                                        lastFocusedHomeTarget =
+                                                                            "catalog"
+                                                                        lastFocusedCatalogItemKey =
+                                                                            itemKey
+                                                                        catalogRestoreCompletedKey =
+                                                                            itemKey
+                                                                        Log.i(
+                                                                            "CineHubFocusDiag",
+                                                                            "focus=$itemKey"
+                                                                        )
+                                                                    }
+                                                                }
+                                                                .testTag(
+                                                                    when {
+                                                                        isFirstSection &&
+                                                                            itemIndex == 0 ->
+                                                                            FIRST_ITEM_TAG
+                                                                        isFirstSection &&
+                                                                            itemIndex == 1 ->
+                                                                            SECOND_ITEM_TAG
+                                                                        else ->
+                                                                            catalogItemTag(item.id)
+                                                                    }
+                                                                )
+                                                        )
+                                                    }
                                             }
                                         }
                                     }
