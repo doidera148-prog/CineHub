@@ -2,6 +2,7 @@ package com.cinehub.exoplayer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlin.math.roundToInt
 import org.junit.Test
 
 class CineHubTvDisplayAdapterTest {
