@@ -6063,7 +6063,7 @@ internal fun CineHubTvSessionScreen(
                                                 // poster, title, subtitle and metadata preview.
                                                 // The nested LazyRow otherwise clips the expanded
                                                 // description against its initially measured height.
-                                                .heightIn(min = 300.dp)
+                                                .heightIn(min = 340.dp)
                                                 .focusGroup()
                                                 .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                             horizontalArrangement = Arrangement.spacedBy(
