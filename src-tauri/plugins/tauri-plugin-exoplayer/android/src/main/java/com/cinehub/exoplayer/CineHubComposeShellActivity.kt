@@ -3830,6 +3830,7 @@ internal fun CineHubPlatformSessionScreen(
                                         ) {
                                             Text("Ver detalhes", fontWeight = FontWeight.Bold)
                                         }
+                                        }
                                     }
                                 }
                             }
@@ -6017,19 +6018,23 @@ internal fun CineHubTvSessionScreen(
                                             )
                                         }
                                     } else {
-                                        LazyRow(
-                                            state = rowState,
-                                            contentPadding = PaddingValues(
-                                                horizontal = (displayProfile.catalogCardSpacingDp / 2).dp
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .focusGroup()
-                                                .testTag("compose-tv-catalog-row-$catalogIdentity"),
-                                            horizontalArrangement = Arrangement.spacedBy(
-                                                displayProfile.catalogCardSpacingDp.dp
-                                            )
-                                        ) {
+                                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                            // Measure catalog gutters against this LazyRow viewport.
+                                            val catalogCardSpacingDp =
+                                                (maxWidth.value * 0.0167f).roundToInt()
+                                            LazyRow(
+                                                state = rowState,
+                                                contentPadding = PaddingValues(
+                                                    horizontal = (catalogCardSpacingDp / 2).dp
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusGroup()
+                                                    .testTag("compose-tv-catalog-row-$catalogIdentity"),
+                                                horizontalArrangement = Arrangement.spacedBy(
+                                                    catalogCardSpacingDp.dp
+                                                )
+                                            ) {
                                             itemsIndexed(
                                                 catalog.items,
                                                 key = { _, item ->
@@ -6105,7 +6110,7 @@ internal fun CineHubTvSessionScreen(
                                                             modifier = Modifier
                                                                 .padding(
                                                                     horizontal =
-                                                                        (displayProfile.catalogCardSpacingDp / 2).dp
+                                                                        (catalogCardSpacingDp / 2).dp
                                                                 )
                                                                 .testTag(
                                                                     "compose-tv-catalog-title-" +
@@ -6123,7 +6128,7 @@ internal fun CineHubTvSessionScreen(
                                                                 modifier = Modifier
                                                                     .padding(
                                                                         horizontal =
-                                                                            (displayProfile.catalogCardSpacingDp / 2).dp
+                                                                            (catalogCardSpacingDp / 2).dp
                                                                     )
                                                                     .testTag(
                                                                         "compose-tv-catalog-" +
@@ -6137,7 +6142,7 @@ internal fun CineHubTvSessionScreen(
                                                             CineHubTvCatalogPreview(
                                                                 item = item,
                                                                 horizontalPaddingDp =
-                                                                    displayProfile.catalogCardSpacingDp / 2,
+                                                                    catalogCardSpacingDp / 2,
                                                                 verticalSpacingDp =
                                                                     displayProfile.catalogHeaderSpacingDp / 3
                                                             )
@@ -6188,6 +6193,7 @@ internal fun CineHubTvSessionScreen(
                                                                 )
                                                             }
                                                         }
+                                                        .testTag("compose-tv-catalog-card-" + item.id)
                                                         .testTag(
                                                             when {
                                                                 catalogIndex ==
