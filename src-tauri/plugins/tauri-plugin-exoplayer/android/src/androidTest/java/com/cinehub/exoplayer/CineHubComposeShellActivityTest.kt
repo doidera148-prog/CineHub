@@ -340,7 +340,7 @@ class CineHubComposeShellActivityTest {
 
         val row = composeRule.onNodeWithTag("compose-tv-catalog-row-measured-catalog")
             .fetchSemanticsNode().boundsInRoot
-        val card = composeRule.onNodeWithTag("compose-tv-catalog-item-measured-card-1")
+        val card = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
             .fetchSemanticsNode().boundsInRoot
         val expectedWidth = row.width * 0.154f
 
