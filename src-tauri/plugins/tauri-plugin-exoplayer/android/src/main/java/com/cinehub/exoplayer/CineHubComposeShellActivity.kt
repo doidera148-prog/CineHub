@@ -5313,11 +5313,11 @@ internal fun CineHubTvSessionScreen(
                             heroHeightDp = maxHeight.value.roundToInt(),
                             isCompact = compactHero,
                             heroCopyHorizontalPaddingDp =
-                                displayProfile.heroCopyHorizontalPaddingDp,
+                                (maxWidth.value * 0.025f).roundToInt(),
                             heroCopyVerticalPaddingDp =
-                                displayProfile.heroCopyVerticalPaddingDp,
-                            heroContentSpacingDp = displayProfile.heroContentSpacingDp,
-                            heroLogoHeightDp = displayProfile.heroLogoHeightDp,
+                                (maxHeight.value * 0.06f).roundToInt(),
+                            heroContentSpacingDp = (maxHeight.value * 0.06f).roundToInt(),
+                            heroLogoHeightDp = (maxHeight.value * 0.32f).roundToInt(),
                             focusRequester = featuredFocusRequester,
                             onFocusUp = firstFocusRequester,
                             onFocusDown = categoryFocusRequesters[
