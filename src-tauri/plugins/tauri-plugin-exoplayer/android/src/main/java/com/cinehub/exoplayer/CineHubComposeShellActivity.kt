@@ -4473,11 +4473,16 @@ private fun CineHubTvCatalogImage(item: PreviewItem, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun CineHubTvCatalogPreview(item: PreviewItem, modifier: Modifier = Modifier) {
+private fun CineHubTvCatalogPreview(
+    item: PreviewItem,
+    horizontalPaddingDp: Int,
+    verticalSpacingDp: Int,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = modifier.padding(horizontal = 6.dp)
+        modifier = modifier.padding(horizontal = horizontalPaddingDp.dp)
             .testTag("compose-tv-card-preview-${item.id}"),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(verticalSpacingDp.dp)
     ) {
         if (item.genres.isNotEmpty()) {
             TvText(
@@ -6002,7 +6007,9 @@ internal fun CineHubTvSessionScreen(
                                     } else {
                                         LazyRow(
                                             state = rowState,
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            contentPadding = PaddingValues(
+                                                horizontal = (displayProfile.catalogCardSpacingDp / 2).dp
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .focusGroup()
@@ -6086,7 +6093,10 @@ internal fun CineHubTvSessionScreen(
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier
-                                                                .padding(horizontal = 6.dp)
+                                                                .padding(
+                                                                    horizontal =
+                                                                        (displayProfile.catalogCardSpacingDp / 2).dp
+                                                                )
                                                                 .testTag(
                                                                     "compose-tv-catalog-title-" +
                                                                         item.id
@@ -6103,7 +6113,10 @@ internal fun CineHubTvSessionScreen(
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier
-                                                                    .padding(horizontal = 6.dp)
+                                                                    .padding(
+                                                                        horizontal =
+                                                                            (displayProfile.catalogCardSpacingDp / 2).dp
+                                                                    )
                                                                     .testTag(
                                                                         "compose-tv-catalog-" +
                                                                             "subtitle-${item.id}"
@@ -6113,7 +6126,13 @@ internal fun CineHubTvSessionScreen(
                                                     },
                                                     description = {
                                                         if (cardFocused && cardHasPreview) {
-                                                            CineHubTvCatalogPreview(item = item)
+                                                            CineHubTvCatalogPreview(
+                                                                item = item,
+                                                                horizontalPaddingDp =
+                                                                    displayProfile.catalogCardSpacingDp / 2,
+                                                                verticalSpacingDp =
+                                                                    displayProfile.catalogHeaderSpacingDp / 3
+                                                            )
                                                         }
                                                     },
                                                     modifier = Modifier
