@@ -6144,7 +6144,8 @@ internal fun CineHubTvSessionScreen(
                                                         onSelect(item)
                                                     },
                                                     scale = TvCardDefaults.scale(
-                                                        focusedScale = CINEHUB_TV_CATALOG_FOCUSED_SCALE
+                                                        focusedScale =
+                                                            CINEHUB_TV_CATALOG_FOCUSED_SCALE
                                                     ),
                                                     image = {
                                                         CineHubTvCatalogImage(

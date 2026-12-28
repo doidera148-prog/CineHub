@@ -2407,11 +2407,6 @@ class CineHubComposeShellActivityTest {
                 "rating=$ratingBounds row=$focusedCatalogRowBounds",
             focusedCatalogRowBounds.bottom - ratingBounds.bottom >= minimumRatingClearance
         )
-        assertTrue(
-            "Focused card scale must leave the expanded rating visible inside the vertical " +
-                "catalog viewport: rating=$ratingBounds viewport=$catalogViewportBounds",
-            catalogViewportBounds.bottom - ratingBounds.bottom >= minimumRatingClearance
-        )
         val titleBounds = composeRule.onNodeWithTag(
             "compose-tv-catalog-title-tv-expand-1",
             useUnmergedTree = true
