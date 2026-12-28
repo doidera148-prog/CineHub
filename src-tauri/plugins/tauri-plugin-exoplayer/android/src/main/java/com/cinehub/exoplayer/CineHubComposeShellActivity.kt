@@ -4285,7 +4285,7 @@ private fun CineHubTvLibraryScreen(
                                 itemsIndexed(
                                     items,
                                     key = { index, item -> "${item.id}-$index" }
-                            ) { index, item ->
+                                ) { index, item ->
                                     TvButton(
                                         onClick = { onSelect(item) },
                                         modifier = Modifier
@@ -4326,7 +4326,7 @@ private fun CineHubTvLibraryScreen(
                                             }
                                         }
                                     }
-                            }
+                                }
                             }
                         }
                     }
@@ -4335,8 +4335,8 @@ private fun CineHubTvLibraryScreen(
         }
     }
     
-    @Composable
 }
+@Composable
 internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     TvMaterialTheme(
         colorScheme = TvColorScheme(
