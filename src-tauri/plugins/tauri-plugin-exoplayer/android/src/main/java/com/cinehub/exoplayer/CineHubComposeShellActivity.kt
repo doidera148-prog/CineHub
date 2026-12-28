@@ -136,6 +136,12 @@ import coil.compose.SubcomposeAsyncImageContent
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+private const val FIRST_ITEM_TAG = "compose-tv-first-catalog-item"
+private const val SECOND_ITEM_TAG = "compose-tv-second-catalog-item"
+private fun catalogRowTag(identity: String) = "compose-tv-catalog-row-$identity"
+private fun catalogTitleTag(itemId: String) = "compose-tv-catalog-title-$itemId"
+private fun catalogSubtitleTag(itemId: String) = "compose-tv-catalog-subtitle-$itemId"
+
 /**
  * Native Compose Home and detail surfaces hosted by the Android Tauri application.
  *
@@ -4222,6 +4228,8 @@ private fun CineHubTvLibraryScreen(
                     heightDp = maxHeight.value.toInt()
                 )
             }
+            val posterWidth = displayProfile.libraryPosterWidthDp.dp
+            val posterHeight = displayProfile.libraryPosterHeightDp.dp
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(
                     horizontal = displayProfile.safeHorizontalMarginDp.dp,
@@ -4294,7 +4302,9 @@ private fun CineHubTvLibraryScreen(
                                     ) {
                                         BoxWithConstraints(
                                             modifier = Modifier.fillMaxWidth()
-                                                .testTag("compose-tv-library-item-constraints-$index")
+                                                .testTag(
+                                                    "compose-tv-library-item-constraints-$index"
+                                                )
                                         ) {
                                             val libraryCardSpacingDp = (maxWidth.value * 0.0167f)
                                                 .roundToInt().coerceAtLeast(0)
@@ -4309,10 +4319,11 @@ private fun CineHubTvLibraryScreen(
                                                 if (item.poster != null) {
                                                     AsyncImage(
                                                         model = item.poster,
-                                                        contentDescription = "Pôster de ${item.title}",
+                                                        contentDescription =
+                                                            "Pôster de ${item.title}",
                                                         modifier = Modifier
-                                                            .width(displayProfile.libraryPosterWidthDp.dp)
-                                                            .height(displayProfile.libraryPosterHeightDp.dp)
+                                                            .width(posterWidth)
+                                                            .height(posterHeight)
                                                             .clip(RoundedCornerShape(8.dp)),
                                                         contentScale = ContentScale.Crop
                                                     )
@@ -4320,7 +4331,10 @@ private fun CineHubTvLibraryScreen(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     TvText(item.title)
                                                     if (item.subtitle.isNotBlank()) {
-                                                        TvText(item.subtitle, color = Color.LightGray)
+                                                        TvText(
+                                                            item.subtitle,
+                                                            color = Color.LightGray
+                                                        )
                                                     }
                                                 }
                                             }
@@ -4923,7 +4937,7 @@ internal fun CineHubTvSessionScreen(
     val catalogRowStates = remember {
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
-    val catalogItemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val catalogFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
     val firstCatalogItemFocusRequester = remember { FocusRequester() }
     val secondCatalogItemFocusRequester = remember { FocusRequester() }
@@ -5002,18 +5016,18 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 rowState?.scrollToItem(itemIndex)
-                var itemFocusRequester = catalogItemFocusRequesters[itemKey]
+                var itemFocusRequester = catalogFocusRequesters[itemKey]
                 repeat(12) {
                     if (itemFocusRequester == null) {
                         withFrameNanos { }
-                        itemFocusRequester = catalogItemFocusRequesters[itemKey]
+                        itemFocusRequester = catalogFocusRequesters[itemKey]
                     }
                 }
                 var focusRequestAttempts = 0
                 for (attempt in 0 until 12) {
                     if (catalogRestoreCompletedKey == itemKey) break
                     withFrameNanos { }
-                    val attachedRequester = catalogItemFocusRequesters[itemKey]
+                    val attachedRequester = catalogFocusRequesters[itemKey]
                     if (attachedRequester != null) {
                         itemFocusRequester = attachedRequester
                         focusRequestAttempts += 1
@@ -5977,7 +5991,7 @@ internal fun CineHubTvSessionScreen(
                             modifier = Modifier.weight(1f).fillMaxWidth()
                                 .testTag("compose-tv-catalog-constraint-space")
                         ) {
-                            // The weighted viewport has finite height after the content above it is measured.
+                            // The catalog list uses its own finite measured viewport.
                             val catalogSectionSpacingDp =
                                 (maxHeight.value * 0.037f).roundToInt().coerceAtLeast(0)
                             val catalogHeaderSpacingDp =
@@ -6052,9 +6066,13 @@ internal fun CineHubTvSessionScreen(
                                             }
                                         } else {
                                             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                                // Measure catalog gutters against this LazyRow viewport.
+                                                // Use this row's viewport for horizontal gutters.
                                                 val catalogCardSpacingDp =
                                                     (maxWidth.value * 0.0167f).roundToInt()
+                                                val inset = (catalogCardSpacingDp / 2).dp
+                                                val rowTag = catalogRowTag(catalogIdentity)
+                                                val t = TvMaterialTheme.typography.titleMedium
+                                                val s = TvMaterialTheme.typography.bodySmall
                                                 LazyRow(
                                                     state = rowState,
                                                     contentPadding = PaddingValues(
@@ -6063,7 +6081,7 @@ internal fun CineHubTvSessionScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .focusGroup()
-                                                        .testTag("compose-tv-catalog-row-$catalogIdentity"),
+                                                        .testTag(rowTag),
                                                     horizontalArrangement = Arrangement.spacedBy(
                                                         catalogCardSpacingDp.dp
                                                     )
@@ -6083,15 +6101,17 @@ internal fun CineHubTvSessionScreen(
                                                         catalogIndex == firstVisibleCatalogIndex &&
                                                             itemIndex == 1 ->
                                                             secondCatalogItemFocusRequester
-                                                        else -> remember(itemKey) { FocusRequester() }
+                                                        else -> remember(itemKey) {
+                                                            FocusRequester()
+                                                        }
                                                     }
                                                     DisposableEffect(itemKey, itemFocusRequester) {
                                                         onDispose {
                                                             if (
-                                                                catalogItemFocusRequesters[itemKey] ===
+                                                                catalogFocusRequesters[itemKey] ===
                                                                 itemFocusRequester
                                                             ) {
-                                                                catalogItemFocusRequesters
+                                                                catalogFocusRequesters
                                                                     .remove(itemKey)
                                                             }
                                                         }
@@ -6099,35 +6119,44 @@ internal fun CineHubTvSessionScreen(
                                                     var cardFocused by remember(itemKey) {
                                                         mutableStateOf(false)
                                                     }
+                                                    val target = firstCatalogItemFocusRequester
                                                     val catalogFocusModifier = when {
                                                         catalogIndex == firstVisibleCatalogIndex &&
                                                             itemIndex == 0 ->
                                                             Modifier.dpadRoute(
                                                                 up = categoryFocusRequesters[
-                                                                    lastFocusedCategoryIndex.coerceIn(
-                                                                        0,
-                                                                        2
-                                                                    )
+                                                                    lastFocusedCategoryIndex
+                                                                        .coerceIn(
+                                                                            0,
+                                                                            2
+                                                                        )
                                                                 ]
                                                             )
                                                         catalogIndex == firstVisibleCatalogIndex &&
                                                             itemIndex == 1 ->
                                                             Modifier.dpadRoute(
-                                                                left = firstCatalogItemFocusRequester
+                                                                left = target
                                                             )
                                                         else -> Modifier
                                                     }
                                                     val cardHasPreview = item.genres.isNotEmpty() ||
                                                         item.rating.isNotBlank()
+                                                    val titleTag = catalogTitleTag(item.id)
+                                                    val subtitleTag = catalogSubtitleTag(item.id)
+                                                    val isLast =
+                                                        itemKey == lastFocusedCatalogItemKey
                                                     ClassicCard(
                                                         onClick = {
-                                                            catalogListFocusRequester.saveFocusedChild()
+                                                            catalogListFocusRequester
+                                                                .saveFocusedChild()
                                                             rootFocusRequester.saveFocusedChild()
                                                             onSelect(item)
                                                         },
                                                         // Keep measured and drawn bounds aligned.
-                                                        // TV Material's focus border remains visible.
-                                                        scale = TvCardDefaults.scale(focusedScale = 1f),
+                                                        // Preserve the TV Material focus border.
+                                                        scale = TvCardDefaults.scale(
+                                                            focusedScale = 1f
+                                                        ),
                                                         image = {
                                                             CineHubTvCatalogImage(
                                                                 item = item,
@@ -6138,16 +6167,14 @@ internal fun CineHubTvSessionScreen(
                                                             TvText(
                                                                 item.title,
                                                                 color = Color.White,
-                                                                style = TvMaterialTheme.typography
-                                                                    .titleMedium,
+                                                                style = t,
                                                                 modifier = Modifier
                                                                     .padding(
                                                                         horizontal =
-                                                                            (catalogCardSpacingDp / 2).dp
+                                                                            inset
                                                                     )
                                                                     .testTag(
-                                                                        "compose-tv-catalog-title-" +
-                                                                            item.id
+                                                                        titleTag
                                                                     )
                                                             )
                                                         },
@@ -6156,16 +6183,14 @@ internal fun CineHubTvSessionScreen(
                                                                 TvText(
                                                                     item.subtitle,
                                                                     color = Color.LightGray,
-                                                                    style = TvMaterialTheme.typography
-                                                                        .bodySmall,
+                                                                    style = s,
                                                                     modifier = Modifier
                                                                         .padding(
                                                                             horizontal =
-                                                                                (catalogCardSpacingDp / 2).dp
+                                                                                inset
                                                                         )
                                                                         .testTag(
-                                                                            "compose-tv-catalog-" +
-                                                                                "subtitle-${item.id}"
+                                                                            subtitleTag
                                                                         )
                                                                 )
                                                             }
@@ -6186,7 +6211,7 @@ internal fun CineHubTvSessionScreen(
                                                             .focusRequester(itemFocusRequester)
                                                             .then(catalogFocusModifier)
                                                             .onGloballyPositioned {
-                                                                catalogItemFocusRequesters[itemKey] =
+                                                                catalogFocusRequesters[itemKey] =
                                                                     itemFocusRequester
                                                                 if (
                                                                     snapshot.screen == "home" &&
@@ -6198,8 +6223,7 @@ internal fun CineHubTvSessionScreen(
                                                                     firstVisibleCatalogIndex &&
                                                                     itemIndex == 0
                                                                 ) {
-                                                                    initialFocusTarget =
-                                                                        firstCatalogItemFocusRequester
+                                                                    initialFocusTarget = target
                                                                 }
                                                             }
                                                             .onFocusChanged { state ->
@@ -6208,21 +6232,21 @@ internal fun CineHubTvSessionScreen(
                                                                     state.isFocused &&
                                                                     (
                                                                         !restoringCatalogItem ||
-                                                                            itemKey ==
-                                                                            lastFocusedCatalogItemKey
+                                                                            isLast
                                                                         )
                                                                 ) {
                                                                     focusedDpadTarget =
                                                                         "catalog:" +
                                                                         "$catalogIndex:$itemIndex"
-                                                                    lastFocusedHomeTarget = "catalog"
-                                                                    lastFocusedCatalogItemKey = itemKey
-                                                                    catalogRestoreCompletedKey = itemKey
+                                                                    lastFocusedHomeTarget =
+                                                                        "catalog"
+                                                                    lastFocusedCatalogItemKey =
+                                                                        itemKey
+                                                                    catalogRestoreCompletedKey =
+                                                                        itemKey
                                                                     Log.i(
                                                                         "CineHubFocusDiag",
-                                                                        "catalog focus key=$itemKey " +
-                                                                            "restore=" +
-                                                                            "$restoringCatalogItem"
+                                                                        "focus=$itemKey"
                                                                     )
                                                                 }
                                                             }
@@ -6231,11 +6255,11 @@ internal fun CineHubTvSessionScreen(
                                                                     catalogIndex ==
                                                                         firstVisibleCatalogIndex &&
                                                                         itemIndex == 0 ->
-                                                                        "compose-tv-first-catalog-item"
+                                                                        FIRST_ITEM_TAG
                                                                     catalogIndex ==
                                                                         firstVisibleCatalogIndex &&
                                                                         itemIndex == 1 ->
-                                                                        "compose-tv-second-catalog-item"
+                                                                        SECOND_ITEM_TAG
                                                                     else ->
                                                                         "compose-tv-catalog-item-" +
                                                                             item.id
