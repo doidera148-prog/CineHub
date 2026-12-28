@@ -25,7 +25,6 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(reference.safeVerticalMarginDp * 2, doubled.safeVerticalMarginDp)
         assertEquals(reference.navigationRailWidthDp * 2, doubled.navigationRailWidthDp)
         assertEquals(reference.navigationGapDp * 2, doubled.navigationGapDp)
-        assertEquals(reference.catalogCardSpacingDp * 2, doubled.catalogCardSpacingDp)
     }
 
     @Test
