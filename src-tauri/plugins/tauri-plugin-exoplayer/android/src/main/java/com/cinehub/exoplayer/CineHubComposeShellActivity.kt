@@ -64,6 +64,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -4784,6 +4786,30 @@ private fun CineHubTvFeaturedHero(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TvCatalogLazyRowWithDefaultBringIntoViewSpec(
+    state: LazyListState,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+    horizontalArrangement: Arrangement.Horizontal,
+    content: LazyListScope.() -> Unit
+) {
+    val defaultBringIntoViewSpec = remember { object : BringIntoViewSpec {} }
+
+    CompositionLocalProvider(
+        LocalBringIntoViewSpec provides defaultBringIntoViewSpec
+    ) {
+        LazyRow(
+            state = state,
+            contentPadding = contentPadding,
+            modifier = modifier,
+            horizontalArrangement = horizontalArrangement,
+            content = content
+        )
+    }
+}
+
 private const val CINEHUB_TV_CATALOG_FOCUSED_SCALE = 1.1f
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -6054,7 +6080,7 @@ internal fun CineHubTvSessionScreen(
                                             )
                                         }
                                     } else {
-                                        LazyRow(
+                                        TvCatalogLazyRowWithDefaultBringIntoViewSpec(
                                             state = rowState,
                                             // Keep the 1.1x focused ClassicCard scale inside
                                             // the clipped viewport on every edge.
