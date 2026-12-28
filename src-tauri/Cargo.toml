@@ -75,5 +75,5 @@ librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e
 url = { path = "vendor/url" }
 # Wry pinned locally so the Windows WebView2 host can be extended without a separate fork.
 # Local Tauri Opener 2.7.3 backport with zbus 6.9; see plugins/tauri-plugin-opener/UPSTREAM.md.
-tauri-plugin-opener = { path = "plugins/tauri-plugin-opener" }
+tauri-plugin-opener = { path = "vendor/tauri-plugin-opener" }
 wry = { path = "vendor/wry" }
