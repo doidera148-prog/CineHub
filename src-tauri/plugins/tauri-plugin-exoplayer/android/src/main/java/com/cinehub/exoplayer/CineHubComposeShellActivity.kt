@@ -6193,7 +6193,6 @@ internal fun CineHubTvSessionScreen(
                                                                 )
                                                             }
                                                         }
-                                                        .testTag("compose-tv-catalog-card-" + item.id)
                                                         .testTag(
                                                             when {
                                                                 catalogIndex ==
