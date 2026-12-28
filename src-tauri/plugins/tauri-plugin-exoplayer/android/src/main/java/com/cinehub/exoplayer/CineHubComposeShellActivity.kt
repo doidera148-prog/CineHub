@@ -5216,7 +5216,8 @@ internal fun CineHubTvSessionScreen(
                     .weight(1f)
                     .fillMaxHeight()
                     .focusRequester(rootFocusRequester)
-                    .focusGroup(),
+                    .focusGroup()
+                    .testTag("compose-tv-main-content"),
                 verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
