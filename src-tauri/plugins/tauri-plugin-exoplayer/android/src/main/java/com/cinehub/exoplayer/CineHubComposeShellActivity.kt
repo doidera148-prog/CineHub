@@ -4486,11 +4486,9 @@ private fun CineHubTvCatalogPreview(
     ) {
         if (item.genres.isNotEmpty()) {
             TvText(
-                item.genres.take(3).joinToString(" · ").take(18),
+                item.genres.joinToString(" · "),
                 color = Color(0xFFE2E8F0),
                 style = TvMaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("compose-tv-card-preview-genres-${item.id}")
@@ -4501,8 +4499,6 @@ private fun CineHubTvCatalogPreview(
                 "IMDb ${item.rating}/10",
                 color = Color(0xFFFFD166),
                 style = TvMaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("compose-tv-card-preview-rating-${item.id}")
