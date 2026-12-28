@@ -36,6 +36,7 @@ import androidx.test.uiautomator.Until
 import androidx.tv.material3.CardDefaults as TvCardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import java.io.File
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -338,6 +339,13 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
 
+        val viewport = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val constraintSpace = composeRule.onNodeWithTag("compose-tv-catalog-constraint-space")
+            .fetchSemanticsNode().boundsInRoot
+        val sectionTitle = composeRule.onNodeWithTag(
+            "compose-tv-catalog-section-title-measured-catalog"
+        ).fetchSemanticsNode().boundsInRoot
         val row = composeRule.onNodeWithTag("compose-tv-catalog-row-measured-catalog")
             .fetchSemanticsNode().boundsInRoot
         val card = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
@@ -345,6 +353,22 @@ class CineHubComposeShellActivityTest {
         val expectedWidth = row.width * 0.154f
 
         assertTrue("Catalog viewport must have a finite measured width: $row", row.width > 0f)
+        assertTrue(
+            "Weighted constraint container must match the actual vertical list viewport: " +
+                "constraints=$constraintSpace viewport=$viewport",
+            kotlin.math.abs(constraintSpace.height - viewport.height) <= 1f
+        )
+        val viewportHeightDp = viewport.height / composeRule.density.density
+        val expectedSectionSpacingDp = (viewportHeightDp * 0.037f).roundToInt()
+        val expectedHeaderSpacingDp = (expectedSectionSpacingDp / 2f).roundToInt()
+        val expectedHeaderSpacingPx = expectedHeaderSpacingDp * composeRule.density.density
+        assertTrue(
+            "Catalog header gap must come from the measured vertical viewport: " +
+                "title=$sectionTitle row=$row expectedGapPx=$expectedHeaderSpacingPx",
+            kotlin.math.abs(
+                (row.top - sectionTitle.bottom) - expectedHeaderSpacingPx
+            ) <= 2f
+        )
         assertTrue(
             "Card width must be derived from its own LazyRow viewport: " +
                 "row=$row card=$card expectedWidth=$expectedWidth",
