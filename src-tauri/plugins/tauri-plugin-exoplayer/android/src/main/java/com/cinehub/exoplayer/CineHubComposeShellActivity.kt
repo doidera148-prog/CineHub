@@ -4222,18 +4222,19 @@ private fun CineHubTvLibraryScreen(
                     heightDp = maxHeight.value.toInt()
                 )
             }
-            val libraryContentHeightDp = (
-                maxHeight.value - 2f * displayProfile.safeVerticalMarginDp
-            ).roundToInt().coerceAtLeast(0)
-            val librarySectionSpacingDp = (libraryContentHeightDp * 0.037f)
-                .roundToInt().coerceAtLeast(0)
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(
                     horizontal = displayProfile.safeHorizontalMarginDp.dp,
                     vertical = displayProfile.safeVerticalMarginDp.dp
-                ).testTag("compose-tv-library-content"),
-                verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
+                )
             ) {
+                val librarySectionSpacingDp = (maxHeight.value * 0.037f)
+                    .roundToInt().coerceAtLeast(0)
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .testTag("compose-tv-library-content"),
+                    verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .testTag("compose-tv-library-heading-row"),
@@ -4268,17 +4269,20 @@ private fun CineHubTvLibraryScreen(
                         modifier = Modifier.testTag("compose-tv-library-empty")
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .focusRestorer { backFocusRequester }
-                            .testTag("compose-tv-library-items-viewport"),
-                        verticalArrangement = Arrangement.spacedBy(
-                            displayProfile.sectionSpacingDp.dp
-                        )
+                    BoxWithConstraints(
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .testTag("compose-tv-library-list-constraint-space")
                     ) {
-                        itemsIndexed(
+                        val libraryItemSpacingDp = (maxHeight.value * 0.0185f)
+                            .roundToInt().coerceAtLeast(0)
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .focusRestorer { backFocusRequester }
+                                .testTag("compose-tv-library-items-viewport"),
+                            verticalArrangement = Arrangement.spacedBy(libraryItemSpacingDp.dp)
+                        ) {
+                            itemsIndexed(
                             items,
                             key = { index, item -> "${item.id}-$index" }
                         ) { index, item ->
@@ -4322,6 +4326,7 @@ private fun CineHubTvLibraryScreen(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
