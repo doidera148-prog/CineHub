@@ -931,11 +931,14 @@ class CineHubComposeShellActivityTest {
             title = "Filme salvo",
             subtitle = "2026 · movie"
         )
+        val secondItem = item.copy(id = "library-measured-item-2", title = "Segundo filme")
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
                 screen = "library",
                 title = "Biblioteca",
-                catalogs = listOf(PreviewCatalog("Salvos", listOf(item), "library-measured"))
+                catalogs = listOf(
+                    PreviewCatalog("Salvos", listOf(item, secondItem), "library-measured")
+                )
             )
         )
         composeRule.waitForIdle()
@@ -946,10 +949,15 @@ class CineHubComposeShellActivityTest {
             .fetchSemanticsNode().boundsInRoot
         val list = composeRule.onNodeWithTag("compose-tv-library-items-viewport")
             .fetchSemanticsNode().boundsInRoot
+        val listConstraints = composeRule.onNodeWithTag(
+            "compose-tv-library-list-constraint-space"
+        ).fetchSemanticsNode().boundsInRoot
         val itemConstraints = composeRule.onNodeWithTag(
             "compose-tv-library-item-constraints-0"
         ).fetchSemanticsNode().boundsInRoot
         val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
+            .fetchSemanticsNode().boundsInRoot
+        val secondItemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-1")
             .fetchSemanticsNode().boundsInRoot
 
         val contentHeightDp = content.height / composeRule.density.density
@@ -959,6 +967,21 @@ class CineHubComposeShellActivityTest {
             "Library list must use the remaining measured content viewport: " +
                 "content=$content list=$list",
             kotlin.math.abs(list.top - heading.bottom - expectedSpacingPx) <= 2f
+        )
+        assertTrue(
+            "Library list must fill its weighted finite constraint space: " +
+                "constraints=$listConstraints list=$list",
+            kotlin.math.abs(listConstraints.height - list.height) <= 1f
+        )
+        val listHeightDp = list.height / composeRule.density.density
+        val expectedItemSpacingDp = (listHeightDp * 0.0185f).roundToInt()
+        val expectedItemSpacingPx = expectedItemSpacingDp * composeRule.density.density
+        assertTrue(
+            "Library item interval must use the measured list viewport: " +
+                "first=$itemRow second=$secondItemRow expectedGap=$expectedItemSpacingPx",
+            kotlin.math.abs(
+                secondItemRow.top - itemRow.bottom - expectedItemSpacingPx
+            ) <= 2f
         )
         assertTrue(
             "Library item row must fill its own measured inner constraints: " +
