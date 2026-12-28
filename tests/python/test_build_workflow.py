@@ -1457,9 +1457,13 @@ fi
         self.assertIn("steps.changes.outputs.dispatch_beta == 'false'", trigger)
         self.assertIn('- cron: "13 * * * *"', trigger)
         self.assertIn("github.event_name == 'schedule'", trigger)
-        self.assertIn("actions/workflows/build.yml/runs?branch=main&per_page=100", trigger)
+        self.assertIn(
+            "actions/workflows/build.yml/runs?branch=main&per_page=100", trigger
+        )
         self.assertIn("target_commitish", trigger)
-        self.assertIn('"queued", "in_progress", "waiting", "requested", "pending"', trigger)
+        self.assertIn(
+            '"queued", "in_progress", "waiting", "requested", "pending"', trigger
+        )
         self.assertIn("steps.reconcile.outputs.dispatch_beta == 'true'", trigger)
         self.assertNotIn("actions/checkout", trigger)
         self.assertIn(
@@ -1508,7 +1512,8 @@ fi
             "github.event_name == 'push' && github.ref == 'refs/heads/main'", release
         )
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'", release
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
+            release,
         )
         self.assertIn("always()", release)
         self.assertIn("id: stable-gate", release)
@@ -2332,7 +2337,8 @@ end
             release,
         )
         self.assertIn(
-            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'", release
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta && github.ref == 'refs/heads/main'",
+            release,
         )
         manifest = (ROOT / ".github/scripts/generate-updater-manifest.py").read_text(
             encoding="utf-8"
