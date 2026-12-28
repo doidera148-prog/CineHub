@@ -946,6 +946,9 @@ class CineHubComposeShellActivityTest {
             .fetchSemanticsNode().boundsInRoot
         val list = composeRule.onNodeWithTag("compose-tv-library-items-viewport")
             .fetchSemanticsNode().boundsInRoot
+        val itemConstraints = composeRule.onNodeWithTag(
+            "compose-tv-library-item-constraints-0"
+        ).fetchSemanticsNode().boundsInRoot
         val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
             .fetchSemanticsNode().boundsInRoot
 
@@ -958,9 +961,9 @@ class CineHubComposeShellActivityTest {
             kotlin.math.abs(list.top - heading.bottom - expectedSpacingPx) <= 2f
         )
         assertTrue(
-            "Library item row must fill its measured content width: " +
-                "content=$content itemRow=$itemRow",
-            kotlin.math.abs(content.width - itemRow.width) <= 1f
+            "Library item row must fill its own measured inner constraints: " +
+                "constraints=$itemConstraints itemRow=$itemRow",
+            kotlin.math.abs(itemConstraints.width - itemRow.width) <= 1f
         )
     }
 
