@@ -4784,6 +4784,8 @@ private fun CineHubTvFeaturedHero(
     }
 }
 
+private const val CINEHUB_TV_CATALOG_FOCUSED_SCALE = 1.1f
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FocusPositionedTvCatalogList(
@@ -4800,16 +4802,18 @@ private fun FocusPositionedTvCatalogList(
                 containerSize: Float
             ): Float {
                 val parentFraction = 0.3f
-                val childFraction = 0f
-                val initialTargetForLeadingEdge =
-                    parentFraction * containerSize - childFraction * size
-                val targetForLeadingEdge = if (
-                    size <= containerSize &&
-                    (containerSize - initialTargetForLeadingEdge) < size
-                ) {
-                    containerSize - size
-                } else {
-                    initialTargetForLeadingEdge
+                // ClassicCard grows around its center when focused. Reserve that overflow
+                // so the unscaled bounds do not end exactly at the clipped viewport edge.
+                val focusedScaleOverflow =
+                    size * (CINEHUB_TV_CATALOG_FOCUSED_SCALE - 1f) / 2f
+                val scaledChildSize = size + focusedScaleOverflow * 2f
+                val initialTargetForLeadingEdge = parentFraction * containerSize
+                val targetForLeadingEdge = when {
+                    scaledChildSize > containerSize -> focusedScaleOverflow
+                    (containerSize - initialTargetForLeadingEdge) <
+                        size + focusedScaleOverflow ->
+                        containerSize - size - focusedScaleOverflow
+                    else -> initialTargetForLeadingEdge
                 }
                 return offset - targetForLeadingEdge
             }
@@ -6063,7 +6067,7 @@ internal fun CineHubTvSessionScreen(
                                                 // poster, title, subtitle and metadata preview.
                                                 // The nested LazyRow otherwise clips the expanded
                                                 // description against its initially measured height.
-                                                .heightIn(min = 340.dp)
+                                                .heightIn(min = 300.dp)
                                                 .focusGroup()
                                                 .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                             horizontalArrangement = Arrangement.spacedBy(
@@ -6139,6 +6143,9 @@ internal fun CineHubTvSessionScreen(
                                                         rootFocusRequester.saveFocusedChild()
                                                         onSelect(item)
                                                     },
+                                                    scale = TvCardDefaults.scale(
+                                                        focusedScale = CINEHUB_TV_CATALOG_FOCUSED_SCALE
+                                                    ),
                                                     image = {
                                                         CineHubTvCatalogImage(
                                                             item = item,
