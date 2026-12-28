@@ -1,0 +1,23 @@
+name: Publish Beta after merge
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch-beta:
+    if: ${{ github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Disparar pipeline completo de Beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run build.yml --repo "$GH_REPOSITORY" --ref main -f publish_beta=true
+          echo "Pipeline de Beta disparado para main."
