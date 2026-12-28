@@ -45,6 +45,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -6119,6 +6121,18 @@ internal fun CineHubTvSessionScreen(
                                                 }
                                                 val cardHasPreview = item.genres.isNotEmpty() ||
                                                     item.rating.isNotBlank()
+                                                val cardBringIntoViewRequester = remember(itemKey) {
+                                                    BringIntoViewRequester()
+                                                }
+                                                var shouldBringCardIntoView by remember(itemKey) {
+                                                    mutableStateOf(false)
+                                                }
+                                                LaunchedEffect(shouldBringCardIntoView) {
+                                                    if (shouldBringCardIntoView) {
+                                                        cardBringIntoViewRequester.bringIntoView()
+                                                        shouldBringCardIntoView = false
+                                                    }
+                                                }
                                                 ClassicCard(
                                                     onClick = {
                                                         catalogListFocusRequester.saveFocusedChild()
@@ -6171,7 +6185,17 @@ internal fun CineHubTvSessionScreen(
                                                         }
                                                     },
                                                     modifier = Modifier
-                                                        .animateContentSize()
+                                                        .bringIntoViewRequester(cardBringIntoViewRequester)
+                                                        .animateContentSize(
+                                                            finishedListener = { initialSize, targetSize ->
+                                                                if (
+                                                                    cardFocused &&
+                                                                    targetSize.height > initialSize.height
+                                                                ) {
+                                                                    shouldBringCardIntoView = true
+                                                                }
+                                                            }
+                                                        )
                                                         .fillParentMaxWidth(fraction = 0.154f)
                                                         .focusRequester(itemFocusRequester)
                                                         .then(catalogFocusModifier)
