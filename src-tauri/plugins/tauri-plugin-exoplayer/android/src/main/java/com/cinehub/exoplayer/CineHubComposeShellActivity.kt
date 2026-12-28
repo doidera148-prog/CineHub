@@ -4234,7 +4234,7 @@ private fun CineHubTvLibraryScreen(
                 ).testTag("compose-tv-library-content"),
                 verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
             ) {
-                                Row(
+                Row(
                     modifier = Modifier.fillMaxWidth()
                         .testTag("compose-tv-library-heading-row"),
                     verticalAlignment = Alignment.CenterVertically
@@ -4261,22 +4261,6 @@ private fun CineHubTvLibraryScreen(
                             .testTag("compose-tv-library-back")
                     ) { TvText("Voltar") }
                 }
-                if (items.isEmpty()) {
-                                    "Sua biblioteca está vazia."
-                                } else {
-                                    "${items.size} títulos salvos neste aparelho"
-                                },
-                                color = Color(0xFFCBD5E1)
-                            )
-                        }
-                        TvButton(
-                            onClick = onClose,
-                            modifier = Modifier
-                                .focusRequester(backFocusRequester)
-                                .testTag("compose-tv-library-back")
-                        ) { TvText("Voltar") }
-                    }
-                                }
                 if (items.isEmpty()) {
                     TvText(
                         "Adicione títulos à biblioteca a partir dos detalhes.",
