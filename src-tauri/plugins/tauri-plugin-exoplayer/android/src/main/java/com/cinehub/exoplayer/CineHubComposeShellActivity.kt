@@ -6087,7 +6087,9 @@ internal fun CineHubTvSessionScreen(
                                                 LazyRow(
                                                     state = rowState,
                                                     contentPadding = PaddingValues(
-                                                        horizontal = (catalogCardSpacingDp / 2).dp
+                                                        start = (catalogCardSpacingDp / 2).dp,
+                                                        end = (catalogCardSpacingDp / 2).dp,
+                                                        bottom = catalogHeaderSpacingDp.dp
                                                     ),
                                                     modifier = Modifier
                                                         .fillMaxWidth()

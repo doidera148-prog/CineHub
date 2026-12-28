@@ -457,7 +457,7 @@ class CineHubComposeShellProductionActivityTest {
                 )
             }
             val partialMessageVisible = device.wait(
-                Until.hasObject(By.desc(partialMessage)),
+                Until.hasObject(By.text(partialMessage)),
                 5_000
             )
             val partialMovieRowVisible = device.wait(

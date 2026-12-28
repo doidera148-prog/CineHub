@@ -192,6 +192,7 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
         waitForTvNodeFocus("compose-tv-featured-hero")
+        composeRule.waitForIdle()
 
         val heroNode = composeRule.onNodeWithTag(
             "compose-tv-featured-hero",
@@ -363,7 +364,10 @@ class CineHubComposeShellActivityTest {
             .fetchSemanticsNode().boundsInRoot
         val card = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
             .fetchSemanticsNode().boundsInRoot
-        val expectedWidth = row.width * 0.154f
+        val density = composeRule.density.density
+        val catalogCardSpacingDp = ((row.width / density) * 0.0167f).roundToInt()
+        val rowContentInsetPx = (catalogCardSpacingDp / 2) * density
+        val expectedWidth = (row.width - 2f * rowContentInsetPx) * 0.154f
 
         assertTrue("Catalog viewport must have a finite measured width: $row", row.width > 0f)
         assertTrue(
@@ -966,14 +970,17 @@ class CineHubComposeShellActivityTest {
             "compose-tv-library-list-constraint-space"
         ).fetchSemanticsNode().boundsInRoot
         val itemConstraints = composeRule.onNodeWithTag(
-            "compose-tv-library-item-constraints-0"
+            "compose-tv-library-item-constraints-0",
+            useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
         val firstItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-0")
             .fetchSemanticsNode().boundsInRoot
         val secondItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-1")
             .fetchSemanticsNode().boundsInRoot
-        val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
-            .fetchSemanticsNode().boundsInRoot
+        val itemRow = composeRule.onNodeWithTag(
+            "compose-tv-library-item-row-0",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
 
         val contentHeightDp = content.height / composeRule.density.density
         val expectedSpacingDp = (contentHeightDp * 0.037f).roundToInt()
