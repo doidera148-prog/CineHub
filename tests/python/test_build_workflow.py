@@ -1461,6 +1461,19 @@ fi
             "github.event_name == 'workflow_dispatch' && inputs.publish_beta",
             job_block(self.workflow, "release"),
         )
+        release = job_block(self.workflow, "release")
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && format('beta-build-{0}', github.run_number)",
+            release,
+        )
+        self.assertIn(
+            "prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}",
+            release,
+        )
+        self.assertIn(
+            "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
+            release,
+        )
 
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
