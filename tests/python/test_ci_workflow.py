@@ -1,4 +1,5 @@
 """Regressões para as versões e invariantes do workflow principal de CI."""
+
 import pathlib
 import re
 import unittest
@@ -37,9 +38,7 @@ class CiWorkflowTests(unittest.TestCase):
 
     def test_security_advisory_ignores_are_explicit_and_have_reasons(self):
         deny = (ROOT / "src-tauri/deny.toml").read_text(encoding="utf-8")
-        ignores = re.findall(
-            r'\{ id = "([^"]+)", reason = "([^"]+)" \}', deny
-        )
+        ignores = re.findall(r'\{ id = "([^"]+)", reason = "([^"]+)" \}', deny)
         expected_advisories = {
             "RUSTSEC-2024-0370",
             "RUSTSEC-2026-0543",
@@ -49,9 +48,7 @@ class CiWorkflowTests(unittest.TestCase):
             expected_advisories,
         )
         self.assertEqual(len(ignores), len(expected_advisories))
-        self.assertTrue(
-            all(len(reason.strip()) >= 24 for _, reason in ignores)
-        )
+        self.assertTrue(all(len(reason.strip()) >= 24 for _, reason in ignores))
         self.assertNotIn("RUSTSEC-2026-0724", deny)
         self.assertNotIn('ignore = ["*"]', deny)
 
@@ -80,7 +77,6 @@ class CiWorkflowTests(unittest.TestCase):
         self.assertIn('node-version: "24"', web_smoke)
         self.assertNotIn('node-version: "20"', web_smoke)
 
-
     def test_release_requires_all_platform_builds(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         release = workflow.split("  release:", 1)[1]
@@ -89,7 +85,10 @@ class CiWorkflowTests(unittest.TestCase):
         expression = condition.group(1)
         self.assertIn("needs.desktop.result == 'success'", expression)
         self.assertIn("needs.android.result == 'success'", expression)
-        self.assertNotRegex(expression, r"needs\.desktop\.result == 'success'\s*\|\|\s*needs\.android\.result == 'success'")
+        self.assertNotRegex(
+            expression,
+            r"needs\.desktop\.result == 'success'\s*\|\|\s*needs\.android\.result == 'success'",
+        )
 
     def test_android_keeps_all_four_requested_abis(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -101,9 +100,9 @@ class CiWorkflowTests(unittest.TestCase):
 
     def test_android_requires_an_apk_for_each_abi(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        verification = workflow.split(
-            "      - name: Verificar geração dos APKs", 1
-        )[1].split("      - name: Assinar APK", 1)[0]
+        verification = workflow.split("      - name: Verificar geração dos APKs", 1)[
+            1
+        ].split("      - name: Assinar APK", 1)[0]
         self.assertIn("for abi in arm arm64 x86 x86_64; do", verification)
         self.assertIn(
             'apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"',
