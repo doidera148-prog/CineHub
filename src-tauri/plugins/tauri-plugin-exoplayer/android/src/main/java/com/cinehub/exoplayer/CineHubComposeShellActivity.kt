@@ -3261,10 +3261,14 @@ private fun ComposeHomeLoadStatus(
         }
     }
     if (isGoogleTv) {
+        val visibleMessage = message.take(240)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("compose-tv-home-load-status"),
+                .testTag("compose-tv-home-load-status")
+                .semantics(mergeDescendants = true) {
+                    contentDescription = visibleMessage
+                },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -3274,13 +3278,9 @@ private fun ComposeHomeLoadStatus(
                     strokeWidth = 2.dp
                 )
             }
-            val visibleMessage = message.take(240)
             TvText(
                 visibleMessage,
-                color = Color(0xFFCBD5E1),
-                modifier = Modifier.semantics {
-                    contentDescription = visibleMessage
-                }
+                color = Color(0xFFCBD5E1)
             )
             if (isFailed || isRetrying) {
                 TvButton(

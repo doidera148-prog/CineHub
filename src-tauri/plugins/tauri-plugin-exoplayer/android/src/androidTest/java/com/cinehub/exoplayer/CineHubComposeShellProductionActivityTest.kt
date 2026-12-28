@@ -3,8 +3,10 @@ package com.cinehub.exoplayer
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.view.View
@@ -13,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.io.File
@@ -43,6 +46,30 @@ class CineHubComposeShellProductionActivityTest {
             "Production Mobile Activity checks require a non-Leanback device",
             hasLeanbackFeature()
         )
+    }
+
+    private fun waitForStableVisibleBounds(
+        device: UiDevice,
+        selector: BySelector,
+        timeoutMillis: Long = 5_000L
+    ): Rect {
+        val deadline = SystemClock.uptimeMillis() + timeoutMillis
+        var previousBounds: Rect? = null
+        var stableSamples = 0
+        while (SystemClock.uptimeMillis() < deadline) {
+            val currentBounds = device.findObject(selector)?.visibleBounds
+            if (currentBounds != null && !currentBounds.isEmpty) {
+                if (currentBounds == previousBounds) {
+                    stableSamples += 1
+                    if (stableSamples >= 3) return Rect(currentBounds)
+                } else {
+                    previousBounds = Rect(currentBounds)
+                    stableSamples = 0
+                }
+            }
+            SystemClock.sleep(100L)
+        }
+        throw AssertionError("The production TV rating bounds did not stabilize")
     }
 
     private fun captureUiEvidence(fileName: String) {
@@ -355,17 +382,27 @@ class CineHubComposeShellProductionActivityTest {
                 "The focused production card must reveal its genres",
                 device.wait(Until.hasObject(By.textContains("Drama")), 5_000)
             )
+            val ratingSelector = By.text("IMDb 8.7/10")
             val focusedRatingVisible = device.wait(
-                Until.hasObject(By.text("IMDb 8.7/10")),
+                Until.hasObject(ratingSelector),
                 5_000
-            )
-            captureProductionActivityEvidence(
-                scenario,
-                "google-tv-production-activity-card-rating-state.png"
             )
             assertTrue(
                 "The focused production card must reveal its rating",
                 focusedRatingVisible
+            )
+            val focusedRatingBounds = waitForStableVisibleBounds(device, ratingSelector)
+            val density = InstrumentationRegistry.getInstrumentation()
+                .targetContext.resources.displayMetrics.density
+            val minimumRatingHeight = (12f * density).toInt()
+            assertTrue(
+                "The focused production Google TV rating must finish expanding without clipping: " +
+                    "rating=$focusedRatingBounds minimumHeight=$minimumRatingHeight",
+                focusedRatingBounds.height() >= minimumRatingHeight
+            )
+            captureProductionActivityEvidence(
+                scenario,
+                "google-tv-production-activity-card-rating-state.png"
             )
             captureProductionActivityEvidence(
                 scenario,
