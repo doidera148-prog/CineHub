@@ -20,9 +20,6 @@ internal data class CineHubTvDisplayProfile(
     val navigationRailWidthDp: Int,
     val navigationGapDp: Int,
     val sectionSpacingDp: Int,
-    val catalogSectionSpacingDp: Int,
-    val catalogHeaderSpacingDp: Int,
-    val catalogCardSpacingDp: Int,
     val libraryPosterWidthDp: Int,
     val libraryPosterHeightDp: Int
 )
@@ -54,9 +51,6 @@ internal fun resolveCineHubTvDisplayProfile(widthDp: Int, heightDp: Int): CineHu
         navigationRailWidthDp = navigationRailWidth,
         navigationGapDp = navigationGap,
         sectionSpacingDp = (availableHeight * 0.0185f).roundToInt(),
-        catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt(),
-        catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt(),
-        catalogCardSpacingDp = (availableWidth * 0.0167f).roundToInt(),
         libraryPosterWidthDp = libraryPosterWidth,
         libraryPosterHeightDp = libraryPosterHeight
     )
