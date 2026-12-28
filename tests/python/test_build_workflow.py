@@ -1455,6 +1455,12 @@ fi
         self.assertIn("*.md", trigger)
         self.assertIn("dispatch_beta=true", trigger)
         self.assertIn("steps.changes.outputs.dispatch_beta == 'false'", trigger)
+        self.assertIn('- cron: "13 * * * *"', trigger)
+        self.assertIn("github.event_name == 'schedule'", trigger)
+        self.assertIn("actions/workflows/build.yml/runs?branch=main&per_page=100", trigger)
+        self.assertIn("target_commitish", trigger)
+        self.assertIn('"queued", "in_progress", "waiting", "requested", "pending"', trigger)
+        self.assertIn("steps.reconcile.outputs.dispatch_beta == 'true'", trigger)
         self.assertNotIn("actions/checkout", trigger)
         self.assertIn(
             "gh workflow run build.yml --repo",
