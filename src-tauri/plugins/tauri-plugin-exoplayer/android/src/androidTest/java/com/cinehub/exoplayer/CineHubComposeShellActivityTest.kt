@@ -273,6 +273,37 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvNavigationRailUsesMeasuredContentWidth() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+
+        val rail = composeRule.onNodeWithTag("compose-tv-navigation-rail")
+            .fetchSemanticsNode().boundsInRoot
+        val widestNavigationItem = composeRule.onNodeWithTag("compose-tv-nav-home-customize")
+            .fetchSemanticsNode().boundsInRoot
+        val mainContent = composeRule.onNodeWithTag("compose-tv-main-content")
+            .fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Navigation rail must have a measured, non-zero width: $rail", rail.width > 0f)
+        assertTrue(
+            "Navigation rail width must follow its widest item, not a window percentage: " +
+                "rail=$rail widestItem=$widestNavigationItem",
+            kotlin.math.abs(rail.width - widestNavigationItem.width) <= 1f
+        )
+        assertTrue(
+            "Main content must begin after the measured navigation rail: " +
+                "rail=$rail content=$mainContent",
+            mainContent.left >= rail.right - 1f
+        )
+    }
+
+    @Test
     fun googleTvCatalogFocusScrollsHorizontallyAndVertically() {
         assumeGoogleTvDevice()
         val itemsPerRow = 8
