@@ -1440,6 +1440,28 @@ fi
             with self.subTest(required=required):
                 self.assertIn(required, desktop)
 
+    def test_merged_pull_request_dispatches_gated_beta_build(self):
+        trigger = (
+            ROOT / ".github" / "workflows" / "beta-after-merge.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("types: [closed]", trigger)
+        self.assertIn("github.event.pull_request.merged == true", trigger)
+        self.assertIn("github.event.pull_request.base.ref == 'main'", trigger)
+        self.assertIn("actions: write", trigger)
+        self.assertIn(
+            "gh workflow run build.yml --repo",
+            trigger,
+        )
+        self.assertIn("-f publish_beta=true", trigger)
+        self.assertIn(
+            "default: false",
+            self.workflow,
+        )
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.publish_beta",
+            job_block(self.workflow, "release"),
+        )
+
     def test_release_never_runs_for_pull_requests_and_waits_for_all_jobs(self):
         release = job_block(self.workflow, "release")
         self.assertIn("github.event_name == 'schedule'", release)
