@@ -28,6 +28,7 @@ internal object ComposeSessionEventPolicy {
         "stream_pick" to setOf("index", "action"),
         "library_remove" to setOf("id"),
         "home_preferences_save" to setOf("preferences"),
+        "home_catalog_retry" to setOf("kind"),
         "settings_save" to
             setOf(
                 "theme",
@@ -92,6 +93,11 @@ internal object ComposeSessionEventPolicy {
             ) {
                 return null
             }
+        }
+        if (event.type == "home_catalog_retry" &&
+            event.payload["kind"] !in setOf("movie", "series", "anime")
+        ) {
+            return null
         }
         if (event.type == "telemetry_consent" &&
             event.payload["allowed"] !in setOf("true", "false")
@@ -169,6 +175,27 @@ internal object ComposeSessionEventPolicy {
 
         return event.copy(payload = event.payload.toMap())
     }
+}
+
+/**
+ * Screens accepted by the long-lived JS -> Compose snapshot contract.
+ *
+ * Keep this list aligned with parseComposeSessionSnapshot and the native route
+ * renderer. Activity-based one-shot screens are intentionally not inferred here.
+ */
+internal object ComposeSessionScreenPolicy {
+    private val supportedScreens = setOf(
+        "home",
+        "search",
+        "details",
+        "streams",
+        "library",
+        "addons",
+        "settings",
+        "home_customize"
+    )
+
+    fun accepts(screen: String): Boolean = screen in supportedScreens
 }
 
 /** Rejects duplicate and out-of-order callbacks after Activity recreation/reconnect. */

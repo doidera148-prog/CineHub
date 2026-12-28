@@ -107,6 +107,24 @@ class ComposeSessionEventPolicyTest {
     }
 
     @Test
+    fun validatesHomeCatalogRetryOnlyForSupportedKinds() {
+        listOf("movie", "series", "anime").forEach { kind ->
+            assertTrue(
+                ComposeSessionEventPolicy.normalize(
+                    event(type = "home_catalog_retry", payload = mapOf("kind" to kind))
+                ) != null
+            )
+        }
+        listOf("", "all", "https://example.test", "magnet:?xt=urn:btih:abc").forEach { kind ->
+            assertFalse(
+                ComposeSessionEventPolicy.normalize(
+                    event(type = "home_catalog_retry", payload = mapOf("kind" to kind))
+                ) != null
+            )
+        }
+    }
+
+    @Test
     fun validatesConsentAndAdvancedSettingsActions() {
         assertTrue(
             ComposeSessionEventPolicy.normalize(
@@ -331,6 +349,27 @@ class ComposeSessionEventPolicyTest {
                 event(type = "stream_pick", payload = mapOf("index" to "-1", "action" to "play"))
             ) != null
         )
+    }
+
+    @Test
+    fun sessionScreenAllowlistIncludesEverySupportedComposeRoute() {
+        listOf(
+            "home",
+            "search",
+            "details",
+            "streams",
+            "library",
+            "addons",
+            "settings",
+            "home_customize"
+        ).forEach { screen ->
+            assertTrue(
+                "Expected supported session screen: $screen",
+                ComposeSessionScreenPolicy.accepts(screen)
+            )
+        }
+        assertFalse(ComposeSessionScreenPolicy.accepts("open_url"))
+        assertFalse(ComposeSessionScreenPolicy.accepts("unknown"))
     }
 
     @Test

@@ -165,6 +165,31 @@ test("consentimento pode ser ativado e desativado com persistência verificável
     assert.equal(storage.get("cinehubTelemetryConsent"), "false");
 });
 
+test("recusa só é confirmada quando a decisão false foi realmente persistida", async () => {
+    const context = {
+        window: {},
+        navigator: { onLine: false, userAgent: "Android TV" },
+        localStorage: {
+            getItem: () => null,
+            setItem: () => {},
+        },
+        Date,
+        Promise,
+        Set,
+        String,
+        Number,
+        Math,
+        JSON,
+        setTimeout,
+    };
+    runInNewContext(telemetrySource, context);
+    const telemetry = context.window.CineHubTelemetry;
+
+    assert.equal(telemetry.setEnabled(false), false);
+    assert.equal(telemetry.hasDecision(), false);
+    assert.equal(telemetry.isEnabled(), false);
+});
+
 test("falha de armazenamento nunca concede consentimento por engano", async () => {
     const context = {
         window: {},

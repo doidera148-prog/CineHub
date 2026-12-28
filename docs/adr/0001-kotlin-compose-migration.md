@@ -36,12 +36,14 @@ A arquitetura alvo será organizada por contratos e adaptadores. UI, domínio, r
 ## Sequência de migração
 
 ### Fase 0 — Fundação e contratos
+
 - Inventariar APIs Tauri, comandos, eventos, modelos e dependências entre frontend e backend.
 - Definir contratos independentes de UI para catálogo, metadados, streams, biblioteca, progresso, addons, player, torrent e telemetria.
 - Estabelecer testes de contrato e métricas de referência de tamanho, inicialização, RAM, I/O e latência.
 - Não duplicar regras de negócio em Kotlin e Rust sem uma estratégia explícita de compatibilidade.
 
 ### Fase 1 — Android/Google TV Compose
+
 - Criar a aplicação/shell Compose Android e migrar a navegação, home, catálogos, detalhes, busca, biblioteca e configurações em etapas.
 - Preservar Media3/ExoPlayer e os contratos atuais do player durante a migração.
 - Implementar navegação D-pad, foco restaurável, Back, acessibilidade e layout 10-foot como requisitos de primeira classe.
@@ -49,23 +51,27 @@ A arquitetura alvo será organizada por contratos e adaptadores. UI, domínio, r
 - Só trocar o launcher principal após paridade funcional e testes em emulador e hardware.
 
 ### Fase 2 — Domínio compartilhado Kotlin
+
 - Mover modelos e casos de uso para módulos KMP.
 - Migrar primeiro operações sem dependência de streaming nativo: parsing/validação de manifests, modelos de catálogo, estado da biblioteca, preferências e regras de apresentação.
 - Criar adaptadores temporários para o backend Rust via IPC/bridge, evitando que UI Compose conheça detalhes de Tauri.
 - Comparar resultados Rust/Kotlin com testes de contrato antes de remover cada implementação antiga.
 
 ### Fase 3 — Rede, persistência e telemetria
+
 - Migrar clientes HTTP, cache e persistência para Kotlin apenas após equivalência de limites, timeouts, cancelamento e proteção SSRF.
 - Preservar armazenamento local e migrações idempotentes.
 - Manter telemetria opt-in/consentida e schemas allowlisted.
 
 ### Fase 4 — Torrent e proxy
+
 - Fazer benchmark de motores Kotlin/JVM/Android e alternativas nativas antes de escolher substituto para librqbit.
 - Validar RAM, CPU, I/O, peers, janela de requests, buffering, Range, seek repetido, seleção de episódios e encerramento de sessões em TV Boxes de entrada.
 - Substituir o proxy somente com suíte anti-SSRF, HLS, Range, redirecionamento e token isolation equivalente.
 - Se nenhuma alternativa atender aos limites, manter Rust nesses componentes é preferível a uma regressão de produto.
 
 ### Fase 5 — Desktop e remoção do Tauri
+
 - Avaliar Compose Multiplatform Desktop para Windows, Linux e macOS.
 - Preservar libmpv/FFmpeg no Windows e o player adequado nas demais plataformas por adaptadores nativos.
 - Migrar integração Kodi, atalhos, diálogos, atualizador e empacotamento.

@@ -260,10 +260,6 @@ select {
 #nav-main .ico {
     display: none;
 }
-.sidebar-toggle {
-    display: none !important;
-}
-
 main {
     flex: 1;
     min-width: 0;
@@ -2684,7 +2680,6 @@ dialog::backdrop {
 
 /* Ícones vetoriais consistentes (estilo outline) para navegação e controles. */
 .ico svg,
-.sidebar-toggle svg,
 #close-player svg,
 #pip svg {
     display: block;
@@ -2695,10 +2690,6 @@ dialog::backdrop {
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-}
-.sidebar-toggle svg {
-    width: 1.2rem;
-    height: 1.2rem;
 }
 #close-player svg {
     width: 1.25em;

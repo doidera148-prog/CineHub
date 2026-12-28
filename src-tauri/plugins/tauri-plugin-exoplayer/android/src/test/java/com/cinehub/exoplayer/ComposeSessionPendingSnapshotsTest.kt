@@ -69,6 +69,39 @@ class ComposeSessionPendingSnapshotsTest {
     }
 
     @Test
+    fun invalidSnapshotDoesNotConsumeRevisionForValidRetry() {
+        val pending = ComposeSessionPendingSnapshots()
+        val firstPayload = """{"revision":1}"""
+        val retryPayload = """{"revision":2,"screen":"details"}"""
+        assertTrue(pending.put(1, "home", firstPayload))
+
+        val rejected = pending.putIfValid(2, "details", """{"invalid":""") {
+            null
+        }
+
+        assertNull(rejected)
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(1, "home", firstPayload),
+            pending.current()
+        )
+
+        val accepted = pending.putIfValid(2, "details", retryPayload) {
+            "validated"
+        }
+
+        assertEquals("validated", accepted)
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(2, "details", retryPayload),
+            pending.current()
+        )
+        assertFalse(pending.put(2, "home", """{"revision":2,"stale":true}"""))
+        assertEquals(
+            ComposeSessionPendingSnapshots.Snapshot(2, "details", retryPayload),
+            pending.current()
+        )
+    }
+
+    @Test
     fun staleSnapshotIsRejectedWithoutRunningValidator() {
         val pending = ComposeSessionPendingSnapshots()
         pending.put(3, "details", """{"revision":3}""")
