@@ -45,8 +45,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,6 +67,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -6185,12 +6185,16 @@ internal fun CineHubTvSessionScreen(
                                                         }
                                                     },
                                                     modifier = Modifier
-                                                        .bringIntoViewRequester(cardBringIntoViewRequester)
+                                                        .bringIntoViewRequester(
+                                                            cardBringIntoViewRequester
+                                                        )
                                                         .animateContentSize(
-                                                            finishedListener = { initialSize, targetSize ->
+                                                            finishedListener =
+                                                                { initialSize, targetSize ->
                                                                 if (
                                                                     cardFocused &&
-                                                                    targetSize.height > initialSize.height
+                                                                    targetSize.height >
+                                                                        initialSize.height
                                                                 ) {
                                                                     shouldBringCardIntoView = true
                                                                 }

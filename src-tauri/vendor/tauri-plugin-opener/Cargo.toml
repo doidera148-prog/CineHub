@@ -47,7 +47,10 @@ features = [
 
 [target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\"))".dependencies]
 tokio = { version = "1", features = ["net", "rt"] }
-zbus = { version = "6.9", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.9", default-features = false, features = [
+  "default-rt",
+  "proxy",
+] }
 url = "2"
 
 [target."cfg(target_os = \"macos\")".dependencies.objc2-app-kit]
