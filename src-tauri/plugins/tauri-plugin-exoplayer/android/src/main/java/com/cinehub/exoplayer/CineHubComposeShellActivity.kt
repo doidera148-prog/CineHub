@@ -5815,7 +5815,8 @@ internal fun CineHubTvSessionScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .focusGroup(),
+                                    .focusGroup()
+                                    .testTag("compose-tv-category-actions"),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
                                 listOf(
