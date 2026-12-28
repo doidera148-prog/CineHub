@@ -1448,7 +1448,7 @@ fi
         self.assertIn(
             "github.event_name == 'push' && github.ref == 'refs/heads/main'", release
         )
-        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_beta", release)
         self.assertIn("always()", release)
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
@@ -1478,7 +1478,7 @@ fi
         )
         self.assertIn("releases/generate-notes", release)
         self.assertIn("format('CineHub {0} Beta (build {1})'", release)
-        self.assertIn("prerelease: ${{ github.event_name == 'push' }}", release)
+        self.assertIn("prerelease: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) }}", release)
         self.assertIn("format('beta-build-{0}', github.run_number)", release)
         self.assertIn("format('build-{0}', github.run_number)", release)
         self.assertIn("python3 .github/scripts/prune_release_tags.py", release)
@@ -2255,7 +2255,7 @@ inspect_node(root)
             "make_latest: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}",
             release,
         )
-        self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_beta", release)
         manifest = (ROOT / ".github/scripts/generate-updater-manifest.py").read_text(
             encoding="utf-8"
         )
