@@ -980,7 +980,8 @@ class CineHubComposeShellActivityTest {
         val expectedItemSpacingPx = expectedItemSpacingDp * composeRule.density.density
         assertTrue(
             "Library item interval must use the measured list viewport: " +
-                "first=$firstItemBounds second=$secondItemBounds expectedGap=$expectedItemSpacingPx",
+                "first=$firstItemBounds second=$secondItemBounds " +
+                    "expectedGap=$expectedItemSpacingPx",
             kotlin.math.abs(
                 secondItemBounds.top - firstItemBounds.bottom - expectedItemSpacingPx
             ) <= 2f
