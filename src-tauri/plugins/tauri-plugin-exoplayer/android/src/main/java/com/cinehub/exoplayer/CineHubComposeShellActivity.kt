@@ -6062,14 +6062,14 @@ internal fun CineHubTvSessionScreen(
                                                 }
                                                 val cardHasPreview = item.genres.isNotEmpty() ||
                                                     item.rating.isNotBlank()
-                                                                                                ClassicCard(
+                                                ClassicCard(
                                                     onClick = {
                                                         catalogListFocusRequester.saveFocusedChild()
                                                         rootFocusRequester.saveFocusedChild()
                                                         onSelect(item)
                                                     },
-                                                    // Keep measured and drawn bounds aligned; focus remains visible
-                                                    // through the TV Material card's focus treatment.
+                                                    // Keep measured and drawn bounds aligned.
+                                                    // TV Material's focus border remains visible.
                                                     scale = TvCardDefaults.scale(focusedScale = 1f),
                                                     image = {
                                                         CineHubTvCatalogImage(
