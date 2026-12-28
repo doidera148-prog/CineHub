@@ -4222,15 +4222,10 @@ private fun CineHubTvLibraryScreen(
                     heightDp = maxHeight.value.toInt()
                 )
             }
-            val libraryContentWidthDp = (
-                maxWidth.value - 2f * displayProfile.safeHorizontalMarginDp
-            ).roundToInt().coerceAtLeast(0)
             val libraryContentHeightDp = (
                 maxHeight.value - 2f * displayProfile.safeVerticalMarginDp
             ).roundToInt().coerceAtLeast(0)
             val librarySectionSpacingDp = (libraryContentHeightDp * 0.037f)
-                .roundToInt().coerceAtLeast(0)
-            val libraryCardSpacingDp = (libraryContentWidthDp * 0.0167f)
                 .roundToInt().coerceAtLeast(0)
             Column(
                 modifier = Modifier.fillMaxSize().padding(
@@ -4239,33 +4234,40 @@ private fun CineHubTvLibraryScreen(
                 ).testTag("compose-tv-library-content"),
                 verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .testTag("compose-tv-library-heading-row"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        TvText(
-                            "Biblioteca",
-                            style = TvMaterialTheme.typography.headlineLarge,
-                            color = Color.White
-                        )
-                        TvText(
-                            if (items.isEmpty()) {
-                                "Sua biblioteca está vazia."
-                            } else {
-                                "${items.size} títulos salvos neste aparelho"
-                            },
-                            color = Color(0xFFCBD5E1)
-                        )
+                                BoxWithConstraints(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .testTag("compose-tv-library-item-constraints-$index")
+                                ) {
+                                    val libraryCardSpacingDp = (maxWidth.value * 0.0167f)
+                                        .roundToInt().coerceAtLeast(0)
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .testTag("compose-tv-library-heading-row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            TvText(
+                                "Biblioteca",
+                                style = TvMaterialTheme.typography.headlineLarge,
+                                color = Color.White
+                            )
+                            TvText(
+                                if (items.isEmpty()) {
+                                    "Sua biblioteca está vazia."
+                                } else {
+                                    "${items.size} títulos salvos neste aparelho"
+                                },
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                        TvButton(
+                            onClick = onClose,
+                            modifier = Modifier
+                                .focusRequester(backFocusRequester)
+                                .testTag("compose-tv-library-back")
+                        ) { TvText("Voltar") }
                     }
-                    TvButton(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .focusRequester(backFocusRequester)
-                            .testTag("compose-tv-library-back")
-                    ) { TvText("Voltar") }
-                }
+                                }
                 if (items.isEmpty()) {
                     TvText(
                         "Adicione títulos à biblioteca a partir dos detalhes.",
