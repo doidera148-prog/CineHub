@@ -4808,7 +4808,7 @@ private fun FocusPositionedTvCatalogList(
                     size * (CINEHUB_TV_CATALOG_FOCUSED_SCALE - 1f) / 2f
                 val scaledChildSize = size + focusedScaleOverflow * 2f
                 val initialTargetForLeadingEdge = parentFraction * containerSize
-                val trailingEdgeTargetForLeadingEdge = trailingEdgeTargetForLeadingEdge
+                val trailingEdgeTargetForLeadingEdge = containerSize - size - focusedScaleOverflow
                 val targetForLeadingEdge = when {
                     scaledChildSize > containerSize -> trailingEdgeTargetForLeadingEdge
                     (containerSize - initialTargetForLeadingEdge) <
