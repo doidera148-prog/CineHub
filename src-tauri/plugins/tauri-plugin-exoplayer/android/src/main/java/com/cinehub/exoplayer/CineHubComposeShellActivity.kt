@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -5157,16 +5158,12 @@ internal fun CineHubTvSessionScreen(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    horizontal = displayProfile.safeHorizontalMarginDp.dp,
-                    vertical = displayProfile.safeVerticalMarginDp.dp
-                ),
-            horizontalArrangement = Arrangement.spacedBy(displayProfile.navigationGapDp.dp)
+                .padding(vertical = displayProfile.safeVerticalMarginDp.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .width(displayProfile.navigationRailWidthDp.dp)
                     .fillMaxHeight()
+                    .wrapContentWidth()
                     .focusGroup()
                     .testTag("compose-tv-navigation-rail"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -5189,7 +5186,6 @@ internal fun CineHubTvSessionScreen(
                     TvButton(
                         onClick = { onNavigate(route) },
                         modifier = Modifier
-                            .fillMaxWidth()
                             .focusRequester(navigationFocusRequesters[index])
                             .dpadRoute(
                                 up = navigationFocusRequesters.getOrNull(index - 1),
@@ -5205,7 +5201,6 @@ internal fun CineHubTvSessionScreen(
                 TvButton(
                     onClick = { onNavigate("home_customize") },
                     modifier = Modifier
-                        .fillMaxWidth()
                         .focusRequester(navigationFocusRequesters[5])
                         .dpadRoute(
                             up = navigationFocusRequesters[4],
