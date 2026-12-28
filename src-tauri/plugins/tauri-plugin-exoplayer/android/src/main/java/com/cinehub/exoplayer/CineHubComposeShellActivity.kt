@@ -5299,40 +5299,46 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 if (snapshot.screen == "home" && featuredItem != null) {
-                    CineHubTvFeaturedHero(
-                        item = featuredItem,
-                        slideIndex = featuredIndex,
-                        slideCount = featuredItems.size,
-                        heroHeightDp = if (lastFocusedHomeTarget == "featured") {
-                            displayProfile.featuredHeroHeightDp
-                        } else {
-                            displayProfile.compactFeaturedHeroHeightDp
-                        },
-                        isCompact = lastFocusedHomeTarget != "featured",
-                        heroCopyHorizontalPaddingDp = displayProfile.heroCopyHorizontalPaddingDp,
-                        heroCopyVerticalPaddingDp = displayProfile.heroCopyVerticalPaddingDp,
-                        heroContentSpacingDp = displayProfile.heroContentSpacingDp,
-                        heroLogoHeightDp = displayProfile.heroLogoHeightDp,
-                        focusRequester = featuredFocusRequester,
-                        onFocusUp = firstFocusRequester,
-                        onFocusDown = categoryFocusRequesters[
-                            lastFocusedCategoryIndex.coerceIn(0, 2)
-                        ],
-                        onFocused = {
-                            initialFocusObserved = true
-                            initialFocusRequestSubmitted = false
-                            lastFocusedHomeTarget = "featured"
-                            focusedDpadTarget = "featured"
-                        },
-                        onTargetPositioned = {
-                            if (lastFocusedHomeTarget != "category" &&
-                                lastFocusedHomeTarget != "catalog"
-                            ) {
-                                initialFocusTarget = featuredFocusRequester
-                            }
-                        },
-                        onSelect = onSelect
-                    )
+                    val compactHero = lastFocusedHomeTarget != "featured"
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(if (compactHero) 0.22f else 0.34f)
+                            .testTag("compose-tv-featured-available-space")
+                    ) {
+                        CineHubTvFeaturedHero(
+                            item = featuredItem,
+                            slideIndex = featuredIndex,
+                            slideCount = featuredItems.size,
+                            heroHeightDp = maxHeight.value.roundToInt(),
+                            isCompact = compactHero,
+                            heroCopyHorizontalPaddingDp =
+                                displayProfile.heroCopyHorizontalPaddingDp,
+                            heroCopyVerticalPaddingDp =
+                                displayProfile.heroCopyVerticalPaddingDp,
+                            heroContentSpacingDp = displayProfile.heroContentSpacingDp,
+                            heroLogoHeightDp = displayProfile.heroLogoHeightDp,
+                            focusRequester = featuredFocusRequester,
+                            onFocusUp = firstFocusRequester,
+                            onFocusDown = categoryFocusRequesters[
+                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                            ],
+                            onFocused = {
+                                initialFocusObserved = true
+                                initialFocusRequestSubmitted = false
+                                lastFocusedHomeTarget = "featured"
+                                focusedDpadTarget = "featured"
+                            },
+                            onTargetPositioned = {
+                                if (lastFocusedHomeTarget != "category" &&
+                                    lastFocusedHomeTarget != "catalog"
+                                ) {
+                                    initialFocusTarget = featuredFocusRequester
+                                }
+                            },
+                            onSelect = onSelect
+                        )
+                    }
                 }
                 if (snapshot.message.isNotBlank()) {
                     TvText(
