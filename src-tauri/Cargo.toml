@@ -74,4 +74,6 @@ librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e
 # Backport local do conserto upstream RUSTSEC-2026-0592; veja vendor/url/UPSTREAM.md.
 url = { path = "vendor/url" }
 # Wry pinned locally so the Windows WebView2 host can be extended without a separate fork.
+# Temporary pinned Opener port to zbus 6.9; fixes RUSTSEC-2026-0724 until upstream release.
+tauri-plugin-opener = { git = "https://github.com/mendsec/plugins-workspace", rev = "661df88d8cbee52b66730028567046f45613e8a6" }
 wry = { path = "vendor/wry" }
