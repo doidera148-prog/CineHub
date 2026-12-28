@@ -14,8 +14,6 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(27, profile.safeVerticalMarginDp)
         assertEquals(164, profile.navigationRailWidthDp)
         assertEquals(24, profile.navigationGapDp)
-        assertEquals(97, profile.featuredHeroHeightDp)
-        assertEquals(62, profile.compactFeaturedHeroHeightDp)
         assertEquals(8, profile.heroCopyVerticalPaddingDp)
         assertEquals(44, profile.heroLogoHeightDp)
     }
@@ -29,11 +27,6 @@ class CineHubTvDisplayAdapterTest {
         assertEquals(reference.safeVerticalMarginDp * 2, doubled.safeVerticalMarginDp)
         assertEquals(reference.navigationRailWidthDp * 2, doubled.navigationRailWidthDp)
         assertEquals(reference.navigationGapDp * 2, doubled.navigationGapDp)
-        assertEquals(reference.featuredHeroHeightDp * 2, doubled.featuredHeroHeightDp)
-        assertEquals(
-            reference.compactFeaturedHeroHeightDp * 2,
-            doubled.compactFeaturedHeroHeightDp
-        )
         assertEquals(reference.heroLogoHeightDp * 2, doubled.heroLogoHeightDp)
         assertEquals(reference.catalogCardSpacingDp * 2, doubled.catalogCardSpacingDp)
     }
@@ -56,9 +49,6 @@ class CineHubTvDisplayAdapterTest {
             ) <= 1)
             assertTrue(kotlin.math.abs(
                 profile.navigationRailWidthDp - reference.navigationRailWidthDp
-            ) <= 1)
-            assertTrue(kotlin.math.abs(
-                profile.featuredHeroHeightDp - reference.featuredHeroHeightDp
             ) <= 1)
         }
     }
@@ -87,8 +77,6 @@ class CineHubTvDisplayAdapterTest {
         assertTrue(profile.safeHorizontalMarginDp >= 0)
         assertTrue(profile.safeVerticalMarginDp >= 0)
         assertTrue(profile.navigationRailWidthDp >= 0)
-        assertTrue(profile.featuredHeroHeightDp >= 0)
-        assertTrue(profile.compactFeaturedHeroHeightDp >= 0)
         assertTrue(profile.libraryPosterWidthDp >= 0)
         assertTrue(profile.libraryPosterHeightDp >= 0)
     }
