@@ -35,7 +35,6 @@ import android.view.KeyEvent
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,8 +42,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,19 +55,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -89,7 +81,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -4786,77 +4777,6 @@ private fun CineHubTvFeaturedHero(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TvCatalogLazyRowWithDefaultBringIntoViewSpec(
-    state: LazyListState,
-    modifier: Modifier,
-    contentPadding: PaddingValues,
-    horizontalArrangement: Arrangement.Horizontal,
-    content: LazyListScope.() -> Unit
-) {
-    val defaultBringIntoViewSpec = remember { object : BringIntoViewSpec {} }
-
-    CompositionLocalProvider(
-        LocalBringIntoViewSpec provides defaultBringIntoViewSpec
-    ) {
-        LazyRow(
-            state = state,
-            contentPadding = contentPadding,
-            modifier = modifier,
-            horizontalArrangement = horizontalArrangement,
-            content = content
-        )
-    }
-}
-
-private const val CINEHUB_TV_CATALOG_FOCUSED_SCALE = 1.1f
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun FocusPositionedTvCatalogList(
-    state: androidx.compose.foundation.lazy.LazyListState,
-    modifier: Modifier,
-    verticalArrangement: Arrangement.Vertical,
-    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
-) {
-    val bringIntoViewSpec = remember {
-        object : BringIntoViewSpec {
-            override fun calculateScrollDistance(
-                offset: Float,
-                size: Float,
-                containerSize: Float
-            ): Float {
-                val parentFraction = 0.3f
-                // ClassicCard grows around its center when focused. Reserve that overflow
-                // so the unscaled bounds do not end exactly at the clipped viewport edge.
-                val focusedScaleOverflow =
-                    size * (CINEHUB_TV_CATALOG_FOCUSED_SCALE - 1f) / 2f
-                val scaledChildSize = size + focusedScaleOverflow * 2f
-                val initialTargetForLeadingEdge = parentFraction * containerSize
-                val trailingEdgeTargetForLeadingEdge = containerSize - size - focusedScaleOverflow
-                val targetForLeadingEdge = when {
-                    scaledChildSize > containerSize -> trailingEdgeTargetForLeadingEdge
-                    (containerSize - initialTargetForLeadingEdge) <
-                        size + focusedScaleOverflow ->
-                        containerSize - size - focusedScaleOverflow
-                    else -> initialTargetForLeadingEdge
-                }
-                return offset - targetForLeadingEdge
-            }
-        }
-    }
-
-    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
-        LazyColumn(
-            state = state,
-            modifier = modifier,
-            verticalArrangement = verticalArrangement,
-            content = content
-        )
-    }
-}
-
 @OptIn(
     ExperimentalComposeUiApi::class,
     ExperimentalFoundationApi::class,
@@ -6014,7 +5934,7 @@ internal fun CineHubTvSessionScreen(
                                 }
                             )
                         }
-                        FocusPositionedTvCatalogList(
+                        LazyColumn(
                             state = catalogListState,
                             modifier = Modifier
                                 .weight(1f)
@@ -6080,21 +6000,11 @@ internal fun CineHubTvSessionScreen(
                                             )
                                         }
                                     } else {
-                                        TvCatalogLazyRowWithDefaultBringIntoViewSpec(
+                                        LazyRow(
                                             state = rowState,
-                                            // Keep the 1.1x focused ClassicCard scale inside
-                                            // the clipped viewport on every edge.
-                                            contentPadding = PaddingValues(
-                                                horizontal = 12.dp,
-                                                vertical = 16.dp
-                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                // Reserve cross-axis space for the focused card's
-                                                // poster, title, subtitle and metadata preview.
-                                                // The nested LazyRow otherwise clips the expanded
-                                                // description against its initially measured height.
-                                                .heightIn(min = 300.dp)
                                                 .focusGroup()
                                                 .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                             horizontalArrangement = Arrangement.spacedBy(
@@ -6152,28 +6062,15 @@ internal fun CineHubTvSessionScreen(
                                                 }
                                                 val cardHasPreview = item.genres.isNotEmpty() ||
                                                     item.rating.isNotBlank()
-                                                val cardBringIntoViewRequester = remember(itemKey) {
-                                                    BringIntoViewRequester()
-                                                }
-                                                var shouldBringCardIntoView by remember(itemKey) {
-                                                    mutableStateOf(false)
-                                                }
-                                                LaunchedEffect(shouldBringCardIntoView) {
-                                                    if (shouldBringCardIntoView) {
-                                                        cardBringIntoViewRequester.bringIntoView()
-                                                        shouldBringCardIntoView = false
-                                                    }
-                                                }
-                                                ClassicCard(
+                                                                                                ClassicCard(
                                                     onClick = {
                                                         catalogListFocusRequester.saveFocusedChild()
                                                         rootFocusRequester.saveFocusedChild()
                                                         onSelect(item)
                                                     },
-                                                    scale = TvCardDefaults.scale(
-                                                        focusedScale =
-                                                            CINEHUB_TV_CATALOG_FOCUSED_SCALE
-                                                    ),
+                                                    // Keep measured and drawn bounds aligned; focus remains visible
+                                                    // through the TV Material card's focus treatment.
+                                                    scale = TvCardDefaults.scale(focusedScale = 1f),
                                                     image = {
                                                         CineHubTvCatalogImage(
                                                             item = item,
@@ -6220,21 +6117,6 @@ internal fun CineHubTvSessionScreen(
                                                         }
                                                     },
                                                     modifier = Modifier
-                                                        .bringIntoViewRequester(
-                                                            cardBringIntoViewRequester
-                                                        )
-                                                        .animateContentSize(
-                                                            finishedListener =
-                                                                { initialSize, targetSize ->
-                                                                if (
-                                                                    cardFocused &&
-                                                                    targetSize.height >
-                                                                        initialSize.height
-                                                                ) {
-                                                                    shouldBringCardIntoView = true
-                                                                }
-                                                            }
-                                                        )
                                                         .fillParentMaxWidth(fraction = 0.154f)
                                                         .focusRequester(itemFocusRequester)
                                                         .then(catalogFocusModifier)
