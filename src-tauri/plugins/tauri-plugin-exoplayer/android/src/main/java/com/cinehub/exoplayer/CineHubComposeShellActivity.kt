@@ -5193,6 +5193,10 @@ internal fun CineHubTvSessionScreen(
                 heightDp = maxHeight.value.toInt()
             )
         }
+        val mainContentAvailableHeightDp =
+            (maxHeight.value - 2f * displayProfile.safeVerticalMarginDp).coerceAtLeast(0f)
+        val mainContentSectionSpacingDp =
+            (mainContentAvailableHeightDp * 0.0185f).roundToInt().coerceAtLeast(0)
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -5256,9 +5260,12 @@ internal fun CineHubTvSessionScreen(
                     .focusRequester(rootFocusRequester)
                     .focusGroup()
                     .testTag("compose-tv-main-content"),
-                verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
+                verticalArrangement = Arrangement.spacedBy(mainContentSectionSpacingDp.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.testTag("compose-tv-main-header"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (snapshot.screen != "home") {
                         TvText(
                             "CineHub",

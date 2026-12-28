@@ -303,8 +303,21 @@ class CineHubComposeShellActivityTest {
             mainContent.left >= rail.right - 1f
         )
 
+        val mainHeader = composeRule.onNodeWithTag("compose-tv-main-header")
+            .fetchSemanticsNode().boundsInRoot
         val categoryActions = composeRule.onNodeWithTag("compose-tv-category-actions")
             .fetchSemanticsNode().boundsInRoot
+        val mainContentHeightDp = mainContent.height / composeRule.density.density
+        val expectedMainSpacingDp = (mainContentHeightDp * 0.0185f).roundToInt()
+        val expectedMainSpacingPx = expectedMainSpacingDp * composeRule.density.density
+        assertTrue(
+            "Main content spacing must use the measured Column height: " +
+                "header=$mainHeader categories=$categoryActions " +
+                "expectedGapPx=$expectedMainSpacingPx",
+            kotlin.math.abs(
+                (categoryActions.top - mainHeader.bottom) - expectedMainSpacingPx
+            ) <= 2f
+        )
         val firstCategory = composeRule.onNodeWithTag("compose-category-movie")
             .fetchSemanticsNode().boundsInRoot
         val lastCategory = composeRule.onNodeWithTag("compose-category-anime")
