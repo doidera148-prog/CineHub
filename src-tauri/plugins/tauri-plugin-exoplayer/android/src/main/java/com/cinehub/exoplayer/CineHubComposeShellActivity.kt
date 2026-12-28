@@ -4212,24 +4212,36 @@ private fun CineHubTvLibraryScreen(
         modifier = Modifier.fillMaxSize().testTag("compose-tv-library-root"),
         color = Color(0xFF090B12)
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
+                .testTag("compose-tv-library-constraint-space")
+        ) {
             val displayProfile = remember(maxWidth, maxHeight) {
                 resolveCineHubTvDisplayProfile(
                     widthDp = maxWidth.value.toInt(),
                     heightDp = maxHeight.value.toInt()
                 )
             }
+            val libraryContentWidthDp = (
+                maxWidth.value - 2f * displayProfile.safeHorizontalMarginDp
+            ).roundToInt().coerceAtLeast(0)
+            val libraryContentHeightDp = (
+                maxHeight.value - 2f * displayProfile.safeVerticalMarginDp
+            ).roundToInt().coerceAtLeast(0)
+            val librarySectionSpacingDp = (libraryContentHeightDp * 0.037f)
+                .roundToInt().coerceAtLeast(0)
+            val libraryCardSpacingDp = (libraryContentWidthDp * 0.0167f)
+                .roundToInt().coerceAtLeast(0)
             Column(
                 modifier = Modifier.fillMaxSize().padding(
                     horizontal = displayProfile.safeHorizontalMarginDp.dp,
                     vertical = displayProfile.safeVerticalMarginDp.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(
-                    displayProfile.catalogSectionSpacingDp.dp
-                )
+                ).testTag("compose-tv-library-content"),
+                verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("compose-tv-library-heading-row"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -4265,7 +4277,8 @@ private fun CineHubTvLibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .focusRestorer { backFocusRequester },
+                            .focusRestorer { backFocusRequester }
+                            .testTag("compose-tv-library-items-viewport"),
                         verticalArrangement = Arrangement.spacedBy(
                             displayProfile.sectionSpacingDp.dp
                         )
@@ -4281,10 +4294,11 @@ private fun CineHubTvLibraryScreen(
                                     .testTag("compose-tv-library-item-$index")
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth()
+                                        .testTag("compose-tv-library-item-row-$index"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(
-                                        displayProfile.catalogCardSpacingDp.dp
+                                        libraryCardSpacingDp.dp
                                     )
                                 ) {
                                     if (item.poster != null) {
@@ -6009,9 +6023,9 @@ internal fun CineHubTvSessionScreen(
                                             catalog.title,
                                             style = TvMaterialTheme.typography.titleLarge,
                                             color = Color(0xFFB69CFF),
-                                        modifier = Modifier.testTag(
-                                            "compose-tv-catalog-section-title-$catalogIdentity"
-                                        )
+                                            modifier = Modifier.testTag(
+                                                "compose-tv-catalog-section-title-$catalogIdentity"
+                                            )
                                         )
                                         if (catalog.items.isEmpty()) {
                                             if (
