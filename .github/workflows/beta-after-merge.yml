@@ -1,19 +1,55 @@
 name: Publish Beta after merge
 
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
 
 permissions:
   actions: write
   contents: read
+  pull-requests: read
 
 jobs:
   dispatch-beta:
     if: ${{ github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main' }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Disparar pipeline completo de Beta
+      # pull_request_target supplies write permissions for fork PRs. Do not
+      # checkout or execute PR code in this privileged workflow.
+      - name: Detectar se o push já dispara o build de Beta
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          changed_files="$(gh api --paginate --jq '.[].filename' "repos/$GH_REPOSITORY/pulls/$PR_NUMBER/files")"
+          if [[ -z "$changed_files" ]]; then
+            echo "::error::A API do GitHub não retornou os arquivos alterados da PR #$PR_NUMBER."
+            exit 1
+          fi
+
+          # build.yml ignores **.md on push. Dispatch only for documentation-only
+          # merges, so normal code merges do not start a duplicate release matrix.
+          dispatch_beta=false
+          while IFS= read -r file; do
+            [[ -n "$file" ]] || continue
+            case "$file" in
+              *.md) ;;
+              *) dispatch_beta=true; break ;;
+            esac
+          done <<< "$changed_files"
+
+          echo "dispatch_beta=$dispatch_beta" >> "$GITHUB_OUTPUT"
+          if [[ "$dispatch_beta" == "true" ]]; then
+            echo "O push da main já cobre esta PR; não será criado um segundo build."
+          else
+            echo "PR somente documental; o push é ignorado por paths-ignore e será feito dispatch da Beta."
+          fi
+
+      - name: Disparar pipeline completo de Beta para PR somente documental
+        if: steps.changes.outputs.dispatch_beta == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
