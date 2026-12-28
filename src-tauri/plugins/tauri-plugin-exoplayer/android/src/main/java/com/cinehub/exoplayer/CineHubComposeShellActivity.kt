@@ -4573,13 +4573,25 @@ private fun CineHubTvFeaturedHero(
         0.62f
     }
 
-    val compactHeroCopy = heroHeightDp < 140
-    val effectiveHeroCopyVerticalPaddingDp =
-        if (compactHeroCopy) minOf(heroCopyVerticalPaddingDp, 4) else heroCopyVerticalPaddingDp
-    val effectiveHeroContentSpacingDp =
-        if (compactHeroCopy) minOf(heroContentSpacingDp, 2) else heroContentSpacingDp
-    val effectiveHeroLogoHeightDp =
-        if (compactHeroCopy) minOf(heroLogoHeightDp, 32) else heroLogoHeightDp
+    val compactHeroCopy = isCompact ||
+        heroHeightDp < (
+            heroLogoHeightDp + heroCopyVerticalPaddingDp * 2 + heroContentSpacingDp
+        )
+    val effectiveHeroCopyVerticalPaddingDp = if (compactHeroCopy) {
+        minOf(heroCopyVerticalPaddingDp, (heroHeightDp * 0.04f).roundToInt())
+    } else {
+        heroCopyVerticalPaddingDp
+    }
+    val effectiveHeroContentSpacingDp = if (compactHeroCopy) {
+        minOf(heroContentSpacingDp, (heroHeightDp * 0.02f).roundToInt())
+    } else {
+        heroContentSpacingDp
+    }
+    val effectiveHeroLogoHeightDp = if (compactHeroCopy) {
+        minOf(heroLogoHeightDp, (heroHeightDp * 0.32f).roundToInt())
+    } else {
+        heroLogoHeightDp
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(effectiveHeroContentSpacingDp.dp)) {
         TvButton(
@@ -4726,7 +4738,7 @@ private fun CineHubTvFeaturedHero(
                                 } else {
                                     TvMaterialTheme.typography.headlineMedium
                                 },
-                                maxLines = if (heroHeightDp < 160) 1 else 2,
+                                maxLines = if (compactHeroCopy) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("compose-tv-featured-title")
                             )
