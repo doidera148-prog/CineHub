@@ -5813,10 +5813,10 @@ internal fun CineHubTvSessionScreen(
                             visibleCatalogs.indexOfFirst { it.items.isNotEmpty() }
                         if (snapshot.screen == "home") {
                             Row(
-                                modifier = Modifier.focusGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    displayProfile.categorySpacingDp.dp
-                                )
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusGroup(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
                                 listOf(
                                     "movie" to "Filmes",
