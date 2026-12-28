@@ -245,6 +245,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_lint_checks_workflow_and_runs_python_suite_exactly_once(self):
         lint = job_block(self.workflow, "lint")
+        self.assertIn(".github/workflows/beta-after-merge.yml", lint)
         checks = (
             "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check",
             "prettier@3.6.2",
@@ -2162,8 +2163,6 @@ fi
         # A inspeção da AST evita o problema do YAML 1.1 converter a chave "on" em booleano.
         ruby_check = r"""
 require "psych"
-root = Psych.parse_file(ARGV.fetch(0)).root
-abort "build.yml está vazio" unless root
 def inspect_node(node, path = "$")
   return unless node
   if node.is_a?(Psych::Nodes::Mapping)
@@ -2180,10 +2179,20 @@ def inspect_node(node, path = "$")
     Array(node.children).each_with_index { |child, index| inspect_node(child, "#{path}[#{index}]") }
   end
 end
-inspect_node(root)
+ARGV.each do |path|
+  root = Psych.parse_file(path).root
+  abort "#{path} está vazio" unless root
+  inspect_node(root, path)
+end
 """
         result = subprocess.run(
-            ["ruby", "-e", ruby_check, str(WORKFLOW)],
+            [
+                "ruby",
+                "-e",
+                ruby_check,
+                str(WORKFLOW),
+                str(ROOT / ".github" / "workflows" / "beta-after-merge.yml"),
+            ],
             capture_output=True,
             text=True,
             check=False,
