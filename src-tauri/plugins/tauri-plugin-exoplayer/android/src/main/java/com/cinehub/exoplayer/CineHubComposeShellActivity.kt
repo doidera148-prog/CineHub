@@ -4234,25 +4234,34 @@ private fun CineHubTvLibraryScreen(
                 ).testTag("compose-tv-library-content"),
                 verticalArrangement = Arrangement.spacedBy(librarySectionSpacingDp.dp)
             ) {
-                                BoxWithConstraints(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .testTag("compose-tv-library-item-constraints-$index")
-                                ) {
-                                    val libraryCardSpacingDp = (maxWidth.value * 0.0167f)
-                                        .roundToInt().coerceAtLeast(0)
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .testTag("compose-tv-library-heading-row"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            TvText(
-                                "Biblioteca",
-                                style = TvMaterialTheme.typography.headlineLarge,
-                                color = Color.White
-                            )
-                            TvText(
-                                if (items.isEmpty()) {
+                                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("compose-tv-library-heading-row"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        TvText(
+                            "Biblioteca",
+                            style = TvMaterialTheme.typography.headlineLarge,
+                            color = Color.White
+                        )
+                        TvText(
+                            if (items.isEmpty()) {
+                                "Sua biblioteca está vazia."
+                            } else {
+                                "${items.size} títulos salvos neste aparelho"
+                            },
+                            color = Color(0xFFCBD5E1)
+                        )
+                    }
+                    TvButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .focusRequester(backFocusRequester)
+                            .testTag("compose-tv-library-back")
+                    ) { TvText("Voltar") }
+                }
+                if (items.isEmpty()) {
                                     "Sua biblioteca está vazia."
                                 } else {
                                     "${items.size} títulos salvos neste aparelho"
@@ -4295,29 +4304,36 @@ private fun CineHubTvLibraryScreen(
                                     .fillMaxWidth()
                                     .testTag("compose-tv-library-item-$index")
                             ) {
-                                Row(
+                                BoxWithConstraints(
                                     modifier = Modifier.fillMaxWidth()
-                                        .testTag("compose-tv-library-item-row-$index"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(
-                                        libraryCardSpacingDp.dp
-                                    )
+                                        .testTag("compose-tv-library-item-constraints-$index")
                                 ) {
-                                    if (item.poster != null) {
-                                        AsyncImage(
-                                            model = item.poster,
-                                            contentDescription = "Pôster de ${item.title}",
-                                            modifier = Modifier
-                                                .width(displayProfile.libraryPosterWidthDp.dp)
-                                                .height(displayProfile.libraryPosterHeightDp.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                            contentScale = ContentScale.Crop
+                                    val libraryCardSpacingDp = (maxWidth.value * 0.0167f)
+                                        .roundToInt().coerceAtLeast(0)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .testTag("compose-tv-library-item-row-$index"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(
+                                            libraryCardSpacingDp.dp
                                         )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        TvText(item.title)
-                                        if (item.subtitle.isNotBlank()) {
-                                            TvText(item.subtitle, color = Color.LightGray)
+                                    ) {
+                                        if (item.poster != null) {
+                                            AsyncImage(
+                                                model = item.poster,
+                                                contentDescription = "Pôster de ${item.title}",
+                                                modifier = Modifier
+                                                    .width(displayProfile.libraryPosterWidthDp.dp)
+                                                    .height(displayProfile.libraryPosterHeightDp.dp)
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            TvText(item.title)
+                                            if (item.subtitle.isNotBlank()) {
+                                                TvText(item.subtitle, color = Color.LightGray)
+                                            }
                                         }
                                     }
                                 }
