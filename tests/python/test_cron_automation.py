@@ -38,7 +38,7 @@ class CronWorkflowTests(unittest.TestCase):
                     self.assertNotEqual(fields[0], "0", path.name)
         self.assertEqual(
             scheduled,
-            ["build.yml", "cleanup-actions.yml", "codeql.yml"],
+            ["beta-after-merge.yml", "build.yml", "cleanup-actions.yml", "codeql.yml"],
             "Atualize esta lista quando um workflow ganhar ou perder schedule.",
         )
 
