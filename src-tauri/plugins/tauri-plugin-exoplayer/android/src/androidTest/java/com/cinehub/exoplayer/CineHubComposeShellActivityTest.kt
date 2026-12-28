@@ -322,6 +322,37 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvCatalogCardWidthUsesItsMeasuredRowViewport() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        val catalog = PreviewCatalog(
+            title = "Filmes",
+            items = listOf(
+                PreviewItem("measured-card-1", "movie", "", "Filme um", ""),
+                PreviewItem("measured-card-2", "movie", "", "Filme dois", "")
+            ),
+            id = "measured-catalog"
+        )
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "home", catalogs = listOf(catalog))
+        )
+        composeRule.waitForIdle()
+
+        val row = composeRule.onNodeWithTag("compose-tv-catalog-row-measured-catalog")
+            .fetchSemanticsNode().boundsInRoot
+        val card = composeRule.onNodeWithTag("compose-tv-catalog-card-measured-card-1")
+            .fetchSemanticsNode().boundsInRoot
+        val expectedWidth = row.width * 0.154f
+
+        assertTrue("Catalog viewport must have a finite measured width: $row", row.width > 0f)
+        assertTrue(
+            "Card width must be derived from its own LazyRow viewport: " +
+                "row=$row card=$card expectedWidth=$expectedWidth",
+            kotlin.math.abs(card.width - expectedWidth) <= 2f
+        )
+    }
+
+    @Test
     fun googleTvCatalogFocusScrollsHorizontallyAndVertically() {
         assumeGoogleTvDevice()
         val itemsPerRow = 8
