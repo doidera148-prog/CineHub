@@ -921,6 +921,50 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
+    fun googleTvLibraryVerticalSpacingUsesMeasuredContentConstraints() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        val item = PreviewItem(
+            id = "library-measured-item",
+            kind = "movie",
+            contentKind = "",
+            title = "Filme salvo",
+            subtitle = "2026 · movie"
+        )
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "library",
+                title = "Biblioteca",
+                catalogs = listOf(PreviewCatalog("Salvos", listOf(item), "library-measured"))
+            )
+        )
+        composeRule.waitForIdle()
+
+        val content = composeRule.onNodeWithTag("compose-tv-library-content")
+            .fetchSemanticsNode().boundsInRoot
+        val heading = composeRule.onNodeWithTag("compose-tv-library-heading-row")
+            .fetchSemanticsNode().boundsInRoot
+        val list = composeRule.onNodeWithTag("compose-tv-library-items-viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val itemRow = composeRule.onNodeWithTag("compose-tv-library-item-row-0")
+            .fetchSemanticsNode().boundsInRoot
+
+        val contentHeightDp = content.height / composeRule.density.density
+        val expectedSpacingDp = (contentHeightDp * 0.037f).roundToInt()
+        val expectedSpacingPx = expectedSpacingDp * composeRule.density.density
+        assertTrue(
+            "Library list must use the remaining measured content viewport: " +
+                "content=$content list=$list",
+            kotlin.math.abs(list.top - heading.bottom - expectedSpacingPx) <= 2f
+        )
+        assertTrue(
+            "Library item row must fill its measured content width: " +
+                "content=$content itemRow=$itemRow",
+            kotlin.math.abs(content.width - itemRow.width) <= 1f
+        )
+    }
+
+    @Test
     fun googleTvHomeCategorySelectionSurvivesActivityRecreation() {
         assumeGoogleTvDevice()
         composeRule.waitForIdle()
