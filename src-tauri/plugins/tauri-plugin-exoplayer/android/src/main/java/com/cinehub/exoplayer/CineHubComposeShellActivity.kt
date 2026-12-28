@@ -6086,8 +6086,6 @@ internal fun CineHubTvSessionScreen(
                                                             color = Color.White,
                                                             style = TvMaterialTheme.typography
                                                                 .titleMedium,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier
                                                                 .padding(
                                                                     horizontal =
@@ -6106,8 +6104,6 @@ internal fun CineHubTvSessionScreen(
                                                                 color = Color.LightGray,
                                                                 style = TvMaterialTheme.typography
                                                                     .bodySmall,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier
                                                                     .padding(
                                                                         horizontal =
