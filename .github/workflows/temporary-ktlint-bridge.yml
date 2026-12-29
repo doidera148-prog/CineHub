@@ -106,7 +106,7 @@ jobs:
                   "    LocalCineHubAdaptiveLayout.current",
                   "        .fieldVerticalPadding",
               ],
-              expected=2,
+              expected=3,
           )
           replace_line(
               "LocalCineHubAdaptiveLayout.current.controlStrokeWidth",
