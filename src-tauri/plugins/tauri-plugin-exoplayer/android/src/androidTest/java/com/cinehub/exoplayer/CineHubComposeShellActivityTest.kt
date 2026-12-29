@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer
 
+import androidx.compose.ui.text.TextLayoutResult
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -169,7 +170,7 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun googleTvHomeKeepsFirstCatalogCardAndTitleVisibleOn720p() {
+    fun googleTvHomeKeepsLongCatalogTitleVisibleOn720p() {
         assumeGoogleTvDevice()
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
@@ -182,7 +183,7 @@ class CineHubComposeShellActivityTest {
                                 id = "tv-visible-720p",
                                 kind = "movie",
                                 contentKind = "",
-                                title = "Título completo 720p",
+                                title = "The Further Mis-Adventures of Cliff Booth",
                                 subtitle = "2026 · movie"
                             )
                         )
@@ -234,7 +235,20 @@ class CineHubComposeShellActivityTest {
             "compose-tv-catalog-subtitle-tv-visible-720p",
             useUnmergedTree = true
         )
-        titleNode.assertIsDisplayed().assertTextEquals("Título completo 720p")
+        titleNode.assertIsDisplayed().assertTextEquals(
+            "The Further Mis-Adventures of Cliff Booth"
+        )
+        val titleLayoutResults = mutableListOf<TextLayoutResult>()
+        titleNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(titleLayoutResults)
+        }
+        assertEquals("The title must expose one text layout", 1, titleLayoutResults.size)
+        val titleLayout = titleLayoutResults.single()
+        assertEquals(2, titleLayout.lineCount)
+        assertTrue(
+            "The final visible title line must be ellipsized",
+            titleLayout.isLineEllipsized(titleLayout.lineCount - 1)
+        )
         subtitleNode.assertIsDisplayed().assertTextEquals("2026 · movie")
         val viewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot

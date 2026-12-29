@@ -458,15 +458,14 @@ class CineHubComposeShellProductionActivityTest {
             }
             device.waitForIdle()
             val partialMessageVisible = device.wait(
-                Until.hasObject(By.text(partialMessage)),
+                Until.hasObject(By.desc(partialMessage)),
                 5_000
             )
             val partialMovieRowVisible = device.wait(
                 Until.hasObject(By.text(title)),
                 5_000
             )
-            // Preserve the real production screen even when UiAutomator cannot
-            // resolve the Compose status text from the accessibility hierarchy.
+            // The Google TV status row merges its message into contentDescription.
             captureProductionActivityEvidence(
                 scenario,
                 "google-tv-production-activity-home-partial.png"

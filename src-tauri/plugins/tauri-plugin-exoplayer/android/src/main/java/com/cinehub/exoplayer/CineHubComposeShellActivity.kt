@@ -120,6 +120,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -149,6 +150,22 @@ private const val SECOND_ITEM_TAG = "compose-tv-second-catalog-item"
 private fun catalogRowTag(identity: String) = "compose-tv-catalog-row-$identity"
 private fun catalogTitleTag(itemId: String) = "compose-tv-catalog-title-$itemId"
 private fun catalogSubtitleTag(itemId: String) = "compose-tv-catalog-subtitle-$itemId"
+
+@Composable
+private fun CineHubTvCatalogCardTitle(
+    title: String,
+    style: TextStyle,
+    modifier: Modifier
+) {
+    TvText(
+        title,
+        color = Color.White,
+        style = style,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
 
 private const val FOCUS_LOG_TAG = "CineHubFocusDiag"
 
@@ -6244,18 +6261,15 @@ internal fun CineHubTvSessionScreen(
                                                                         )
                                                                     },
                                                                     title = {
-                                                                        TvText(
-                                                                            item.title,
-                                                                            color = Color.White,
+                                                                        CineHubTvCatalogCardTitle(
+                                                                            title = item.title,
                                                                             style = t,
                                                                             modifier = Modifier
                                                                                 .padding(
                                                                                     horizontal =
-                                                                                    inset
+                                                                                        inset
                                                                                 )
-                                                                                .testTag(
-                                                                                    titleTag
-                                                                                )
+                                                                                .testTag(titleTag)
                                                                         )
                                                                     },
                                                                     subtitle = {
