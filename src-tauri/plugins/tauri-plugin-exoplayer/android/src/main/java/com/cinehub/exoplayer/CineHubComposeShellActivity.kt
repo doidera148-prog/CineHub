@@ -3499,11 +3499,11 @@ internal fun CineHubPlatformSessionScreen(
                             "⌕",
                             modifier = Modifier.padding(
                                 horizontal =
-                                    LocalCineHubAdaptiveLayout.current
-                                        .fieldHorizontalPadding,
+                                LocalCineHubAdaptiveLayout.current
+                                    .fieldHorizontalPadding,
                                 vertical =
-                                    LocalCineHubAdaptiveLayout.current
-                                        .fieldVerticalPadding
+                                LocalCineHubAdaptiveLayout.current
+                                    .fieldVerticalPadding
                             ),
                             color = Color(0xFFA88BFA),
                             fontSize = 23.sp
@@ -3575,8 +3575,8 @@ internal fun CineHubPlatformSessionScreen(
                                     Box(
                                         modifier = Modifier.padding(
                                             vertical =
-                                                LocalCineHubAdaptiveLayout.current
-                                                    .fieldVerticalPadding
+                                            LocalCineHubAdaptiveLayout.current
+                                                .fieldVerticalPadding
                                         ),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -6034,7 +6034,7 @@ internal fun CineHubTvSessionScreen(
                                             if (firstVisibleCatalogIndex >= 0) {
                                                 Modifier.focusRestorer(
                                                     fallback =
-                                                        firstCatalogItemFocusRequester
+                                                    firstCatalogItemFocusRequester
                                                 )
                                             } else {
                                                 Modifier.focusRestorer()
@@ -6116,13 +6116,13 @@ internal fun CineHubTvSessionScreen(
                                                             state = rowState,
                                                             contentPadding = PaddingValues(
                                                                 start =
-                                                                    (catalogCardSpacingDp / 2).dp,
+                                                                (catalogCardSpacingDp / 2).dp,
                                                                 end =
-                                                                    (catalogCardSpacingDp / 2).dp,
+                                                                (catalogCardSpacingDp / 2).dp,
                                                                 bottom =
-                                                                    (
-                                                                        catalogHeaderSpacingDp
-                                                                            * 1.5f
+                                                                (
+                                                                    catalogHeaderSpacingDp
+                                                                        * 1.5f
                                                                     ).dp
                                                             ),
                                                             modifier = Modifier
@@ -6130,7 +6130,7 @@ internal fun CineHubTvSessionScreen(
                                                                 .focusGroup()
                                                                 .testTag(rowTag),
                                                             horizontalArrangement =
-                                                                Arrangement.spacedBy(
+                                                            Arrangement.spacedBy(
                                                                 catalogCardSpacingDp.dp
                                                             )
                                                         ) {
@@ -6190,7 +6190,7 @@ internal fun CineHubTvSessionScreen(
                                                                         isFirstItem ->
                                                                         Modifier.dpadRoute(
                                                                             up =
-                                                                                categoryRequesters[
+                                                                            categoryRequesters[
                                                                                 focusedCategoryIndex
                                                                                     .coerceIn(
                                                                                         0,
@@ -6266,7 +6266,7 @@ internal fun CineHubTvSessionScreen(
                                                                             TvText(
                                                                                 item.subtitle,
                                                                                 color =
-                                                                                    Color.LightGray,
+                                                                                Color.LightGray,
                                                                                 style = s,
                                                                                 modifier = Modifier
                                                                                     .padding(
@@ -6282,7 +6282,7 @@ internal fun CineHubTvSessionScreen(
                                                                     description = {
                                                                         if (
                                                                             cardFocused &&
-                                                                                cardHasPreview
+                                                                            cardHasPreview
                                                                         ) {
                                                                             CineHubTvCatalogPreview(
                                                                                 item = item,
@@ -6306,9 +6306,9 @@ internal fun CineHubTvSessionScreen(
                                                                                 itemFocusRequester
                                                                             if (
                                                                                 snapshot.screen ==
-                                                                                    "home" &&
+                                                                                "home" &&
                                                                                 focusedHomeTarget ==
-                                                                                    "catalog" &&
+                                                                                "catalog" &&
                                                                                 canRestoreFirst &&
                                                                                 isFirstSection &&
                                                                                 itemIndex == 0
@@ -6327,11 +6327,11 @@ internal fun CineHubTvSessionScreen(
                                                                                 focusedDpadTarget =
                                                                                     focusTarget
                                                                                 focusedHomeTarget =
-                                                                                "catalog"
+                                                                                    "catalog"
                                                                                 focusedItemKey =
-                                                                                itemKey
+                                                                                    itemKey
                                                                                 restoredCatalogKey =
-                                                                                itemKey
+                                                                                    itemKey
                                                                                 Log.i(
                                                                                     FOCUS_LOG_TAG,
                                                                                     "focus=$itemKey"
