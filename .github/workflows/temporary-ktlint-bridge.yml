@@ -58,12 +58,23 @@ jobs:
               for index in reversed(matches):
                   original = lines[index]
                   indent = original[: len(original) - len(original.lstrip())]
-                  lines[index:index + 1] = [
-                      indent + part for part in replacement
-                  ]
+                  lines[index:index + 1] = [indent + part for part in replacement]
 
-          # Shorten internal local identifiers without changing values or public APIs.
-          replacements = {
+          def replace_block(old: list[str], replacement: list[str]) -> None:
+              matches = [
+                  i for i in range(len(lines) - len(old) + 1)
+                  if [line.strip() for line in lines[i:i + len(old)]] == old
+              ]
+              if len(matches) != 1:
+                  raise SystemExit(
+                      f"Expected one block {old!r}; found {len(matches)}"
+                  )
+              index = matches[0]
+              indent = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+              lines[index:index + len(old)] = [indent + part for part in replacement]
+
+          # Shorten internal identifiers only; retain all values and focus semantics.
+          identifiers = {
               "firstCatalogItemFocusRequester": "firstCatalogFocusRequester",
               "secondCatalogItemFocusRequester": "secondCatalogFocusRequester",
               "categoryFocusRequesters": "categoryRequesters",
@@ -76,7 +87,7 @@ jobs:
               "horizontalPaddingDp": "horizontalPadding",
           }
           source = "\n".join(lines)
-          for old, new in replacements.items():
+          for old, new in identifiers.items():
               source = source.replace(old, new)
           lines = source.splitlines()
 
@@ -95,6 +106,7 @@ jobs:
                   "    LocalCineHubAdaptiveLayout.current",
                   "        .fieldVerticalPadding",
               ],
+              expected=2,
           )
           replace_line(
               "LocalCineHubAdaptiveLayout.current.controlStrokeWidth",
@@ -163,7 +175,7 @@ jobs:
           )
           replace_line(
               "itemKey == focusedCatalogItemKey",
-              ["itemKey ==", "    " + "focusedCatalogItemKey"],
+              ["itemKey ==", "    focusedCatalogItemKey"],
           )
           replace_line(
               "if (item.subtitle.isNotBlank()) {",
@@ -175,7 +187,7 @@ jobs:
           )
           replace_line(
               "color = Color.LightGray,",
-              ["color =", "    " + "Color.LightGray,"],
+              ["color =", "    Color.LightGray,"],
           )
           replace_line(
               "if (cardFocused && cardHasPreview) {",
@@ -205,12 +217,6 @@ jobs:
               ["cardFocused =", "    state.isFocused"],
           )
           replace_line(
-              "!restoringCatalogItem ||",
-              [
-                  "!restoringCatalogItem ||",
-              ],
-          )
-          replace_line(
               "focusedHomeTarget =",
               ["focusedHomeTarget =", "    \"catalog\""],
           )
@@ -226,18 +232,36 @@ jobs:
               '"CineHubFocusDiag",',
               ["FOCUS_LOG_TAG,"],
           )
-          replace_line(
-              "itemIndex == 0 ->",
-              ["isFirstItem ->"],
-              expected=2,
+          replace_line("itemIndex == 0 ->", ["isFirstItem ->"], expected=2)
+          replace_line("itemIndex == 1 ->", ["isSecondItem ->"], expected=2)
+
+          replace_block(
+              ["val isLast =", "itemKey == focusedCatalogItemKey"],
+              [
+                  "val isLast =",
+                  "    itemKey == focusedCatalogItemKey",
+                  "val mayUpdateFocusedItem =",
+                  "    !restoringCatalogItem || isLast",
+              ],
           )
-          replace_line(
-              "itemIndex == 1 ->",
-              ["isSecondItem ->"],
-              expected=2,
+          replace_block(
+              [
+                  "if (",
+                  "state.isFocused &&",
+                  "(",
+                  "!restoringCatalogItem ||",
+                  "isLast",
+                  ")",
+                  ") {",
+              ],
+              [
+                  "if (",
+                  "    state.isFocused &&",
+                  "    mayUpdateFocusedItem",
+                  ") {",
+              ],
           )
 
-          # Add constants/helpers next to the existing stable test-tag helpers.
           marker = 'private fun catalogSubtitleTag(itemId: String) = "compose-tv-catalog-subtitle-$itemId"'
           if lines.count(marker) != 1:
               raise SystemExit("Could not uniquely locate the catalog tag helpers")
@@ -250,7 +274,6 @@ jobs:
               '    "catalog:$catalogIndex:$itemIndex"',
           ]
 
-          # Keep first/second item predicates in the same lazy-item scope.
           marker = "var cardFocused by remember(itemKey) {"
           if lines.count(marker) != 1:
               raise SystemExit("Could not uniquely locate the catalog focus state")
@@ -259,11 +282,10 @@ jobs:
               i for i in range(marker_index + 1, len(lines))
               if lines[i].strip() == "}"
           )
+          indent = lines[marker_index][: len(lines[marker_index]) - len(lines[marker_index].lstrip())]
           lines[closing_index + 1:closing_index + 1] = [
-              " " * (len(lines[marker_index]) - len(lines[marker_index].lstrip()))
-              + "val isFirstItem = itemIndex == 0",
-              " " * (len(lines[marker_index]) - len(lines[marker_index].lstrip()))
-              + "val isSecondItem = itemIndex == 1",
+              indent + "val isFirstItem = itemIndex == 0",
+              indent + "val isSecondItem = itemIndex == 1",
           ]
 
           updated = "\n".join(lines) + "\n"
