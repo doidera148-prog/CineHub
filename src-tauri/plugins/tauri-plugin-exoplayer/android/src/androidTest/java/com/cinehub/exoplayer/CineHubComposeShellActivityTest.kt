@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer
 
+import androidx.compose.ui.text.TextLayoutResult
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -36,6 +37,7 @@ import androidx.test.uiautomator.Until
 import androidx.tv.material3.CardDefaults as TvCardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import java.io.File
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -168,7 +170,7 @@ class CineHubComposeShellActivityTest {
     }
 
     @Test
-    fun googleTvHomeKeepsFirstCatalogCardAndTitleVisibleOn720p() {
+    fun googleTvHomeKeepsLongCatalogTitleVisibleOn720p() {
         assumeGoogleTvDevice()
         composeRule.activity.showSnapshot(
             ComposeSessionSnapshot(
@@ -181,7 +183,7 @@ class CineHubComposeShellActivityTest {
                                 id = "tv-visible-720p",
                                 kind = "movie",
                                 contentKind = "",
-                                title = "Título completo 720p",
+                                title = "The Further Mis-Adventures of Cliff Booth",
                                 subtitle = "2026 · movie"
                             )
                         )
@@ -191,6 +193,7 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
         waitForTvNodeFocus("compose-tv-featured-hero")
+        composeRule.waitForIdle()
 
         val heroNode = composeRule.onNodeWithTag(
             "compose-tv-featured-hero",
@@ -232,7 +235,20 @@ class CineHubComposeShellActivityTest {
             "compose-tv-catalog-subtitle-tv-visible-720p",
             useUnmergedTree = true
         )
-        titleNode.assertIsDisplayed().assertTextEquals("Título completo 720p")
+        titleNode.assertIsDisplayed().assertTextEquals(
+            "The Further Mis-Adventures of Cliff Booth"
+        )
+        val titleLayoutResults = mutableListOf<TextLayoutResult>()
+        titleNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(titleLayoutResults)
+        }
+        assertEquals("The title must expose one text layout", 1, titleLayoutResults.size)
+        val titleLayout = titleLayoutResults.single()
+        assertEquals(2, titleLayout.lineCount)
+        assertTrue(
+            "The final visible title line must be ellipsized",
+            titleLayout.isLineEllipsized(titleLayout.lineCount - 1)
+        )
         subtitleNode.assertIsDisplayed().assertTextEquals("2026 · movie")
         val viewportBounds = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
             .fetchSemanticsNode().boundsInRoot
@@ -270,6 +286,136 @@ class CineHubComposeShellActivityTest {
             "compose-tv-featured-cta",
             useUnmergedTree = true
         ).assertDoesNotExist()
+    }
+
+    @Test
+    fun googleTvNavigationRailUsesMeasuredContentWidth() {
+        assumeGoogleTvDevice()
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "home",
+                catalogs = emptyList()
+            )
+        )
+        composeRule.waitForIdle()
+
+        val root = composeRule.onNodeWithTag("compose-tv-root")
+            .fetchSemanticsNode().boundsInRoot
+        val rail = composeRule.onNodeWithTag("compose-tv-navigation-rail")
+            .fetchSemanticsNode().boundsInRoot
+        val widestNavigationItem = composeRule.onNodeWithTag("compose-tv-nav-home-customize")
+            .fetchSemanticsNode().boundsInRoot
+        val mainContent = composeRule.onNodeWithTag("compose-tv-main-content")
+            .fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Navigation rail must have a measured, non-zero width: $rail", rail.width > 0f)
+        assertTrue(
+            "Navigation rail must respect horizontal safe inset: root=$root rail=$rail",
+            rail.left > root.left
+        )
+        assertTrue(
+            "Main content must preserve the trailing horizontal safe inset: " +
+                "root=$root content=$mainContent",
+            mainContent.right < root.right
+        )
+        assertTrue(
+            "Navigation rail width must follow its widest item, not a window percentage: " +
+                "rail=$rail widestItem=$widestNavigationItem",
+            kotlin.math.abs(rail.width - widestNavigationItem.width) <= 1f
+        )
+        assertTrue(
+            "Main content must begin after the measured navigation rail: " +
+                "rail=$rail content=$mainContent",
+            mainContent.left >= rail.right - 1f
+        )
+
+        val mainHeader = composeRule.onNodeWithTag("compose-tv-main-header")
+            .fetchSemanticsNode().boundsInRoot
+        val categoryActions = composeRule.onNodeWithTag("compose-tv-category-actions")
+            .fetchSemanticsNode().boundsInRoot
+        val mainContentHeightDp = mainContent.height / composeRule.density.density
+        val expectedMainSpacingDp = (mainContentHeightDp * 0.0185f).roundToInt()
+        val expectedMainSpacingPx = expectedMainSpacingDp * composeRule.density.density
+        assertTrue(
+            "Main content spacing must use the measured Column height: " +
+                "header=$mainHeader categories=$categoryActions " +
+                "expectedGapPx=$expectedMainSpacingPx",
+            kotlin.math.abs(
+                (categoryActions.top - mainHeader.bottom) - expectedMainSpacingPx
+            ) <= 2f
+        )
+        val firstCategory = composeRule.onNodeWithTag("compose-category-movie")
+            .fetchSemanticsNode().boundsInRoot
+        val lastCategory = composeRule.onNodeWithTag("compose-category-anime")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Category actions must use the measured main-content width: " +
+                "actions=$categoryActions content=$mainContent",
+            kotlin.math.abs(categoryActions.width - mainContent.width) <= 1f
+        )
+        assertTrue(
+            "Category actions must remain inside their measured parent: " +
+                "actions=$categoryActions first=$firstCategory last=$lastCategory",
+            firstCategory.left >= categoryActions.left - 1f &&
+                lastCategory.right <= categoryActions.right + 1f
+        )
+    }
+
+    @Test
+    fun googleTvCatalogCardWidthUsesItsMeasuredRowViewport() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        val catalog = PreviewCatalog(
+            title = "Filmes",
+            items = listOf(
+                PreviewItem("measured-card-1", "movie", "", "Filme um", ""),
+                PreviewItem("measured-card-2", "movie", "", "Filme dois", "")
+            ),
+            id = "measured-catalog"
+        )
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(screen = "home", catalogs = listOf(catalog))
+        )
+        composeRule.waitForIdle()
+
+        val viewport = composeRule.onNodeWithTag("compose-tv-catalog-viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val constraintSpace = composeRule.onNodeWithTag("compose-tv-catalog-constraint-space")
+            .fetchSemanticsNode().boundsInRoot
+        val sectionTitle = composeRule.onNodeWithTag(
+            "compose-tv-catalog-section-title-measured-catalog"
+        ).fetchSemanticsNode().boundsInRoot
+        val row = composeRule.onNodeWithTag("compose-tv-catalog-row-measured-catalog")
+            .fetchSemanticsNode().boundsInRoot
+        val card = composeRule.onNodeWithTag("compose-tv-first-catalog-item")
+            .fetchSemanticsNode().boundsInRoot
+        val density = composeRule.density.density
+        val catalogCardSpacingDp = ((row.width / density) * 0.0167f).roundToInt()
+        val rowContentInsetPx = (catalogCardSpacingDp / 2) * density
+        val expectedWidth = (row.width - 2f * rowContentInsetPx) * 0.154f
+
+        assertTrue("Catalog viewport must have a finite measured width: $row", row.width > 0f)
+        assertTrue(
+            "Weighted constraint container must match the actual vertical list viewport: " +
+                "constraints=$constraintSpace viewport=$viewport",
+            kotlin.math.abs(constraintSpace.height - viewport.height) <= 1f
+        )
+        val viewportHeightDp = viewport.height / composeRule.density.density
+        val expectedSectionSpacingDp = (viewportHeightDp * 0.037f).roundToInt()
+        val expectedHeaderSpacingDp = (expectedSectionSpacingDp / 2f).roundToInt()
+        val expectedHeaderSpacingPx = expectedHeaderSpacingDp * composeRule.density.density
+        assertTrue(
+            "Catalog header gap must come from the measured vertical viewport: " +
+                "title=$sectionTitle row=$row expectedGapPx=$expectedHeaderSpacingPx",
+            kotlin.math.abs(
+                (row.top - sectionTitle.bottom) - expectedHeaderSpacingPx
+            ) <= 2f
+        )
+        assertTrue(
+            "Card width must be derived from its own LazyRow viewport: " +
+                "row=$row card=$card expectedWidth=$expectedWidth",
+            kotlin.math.abs(card.width - expectedWidth) <= 2f
+        )
     }
 
     @Test
@@ -814,6 +960,82 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithText("Sua biblioteca está vazia.").assertIsDisplayed()
         composeRule.onNodeWithTag("compose-tv-library-empty").assertIsDisplayed()
         composeRule.onNodeWithTag("compose-tv-library-back").assertIsFocused()
+    }
+
+    @Test
+    fun googleTvLibraryVerticalSpacingUsesMeasuredContentConstraints() {
+        assumeGoogleTvDevice()
+        composeRule.activity.isGoogleTv = true
+        val item = PreviewItem(
+            id = "library-measured-item",
+            kind = "movie",
+            contentKind = "",
+            title = "Filme salvo",
+            subtitle = "2026 · movie"
+        )
+        val secondItem = item.copy(id = "library-measured-item-2", title = "Segundo filme")
+        composeRule.activity.showSnapshot(
+            ComposeSessionSnapshot(
+                screen = "library",
+                title = "Biblioteca",
+                catalogs = listOf(
+                    PreviewCatalog("Salvos", listOf(item, secondItem), "library-measured")
+                )
+            )
+        )
+        composeRule.waitForIdle()
+
+        val content = composeRule.onNodeWithTag("compose-tv-library-content")
+            .fetchSemanticsNode().boundsInRoot
+        val heading = composeRule.onNodeWithTag("compose-tv-library-heading-row")
+            .fetchSemanticsNode().boundsInRoot
+        val list = composeRule.onNodeWithTag("compose-tv-library-items-viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val listConstraints = composeRule.onNodeWithTag(
+            "compose-tv-library-list-constraint-space"
+        ).fetchSemanticsNode().boundsInRoot
+        val itemConstraints = composeRule.onNodeWithTag(
+            "compose-tv-library-item-constraints-0",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val firstItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-0")
+            .fetchSemanticsNode().boundsInRoot
+        val secondItemBounds = composeRule.onNodeWithTag("compose-tv-library-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val itemRow = composeRule.onNodeWithTag(
+            "compose-tv-library-item-row-0",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+
+        val contentHeightDp = content.height / composeRule.density.density
+        val expectedSpacingDp = (contentHeightDp * 0.037f).roundToInt()
+        val expectedSpacingPx = expectedSpacingDp * composeRule.density.density
+        assertTrue(
+            "Library list must use the remaining measured content viewport: " +
+                "content=$content list=$list",
+            kotlin.math.abs(list.top - heading.bottom - expectedSpacingPx) <= 2f
+        )
+        assertTrue(
+            "Library list must fill its weighted finite constraint space: " +
+                "constraints=$listConstraints list=$list",
+            kotlin.math.abs(listConstraints.height - list.height) <= 1f
+        )
+        val listHeightDp = list.height / composeRule.density.density
+        val expectedItemSpacingDp = (listHeightDp * 0.0185f).roundToInt()
+        val expectedItemSpacingPx = expectedItemSpacingDp * composeRule.density.density
+        assertTrue(
+            "Library item interval must use the measured list viewport: " +
+                "first=$firstItemBounds second=$secondItemBounds " +
+                "expectedGap=$expectedItemSpacingPx",
+            kotlin.math.abs(
+                secondItemBounds.top - firstItemBounds.bottom - expectedItemSpacingPx
+            ) <= 2f
+        )
+        assertTrue(
+            "Library item row must fill its own measured inner constraints: " +
+                "constraints=$itemConstraints itemRow=$itemRow",
+            kotlin.math.abs(itemConstraints.width - itemRow.width) <= 1f
+        )
     }
 
     @Test
@@ -2285,7 +2507,15 @@ class CineHubComposeShellActivityTest {
                                 contentKind = "",
                                 title = "Filme em foco",
                                 subtitle = "2026 · movie",
-                                genres = listOf("Drama", "Aventura"),
+                                genres = listOf(
+                                    "Drama",
+                                    "Aventura",
+                                    "Mistério",
+                                    "Ficção científica",
+                                    "Suspense",
+                                    "Fantasia",
+                                    "Ação"
+                                ),
                                 rating = "8.7"
                             ),
                             PreviewItem(
@@ -2306,6 +2536,26 @@ class CineHubComposeShellActivityTest {
         composeRule.onNodeWithTag("compose-tv-featured-hero").assertIsFocused()
         val expandedHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
             .fetchSemanticsNode().boundsInRoot
+        val expandedAvailableBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-available-space"
+        ).fetchSemanticsNode().boundsInRoot
+        val featuredIndicators = composeRule.onNodeWithTag(
+            "compose-tv-featured-indicators",
+            useUnmergedTree = true
+        )
+        featuredIndicators.assertExists().assertIsDisplayed()
+        val featuredIndicatorBounds = featuredIndicators.fetchSemanticsNode().boundsInRoot
+        val billboardContentBottom = maxOf(
+            expandedHeroBounds.bottom,
+            featuredIndicatorBounds.bottom
+        )
+        assertTrue(
+            "Billboard and indicators must remain inside their allocated viewport: " +
+                "hero=$expandedHeroBounds indicators=$featuredIndicatorBounds " +
+                "available=$expandedAvailableBounds",
+            expandedHeroBounds.top >= expandedAvailableBounds.top - 1f &&
+                billboardContentBottom <= expandedAvailableBounds.bottom + 1f
+        )
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.pressDPadDown()
@@ -2321,6 +2571,14 @@ class CineHubComposeShellActivityTest {
         }
         val compactHeroBounds = composeRule.onNodeWithTag("compose-tv-featured-hero")
             .fetchSemanticsNode().boundsInRoot
+        val compactAvailableBounds = composeRule.onNodeWithTag(
+            "compose-tv-featured-available-space"
+        ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Compact Billboard must fill the height allocated by its parent constraints: " +
+                "hero=$compactHeroBounds available=$compactAvailableBounds",
+            kotlin.math.abs(compactHeroBounds.height - compactAvailableBounds.height) <= 1f
+        )
         assertTrue(
             "Billboard must compact when D-pad focus moves into the catalog: " +
                 "expanded=$expandedHeroBounds compact=$compactHeroBounds",

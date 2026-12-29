@@ -48,28 +48,34 @@ class CineHubComposeShellProductionActivityTest {
         )
     }
 
-    private fun waitForStableVisibleBounds(
+    private fun waitForVisibleBoundsAtLeast(
         device: UiDevice,
         selector: BySelector,
+        minimumHeight: Int,
         timeoutMillis: Long = 5_000L
     ): Rect {
         val deadline = SystemClock.uptimeMillis() + timeoutMillis
-        var previousBounds: Rect? = null
-        var stableSamples = 0
+        var lastBounds: Rect? = null
+        var qualifyingSamples = 0
         while (SystemClock.uptimeMillis() < deadline) {
             val currentBounds = device.findObject(selector)?.visibleBounds
             if (currentBounds != null && !currentBounds.isEmpty) {
-                if (currentBounds == previousBounds) {
-                    stableSamples += 1
-                    if (stableSamples >= 3) return Rect(currentBounds)
+                lastBounds = Rect(currentBounds)
+                if (currentBounds.height() >= minimumHeight) {
+                    qualifyingSamples += 1
+                    if (qualifyingSamples >= 3) return Rect(currentBounds)
                 } else {
-                    previousBounds = Rect(currentBounds)
-                    stableSamples = 0
+                    qualifyingSamples = 0
                 }
+            } else {
+                qualifyingSamples = 0
             }
             SystemClock.sleep(100L)
         }
-        throw AssertionError("The production TV rating bounds did not stabilize")
+        throw AssertionError(
+            "The production TV rating did not reach its required visible height: " +
+                "minimumHeight=$minimumHeight lastBounds=$lastBounds"
+        )
     }
 
     private fun captureUiEvidence(fileName: String) {
@@ -391,10 +397,14 @@ class CineHubComposeShellProductionActivityTest {
                 "The focused production card must reveal its rating",
                 focusedRatingVisible
             )
-            val focusedRatingBounds = waitForStableVisibleBounds(device, ratingSelector)
             val density = InstrumentationRegistry.getInstrumentation()
                 .targetContext.resources.displayMetrics.density
             val minimumRatingHeight = (12f * density).toInt()
+            val focusedRatingBounds = waitForVisibleBoundsAtLeast(
+                device,
+                ratingSelector,
+                minimumRatingHeight
+            )
             assertTrue(
                 "The focused production Google TV rating must finish expanding without clipping: " +
                     "rating=$focusedRatingBounds minimumHeight=$minimumRatingHeight",
@@ -446,6 +456,7 @@ class CineHubComposeShellProductionActivityTest {
                     )
                 )
             }
+            device.waitForIdle()
             val partialMessageVisible = device.wait(
                 Until.hasObject(By.desc(partialMessage)),
                 5_000
@@ -454,8 +465,7 @@ class CineHubComposeShellProductionActivityTest {
                 Until.hasObject(By.text(title)),
                 5_000
             )
-            // Preserve the real production screen even when UiAutomator cannot
-            // resolve the Compose status text from the accessibility hierarchy.
+            // The Google TV status row merges its message into contentDescription.
             captureProductionActivityEvidence(
                 scenario,
                 "google-tv-production-activity-home-partial.png"
