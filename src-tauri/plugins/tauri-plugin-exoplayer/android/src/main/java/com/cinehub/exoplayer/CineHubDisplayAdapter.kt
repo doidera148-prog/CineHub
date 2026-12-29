@@ -12,8 +12,7 @@ import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOW
  * CineHub presentation tokens selected from the AndroidX window size classes.
  *
  * The width and height classifications use Google's recommended WindowSizeClass breakpoints.
- * Spacing, typography, and image dimensions are product styling tokens: Google does not define
- * universal values for these individual CineHub components.
+ * Component dimensions are derived from the constraints offered to each screen root.
  */
 internal enum class CineHubWidthClass {
     COMPACT,
@@ -32,13 +31,6 @@ internal enum class CineHubHeightClass {
 internal data class CineHubDisplayProfile(
     val widthClass: CineHubWidthClass,
     val heightClass: CineHubHeightClass,
-    val contentPaddingDp: Int,
-    val verticalPaddingDp: Int,
-    val sectionSpacingDp: Int,
-    val posterSpacingDp: Int,
-    val posterWidthDp: Int,
-    val posterHeightDp: Int,
-    val posterTextSpacingDp: Int,
     val headerTitleSp: Int,
     val catalogTitleSp: Int,
     val posterTitleSp: Int,
@@ -69,13 +61,6 @@ internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): Cin
         CineHubWidthClass.COMPACT -> CineHubDisplayProfile(
             widthClass = widthClass,
             heightClass = heightClass,
-            contentPaddingDp = 12,
-            verticalPaddingDp = 10,
-            sectionSpacingDp = 10,
-            posterSpacingDp = 10,
-            posterWidthDp = 108,
-            posterHeightDp = 154,
-            posterTextSpacingDp = 6,
             headerTitleSp = 26,
             catalogTitleSp = 18,
             posterTitleSp = 12,
@@ -84,13 +69,6 @@ internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): Cin
         CineHubWidthClass.MEDIUM -> CineHubDisplayProfile(
             widthClass = widthClass,
             heightClass = heightClass,
-            contentPaddingDp = 16,
-            verticalPaddingDp = 12,
-            sectionSpacingDp = 12,
-            posterSpacingDp = 12,
-            posterWidthDp = 122,
-            posterHeightDp = 174,
-            posterTextSpacingDp = 7,
             headerTitleSp = 29,
             catalogTitleSp = 19,
             posterTitleSp = 13,
@@ -101,13 +79,6 @@ internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): Cin
         CineHubWidthClass.EXTRA_LARGE -> CineHubDisplayProfile(
             widthClass = widthClass,
             heightClass = heightClass,
-            contentPaddingDp = 24,
-            verticalPaddingDp = 16,
-            sectionSpacingDp = 16,
-            posterSpacingDp = 16,
-            posterWidthDp = 148,
-            posterHeightDp = 210,
-            posterTextSpacingDp = 8,
             headerTitleSp = 32,
             catalogTitleSp = 21,
             posterTitleSp = 14,
