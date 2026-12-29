@@ -106,7 +106,7 @@ jobs:
                   "    LocalCineHubAdaptiveLayout.current",
                   "        .fieldVerticalPadding",
               ],
-              expected=3,
+              expected=2,
           )
           replace_line(
               "LocalCineHubAdaptiveLayout.current.controlStrokeWidth",
@@ -114,7 +114,7 @@ jobs:
                   "LocalCineHubAdaptiveLayout.current",
                   "    .controlStrokeWidth",
               ],
-              expected=2,
+              expected=3,
           )
           replace_line(
               "if (index == slideIndex) indicatorActiveWidth else indicatorInactiveWidth",
