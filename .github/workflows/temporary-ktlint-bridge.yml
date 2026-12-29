@@ -300,19 +300,15 @@ jobs:
               '    "catalog:$catalogIndex:$itemIndex"',
           ]
 
-          marker = "var cardFocused by remember(itemKey) {"
-          if lines.count(marker) != 1:
-              raise SystemExit("Could not uniquely locate the catalog focus state")
-          marker_index = lines.index(marker)
-          closing_index = next(
-              i for i in range(marker_index + 1, len(lines))
-              if lines[i].strip() == "}"
+          replace_block(
+              ["val target =", "firstCatalogFocusRequester"],
+              [
+                  "val isFirstItem = itemIndex == 0",
+                  "val isSecondItem = itemIndex == 1",
+                  "val target =",
+                  "    firstCatalogFocusRequester",
+              ],
           )
-          indent = lines[marker_index][: len(lines[marker_index]) - len(lines[marker_index].lstrip())]
-          lines[closing_index + 1:closing_index + 1] = [
-              indent + "val isFirstItem = itemIndex == 0",
-              indent + "val isSecondItem = itemIndex == 1",
-          ]
 
           updated = "\n".join(lines) + "\n"
           path.write_text(updated, encoding="utf-8")
