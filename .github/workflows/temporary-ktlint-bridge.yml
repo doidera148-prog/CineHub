@@ -30,7 +30,7 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: 52429567979
-      - name: Apply patch and list remaining long lines
+      - name: Apply patch and inspect remaining long lines
         shell: bash
         run: |
           set -euo pipefail
@@ -41,9 +41,20 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          root = Path("cinehub/src-tauri/plugins/tauri-plugin-exoplayer/android/src")
-          for path in sorted(root.rglob("*.kt")):
-              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                  if len(line) > 100:
-                      print(f"{path}:{number}:{len(line)}:{line}")
+          path = Path(
+              "cinehub/src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/"
+              "com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
+          )
+          lines = path.read_text(encoding="utf-8").splitlines()
+          long_lines = [
+              index
+              for index, line in enumerate(lines)
+              if len(line) > 100
+          ]
+          for index in long_lines:
+              start = max(0, index - 2)
+              end = min(len(lines), index + 3)
+              print(f"--- context {start + 1}-{end} ---")
+              for line_index in range(start, end):
+                  print(f"{line_index + 1}: {lines[line_index]}")
           PY
