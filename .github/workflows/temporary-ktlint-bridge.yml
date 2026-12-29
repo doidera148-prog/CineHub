@@ -1,3 +1,4 @@
+# Temporary one-shot bridge; this workflow is removed after the patch is applied.
 name: Temporary KtLint patch bridge
 
 on:
