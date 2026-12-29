@@ -204,10 +204,6 @@ jobs:
               ],
           )
           replace_line(
-              "itemKey == focusedCatalogItemKey",
-              ["itemKey ==", "    focusedCatalogItemKey"],
-          )
-          replace_line(
               "if (item.subtitle.isNotBlank()) {",
               [
                   "if (",
