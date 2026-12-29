@@ -60,8 +60,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -92,8 +92,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -139,8 +139,8 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private fun catalogItemTag(itemId: String) = "compose-tv-catalog-item-$itemId"
 
@@ -150,13 +150,14 @@ private fun catalogRowTag(identity: String) = "compose-tv-catalog-row-$identity"
 private fun catalogTitleTag(itemId: String) = "compose-tv-catalog-title-$itemId"
 private fun catalogSubtitleTag(itemId: String) = "compose-tv-catalog-subtitle-$itemId"
 
+private const val FOCUS_LOG_TAG = "CineHubFocusDiag"
+
+private fun catalogFocusTarget(catalogIndex: Int, itemIndex: Int) =
+    "catalog:$catalogIndex:$itemIndex"
+
 @OptIn(ExperimentalFoundationApi::class)
 private val CINEHUB_DEFAULT_TV_BRING_INTO_VIEW_SPEC = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(
-        offset: Float,
-        size: Float,
-        containerSize: Float
-    ): Float {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val trailingEdge = offset + size
         return when {
             offset >= 0f && trailingEdge <= containerSize -> 0f
@@ -1035,8 +1036,6 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-
-
 private fun ComposeShellFocusPolicy.Node.requester(
     featuredFocus: FocusRequester,
     catalogFocus: FocusRequester,
@@ -1046,8 +1045,6 @@ private fun ComposeShellFocusPolicy.Node.requester(
     ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE -> catalogFocus
     ComposeShellFocusPolicy.Node.CLOSE -> closeFocus
 }
-
-
 
 internal data class ComposeDetailEpisode(
     val id: String,
@@ -1127,14 +1124,18 @@ internal fun parseComposeDetail(payload: String?): ComposeDetailData? {
 
 @Composable
 private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -> Unit) {
-
     var query by remember { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { searchFocus.requestFocus() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset, vertical = LocalCineHubAdaptiveLayout.current.verticalInset),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            modifier = Modifier.fillMaxSize().padding(
+                horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset,
+                vertical = LocalCineHubAdaptiveLayout.current.verticalInset
+            ),
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1171,7 +1172,6 @@ private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -
             }
         }
     }
-
 }
 
 @Composable
@@ -1180,14 +1180,20 @@ private fun CineHubComposeSearchResults(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
-
     val results =
         remember(catalogs) { catalogs.flatMap { it.items }.take(ComposeSearchPolicy.MAX_RESULTS) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = LocalCineHubAdaptiveLayout.current.horizontalInset, end = LocalCineHubAdaptiveLayout.current.horizontalInset, top = LocalCineHubAdaptiveLayout.current.verticalInset, bottom = LocalCineHubAdaptiveLayout.current.bottomInset),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            contentPadding = PaddingValues(
+                start = LocalCineHubAdaptiveLayout.current.horizontalInset,
+                end = LocalCineHubAdaptiveLayout.current.horizontalInset,
+                top = LocalCineHubAdaptiveLayout.current.verticalInset,
+                bottom = LocalCineHubAdaptiveLayout.current.bottomInset
+            ),
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1226,7 +1232,6 @@ private fun CineHubComposeSearchResults(
             }
         }
     }
-
 }
 
 private fun parseComposeSettings(payload: String): ComposeSettingsState = try {
@@ -1250,7 +1255,6 @@ private fun CineHubComposeAddons(
     onManualInstall: (String) -> Unit = { url -> onAction("install", url) },
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
@@ -1281,7 +1285,9 @@ private fun CineHubComposeAddons(
                 top = LocalCineHubAdaptiveLayout.current.verticalInset,
                 bottom = LocalCineHubAdaptiveLayout.current.bottomInset
             ),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1328,8 +1334,12 @@ private fun CineHubComposeAddons(
                         )
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(LocalCineHubAdaptiveLayout.current.cardPadding),
-                            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                            Modifier.fillMaxWidth().padding(
+                                LocalCineHubAdaptiveLayout.current.cardPadding
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(
+                                LocalCineHubAdaptiveLayout.current.itemSpacing
+                            )
                         ) {
                             Text(
                                 "Nenhum addon instalado.",
@@ -1357,12 +1367,16 @@ private fun CineHubComposeAddons(
                 val description = entry?.optString("description").orEmpty()
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Row(
-                        Modifier.fillMaxWidth().padding(LocalCineHubAdaptiveLayout.current.cardPadding),
+                        Modifier.fillMaxWidth().padding(
+                            LocalCineHubAdaptiveLayout.current.cardPadding
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
                             Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.compactSpacing)
+                            verticalArrangement = Arrangement.spacedBy(
+                                LocalCineHubAdaptiveLayout.current.compactSpacing
+                            )
                         ) {
                             Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                             if (description.isNotBlank()) {
@@ -1414,8 +1428,12 @@ private fun CineHubComposeAddons(
                 val installedAddon = entry?.optBoolean("installed", false) == true
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Column(
-                        Modifier.fillMaxWidth().padding(LocalCineHubAdaptiveLayout.current.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                        Modifier.fillMaxWidth().padding(
+                            LocalCineHubAdaptiveLayout.current.cardPadding
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
                     ) {
                         Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                         if (description.isNotBlank()) {
@@ -1462,7 +1480,6 @@ private fun CineHubComposeAddons(
             }
         }
     }
-
 }
 
 @Composable
@@ -1471,7 +1488,6 @@ internal fun CineHubComposeTelemetryConsent(
     message: String = "",
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
@@ -1481,7 +1497,9 @@ internal fun CineHubComposeTelemetryConsent(
                     horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset,
                     vertical = LocalCineHubAdaptiveLayout.current.verticalInset
                 ),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            ),
             horizontalAlignment = Alignment.Start
         ) {
             Text(
@@ -1541,7 +1559,6 @@ internal fun CineHubComposeTelemetryConsent(
             }
         }
     }
-
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -1722,7 +1739,6 @@ internal fun CineHubComposeSettings(
     isGoogleTv: Boolean = false,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = if (isGoogleTv) {
         null
     } else {
@@ -1992,7 +2008,11 @@ internal fun CineHubComposeSettings(
                     fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
+                ) {
                     listOf(
                         "system" to "Automático",
                         "dark" to "Escuro",
@@ -2024,7 +2044,11 @@ internal fun CineHubComposeSettings(
                     fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
                     fontWeight = FontWeight.Bold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
+                ) {
                     listOf(
                         "pt" to "Português",
                         "en" to "Inglês",
@@ -2249,7 +2273,11 @@ internal fun CineHubComposeSettings(
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
+                    ) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = onOpenLibrary,
@@ -2301,7 +2329,9 @@ internal fun CineHubComposeSettings(
                     Row(
                         modifier = Modifier
                             .focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
                     ) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
@@ -2388,7 +2418,11 @@ internal fun CineHubComposeSettings(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
+                    ) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = {
@@ -2471,7 +2505,11 @@ internal fun CineHubComposeSettings(
                             fontSize = 11.sp
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
+                    ) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("signature", "none") },
@@ -2548,7 +2586,11 @@ internal fun CineHubComposeSettings(
             onDismissRequest = { showUpdateConfirmation = false },
             title = { Text("Confirmar atualização") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
+                ) {
                     Text(updateStatus.ifBlank { "Uma nova versão do CineHub está disponível." })
                     if (updateNotes.isNotBlank()) {
                         Text(
@@ -2582,7 +2624,6 @@ internal fun CineHubComposeSettings(
             }
         )
     }
-
 }
 
 @Composable
@@ -2593,7 +2634,6 @@ private fun CineHubComposeLibrary(
     onRemove: (String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -2605,7 +2645,9 @@ private fun CineHubComposeLibrary(
                 top = LocalCineHubAdaptiveLayout.current.verticalInset,
                 bottom = LocalCineHubAdaptiveLayout.current.bottomInset
             ),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2635,7 +2677,9 @@ private fun CineHubComposeLibrary(
                         RoundedCornerShape(LocalCineHubAdaptiveLayout.current.cornerRadius)
                     ).padding(LocalCineHubAdaptiveLayout.current.cardPadding),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                    horizontalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
                 ) {
                     Button(
                         onClick = { onSelect(item) },
@@ -2662,7 +2706,6 @@ private fun CineHubComposeLibrary(
             }
         }
     }
-
 }
 
 @Composable
@@ -2678,7 +2721,6 @@ private fun CineHubComposeStreams(
     onSelect: (Int, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
@@ -2689,7 +2731,9 @@ private fun CineHubComposeStreams(
                 top = LocalCineHubAdaptiveLayout.current.verticalInset,
                 bottom = LocalCineHubAdaptiveLayout.current.bottomInset
             ),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2710,10 +2754,14 @@ private fun CineHubComposeStreams(
                     Row(
                         modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.width(LocalCineHubAdaptiveLayout.current.controlSize).height(LocalCineHubAdaptiveLayout.current.controlSize),
+                            modifier = Modifier.width(
+                                LocalCineHubAdaptiveLayout.current.controlSize
+                            ).height(LocalCineHubAdaptiveLayout.current.controlSize),
                             strokeWidth = LocalCineHubAdaptiveLayout.current.controlStrokeWidth
                         )
                         Text(
@@ -2803,7 +2851,6 @@ private fun CineHubComposeStreams(
             }
         }
     }
-
 }
 
 @Composable
@@ -2813,7 +2860,6 @@ private fun CineHubComposeDetailScreen(
     onSelect: (String, String, String, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
@@ -2831,7 +2877,9 @@ private fun CineHubComposeDetailScreen(
                 top = LocalCineHubAdaptiveLayout.current.verticalInset,
                 bottom = LocalCineHubAdaptiveLayout.current.bottomInset
             ),
-            verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.sectionSpacing
+            )
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2848,9 +2896,14 @@ private fun CineHubComposeDetailScreen(
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Color(0xFF20283A), RoundedCornerShape(LocalCineHubAdaptiveLayout.current.largeCornerRadius))
+                        .background(
+                            Color(0xFF20283A),
+                            RoundedCornerShape(LocalCineHubAdaptiveLayout.current.largeCornerRadius)
+                        )
                         .padding(LocalCineHubAdaptiveLayout.current.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                    verticalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
                 ) {
                     Text(
                         detail.name,
@@ -2903,7 +2956,11 @@ private fun CineHubComposeDetailScreen(
             }
             if (seasons.size > 1) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
+                    ) {
                         Text(
                             "Temporadas",
                             color = Color.White,
@@ -2912,8 +2969,12 @@ private fun CineHubComposeDetailScreen(
                         )
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().focusGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing),
-                            contentPadding = PaddingValues(end = LocalCineHubAdaptiveLayout.current.horizontalInset)
+                            horizontalArrangement = Arrangement.spacedBy(
+                                LocalCineHubAdaptiveLayout.current.itemSpacing
+                            ),
+                            contentPadding = PaddingValues(
+                                end = LocalCineHubAdaptiveLayout.current.horizontalInset
+                            )
                         ) {
                             itemsIndexed(seasons) { _, season ->
                                 val isSelected = season == selectedSeason
@@ -2977,7 +3038,6 @@ private fun CineHubComposeDetailScreen(
             }
         }
     }
-
 }
 
 @Composable
@@ -3023,12 +3083,16 @@ private fun ComposeHomeLoadStatus(
                 .semantics(mergeDescendants = true) {
                     contentDescription = visibleMessage
                 },
-            horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing),
+            horizontalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.itemSpacing
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPending) {
                 CircularProgressIndicator(
-                    modifier = Modifier.width(LocalCineHubAdaptiveLayout.current.controlSize).height(LocalCineHubAdaptiveLayout.current.controlSize),
+                    modifier = Modifier.width(
+                        LocalCineHubAdaptiveLayout.current.controlSize
+                    ).height(LocalCineHubAdaptiveLayout.current.controlSize),
                     strokeWidth = LocalCineHubAdaptiveLayout.current.controlStrokeWidth
                 )
             }
@@ -3062,12 +3126,16 @@ private fun ComposeHomeLoadStatus(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("compose-mobile-home-load-status"),
-            horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing),
+            horizontalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.itemSpacing
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPending) {
                 CircularProgressIndicator(
-                    modifier = Modifier.width(LocalCineHubAdaptiveLayout.current.controlSize).height(LocalCineHubAdaptiveLayout.current.controlSize),
+                    modifier = Modifier.width(
+                        LocalCineHubAdaptiveLayout.current.controlSize
+                    ).height(LocalCineHubAdaptiveLayout.current.controlSize),
                     strokeWidth = LocalCineHubAdaptiveLayout.current.controlStrokeWidth
                 )
             }
@@ -3251,7 +3319,6 @@ internal fun CineHubPlatformSessionScreen(
     onHomeRetry: (String) -> Unit = {},
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-
     if (snapshot.telemetryConsentRequired) {
         if (isGoogleTv) {
             CineHubTvTheme {
@@ -3390,14 +3457,20 @@ internal fun CineHubPlatformSessionScreen(
                     horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset,
                     vertical = LocalCineHubAdaptiveLayout.current.verticalInset
                 ),
-                verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+                verticalArrangement = Arrangement.spacedBy(
+                    LocalCineHubAdaptiveLayout.current.sectionSpacing
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.compactSpacing)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.compactSpacing
+                        )
+                    ) {
                         Text(
                             "CineHub",
                             color = Color.White,
@@ -3424,7 +3497,14 @@ internal fun CineHubPlatformSessionScreen(
                     ) {
                         Text(
                             "⌕",
-                            modifier = Modifier.padding(horizontal = LocalCineHubAdaptiveLayout.current.fieldHorizontalPadding, vertical = LocalCineHubAdaptiveLayout.current.fieldVerticalPadding),
+                            modifier = Modifier.padding(
+                                horizontal =
+                                    LocalCineHubAdaptiveLayout.current
+                                        .fieldHorizontalPadding,
+                                vertical =
+                                    LocalCineHubAdaptiveLayout.current
+                                        .fieldVerticalPadding
+                            ),
                             color = Color(0xFFA88BFA),
                             fontSize = 23.sp
                         )
@@ -3438,7 +3518,9 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 if (snapshot.screen == "search") {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
@@ -3461,9 +3543,16 @@ internal fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF121318), RoundedCornerShape(LocalCineHubAdaptiveLayout.current.largeCornerRadius))
+                            .background(
+                                Color(0xFF121318),
+                                RoundedCornerShape(
+                                    LocalCineHubAdaptiveLayout.current.largeCornerRadius
+                                )
+                            )
                             .padding(LocalCineHubAdaptiveLayout.current.compactSpacing),
-                        horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.compactSpacing)
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.compactSpacing
+                        )
                     ) {
                         listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
                             .forEach { (category, label) ->
@@ -3472,13 +3561,23 @@ internal fun CineHubPlatformSessionScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("compose-mobile-category-$category")
-                                        .clip(RoundedCornerShape(LocalCineHubAdaptiveLayout.current.cornerRadius))
+                                        .clip(
+                                            RoundedCornerShape(
+                                                LocalCineHubAdaptiveLayout.current.cornerRadius
+                                            )
+                                        )
                                         .clickable { selectedCategory = category },
                                     color = if (selected) Color(0xFFA88BFA) else Color.Transparent,
-                                    shape = RoundedCornerShape(LocalCineHubAdaptiveLayout.current.cornerRadius)
+                                    shape = RoundedCornerShape(
+                                        LocalCineHubAdaptiveLayout.current.cornerRadius
+                                    )
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(vertical = LocalCineHubAdaptiveLayout.current.fieldVerticalPadding),
+                                        modifier = Modifier.padding(
+                                            vertical =
+                                                LocalCineHubAdaptiveLayout.current
+                                                    .fieldVerticalPadding
+                                        ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -3510,12 +3609,20 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
-                    contentPadding = PaddingValues(bottom = LocalCineHubAdaptiveLayout.current.bottomInset),
-                    verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+                    contentPadding = PaddingValues(
+                        bottom = LocalCineHubAdaptiveLayout.current.bottomInset
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.sectionSpacing
+                    )
                 ) {
                     if (snapshot.screen == "home" && featuredItem != null) {
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(
+                                    LocalCineHubAdaptiveLayout.current.itemSpacing
+                                )
+                            ) {
                                 Text(
                                     "EM DESTAQUE",
                                     color = Color(0xFFA88BFA),
@@ -3527,7 +3634,11 @@ internal fun CineHubPlatformSessionScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(LocalCineHubAdaptiveLayout.current.featuredHeight)
-                                        .clip(RoundedCornerShape(LocalCineHubAdaptiveLayout.current.largeCornerRadius))
+                                        .clip(
+                                            RoundedCornerShape(
+                                                LocalCineHubAdaptiveLayout.current.largeCornerRadius
+                                            )
+                                        )
                                         .background(Color(0xFF1B1D24))
                                         .testTag("compose-mobile-featured")
                                 ) {
@@ -3556,8 +3667,12 @@ internal fun CineHubPlatformSessionScreen(
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
                                             .fillMaxWidth()
-                                            .padding(LocalCineHubAdaptiveLayout.current.cardPadding),
-                                        verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                                            .padding(
+                                                LocalCineHubAdaptiveLayout.current.cardPadding
+                                            ),
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                                        )
                                     ) {
                                         Text(
                                             featuredItem.title,
@@ -3594,7 +3709,11 @@ internal fun CineHubPlatformSessionScreen(
                         }
                     }
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        Column(verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(
+                                LocalCineHubAdaptiveLayout.current.itemSpacing
+                            )
+                        ) {
                             Text(
                                 catalog.title,
                                 color = Color(0xFFE9E1F7),
@@ -3623,8 +3742,12 @@ internal fun CineHubPlatformSessionScreen(
                                         Card(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(LocalCineHubAdaptiveLayout.current.posterHeight),
-                                            shape = RoundedCornerShape(LocalCineHubAdaptiveLayout.current.cornerRadius),
+                                                .height(
+                                                    LocalCineHubAdaptiveLayout.current.posterHeight
+                                                ),
+                                            shape = RoundedCornerShape(
+                                                LocalCineHubAdaptiveLayout.current.cornerRadius
+                                            ),
                                             colors = CardDefaults.cardColors(
                                                 containerColor = Color(0xFF1B1D24)
                                             )
@@ -3688,7 +3811,10 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 Surface(
                     color = Color(0xFF121318),
-                    shape = RoundedCornerShape(topStart = LocalCineHubAdaptiveLayout.current.largeCornerRadius, topEnd = LocalCineHubAdaptiveLayout.current.largeCornerRadius),
+                    shape = RoundedCornerShape(
+                        topStart = LocalCineHubAdaptiveLayout.current.largeCornerRadius,
+                        topEnd = LocalCineHubAdaptiveLayout.current.largeCornerRadius
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("compose-mobile-bottom-nav")
@@ -3696,7 +3822,10 @@ internal fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = LocalCineHubAdaptiveLayout.current.compactSpacing, vertical = LocalCineHubAdaptiveLayout.current.compactSpacing),
+                            .padding(
+                                horizontal = LocalCineHubAdaptiveLayout.current.compactSpacing,
+                                vertical = LocalCineHubAdaptiveLayout.current.compactSpacing
+                            ),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3711,16 +3840,24 @@ internal fun CineHubPlatformSessionScreen(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(LocalCineHubAdaptiveLayout.current.cornerRadius))
+                                    .clip(
+                                        RoundedCornerShape(
+                                            LocalCineHubAdaptiveLayout.current.cornerRadius
+                                        )
+                                    )
                                     .clickable { onNavigate(route) }
                                     .semantics {
                                         role = Role.Tab
                                         selected = isSelected
                                     }
-                                    .padding(vertical = LocalCineHubAdaptiveLayout.current.compactSpacing)
+                                    .padding(
+                                        vertical = LocalCineHubAdaptiveLayout.current.compactSpacing
+                                    )
                                     .testTag("compose-mobile-nav-$route"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.compactSpacing)
+                                verticalArrangement = Arrangement.spacedBy(
+                                    LocalCineHubAdaptiveLayout.current.compactSpacing
+                                )
                             ) {
                                 Text(
                                     symbol,
@@ -3750,13 +3887,28 @@ internal fun CineHubPlatformSessionScreen(
                                 if (isSelected) {
                                     Box(
                                         Modifier
-                                            .width(LocalCineHubAdaptiveLayout.current.indicatorWidth)
-                                            .height(LocalCineHubAdaptiveLayout.current.controlStrokeWidth)
-                                            .clip(RoundedCornerShape(LocalCineHubAdaptiveLayout.current.controlStrokeWidth))
+                                            .width(
+                                                LocalCineHubAdaptiveLayout.current.indicatorWidth
+                                            )
+                                            .height(
+                                                LocalCineHubAdaptiveLayout.current
+                                                    .controlStrokeWidth
+                                            )
+                                            .clip(
+                                                RoundedCornerShape(
+                                                    LocalCineHubAdaptiveLayout.current
+                                                        .controlStrokeWidth
+                                                )
+                                            )
                                             .background(Color(0xFFA88BFA))
                                     )
                                 } else {
-                                    Spacer(Modifier.height(LocalCineHubAdaptiveLayout.current.controlStrokeWidth))
+                                    Spacer(
+                                        Modifier.height(
+                                            LocalCineHubAdaptiveLayout.current
+                                                .controlStrokeWidth
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -3765,7 +3917,6 @@ internal fun CineHubPlatformSessionScreen(
             }
         }
     }
-
 }
 
 @Composable
@@ -3775,15 +3926,19 @@ private fun CineHubHomeCustomizationScreen(
     onClose: () -> Unit,
     onSave: (String) -> Unit
 ) {
-
     var editedRows by remember(rows) { mutableStateOf(rows.sortedBy { it.order }) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF090B12))
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset, vertical = LocalCineHubAdaptiveLayout.current.verticalInset),
-        verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.sectionSpacing)
+            .padding(
+                horizontal = LocalCineHubAdaptiveLayout.current.horizontalInset,
+                vertical = LocalCineHubAdaptiveLayout.current.verticalInset
+            ),
+        verticalArrangement = Arrangement.spacedBy(
+            LocalCineHubAdaptiveLayout.current.sectionSpacing
+        )
     ) {
         Text(
             "Personalizar Home",
@@ -3802,7 +3957,9 @@ private fun CineHubHomeCustomizationScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(LocalCineHubAdaptiveLayout.current.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)
+                    verticalArrangement = Arrangement.spacedBy(
+                        LocalCineHubAdaptiveLayout.current.itemSpacing
+                    )
                 ) {
                     OutlinedTextField(
                         value = row.title,
@@ -3820,7 +3977,11 @@ private fun CineHubHomeCustomizationScreen(
                         modifier = Modifier.fillMaxWidth()
                             .testTag("compose-home-customization-title-$index")
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            LocalCineHubAdaptiveLayout.current.itemSpacing
+                        )
+                    ) {
                         if (isGoogleTv) {
                             TvButton(
                                 onClick = {
@@ -3912,7 +4073,11 @@ private fun CineHubHomeCustomizationScreen(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(LocalCineHubAdaptiveLayout.current.itemSpacing)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(
+                LocalCineHubAdaptiveLayout.current.itemSpacing
+            )
+        ) {
             if (isGoogleTv) {
                 TvButton(onClick = onClose) { TvText("Cancelar") }
                 TvButton(
@@ -3954,7 +4119,6 @@ private fun CineHubHomeCustomizationScreen(
             }
         }
     }
-
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -4075,11 +4239,15 @@ private fun CineHubTvLibraryScreen(
                                                     AsyncImage(
                                                         model = item.poster,
                                                         contentDescription =
-                                                            "Pôster de ${item.title}",
+                                                        "Pôster de ${item.title}",
                                                         modifier = Modifier
                                                             .width(posterWidth)
                                                             .height(posterHeight)
-                                                            .clip(RoundedCornerShape(posterWidth * 0.05f)),
+                                                            .clip(
+                                                                RoundedCornerShape(
+                                                                    posterWidth * 0.05f
+                                                                )
+                                                            ),
                                                         contentScale = ContentScale.Crop
                                                     )
                                                 }
@@ -4103,8 +4271,8 @@ private fun CineHubTvLibraryScreen(
             }
         }
     }
-    
 }
+
 @Composable
 internal fun CineHubTvTheme(content: @Composable () -> Unit) {
     TvMaterialTheme(
@@ -4269,12 +4437,12 @@ private fun CineHubTvCatalogImage(item: PreviewItem, modifier: Modifier = Modifi
 @Composable
 private fun CineHubTvCatalogPreview(
     item: PreviewItem,
-    horizontalPaddingDp: Int,
+    horizontalPadding: Int,
     verticalSpacingDp: Int,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(horizontal = horizontalPaddingDp.dp)
+        modifier = modifier.padding(horizontal = horizontalPadding.dp)
             .testTag("compose-tv-card-preview-${item.id}"),
         verticalArrangement = Arrangement.spacedBy(verticalSpacingDp.dp)
     ) {
@@ -4379,7 +4547,7 @@ private fun CineHubTvFeaturedHero(
     val compactHeroCopy = isCompact ||
         heroHeightDp < (
             heroLogoHeightDp + heroCopyVerticalPaddingDp * 2 + heroContentSpacingDp
-        )
+            )
     val effectiveHeroCopyVerticalPaddingDp = if (compactHeroCopy) {
         minOf(heroCopyVerticalPaddingDp, (heroHeightDp * 0.04f).roundToInt())
     } else {
@@ -4582,7 +4750,13 @@ private fun CineHubTvFeaturedHero(
                     Box(
                         modifier = Modifier
                             .padding(horizontal = indicatorHorizontalPadding)
-                            .width(if (index == slideIndex) indicatorActiveWidth else indicatorInactiveWidth)
+                            .width(
+                                if (index == slideIndex) {
+                                    indicatorActiveWidth
+                                } else {
+                                    indicatorInactiveWidth
+                                }
+                            )
                             .height(indicatorHeight)
                             .clip(RoundedCornerShape(50))
                             .background(
@@ -4623,13 +4797,13 @@ internal fun CineHubTvSessionScreen(
     var selectedCategory by rememberSaveable {
         mutableStateOf(initialHomeUiState.selectedCategory)
     }
-    var lastFocusedCategoryIndex by rememberSaveable {
-        mutableIntStateOf(initialHomeUiState.lastFocusedCategoryIndex)
+    var focusedCategoryIndex by rememberSaveable {
+        mutableIntStateOf(initialHomeUiState.focusedCategoryIndex)
     }
-    var lastFocusedHomeTarget by rememberSaveable {
-        mutableStateOf(initialHomeUiState.lastFocusedHomeTarget)
+    var focusedHomeTarget by rememberSaveable {
+        mutableStateOf(initialHomeUiState.focusedHomeTarget)
     }
-    var lastFocusedCatalogItemKey by rememberSaveable {
+    var focusedItemKey by rememberSaveable {
         mutableStateOf(initialHomeUiState.focusedCatalogItemKey)
     }
     var focusedDpadTarget by rememberSaveable { mutableStateOf("root_back") }
@@ -4661,17 +4835,17 @@ internal fun CineHubTvSessionScreen(
     LaunchedEffect(
         selectedCategory,
         featuredIndex,
-        lastFocusedCategoryIndex,
-        lastFocusedHomeTarget,
-        lastFocusedCatalogItemKey
+        focusedCategoryIndex,
+        focusedHomeTarget,
+        focusedItemKey
     ) {
         onHomeUiStateChanged(
             ComposeHomeUiState(
                 selectedCategory = selectedCategory,
                 featuredIndex = featuredIndex,
-                lastFocusedCategoryIndex = lastFocusedCategoryIndex,
-                lastFocusedHomeTarget = lastFocusedHomeTarget,
-                focusedCatalogItemKey = lastFocusedCatalogItemKey
+                focusedCategoryIndex = focusedCategoryIndex,
+                focusedHomeTarget = focusedHomeTarget,
+                focusedCatalogItemKey = focusedItemKey
             )
         )
     }
@@ -4698,16 +4872,16 @@ internal fun CineHubTvSessionScreen(
     val featuredItem = featuredItems.getOrNull(featuredIndex)
         ?: featuredItems.firstOrNull()
     // Cada categoria mantém seu próprio requester para preservar o retorno do foco.
-    val categoryFocusRequesters = remember { List(3) { FocusRequester() } }
+    val categoryRequesters = remember { List(3) { FocusRequester() } }
     val catalogListFocusRequester = remember { FocusRequester() }
     val catalogListState = rememberLazyListState()
     val catalogRowStates = remember {
         mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
     }
     val focusMap = remember { mutableMapOf<String, FocusRequester>() }
-    var catalogRestoreCompletedKey by remember { mutableStateOf<String?>(null) }
-    val firstCatalogItemFocusRequester = remember { FocusRequester() }
-    val secondCatalogItemFocusRequester = remember { FocusRequester() }
+    var restoredCatalogKey by remember { mutableStateOf<String?>(null) }
+    val firstCatalogFocusRequester = remember { FocusRequester() }
+    val secondCatalogFocusRequester = remember { FocusRequester() }
     val streamsListFocusRequester = remember { FocusRequester() }
     val firstStreamFocusRequester = remember { FocusRequester() }
     val episodesListFocusRequester = remember { FocusRequester() }
@@ -4744,28 +4918,28 @@ internal fun CineHubTvSessionScreen(
         }
         targetIndex
     }
-    val catalogItemPositionToRestore = remember(visibleCatalogs, lastFocusedCatalogItemKey) {
+    val catalogRestorePosition = remember(visibleCatalogs, focusedItemKey) {
         var target: Pair<Int, Int>? = null
         visibleCatalogs.forEachIndexed { catalogIndex, catalog ->
             catalog.items.forEachIndexed { itemIndex, item ->
                 val catalogIdentity = catalog.id.ifBlank { "$catalogIndex-${catalog.title}" }
                 val itemKey = catalogItemFocusKey(catalogIdentity, item)
-                if (itemKey == lastFocusedCatalogItemKey) target = catalogIndex to itemIndex
+                if (itemKey == focusedItemKey) target = catalogIndex to itemIndex
             }
         }
         target
     }
     LaunchedEffect(snapshot.screen) {
         if (snapshot.screen != "home") {
-            catalogRestoreCompletedKey = null
+            restoredCatalogKey = null
         }
     }
-    LaunchedEffect(snapshot.screen, lastFocusedCatalogItemKey, catalogItemPositionToRestore) {
-        val itemKey = lastFocusedCatalogItemKey
-        val target = catalogItemPositionToRestore
+    LaunchedEffect(snapshot.screen, focusedItemKey, catalogRestorePosition) {
+        val itemKey = focusedItemKey
+        val target = catalogRestorePosition
         if (
             snapshot.screen == "home" &&
-            lastFocusedHomeTarget == "catalog" &&
+            focusedHomeTarget == "catalog" &&
             itemKey != null &&
             target != null
         ) {
@@ -4792,7 +4966,7 @@ internal fun CineHubTvSessionScreen(
                 }
                 var focusRequestAttempts = 0
                 for (attempt in 0 until 12) {
-                    if (catalogRestoreCompletedKey == itemKey) break
+                    if (restoredCatalogKey == itemKey) break
                     withFrameNanos { }
                     val attachedRequester = focusMap[itemKey]
                     if (attachedRequester != null) {
@@ -4814,7 +4988,7 @@ internal fun CineHubTvSessionScreen(
                     "tv restore catalog key=$itemKey rowReady=${rowState != null} " +
                         "requesterAttached=${itemFocusRequester != null} " +
                         "attempts=$focusRequestAttempts " +
-                        "focusConfirmed=${catalogRestoreCompletedKey == itemKey}"
+                        "focusConfirmed=${restoredCatalogKey == itemKey}"
                 )
             }
         }
@@ -4846,10 +5020,10 @@ internal fun CineHubTvSessionScreen(
     }
     val restoringCatalogItem =
         snapshot.screen == "home" &&
-            lastFocusedHomeTarget == "catalog" &&
-            lastFocusedCatalogItemKey != null &&
-            catalogItemPositionToRestore != null &&
-            catalogRestoreCompletedKey != lastFocusedCatalogItemKey
+            focusedHomeTarget == "catalog" &&
+            focusedItemKey != null &&
+            catalogRestorePosition != null &&
+            restoredCatalogKey != focusedItemKey
     val restoringEpisode =
         snapshot.screen == "details" &&
             lastFocusedEpisodeKey != null &&
@@ -5102,8 +5276,8 @@ internal fun CineHubTvSessionScreen(
                                         featuredFocusRequester
                                     snapshot.screen == "home" &&
                                         !snapshot.telemetryConsentRequired ->
-                                        categoryFocusRequesters[
-                                            lastFocusedCategoryIndex.coerceIn(0, 2)
+                                        categoryRequesters[
+                                            focusedCategoryIndex.coerceIn(0, 2)
                                         ]
                                     snapshot.screen == "details" &&
                                         snapshot.detail?.episodes?.isNotEmpty() == true ->
@@ -5136,7 +5310,7 @@ internal fun CineHubTvSessionScreen(
                     }
                 }
                 if (snapshot.screen == "home" && featuredItem != null) {
-                    val compactHero = lastFocusedHomeTarget != "featured"
+                    val compactHero = focusedHomeTarget != "featured"
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -5157,25 +5331,25 @@ internal fun CineHubTvSessionScreen(
                                 ).roundToInt(),
                             isCompact = compactHero,
                             heroCopyHorizontalPaddingDp =
-                                (maxWidth.value * 0.025f).roundToInt(),
+                            (maxWidth.value * 0.025f).roundToInt(),
                             heroCopyVerticalPaddingDp =
-                                (maxHeight.value * 0.06f).roundToInt(),
+                            (maxHeight.value * 0.06f).roundToInt(),
                             heroContentSpacingDp = (maxHeight.value * 0.06f).roundToInt(),
                             heroLogoHeightDp = (maxHeight.value * 0.32f).roundToInt(),
                             focusRequester = featuredFocusRequester,
                             onFocusUp = firstFocusRequester,
-                            onFocusDown = categoryFocusRequesters[
-                                lastFocusedCategoryIndex.coerceIn(0, 2)
+                            onFocusDown = categoryRequesters[
+                                focusedCategoryIndex.coerceIn(0, 2)
                             ],
                             onFocused = {
                                 initialFocusObserved = true
                                 initialFocusRequestSubmitted = false
-                                lastFocusedHomeTarget = "featured"
+                                focusedHomeTarget = "featured"
                                 focusedDpadTarget = "featured"
                             },
                             onTargetPositioned = {
-                                if (lastFocusedHomeTarget != "category" &&
-                                    lastFocusedHomeTarget != "catalog"
+                                if (focusedHomeTarget != "category" &&
+                                    focusedHomeTarget != "catalog"
                                 ) {
                                     initialFocusTarget = featuredFocusRequester
                                 }
@@ -5223,7 +5397,11 @@ internal fun CineHubTvSessionScreen(
                                 "→ Dados e privacidade.",
                             color = Color(0xFF9CA3AF)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(mainContentHorizontalSpacingDp.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(
+                                mainContentHorizontalSpacingDp.dp
+                            )
+                        ) {
                             TvButton(onClick = { onTelemetryConsent(false) }) {
                                 TvText("Não permitir")
                             }
@@ -5274,7 +5452,9 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(mainContentSectionSpacingDp.dp)
+                            verticalArrangement = Arrangement.spacedBy(
+                                mainContentSectionSpacingDp.dp
+                            )
                         ) {
                             itemsIndexed((0 until installed.length()).toList()) { _, index ->
                                 val entry = installed.optJSONObject(index)
@@ -5385,7 +5565,9 @@ internal fun CineHubTvSessionScreen(
                         if (snapshot.streams.isBusy) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(mainContentHorizontalSpacingDp.dp)
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    mainContentHorizontalSpacingDp.dp
+                                )
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier
@@ -5426,7 +5608,9 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(mainContentSectionSpacingDp.dp)
+                            verticalArrangement = Arrangement.spacedBy(
+                                mainContentSectionSpacingDp.dp
+                            )
                         ) {
                             itemsIndexed(snapshot.streams.options) { index, option ->
                                 TvButton(
@@ -5492,7 +5676,9 @@ internal fun CineHubTvSessionScreen(
                                 state = episodesListState,
                                 modifier = Modifier.weight(1f)
                                     .focusRequester(episodesListFocusRequester),
-                                verticalArrangement = Arrangement.spacedBy(mainContentSectionSpacingDp.dp)
+                                verticalArrangement = Arrangement.spacedBy(
+                                    mainContentSectionSpacingDp.dp
+                                )
                             ) {
                                 itemsIndexed(
                                     visibleEpisodesToRestore,
@@ -5594,7 +5780,9 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(mainContentSectionSpacingDp.dp)
+                            verticalArrangement = Arrangement.spacedBy(
+                                mainContentSectionSpacingDp.dp
+                            )
                         ) {
                             snapshot.catalogs.forEachIndexed { catalogIndex, catalog ->
                                 item(key = "search-header-$catalogIndex-${catalog.title}") {
@@ -5629,7 +5817,9 @@ internal fun CineHubTvSessionScreen(
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(mainContentHorizontalSpacingDp.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(
+                                                mainContentHorizontalSpacingDp.dp
+                                            ),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (item.poster != null) {
@@ -5643,7 +5833,11 @@ internal fun CineHubTvSessionScreen(
                                                         .height(
                                                             displayProfile.libraryPosterHeightDp.dp
                                                         )
-                                                        .clip(RoundedCornerShape(mainContentPosterCornerRadiusDp.dp)),
+                                                        .clip(
+                                                            RoundedCornerShape(
+                                                                mainContentPosterCornerRadiusDp.dp
+                                                            )
+                                                        ),
                                                     contentScale = ContentScale.Crop
                                                 )
                                             }
@@ -5679,20 +5873,20 @@ internal fun CineHubTvSessionScreen(
                                         TvButton(
                                             onClick = { selectedCategory = category },
                                             modifier = Modifier
-                                                .focusRequester(categoryFocusRequesters[index])
+                                                .focusRequester(categoryRequesters[index])
                                                 .onGloballyPositioned {
                                                     if (
                                                         (
                                                             featuredItem == null ||
-                                                                lastFocusedHomeTarget == "category"
+                                                                focusedHomeTarget == "category"
                                                             ) &&
-                                                        index == lastFocusedCategoryIndex.coerceIn(
+                                                        index == focusedCategoryIndex.coerceIn(
                                                             0,
                                                             2
                                                         )
                                                     ) {
                                                         initialFocusTarget =
-                                                            categoryFocusRequesters[index]
+                                                            categoryRequesters[index]
                                                     }
                                                 }
                                                 .onFocusChanged { state ->
@@ -5700,8 +5894,8 @@ internal fun CineHubTvSessionScreen(
                                                         initialFocusObserved = true
                                                         initialFocusRequestSubmitted = false
                                                         focusedDpadTarget = "category:$index"
-                                                        lastFocusedHomeTarget = "category"
-                                                        lastFocusedCategoryIndex = index
+                                                        focusedHomeTarget = "category"
+                                                        focusedCategoryIndex = index
                                                         Log.i(
                                                             "CineHubFocusDiag",
                                                             "tv focus target=category_$category " +
@@ -5748,14 +5942,14 @@ internal fun CineHubTvSessionScreen(
                                                     ) {
                                                         homeRetryFocusRequester
                                                     } else if (firstVisibleCatalogIndex >= 0) {
-                                                        firstCatalogItemFocusRequester
+                                                        firstCatalogFocusRequester
                                                     } else {
                                                         null
                                                     },
-                                                    left = categoryFocusRequesters.getOrNull(
+                                                    left = categoryRequesters.getOrNull(
                                                         index - 1
                                                     ),
-                                                    right = categoryFocusRequesters.getOrNull(
+                                                    right = categoryRequesters.getOrNull(
                                                         index + 1
                                                     )
                                                 )
@@ -5779,11 +5973,11 @@ internal fun CineHubTvSessionScreen(
                                 isGoogleTv = true,
                                 onRetry = onHomeRetry,
                                 retryFocusRequester = homeRetryFocusRequester,
-                                retryUpFocusRequester = categoryFocusRequesters[
-                                    lastFocusedCategoryIndex.coerceIn(0, 2)
+                                retryUpFocusRequester = categoryRequesters[
+                                    focusedCategoryIndex.coerceIn(0, 2)
                                 ],
                                 retryDownFocusRequester = if (firstVisibleCatalogIndex >= 0) {
-                                    firstCatalogItemFocusRequester
+                                    firstCatalogFocusRequester
                                 } else {
                                     null
                                 }
@@ -5830,300 +6024,339 @@ internal fun CineHubTvSessionScreen(
                             CompositionLocalProvider(
                                 LocalBringIntoViewSpec provides catalogBringIntoViewSpec
                             ) {
-                            LazyColumn(
-                                state = catalogListState,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .focusRequester(catalogListFocusRequester)
-                                    .then(
-                                        if (firstVisibleCatalogIndex >= 0) {
-                                            Modifier.focusRestorer(
-                                                fallback = firstCatalogItemFocusRequester
-                                            )
-                                        } else {
-                                            Modifier.focusRestorer()
-                                        }
-                                    )
-                                    .testTag("compose-tv-catalog-viewport"),
-                                verticalArrangement = Arrangement.spacedBy(
-                                    catalogSectionSpacingDp.dp
-                                )
-                            ) {
-                                itemsIndexed(
-                                    visibleCatalogs,
-                                    key = { catalogIndex, catalog ->
-                                        "catalog-section-${catalog.id.ifBlank {
-                                            "$catalogIndex-${catalog.title}"
-                                        }}"
-                                    }
-                                ) { catalogIndex, catalog ->
-                                    val catalogIdentity = catalog.id.ifBlank {
-                                        "$catalogIndex-${catalog.title}"
-                                    }
-                                    val rowKey = "catalog-section-$catalogIdentity"
-                                    val rowState = rememberLazyListState()
-                                    DisposableEffect(rowKey, rowState) {
-                                        catalogRowStates[rowKey] = rowState
-                                        onDispose {
-                                            if (catalogRowStates[rowKey] === rowState) {
-                                                catalogRowStates.remove(rowKey)
-                                            }
-                                        }
-                                    }
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(
-                                            catalogHeaderSpacingDp.dp
-                                        )
-                                    ) {
-                                        TvText(
-                                            catalog.title,
-                                            style = TvMaterialTheme.typography.titleLarge,
-                                            color = Color(0xFFB69CFF),
-                                            modifier = Modifier.testTag(
-                                                "compose-tv-catalog-section-title-$catalogIdentity"
-                                            )
-                                        )
-                                        if (catalog.items.isEmpty()) {
-                                            if (
-                                                snapshot.screen != "home" ||
-                                                (
-                                                    selectedCategory !in
-                                                        snapshot.homeLoadState.pendingKinds &&
-                                                        selectedCategory !in
-                                                        snapshot.homeLoadState.failedKinds
-                                                    )
-                                            ) {
-                                                TvText(
-                                                    "Nenhum título disponível nesta seção.",
-                                                    color = Color(0xFF94A3B8)
+                                LazyColumn(
+                                    state = catalogListState,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusRequester(catalogListFocusRequester)
+                                        .then(
+                                            if (firstVisibleCatalogIndex >= 0) {
+                                                Modifier.focusRestorer(
+                                                    fallback = firstCatalogFocusRequester
                                                 )
+                                            } else {
+                                                Modifier.focusRestorer()
                                             }
-                                        } else {
-                                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                                // Use this row's viewport for horizontal gutters.
-                                                val catalogCardSpacingDp =
-                                                    (maxWidth.value * 0.0167f).roundToInt()
-                                                val inset = (catalogCardSpacingDp / 2).dp
-                                                val previewInset = catalogCardSpacingDp / 2
-                                                val previewGap = catalogHeaderSpacingDp / 3
-                                                val rowTag = catalogRowTag(catalogIdentity)
-                                                val t = TvMaterialTheme.typography.titleMedium
-                                                val s = TvMaterialTheme.typography.bodySmall
-                                                CompositionLocalProvider(
-                                                    LocalBringIntoViewSpec provides
-                                                        CINEHUB_DEFAULT_TV_BRING_INTO_VIEW_SPEC
+                                        )
+                                        .testTag("compose-tv-catalog-viewport"),
+                                    verticalArrangement = Arrangement.spacedBy(
+                                        catalogSectionSpacingDp.dp
+                                    )
+                                ) {
+                                    itemsIndexed(
+                                        visibleCatalogs,
+                                        key = { catalogIndex, catalog ->
+                                            "catalog-section-${catalog.id.ifBlank {
+                                                "$catalogIndex-${catalog.title}"
+                                            }}"
+                                        }
+                                    ) { catalogIndex, catalog ->
+                                        val catalogIdentity = catalog.id.ifBlank {
+                                            "$catalogIndex-${catalog.title}"
+                                        }
+                                        val rowKey = "catalog-section-$catalogIdentity"
+                                        val rowState = rememberLazyListState()
+                                        DisposableEffect(rowKey, rowState) {
+                                            catalogRowStates[rowKey] = rowState
+                                            onDispose {
+                                                if (catalogRowStates[rowKey] === rowState) {
+                                                    catalogRowStates.remove(rowKey)
+                                                }
+                                            }
+                                        }
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(
+                                                catalogHeaderSpacingDp.dp
+                                            )
+                                        ) {
+                                            TvText(
+                                                catalog.title,
+                                                style = TvMaterialTheme.typography.titleLarge,
+                                                color = Color(0xFFB69CFF),
+                                                modifier = Modifier.testTag(
+                                                    "compose-tv-catalog-section-title-" +
+                                                        catalogIdentity
+                                                )
+                                            )
+                                            if (catalog.items.isEmpty()) {
+                                                if (
+                                                    snapshot.screen != "home" ||
+                                                    (
+                                                        selectedCategory !in
+                                                            snapshot.homeLoadState.pendingKinds &&
+                                                            selectedCategory !in
+                                                            snapshot.homeLoadState.failedKinds
+                                                        )
                                                 ) {
-                                                LazyRow(
-                                                    state = rowState,
-                                                    contentPadding = PaddingValues(
-                                                        start = (catalogCardSpacingDp / 2).dp,
-                                                        end = (catalogCardSpacingDp / 2).dp,
-                                                        bottom = (catalogHeaderSpacingDp * 1.5f).dp
-                                                    ),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .focusGroup()
-                                                        .testTag(rowTag),
-                                                    horizontalArrangement = Arrangement.spacedBy(
-                                                        catalogCardSpacingDp.dp
+                                                    TvText(
+                                                        "Nenhum título disponível nesta seção.",
+                                                        color = Color(0xFF94A3B8)
                                                     )
+                                                }
+                                            } else {
+                                                BoxWithConstraints(
+                                                    modifier = Modifier.fillMaxWidth()
                                                 ) {
-                                                    itemsIndexed(
-                                                        catalog.items,
-                                                        key = { _, item ->
-                                                            catalogItemFocusKey(
-                                                                catalogIdentity,
-                                                                item
+                                                    // Use this row viewport for horizontal gutters.
+                                                    val catalogCardSpacingDp =
+                                                        (maxWidth.value * 0.0167f).roundToInt()
+                                                    val inset = (catalogCardSpacingDp / 2).dp
+                                                    val previewInset = catalogCardSpacingDp / 2
+                                                    val previewGap = catalogHeaderSpacingDp / 3
+                                                    val rowTag = catalogRowTag(catalogIdentity)
+                                                    val t = TvMaterialTheme.typography.titleMedium
+                                                    val s = TvMaterialTheme.typography.bodySmall
+                                                    CompositionLocalProvider(
+                                                        LocalBringIntoViewSpec provides
+                                                            CINEHUB_DEFAULT_TV_BRING_INTO_VIEW_SPEC
+                                                    ) {
+                                                        LazyRow(
+                                                            state = rowState,
+                                                            contentPadding = PaddingValues(
+                                                                start =
+                                                                    (catalogCardSpacingDp / 2).dp,
+                                                                end =
+                                                                    (catalogCardSpacingDp / 2).dp,
+                                                                bottom =
+                                                                    (
+                                                                        catalogHeaderSpacingDp
+                                                                            * 1.5f
+                                                                    ).dp
+                                                            ),
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .focusGroup()
+                                                                .testTag(rowTag),
+                                                            horizontalArrangement =
+                                                                Arrangement.spacedBy(
+                                                                catalogCardSpacingDp.dp
                                                             )
-                                                        }
-                                                    ) { itemIndex, item ->
-                                                        val itemKey =
-                                                            catalogItemFocusKey(
-                                                                catalogIdentity,
-                                                                item
-                                                            )
-                                                        val isFirstSection =
-                                                            catalogIndex ==
-                                                                firstVisibleCatalogIndex
-                                                        val itemFocusRequester = when {
-                                                            isFirstSection &&
-                                                                itemIndex == 0 ->
-                                                                firstCatalogItemFocusRequester
-                                                            isFirstSection &&
-                                                                itemIndex == 1 ->
-                                                                secondCatalogItemFocusRequester
-                                                            else -> remember(itemKey) {
-                                                                FocusRequester()
-                                                            }
-                                                        }
-                                                        DisposableEffect(
-                                                            itemKey,
-                                                            itemFocusRequester
                                                         ) {
-                                                            onDispose {
-                                                                if (
-                                                                    focusMap[itemKey] ===
+                                                            itemsIndexed(
+                                                                catalog.items,
+                                                                key = { _, item ->
+                                                                    catalogItemFocusKey(
+                                                                        catalogIdentity,
+                                                                        item
+                                                                    )
+                                                                }
+                                                            ) { itemIndex, item ->
+                                                                val itemKey =
+                                                                    catalogItemFocusKey(
+                                                                        catalogIdentity,
+                                                                        item
+                                                                    )
+                                                                val isFirstSection =
+                                                                    catalogIndex ==
+                                                                        firstVisibleCatalogIndex
+                                                                val itemFocusRequester = when {
+                                                                    isFirstSection &&
+                                                                        isFirstItem ->
+                                                                        firstCatalogFocusRequester
+                                                                    isFirstSection &&
+                                                                        isSecondItem ->
+                                                                        secondCatalogFocusRequester
+                                                                    else -> remember(itemKey) {
+                                                                        FocusRequester()
+                                                                    }
+                                                                }
+                                                                DisposableEffect(
+                                                                    itemKey,
                                                                     itemFocusRequester
                                                                 ) {
-                                                                    focusMap
-                                                                        .remove(itemKey)
+                                                                    onDispose {
+                                                                        if (
+                                                                            focusMap[itemKey] ===
+                                                                            itemFocusRequester
+                                                                        ) {
+                                                                            focusMap
+                                                                                .remove(itemKey)
+                                                                        }
+                                                                    }
                                                                 }
+                                                                var cardFocused by remember(
+                                                                    itemKey
+                                                                ) {
+                                                                    mutableStateOf(false)
+                                                                }
+                                                                val isFirstItem = itemIndex == 0
+                                                                val isSecondItem = itemIndex == 1
+                                                                val target =
+                                                                    firstCatalogFocusRequester
+                                                                val catalogFocusModifier = when {
+                                                                    isFirstSection &&
+                                                                        isFirstItem ->
+                                                                        Modifier.dpadRoute(
+                                                                            up =
+                                                                                categoryRequesters[
+                                                                                focusedCategoryIndex
+                                                                                    .coerceIn(
+                                                                                        0,
+                                                                                        2
+                                                                                    )
+                                                                            ]
+                                                                        )
+                                                                    isFirstSection &&
+                                                                        isSecondItem ->
+                                                                        Modifier.dpadRoute(
+                                                                            left = target
+                                                                        )
+                                                                    else -> Modifier
+                                                                }
+                                                                val canRestoreFirst =
+                                                                    catalogRestorePosition == null
+                                                                val focusTarget =
+                                                                    catalogFocusTarget(
+                                                                        catalogIndex,
+                                                                        itemIndex
+                                                                    )
+                                                                val cardHasPreview =
+                                                                    item.genres.isNotEmpty() ||
+                                                                        item.rating.isNotBlank()
+                                                                val titleTag =
+                                                                    catalogTitleTag(item.id)
+                                                                val subtitleTag =
+                                                                    catalogSubtitleTag(item.id)
+                                                                val isLast =
+                                                                    itemKey == focusedItemKey
+                                                                val mayUpdateFocusedItem =
+                                                                    !restoringCatalogItem || isLast
+                                                                ClassicCard(
+                                                                    onClick = {
+                                                                        catalogListFocusRequester
+                                                                            .saveFocusedChild()
+                                                                        rootFocusRequester
+                                                                            .saveFocusedChild()
+                                                                        onSelect(item)
+                                                                    },
+                                                                    // Keep measured bounds aligned.
+                                                                    // Keep focus border visible.
+                                                                    scale = TvCardDefaults.scale(
+                                                                        focusedScale = 1f
+                                                                    ),
+                                                                    image = {
+                                                                        CineHubTvCatalogImage(
+                                                                            item = item,
+                                                                            modifier = Modifier
+                                                                                .fillMaxWidth()
+                                                                        )
+                                                                    },
+                                                                    title = {
+                                                                        TvText(
+                                                                            item.title,
+                                                                            color = Color.White,
+                                                                            style = t,
+                                                                            modifier = Modifier
+                                                                                .padding(
+                                                                                    horizontal =
+                                                                                    inset
+                                                                                )
+                                                                                .testTag(
+                                                                                    titleTag
+                                                                                )
+                                                                        )
+                                                                    },
+                                                                    subtitle = {
+                                                                        if (
+                                                                            item.subtitle
+                                                                                .isNotBlank()
+                                                                        ) {
+                                                                            TvText(
+                                                                                item.subtitle,
+                                                                                color =
+                                                                                    Color.LightGray,
+                                                                                style = s,
+                                                                                modifier = Modifier
+                                                                                    .padding(
+                                                                                        horizontal =
+                                                                                        inset
+                                                                                    )
+                                                                                    .testTag(
+                                                                                        subtitleTag
+                                                                                    )
+                                                                            )
+                                                                        }
+                                                                    },
+                                                                    description = {
+                                                                        if (
+                                                                            cardFocused &&
+                                                                                cardHasPreview
+                                                                        ) {
+                                                                            CineHubTvCatalogPreview(
+                                                                                item = item,
+                                                                                horizontalPadding =
+                                                                                previewInset,
+                                                                                verticalSpacingDp =
+                                                                                previewGap
+                                                                            )
+                                                                        }
+                                                                    },
+                                                                    modifier = Modifier
+                                                                        .fillParentMaxWidth(
+                                                                            fraction = 0.154f
+                                                                        )
+                                                                        .focusRequester(
+                                                                            itemFocusRequester
+                                                                        )
+                                                                        .then(catalogFocusModifier)
+                                                                        .onGloballyPositioned {
+                                                                            focusMap[itemKey] =
+                                                                                itemFocusRequester
+                                                                            if (
+                                                                                snapshot.screen ==
+                                                                                    "home" &&
+                                                                                focusedHomeTarget ==
+                                                                                    "catalog" &&
+                                                                                "catalog" &&
+                                                                                canRestoreFirst &&
+                                                                                isFirstSection &&
+                                                                                itemIndex == 0
+                                                                            ) {
+                                                                                initialFocusTarget =
+                                                                                    target
+                                                                            }
+                                                                        }
+                                                                        .onFocusChanged { state ->
+                                                                            cardFocused =
+                                                                                state.isFocused
+                                                                            if (
+                                                                                state.isFocused &&
+                                                                                mayUpdateFocusedItem
+                                                                            ) {
+                                                                                focusedDpadTarget =
+                                                                                    focusTarget
+                                                                                focusedHomeTarget =
+                                                                                    "catalog"
+                                                                                    "catalog"
+                                                                                focusedItemKey =
+                                                                                    itemKey
+                                                                                    itemKey
+                                                                                restoredCatalogKey =
+                                                                                    itemKey
+                                                                                    itemKey
+                                                                                Log.i(
+                                                                                    FOCUS_LOG_TAG,
+                                                                                    "focus=$itemKey"
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                        .testTag(
+                                                                            when {
+                                                                                isFirstSection &&
+                                                                                    isFirstItem ->
+                                                                                    FIRST_ITEM_TAG
+                                                                                isFirstSection &&
+                                                                                    isSecondItem ->
+                                                                                    SECOND_ITEM_TAG
+                                                                                else ->
+                                                                                    catalogItemTag(
+                                                                                        item.id
+                                                                                    )
+                                                                            }
+                                                                        )
+                                                                )
                                                             }
                                                         }
-                                                        var cardFocused by remember(itemKey) {
-                                                            mutableStateOf(false)
-                                                        }
-                                                        val target = firstCatalogItemFocusRequester
-                                                        val catalogFocusModifier = when {
-                                                            isFirstSection &&
-                                                                itemIndex == 0 ->
-                                                                Modifier.dpadRoute(
-                                                                    up = categoryFocusRequesters[
-                                                                        lastFocusedCategoryIndex
-                                                                            .coerceIn(
-                                                                                0,
-                                                                                2
-                                                                            )
-                                                                    ]
-                                                                )
-                                                            isFirstSection &&
-                                                                itemIndex == 1 ->
-                                                                Modifier.dpadRoute(
-                                                                    left = target
-                                                                )
-                                                            else -> Modifier
-                                                        }
-                                                        val canRestoreFirstItem =
-                                                            catalogItemPositionToRestore == null
-                                                        val focusTarget =
-                                                            "catalog:$catalogIndex:$itemIndex"
-                                                        val cardHasPreview =
-                                                            item.genres.isNotEmpty() ||
-                                                            item.rating.isNotBlank()
-                                                        val titleTag = catalogTitleTag(item.id)
-                                                        val subtitleTag =
-                                                            catalogSubtitleTag(item.id)
-                                                        val isLast =
-                                                            itemKey == lastFocusedCatalogItemKey
-                                                        ClassicCard(
-                                                            onClick = {
-                                                                catalogListFocusRequester
-                                                                    .saveFocusedChild()
-                                                                rootFocusRequester
-                                                                    .saveFocusedChild()
-                                                                onSelect(item)
-                                                            },
-                                                            // Keep measured bounds aligned.
-                                                            // Keep focus border visible.
-                                                            scale = TvCardDefaults.scale(
-                                                                focusedScale = 1f
-                                                            ),
-                                                            image = {
-                                                                CineHubTvCatalogImage(
-                                                                    item = item,
-                                                                    modifier = Modifier
-                                                                        .fillMaxWidth()
-                                                                )
-                                                            },
-                                                            title = {
-                                                                TvText(
-                                                                    item.title,
-                                                                    color = Color.White,
-                                                                    style = t,
-                                                                    modifier = Modifier
-                                                                        .padding(
-                                                                            horizontal =
-                                                                                inset
-                                                                        )
-                                                                        .testTag(
-                                                                            titleTag
-                                                                        )
-                                                                )
-                                                            },
-                                                            subtitle = {
-                                                                if (item.subtitle.isNotBlank()) {
-                                                                    TvText(
-                                                                        item.subtitle,
-                                                                        color = Color.LightGray,
-                                                                        style = s,
-                                                                        modifier = Modifier
-                                                                            .padding(
-                                                                                horizontal =
-                                                                                    inset
-                                                                            )
-                                                                            .testTag(
-                                                                                subtitleTag
-                                                                            )
-                                                                    )
-                                                                }
-                                                            },
-                                                            description = {
-                                                                if (cardFocused && cardHasPreview) {
-                                                                    CineHubTvCatalogPreview(
-                                                                        item = item,
-                                                                        horizontalPaddingDp =
-                                                                            previewInset,
-                                                                        verticalSpacingDp =
-                                                                            previewGap
-                                                                    )
-                                                                }
-                                                            },
-                                                            modifier = Modifier
-                                                                .fillParentMaxWidth(
-                                                                    fraction = 0.154f
-                                                                )
-                                                                .focusRequester(itemFocusRequester)
-                                                                .then(catalogFocusModifier)
-                                                                .onGloballyPositioned {
-                                                                    focusMap[itemKey] =
-                                                                        itemFocusRequester
-                                                                    if (
-                                                                        snapshot.screen == "home" &&
-                                                                        lastFocusedHomeTarget ==
-                                                                        "catalog" &&
-                                                                        canRestoreFirstItem &&
-                                                                        isFirstSection &&
-                                                                        itemIndex == 0
-                                                                    ) {
-                                                                        initialFocusTarget = target
-                                                                    }
-                                                                }
-                                                                .onFocusChanged { state ->
-                                                                    cardFocused = state.isFocused
-                                                                    if (
-                                                                        state.isFocused &&
-                                                                        (
-                                                                            !restoringCatalogItem ||
-                                                                                isLast
-                                                                            )
-                                                                    ) {
-                                                                        focusedDpadTarget =
-                                                                            focusTarget
-                                                                        lastFocusedHomeTarget =
-                                                                            "catalog"
-                                                                        lastFocusedCatalogItemKey =
-                                                                            itemKey
-                                                                        catalogRestoreCompletedKey =
-                                                                            itemKey
-                                                                        Log.i(
-                                                                            "CineHubFocusDiag",
-                                                                            "focus=$itemKey"
-                                                                        )
-                                                                    }
-                                                                }
-                                                                .testTag(
-                                                                    when {
-                                                                        isFirstSection &&
-                                                                            itemIndex == 0 ->
-                                                                            FIRST_ITEM_TAG
-                                                                        isFirstSection &&
-                                                                            itemIndex == 1 ->
-                                                                            SECOND_ITEM_TAG
-                                                                        else ->
-                                                                            catalogItemTag(item.id)
-                                                                    }
-                                                                )
-                                                        )
                                                     }
                                                 }
                                             }
@@ -6131,12 +6364,10 @@ internal fun CineHubTvSessionScreen(
                                     }
                                 }
                             }
-                            }
                         }
                     }
                 }
             }
         }
     }
-}
 }

@@ -1012,7 +1012,7 @@ class CineHubComposeShellActivityTest {
         assertTrue(
             "Library item interval must use the measured list viewport: " +
                 "first=$firstItemBounds second=$secondItemBounds " +
-                    "expectedGap=$expectedItemSpacingPx",
+                "expectedGap=$expectedItemSpacingPx",
             kotlin.math.abs(
                 secondItemBounds.top - firstItemBounds.bottom - expectedItemSpacingPx
             ) <= 2f

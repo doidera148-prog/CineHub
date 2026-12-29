@@ -91,62 +91,62 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
         setContent {
             ProvideCineHubAdaptiveLayout {
                 if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
-                CineHubTvTheme {
-                    CineHubComposeSettings(
-                        payload = org.json.JSONObject()
-                            .put("updateChannel", updateChannel)
-                            .toString(),
-                        onClose = {},
-                        onSave = {},
-                        onOpenLibrary = {},
-                        onExportDiagnostics = {},
-                        onTorrentStatsRefresh = {},
-                        onUpdaterAction = { action, value ->
-                            if (action == "channel" && value in setOf("stable", "beta")) {
-                                updateChannel = value
+                    CineHubTvTheme {
+                        CineHubComposeSettings(
+                            payload = org.json.JSONObject()
+                                .put("updateChannel", updateChannel)
+                                .toString(),
+                            onClose = {},
+                            onSave = {},
+                            onOpenLibrary = {},
+                            onExportDiagnostics = {},
+                            onTorrentStatsRefresh = {},
+                            onUpdaterAction = { action, value ->
+                                if (action == "channel" && value in setOf("stable", "beta")) {
+                                    updateChannel = value
+                                }
+                            },
+                            isGoogleTv = true
+                        )
+                    }
+                } else {
+                    CineHubPlatformSessionScreen(
+                        isGoogleTv = isGoogleTv,
+                        isActivityResumed = isActivityResumed,
+                        snapshot = snapshot,
+                        initialHomeUiState = ComposeHomeUiState(),
+                        onHomeUiStateChanged = {},
+                        onNavigate = { route ->
+                            lastNavigation = route
+                            if (route != "back") {
+                                showSnapshot(snapshot.copy(screen = route, title = route))
                             }
                         },
-                        isGoogleTv = true
+                        onSearch = {},
+                        onSelect = { selectedItemId = it.id },
+                        onStreamSelect = { action, id, kind, contentKind ->
+                            selectedDetailAction = action
+                            selectedDetailId = id
+                            selectedDetailKind = kind
+                            selectedDetailContentKind = contentKind
+                        },
+                        onStreamPick = { index, action ->
+                            selectedStreamIndex = index
+                            selectedStreamAction = action
+                        },
+                        onAddonAction = { _, _ -> },
+                        onAddonManualInstall = {},
+                        onSettingsSave = {},
+                        onUpdaterAction = { _, _ -> },
+                        onTelemetryConsent = { allowed ->
+                            lastTelemetryConsentDecision = allowed
+                            showSnapshot(snapshot.copy(telemetryConsentRequired = false))
+                        },
+                        onDiagnosticsExport = {},
+                        onTorrentStatsRefresh = {},
+                        onHomePreferencesSave = { lastHomePreferencesSave = it },
+                        onHomeRetry = { lastHomeRetryKind = it }
                     )
-                }
-            } else {
-                CineHubPlatformSessionScreen(
-                    isGoogleTv = isGoogleTv,
-                    isActivityResumed = isActivityResumed,
-                    snapshot = snapshot,
-                    initialHomeUiState = ComposeHomeUiState(),
-                    onHomeUiStateChanged = {},
-                    onNavigate = { route ->
-                        lastNavigation = route
-                        if (route != "back") {
-                            showSnapshot(snapshot.copy(screen = route, title = route))
-                        }
-                    },
-                    onSearch = {},
-                    onSelect = { selectedItemId = it.id },
-                    onStreamSelect = { action, id, kind, contentKind ->
-                        selectedDetailAction = action
-                        selectedDetailId = id
-                        selectedDetailKind = kind
-                        selectedDetailContentKind = contentKind
-                    },
-                    onStreamPick = { index, action ->
-                        selectedStreamIndex = index
-                        selectedStreamAction = action
-                    },
-                    onAddonAction = { _, _ -> },
-                    onAddonManualInstall = {},
-                    onSettingsSave = {},
-                    onUpdaterAction = { _, _ -> },
-                    onTelemetryConsent = { allowed ->
-                        lastTelemetryConsentDecision = allowed
-                        showSnapshot(snapshot.copy(telemetryConsentRequired = false))
-                    },
-                    onDiagnosticsExport = {},
-                    onTorrentStatsRefresh = {},
-                    onHomePreferencesSave = { lastHomePreferencesSave = it },
-                    onHomeRetry = { lastHomeRetryKind = it }
-                )
                 }
             }
         }

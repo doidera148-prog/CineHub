@@ -1,8 +1,8 @@
 package com.cinehub.exoplayer
 
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import kotlin.math.roundToInt
 import org.junit.Test
 
 class CineHubTvDisplayAdapterTest {
@@ -37,15 +37,21 @@ class CineHubTvDisplayAdapterTest {
         val reference = profiles[1]
 
         profiles.forEach { profile ->
-            assertTrue(kotlin.math.abs(
-                profile.safeHorizontalMarginDp - reference.safeHorizontalMarginDp
-            ) <= 1)
-            assertTrue(kotlin.math.abs(
-                profile.safeVerticalMarginDp - reference.safeVerticalMarginDp
-            ) <= 1)
-            assertTrue(kotlin.math.abs(
-                profile.navigationRailWidthDp - reference.navigationRailWidthDp
-            ) <= 1)
+            assertTrue(
+                kotlin.math.abs(
+                    profile.safeHorizontalMarginDp - reference.safeHorizontalMarginDp
+                ) <= 1
+            )
+            assertTrue(
+                kotlin.math.abs(
+                    profile.safeVerticalMarginDp - reference.safeVerticalMarginDp
+                ) <= 1
+            )
+            assertTrue(
+                kotlin.math.abs(
+                    profile.navigationRailWidthDp - reference.navigationRailWidthDp
+                ) <= 1
+            )
         }
     }
 

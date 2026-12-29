@@ -25,14 +25,14 @@ class ComposeTelemetryConsentHostActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 ProvideCineHubAdaptiveLayout {
                     CineHubComposeTelemetryConsent(
-                    onDecision = { allowed ->
-                        lastDecision = allowed
-                        setResult(
-                            Activity.RESULT_OK,
-                            Intent().putExtra(EXTRA_DECISION, allowed)
-                        )
-                        finish()
-                    },
+                        onDecision = { allowed ->
+                            lastDecision = allowed
+                            setResult(
+                                Activity.RESULT_OK,
+                                Intent().putExtra(EXTRA_DECISION, allowed)
+                            )
+                            finish()
+                        },
                         message = message
                     )
                 }
