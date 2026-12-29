@@ -4798,10 +4798,10 @@ internal fun CineHubTvSessionScreen(
         mutableStateOf(initialHomeUiState.selectedCategory)
     }
     var focusedCategoryIndex by rememberSaveable {
-        mutableIntStateOf(initialHomeUiState.focusedCategoryIndex)
+        mutableIntStateOf(initialHomeUiState.lastFocusedCategoryIndex)
     }
     var focusedHomeTarget by rememberSaveable {
-        mutableStateOf(initialHomeUiState.focusedHomeTarget)
+        mutableStateOf(initialHomeUiState.lastFocusedHomeTarget)
     }
     var focusedItemKey by rememberSaveable {
         mutableStateOf(initialHomeUiState.focusedCatalogItemKey)
@@ -4843,8 +4843,8 @@ internal fun CineHubTvSessionScreen(
             ComposeHomeUiState(
                 selectedCategory = selectedCategory,
                 featuredIndex = featuredIndex,
-                focusedCategoryIndex = focusedCategoryIndex,
-                focusedHomeTarget = focusedHomeTarget,
+                lastFocusedCategoryIndex = focusedCategoryIndex,
+                lastFocusedHomeTarget = focusedHomeTarget,
                 focusedCatalogItemKey = focusedItemKey
             )
         )
@@ -4880,7 +4880,8 @@ internal fun CineHubTvSessionScreen(
     }
     val focusMap = remember { mutableMapOf<String, FocusRequester>() }
     var restoredCatalogKey by remember { mutableStateOf<String?>(null) }
-    val firstCatalogFocusRequester = remember { FocusRequester() }
+    val firstCatalogItemFocusRequester = remember { FocusRequester() }
+    val firstCatalogFocusRequester = firstCatalogItemFocusRequester
     val secondCatalogFocusRequester = remember { FocusRequester() }
     val streamsListFocusRequester = remember { FocusRequester() }
     val firstStreamFocusRequester = remember { FocusRequester() }
@@ -6032,7 +6033,8 @@ internal fun CineHubTvSessionScreen(
                                         .then(
                                             if (firstVisibleCatalogIndex >= 0) {
                                                 Modifier.focusRestorer(
-                                                    fallback = firstCatalogFocusRequester
+                                                    fallback =
+                                                        firstCatalogItemFocusRequester
                                                 )
                                             } else {
                                                 Modifier.focusRestorer()
@@ -6149,6 +6151,8 @@ internal fun CineHubTvSessionScreen(
                                                                 val isFirstSection =
                                                                     catalogIndex ==
                                                                         firstVisibleCatalogIndex
+                                                                val isFirstItem = itemIndex == 0
+                                                                val isSecondItem = itemIndex == 1
                                                                 val itemFocusRequester = when {
                                                                     isFirstSection &&
                                                                         isFirstItem ->
@@ -6179,8 +6183,6 @@ internal fun CineHubTvSessionScreen(
                                                                 ) {
                                                                     mutableStateOf(false)
                                                                 }
-                                                                val isFirstItem = itemIndex == 0
-                                                                val isSecondItem = itemIndex == 1
                                                                 val target =
                                                                     firstCatalogFocusRequester
                                                                 val catalogFocusModifier = when {
@@ -6307,7 +6309,6 @@ internal fun CineHubTvSessionScreen(
                                                                                     "home" &&
                                                                                 focusedHomeTarget ==
                                                                                     "catalog" &&
-                                                                                "catalog" &&
                                                                                 canRestoreFirst &&
                                                                                 isFirstSection &&
                                                                                 itemIndex == 0
@@ -6326,14 +6327,11 @@ internal fun CineHubTvSessionScreen(
                                                                                 focusedDpadTarget =
                                                                                     focusTarget
                                                                                 focusedHomeTarget =
-                                                                                    "catalog"
-                                                                                    "catalog"
+                                                                                "catalog"
                                                                                 focusedItemKey =
-                                                                                    itemKey
-                                                                                    itemKey
+                                                                                itemKey
                                                                                 restoredCatalogKey =
-                                                                                    itemKey
-                                                                                    itemKey
+                                                                                itemKey
                                                                                 Log.i(
                                                                                     FOCUS_LOG_TAG,
                                                                                     "focus=$itemKey"
