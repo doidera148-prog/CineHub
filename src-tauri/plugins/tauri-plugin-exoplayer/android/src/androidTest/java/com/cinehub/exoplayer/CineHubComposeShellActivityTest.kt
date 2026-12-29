@@ -285,6 +285,8 @@ class CineHubComposeShellActivityTest {
         )
         composeRule.waitForIdle()
 
+        val root = composeRule.onNodeWithTag("compose-tv-root")
+            .fetchSemanticsNode().boundsInRoot
         val rail = composeRule.onNodeWithTag("compose-tv-navigation-rail")
             .fetchSemanticsNode().boundsInRoot
         val widestNavigationItem = composeRule.onNodeWithTag("compose-tv-nav-home-customize")
@@ -293,6 +295,15 @@ class CineHubComposeShellActivityTest {
             .fetchSemanticsNode().boundsInRoot
 
         assertTrue("Navigation rail must have a measured, non-zero width: $rail", rail.width > 0f)
+        assertTrue(
+            "Navigation rail must respect horizontal safe inset: root=$root rail=$rail",
+            rail.left > root.left
+        )
+        assertTrue(
+            "Main content must preserve the trailing horizontal safe inset: " +
+                "root=$root content=$mainContent",
+            mainContent.right < root.right
+        )
         assertTrue(
             "Navigation rail width must follow its widest item, not a window percentage: " +
                 "rail=$rail widestItem=$widestNavigationItem",
@@ -2482,7 +2493,15 @@ class CineHubComposeShellActivityTest {
                                 contentKind = "",
                                 title = "Filme em foco",
                                 subtitle = "2026 · movie",
-                                genres = listOf("Drama", "Aventura"),
+                                genres = listOf(
+                                    "Drama",
+                                    "Aventura",
+                                    "Mistério",
+                                    "Ficção científica",
+                                    "Suspense",
+                                    "Fantasia",
+                                    "Ação"
+                                ),
                                 rating = "8.7"
                             ),
                             PreviewItem(
@@ -2510,6 +2529,18 @@ class CineHubComposeShellActivityTest {
             "Expanded Billboard must fill the height allocated by its parent constraints: " +
                 "hero=$expandedHeroBounds available=$expandedAvailableBounds",
             kotlin.math.abs(expandedHeroBounds.height - expandedAvailableBounds.height) <= 1f
+        )
+        val featuredIndicators = composeRule.onNodeWithTag(
+            "compose-tv-featured-indicators",
+            useUnmergedTree = true
+        )
+        featuredIndicators.assertExists().assertIsDisplayed()
+        val featuredIndicatorBounds = featuredIndicators.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Billboard indicators must remain inside measured viewport: " +
+                "indicators=$featuredIndicatorBounds available=$expandedAvailableBounds",
+            featuredIndicatorBounds.top >= expandedAvailableBounds.top - 1f &&
+                featuredIndicatorBounds.bottom <= expandedAvailableBounds.bottom + 1f
         )
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
