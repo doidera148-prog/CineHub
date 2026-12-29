@@ -110,7 +110,7 @@ jobs:
               "categoryFocusRequesters": "categoryRequesters",
               "lastFocusedCategoryIndex": "focusedCategoryIndex",
               "catalogItemPositionToRestore": "catalogRestorePosition",
-              "lastFocusedCatalogItemKey": "focusedCatalogItemKey",
+              "lastFocusedCatalogItemKey": "focusedItemKey",
               "lastFocusedHomeTarget": "focusedHomeTarget",
               "catalogRestoreCompletedKey": "restoredCatalogKey",
               "canRestoreFirstItem": "canRestoreFirst",
@@ -179,6 +179,15 @@ jobs:
               "bottom = (catalogHeaderSpacingDp * 1.5f).dp",
               ["bottom =", "    (catalogHeaderSpacingDp * 1.5f).dp"],
           )
+          replace_line(
+              "(catalogHeaderSpacingDp * 1.5f).dp",
+              [
+                  "(",
+                  "    catalogHeaderSpacingDp",
+                  "        * 1.5f",
+                  ").dp",
+              ],
+          )
           replace_deepest_line(
               "horizontalArrangement = Arrangement.spacedBy(",
               [
@@ -212,6 +221,10 @@ jobs:
               ],
           )
           replace_line(
+              "item.subtitle.isNotBlank()",
+              ["item.subtitle", "    .isNotBlank()"],
+          )
+          replace_line(
               "color = Color.LightGray,",
               ["color =", "    Color.LightGray,"],
           )
@@ -222,6 +235,10 @@ jobs:
                   "    cardFocused && cardHasPreview",
                   ") {",
               ],
+          )
+          replace_line(
+              "cardFocused && cardHasPreview",
+              ["cardFocused &&", "    cardHasPreview"],
           )
           replace_line(
               "snapshot.screen == \"home\" &&",
@@ -247,8 +264,8 @@ jobs:
               ["focusedHomeTarget =", "    \"catalog\""],
           )
           replace_line(
-              "focusedCatalogItemKey =",
-              ["focusedCatalogItemKey =", "    itemKey"],
+              "focusedItemKey =",
+              ["focusedItemKey =", "    itemKey"],
           )
           replace_line(
               "restoredCatalogKey =",
@@ -262,10 +279,10 @@ jobs:
           replace_line("itemIndex == 1 ->", ["isSecondItem ->"], expected=3)
 
           replace_block(
-              ["val isLast =", "itemKey == focusedCatalogItemKey"],
+              ["val isLast =", "itemKey == focusedItemKey"],
               [
                   "val isLast =",
-                  "    itemKey == focusedCatalogItemKey",
+                  "    itemKey == focusedItemKey",
                   "val mayUpdateFocusedItem =",
                   "    !restoringCatalogItem || isLast",
               ],
