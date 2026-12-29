@@ -89,7 +89,8 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
             }
         )
         setContent {
-            if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
+            ProvideCineHubAdaptiveLayout {
+                if (intent?.hasExtra(EXTRA_SETTINGS_TEST) == true) {
                 CineHubTvTheme {
                     CineHubComposeSettings(
                         payload = org.json.JSONObject()
@@ -146,6 +147,7 @@ class CineHubTvDpadTestHostActivity : ComponentActivity() {
                     onHomePreferencesSave = { lastHomePreferencesSave = it },
                     onHomeRetry = { lastHomeRetryKind = it }
                 )
+                }
             }
         }
     }
