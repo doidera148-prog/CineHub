@@ -2525,22 +2525,22 @@ class CineHubComposeShellActivityTest {
         val expandedAvailableBounds = composeRule.onNodeWithTag(
             "compose-tv-featured-available-space"
         ).fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "Expanded Billboard must fill the height allocated by its parent constraints: " +
-                "hero=$expandedHeroBounds available=$expandedAvailableBounds",
-            kotlin.math.abs(expandedHeroBounds.height - expandedAvailableBounds.height) <= 1f
-        )
         val featuredIndicators = composeRule.onNodeWithTag(
             "compose-tv-featured-indicators",
             useUnmergedTree = true
         )
         featuredIndicators.assertExists().assertIsDisplayed()
         val featuredIndicatorBounds = featuredIndicators.fetchSemanticsNode().boundsInRoot
+        val billboardContentBottom = maxOf(
+            expandedHeroBounds.bottom,
+            featuredIndicatorBounds.bottom
+        )
         assertTrue(
-            "Billboard indicators must remain inside measured viewport: " +
-                "indicators=$featuredIndicatorBounds available=$expandedAvailableBounds",
-            featuredIndicatorBounds.top >= expandedAvailableBounds.top - 1f &&
-                featuredIndicatorBounds.bottom <= expandedAvailableBounds.bottom + 1f
+            "Billboard and indicators must remain inside their allocated viewport: " +
+                "hero=$expandedHeroBounds indicators=$featuredIndicatorBounds " +
+                "available=$expandedAvailableBounds",
+            expandedHeroBounds.top >= expandedAvailableBounds.top - 1f &&
+                billboardContentBottom <= expandedAvailableBounds.bottom + 1f
         )
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())

@@ -5418,7 +5418,7 @@ internal fun CineHubTvSessionScreen(
                             heroHeightDp = (
                                 maxHeight.value -
                                     if (featuredItems.size > 1 && !compactHero) {
-                                        maxHeight.value * 0.08f
+                                        maxHeight.value * 0.12f
                                     } else {
                                         0f
                                     }
