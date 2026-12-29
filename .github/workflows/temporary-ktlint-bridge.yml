@@ -262,8 +262,8 @@ jobs:
               '"CineHubFocusDiag",',
               ["FOCUS_LOG_TAG,"],
           )
-          replace_line("itemIndex == 0 ->", ["isFirstItem ->"], expected=2)
-          replace_line("itemIndex == 1 ->", ["isSecondItem ->"], expected=2)
+          replace_line("itemIndex == 0 ->", ["isFirstItem ->"], expected=3)
+          replace_line("itemIndex == 1 ->", ["isSecondItem ->"], expected=3)
 
           replace_block(
               ["val isLast =", "itemKey == focusedCatalogItemKey"],
