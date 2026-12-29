@@ -52,9 +52,19 @@ jobs:
           def replace_line(old: str, replacement: list[str], expected: int = 1) -> None:
               matches = [i for i, line in enumerate(lines) if line.strip() == old]
               if len(matches) != expected:
-                  raise SystemExit(
-                      f"Expected {expected} occurrence(s) of {old!r}; found {len(matches)}"
-                  )
+                  if expected == 1 and len(matches) > 1:
+                      deepest_indent = max(
+                          len(lines[i]) - len(lines[i].lstrip())
+                          for i in matches
+                      )
+                      matches = [
+                          i for i in matches
+                          if len(lines[i]) - len(lines[i].lstrip()) == deepest_indent
+                      ]
+                  if len(matches) != 1:
+                      raise SystemExit(
+                          f"Expected one unique deepest occurrence of {old!r}; found {len(matches)}"
+                      )
               for index in reversed(matches):
                   original = lines[index]
                   indent = original[: len(original) - len(original.lstrip())]
