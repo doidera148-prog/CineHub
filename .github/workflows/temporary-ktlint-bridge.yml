@@ -9,10 +9,10 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
-  inspect:
+  apply-and-push:
     if: ${{ !contains(github.event.head_commit.message, 'remove temporary KtLint bridge') }}
     runs-on: ubuntu-24.04
     steps:
@@ -30,8 +30,10 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: 52429567979
-      - name: Apply patch and inspect remaining long lines
+      - name: Apply reviewed format patch, wrap non-autocorrectable lines and push
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           patch_file="$RUNNER_TEMP/ktlint/ktlint-format.patch"
@@ -46,15 +48,241 @@ jobs:
               "com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
           )
           lines = path.read_text(encoding="utf-8").splitlines()
+
+          def replace_line(old: str, replacement: list[str], expected: int = 1) -> None:
+              matches = [i for i, line in enumerate(lines) if line.strip() == old]
+              if len(matches) != expected:
+                  raise SystemExit(
+                      f"Expected {expected} occurrence(s) of {old!r}; found {len(matches)}"
+                  )
+              for index in reversed(matches):
+                  original = lines[index]
+                  indent = original[: len(original) - len(original.lstrip())]
+                  lines[index:index + 1] = [
+                      indent + part for part in replacement
+                  ]
+
+          # Shorten internal local identifiers without changing values or public APIs.
+          replacements = {
+              "firstCatalogItemFocusRequester": "firstCatalogFocusRequester",
+              "secondCatalogItemFocusRequester": "secondCatalogFocusRequester",
+              "categoryFocusRequesters": "categoryRequesters",
+              "lastFocusedCategoryIndex": "focusedCategoryIndex",
+              "catalogItemPositionToRestore": "catalogRestorePosition",
+              "lastFocusedCatalogItemKey": "focusedCatalogItemKey",
+              "lastFocusedHomeTarget": "focusedHomeTarget",
+              "catalogRestoreCompletedKey": "restoredCatalogKey",
+              "canRestoreFirstItem": "canRestoreFirst",
+              "horizontalPaddingDp": "horizontalPadding",
+          }
+          source = "\n".join(lines)
+          for old, new in replacements.items():
+              source = source.replace(old, new)
+          lines = source.splitlines()
+
+          replace_line(
+              "horizontal = LocalCineHubAdaptiveLayout.current.fieldHorizontalPadding,",
+              [
+                  "horizontal =",
+                  "    LocalCineHubAdaptiveLayout.current",
+                  "        .fieldHorizontalPadding,",
+              ],
+          )
+          replace_line(
+              "vertical = LocalCineHubAdaptiveLayout.current.fieldVerticalPadding",
+              [
+                  "vertical =",
+                  "    LocalCineHubAdaptiveLayout.current",
+                  "        .fieldVerticalPadding",
+              ],
+          )
+          replace_line(
+              "LocalCineHubAdaptiveLayout.current.controlStrokeWidth",
+              [
+                  "LocalCineHubAdaptiveLayout.current",
+                  "    .controlStrokeWidth",
+              ],
+              expected=2,
+          )
+          replace_line(
+              "if (index == slideIndex) indicatorActiveWidth else indicatorInactiveWidth",
+              [
+                  "if (index == slideIndex) {",
+                  "    indicatorActiveWidth",
+                  "} else {",
+                  "    indicatorInactiveWidth",
+                  "}",
+              ],
+          )
+          replace_line(
+              '"compose-tv-catalog-section-title-$catalogIdentity"',
+              [
+                  '"compose-tv-catalog-section-title-" +',
+                  "    catalogIdentity",
+              ],
+          )
+          replace_line(
+              "// Use this row's viewport for horizontal gutters.",
+              ["// Use this row viewport for horizontal gutters."],
+          )
+          replace_line(
+              "start = (catalogCardSpacingDp / 2).dp,",
+              ["start =", "    (catalogCardSpacingDp / 2).dp,"],
+          )
+          replace_line(
+              "end = (catalogCardSpacingDp / 2).dp,",
+              ["end =", "    (catalogCardSpacingDp / 2).dp,"],
+          )
+          replace_line(
+              "bottom = (catalogHeaderSpacingDp * 1.5f).dp",
+              ["bottom =", "    (catalogHeaderSpacingDp * 1.5f).dp"],
+          )
+          replace_line(
+              "horizontalArrangement = Arrangement.spacedBy(",
+              [
+                  "horizontalArrangement =",
+                  "    Arrangement.spacedBy(",
+              ],
+          )
+          replace_line(
+              "val target = firstCatalogFocusRequester",
+              ["val target =", "    firstCatalogFocusRequester"],
+          )
+          replace_line(
+              "up = categoryRequesters[",
+              ["up =", "    categoryRequesters["],
+          )
+          replace_line(
+              '"catalog:$catalogIndex:$itemIndex"',
+              [
+                  "catalogFocusTarget(",
+                  "    catalogIndex,",
+                  "    itemIndex",
+                  ")",
+              ],
+          )
+          replace_line(
+              "itemKey == focusedCatalogItemKey",
+              ["itemKey ==", "    " + "focusedCatalogItemKey"],
+          )
+          replace_line(
+              "if (item.subtitle.isNotBlank()) {",
+              [
+                  "if (",
+                  "    item.subtitle.isNotBlank()",
+                  ") {",
+              ],
+          )
+          replace_line(
+              "color = Color.LightGray,",
+              ["color =", "    " + "Color.LightGray,"],
+          )
+          replace_line(
+              "if (cardFocused && cardHasPreview) {",
+              [
+                  "if (",
+                  "    cardFocused && cardHasPreview",
+                  ") {",
+              ],
+          )
+          replace_line(
+              "snapshot.screen == \"home\" &&",
+              [
+                  "snapshot.screen ==",
+                  "    \"home\" &&",
+              ],
+          )
+          replace_line(
+              "focusedHomeTarget ==",
+              ["focusedHomeTarget ==", "    \"catalog\" &&"],
+          )
+          replace_line(
+              "initialFocusTarget = target",
+              ["initialFocusTarget =", "    target"],
+          )
+          replace_line(
+              "cardFocused = state.isFocused",
+              ["cardFocused =", "    state.isFocused"],
+          )
+          replace_line(
+              "!restoringCatalogItem ||",
+              [
+                  "!restoringCatalogItem ||",
+              ],
+          )
+          replace_line(
+              "focusedHomeTarget =",
+              ["focusedHomeTarget =", "    \"catalog\""],
+          )
+          replace_line(
+              "focusedCatalogItemKey =",
+              ["focusedCatalogItemKey =", "    itemKey"],
+          )
+          replace_line(
+              "restoredCatalogKey =",
+              ["restoredCatalogKey =", "    itemKey"],
+          )
+          replace_line(
+              '"CineHubFocusDiag",',
+              ["FOCUS_LOG_TAG,"],
+          )
+          replace_line(
+              "itemIndex == 0 ->",
+              ["isFirstItem ->"],
+              expected=2,
+          )
+          replace_line(
+              "itemIndex == 1 ->",
+              ["isSecondItem ->"],
+              expected=2,
+          )
+
+          # Add constants/helpers next to the existing stable test-tag helpers.
+          marker = 'private fun catalogSubtitleTag(itemId: String) = "compose-tv-catalog-subtitle-$itemId"'
+          if lines.count(marker) != 1:
+              raise SystemExit("Could not uniquely locate the catalog tag helpers")
+          marker_index = lines.index(marker)
+          lines[marker_index + 1:marker_index + 1] = [
+              "",
+              'private const val FOCUS_LOG_TAG = "CineHubFocusDiag"',
+              "",
+              "private fun catalogFocusTarget(catalogIndex: Int, itemIndex: Int) =",
+              '    "catalog:$catalogIndex:$itemIndex"',
+          ]
+
+          # Keep first/second item predicates in the same lazy-item scope.
+          marker = "var cardFocused by remember(itemKey) {"
+          if lines.count(marker) != 1:
+              raise SystemExit("Could not uniquely locate the catalog focus state")
+          marker_index = lines.index(marker)
+          closing_index = next(
+              i for i in range(marker_index + 1, len(lines))
+              if lines[i].strip() == "}"
+          )
+          lines[closing_index + 1:closing_index + 1] = [
+              " " * (len(lines[marker_index]) - len(lines[marker_index].lstrip()))
+              + "val isFirstItem = itemIndex == 0",
+              " " * (len(lines[marker_index]) - len(lines[marker_index].lstrip()))
+              + "val isSecondItem = itemIndex == 1",
+          ]
+
+          updated = "\n".join(lines) + "\n"
+          path.write_text(updated, encoding="utf-8")
           long_lines = [
-              index
-              for index, line in enumerate(lines)
+              (number, len(line), line)
+              for number, line in enumerate(lines, 1)
               if len(line) > 100
           ]
-          for index in long_lines:
-              start = max(0, index - 2)
-              end = min(len(lines), index + 3)
-              print(f"--- context {start + 1}-{end} ---")
-              for line_index in range(start, end):
-                  print(f"{line_index + 1}: {lines[line_index]}")
+          if long_lines:
+              for number, width, line in long_lines:
+                  print(f"{path}:{number}:{width}:{line}")
+              raise SystemExit(f"{len(long_lines)} Kotlin line(s) still exceed 100 characters")
           PY
+          git -C cinehub diff --check
+          git -C cinehub status --short
+          git -C cinehub config user.name "github-actions[bot]"
+          git -C cinehub config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C cinehub add src-tauri/plugins/tauri-plugin-exoplayer/android/src
+          git -C cinehub diff --cached --check
+          git -C cinehub commit -m "style(android): apply ExoPlayer KtLint formatting"
+          git -C cinehub push origin HEAD:refs/heads/fix/google-tv-focused-card-clipping
