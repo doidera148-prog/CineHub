@@ -1,0 +1,49 @@
+name: Temporary KtLint patch bridge
+
+on:
+  push:
+    branches:
+      - tmp/ktlint-bridge-00d7f42
+    paths:
+      - .github/workflows/temporary-ktlint-bridge.yml
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    if: ${{ !contains(github.event.head_commit.message, 'remove temporary KtLint bridge') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout PR #400 HEAD
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/google-tv-focused-card-clipping
+          path: cinehub
+          fetch-depth: 0
+      - name: Download reviewed KtLint patch from the exact HEAD run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: cinehub-android-ktlint-format-patch
+          path: ${{ runner.temp }}/ktlint
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 52429567979
+      - name: Apply patch and list remaining long lines
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/ktlint/ktlint-format.patch"
+          test -s "$patch_file"
+          git -C cinehub apply --check "$patch_file"
+          git -C cinehub apply "$patch_file"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("cinehub/src-tauri/plugins/tauri-plugin-exoplayer/android/src")
+          for path in sorted(root.rglob("*.kt")):
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  if len(line) > 100:
+                      print(f"{path}:{number}:{len(line)}:{line}")
+          PY
