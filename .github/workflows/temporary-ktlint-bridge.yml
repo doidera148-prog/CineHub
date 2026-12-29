@@ -1,0 +1,50 @@
+name: Temporary KtLint patch bridge
+
+on:
+  push:
+    branches:
+      - tmp/ktlint-bridge-00d7f42
+    paths:
+      - .github/workflows/temporary-ktlint-bridge.yml
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  apply-reviewed-patch:
+    if: ${{ contains(github.event.head_commit.message, 'run temporary KtLint bridge') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout PR #400
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/google-tv-focused-card-clipping
+          path: cinehub
+          fetch-depth: 0
+      - name: Download KtLint patch from the exact validated Build run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: cinehub-android-ktlint-format-patch
+          path: ${{ runner.temp }}/ktlint
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 52554492094
+      - name: Apply CI-generated Kotlin formatting patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/ktlint/ktlint-format.patch"
+          test -s "$patch_file"
+          git -C cinehub apply --check "$patch_file"
+          git -C cinehub apply "$patch_file"
+          git -C cinehub diff --check
+          target="src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
+          changed="$(git -C cinehub diff --name-only)"
+          test "$changed" = "$target"
+          git -C cinehub config user.name "github-actions[bot]"
+          git -C cinehub config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C cinehub add "$target"
+          git -C cinehub diff --cached --check
+          git -C cinehub commit -m "style(android): apply CI KtLint formatting"
+          git -C cinehub push origin HEAD:refs/heads/fix/google-tv-focused-card-clipping
