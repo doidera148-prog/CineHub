@@ -5,7 +5,6 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
 
 
