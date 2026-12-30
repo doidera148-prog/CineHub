@@ -126,11 +126,14 @@ class CineHubDisplayAdapterTest {
     @Test
     fun resolverUsesTheWindowSizeClassOnlyForQualitativeTypography() {
         val compact = resolveCineHubDisplayProfile(widthDp = 599, heightDp = 900)
-        val expanded = resolveCineHubDisplayProfile(widthDp = 600, heightDp = 900)
+        val medium = resolveCineHubDisplayProfile(widthDp = 600, heightDp = 900)
+        val expanded = resolveCineHubDisplayProfile(widthDp = 840, heightDp = 900)
 
         assertEquals(CineHubWidthClass.COMPACT, compact.widthClass)
+        assertEquals(CineHubWidthClass.MEDIUM, medium.widthClass)
         assertEquals(CineHubWidthClass.EXPANDED, expanded.widthClass)
-        assertTrue(compact.headerTitleSp < expanded.headerTitleSp)
+        assertTrue(compact.headerTitleSp < medium.headerTitleSp)
+        assertTrue(medium.headerTitleSp < expanded.headerTitleSp)
         assertTrue(compact.posterTitleSp < expanded.posterTitleSp)
 
         // At an identical measured width/height, the profile is deterministic.
