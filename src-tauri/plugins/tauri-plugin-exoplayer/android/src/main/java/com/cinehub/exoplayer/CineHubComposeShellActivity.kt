@@ -95,7 +95,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -113,6 +113,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -647,8 +648,24 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 }
 
-private val LocalCineHubDisplayProfile = staticCompositionLocalOf<CineHubDisplayProfile> {
-    error("CineHubDisplayProfile must be provided from measured screen constraints")
+private val LocalCineHubDisplayProfile = compositionLocalOf<CineHubDisplayProfile?> {
+    null
+}
+
+@Composable
+private fun currentCineHubDisplayProfile(): CineHubDisplayProfile {
+    val provided = LocalCineHubDisplayProfile.current
+    val configuration = LocalConfiguration.current
+    val configurationProfile = remember(
+        configuration.screenWidthDp,
+        configuration.screenHeightDp
+    ) {
+        resolveCineHubDisplayProfile(
+            widthDp = configuration.screenWidthDp,
+            heightDp = configuration.screenHeightDp
+        )
+    }
+    return provided ?: configurationProfile
 }
 
 @Composable
@@ -1012,7 +1029,7 @@ internal fun parseComposeDetail(payload: String?): ComposeDetailData? {
 
 @Composable
 private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -> Unit) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     var query by remember { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { searchFocus.requestFocus() }
@@ -1064,7 +1081,7 @@ private fun CineHubComposeSearchResults(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val results =
         remember(catalogs) { catalogs.flatMap { it.items }.take(ComposeSearchPolicy.MAX_RESULTS) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -1133,7 +1150,7 @@ private fun CineHubComposeAddons(
     onManualInstall: (String) -> Unit = { url -> onAction("install", url) },
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
@@ -1353,7 +1370,7 @@ internal fun CineHubComposeTelemetryConsent(
     message: String = "",
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
@@ -1603,7 +1620,7 @@ internal fun CineHubComposeSettings(
     isGoogleTv: Boolean = false,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
@@ -2469,7 +2486,7 @@ private fun CineHubComposeLibrary(
     onRemove: (String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -2553,7 +2570,7 @@ private fun CineHubComposeStreams(
     onSelect: (Int, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
@@ -2687,7 +2704,7 @@ private fun CineHubComposeDetailScreen(
     onSelect: (String, String, String, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
@@ -2863,7 +2880,7 @@ private fun ComposeHomeLoadStatus(
     retryUpFocusRequester: FocusRequester? = null,
     retryDownFocusRequester: FocusRequester? = null
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val isFailed = selectedCategory in state.failedKinds
     val isPending = state.pendingKinds.isNotEmpty()
     val isRetrying = selectedCategory in state.retryingKinds
@@ -3199,7 +3216,7 @@ internal fun CineHubPlatformSessionScreen(
         }
         return
     }
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val displayProfile = adaptiveDimensions
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
@@ -3648,7 +3665,7 @@ private fun CineHubHomeCustomizationScreen(
     onClose: () -> Unit,
     onSave: (String) -> Unit
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     var editedRows by remember(rows) { mutableStateOf(rows.sortedBy { it.order }) }
     Column(
         modifier = Modifier
@@ -3836,7 +3853,7 @@ private fun CineHubTvLibraryScreen(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     val backFocusRequester = remember { FocusRequester() }
     LaunchedEffect(backFocusRequester) {
@@ -3988,7 +4005,7 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> Unit) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val denyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(denyFocusRequester) {
         denyFocusRequester.requestFocus()
@@ -4207,7 +4224,7 @@ private fun CineHubTvFeaturedHero(
     heroContentSpacingDp: Int,
     heroLogoHeightDp: Int
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     val featuredCopyWidthFraction = if (item.backdrop.isNullOrBlank()) {
         // The right-aligned artwork fallback occupies the final 42% of the hero.
         // Keep a 4% gutter so the copy column never overlaps it, even without a poster.
@@ -4489,7 +4506,7 @@ internal fun CineHubTvSessionScreen(
     onTelemetryConsent: (Boolean) -> Unit,
     onHomeRetry: (String) -> Unit = {}
 ) {
-    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val adaptiveDimensions = currentCineHubDisplayProfile()
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
