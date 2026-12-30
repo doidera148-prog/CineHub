@@ -15,10 +15,9 @@
                     "cinematic-home.css",
                     "vendor/video-js.min.css",
                 ]) {
-                    const link = document.createElement("link");
-                    link.rel = "stylesheet";
-                    link.href = "./" + stylesheet;
-                    document.head.append(link);
+                    document.write(
+                        '<link rel="stylesheet" href="./' + stylesheet + '">',
+                    );
                 }
             }
         </script>
