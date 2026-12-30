@@ -280,7 +280,9 @@
 
     function listenDownloadProgress(handler) {
         if (typeof handler !== "function") {
-            return Promise.reject(new TypeError("Handler de progresso inválido."));
+            return Promise.reject(
+                new TypeError("Handler de progresso inválido."),
+            );
         }
         const listen = host.event?.listen?.bind(host.event);
         if (typeof listen !== "function") {
