@@ -4722,7 +4722,7 @@ function describeError(e) {
 // Motivo da última falha do player nativo (mostrado se o player web também não tocar).
 let nativeFailure = null;
 let nativePlayerActive = false;
-let nativePlayerCompositionActive = false;
+let windowsNativeCompositionActive = false;
 let nativeStateUnlisten = null;
 let nativeSeeking = false;
 let nativePlayerState = null;
@@ -4735,7 +4735,7 @@ const nativeControls = $('#native-controls');
 const nativeSeek = $('#native-seek');
 
 function showNativeControls(fromKeyboard = false) {
-    if (!nativePlayerCompositionActive) return;
+    if (!windowsNativeCompositionActive) return;
     nativeKeyboardInteraction = fromKeyboard;
     if (nativeControlsHideTimer !== null) clearTimeout(nativeControlsHideTimer);
     nativeControlsHideTimer = null;
@@ -4745,7 +4745,7 @@ function showNativeControls(fromKeyboard = false) {
     }
     nativeControlsHideTimer = setTimeout(() => {
         nativeControlsHideTimer = null;
-        if (!nativePlayerCompositionActive) return;
+        if (!windowsNativeCompositionActive) return;
         if (
             nativeKeyboardInteraction &&
             player.contains(document.activeElement)
@@ -4895,7 +4895,7 @@ function restoreNativeTrackPreferences(state) {
 }
 
 function updateNativePlayerState(state) {
-    if (!state || !nativePlayerCompositionActive) return;
+    if (!state || !windowsNativeCompositionActive) return;
     nativePlayerState = { ...state };
     if (updateNativeTrackSelectors(state)) void syncNativePlayerGeometry();
     restoreNativeTrackPreferences(state);
@@ -4965,7 +4965,7 @@ function stopNativePlayerStateListener() {
 }
 
 async function sendNativePlayerControl(action, value) {
-    if (!nativePlayerCompositionActive) return false;
+    if (!windowsNativeCompositionActive) return false;
     const args = { action };
     if (value !== undefined) args.value = value;
     try {
@@ -5024,7 +5024,7 @@ $('#native-subtitle-track').addEventListener('change', (event) => {
 });
 
 async function setNativeFullscreen(enabled, quiet = false) {
-    if (!nativePlayerCompositionActive || nativeFullscreen === enabled)
+    if (!windowsNativeCompositionActive || nativeFullscreen === enabled)
         return false;
     try {
         await call('player_set_fullscreen', { enabled });
@@ -5098,7 +5098,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
         ? await call('player_composition_enabled').catch(() => false)
         : false;
     nativeControls.hidden = !compositionMode;
-    nativePlayerCompositionActive = compositionMode;
+    windowsNativeCompositionActive = compositionMode;
     nativeTrackRestorePending = { audio: true, subtitle: true };
     nativeFullscreen = false;
     document.body.classList.remove(
@@ -5256,7 +5256,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
                 onNativePlayerProgress,
             );
         }
-        if (nativePlayerCompositionActive && nativeFullscreen) {
+        if (windowsNativeCompositionActive && nativeFullscreen) {
             await setNativeFullscreen(false, true);
         }
         if (nativeControlsHideTimer !== null)
@@ -5277,7 +5277,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
             'native-controls-idle',
         );
         nativeControls.hidden = true;
-        nativePlayerCompositionActive = false;
+        windowsNativeCompositionActive = false;
         stopNativePlayerStateListener();
         current = null;
         document.title = 'CineHub';
@@ -5657,7 +5657,7 @@ function updateSkip() {
 }
 skipBtn.onclick = () => {
     if (skipEnd !== null) {
-        if (nativePlayerCompositionActive)
+        if (windowsNativeCompositionActive)
             sendNativePlayerControl('seek-absolute', skipEnd);
         else vjsPlayer.currentTime(skipEnd);
     }
@@ -5678,7 +5678,7 @@ document.addEventListener('keydown', (e) => {
         e.target instanceof HTMLTextAreaElement
     )
         return;
-    if (nativePlayerCompositionActive && e.key.toLowerCase() === 'f') {
+    if (windowsNativeCompositionActive && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         void setNativeFullscreen(!nativeFullscreen);
         return;
@@ -5690,13 +5690,13 @@ document.addEventListener('keydown', (e) => {
         );
         return;
     }
-    const duration = nativePlayerCompositionActive
+    const duration = windowsNativeCompositionActive
         ? nativePlayerState?.durationSeconds || 0
         : vjsPlayer.duration();
     const at = seekFraction(e.key, duration);
     if (at !== null) {
         e.preventDefault();
-        if (nativePlayerCompositionActive)
+        if (windowsNativeCompositionActive)
             sendNativePlayerControl('seek-absolute', at / 1000);
         else vjsPlayer.currentTime(at);
     }
