@@ -53,60 +53,70 @@ jobs:
               global source
               count = source.count(old)
               if count < 1 or (not first_only and count != 1):
-                  raise SystemExit(f"{label}: expected {'at least one' if first_only else 'one'} occurrence, found {count}")
-              source = source.replace(old, new, 1 if first_only else -1)
+                  raise SystemExit(
+                      f"{label}: expected {'at least one' if first_only else 'one'} occurrence, found {count}"
+                  )
+              source = source.replace(old, new, 1 if first_only else count)
 
           replace_checked(
-              "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\\n",
-              "                bottom =\\n"
-              "                    displayProfile.verticalPaddingDp.dp +\\n"
-              "                        adaptiveDimensions.compactSpacingDp.dp\\n",
+              """                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
+          """,
+              """                bottom =
+                    displayProfile.verticalPaddingDp.dp +
+                        adaptiveDimensions.compactSpacingDp.dp
+          """,
               "first content padding",
               first_only=True,
           )
           replace_checked(
-              "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp\\n",
-              "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {\\n"
-              "                        adaptiveDimensions.smallSpacingDp.dp\\n"
-              "                    } else {\\n"
-              "                        adaptiveDimensions.wideSpacingDp.dp\\n"
-              "                    }\\n",
+              """                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp
+          """,
+              """                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {
+                        adaptiveDimensions.smallSpacingDp.dp
+                    } else {
+                        adaptiveDimensions.wideSpacingDp.dp
+                    }
+          """,
               "adaptive telemetry spacing",
           )
           replace_checked(
-              "                    ).padding(adaptiveDimensions.smallSpacingDp.dp),\\n"
-              "                    verticalAlignment = Alignment.CenterVertically,\\n"
-              "                    horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)\\n"
-              "                ) {\\n"
-              "                    Button(\\n"
-              "                        onClick = { onSelect(item) },\\n",
-              "                    ).padding(adaptiveDimensions.smallSpacingDp.dp),\\n"
-              "                    verticalAlignment = Alignment.CenterVertically,\\n"
-              "                    horizontalArrangement = Arrangement.spacedBy(\\n"
-              "                        adaptiveDimensions.smallSpacingDp.dp\\n"
-              "                    )\\n"
-              "                ) {\\n"
-              "                    Button(\\n"
-              "                        onClick = { onSelect(item) },\\n",
+              """                    ).padding(adaptiveDimensions.smallSpacingDp.dp),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
+                          ) {
+                              Button(
+                                  onClick = { onSelect(item) },
+          """,
+              """                    ).padding(adaptiveDimensions.smallSpacingDp.dp),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(
+                                  adaptiveDimensions.smallSpacingDp.dp
+                              )
+                          ) {
+                              Button(
+                                  onClick = { onSelect(item) },
+          """,
               "library row spacing",
           )
           replace_checked(
-              "                        modifier = Modifier.fillMaxWidth().testTag(\\\"compose-streams-loading\\\"),\\n"
-              "                        verticalAlignment = Alignment.CenterVertically,\\n"
-              "                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)\\n"
-              "                    ) {\\n"
-              "                        CircularProgressIndicator(\\n",
-              "                        modifier = Modifier.fillMaxWidth().testTag(\\\"compose-streams-loading\\\"),\\n"
-              "                        verticalAlignment = Alignment.CenterVertically,\\n"
-              "                        horizontalArrangement = Arrangement.spacedBy(\\n"
-              "                            adaptiveDimensions.compactSpacingDp.dp\\n"
-              "                        )\\n"
-              "                    ) {\\n"
-              "                        CircularProgressIndicator(\\n",
+              """                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)
+                          ) {
+                              CircularProgressIndicator(
+          """,
+              """                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(
+                                  adaptiveDimensions.compactSpacingDp.dp
+                              )
+                          ) {
+                              CircularProgressIndicator(
+          """,
               "streams loading row spacing",
           )
           path.write_text(source, encoding="utf-8")
-          PYY
+          PY
 
           git diff --check
           test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
