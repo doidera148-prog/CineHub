@@ -378,24 +378,19 @@
         </dialog>
         </template>
         <script>
-            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
-                const shell = document.getElementById("desktop-webview-ui");
-                if (shell) {
-                    document.body.append(shell.content.cloneNode(true));
-                    shell.remove();
-                }
+            const shell = document.getElementById("desktop-webview-ui");
+            if (window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                shell?.remove();
+            } else if (shell) {
+                document.body.append(shell.content.cloneNode(true));
+                shell.remove();
             }
         </script>
 
 
 
         <script>
-            if (
-                !(
-                    /Android/i.test(navigator.userAgent || "") &&
-                    typeof window.__TAURI__?.core?.invoke === "function"
-                )
-            ) {
+            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
                 document.write(
                     '<script src="./vendor/video.min.js"><' + "/script>",
                 );
