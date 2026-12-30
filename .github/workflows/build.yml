@@ -866,7 +866,7 @@ jobs:
           disable-spellchecker: false
           enable-hw-keyboard: false
           channel: stable
-          script: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:connectedDebugAndroidTest
+          script: cd src-tauri/gen/android && ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:connectedDebugAndroidTest
       - name: Formatar fontes Kotlin e gerar patch revisável
         working-directory: src-tauri/gen/android
         env:
