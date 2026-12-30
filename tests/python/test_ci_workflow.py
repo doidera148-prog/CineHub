@@ -63,5 +63,6 @@ class CiWorkflowTests(unittest.TestCase):
         self.assertNotIn("etapas não bloqueantes", readme)
         self.assertNotIn("pelo menos um build de plataforma passam", readme)
 
+
 if __name__ == "__main__":
     unittest.main()
