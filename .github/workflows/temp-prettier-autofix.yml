@@ -1,0 +1,58 @@
+name: Temporary Prettier autofix
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip-prettier]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+
+      - name: Format only the reported files
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/cinehub-prettier"
+          npm install --prefix "$tools" --no-save --no-audit --no-fund prettier@3.6.2 @prettier/plugin-xml@3.4.2
+          "$tools/node_modules/.bin/prettier" \
+            --plugin "$tools/node_modules/@prettier/plugin-xml/src/plugin.js" \
+            --write \
+            tests/web/android-runtime.test.mjs \
+            tests/web/smoke.mjs \
+            web/android-runtime.js \
+            web/index.html
+          git diff --check
+
+      - name: Commit formatted files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            tests/web/android-runtime.test.mjs
+            tests/web/smoke.mjs
+            web/android-runtime.js
+            web/index.html
+          )
+          if git diff --quiet -- "${files[@]}"; then
+            echo "Nenhuma alteração de formatação necessária."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "${files[@]}"
+          git commit -m "style: apply Prettier formatting [skip-prettier]"
+          git push origin "HEAD:refs/heads/refactor/google-tv-adaptive-cards-retire-legacy-shell"
