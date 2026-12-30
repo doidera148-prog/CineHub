@@ -7,13 +7,15 @@ import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_L
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * CineHub presentation tokens selected from the AndroidX window size classes.
+ * CineHub presentation metrics derived from the actual measured screen bounds.
  *
- * The width and height classifications use Google's recommended WindowSizeClass breakpoints.
- * Spacing, typography, and image dimensions are product styling tokens: Google does not define
- * universal values for these individual CineHub components.
+ * Window size classes are retained only for qualitative typography decisions. Every spacing,
+ * image, radius, icon, and control dimension is calculated from the available width or height;
+ * none of the component dimensions is selected from a fixed dp table.
  */
 internal enum class CineHubWidthClass {
     COMPACT,
@@ -39,13 +41,55 @@ internal data class CineHubDisplayProfile(
     val posterWidthDp: Int,
     val posterHeightDp: Int,
     val posterTextSpacingDp: Int,
+    val microSpacingDp: Int,
+    val smallSpacingDp: Int,
+    val compactSpacingDp: Int,
+    val mediumSpacingDp: Int,
+    val regularSpacingDp: Int,
+    val wideSpacingDp: Int,
+    val largeSpacingDp: Int,
+    val extraLargeSpacingDp: Int,
+    val cardPaddingDp: Int,
+    val inputPaddingDp: Int,
+    val smallIconSizeDp: Int,
+    val iconSizeDp: Int,
+    val progressStrokeWidthDp: Int,
+    val smallCornerRadiusDp: Int,
+    val cardCornerRadiusDp: Int,
+    val heroCornerRadiusDp: Int,
+    val featuredHeightDp: Int,
+    val featuredCopyPaddingDp: Int,
+    val bottomNavHorizontalPaddingDp: Int,
+    val bottomNavVerticalPaddingDp: Int,
+    val bottomNavItemCornerRadiusDp: Int,
+    val bottomNavItemSpacingDp: Int,
+    val bottomNavIndicatorActiveWidthDp: Int,
+    val bottomNavIndicatorInactiveWidthDp: Int,
+    val bottomNavIndicatorHeightDp: Int,
+    val bottomNavIndicatorGapDp: Int,
     val headerTitleSp: Int,
     val catalogTitleSp: Int,
     val posterTitleSp: Int,
     val posterSubtitleSp: Int
 )
 
-internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): CineHubDisplayProfile {
+/**
+ * Resolves dimensions from the content bounds provided by BoxWithConstraints.
+ *
+ * Ratios are CineHub presentation proportions, not Google-prescribed component sizes. The
+ * aspect-ratio and available-height terms prevent portrait artwork and the featured panel from
+ * expanding past the vertical space available in landscape windows.
+ */
+internal fun resolveCineHubDisplayProfile(widthDp: Int, heightDp: Int): CineHubDisplayProfile {
+    val availableWidth = widthDp.coerceAtLeast(0)
+    val availableHeight = heightDp.coerceAtLeast(0)
+    val shortEdge = min(availableWidth, availableHeight).toFloat()
+    val windowSizeClass = WindowSizeClass(availableWidth, availableHeight)
+
+    fun fromShortEdge(fraction: Float): Int = (shortEdge * fraction).roundToInt()
+    fun fromWidth(fraction: Float): Int = (availableWidth * fraction).roundToInt()
+    fun fromHeight(fraction: Float): Int = (availableHeight * fraction).roundToInt()
+
     val widthClass = when {
         windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_EXTRA_LARGE_LOWER_BOUND) ->
             CineHubWidthClass.EXTRA_LARGE
@@ -65,53 +109,72 @@ internal fun resolveCineHubDisplayProfile(windowSizeClass: WindowSizeClass): Cin
         else -> CineHubHeightClass.COMPACT
     }
 
-    return when (widthClass) {
-        CineHubWidthClass.COMPACT -> CineHubDisplayProfile(
-            widthClass = widthClass,
-            heightClass = heightClass,
-            contentPaddingDp = 12,
-            verticalPaddingDp = 10,
-            sectionSpacingDp = 10,
-            posterSpacingDp = 10,
-            posterWidthDp = 108,
-            posterHeightDp = 154,
-            posterTextSpacingDp = 6,
-            headerTitleSp = 26,
-            catalogTitleSp = 18,
-            posterTitleSp = 12,
-            posterSubtitleSp = 10
-        )
-        CineHubWidthClass.MEDIUM -> CineHubDisplayProfile(
-            widthClass = widthClass,
-            heightClass = heightClass,
-            contentPaddingDp = 16,
-            verticalPaddingDp = 12,
-            sectionSpacingDp = 12,
-            posterSpacingDp = 12,
-            posterWidthDp = 122,
-            posterHeightDp = 174,
-            posterTextSpacingDp = 7,
-            headerTitleSp = 29,
-            catalogTitleSp = 19,
-            posterTitleSp = 13,
-            posterSubtitleSp = 11
-        )
-        CineHubWidthClass.EXPANDED,
-        CineHubWidthClass.LARGE,
-        CineHubWidthClass.EXTRA_LARGE -> CineHubDisplayProfile(
-            widthClass = widthClass,
-            heightClass = heightClass,
-            contentPaddingDp = 24,
-            verticalPaddingDp = 16,
-            sectionSpacingDp = 16,
-            posterSpacingDp = 16,
-            posterWidthDp = 148,
-            posterHeightDp = 210,
-            posterTextSpacingDp = 8,
-            headerTitleSp = 32,
-            catalogTitleSp = 21,
-            posterTitleSp = 14,
-            posterSubtitleSp = 12
-        )
-    }
+    val posterWidth = min(fromWidth(0.30f), fromHeight(0.32f))
+    val featuredHeight = min(fromWidth(0.86f), fromHeight(0.40f))
+
+    return CineHubDisplayProfile(
+        widthClass = widthClass,
+        heightClass = heightClass,
+        contentPaddingDp = fromWidth(0.04f),
+        verticalPaddingDp = fromHeight(0.018f),
+        sectionSpacingDp = fromHeight(0.0185f),
+        posterSpacingDp = fromShortEdge(0.0278f),
+        posterWidthDp = posterWidth,
+        posterHeightDp = (posterWidth * (154f / 108f)).roundToInt(),
+        posterTextSpacingDp = fromShortEdge(0.0167f),
+        microSpacingDp = fromShortEdge(0.0056f),
+        smallSpacingDp = fromShortEdge(0.0139f),
+        compactSpacingDp = fromShortEdge(0.0222f),
+        mediumSpacingDp = fromShortEdge(0.0278f),
+        regularSpacingDp = fromShortEdge(0.0333f),
+        wideSpacingDp = fromShortEdge(0.0417f),
+        largeSpacingDp = fromShortEdge(0.05f),
+        extraLargeSpacingDp = fromShortEdge(0.0556f),
+        cardPaddingDp = fromShortEdge(0.0222f),
+        inputPaddingDp = fromShortEdge(0.0417f),
+        smallIconSizeDp = fromShortEdge(0.0556f),
+        iconSizeDp = fromShortEdge(0.0667f),
+        progressStrokeWidthDp = fromShortEdge(0.0056f),
+        smallCornerRadiusDp = fromShortEdge(0.0222f),
+        cardCornerRadiusDp = fromShortEdge(0.0333f),
+        heroCornerRadiusDp = fromShortEdge(0.0667f),
+        featuredHeightDp = featuredHeight,
+        featuredCopyPaddingDp = fromShortEdge(0.0556f),
+        bottomNavHorizontalPaddingDp = fromShortEdge(0.0194f),
+        bottomNavVerticalPaddingDp = fromShortEdge(0.025f),
+        bottomNavItemCornerRadiusDp = fromShortEdge(0.0361f),
+        bottomNavItemSpacingDp = fromShortEdge(0.0083f),
+        bottomNavIndicatorActiveWidthDp = fromShortEdge(0.0611f),
+        bottomNavIndicatorInactiveWidthDp = fromShortEdge(0.0194f),
+        bottomNavIndicatorHeightDp = fromShortEdge(0.0139f),
+        bottomNavIndicatorGapDp = fromShortEdge(0.0056f),
+        headerTitleSp = when (widthClass) {
+            CineHubWidthClass.COMPACT -> 26
+            CineHubWidthClass.MEDIUM -> 29
+            CineHubWidthClass.EXPANDED,
+            CineHubWidthClass.LARGE,
+            CineHubWidthClass.EXTRA_LARGE -> 32
+        },
+        catalogTitleSp = when (widthClass) {
+            CineHubWidthClass.COMPACT -> 18
+            CineHubWidthClass.MEDIUM -> 19
+            CineHubWidthClass.EXPANDED,
+            CineHubWidthClass.LARGE,
+            CineHubWidthClass.EXTRA_LARGE -> 21
+        },
+        posterTitleSp = when (widthClass) {
+            CineHubWidthClass.COMPACT -> 12
+            CineHubWidthClass.MEDIUM -> 13
+            CineHubWidthClass.EXPANDED,
+            CineHubWidthClass.LARGE,
+            CineHubWidthClass.EXTRA_LARGE -> 14
+        },
+        posterSubtitleSp = when (widthClass) {
+            CineHubWidthClass.COMPACT -> 10
+            CineHubWidthClass.MEDIUM -> 11
+            CineHubWidthClass.EXPANDED,
+            CineHubWidthClass.LARGE,
+            CineHubWidthClass.EXTRA_LARGE -> 12
+        }
+    )
 }
