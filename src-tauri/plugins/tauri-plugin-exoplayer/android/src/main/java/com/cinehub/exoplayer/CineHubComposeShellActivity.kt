@@ -1035,7 +1035,12 @@ private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -
     LaunchedEffect(Unit) { searchFocus.requestFocus() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = adaptiveDimensions.pageInsetDp.dp, vertical = adaptiveDimensions.pageInsetDp.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = adaptiveDimensions.pageInsetDp.dp,
+                    vertical = adaptiveDimensions.verticalPaddingDp.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.largeSpacingDp.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1087,8 +1092,13 @@ private fun CineHubComposeSearchResults(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = adaptiveDimensions.pageInsetDp.dp, end = adaptiveDimensions.pageInsetDp.dp, top = adaptiveDimensions.iconSizeDp.dp, bottom = adaptiveDimensions.contentPaddingDp.dp),
-            verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
+            contentPadding = PaddingValues(
+                start = adaptiveDimensions.pageInsetDp.dp,
+                end = adaptiveDimensions.pageInsetDp.dp,
+                top = adaptiveDimensions.verticalPaddingDp.dp,
+                bottom = adaptiveDimensions.contentPaddingDp.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2605,7 +2615,8 @@ private fun CineHubComposeStreams(
                         horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.width(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp).height(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp),
+                            modifier = Modifier.width(adaptiveDimensions.iconSizeDp.dp)
+                                .height(adaptiveDimensions.iconSizeDp.dp),
                             strokeWidth = adaptiveDimensions.progressStrokeWidthDp.dp
                         )
                         Text(
@@ -2741,7 +2752,7 @@ private fun CineHubComposeDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                         .background(Color(0xFF20283A), RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp))
                         .padding(displayProfile.contentPaddingDp.dp),
-                    verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
+                    verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)
                 ) {
                     Text(
                         detail.name,
@@ -3402,11 +3413,11 @@ internal fun CineHubPlatformSessionScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
                     contentPadding = PaddingValues(bottom = adaptiveDimensions.pageInsetDp.dp),
-                    verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp)
+                    verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.extraLargeSpacingDp.dp)
                 ) {
                     if (snapshot.screen == "home" && featuredItem != null) {
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)) {
                                 Text(
                                     "EM DESTAQUE",
                                     color = Color(0xFFA88BFA),
@@ -3447,7 +3458,7 @@ internal fun CineHubPlatformSessionScreen(
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
                                             .fillMaxWidth()
-                                            .padding(2Dp.Zero),
+                                            .padding(adaptiveDimensions.extraLargeSpacingDp.dp),
                                         verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                                     ) {
                                         Text(
@@ -3485,7 +3496,7 @@ internal fun CineHubPlatformSessionScreen(
                         }
                     }
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        Column(verticalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)) {
                             Text(
                                 catalog.title,
                                 color = Color(0xFFE9E1F7),
@@ -3802,7 +3813,7 @@ private fun CineHubHomeCustomizationScreen(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)) {
             if (isGoogleTv) {
                 TvButton(onClick = onClose) { TvText("Cancelar") }
                 TvButton(
@@ -4864,7 +4875,7 @@ internal fun CineHubTvSessionScreen(
                     .fillMaxHeight()
                     .focusGroup()
                     .testTag("compose-tv-navigation-rail"),
-                verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
+                verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.sectionSpacingDp.dp)
             ) {
                 TvText(
                     "CineHub",
