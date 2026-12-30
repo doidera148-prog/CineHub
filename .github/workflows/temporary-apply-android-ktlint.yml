@@ -50,10 +50,22 @@ jobs:
           source = path.read_text(encoding="utf-8")
           replacements = [
               (
-                  "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\n",
-                  "                bottom =\n"
-                  "                    displayProfile.verticalPaddingDp.dp +\n"
-                  "                        adaptiveDimensions.compactSpacingDp.dp\n",
+                  "            contentPadding = PaddingValues(\\n"
+                  "                start = displayProfile.contentPaddingDp.dp,\\n"
+                  "                end = displayProfile.contentPaddingDp.dp,\\n"
+                  "                top = displayProfile.verticalPaddingDp.dp,\\n"
+                  "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\\n"
+                  "            ),\\n"
+                  "            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)\\n",
+                  "            contentPadding = PaddingValues(\\n"
+                  "                start = displayProfile.contentPaddingDp.dp,\\n"
+                  "                end = displayProfile.contentPaddingDp.dp,\\n"
+                  "                top = displayProfile.verticalPaddingDp.dp,\\n"
+                  "                bottom =\\n"
+                  "                    displayProfile.verticalPaddingDp.dp +\\n"
+                  "                        adaptiveDimensions.compactSpacingDp.dp\\n"
+                  "            ),\\n"
+                  "            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)\\n",
               ),
               (
                   "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp\n",
