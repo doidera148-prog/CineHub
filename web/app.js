@@ -771,8 +771,7 @@ window.addEventListener('scroll', syncTopbar, { passive: true });
 syncTopbar();
 
 // Indicador persistente de trabalho em andamento (ex.: abrir um torrent leva até 1 minuto).
-// Fica visível até a operação terminar, com o tempo decorrido; não depende de toque, então
-// funciona também com controle remoto de TV.
+// Permanece visível durante a operação, independentemente de um gesto do usuário.
 const busyEl = $('#busy');
 const busyTasks = [];
 let busyTimer = null;
@@ -807,17 +806,18 @@ function withBusy(text, promise) {
 }
 const TORRENT_BUSY = 'Preparando torrent (pode levar até 90 segundos)';
 
-// Quem abre um diálogo recebe o foco de volta quando ele fecha (o controle remoto não se perde).
+// Quem abre um diálogo recebe o foco de volta quando ele fecha.
 function focusReturner() {
     const el = document.activeElement;
     return () => {
-        // Keep app actions and D-pad navigation on the same visibility policy.
-        const isVisible = window.CineHubFocus?.isVisible;
         if (
             el &&
             el !== document.body &&
-            typeof isVisible === 'function' &&
-            isVisible(el)
+            el.isConnected &&
+            typeof el.focus === 'function' &&
+            el.getClientRects().length > 0 &&
+            !el.closest('[hidden], [inert]') &&
+            !el.matches(':disabled')
         ) {
             el.focus({ preventScroll: true });
         }
@@ -1158,8 +1158,7 @@ function pickTorrentVideo(result) {
             { once: true },
         );
         dlg.showModal();
-        // No Google TV o foco inicial do dialog pode cair no filtro de idioma.
-        // Leva-o diretamente ao primeiro arquivo para que o DPAD percorra os episódios.
+        // Define o foco inicial no primeiro arquivo para manter a sequência acessível.
         requestAnimationFrame(() => {
             const firstItem = dlg.querySelector('.tp-item');
             if (firstItem && dlg.open) firstItem.focus({ preventScroll: true });
@@ -3008,7 +3007,7 @@ function rowEl(row, pageable, contentKind = '', animeSeen = null) {
     strip.className = 'strip';
     wrap.append(strip);
     sec.append(wrap);
-    // Setas de paginação: só com o mouse (tabindex -1), o controle remoto anda pelos cartazes.
+    // Setas de paginação são controladas pelo ponteiro; os cartões mantêm a ordem normal de foco.
     const arrow = (dir) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -3255,7 +3254,7 @@ function cardHtml(m) {
     </a>`;
 }
 
-// A prévia é aberta somente após permanência real no cartão ou foco D-pad.
+// A prévia é aberta somente após permanência real do ponteiro sobre o cartão.
 // O iframe é criado sob demanda e removido ao sair, interrompendo imediatamente a reprodução.
 const cardPreviewState = { timer: null, card: null, panel: null, token: 0 };
 function closeCardPreview(card = cardPreviewState.card) {
@@ -4140,7 +4139,7 @@ async function loadStreams(kind, id, label, meta) {
 }
 
 // ---------- Cartão de prévia ----------
-// Ao passar o mouse (ou focar com o controle remoto) sobre um título, abre um cartão com fundo,
+// Ao passar o mouse sobre um título, abre um cartão com fundo,
 // nota, dados e botões. Adaptado do cartão de prévia do dxbi.plugin.js (dx.bi, GPL-3.0-or-later),
 // sem o efeito de empurrar os vizinhos. Fecha ao sair do cartão e da prévia.
 const preview = {
@@ -4314,9 +4313,8 @@ view.addEventListener('pointerout', (e) => {
     clearTimeout(preview.openTimer);
     if (preview.card === card) schedulePreviewClose();
 });
-// A prévia permanece exclusiva do ponteiro (desktop). Não abre ao focar com controle remoto,
-// evitando a mini janela sobre os cartazes na navegação da Google TV.
-// Rolagem (inclusive a dos trilhos, que o controle remoto usa): o cartão acompanha o título.
+// A prévia permanece exclusiva do ponteiro; o foco do teclado não abre sobreposições.
+// A rolagem mantém o cartão ancorado ao título visível.
 view.addEventListener(
     'scroll',
     () => {
@@ -6071,7 +6069,7 @@ async function settingsPage() {
           <input id="intro-sound-pref" type="checkbox"${introSoundEnabled() ? ' checked' : ''}>
         </label>
         <label class="setting-toggle" for="navigation-sounds-pref">
-          <span><strong>Sons de navegação</strong><small>Reproduz toques discretos ao navegar com teclado, controle remoto ou mouse.</small></span>
+          <span><strong>Sons de navegação</strong><small>Reproduz toques discretos ao navegar com teclado ou mouse.</small></span>
           <input id="navigation-sounds-pref" type="checkbox"${navigationSoundsEnabled() ? ' checked' : ''}>
         </label>
       </section>
