@@ -3,7 +3,6 @@ set -euo pipefail
 
 EVIDENCE="$GITHUB_WORKSPACE/test-evidence/mobile"
 MOBILE_LOG="$RUNNER_TEMP/cinehub-mobile-instrumented-tests.log"
-ANDROID_TEST_RESULTS="src-tauri/plugins/tauri-plugin-exoplayer/android/build/outputs/androidTest-results/connected"
 MOBILE_SERIAL="${ANDROID_SERIAL:-}"
 AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"
 DEVICE_API_LEVEL=""
