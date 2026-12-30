@@ -235,7 +235,6 @@ cleanup() {
     echo "run_attempt=$GITHUB_RUN_ATTEMPT"
     echo "commit=$GITHUB_SHA"
     echo "test_command=connectedDebugAndroidTest"
-    echo "instrumentation_exclusion=com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest (Marco 3; not counted as passed)"
     echo "heap_profile_variant=x86_64Debug (debuggable profiling-only package)"
     echo "production_variant=app-x86_64-release.apk (signed; remains non-debuggable)"
     echo "gradle_log_present=$([ -s "$MOBILE_LOG" ] && echo yes || echo no)"
@@ -324,7 +323,6 @@ if (
   set -o pipefail
   ./gradlew --no-configuration-cache \
     -Pandroid.experimental.androidTest.useUnifiedTestPlatform=false \
-    -Pandroid.testInstrumentationRunnerArguments.notClass=com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest \
     connectedDebugAndroidTest 2>&1 | tee "$MOBILE_LOG"
 ); then
   echo "Testes instrumentados mobile concluídos."
@@ -333,48 +331,6 @@ else
   echo "::warning::A suíte instrumentada mobile terminou com código $test_status; a captura do app real continuará."
 fi
 
-if [ "$test_status" -eq 0 ]; then
-  if ! python3 - "$ANDROID_TEST_RESULTS" <<'PY'; then
-import sys
-import xml.etree.ElementTree as ET
-from pathlib import Path
-
-results_dir = Path(sys.argv[1])
-reports = sorted(results_dir.rglob("TEST-*.xml")) if results_dir.is_dir() else []
-if not reports:
-    raise SystemExit(f"No connected Android JUnit XML reports found under {results_dir}")
-
-out_of_scope = []
-for report in reports:
-    try:
-        root = ET.parse(report).getroot()
-    except ET.ParseError as error:
-        raise SystemExit(f"Invalid Android JUnit XML report {report}: {error}") from error
-    for case in root.iter("testcase"):
-        if case.attrib.get("classname", "").endswith(".PlayerTouchGesturesInstrumentedTest"):
-            out_of_scope.append(f"{report}: {case.attrib.get('name', '')}")
-
-if out_of_scope:
-    raise SystemExit(
-        "Marco 3 Player gesture tests leaked into the Marco 1 Mobile run:\n- "
-        + "\n- ".join(out_of_scope)
-    )
-
-print(
-    "Marco 1 Mobile JUnit scope passed: PlayerTouchGesturesInstrumentedTest "
-    "was excluded with AndroidJUnitRunner notClass and is not counted as passed."
-)
-PY
-    test_status=1
-    echo "::error::O filtro de escopo Marco 1 não excluiu os testes instrumentados do Player."
-  fi
-  {
-    echo "excluded_class=com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest"
-    echo "owning_milestone=Marco 3"
-    echo "acceptance_status=excluded_from_Marco_1_not_counted_as_passed"
-    echo "runner_filter=android.testInstrumentationRunnerArguments.notClass"
-  } >"$EVIDENCE/scope-exclusions.txt"
-fi
 if [ "$test_status" -eq 0 ]; then
   UI_EVIDENCE_LOCAL="$EVIDENCE/compose-ui-test-host"
   mkdir -p "$UI_EVIDENCE_LOCAL"
