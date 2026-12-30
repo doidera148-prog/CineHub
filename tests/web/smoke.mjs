@@ -932,10 +932,6 @@ async function checkWindowsPlayerFailure() {
     await page.close();
 }
 
-
-
-
-
 async function checkUntrustedMetadataEscaping() {
     const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },
@@ -1045,7 +1041,6 @@ async function checkBackupImport() {
     await page.close();
     if (errors.length) failures.push(...errors);
 }
-
 
 async function checkBillboardAndSeriesFocus() {
     const billboardPage = await browser.newPage({
@@ -1243,16 +1238,7 @@ async function checkExpandableCatalogPreviews() {
             "[hover-card] fallback sem trailer criou um iframe indevido",
         );
     await page.close();
-
-
 }
-
-
-
-
-
-
-
 
 async function checkLegacyWebNavigationHydratesDesktopShell() {
     const page = await browser.newPage({
@@ -1341,11 +1327,6 @@ async function checkLegacyWebNavigationHydratesDesktopShell() {
     }
     await page.close();
 }
-
-
-
-
-
 
 async function checkAddonAccessibilityAndOnboarding() {
     const page = await browser.newPage({

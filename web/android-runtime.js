@@ -63,9 +63,11 @@
             return await invoke(command, args);
         } catch (cause) {
             const telemetry = window.CineHubTelemetry;
-            const operation = telemetry?.nativeCommandCategory?.(command) || "updater";
+            const operation =
+                telemetry?.nativeCommandCategory?.(command) || "updater";
             const component =
-                telemetry?.nativeCommandComponent?.(command) || "native_updater";
+                telemetry?.nativeCommandComponent?.(command) ||
+                "native_updater";
             const nativeDiagnostic =
                 (await window.CineHubUpdaterDiagnostics?.readAfterFailure?.(
                     invoke,
@@ -75,23 +77,22 @@
                 )) ?? null;
             const commandDiagnostic =
                 telemetry?.nativeCommandDiagnostic?.(command) || {};
-            const failureDetails =
-                telemetry?.nativeCommandFailureDetails?.(
-                    command,
-                    nativeDiagnostic,
-                    cause,
-                ) || {
-                    ...commandDiagnostic,
-                    phase: nativeDiagnostic?.phase || phase,
-                    durationMs:
-                        nativeDiagnostic?.durationMs ??
-                        Math.max(
-                            0,
-                            (globalThis.performance?.now?.() ?? Date.now()) -
-                                started,
-                        ),
-                    codeRef: commandDiagnostic.codeRef || "unknown",
-                };
+            const failureDetails = telemetry?.nativeCommandFailureDetails?.(
+                command,
+                nativeDiagnostic,
+                cause,
+            ) || {
+                ...commandDiagnostic,
+                phase: nativeDiagnostic?.phase || phase,
+                durationMs:
+                    nativeDiagnostic?.durationMs ??
+                    Math.max(
+                        0,
+                        (globalThis.performance?.now?.() ?? Date.now()) -
+                            started,
+                    ),
+                codeRef: commandDiagnostic.codeRef || "unknown",
+            };
 
             sendDiagnostic(
                 "ERROR",
@@ -126,10 +127,9 @@
             return Promise.reject(new Error("Canal de atualização inválido."));
         }
         if (notificationPromise) return notificationPromise;
-        const operation = call(
-            UPDATE_PREFIX + "configureNotifications",
-            { channel: normalized },
-        );
+        const operation = call(UPDATE_PREFIX + "configureNotifications", {
+            channel: normalized,
+        });
         const wrapped = operation.finally(() => {
             if (notificationPromise === wrapped) notificationPromise = null;
         });
@@ -137,12 +137,17 @@
         return wrapped;
     }
 
-    async function checkUpdate({ manual = false, channel = getUpdateChannel() } = {}) {
+    async function checkUpdate({
+        manual = false,
+        channel = getUpdateChannel(),
+    } = {}) {
         const normalized = normalizeChannel(channel);
         if (!normalized) throw new Error("Canal de atualização inválido.");
         if (navigator.onLine === false) {
             if (manual) {
-                throw new Error("Conecte-se à internet para verificar atualizações.");
+                throw new Error(
+                    "Conecte-se à internet para verificar atualizações.",
+                );
             }
             return null;
         }
@@ -162,10 +167,9 @@
         }
 
         const operation = (async () => {
-            const result = await call(
-                UPDATE_PREFIX + "checkUpdate",
-                { channel: normalized },
-            );
+            const result = await call(UPDATE_PREFIX + "checkUpdate", {
+                channel: normalized,
+            });
             writeStorage(lastCheckKey, Date.now());
             return result;
         })();

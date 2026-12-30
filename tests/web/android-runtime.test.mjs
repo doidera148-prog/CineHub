@@ -14,7 +14,11 @@ const runtimeSource = readFileSync(
     "utf8",
 );
 
-function bootRuntime({ online = true, initialStorage = {}, invokeResult } = {}) {
+function bootRuntime({
+    online = true,
+    initialStorage = {},
+    invokeResult,
+} = {}) {
     const calls = [];
     const listeners = new Map();
     const values = new Map(
@@ -94,16 +98,12 @@ test("Android runtime schedules native notifications and throttles startup updat
             "plugin:android-updater|checkUpdate",
         ],
     );
-    assert.equal(
-        state.calls[0].args.channel,
-        "stable",
-    );
-    assert.equal(
-        state.calls[1].args.channel,
-        "stable",
-    );
+    assert.equal(state.calls[0].args.channel, "stable");
+    assert.equal(state.calls[1].args.channel, "stable");
     assert.ok(
-        Number(JSON.parse(state.values.get("androidUpdateLastCheckAt:stable"))) > 0,
+        Number(
+            JSON.parse(state.values.get("androidUpdateLastCheckAt:stable")),
+        ) > 0,
     );
 
     const callCount = state.calls.length;
@@ -144,19 +144,21 @@ test("Android runtime changes channels and validates updater arguments", async (
         /Canal de atualização inválido/,
     );
     assert.throws(
-        () => state.runtime.downloadAndInstall({
-            channel: "beta",
-            expectedTagName: "../latest",
-            expectedVersionCode: 1,
-        }),
+        () =>
+            state.runtime.downloadAndInstall({
+                channel: "beta",
+                expectedTagName: "../latest",
+                expectedVersionCode: 1,
+            }),
         /Identificador da atualização inválido/,
     );
     assert.throws(
-        () => state.runtime.downloadAndInstall({
-            channel: "beta",
-            expectedTagName: "v0.2.1",
-            expectedVersionCode: 0,
-        }),
+        () =>
+            state.runtime.downloadAndInstall({
+                channel: "beta",
+                expectedTagName: "v0.2.1",
+                expectedVersionCode: 0,
+            }),
         /Identificador da atualização inválido/,
     );
 });
@@ -169,10 +171,7 @@ test("offline startup preserves notification setup without making a release requ
         state.calls.map((item) => item.command),
         ["plugin:android-updater|configureNotifications"],
     );
-    assert.equal(
-        await state.runtime.checkUpdate({ manual: false }),
-        null,
-    );
+    assert.equal(await state.runtime.checkUpdate({ manual: false }), null);
     await assert.rejects(
         state.runtime.checkUpdate({ manual: true }),
         /Conecte-se à internet/,
@@ -180,7 +179,13 @@ test("offline startup preserves notification setup without making a release requ
 });
 
 test("Android runtime remains isolated from legacy WebView UI and DOM", () => {
-    assert.doesNotMatch(runtimeSource, /document\.|querySelector|innerHTML|classList/);
-    assert.doesNotMatch(runtimeSource, /app\.js|pwa-local|torrent-playback|kodi\.js|video\.min/);
+    assert.doesNotMatch(
+        runtimeSource,
+        /document\.|querySelector|innerHTML|classList/,
+    );
+    assert.doesNotMatch(
+        runtimeSource,
+        /app\.js|pwa-local|torrent-playback|kodi\.js|video\.min/,
+    );
     assert.match(runtimeSource, /window\.CineHubAndroidRuntime/);
 });
