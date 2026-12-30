@@ -48,63 +48,65 @@ jobs:
               "com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
           )
           source = path.read_text(encoding="utf-8")
-          replacements = [
-              (
-                  "            contentPadding = PaddingValues(\n"
-                  "                start = displayProfile.contentPaddingDp.dp,\n"
-                  "                end = displayProfile.contentPaddingDp.dp,\n"
-                  "                top = displayProfile.verticalPaddingDp.dp,\n"
-                  "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\n"
-                  "            ),\n"
-                  "            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)\n",
-                  "            contentPadding = PaddingValues(\n"
-                  "                start = displayProfile.contentPaddingDp.dp,\n"
-                  "                end = displayProfile.contentPaddingDp.dp,\n"
-                  "                top = displayProfile.verticalPaddingDp.dp,\n"
-                  "                bottom =\n"
-                  "                    displayProfile.verticalPaddingDp.dp +\n"
-                  "                        adaptiveDimensions.compactSpacingDp.dp\n"
-                  "            ),\n"
-                  "            verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)\n",
-              ),
-              (
-                  "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp\n",
-                  "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {\n"
-                  "                        adaptiveDimensions.smallSpacingDp.dp\n"
-                  "                    } else {\n"
-                  "                        adaptiveDimensions.wideSpacingDp.dp\n"
-                  "                    }\n",
-              ),
-              (
-                  "                    horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)\n"
-                  "                ) {\n"
-                  "                    Button(\n"
-                  "                        onClick = { onSelect(item) },\n",
-                  "                    horizontalArrangement = Arrangement.spacedBy(\n"
-                  "                        adaptiveDimensions.smallSpacingDp.dp\n"
-                  "                    )\n"
-                  "                ) {\n"
-                  "                    Button(\n"
-                  "                        onClick = { onSelect(item) },\n",
-              ),
-              (
-                  "                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)\n"
-                  "                    ) {\n"
-                  "                        CircularProgressIndicator(\n",
-                  "                        horizontalArrangement = Arrangement.spacedBy(\n"
-                  "                            adaptiveDimensions.compactSpacingDp.dp\n"
-                  "                        )\n"
-                  "                    ) {\n"
-                  "                        CircularProgressIndicator(\n",
-              ),
-          ]
-          for old, new in replacements:
+
+          def replace_checked(old: str, new: str, label: str, *, first_only: bool = False) -> None:
+              global source
               count = source.count(old)
-              if count != 1:
-                  raise SystemExit(f"Expected exactly one occurrence, found {count}: {old[:100]!r}")
-              source = source.replace(old, new, 1)
+              if count < 1 or (not first_only and count != 1):
+                  raise SystemExit(f"{label}: expected {'at least one' if first_only else 'one'} occurrence, found {count}")
+              source = source.replace(old, new, 1 if first_only else -1)
+
+          replace_checked(
+              "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\\n",
+              "                bottom =\\n"
+              "                    displayProfile.verticalPaddingDp.dp +\\n"
+              "                        adaptiveDimensions.compactSpacingDp.dp\\n",
+              "first content padding",
+              first_only=True,
+          )
+          replace_checked(
+              "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp\\n",
+              "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {\\n"
+              "                        adaptiveDimensions.smallSpacingDp.dp\\n"
+              "                    } else {\\n"
+              "                        adaptiveDimensions.wideSpacingDp.dp\\n"
+              "                    }\\n",
+              "adaptive telemetry spacing",
+          )
+          replace_checked(
+              "                    ).padding(adaptiveDimensions.smallSpacingDp.dp),\\n"
+              "                    verticalAlignment = Alignment.CenterVertically,\\n"
+              "                    horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)\\n"
+              "                ) {\\n"
+              "                    Button(\\n"
+              "                        onClick = { onSelect(item) },\\n",
+              "                    ).padding(adaptiveDimensions.smallSpacingDp.dp),\\n"
+              "                    verticalAlignment = Alignment.CenterVertically,\\n"
+              "                    horizontalArrangement = Arrangement.spacedBy(\\n"
+              "                        adaptiveDimensions.smallSpacingDp.dp\\n"
+              "                    )\\n"
+              "                ) {\\n"
+              "                    Button(\\n"
+              "                        onClick = { onSelect(item) },\\n",
+              "library row spacing",
+          )
+          replace_checked(
+              "                        modifier = Modifier.fillMaxWidth().testTag(\\\"compose-streams-loading\\\"),\\n"
+              "                        verticalAlignment = Alignment.CenterVertically,\\n"
+              "                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)\\n"
+              "                    ) {\\n"
+              "                        CircularProgressIndicator(\\n",
+              "                        modifier = Modifier.fillMaxWidth().testTag(\\\"compose-streams-loading\\\"),\\n"
+              "                        verticalAlignment = Alignment.CenterVertically,\\n"
+              "                        horizontalArrangement = Arrangement.spacedBy(\\n"
+              "                            adaptiveDimensions.compactSpacingDp.dp\\n"
+              "                        )\\n"
+              "                    ) {\\n"
+              "                        CircularProgressIndicator(\\n",
+              "streams loading row spacing",
+          )
           path.write_text(source, encoding="utf-8")
-          PY
+          PYY
 
           git diff --check
           test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
