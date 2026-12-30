@@ -21,6 +21,7 @@ function bootRuntime({
 } = {}) {
     const calls = [];
     const listeners = new Map();
+    const eventListeners = new Map();
     const values = new Map(
         Object.entries(initialStorage).map(([key, value]) => [
             key,
@@ -47,7 +48,15 @@ function bootRuntime({
         return { ok: true };
     };
     const window = {
-        __TAURI__: { core: { invoke } },
+        __TAURI__: {
+            core: { invoke },
+            event: {
+                async listen(name, handler) {
+                    eventListeners.set(name, handler);
+                    return () => eventListeners.delete(name);
+                },
+            },
+        },
         addEventListener(name, handler) {
             listeners.set(name, handler);
         },
@@ -83,6 +92,7 @@ function bootRuntime({
         runtime: window.CineHubAndroidRuntime,
         calls,
         listeners,
+        eventListeners,
         values,
     };
 }
@@ -161,6 +171,69 @@ test("Android runtime changes channels and validates updater arguments", async (
             }),
         /Identificador da atualização inválido/,
     );
+});
+
+test("Android runtime persists pending releases and exposes download progress", async () => {
+    let permissionRequired = true;
+    const release = {
+        updateAvailable: true,
+        tagName: "v0.2.1",
+        latestVersionCode: 20201,
+        apkSize: 12_345_678,
+        releaseNotes: "Correções e estabilidade.",
+    };
+    const state = bootRuntime({
+        invokeResult: async (command) => {
+            if (command.endsWith("|checkUpdate")) return release;
+            if (command.endsWith("|downloadAndInstall")) {
+                return { permissionRequired };
+            }
+            return { ok: true };
+        },
+    });
+    await state.runtime.ready;
+
+    const pending = state.runtime.getPendingUpdate();
+    assert.equal(pending?.tagName, release.tagName);
+    assert.equal(pending?.latestVersionCode, release.latestVersionCode);
+    assert.ok(state.runtime.getLastUpdateCheckAt() > 0);
+
+    let progress = null;
+    const unlisten = await state.runtime.listenDownloadProgress((payload) => {
+        progress = payload;
+    });
+    const progressEvent = state.eventListeners.get(
+        "plugin:android-updater|download-progress",
+    );
+    assert.equal(typeof progressEvent, "function");
+    progressEvent({
+        payload: {
+            downloadedBytes: 512,
+            totalBytes: 1024,
+            phase: "download",
+        },
+    });
+    assert.equal(progress.downloadedBytes, 512);
+    assert.equal(progress.totalBytes, 1024);
+
+    const waiting = await state.runtime.downloadAndInstall({
+        channel: "stable",
+        expectedTagName: release.tagName,
+        expectedVersionCode: release.latestVersionCode,
+    });
+    assert.equal(waiting.permissionRequired, true);
+    assert.equal(state.runtime.getPendingUpdate()?.tagName, release.tagName);
+
+    permissionRequired = false;
+    const installed = await state.runtime.downloadAndInstall({
+        channel: "stable",
+        expectedTagName: release.tagName,
+        expectedVersionCode: release.latestVersionCode,
+    });
+    assert.equal(installed.permissionRequired, false);
+    assert.equal(state.runtime.getPendingUpdate(), null);
+    assert.equal(unlisten instanceof Function, true);
+    unlisten();
 });
 
 test("offline startup preserves notification setup without making a release request", async () => {
