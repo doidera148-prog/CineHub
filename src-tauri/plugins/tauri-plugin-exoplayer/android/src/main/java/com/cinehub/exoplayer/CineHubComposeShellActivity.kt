@@ -4292,7 +4292,7 @@ private fun CineHubTvFeaturedHero(
                     shape = RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp)
                 )
             ),
-            contentPadding = PaddingValues(Dp.Zero)
+            contentPadding = PaddingValues(Dp(0f))
         ) {
             Box(
                 modifier = Modifier
@@ -4357,7 +4357,7 @@ private fun CineHubTvFeaturedHero(
                         )
                         .testTag("compose-tv-featured-copy"),
                     verticalArrangement = Arrangement.spacedBy(
-                        if (isCompact) Dp.Zero else effectiveHeroContentSpacingDp.dp
+                        if (isCompact) Dp(0f) else effectiveHeroContentSpacingDp.dp
                     ),
                     horizontalAlignment = Alignment.Start
                 ) {
