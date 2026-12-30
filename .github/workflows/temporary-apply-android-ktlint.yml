@@ -1,0 +1,113 @@
+name: Temporary apply Android KtLint formatting
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - ".github/workflows/temporary-apply-android-ktlint.yml"
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  apply-formatting:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Baixar o patch produzido pela CI do SHA validado
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cinehub-android-ktlint-format-patch
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: "52834651902"
+          path: ${{ runner.temp }}/cinehub-ktlint
+
+      - name: Aplicar formatação, corrigir as quatro quebras manuais e remover o workflow temporário
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/cinehub-ktlint/ktlint-format.patch"
+          test -s "$patch_file"
+          git apply --check "$patch_file"
+          git apply "$patch_file"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path(
+              "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/"
+              "com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
+          )
+          source = path.read_text(encoding="utf-8")
+          replacements = [
+              (
+                  "                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp\n",
+                  "                bottom =\n"
+                  "                    displayProfile.verticalPaddingDp.dp +\n"
+                  "                        adaptiveDimensions.compactSpacingDp.dp\n",
+              ),
+              (
+                  "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp\n",
+                  "                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {\n"
+                  "                        adaptiveDimensions.smallSpacingDp.dp\n"
+                  "                    } else {\n"
+                  "                        adaptiveDimensions.wideSpacingDp.dp\n"
+                  "                    }\n",
+              ),
+              (
+                  "                    horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)\n"
+                  "                ) {\n"
+                  "                    Button(\n"
+                  "                        onClick = { onSelect(item) },\n",
+                  "                    horizontalArrangement = Arrangement.spacedBy(\n"
+                  "                        adaptiveDimensions.smallSpacingDp.dp\n"
+                  "                    )\n"
+                  "                ) {\n"
+                  "                    Button(\n"
+                  "                        onClick = { onSelect(item) },\n",
+              ),
+              (
+                  "                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)\n"
+                  "                    ) {\n"
+                  "                        CircularProgressIndicator(\n",
+                  "                        horizontalArrangement = Arrangement.spacedBy(\n"
+                  "                            adaptiveDimensions.compactSpacingDp.dp\n"
+                  "                        )\n"
+                  "                    ) {\n"
+                  "                        CircularProgressIndicator(\n",
+              ),
+          ]
+          for old, new in replacements:
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one occurrence, found {count}: {old[:100]!r}")
+              source = source.replace(old, new, 1)
+          path.write_text(source, encoding="utf-8")
+          PY
+
+          git diff --check
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
+            'src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt' \
+            'src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/CineHubDisplayAdapterTest.kt' | sort | tr '\n' ' ')"
+
+          git rm .github/workflows/temporary-apply-android-ktlint.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt \
+            src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/CineHubDisplayAdapterTest.kt
+          git diff --cached --check
+          git commit -m "style(android): apply CI ktlint formatting"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/dispatches" \
+            -f ref="$GITHUB_REF_NAME"
