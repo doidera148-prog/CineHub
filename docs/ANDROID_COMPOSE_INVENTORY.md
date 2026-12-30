@@ -145,7 +145,7 @@ A referência separa capacidades phone por hooks e targets, mantendo flavor TV s
 - CineHubComposeAddonsFlowTest: estado de operação de addon.
 - CineHubComposeSettingsFlowTest: foco inicial e canal de atualização na TV.
 - CineHubComposeTelemetryConsentTest: permitir/negar consentimento e erro de armazenamento.
-- PlayerTouchGesturesInstrumentedTest: cinco gestos Mobile aprovados; evidência CI registrada na Fase 0.
+- Evidência histórica: cinco testes de gestos Mobile do Player foram aprovados na Fase 0; a classe correspondente não existe na árvore atual e essa evidência não representa uma suíte executável no HEAD atual.
 - Esses testes não provam cobertura integral de deep links, intents de notificação, estados por tela, todos os diálogos, persistência de personalização, todos os fluxos de player ou paridade de cada recurso dxbi.
 
 ## 9. Pendências para fechar a Etapa 1
