@@ -95,6 +95,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -646,6 +647,10 @@ class CineHubComposeShellActivity : ComponentActivity() {
     }
 }
 
+private val LocalCineHubDisplayProfile = staticCompositionLocalOf<CineHubDisplayProfile> {
+    error("CineHubDisplayProfile must be provided from measured screen constraints")
+}
+
 @Composable
 private fun CineHubSystemBarsContent(isGoogleTv: Boolean, content: @Composable () -> Unit) {
     Box(
@@ -659,7 +664,7 @@ private fun CineHubSystemBarsContent(isGoogleTv: Boolean, content: @Composable (
                 }
             )
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = if (isGoogleTv) {
                 Modifier.fillMaxSize()
             } else {
@@ -668,7 +673,15 @@ private fun CineHubSystemBarsContent(isGoogleTv: Boolean, content: @Composable (
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             }
         ) {
-            content()
+            val displayProfile = remember(maxWidth, maxHeight) {
+                resolveCineHubDisplayProfile(
+                    widthDp = maxWidth.value.toInt(),
+                    heightDp = maxHeight.value.toInt()
+                )
+            }
+            CompositionLocalProvider(LocalCineHubDisplayProfile provides displayProfile) {
+                content()
+            }
         }
     }
 }
@@ -999,13 +1012,14 @@ internal fun parseComposeDetail(payload: String?): ComposeDetailData? {
 
 @Composable
 private fun CineHubComposeSearchScreen(onSearch: (String) -> Unit, onClose: () -> Unit) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     var query by remember { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { searchFocus.requestFocus() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = adaptiveDimensions.pageInsetDp.dp, vertical = adaptiveDimensions.pageInsetDp.dp),
+            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.largeSpacingDp.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1050,13 +1064,14 @@ private fun CineHubComposeSearchResults(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     val results =
         remember(catalogs) { catalogs.flatMap { it.items }.take(ComposeSearchPolicy.MAX_RESULTS) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = adaptiveDimensions.pageInsetDp.dp, end = adaptiveDimensions.pageInsetDp.dp, top = adaptiveDimensions.iconSizeDp.dp, bottom = adaptiveDimensions.contentPaddingDp.dp),
+            verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1118,7 +1133,8 @@ private fun CineHubComposeAddons(
     onManualInstall: (String) -> Unit = { url -> onAction("install", url) },
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     val root = remember(payload) { runCatching { org.json.JSONObject(payload) }.getOrNull() }
     val installed = remember(root) { root?.optJSONArray("installed") ?: org.json.JSONArray() }
     val community = remember(root) { root?.optJSONArray("community") ?: org.json.JSONArray() }
@@ -1146,7 +1162,7 @@ private fun CineHubComposeAddons(
                 start = displayProfile.contentPaddingDp.dp,
                 end = displayProfile.contentPaddingDp.dp,
                 top = displayProfile.verticalPaddingDp.dp,
-                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
             ),
             verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
@@ -1195,8 +1211,8 @@ private fun CineHubComposeAddons(
                         )
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Modifier.fillMaxWidth().padding(adaptiveDimensions.mediumSpacingDp.dp),
+                            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                         ) {
                             Text(
                                 "Nenhum addon instalado.",
@@ -1224,12 +1240,12 @@ private fun CineHubComposeAddons(
                 val description = entry?.optString("description").orEmpty()
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
+                        Modifier.fillMaxWidth().padding(adaptiveDimensions.mediumSpacingDp.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
                             Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.fineSpacingDp.dp)
                         ) {
                             Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                             if (description.isNotBlank()) {
@@ -1281,8 +1297,8 @@ private fun CineHubComposeAddons(
                 val installedAddon = entry?.optBoolean("installed", false) == true
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))) {
                     Column(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.fillMaxWidth().padding(adaptiveDimensions.mediumSpacingDp.dp),
+                        verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                     ) {
                         Text(name, color = Color.White, fontWeight = FontWeight.Bold)
                         if (description.isNotBlank()) {
@@ -1337,7 +1353,8 @@ internal fun CineHubComposeTelemetryConsent(
     message: String = "",
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12)) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -1392,7 +1409,7 @@ internal fun CineHubComposeTelemetryConsent(
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(
-                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) 8.dp else 16.dp
+                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp
                 )
             ) {
                 Button(
@@ -1586,11 +1603,8 @@ internal fun CineHubComposeSettings(
     isGoogleTv: Boolean = false,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = if (isGoogleTv) {
-        null
-    } else {
-        resolveCineHubDisplayProfile(windowSizeClass)
-    }
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     val initial = remember(payload) { parseComposeSettings(payload) }
     var theme by remember { mutableStateOf(initial.theme) }
     var subtitleLanguage by remember { mutableStateOf(initial.subtitleLanguage) }
@@ -1779,15 +1793,15 @@ internal fun CineHubComposeSettings(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     PaddingValues(
-                        start = displayProfile?.contentPaddingDp?.dp ?: 48.dp,
-                        end = displayProfile?.contentPaddingDp?.dp ?: 48.dp,
-                        top = displayProfile?.verticalPaddingDp?.dp ?: 27.dp,
-                        bottom = displayProfile?.verticalPaddingDp?.dp ?: 36.dp
+                        start = displayProfile.pageInsetDp.dp,
+                        end = displayProfile.pageInsetDp.dp,
+                        top = displayProfile.verticalPaddingDp.dp,
+                        bottom = displayProfile.verticalPaddingDp.dp
                     )
                 )
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(
-                displayProfile?.sectionSpacingDp?.dp ?: 14.dp
+                displayProfile.sectionSpacingDp.dp
             )
         ) {
             Column {
@@ -1795,7 +1809,7 @@ internal fun CineHubComposeSettings(
                     Text(
                         "Configurações",
                         color = Color.White,
-                        fontSize = (displayProfile?.headerTitleSp ?: 28).sp,
+                        fontSize = (displayProfile.headerTitleSp).sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.weight(1f))
@@ -1852,10 +1866,10 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Aparência · Tema",
                     color = Color(0xFF8B5CF6),
-                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
+                    fontSize = (displayProfile.catalogTitleSp).sp,
                     fontWeight = FontWeight.Bold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                     listOf(
                         "system" to "Automático",
                         "dark" to "Escuro",
@@ -1884,10 +1898,10 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Reprodução · Idioma das legendas",
                     color = Color(0xFF8B5CF6),
-                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
+                    fontSize = (displayProfile.catalogTitleSp).sp,
                     fontWeight = FontWeight.Bold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                     listOf(
                         "pt" to "Português",
                         "en" to "Inglês",
@@ -1933,7 +1947,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Dados e privacidade",
                     color = Color(0xFF8B5CF6),
-                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
+                    fontSize = (displayProfile.catalogTitleSp).sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1963,7 +1977,7 @@ internal fun CineHubComposeSettings(
                 Text(
                     "Rede e torrent",
                     color = Color(0xFF8B5CF6),
-                    fontSize = (displayProfile?.catalogTitleSp ?: 18).sp,
+                    fontSize = (displayProfile.catalogTitleSp).sp,
                     fontWeight = FontWeight.Bold
                 )
                 CineHubSettingsButton(
@@ -2112,7 +2126,7 @@ internal fun CineHubComposeSettings(
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = onOpenLibrary,
@@ -2164,7 +2178,7 @@ internal fun CineHubComposeSettings(
                     Row(
                         modifier = Modifier
                             .focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                     ) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
@@ -2251,7 +2265,7 @@ internal fun CineHubComposeSettings(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = {
@@ -2334,7 +2348,7 @@ internal fun CineHubComposeSettings(
                             fontSize = 11.sp
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                         CineHubSettingsButton(
                             isGoogleTv = isGoogleTv,
                             onClick = { onUpdaterAction("signature", "none") },
@@ -2411,7 +2425,7 @@ internal fun CineHubComposeSettings(
             onDismissRequest = { showUpdateConfirmation = false },
             title = { Text("Confirmar atualização") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                     Text(updateStatus.ifBlank { "Uma nova versão do CineHub está disponível." })
                     if (updateNotes.isNotBlank()) {
                         Text(
@@ -2455,7 +2469,8 @@ private fun CineHubComposeLibrary(
     onRemove: (String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
@@ -2464,7 +2479,7 @@ private fun CineHubComposeLibrary(
                 start = displayProfile.contentPaddingDp.dp,
                 end = displayProfile.contentPaddingDp.dp,
                 top = displayProfile.verticalPaddingDp.dp,
-                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
             ),
             verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
@@ -2493,10 +2508,10 @@ private fun CineHubComposeLibrary(
                 Row(
                     modifier = Modifier.fillMaxWidth().background(
                         Color(0xFF1B2231),
-                        RoundedCornerShape(12.dp)
-                    ).padding(8.dp),
+                        RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp)
+                    ).padding(adaptiveDimensions.smallSpacingDp.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                 ) {
                     Button(
                         onClick = { onSelect(item) },
@@ -2538,7 +2553,8 @@ private fun CineHubComposeStreams(
     onSelect: (Int, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -2546,7 +2562,7 @@ private fun CineHubComposeStreams(
                 start = displayProfile.contentPaddingDp.dp,
                 end = displayProfile.contentPaddingDp.dp,
                 top = displayProfile.verticalPaddingDp.dp,
-                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
             ),
             verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
@@ -2569,11 +2585,11 @@ private fun CineHubComposeStreams(
                     Row(
                         modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.width(22.dp).height(22.dp),
-                            strokeWidth = 2.dp
+                            modifier = Modifier.width(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp).height(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp),
+                            strokeWidth = adaptiveDimensions.progressStrokeWidthDp.dp
                         )
                         Text(
                             message.ifBlank { "Preparando torrent…" },
@@ -2671,7 +2687,8 @@ private fun CineHubComposeDetailScreen(
     onSelect: (String, String, String, String) -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     val seasons = detail.episodes.map { it.season }.distinct().sorted()
     var selectedSeason by remember {
         mutableStateOf(seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 0)
@@ -2686,7 +2703,7 @@ private fun CineHubComposeDetailScreen(
                 start = displayProfile.contentPaddingDp.dp,
                 end = displayProfile.contentPaddingDp.dp,
                 top = displayProfile.verticalPaddingDp.dp,
-                bottom = displayProfile.verticalPaddingDp.dp + 12.dp
+                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
             ),
             verticalArrangement = Arrangement.spacedBy(displayProfile.sectionSpacingDp.dp)
         ) {
@@ -2705,9 +2722,9 @@ private fun CineHubComposeDetailScreen(
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Color(0xFF20283A), RoundedCornerShape(20.dp))
+                        .background(Color(0xFF20283A), RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp))
                         .padding(displayProfile.contentPaddingDp.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
                 ) {
                     Text(
                         detail.name,
@@ -2760,7 +2777,7 @@ private fun CineHubComposeDetailScreen(
             }
             if (seasons.size > 1) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                         Text(
                             "Temporadas",
                             color = Color.White,
@@ -2769,8 +2786,8 @@ private fun CineHubComposeDetailScreen(
                         )
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().focusGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(end = 8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp),
+                            contentPadding = PaddingValues(end = adaptiveDimensions.smallSpacingDp.dp)
                         ) {
                             itemsIndexed(seasons) { _, season ->
                                 val isSelected = season == selectedSeason
@@ -2846,6 +2863,7 @@ private fun ComposeHomeLoadStatus(
     retryUpFocusRequester: FocusRequester? = null,
     retryDownFocusRequester: FocusRequester? = null
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     val isFailed = selectedCategory in state.failedKinds
     val isPending = state.pendingKinds.isNotEmpty()
     val isRetrying = selectedCategory in state.retryingKinds
@@ -2879,13 +2897,13 @@ private fun ComposeHomeLoadStatus(
                 .semantics(mergeDescendants = true) {
                     contentDescription = visibleMessage
                 },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPending) {
                 CircularProgressIndicator(
-                    modifier = Modifier.width(20.dp).height(20.dp),
-                    strokeWidth = 2.dp
+                    modifier = Modifier.width(adaptiveDimensions.smallIconSizeDp.dp).height(adaptiveDimensions.smallIconSizeDp.dp),
+                    strokeWidth = adaptiveDimensions.progressStrokeWidthDp.dp
                 )
             }
             TvText(
@@ -2918,13 +2936,13 @@ private fun ComposeHomeLoadStatus(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("compose-mobile-home-load-status"),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPending) {
                 CircularProgressIndicator(
-                    modifier = Modifier.width(20.dp).height(20.dp),
-                    strokeWidth = 2.dp
+                    modifier = Modifier.width(adaptiveDimensions.smallIconSizeDp.dp).height(adaptiveDimensions.smallIconSizeDp.dp),
+                    strokeWidth = adaptiveDimensions.progressStrokeWidthDp.dp
                 )
             }
             Text(
@@ -3181,7 +3199,8 @@ internal fun CineHubPlatformSessionScreen(
         }
         return
     }
-    val displayProfile = resolveCineHubDisplayProfile(windowSizeClass)
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
+    val displayProfile = adaptiveDimensions
     CineHubComposeTheme {
         var query by remember(snapshot.screen) { mutableStateOf("") }
         var selectedCategory by remember { mutableStateOf(initialHomeUiState.selectedCategory) }
@@ -3252,7 +3271,7 @@ internal fun CineHubPlatformSessionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.microSpacingDp.dp)) {
                         Text(
                             "CineHub",
                             color = Color.White,
@@ -3279,7 +3298,7 @@ internal fun CineHubPlatformSessionScreen(
                     ) {
                         Text(
                             "⌕",
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = adaptiveDimensions.wideSpacingDp.dp, vertical = adaptiveDimensions.smallSpacingDp.dp),
                             color = Color(0xFFA88BFA),
                             fontSize = 23.sp
                         )
@@ -3293,7 +3312,7 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 if (snapshot.screen == "search") {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
@@ -3316,9 +3335,9 @@ internal fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF121318), RoundedCornerShape(18.dp))
-                            .padding(5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            .background(Color(0xFF121318), RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp))
+                            .padding(adaptiveDimensions.smallSpacingDp.dp),
+                        horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                     ) {
                         listOf("movie" to "Filmes", "series" to "Séries", "anime" to "Animes")
                             .forEach { (category, label) ->
@@ -3327,13 +3346,13 @@ internal fun CineHubPlatformSessionScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("compose-mobile-category-$category")
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp))
                                         .clickable { selectedCategory = category },
                                     color = if (selected) Color(0xFFA88BFA) else Color.Transparent,
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        modifier = Modifier.padding(vertical = adaptiveDimensions.compactSpacingDp.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -3365,12 +3384,12 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("compose-mobile-catalog"),
-                    contentPadding = PaddingValues(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                    contentPadding = PaddingValues(bottom = adaptiveDimensions.pageInsetDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp)
                 ) {
                     if (snapshot.screen == "home" && featuredItem != null) {
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
                                 Text(
                                     "EM DESTAQUE",
                                     color = Color(0xFFA88BFA),
@@ -3381,8 +3400,8 @@ internal fun CineHubPlatformSessionScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(310.dp)
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .height(adaptiveDimensions.featuredHeightDp.dp)
+                                        .clip(RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp))
                                         .background(Color(0xFF1B1D24))
                                         .testTag("compose-mobile-featured")
                                 ) {
@@ -3411,8 +3430,8 @@ internal fun CineHubPlatformSessionScreen(
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
                                             .fillMaxWidth()
-                                            .padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            .padding(2Dp.Zero),
+                                        verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                                     ) {
                                         Text(
                                             featuredItem.title,
@@ -3449,7 +3468,7 @@ internal fun CineHubPlatformSessionScreen(
                         }
                     }
                     itemsIndexed(visibleCatalogs) { _, catalog ->
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
                             Text(
                                 catalog.title,
                                 color = Color(0xFFE9E1F7),
@@ -3479,7 +3498,7 @@ internal fun CineHubPlatformSessionScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(displayProfile.posterHeightDp.dp),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp),
                                             colors = CardDefaults.cardColors(
                                                 containerColor = Color(0xFF1B1D24)
                                             )
@@ -3543,7 +3562,7 @@ internal fun CineHubPlatformSessionScreen(
                 }
                 Surface(
                     color = Color(0xFF121318),
-                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    shape = RoundedCornerShape(topStart = adaptiveDimensions.heroCornerRadiusDp.dp, topEnd = adaptiveDimensions.heroCornerRadiusDp.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("compose-mobile-bottom-nav")
@@ -3551,7 +3570,7 @@ internal fun CineHubPlatformSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 7.dp, vertical = 9.dp),
+                            .padding(horizontal = adaptiveDimensions.bottomNavHorizontalPaddingDp.dp, vertical = adaptiveDimensions.bottomNavVerticalPaddingDp.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3566,16 +3585,16 @@ internal fun CineHubPlatformSessionScreen(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(13.dp))
+                                    .clip(RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp))
                                     .clickable { onNavigate(route) }
                                     .semantics {
                                         role = Role.Tab
                                         selected = isSelected
                                     }
-                                    .padding(vertical = 5.dp)
+                                    .padding(vertical = adaptiveDimensions.smallSpacingDp.dp)
                                     .testTag("compose-mobile-nav-$route"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.fineSpacingDp.dp)
                             ) {
                                 Text(
                                     symbol,
@@ -3605,13 +3624,13 @@ internal fun CineHubPlatformSessionScreen(
                                 if (isSelected) {
                                     Box(
                                         Modifier
-                                            .width(18.dp)
-                                            .height(2.dp)
-                                            .clip(RoundedCornerShape(2.dp))
+                                            .width(adaptiveDimensions.largeSpacingDp.dp)
+                                            .height(adaptiveDimensions.bottomNavIndicatorGapDp.dp)
+                                            .clip(RoundedCornerShape(adaptiveDimensions.microSpacingDp.dp))
                                             .background(Color(0xFFA88BFA))
                                     )
                                 } else {
-                                    Spacer(Modifier.height(2.dp))
+                                    Spacer(Modifier.height(adaptiveDimensions.bottomNavIndicatorGapDp.dp))
                                 }
                             }
                         }
@@ -3629,14 +3648,15 @@ private fun CineHubHomeCustomizationScreen(
     onClose: () -> Unit,
     onSave: (String) -> Unit
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     var editedRows by remember(rows) { mutableStateOf(rows.sortedBy { it.order }) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF090B12))
             .verticalScroll(rememberScrollState())
-            .padding(if (isGoogleTv) 32.dp else 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(adaptiveDimensions.pageInsetDp.dp),
+        verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.mediumSpacingDp.dp)
     ) {
         Text(
             "Personalizar Home",
@@ -3654,8 +3674,8 @@ private fun CineHubHomeCustomizationScreen(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2231))
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(adaptiveDimensions.compactSpacingDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                 ) {
                     OutlinedTextField(
                         value = row.title,
@@ -3673,7 +3693,7 @@ private fun CineHubHomeCustomizationScreen(
                         modifier = Modifier.fillMaxWidth()
                             .testTag("compose-home-customization-title-$index")
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)) {
                         if (isGoogleTv) {
                             TvButton(
                                 onClick = {
@@ -3765,7 +3785,7 @@ private fun CineHubHomeCustomizationScreen(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(1Dp.Zero)) {
             if (isGoogleTv) {
                 TvButton(onClick = onClose) { TvText("Cancelar") }
                 TvButton(
@@ -3816,6 +3836,7 @@ private fun CineHubTvLibraryScreen(
     onClose: () -> Unit,
     onSelect: (PreviewItem) -> Unit
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     val items = remember(catalogs) { catalogs.flatMap { it.items }.take(216) }
     val backFocusRequester = remember { FocusRequester() }
     LaunchedEffect(backFocusRequester) {
@@ -3907,7 +3928,7 @@ private fun CineHubTvLibraryScreen(
                                             modifier = Modifier
                                                 .width(displayProfile.libraryPosterWidthDp.dp)
                                                 .height(displayProfile.libraryPosterHeightDp.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
+                                                .clip(RoundedCornerShape(adaptiveDimensions.smallCornerRadiusDp.dp)),
                                             contentScale = ContentScale.Crop
                                         )
                                     }
@@ -3967,6 +3988,7 @@ internal fun CineHubTvTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> Unit) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     val denyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(denyFocusRequester) {
         denyFocusRequester.requestFocus()
@@ -4026,7 +4048,7 @@ private fun CineHubTvTelemetryConsent(message: String, onDecision: (Boolean) -> 
                 if (message.isNotBlank()) {
                     TvText(message.take(240), color = Color(0xFFFCA5A5))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.wideSpacingDp.dp)) {
                     TvButton(
                         onClick = { onDecision(false) },
                         modifier = Modifier
@@ -4185,6 +4207,7 @@ private fun CineHubTvFeaturedHero(
     heroContentSpacingDp: Int,
     heroLogoHeightDp: Int
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     val featuredCopyWidthFraction = if (item.backdrop.isNullOrBlank()) {
         // The right-aligned artwork fallback occupies the final 42% of the hero.
         // Keep a 4% gutter so the copy column never overlaps it, even without a poster.
@@ -4221,7 +4244,7 @@ private fun CineHubTvFeaturedHero(
                 }
                 .testTag("compose-tv-featured-hero"),
             scale = TvButtonDefaults.scale(focusedScale = 1f),
-            shape = TvButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
+            shape = TvButtonDefaults.shape(shape = RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp)),
             colors = TvButtonDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
@@ -4233,20 +4256,20 @@ private fun CineHubTvFeaturedHero(
             border = TvButtonDefaults.border(
                 border = TvBorder.None,
                 focusedBorder = TvBorder(
-                    border = BorderStroke(2.dp, Color(0xFFA88BFA)),
-                    shape = RoundedCornerShape(18.dp)
+                    border = BorderStroke(adaptiveDimensions.progressStrokeWidthDp.dp, Color(0xFFA88BFA)),
+                    shape = RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp)
                 ),
                 pressedBorder = TvBorder(
-                    border = BorderStroke(2.dp, Color(0xFFC4B5FD)),
-                    shape = RoundedCornerShape(18.dp)
+                    border = BorderStroke(adaptiveDimensions.progressStrokeWidthDp.dp, Color(0xFFC4B5FD)),
+                    shape = RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp)
                 )
             ),
-            contentPadding = PaddingValues(0.dp)
+            contentPadding = PaddingValues(Dp.Zero)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(adaptiveDimensions.heroCornerRadiusDp.dp))
                     .background(Color(0xFF111827))
             ) {
                 if (!item.backdrop.isNullOrBlank()) {
@@ -4306,7 +4329,7 @@ private fun CineHubTvFeaturedHero(
                         )
                         .testTag("compose-tv-featured-copy"),
                     verticalArrangement = Arrangement.spacedBy(
-                        if (isCompact) 0.dp else effectiveHeroContentSpacingDp.dp
+                        if (isCompact) Dp.Zero else effectiveHeroContentSpacingDp.dp
                     ),
                     horizontalAlignment = Alignment.Start
                 ) {
@@ -4384,9 +4407,9 @@ private fun CineHubTvFeaturedHero(
                 repeat(slideCount) { index ->
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 3.dp)
-                            .width(if (index == slideIndex) 22.dp else 7.dp)
-                            .height(5.dp)
+                            .padding(horizontal = adaptiveDimensions.fineSpacingDp.dp)
+                            .width(if (index == slideIndex) adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp else adaptiveDimensions.smallSpacingDp.dp)
+                            .height(adaptiveDimensions.bottomNavIndicatorHeightDp.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (index == slideIndex) Color.White else Color(0xFF64748B)
@@ -4466,6 +4489,7 @@ internal fun CineHubTvSessionScreen(
     onTelemetryConsent: (Boolean) -> Unit,
     onHomeRetry: (String) -> Unit = {}
 ) {
+    val adaptiveDimensions = LocalCineHubDisplayProfile.current
     var query by remember(snapshot.screen) { mutableStateOf("") }
     var manualUrl by remember(snapshot.screen) { mutableStateOf("") }
     var communityQuery by remember(snapshot.screen) { mutableStateOf("") }
@@ -4823,14 +4847,14 @@ internal fun CineHubTvSessionScreen(
                     .fillMaxHeight()
                     .focusGroup()
                     .testTag("compose-tv-navigation-rail"),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(1Dp.Zero)
             ) {
                 TvText(
                     "CineHub",
                     style = TvMaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     modifier = Modifier
-                        .padding(start = 8.dp, bottom = 18.dp)
+                        .padding(start = adaptiveDimensions.smallSpacingDp.dp, bottom = adaptiveDimensions.largeSpacingDp.dp)
                         .testTag("compose-tv-rail-brand")
                 )
                 listOf(
@@ -5031,7 +5055,7 @@ internal fun CineHubTvSessionScreen(
                                 "→ Dados e privacidade.",
                             color = Color(0xFF9CA3AF)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.wideSpacingDp.dp)) {
                             TvButton(onClick = { onTelemetryConsent(false) }) {
                                 TvText("Não permitir")
                             }
@@ -5082,7 +5106,7 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                         ) {
                             itemsIndexed((0 until installed.length()).toList()) { _, index ->
                                 val entry = installed.optJSONObject(index)
@@ -5157,7 +5181,7 @@ internal fun CineHubTvSessionScreen(
                             modifier = Modifier.fillMaxWidth().background(
                                 Color(0xFF20283A)
                             ).padding(
-                                14.dp
+                                adaptiveDimensions.mediumSpacingDp.dp
                             ),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White)
                         )
@@ -5170,7 +5194,7 @@ internal fun CineHubTvSessionScreen(
                             modifier = Modifier.fillMaxWidth().background(
                                 Color(0xFF20283A)
                             ).padding(
-                                14.dp
+                                adaptiveDimensions.mediumSpacingDp.dp
                             ),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White)
                         )
@@ -5191,11 +5215,11 @@ internal fun CineHubTvSessionScreen(
                         if (snapshot.streams.isBusy) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)
                             ) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.width(24.dp).height(24.dp),
-                                    strokeWidth = 2.dp
+                                    modifier = Modifier.width(adaptiveDimensions.iconSizeDp.dp).height(adaptiveDimensions.iconSizeDp.dp),
+                                    strokeWidth = adaptiveDimensions.progressStrokeWidthDp.dp
                                 )
                                 TvText(
                                     snapshot.streams.message.ifBlank { "Preparando torrent…" },
@@ -5230,7 +5254,7 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                         ) {
                             itemsIndexed(snapshot.streams.options) { index, option ->
                                 TvButton(
@@ -5296,7 +5320,7 @@ internal fun CineHubTvSessionScreen(
                                 state = episodesListState,
                                 modifier = Modifier.weight(1f)
                                     .focusRequester(episodesListFocusRequester),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                             ) {
                                 itemsIndexed(
                                     visibleEpisodesToRestore,
@@ -5373,7 +5397,7 @@ internal fun CineHubTvSessionScreen(
                             onValueChange = { query = it.take(200) },
                             modifier = Modifier.fillMaxWidth().background(
                                 Color(0xFF20283A)
-                            ).padding(18.dp),
+                            ).padding(adaptiveDimensions.largeSpacingDp.dp),
                             textStyle = androidx.compose.ui.text.TextStyle(
                                 color = Color.White,
                                 fontSize = 20.sp
@@ -5395,7 +5419,7 @@ internal fun CineHubTvSessionScreen(
                                         Modifier.focusRestorer()
                                     }
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
                         ) {
                             snapshot.catalogs.forEachIndexed { catalogIndex, catalog ->
                                 item(key = "search-header-$catalogIndex-${catalog.title}") {
@@ -5430,7 +5454,7 @@ internal fun CineHubTvSessionScreen(
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.wideSpacingDp.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (item.poster != null) {
@@ -5444,7 +5468,7 @@ internal fun CineHubTvSessionScreen(
                                                         .height(
                                                             displayProfile.libraryPosterHeightDp.dp
                                                         )
-                                                        .clip(RoundedCornerShape(8.dp)),
+                                                        .clip(RoundedCornerShape(adaptiveDimensions.smallCornerRadiusDp.dp)),
                                                     contentScale = ContentScale.Crop
                                                 )
                                             }
