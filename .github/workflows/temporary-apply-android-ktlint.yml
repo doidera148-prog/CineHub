@@ -37,8 +37,16 @@ jobs:
           set -euo pipefail
           patch_file="$RUNNER_TEMP/cinehub-ktlint/ktlint-format.patch"
           test -s "$patch_file"
-          git apply --check "$patch_file"
+          echo "KT_PATCH_SIZE=$(wc -c < "$patch_file")"
+          echo "Checking generated KtLint patch against current branch..."
+          if ! git apply --check "$patch_file"; then
+            echo "::error::Generated KtLint patch does not apply cleanly to current source."
+            git status --short
+            exit 1
+          fi
           git apply "$patch_file"
+          echo "KT_PATCH_APPLIED"
+          git status --short
 
           python3 - <<'PY'
           from pathlib import Path
@@ -98,8 +106,11 @@ jobs:
           )
 
           path.write_text("".join(lines), encoding="utf-8")
+          print("MANUAL_KTLINT_LINES_FIXED")
           PY
           git diff --check
+          echo "DIFF_CHECK_OK"
+          git diff --name-only
           test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
             'src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt' \
             'src-tauri/plugins/tauri-plugin-exoplayer/android/src/test/java/com/cinehub/exoplayer/CineHubDisplayAdapterTest.kt' | sort | tr '\n' ' ')"
