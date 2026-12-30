@@ -52,7 +52,7 @@ internal fun resolveCineHubTvDisplayProfile(widthDp: Int, heightDp: Int): CineHu
         availableWidth * LIBRARY_LAYOUT_WIDTH_FRACTION,
         availableHeight * LIBRARY_LAYOUT_HEIGHT_FRACTION,
         catalogWidth.toFloat()
-    )
+    ).roundToInt()
     val libraryPosterWidth = (libraryLayoutWidth * LIBRARY_POSTER_WIDTH_FRACTION).roundToInt()
     val libraryPosterHeight =
         (libraryPosterWidth * LIBRARY_POSTER_HEIGHT_TO_WIDTH_RATIO).roundToInt()
