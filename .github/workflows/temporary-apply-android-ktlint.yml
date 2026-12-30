@@ -47,76 +47,106 @@ jobs:
               "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/"
               "com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
           )
-          source = path.read_text(encoding="utf-8")
+          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
 
-          def replace_checked(old: str, new: str, label: str, *, first_only: bool = False) -> None:
-              global source
-              count = source.count(old)
-              if count < 1 or (not first_only and count != 1):
-                  raise SystemExit(
-                      f"{label}: expected {'at least one' if first_only else 'one'} occurrence, found {count}"
-                  )
-              source = source.replace(old, new, 1 if first_only else count)
+          def find_indices(predicate, label: str) -> list[int]:
+              found = [index for index, line in enumerate(lines) if predicate(index, line)]
+              if len(found) != 1:
+                  raise SystemExit(f"{label}: expected one structural match, found {len(found)}")
+              return found
 
-          replace_checked(
-              """                bottom = displayProfile.verticalPaddingDp.dp + adaptiveDimensions.compactSpacingDp.dp
-          """,
-              """                bottom =
-                    displayProfile.verticalPaddingDp.dp +
-                        adaptiveDimensions.compactSpacingDp.dp
-          """,
-              "first content padding",
-              first_only=True,
+          def rewrite_line(index: int, replacement: list[str]) -> None:
+              line = lines[index]
+              indent = line[: len(line) - len(line.lstrip())]
+              lines[index:index + 1] = [indent + item + "\n" for item in replacement]
+
+          # Four repeated bottom-padding expressions exist; only the first is
+          # the KtLint-reported expression in the first screen's LazyColumn.
+          bottom = [
+              index for index, line in enumerate(lines)
+              if line.strip() == (
+                  "bottom = displayProfile.verticalPaddingDp.dp + "
+                  "adaptiveDimensions.compactSpacingDp.dp"
+              )
+          ]
+          if len(bottom) != 4:
+              raise SystemExit(f"Expected four repeated bottom padding expressions, found {len(bottom)}")
+          rewrite_line(
+              bottom[0],
+              [
+                  "bottom =",
+                  "    displayProfile.verticalPaddingDp.dp +",
+                  "        adaptiveDimensions.compactSpacingDp.dp",
+              ],
           )
-          replace_checked(
-              """                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) adaptiveDimensions.smallSpacingDp.dp else adaptiveDimensions.wideSpacingDp.dp
-          """,
-              """                    if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {
-                        adaptiveDimensions.smallSpacingDp.dp
-                    } else {
-                        adaptiveDimensions.wideSpacingDp.dp
-                    }
-          """,
+
+          telemetry = find_indices(
+              lambda _i, line: line.strip() == (
+                  "if (displayProfile.widthClass == CineHubWidthClass.COMPACT) "
+                  "adaptiveDimensions.smallSpacingDp.dp else "
+                  "adaptiveDimensions.wideSpacingDp.dp"
+              ),
               "adaptive telemetry spacing",
+          )[0]
+          rewrite_line(
+              telemetry,
+              [
+                  "if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {",
+                  "    adaptiveDimensions.smallSpacingDp.dp",
+                  "} else {",
+                  "    adaptiveDimensions.wideSpacingDp.dp",
+                  "}",
+              ],
           )
-          replace_checked(
-              """                    ).padding(adaptiveDimensions.smallSpacingDp.dp),
-                              verticalAlignment = Alignment.CenterVertically,
-                              horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.smallSpacingDp.dp)
-                          ) {
-                              Button(
-                                  onClick = { onSelect(item) },
-          """,
-              """                    ).padding(adaptiveDimensions.smallSpacingDp.dp),
-                              verticalAlignment = Alignment.CenterVertically,
-                              horizontalArrangement = Arrangement.spacedBy(
-                                  adaptiveDimensions.smallSpacingDp.dp
-                              )
-                          ) {
-                              Button(
-                                  onClick = { onSelect(item) },
-          """,
+
+          library = find_indices(
+              lambda i, line: (
+                  line.strip() == (
+                      "horizontalArrangement = Arrangement.spacedBy("
+                      "adaptiveDimensions.smallSpacingDp.dp)"
+                  )
+                  and i >= 2
+                  and lines[i - 1].strip() == "verticalAlignment = Alignment.CenterVertically,"
+                  and lines[i - 2].strip() == (
+                      ").padding(adaptiveDimensions.smallSpacingDp.dp),"
+                  )
+              ),
               "library row spacing",
+          )[0]
+          rewrite_line(
+              library,
+              [
+                  "horizontalArrangement = Arrangement.spacedBy(",
+                  "    adaptiveDimensions.smallSpacingDp.dp",
+                  ")",
+              ],
           )
-          replace_checked(
-              """                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
-                              verticalAlignment = Alignment.CenterVertically,
-                              horizontalArrangement = Arrangement.spacedBy(adaptiveDimensions.compactSpacingDp.dp)
-                          ) {
-                              CircularProgressIndicator(
-          """,
-              """                        modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),
-                              verticalAlignment = Alignment.CenterVertically,
-                              horizontalArrangement = Arrangement.spacedBy(
-                                  adaptiveDimensions.compactSpacingDp.dp
-                              )
-                          ) {
-                              CircularProgressIndicator(
-          """,
+
+          streams = find_indices(
+              lambda i, line: (
+                  line.strip() == (
+                      "horizontalArrangement = Arrangement.spacedBy("
+                      "adaptiveDimensions.compactSpacingDp.dp)"
+                  )
+                  and i >= 2
+                  and lines[i - 1].strip() == "verticalAlignment = Alignment.CenterVertically,"
+                  and lines[i - 2].strip() == (
+                      'modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),'
+                  )
+              ),
               "streams loading row spacing",
+          )[0]
+          rewrite_line(
+              streams,
+              [
+                  "horizontalArrangement = Arrangement.spacedBy(",
+                  "    adaptiveDimensions.compactSpacingDp.dp",
+                  ")",
+              ],
           )
-          path.write_text(source, encoding="utf-8")
-          PY
+
+          path.write_text("".join(lines), encoding="utf-8")
+          PYY
 
           git diff --check
           test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
