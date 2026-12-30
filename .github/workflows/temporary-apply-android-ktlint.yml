@@ -49,19 +49,7 @@ jobs:
           )
           lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
 
-          def find_indices(predicate, label: str) -> list[int]:
-              found = [index for index, line in enumerate(lines) if predicate(index, line)]
-              if len(found) != 1:
-                  raise SystemExit(f"{label}: expected one structural match, found {len(found)}")
-              return found
-
-          def rewrite_line(index: int, replacement: list[str]) -> None:
-              line = lines[index]
-              indent = line[: len(line) - len(line.lstrip())]
-              lines[index:index + 1] = [indent + item + "\n" for item in replacement]
-
-          # Four repeated bottom-padding expressions exist; only the first is
-          # the KtLint-reported expression in the first screen's LazyColumn.
+          # Four identical expressions exist; KtLint flagged only the first.
           bottom = [
               index for index, line in enumerate(lines)
               if line.strip() == (
@@ -70,7 +58,13 @@ jobs:
               )
           ]
           if len(bottom) != 4:
-              raise SystemExit(f"Expected four repeated bottom padding expressions, found {len(bottom)}")
+              raise SystemExit(f"Expected four bottom padding expressions, found {len(bottom)}")
+
+          def rewrite_line(index: int, replacement: list[str]) -> None:
+              line = lines[index]
+              indent = line[: len(line) - len(line.lstrip())]
+              lines[index:index + 1] = [indent + item + "\n" for item in replacement]
+
           rewrite_line(
               bottom[0],
               [
@@ -80,16 +74,20 @@ jobs:
               ],
           )
 
-          telemetry = find_indices(
-              lambda _i, line: line.strip() == (
+          telemetry = [
+              index for index, line in enumerate(lines)
+              if line.strip() == (
                   "if (displayProfile.widthClass == CineHubWidthClass.COMPACT) "
                   "adaptiveDimensions.smallSpacingDp.dp else "
                   "adaptiveDimensions.wideSpacingDp.dp"
-              ),
-              "adaptive telemetry spacing",
-          )[0]
+              )
+          ]
+          if len(telemetry) != 1:
+              raise SystemExit(
+                  f"Expected one adaptive telemetry condition, found {len(telemetry)}"
+              )
           rewrite_line(
-              telemetry,
+              telemetry[0],
               [
                   "if (displayProfile.widthClass == CineHubWidthClass.COMPACT) {",
                   "    adaptiveDimensions.smallSpacingDp.dp",
@@ -99,55 +97,8 @@ jobs:
               ],
           )
 
-          library = find_indices(
-              lambda i, line: (
-                  line.strip() == (
-                      "horizontalArrangement = Arrangement.spacedBy("
-                      "adaptiveDimensions.smallSpacingDp.dp)"
-                  )
-                  and i >= 2
-                  and lines[i - 1].strip() == "verticalAlignment = Alignment.CenterVertically,"
-                  and lines[i - 2].strip() == (
-                      ").padding(adaptiveDimensions.smallSpacingDp.dp),"
-                  )
-              ),
-              "library row spacing",
-          )[0]
-          rewrite_line(
-              library,
-              [
-                  "horizontalArrangement = Arrangement.spacedBy(",
-                  "    adaptiveDimensions.smallSpacingDp.dp",
-                  ")",
-              ],
-          )
-
-          streams = find_indices(
-              lambda i, line: (
-                  line.strip() == (
-                      "horizontalArrangement = Arrangement.spacedBy("
-                      "adaptiveDimensions.compactSpacingDp.dp)"
-                  )
-                  and i >= 2
-                  and lines[i - 1].strip() == "verticalAlignment = Alignment.CenterVertically,"
-                  and lines[i - 2].strip() == (
-                      'modifier = Modifier.fillMaxWidth().testTag("compose-streams-loading"),'
-                  )
-              ),
-              "streams loading row spacing",
-          )[0]
-          rewrite_line(
-              streams,
-              [
-                  "horizontalArrangement = Arrangement.spacedBy(",
-                  "    adaptiveDimensions.compactSpacingDp.dp",
-                  ")",
-              ],
-          )
-
           path.write_text("".join(lines), encoding="utf-8")
           PY
-
           git diff --check
           test "$(git diff --name-only | sort | tr '\n' ' ')" = "$(printf '%s ' \
             'src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt' \
