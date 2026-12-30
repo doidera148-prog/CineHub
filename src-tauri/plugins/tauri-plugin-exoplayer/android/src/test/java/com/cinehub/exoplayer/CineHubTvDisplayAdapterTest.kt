@@ -6,14 +6,14 @@ import org.junit.Test
 
 class CineHubTvDisplayAdapterTest {
     @Test
-    fun referenceTvCanvasUsesGoogleOverscanMarginsAndCineHubBaselineMetrics() {
+    fun referenceTvCanvasUsesGoogleOverscanMarginsAndAdaptiveCineHubMetrics() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540)
 
         // Google TV layout guidance: 5% overscan-safe margins on a 960x540 dp canvas.
         assertEquals(48, profile.safeHorizontalMarginDp)
         assertEquals(27, profile.safeVerticalMarginDp)
 
-        // These component dimensions are CineHub presentation tokens, not Google mandates.
+        // These are proportional CineHub presentation tokens, not Google mandates.
         assertEquals(164, profile.navigationRailWidthDp)
         assertEquals(24, profile.navigationGapDp)
         assertEquals(97, profile.featuredHeroHeightDp)
@@ -25,25 +25,27 @@ class CineHubTvDisplayAdapterTest {
     }
 
     @Test
-    fun smallerAvailableWindowReducesHomeFootprint() {
+    fun smallerAvailableWindowReducesHomeFootprintProportionally() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 720, heightDp = 405)
 
         assertEquals(36, profile.safeHorizontalMarginDp)
         assertEquals(20, profile.safeVerticalMarginDp)
-        assertEquals(96, profile.featuredHeroHeightDp)
-        assertEquals(48, profile.compactFeaturedHeroHeightDp)
+        assertEquals(73, profile.featuredHeroHeightDp)
+        assertEquals(47, profile.compactFeaturedHeroHeightDp)
+        assertEquals(33, profile.libraryPosterWidthDp)
+        assertEquals(50, profile.libraryPosterHeightDp)
     }
 
     @Test
-    fun largeAvailableWindowUsesBoundedMarginsAndLargerComponents() {
+    fun largeAvailableWindowScalesMarginsAndComponentsWithoutClamps() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 1920, heightDp = 1080)
 
-        assertEquals(58, profile.safeHorizontalMarginDp)
-        assertEquals(28, profile.safeVerticalMarginDp)
-        assertEquals(220, profile.navigationRailWidthDp)
+        assertEquals(96, profile.safeHorizontalMarginDp)
+        assertEquals(54, profile.safeVerticalMarginDp)
+        assertEquals(328, profile.navigationRailWidthDp)
         assertEquals(194, profile.featuredHeroHeightDp)
-        assertEquals(72, profile.compactFeaturedHeroHeightDp)
-        assertTrue(profile.libraryPosterHeightDp > 98)
+        assertEquals(124, profile.compactFeaturedHeroHeightDp)
+        assertEquals(136, profile.libraryPosterHeightDp)
     }
 
     @Test
@@ -52,8 +54,8 @@ class CineHubTvDisplayAdapterTest {
         val reference = resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540)
         val larger = resolveCineHubTvDisplayProfile(widthDp = 1920, heightDp = 1080)
 
-        assertEquals(35, smaller.libraryPosterWidthDp)
-        assertEquals(53, smaller.libraryPosterHeightDp)
+        assertEquals(33, smaller.libraryPosterWidthDp)
+        assertEquals(50, smaller.libraryPosterHeightDp)
         assertEquals(45, reference.libraryPosterWidthDp)
         assertEquals(69, reference.libraryPosterHeightDp)
         assertEquals(89, larger.libraryPosterWidthDp)
@@ -64,8 +66,8 @@ class CineHubTvDisplayAdapterTest {
 
     @Test
     fun standardTvResolutionDensitiesKeepWindowMetricsEquivalentInDp() {
-        // The reference TV canvas is 960x540 dp. 720p/tvdpi rounds to 962x541 dp;
-        // 1080p/xhdpi and 4K/xxxhdpi resolve to 960x540 dp.
+        // 720p/tvdpi rounds near 962x541 dp; 1080p/xhdpi and 4K/xxxhdpi
+        // both resolve near the 960x540 dp reference canvas.
         val profiles = listOf(
             resolveCineHubTvDisplayProfile(widthDp = 962, heightDp = 541),
             resolveCineHubTvDisplayProfile(widthDp = 960, heightDp = 540),
@@ -103,13 +105,28 @@ class CineHubTvDisplayAdapterTest {
     }
 
     @Test
-    fun invalidOrVerySmallConstraintsNeverProduceNegativeDimensions() {
+    fun zeroOrNegativeConstraintsNeverProduceNegativeDimensions() {
         val profile = resolveCineHubTvDisplayProfile(widthDp = 0, heightDp = -1)
+        val dimensions = listOf(
+            profile.safeHorizontalMarginDp,
+            profile.safeVerticalMarginDp,
+            profile.navigationRailWidthDp,
+            profile.navigationGapDp,
+            profile.sectionSpacingDp,
+            profile.featuredHeroHeightDp,
+            profile.compactFeaturedHeroHeightDp,
+            profile.heroCopyHorizontalPaddingDp,
+            profile.heroCopyVerticalPaddingDp,
+            profile.heroContentSpacingDp,
+            profile.heroLogoHeightDp,
+            profile.categorySpacingDp,
+            profile.catalogSectionSpacingDp,
+            profile.catalogHeaderSpacingDp,
+            profile.catalogCardSpacingDp,
+            profile.libraryPosterWidthDp,
+            profile.libraryPosterHeightDp
+        )
 
-        assertTrue(profile.safeHorizontalMarginDp > 0)
-        assertTrue(profile.safeVerticalMarginDp > 0)
-        assertTrue(profile.navigationRailWidthDp > 0)
-        assertTrue(profile.featuredHeroHeightDp > 0)
-        assertTrue(profile.compactFeaturedHeroHeightDp > 0)
+        assertTrue(dimensions.all { it >= 0 })
     }
 }
