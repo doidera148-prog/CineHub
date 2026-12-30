@@ -11,6 +11,7 @@ O aplicativo Android mantém o runtime Tauri/WebView, serviços locais, updater,
 - `tests/android/test-adb-shell-retry.sh` verifica o tratamento de falhas transitórias do ADB.
 - `tests/python/test_tauri_android_lifecycle_patch.py` preserva a validação do patch genérico de ciclo de vida do WebView Tauri.
 - Testes unitários do Media3, validação de URL, codecs, telemetria, erros de playback e proteção de lifecycle continuam no projeto.
+- `TauriPluginLifecycleInstrumentedTest` roda em um único emulador Android Mobile API 35 para validar a recriação da Activity e a substituição da WebView; ele cobre o runtime Tauri, não a interface do produto.
 
 ## Perfil manual de torrent
 
