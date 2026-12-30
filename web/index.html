@@ -389,44 +389,50 @@
 
 
         <script>
-            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
-                document.write(
-                    '<script src="./vendor/video.min.js"><' + "/script>",
-                );
-            }
-        </script>
-        <script>
-            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
-                document.write('<script src="./lib.js"><' + "/script>");
-            }
-        </script>
-        <script src="./telemetry.js"></script>
-        <script src="./native-updater-diagnostics.js"></script>
-        <script>
-            if (window.__CINEHUB_ANDROID_NATIVE_HOST__) {
-                document.write('<script src="./android-runtime.js"><' + "/script>");
-            } else {
-                for (const script of ["pwa.js", "pwa-local.js"]) {
-                    document.write('<script src="./' + script + '"><' + "/script>");
+            (async () => {
+                const loadScript = (file) =>
+                    new Promise((resolve, reject) => {
+                        const script = document.createElement("script");
+                        script.src = "./" + file;
+                        script.async = false;
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error("Falha ao carregar " + file));
+                        document.body.append(script);
+                    });
+
+                try {
+                    if (window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                        await loadScript("telemetry.js");
+                        await loadScript("native-updater-diagnostics.js");
+                        await loadScript("android-runtime.js");
+                        return;
+                    }
+
+                    await loadScript("vendor/video.min.js");
+                    await loadScript("lib.js");
+                    await loadScript("telemetry.js");
+                    await loadScript("native-updater-diagnostics.js");
+                    await loadScript("pwa.js");
+                    await loadScript("pwa-local.js");
+
+                    const navigationTemplate = document.getElementById("legacy-web-navigation");
+                    const mainContent = document.getElementById("main-content");
+                    if (navigationTemplate && mainContent?.parentNode) {
+                        mainContent.parentNode.insertBefore(
+                            navigationTemplate.content,
+                            mainContent,
+                        );
+                        navigationTemplate.remove();
+                    }
+
+                    await loadScript("app.js");
+                    await loadScript("torrent-playback.js");
+                    await loadScript("kodi.js");
+                    await import("./accessibility.js");
+                } catch (error) {
+                    console.error("Falha ao inicializar o runtime do CineHub.", error);
                 }
-                const navigationTemplate = document.getElementById("legacy-web-navigation");
-                const mainContent = document.getElementById("main-content");
-                if (navigationTemplate && mainContent?.parentNode) {
-                    mainContent.parentNode.insertBefore(
-                        navigationTemplate.content,
-                        mainContent,
-                    );
-                    navigationTemplate.remove();
-                }
-                for (const script of ["app.js", "torrent-playback.js", "kodi.js"]) {
-                    document.write('<script src="./' + script + '"><' + "/script>");
-                }
-            }
-        </script>
-        <script type="module">
-            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
-                await import("./accessibility.js");
-            }
+            })();
         </script>
     </body>
 </html>
