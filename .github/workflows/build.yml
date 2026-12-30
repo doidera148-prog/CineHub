@@ -771,6 +771,8 @@ jobs:
           gradle.write_text(content, encoding="utf-8")
           print(f"Android app: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
           PY
+      - name: Preparar dependências de teste do Tauri Android
+        run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
       - name: Corrigir ownership e rebind do lifecycle Android Tauri
         run: python3 .github/scripts/patch-tauri-android-lifecycle.py
       - name: Ajustar manifesto para Google TV
