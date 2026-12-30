@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -123,6 +122,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border as TvBorder
@@ -155,8 +155,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
         private set
     internal var loadedDetailEpisodeCount: Int = 0
         private set
-    internal var lastFocusedNodeName by mutableStateOf(ComposeShellFocusPolicy.Node.FEATURED.name)
-        private set
     internal var isActivityResumed by mutableStateOf(false)
         private set
     override fun onUserLeaveHint() {
@@ -170,11 +168,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         PlayerPictureInPictureBridge.onPictureInPictureModeChanged(this, isInPictureInPictureMode)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString(STATE_LAST_FOCUSED_NODE, lastFocusedNodeName)
     }
 
     companion object {
@@ -192,7 +185,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_CONTENT_KIND = "com.cinehub.exoplayer.CONTENT_KIND"
         const val EXTRA_DETAIL_ACTION = "com.cinehub.exoplayer.DETAIL_ACTION"
         const val EXTRA_DETAIL_PAYLOAD = "com.cinehub.exoplayer.DETAIL_PAYLOAD"
-        const val EXTRA_NAVIGATION_ROUTE = "com.cinehub.exoplayer.NAVIGATION_ROUTE"
         const val EXTRA_SEARCH_MODE = "com.cinehub.exoplayer.SEARCH_MODE"
         const val EXTRA_SEARCH_QUERY = "com.cinehub.exoplayer.SEARCH_QUERY"
         const val EXTRA_SEARCH_RESULTS_PAYLOAD = "com.cinehub.exoplayer.SEARCH_RESULTS_PAYLOAD"
@@ -205,7 +197,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
         const val EXTRA_ADDONS_ACTION = "com.cinehub.exoplayer.ADDONS_ACTION"
         const val EXTRA_ADDONS_URL = "com.cinehub.exoplayer.ADDONS_URL"
         const val MAX_DETAIL_EPISODES = 120
-        private const val STATE_LAST_FOCUSED_NODE = "com.cinehub.exoplayer.LAST_FOCUSED_NODE"
     }
 
     private var composeSessionId: String? = null
@@ -262,10 +253,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
             finish()
             return
         }
-        lastFocusedNodeName = savedInstanceState
-            ?.getString(STATE_LAST_FOCUSED_NODE)
-            ?.takeIf { saved -> ComposeShellFocusPolicy.Node.values().any { it.name == saved } }
-            ?: ComposeShellFocusPolicy.Node.FEATURED.name
         ComposePlatformHooks.installBackHandler(
             activity = this,
             sessionId = { composeSessionId },
@@ -640,16 +627,6 @@ class CineHubComposeShellActivity : ComponentActivity() {
         finish()
     }
 
-    private fun updateLastFocusedNode(node: ComposeShellFocusPolicy.Node) {
-        lastFocusedNodeName = node.name
-    }
-
-    private fun navigate(route: String) {
-        val safeRoute = ComposeNavigationPolicy.normalize(route) ?: return
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_NAVIGATION_ROUTE, safeRoute))
-        finish()
-    }
-
     private fun selectItem(item: PreviewItem) {
         selectDetailAction("open", item.id, item.kind, item.contentKind)
     }
@@ -941,375 +918,6 @@ internal fun parsePreviewCatalogs(payload: String?): List<PreviewCatalog> {
         }
     } catch (_: Exception) {
         emptyList()
-    }
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun CineHubComposeShell(
-    catalogs: List<PreviewCatalog>,
-    lastFocusedNode: String,
-    onFocusNodeChanged: (ComposeShellFocusPolicy.Node) -> Unit,
-    onClose: () -> Unit,
-    onSelect: (PreviewItem) -> Unit,
-    onNavigate: (String) -> Unit
-) {
-    val featuredFocus = remember { FocusRequester() }
-    val catalogFocus = remember { FocusRequester() }
-    val closeFocus = remember { FocusRequester() }
-    val inputModeManager = LocalInputModeManager.current
-    val composeHostView = LocalView.current
-    var closeTargetReady by remember { mutableStateOf(false) }
-    var featuredTargetReady by remember { mutableStateOf(false) }
-    var catalogTargetReady by remember { mutableStateOf(false) }
-    val focusRestoreTarget = remember { lastFocusedNode }
-    var focusRestorePending by remember { mutableStateOf(true) }
-    val reportFocusedNode: (ComposeShellFocusPolicy.Node) -> Unit = { node ->
-        // A composição pode focar automaticamente o primeiro controle antes de
-        // restaurar o alvo salvo. Não deixe esse foco transitório sobrescrever
-        // o destino que veio do estado da Activity.
-        if (!focusRestorePending || node.name == focusRestoreTarget) {
-            onFocusNodeChanged(node)
-            if (node.name == focusRestoreTarget) {
-                focusRestorePending = false
-            }
-        }
-    }
-
-    // Restaure o foco quando o Android devolver o foco à janela. O callback
-    // de WindowFocusChange evita depender da ordem entre Activity recreation,
-    // attach/layout do Compose e restauração do foco pelo sistema.
-    val (restoreRequester, restoreTargetReady) = when (focusRestoreTarget) {
-        ComposeShellFocusPolicy.Node.CLOSE.name -> closeFocus to closeTargetReady
-        ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE.name -> catalogFocus to catalogTargetReady
-        else -> featuredFocus to featuredTargetReady
-    }
-    DisposableEffect(composeHostView, restoreRequester, restoreTargetReady) {
-        if (!restoreTargetReady) {
-            onDispose {}
-        } else {
-            fun requestRestoredFocus() {
-                composeHostView.post {
-                    if (composeHostView.isAttachedToWindow && composeHostView.hasWindowFocus()) {
-                        composeHostView.isFocusable = true
-                        composeHostView.isFocusableInTouchMode = true
-                        if (!composeHostView.hasFocus()) {
-                            composeHostView.requestFocus()
-                        }
-                        inputModeManager.requestInputMode(InputMode.Keyboard)
-                        restoreRequester.requestFocus()
-                    }
-                }
-            }
-
-            val observer = composeHostView.viewTreeObserver
-            val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus) requestRestoredFocus()
-            }
-            observer.addOnWindowFocusChangeListener(focusListener)
-
-            // Cobre tanto a Activity que já recebeu foco quanto a recriada
-            // enquanto a árvore de Views ainda estava recuperando a janela.
-            requestRestoredFocus()
-
-            onDispose {
-                if (observer.isAlive) {
-                    observer.removeOnWindowFocusChangeListener(focusListener)
-                }
-            }
-        }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "CineHub",
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.width(18.dp))
-                    Text(
-                        text = "INTERFACE NATIVA · ANDROID",
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 12.sp,
-                        letterSpacing = 1.2.sp
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .testTag("compose-close")
-                            .focusRequester(closeFocus)
-                            .onGloballyPositioned { closeTargetReady = true }
-                            .onFocusChanged {
-                                if (it.isFocused) {
-                                    reportFocusedNode(
-                                        ComposeShellFocusPolicy.Node.CLOSE
-                                    )
-                                }
-                            }
-                            .focusProperties {
-                                ComposeShellFocusPolicy.next(
-                                    ComposeShellFocusPolicy.Node.CLOSE,
-                                    ComposeShellFocusPolicy.Direction.DOWN
-                                )?.let {
-                                    down =
-                                        it.requester(featuredFocus, catalogFocus, closeFocus)
-                                }
-                            },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252B3A))
-                    ) {
-                        Text("Voltar à interface Web")
-                    }
-                }
-            }
-
-            item {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(end = 8.dp)
-                ) {
-                    itemsIndexed(
-                        listOf(
-                            "search" to "Pesquisar",
-                            "library" to "Biblioteca",
-                            "addons" to "Addons",
-                            "settings" to "Configurações"
-                        )
-                    ) { _, (route, label) ->
-                        Button(
-                            onClick = { onNavigate(route) },
-                            modifier = Modifier.testTag("compose-nav-$route"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF252B3A)
-                            )
-                        ) {
-                            Text(label)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF20283A))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Sua central de entretenimento",
-                            color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (catalogs.isEmpty()) {
-                                "Nenhum catálogo disponível. " +
-                                    "A interface Web continua disponível como fallback."
-                            } else {
-                                "Catálogos carregados pelo backend Rust. " +
-                                    "Selecione um título para abrir os detalhes."
-                            },
-                            color = Color(0xFFD1D5DB),
-                            fontSize = 16.sp
-                        )
-                        Button(
-                            onClick = {
-                                catalogs.firstOrNull()?.items?.firstOrNull()?.let(
-                                    onSelect
-                                )
-                            },
-                            modifier = Modifier
-                                .testTag("compose-featured")
-                                .focusRequester(featuredFocus)
-                                .onGloballyPositioned { featuredTargetReady = true }
-                                .onFocusChanged {
-                                    if (it.isFocused) {
-                                        reportFocusedNode(
-                                            ComposeShellFocusPolicy.Node.FEATURED
-                                        )
-                                    }
-                                }
-                                .focusProperties {
-                                    ComposeShellFocusPolicy.next(
-                                        ComposeShellFocusPolicy.Node.FEATURED,
-                                        ComposeShellFocusPolicy.Direction.UP
-                                    )?.let {
-                                        up =
-                                            it.requester(featuredFocus, catalogFocus, closeFocus)
-                                    }
-                                    ComposeShellFocusPolicy.next(
-                                        ComposeShellFocusPolicy.Node.FEATURED,
-                                        ComposeShellFocusPolicy.Direction.DOWN
-                                    )?.let {
-                                        down =
-                                            it.requester(featuredFocus, catalogFocus, closeFocus)
-                                    }
-                                }
-                                .height(52.dp)
-                        ) {
-                            Text("Abrir primeiro título")
-                        }
-                    }
-                }
-            }
-
-            itemsIndexed(catalogs) { catalogIndex, catalog ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = catalog.title,
-                        color = Color.White,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        itemsIndexed(catalog.items) { itemIndex, item ->
-                            val firstCatalogTile = catalogIndex == 0 && itemIndex == 0
-                            PreviewTile(
-                                item = item,
-                                testTag = when {
-                                    firstCatalogTile -> "compose-first-catalog-tile"
-                                    catalogIndex == 0 && itemIndex == 1 ->
-                                        "compose-second-catalog-tile"
-                                    else -> null
-                                },
-                                focusRequester = if (firstCatalogTile) catalogFocus else null,
-                                onFocusUp = if (firstCatalogTile) featuredFocus else null,
-                                onSelect = onSelect,
-                                onFocused = {
-                                    if (firstCatalogTile) {
-                                        reportFocusedNode(
-                                            ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE
-                                        )
-                                    }
-                                },
-                                onTargetPositioned = if (firstCatalogTile) {
-                                    { catalogTargetReady = true }
-                                } else {
-                                    null
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "A rede, os addons, o armazenamento e o estado de produção " +
-                        "continuam sob controle do CineHub/Rust.",
-                    color = Color(0xFF9CA3AF),
-                    fontSize = 13.sp
-                )
-            }
-        }
-    }
-}
-
-private fun ComposeShellFocusPolicy.Node.requester(
-    featuredFocus: FocusRequester,
-    catalogFocus: FocusRequester,
-    closeFocus: FocusRequester
-): FocusRequester = when (this) {
-    ComposeShellFocusPolicy.Node.FEATURED -> featuredFocus
-    ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE -> catalogFocus
-    ComposeShellFocusPolicy.Node.CLOSE -> closeFocus
-}
-
-@Composable
-private fun PreviewTile(
-    item: PreviewItem,
-    testTag: String?,
-    focusRequester: FocusRequester?,
-    onFocusUp: FocusRequester?,
-    onSelect: (PreviewItem) -> Unit,
-    onFocused: () -> Unit,
-    onTargetPositioned: (() -> Unit)?
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .width(220.dp)
-            .height(116.dp)
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .then(
-                onTargetPositioned?.let { callback ->
-                    Modifier.onGloballyPositioned { callback() }
-                } ?: Modifier
-            )
-            .onFocusChanged {
-                isFocused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
-            .then(
-                if (
-                    onFocusUp != null &&
-                    ComposeShellFocusPolicy.next(
-                        ComposeShellFocusPolicy.Node.FIRST_CATALOG_TILE,
-                        ComposeShellFocusPolicy.Direction.UP
-                    ) == ComposeShellFocusPolicy.Node.FEATURED
-                ) {
-                    Modifier.focusProperties { up = onFocusUp }
-                } else {
-                    Modifier
-                }
-            )
-            .clickable { onSelect(item) }
-            .border(
-                width = if (isFocused) 3.dp else 1.dp,
-                color = if (isFocused) Color(0xFF8B5CF6) else Color(0xFF394150),
-                shape = RoundedCornerShape(16.dp)
-            ),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2231))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF1B2231))
-                .padding(18.dp),
-            contentAlignment = Alignment.BottomStart
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = item.title,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2
-                )
-                if (item.subtitle.isNotBlank()) {
-                    Text(
-                        text = item.subtitle,
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 11.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -4480,11 +4088,17 @@ private fun CineHubTvCatalogImage(item: PreviewItem, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun CineHubTvCatalogPreview(item: PreviewItem, modifier: Modifier = Modifier) {
+private fun CineHubTvCatalogPreview(
+    item: PreviewItem,
+    horizontalInset: Dp,
+    lineSpacing: Dp,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = modifier.padding(horizontal = 6.dp)
+        modifier = modifier.fillMaxWidth()
+            .padding(horizontal = horizontalInset)
             .testTag("compose-tv-card-preview-${item.id}"),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(lineSpacing)
     ) {
         if (item.genres.isNotEmpty()) {
             TvText(
@@ -6056,19 +5670,13 @@ internal fun CineHubTvSessionScreen(
                                     } else {
                                         LazyRow(
                                             state = rowState,
-                                            // Keep the 1.1x focused ClassicCard scale inside
-                                            // the clipped viewport on every edge.
+                                            // Measure the row from its visible card contents;
+                                            // focused metadata participates in its natural height.
                                             contentPadding = PaddingValues(
-                                                horizontal = 12.dp,
-                                                vertical = 16.dp
+                                                horizontal = displayProfile.catalogCardSpacingDp.dp
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                // Reserve cross-axis space for the focused card's
-                                                // poster, title, subtitle and metadata preview.
-                                                // The nested LazyRow otherwise clips the expanded
-                                                // description against its initially measured height.
-                                                .heightIn(min = 300.dp)
                                                 .focusGroup()
                                                 .testTag("compose-tv-catalog-row-$catalogIdentity"),
                                             horizontalArrangement = Arrangement.spacedBy(
@@ -6163,7 +5771,7 @@ internal fun CineHubTvSessionScreen(
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier
-                                                                .padding(horizontal = 6.dp)
+                                                                .padding(horizontal = displayProfile.catalogCardSpacingDp.dp)
                                                                 .testTag(
                                                                     "compose-tv-catalog-title-" +
                                                                         item.id
@@ -6180,7 +5788,7 @@ internal fun CineHubTvSessionScreen(
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier
-                                                                    .padding(horizontal = 6.dp)
+                                                                    .padding(horizontal = displayProfile.catalogCardSpacingDp.dp)
                                                                     .testTag(
                                                                         "compose-tv-catalog-" +
                                                                             "subtitle-${item.id}"
@@ -6190,7 +5798,11 @@ internal fun CineHubTvSessionScreen(
                                                     },
                                                     description = {
                                                         if (cardFocused && cardHasPreview) {
-                                                            CineHubTvCatalogPreview(item = item)
+                                                            CineHubTvCatalogPreview(
+                                                                item = item,
+                                                                horizontalInset = displayProfile.catalogCardSpacingDp.dp,
+                                                                lineSpacing = displayProfile.heroContentSpacingDp.dp
+                                                            )
                                                         }
                                                     },
                                                     modifier = Modifier
