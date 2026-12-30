@@ -3,23 +3,31 @@
     <head>
         <meta charset="utf-8" />
         <script>
-            const cineHubAndroidUiRebuildPending =
+            window.__CINEHUB_ANDROID_NATIVE_HOST__ =
                 /Android/i.test(navigator.userAgent || "") &&
                 typeof window.__TAURI__?.core?.invoke === "function";
-            if (cineHubAndroidUiRebuildPending) {
-                document.documentElement.classList.add(
-                    "android-interface-rebuild-pending",
-                );
+            if (window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                document.documentElement.dataset.cinehubNativeRuntime = "android";
+            } else {
+                for (const stylesheet of [
+                    "style.css",
+                    "accessibility.css",
+                    "cinematic-home.css",
+                    "vendor/video-js.min.css",
+                ]) {
+                    const link = document.createElement("link");
+                    link.rel = "stylesheet";
+                    link.href = "./" + stylesheet;
+                    document.head.append(link);
+                }
             }
         </script>
         <style>
-            html.android-interface-rebuild-pending,
-            html.android-interface-rebuild-pending body {
-                background: #000 !important;
-            }
-            html.android-interface-rebuild-pending body {
-                visibility: hidden !important;
-                overflow: hidden !important;
+            html[data-cinehub-native-runtime="android"],
+            html[data-cinehub-native-runtime="android"] body {
+                min-height: 100%;
+                background: #000;
+                color-scheme: dark;
             }
         </style>
         <meta
@@ -36,27 +44,11 @@
         <meta name="apple-mobile-web-app-title" content="CineHub" />
         <link rel="manifest" href="./manifest.webmanifest" />
         <link rel="icon" type="image/svg+xml" href="./icons/Cinehub.svg" />
-        <link rel="stylesheet" href="./style.css" />
-        <script>
-            if (
-                !document.documentElement.classList.contains(
-                    "android-interface-rebuild-pending",
-                )
-            ) {
-                for (const stylesheet of [
-                    "accessibility.css",
-                    "cinematic-home.css",
-                    "vendor/video-js.min.css",
-                ]) {
-                    const link = document.createElement("link");
-                    link.rel = "stylesheet";
-                    link.href = "./" + stylesheet;
-                    document.head.append(link);
-                }
-            }
-        </script>
+        
+
     </head>
     <body>
+        <template id="desktop-webview-ui">
         <template id="legacy-web-navigation">
             <button class="skip-link" type="button">
                 Pular para o conteúdo
@@ -384,6 +376,18 @@
                 </div>
             </form>
         </dialog>
+        </template>
+        <script>
+            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                const shell = document.getElementById("desktop-webview-ui");
+                if (shell) {
+                    document.body.append(shell.content.cloneNode(true));
+                    shell.remove();
+                }
+            }
+        </script>
+
+
 
         <script>
             if (
@@ -397,39 +401,36 @@
                 );
             }
         </script>
-        <script src="./lib.js"></script>
+        <script>
+            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                document.write('<script src="./lib.js"><' + "/script>");
+            }
+        </script>
         <script src="./telemetry.js"></script>
         <script src="./native-updater-diagnostics.js"></script>
-        <script src="./pwa.js"></script>
-        <script src="./pwa-local.js"></script>
         <script>
-            if (
-                !document.documentElement.classList.contains(
-                    "android-interface-rebuild-pending",
-                )
-            ) {
-                const legacyNavigationTemplate = document.getElementById(
-                    "legacy-web-navigation",
-                );
+            if (window.__CINEHUB_ANDROID_NATIVE_HOST__) {
+                document.write('<script src="./android-runtime.js"><' + "/script>");
+            } else {
+                for (const script of ["pwa.js", "pwa-local.js"]) {
+                    document.write('<script src="./' + script + '"><' + "/script>");
+                }
+                const navigationTemplate = document.getElementById("legacy-web-navigation");
                 const mainContent = document.getElementById("main-content");
-                if (legacyNavigationTemplate && mainContent?.parentNode) {
+                if (navigationTemplate && mainContent?.parentNode) {
                     mainContent.parentNode.insertBefore(
-                        legacyNavigationTemplate.content,
+                        navigationTemplate.content,
                         mainContent,
                     );
-                    legacyNavigationTemplate.remove();
+                    navigationTemplate.remove();
+                }
+                for (const script of ["app.js", "torrent-playback.js", "kodi.js"]) {
+                    document.write('<script src="./' + script + '"><' + "/script>");
                 }
             }
         </script>
-        <script src="./app.js"></script>
-        <script src="./torrent-playback.js"></script>
-        <script src="./kodi.js"></script>
         <script type="module">
-            if (
-                !document.documentElement.classList.contains(
-                    "android-interface-rebuild-pending",
-                )
-            ) {
+            if (!window.__CINEHUB_ANDROID_NATIVE_HOST__) {
                 await import("./accessibility.js");
             }
         </script>
