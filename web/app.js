@@ -446,7 +446,7 @@ const store = {
 };
 
 // ---------- Intro cinematográfica e sons locais ----------
-// A abertura é vetorial/CSS: não baixa nem decodifica vídeo e não afeta o shell Compose Android.
+// A abertura é vetorial/CSS: não baixa nem decodifica vídeo.
 const CINEMATIC_INTRO_DURATION_MS = 3_200;
 let cinematicIntroState = null;
 let cineHubAudioContext = null;
@@ -4449,9 +4449,9 @@ function describePlaybackError(err, src, mime) {
 }
 
 // Android/Tauri usa exclusivamente Media3/ExoPlayer. O app.js ainda declara helpers
-// compartilhados com o player web, então o host Compose recebe um adapter inerte
+// compartilhados com o player web, então o host Android recebe um adapter inerte
 // em vez de instanciar Video.js (que nem sequer é baixado nesse caminho).
-const vjsPlayer = IS_ANDROID && IS_TAURI
+const vjsPlayer = /Android/i.test(navigator.userAgent) && IS_TAURI
     ? {
           on() {},
           off() {},
@@ -5404,7 +5404,7 @@ async function play(stream, label, id, meta, subs) {
         return;
     }
     // Android/Google TV não deve abrir o Video.js escondido na WebView:
-    // Media3/ExoPlayer é o player oficial e a falha retorna à seleção Compose.
+    // Media3/ExoPlayer é o player nativo e a falha retorna à seleção HTML de fontes.
     if (IS_ANDROID && IS_TAURI) {
         if (stream.mediaProxyUrl) await closeMediaProxy(stream.mediaProxyUrl);
         return false;
