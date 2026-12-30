@@ -10,8 +10,11 @@
     const UPDATE_PREFIX = "plugin:android-updater|";
     const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
     const CHANNEL_KEY = "androidUpdateChannel";
+    const PENDING_UPDATE_PREFIX = "androidUpdatePendingRelease:";
     let updatePromise = null;
+    let updatePromiseChannel = null;
     let notificationPromise = null;
+    let notificationChannel = null;
 
     function readStorage(key, fallback) {
         try {
@@ -37,6 +40,26 @@
 
     function getUpdateChannel() {
         return normalizeChannel(readStorage(CHANNEL_KEY, "stable")) || "stable";
+    }
+
+    function getPendingUpdate(channel = getUpdateChannel()) {
+        const normalized = normalizeChannel(channel);
+        if (!normalized) return null;
+        const pending = readStorage(PENDING_UPDATE_PREFIX + normalized, null);
+        return pending &&
+            typeof pending === "object" &&
+            pending.updateAvailable === true
+            ? pending
+            : null;
+    }
+
+    function getLastUpdateCheckAt(channel = getUpdateChannel()) {
+        const normalized = normalizeChannel(channel);
+        if (!normalized) return 0;
+        const timestamp = Number(
+            readStorage("androidUpdateLastCheckAt:" + normalized, 0),
+        );
+        return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 0;
     }
 
     function sendDiagnostic(level, message, details = {}) {
@@ -126,14 +149,20 @@
         if (!normalized) {
             return Promise.reject(new Error("Canal de atualização inválido."));
         }
-        if (notificationPromise) return notificationPromise;
+        if (notificationPromise && notificationChannel === normalized) {
+            return notificationPromise;
+        }
         const operation = call(UPDATE_PREFIX + "configureNotifications", {
             channel: normalized,
         });
         const wrapped = operation.finally(() => {
-            if (notificationPromise === wrapped) notificationPromise = null;
+            if (notificationPromise === wrapped) {
+                notificationPromise = null;
+                notificationChannel = null;
+            }
         });
         notificationPromise = wrapped;
+        notificationChannel = normalized;
         return wrapped;
     }
 
@@ -151,10 +180,12 @@
             }
             return null;
         }
-        if (updatePromise) return updatePromise;
+        if (updatePromise && updatePromiseChannel === normalized) {
+            return updatePromise;
+        }
 
         const lastCheckKey = "androidUpdateLastCheckAt:" + normalized;
-        const lastCheck = Number(readStorage(lastCheckKey, 0));
+        const lastCheck = getLastUpdateCheckAt(normalized);
         const now = Date.now();
         if (
             !manual &&
@@ -171,13 +202,21 @@
                 channel: normalized,
             });
             writeStorage(lastCheckKey, Date.now());
+            writeStorage(
+                PENDING_UPDATE_PREFIX + normalized,
+                result?.updateAvailable === true ? result : null,
+            );
             return result;
         })();
         updatePromise = operation;
+        updatePromiseChannel = normalized;
         try {
             return await operation;
         } finally {
-            if (updatePromise === operation) updatePromise = null;
+            if (updatePromise === operation) {
+                updatePromise = null;
+                updatePromiseChannel = null;
+            }
         }
     }
 
@@ -209,7 +248,7 @@
         );
     }
 
-    function downloadAndInstall({
+    async function downloadAndInstall({
         channel = getUpdateChannel(),
         expectedTagName,
         expectedVersionCode,
@@ -224,7 +263,7 @@
         ) {
             throw new Error("Identificador da atualização inválido.");
         }
-        return call(
+        const result = await call(
             UPDATE_PREFIX + "downloadAndInstall",
             {
                 channel: normalized,
@@ -233,6 +272,29 @@
             },
             "updater_download_install",
         );
+        if (result?.permissionRequired !== true) {
+            writeStorage(PENDING_UPDATE_PREFIX + normalized, null);
+        }
+        return result;
+    }
+
+    function listenDownloadProgress(handler) {
+        if (typeof handler !== "function") {
+            return Promise.reject(new TypeError("Handler de progresso inválido."));
+        }
+        const listen = host.event?.listen?.bind(host.event);
+        if (typeof listen !== "function") {
+            return Promise.reject(
+                new Error("Eventos do runtime Tauri não estão disponíveis."),
+            );
+        }
+        return listen(UPDATE_PREFIX + "download-progress", (event) => {
+            const payload =
+                event?.payload && typeof event.payload === "object"
+                    ? event.payload
+                    : {};
+            handler(payload);
+        });
     }
 
     window.addEventListener("error", (event) => {
@@ -285,8 +347,11 @@
         ready,
         getUpdateChannel,
         setUpdateChannel,
+        getPendingUpdate,
+        getLastUpdateCheckAt,
         configureNotifications,
         checkUpdate,
+        listenDownloadProgress,
         requestNotificationPermission,
         requestInstallPermission,
         getSignatureDiagnostics,
