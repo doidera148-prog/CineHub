@@ -1,0 +1,49 @@
+name: Temporary format Android rebuild bootstrap
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - ".github/workflows/temporary-format-index.yml"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  format-and-remove:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+
+      - name: Formatar HTML, remover o workflow temporário e validar o diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinehub-format-tools" --no-save --no-audit --no-fund prettier@3.6.2
+          "$RUNNER_TEMP/cinehub-format-tools/node_modules/.bin/prettier" --write web/index.html
+          git diff --check
+          git rm .github/workflows/temporary-format-index.yml
+          git add web/index.html
+          git diff --cached --check
+          changed="$(git diff --cached --name-only | sort)"
+          expected="$(printf '%s\\n' \
+            '.github/workflows/temporary-format-index.yml' \
+            'web/index.html' | sort)"
+          test "$changed" = "$expected"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style(android): format rebuild bootstrap"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/dispatches" \
+            -f ref="$GITHUB_REF_NAME"
