@@ -5754,7 +5754,7 @@ internal fun CineHubTvSessionScreen(
                                                     },
                                                     scale = TvCardDefaults.scale(
                                                         focusedScale =
-                                                            CINEHUB_TV_CATALOG_FOCUSED_SCALE
+                                                        CINEHUB_TV_CATALOG_FOCUSED_SCALE
                                                     ),
                                                     image = {
                                                         CineHubTvCatalogImage(
@@ -5771,7 +5771,10 @@ internal fun CineHubTvSessionScreen(
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier
-                                                                .padding(horizontal = displayProfile.catalogCardSpacingDp.dp)
+                                                                .padding(
+                                                                    horizontal = displayProfile
+                                                                        .catalogCardSpacingDp.dp
+                                                                )
                                                                 .testTag(
                                                                     "compose-tv-catalog-title-" +
                                                                         item.id
@@ -5788,7 +5791,10 @@ internal fun CineHubTvSessionScreen(
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier
-                                                                    .padding(horizontal = displayProfile.catalogCardSpacingDp.dp)
+                                                                    .padding(
+                                                                        horizontal = displayProfile
+                                                                            .catalogCardSpacingDp.dp
+                                                                    )
                                                                     .testTag(
                                                                         "compose-tv-catalog-" +
                                                                             "subtitle-${item.id}"
@@ -5800,8 +5806,10 @@ internal fun CineHubTvSessionScreen(
                                                         if (cardFocused && cardHasPreview) {
                                                             CineHubTvCatalogPreview(
                                                                 item = item,
-                                                                horizontalInset = displayProfile.catalogCardSpacingDp.dp,
-                                                                lineSpacing = displayProfile.heroContentSpacingDp.dp
+                                                                horizontalInset = displayProfile
+                                                                    .catalogCardSpacingDp.dp,
+                                                                lineSpacing = displayProfile
+                                                                    .heroContentSpacingDp.dp
                                                             )
                                                         }
                                                     },
@@ -5811,11 +5819,11 @@ internal fun CineHubTvSessionScreen(
                                                         )
                                                         .animateContentSize(
                                                             finishedListener =
-                                                                { initialSize, targetSize ->
+                                                            { initialSize, targetSize ->
                                                                 if (
                                                                     cardFocused &&
                                                                     targetSize.height >
-                                                                        initialSize.height
+                                                                    initialSize.height
                                                                 ) {
                                                                     shouldBringCardIntoView = true
                                                                 }
