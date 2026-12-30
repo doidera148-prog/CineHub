@@ -904,7 +904,7 @@ h2 {
     font-size: 0.75rem;
 }
 
-/* Prévia expansível: painel sobreposto para não reflowar a fileira nem deslocar o D-pad. */
+/* Prévia expansível: painel sobreposto sem alterar a geometria da fileira. */
 .card {
     position: relative;
 }
