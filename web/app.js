@@ -4569,7 +4569,7 @@ async function checkAndroidUpdate({
     manual = false,
     channel = selectedAndroidUpdateChannel,
 } = {}) {
-    if (!IS_ANDROID) return null;
+    if (!IS_ANDROID || !IS_TAURI) return null;
     if (channel !== 'stable' && channel !== 'beta')
         throw new Error('Canal de atualização inválido.');
     if (navigator.onLine === false) {
@@ -6889,25 +6889,14 @@ function requestTelemetryConsent() {
     dialog.showModal();
 }
 
-const androidInterfaceRebuildPending = IS_ANDROID && IS_TAURI;
-if (androidInterfaceRebuildPending) {
-    document.documentElement.classList.add('android-interface-rebuild-pending');
-}
 if (!IS_ANDROID) requestTelemetryConsent();
-if (!androidInterfaceRebuildPending) {
-    installNavigationSounds();
-    startCinematicIntro();
-    window.addEventListener('hashchange', route);
-    route();
-}
+installNavigationSounds();
+startCinematicIntro();
+window.addEventListener('hashchange', route);
+route();
 
-logEvent(
-    'INFO',
-    androidInterfaceRebuildPending
-        ? 'interface Android desativada durante reconstrução'
-        : `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`,
-);
-if (IS_ANDROID) {
+logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
+if (IS_ANDROID && IS_TAURI) {
     void call('plugin:android-updater|configureNotifications', {
         channel: selectedAndroidUpdateChannel,
     }).catch((error) => {
