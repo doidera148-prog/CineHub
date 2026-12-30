@@ -7,7 +7,6 @@ import android.app.Application
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.graphics.Color
 import android.media.MediaCodecList
 import android.net.Uri
@@ -31,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -52,7 +50,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -286,97 +283,11 @@ internal object PlayerFullscreenWindowPolicy {
     }
 }
 
-@InvokeArg
-class ComposeSessionOpenArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeSessionUpdateArgs {
-    lateinit var sessionId: String
-    lateinit var screen: String
-    var revision: Long = 0
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeDetailArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeStreamsArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeSearchResultsArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeLibraryArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeAddonsArgs {
-    var payload: String = ""
-}
-
-@InvokeArg
-class ComposeSettingsArgs {
-    var payload: String = ""
-}
-
-internal enum class ComposeRecoveryLaunchResult {
-    NOT_REQUIRED,
-    ALREADY_PENDING,
-    STARTED,
-    FAILED
-}
-
-/** Centraliza a criação do Intent e a reivindicação/release do relançamento da Activity. */
-internal object ComposeRecoveryActivityLauncher {
-    fun launch(
-        context: Context,
-        recovery: ComposeSessionBridge.RecoveryState,
-        traceId: String,
-        startActivity: (Intent) -> Unit
-    ): ComposeRecoveryLaunchResult {
-        if (!recovery.activityRestartRequired) {
-            return ComposeRecoveryLaunchResult.NOT_REQUIRED
-        }
-        if (!ComposeSessionBridge.claimRecoveryActivityLaunch(recovery.sessionId)) {
-            return ComposeRecoveryLaunchResult.ALREADY_PENDING
-        }
-
-        val intent = Intent(context, CineHubComposeShellActivity::class.java)
-            .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, recovery.sessionId)
-            .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
-        return try {
-            startActivity(intent)
-            Log.i(
-                "CineHubComposeInit",
-                "stage=session_relaunch result=started revision=${recovery.revision}"
-            )
-            ComposeRecoveryLaunchResult.STARTED
-        } catch (error: Exception) {
-            ComposeSessionBridge.releaseRecoveryActivityLaunch(recovery.sessionId)
-            Log.e(
-                "CineHubComposeInit",
-                "stage=session_relaunch result=failed error_type=${error.javaClass.simpleName}"
-            )
-            ComposeRecoveryLaunchResult.FAILED
-        }
-    }
-}
-
-/** Player Android/Google TV em tela cheia, com controles Media3 acessíveis por toque e D-pad. */
+/** Reprodutor nativo Media3 para Android; a interface principal pertence ao WebView Tauri. */
 @TauriPlugin
 class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private companion object {
-        const val COMPOSE_INIT_TAG = "CineHubComposeInit"
+        const val RUNTIME_TAG = "CineHubRuntime"
     }
 
     private val hostActivityClassName = activity.javaClass.name
@@ -484,15 +395,15 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         // PluginManager passes the exact WebView as soon as Wry creates it. Lifecycle callbacks
         // keep the view-tree lookup only as a fallback for an already-attached runtime.
         val webViews = suppliedWebView?.let { listOf(it) }
-            ?: ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
+            ?: RuntimeWebViewLifecycle.findWebViews(activity.window.decorView)
         val webView = webViews.firstOrNull()
         if (webView == null) {
-            Log.w(COMPOSE_INIT_TAG, "stage=runtime_webview_rebind result=deferred source=$source")
+            Log.w(RUNTIME_TAG, "stage=runtime_webview_rebind result=deferred source=$source")
             return
         }
         if (webViews.size > 1) {
             Log.w(
-                COMPOSE_INIT_TAG,
+                RUNTIME_TAG,
                 "stage=runtime_webview_rebind result=multiple_webviews count=${webViews.size}"
             )
         }
@@ -508,16 +419,15 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         if (webViewChanged && previousWebView != null) {
             // Retire the detached JavaScript realm before switching the native bridge.
-            ComposeRuntimeWebViewLifecycle.retire(previousWebView)
+            RuntimeWebViewLifecycle.retire(previousWebView)
         }
         diagnosticWebViewReference = WeakReference(webView)
-        ComposeSessionBridge.registerWebView(webView)
 
         if (activityChanged || webViewChanged || nativeBackCallback == null || forceBackHandler) {
             installNativeBackHandler(activity, webView)
         }
         Log.i(
-            COMPOSE_INIT_TAG,
+            RUNTIME_TAG,
             "stage=runtime_webview_rebind result=accepted source=$source " +
                 "activity_changed=$activityChanged webview_changed=$webViewChanged"
         )
@@ -530,7 +440,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             runtimeWebViewsByActivity.remove(activity)?.get()
         }
         val webViews = (
-            ComposeRuntimeWebViewLifecycle.findWebViews(activity.window.decorView) +
+            RuntimeWebViewLifecycle.findWebViews(activity.window.decorView) +
                 listOfNotNull(trackedWebView)
             ).distinctBy { System.identityHashCode(it) }
         webViews.forEach { webView ->
@@ -545,7 +455,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             nativeBackCallback = null
         }
         Log.i(
-            COMPOSE_INIT_TAG,
+            RUNTIME_TAG,
             "stage=runtime_webview_cleanup source=$source destroyed=${webViews.size}"
         )
     }
@@ -582,524 +492,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         componentActivity.onBackPressedDispatcher.addCallback(componentActivity, callback)
         nativeBackCallback = callback
-    }
-
-    /** Inicia uma única Activity Compose de longa duração e devolve seu identificador. */
-    @Command
-    fun openComposeSession(invoke: Invoke) {
-        Log.i(COMPOSE_INIT_TAG, "stage=open_command_received")
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeSessionOpenArgs::class.java)
-        } catch (error: Exception) {
-            Log.e(
-                COMPOSE_INIT_TAG,
-                "stage=parse_arguments result=rejected " +
-                    "error_type=${error.javaClass.simpleName}"
-            )
-            invoke.reject("payload inválido para abrir a sessão Compose")
-            return
-        }
-        val traceId = runCatching {
-            org.json.JSONObject(args.payload).optString("_diagnosticId")
-        }.getOrNull()?.takeIf {
-            it.matches(Regex("[A-Za-z0-9-]{1,40}"))
-        } ?: "missing"
-        Log.i(
-            COMPOSE_INIT_TAG,
-            "stage=parse_arguments result=accepted trace_id=$traceId " +
-                "payload_chars=${args.payload.length}"
-        )
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            Log.w(
-                COMPOSE_INIT_TAG,
-                "stage=payload_validation result=rejected reason=payload_too_large"
-            )
-            invoke.reject("snapshot inicial Compose excede o limite permitido")
-            return
-        }
-        // A WebView reload creates a fresh JS bridge. Reattach it to the existing
-        // native session instead of opening a second Activity or losing the current screen.
-        val recovery = ComposeSessionBridge.recoveryState()
-        if (recovery != null) {
-            when (
-                ComposeRecoveryActivityLauncher.launch(
-                    activity,
-                    recovery,
-                    traceId
-                ) { intent ->
-                    activity.startActivity(intent)
-                }
-            ) {
-                ComposeRecoveryLaunchResult.FAILED -> {
-                    invoke.reject("não foi possível restaurar a interface Compose")
-                    return
-                }
-                ComposeRecoveryLaunchResult.STARTED -> {
-                    Log.i(
-                        COMPOSE_INIT_TAG,
-                        "stage=session_relaunch requested revision=${recovery.revision}"
-                    )
-                }
-                ComposeRecoveryLaunchResult.ALREADY_PENDING -> {
-                    Log.i(
-                        COMPOSE_INIT_TAG,
-                        "stage=session_relaunch result=already_pending"
-                    )
-                }
-                ComposeRecoveryLaunchResult.NOT_REQUIRED -> Unit
-            }
-            Log.i(
-                COMPOSE_INIT_TAG,
-                "stage=session_recovered result=accepted revision=${recovery.revision} " +
-                    "activity_restart_required=${recovery.activityRestartRequired}"
-            )
-            invoke.resolve(
-                JSObject().apply {
-                    put("sessionId", recovery.sessionId)
-                    put("revision", recovery.revision)
-                    put("screen", recovery.screen)
-                    put("snapshot", recovery.payload)
-                    put("resumed", true)
-                }
-            )
-            return
-        }
-        val sessionId = ComposeSessionBridge.newSessionId()
-        if (!ComposeSessionBridge.beginSession(sessionId, args.payload)) {
-            Log.e(COMPOSE_INIT_TAG, "stage=begin_session result=rejected trace_id=$traceId")
-            invoke.reject("runtime WebView ainda não está associado à ponte Compose")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_SESSION_ID, sessionId)
-                .putExtra(CineHubComposeShellActivity.EXTRA_DIAGNOSTIC_TRACE_ID, traceId)
-            Log.i(COMPOSE_INIT_TAG, "stage=start_activity requested trace_id=$traceId")
-            activity.startActivity(intent)
-            Log.i(COMPOSE_INIT_TAG, "stage=start_activity result=accepted trace_id=$traceId")
-            invoke.resolve(
-                JSObject().apply {
-                    put("sessionId", sessionId)
-                    put("revision", ComposeSessionBridge.INITIAL_SNAPSHOT_REVISION)
-                    put("screen", "home")
-                    put("resumed", false)
-                }
-            )
-        } catch (error: Exception) {
-            Log.e(
-                COMPOSE_INIT_TAG,
-                "stage=start_activity result=failed trace_id=$traceId " +
-                    "error_type=${error.javaClass.simpleName}"
-            )
-            ComposeSessionBridge.cancelSession(sessionId)
-            invoke.reject("não foi possível iniciar a sessão Compose")
-        }
-    }
-
-    /** Atualiza um snapshot sem recriar a Activity nem reiniciar a sessão nativa. */
-    @Command
-    fun updateComposeSession(invoke: Invoke) {
-        val args = try {
-            invoke.parseArgs(ComposeSessionUpdateArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("argumentos inválidos para atualizar a sessão Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS ||
-            args.revision <= 0 ||
-            !ComposeSessionScreenPolicy.accepts(args.screen) ||
-            !args.sessionId.matches(Regex("[A-Za-z0-9_-]{16,64}"))
-        ) {
-            invoke.reject("snapshot Compose fora dos limites permitidos")
-            return
-        }
-        if (!ComposeSessionBridge.updateSnapshot(
-                args.sessionId,
-                args.revision,
-                args.screen,
-                args.payload
-            )
-        ) {
-            invoke.reject("sessão Compose inexistente ou encerrada")
-            return
-        }
-        invoke.resolve(JSObject().apply { put("updated", true) })
-    }
-
-    /** Abre a tela de pesquisa Compose; a consulta é executada pelo comando Rust existente. */
-    @Command
-    fun openComposeSearch(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_MODE, true)
-            startActivityForResult(invoke, intent, "onComposeSearchResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir a pesquisa Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeSearchResult(invoke: Invoke, result: ActivityResult) {
-        if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(JSObject().apply { put("submitted", false) })
-            return
-        }
-        val query = ComposeSearchPolicy.normalizeQuery(
-            result.data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SEARCH_QUERY)
-        )
-        if (query == null) {
-            invoke.resolve(JSObject().apply { put("submitted", false) })
-            return
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("submitted", true)
-                put("query", query)
-            }
-        )
-    }
-
-    /** Exibe no Compose os resultados já obtidos pelo comando Rust search. */
-    @Command
-    fun openComposeSearchResults(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeSearchResultsArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para resultados da pesquisa Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("resultados da pesquisa Compose excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_SEARCH_RESULTS_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeSearchResultsResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir os resultados da pesquisa Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeSearchResultsResult(invoke: Invoke, result: ActivityResult) {
-        if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(JSObject().apply { put("selected", false) })
-            return
-        }
-        val data = result.data
-        val selection = ComposeDetailSelectionPolicy.normalize(
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
-        )
-        if (selection == null) {
-            invoke.reject("seleção de resultado da pesquisa inválida")
-            return
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("selected", true)
-                put("id", selection.id)
-                put("kind", selection.kind)
-                put("contentKind", selection.contentKind)
-            }
-        )
-    }
-
-    /** Abre o gerenciador de addons Compose; o backend Rust executa as operações. */
-    @Command
-    fun openComposeAddons(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeAddonsArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para Addons Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("dados de Addons Compose excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(
-                activity,
-                CineHubComposeShellActivity::class.java
-            ).putExtra(CineHubComposeShellActivity.EXTRA_ADDONS_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeAddonsResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir Addons Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeAddonsResult(invoke: Invoke, result: ActivityResult) {
-        val data = result.data
-        val action = if (result.resultCode == Activity.RESULT_OK) {
-            data?.getStringExtra(
-                CineHubComposeShellActivity.EXTRA_ADDONS_ACTION
-            )
-        } else {
-            null
-        }
-        val url = if (result.resultCode == Activity.RESULT_OK) {
-            data?.getStringExtra(
-                CineHubComposeShellActivity.EXTRA_ADDONS_URL
-            )
-        } else {
-            null
-        }
-        val normalized = if (action.isNullOrBlank() && url.isNullOrBlank()) {
-            null
-        } else {
-            ComposeAddonActionPolicy.normalize(
-                action,
-                url
-            )
-        }
-        if ((!action.isNullOrBlank() || !url.isNullOrBlank()) && normalized == null) {
-            invoke.reject("ação ou endereço de addon inválido")
-            return
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("action", normalized?.action ?: "")
-                put("url", normalized?.url ?: "")
-            }
-        )
-    }
-
-    /** Abre configurações Compose com snapshot de preferências locais. */
-    @Command
-    fun openComposeSettings(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeSettingsArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para Configurações Compose")
-            return
-        }
-        if (args.payload.length > 2_000) {
-            invoke.reject("preferências Compose excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeSettingsResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir Configurações Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeSettingsResult(invoke: Invoke, result: ActivityResult) {
-        val data = result.data
-        val settingsResult = ComposeSettingsResultPolicy.normalize(
-            result.resultCode == Activity.RESULT_OK,
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_ACTION),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_SETTINGS_RESULT)
-        )
-        invoke.resolve(
-            JSObject().apply {
-                put("action", settingsResult?.action ?: "")
-                put("settings", settingsResult?.payload ?: "")
-            }
-        )
-    }
-
-    /** Exibe os favoritos locais em Compose; o frontend continua persistindo as alterações. */
-    @Command
-    fun openComposeLibrary(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeLibraryArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para a Biblioteca Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("dados da Biblioteca Compose excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeLibraryResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir a Biblioteca Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeLibraryResult(invoke: Invoke, result: ActivityResult) {
-        val data = result.data
-        val removedId = if (result.resultCode == Activity.RESULT_OK) {
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_LIBRARY_REMOVE_ID)
-        } else {
-            null
-        }
-        val selection = if (result.resultCode == Activity.RESULT_OK && removedId.isNullOrBlank()) {
-            ComposeDetailSelectionPolicy.normalize(
-                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
-                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-                data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
-            )
-        } else {
-            null
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("removedId", removedId ?: "")
-                put("selected", selection != null)
-                if (selection != null) {
-                    put("id", selection.id)
-                    put("kind", selection.kind)
-                    put("contentKind", selection.contentKind)
-                }
-            }
-        )
-    }
-
-    /** Exibe fontes em Compose; URLs e tokens permanecem no processo Rust/WebView. */
-    @Command
-    fun openComposeStreams(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeStreamsArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para fontes Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("lista de fontes Compose excede o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_STREAMS_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeStreamsResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir a seleção de fontes Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeStreamsResult(invoke: Invoke, result: ActivityResult) {
-        if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(JSObject().apply { put("selected", false) })
-            return
-        }
-        val data = result.data
-        val action = data?.getStringExtra(CineHubComposeShellActivity.EXTRA_STREAM_ACTION)
-        val index = data?.getIntExtra(CineHubComposeShellActivity.EXTRA_STREAM_INDEX, -1) ?: -1
-        if (action == "retry" && index == -1) {
-            invoke.resolve(JSObject().apply { put("action", "retry") })
-            return
-        }
-        if (action !in setOf("play", "external") ||
-            index !in 0 until CineHubComposeShellActivity.MAX_STREAMS
-        ) {
-            invoke.reject("seleção de fonte Compose inválida")
-            return
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("selected", true)
-                put("index", index)
-                put("action", action)
-            }
-        )
-    }
-
-    /** Abre detalhes Compose usando o snapshot já resolvido pelo comando Rust meta. */
-    @Command
-    fun openComposeDetail(invoke: Invoke) {
-        val activity = currentHostActivity()
-        if (activity == null) {
-            invoke.reject("Activity principal do Android não está disponível")
-            return
-        }
-        val args = try {
-            invoke.parseArgs(ComposeDetailArgs::class.java)
-        } catch (_: Exception) {
-            invoke.reject("dados inválidos para detalhes Compose")
-            return
-        }
-        if (args.payload.length > CineHubComposeShellActivity.MAX_PAYLOAD_CHARS) {
-            invoke.reject("dados de detalhes Compose excedem o limite permitido")
-            return
-        }
-        try {
-            val intent = Intent(activity, CineHubComposeShellActivity::class.java)
-                .putExtra(CineHubComposeShellActivity.EXTRA_DETAIL_PAYLOAD, args.payload)
-            startActivityForResult(invoke, intent, "onComposeDetailResult")
-        } catch (_: Exception) {
-            invoke.reject("não foi possível abrir detalhes Compose")
-        }
-    }
-
-    @ActivityCallback
-    fun onComposeDetailResult(invoke: Invoke, result: ActivityResult) {
-        if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(JSObject().apply { put("selected", false) })
-            return
-        }
-        val data = result.data
-        val action = data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ACTION)
-        if (action !in setOf("sources", "episode")) {
-            invoke.reject("ação de detalhes Compose inválida")
-            return
-        }
-        val selection = ComposeDetailSelectionPolicy.normalize(
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_ID),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_DETAIL_KIND),
-            data?.getStringExtra(CineHubComposeShellActivity.EXTRA_CONTENT_KIND)
-        )
-        if (selection == null) {
-            invoke.reject("seleção de detalhes Compose inválida")
-            return
-        }
-        invoke.resolve(
-            JSObject().apply {
-                put("selected", true)
-                put("action", action)
-                put("id", selection.id)
-                put("kind", selection.kind)
-                put("contentKind", selection.contentKind)
-            }
-        )
     }
 
     /**
@@ -1260,7 +652,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
      * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
      */
     override fun load(webView: WebView) {
-        Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_entered")
+        Log.i(RUNTIME_TAG, "stage=plugin_load_entered")
         super.load(webView)
         registerRuntimeLifecycleCallbacks(
             webView.context.applicationContext as Application
@@ -1275,11 +667,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             ?: currentHostActivity()
         if (activity == null) {
             Log.e(
-                COMPOSE_INIT_TAG,
+                RUNTIME_TAG,
                 "stage=plugin_load result=deferred reason=host_activity_unavailable"
             )
-            ComposeSessionBridge.registerWebView(webView)
-            diagnosticWebViewReference = WeakReference(webView)
+                diagnosticWebViewReference = WeakReference(webView)
             return
         }
         // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
@@ -1294,11 +685,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 installNativeBackHandler(activeHost, webView)
             }
         }
-        Log.i(COMPOSE_INIT_TAG, "stage=plugin_load_completed")
+        Log.i(RUNTIME_TAG, "stage=plugin_load_completed")
     }
 
     override fun onWebViewDestroyed(webView: WebView) {
-        ComposeSessionBridge.unregisterWebView(webView)
         if (currentDiagnosticWebView() === webView) {
             diagnosticWebViewReference = null
             nativeBackCallback?.remove()
@@ -1306,9 +696,9 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         // The manager calls this before a replacement is loaded. Destroy here so a WebView
         // replaced without Activity recreation cannot keep an orphaned JavaScript realm alive.
-        ComposeRuntimeWebViewLifecycle.retireAndDestroy(webView) { destroyed ->
+        RuntimeWebViewLifecycle.retireAndDestroy(webView) { destroyed ->
             Log.i(
-                COMPOSE_INIT_TAG,
+                RUNTIME_TAG,
                 "stage=runtime_webview_destroyed source=plugin_manager destroyed=$destroyed"
             )
         }
@@ -1316,7 +706,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     }
 
     override fun onWebViewReplaced() {
-        currentDiagnosticWebView()?.let(ComposeSessionBridge::unregisterWebView)
         diagnosticWebViewReference = null
         nativeBackCallback?.remove()
         nativeBackCallback = null
@@ -1356,9 +745,8 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     }
 
     private fun openPlayer(invoke: Invoke, args: PlayArgs) {
-        // A Compose shell is the visible Activity; host PlayerView/Dialog there rather than
-        // attaching a window to the hidden Tauri Activity underneath it.
-        val playerActivity = ComposeSessionBridge.foregroundActivity() ?: currentHostActivity()
+        // Host Media3's native player UI on the active Tauri Activity.
+        val playerActivity = currentHostActivity()
         if (playerActivity == null) {
             invoke.reject("Nenhuma Activity Android está disponível para abrir o player")
             return
@@ -1583,23 +971,27 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         val nextEpisodeLabel = args.nextEpisodeLabel?.trim()
             ?.takeIf { NextEpisodeAutoPlayPolicy.hasNextEpisode(it) }
         var playbackEnded = false
-        val composeSessionId = ComposeSessionBridge.recoveryState()?.sessionId
         val playbackSessionId = args.progressSessionId?.takeIf {
             it.matches(Regex("[A-Za-z0-9_-]{16,64}"))
         }
         var progressPublishingActive = true
         fun publishPlayerProgress(ended: Boolean = playbackEnded) {
             if (!progressPublishingActive) return
-            val sessionId = composeSessionId ?: return
             val playbackId = playbackSessionId ?: return
-            ComposeSessionBridge.emitPlayerProgress(
-                sessionId = sessionId,
-                playbackId = playbackId,
-                positionMs = player.currentPosition.coerceAtLeast(0L),
-                durationMs = player.duration.takeIf { it > 0L } ?: 0L,
-                paused = !player.playWhenReady,
-                ended = ended
-            )
+            val webView = currentDiagnosticWebView() ?: return
+            val payload = org.json.JSONObject()
+                .put("playbackId", playbackId)
+                .put("positionMs", player.currentPosition.coerceAtLeast(0L))
+                .put("durationMs", player.duration.takeIf { it > 0L } ?: 0L)
+                .put("paused", !player.playWhenReady)
+                .put("ended", ended)
+            val script =
+                "window.dispatchEvent(new CustomEvent('cinehub:native-player-progress',{detail:$payload}))"
+            webView.post {
+                if (currentDiagnosticWebView() === webView) {
+                    webView.evaluateJavascript(script, null)
+                }
+            }
         }
         val progressTick = object : Runnable {
             override fun run() {

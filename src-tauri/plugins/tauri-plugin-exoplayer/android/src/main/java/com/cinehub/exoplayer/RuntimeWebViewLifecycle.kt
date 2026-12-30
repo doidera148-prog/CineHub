@@ -9,9 +9,9 @@ import android.webkit.WebView
  *
  * Tauri 2 keeps plugin instances process-wide and does not call Plugin.load() again for a
  * replacement WebView. The ExoPlayer plugin therefore discovers the new WebView from the
- * recreated Tauri Activity and explicitly rebinds its session bridge.
+ * recreated Tauri Activity and explicitly rebinds its WebView and native back handler.
  */
-internal object ComposeRuntimeWebViewLifecycle {
+internal object RuntimeWebViewLifecycle {
     private const val RETIRE_SCRIPT = "window.__CINEHUB_RETIRE_RUNTIME__?.() === true"
 
     fun findWebViews(root: View): List<WebView> {

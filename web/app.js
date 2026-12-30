@@ -38,20 +38,11 @@ const esc = (s) =>
             })[c],
     );
 
-// O modo web ainda não tem equivalência para os comandos nativos Rust/Tauri.
-console.info(
-    '[CineHubComposeInit] stage=web_app_bootstrap android=' +
-        /Android/i.test(navigator.userAgent) +
-        ' tauriInvoke=' +
-        (typeof window.__TAURI__?.core?.invoke === 'function'),
-);
-// Não simule sucesso: a PWA mostra uma tela de compatibilidade até a API web existir.
 const IS_TAURI = typeof window.__TAURI__?.core?.invoke === 'function';
 let nativeRuntimeRetired = false;
 window.__CINEHUB_RETIRE_RUNTIME__ = () => {
     if (nativeRuntimeRetired) return false;
     nativeRuntimeRetired = true;
-    window.CineHubNative?.retireRuntime?.();
     window.dispatchEvent(new Event('cinehub:runtime-retired'));
     return true;
 };
@@ -289,1410 +280,6 @@ if (document.readyState === 'loading') {
     installImageProxyObserver();
 }
 
-// Correlaciona a inicialização Compose entre JavaScript, Rust/Tauri e o plugin Android.
-let composeInitTraceSequence = 0;
-const composeInitTraceId =
-    globalThis.crypto?.randomUUID?.() ||
-    `cinehub-${Date.now().toString(36)}-${(++composeInitTraceSequence).toString(36)}`;
-const traceComposeInit = async (stage) => {
-    if (!IS_TAURI || !/Android/i.test(navigator.userAgent)) return;
-    try {
-        await invoke('compose_init_trace', {
-            stage,
-            traceId: composeInitTraceId,
-        });
-    } catch {
-        // Diagnóstico nunca pode bloquear ou alterar a inicialização da interface.
-    }
-};
-void traceComposeInit('frontend_bootstrap');
-
-/** Bounded, session-scoped bridge used by the Android-native Compose shell. */
-
-const MAX_PENDING_NATIVE_COMPOSE_EVENTS = 64;
-let nativeComposeEventQueue = {
-    generation: 0,
-    promise: Promise.resolve(),
-    pending: 0,
-};
-
-function resetNativeComposeEventQueue(generation) {
-    nativeComposeEventQueue = {
-        generation,
-        promise: Promise.resolve(),
-        pending: 0,
-    };
-}
-
-function isCurrentComposeEvent(event) {
-    return Boolean(
-        event &&
-        event.sessionId === window.CineHubNative?.sessionId &&
-        event.generation === window.CineHubNative?.sessionGeneration
-    );
-}
-
-window.addEventListener('cinehub:native-session-event', (event) => {
-    const queuedEvent = event.detail;
-    const queue = nativeComposeEventQueue;
-    queue.pending += 1;
-    queue.promise = queue.promise
-        .then(async () => {
-            if (!isCurrentComposeEvent(queuedEvent)) return;
-            await handleNativeComposeEvent(queuedEvent);
-        })
-        .catch((error) => {
-            logEvent(
-                'WARN',
-                'evento da sessão Compose não pôde ser processado',
-                {
-                    source: 'native_ui',
-                    component: 'compose_session',
-                    phase: 'event_dispatch',
-                    codeRef: 'web.app.compose_session.event_dispatch',
-                },
-            );
-            console.warn('[CineHub] Compose event dispatch failed:', error);
-        })
-        .finally(() => {
-            queue.pending = Math.max(0, queue.pending - 1);
-        });
-});
-
-async function loadComposeAddons(message = '', expectedSessionContext = null) {
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-    let response;
-    try {
-        response = await call('list_addons');
-    } catch (error) {
-        logEvent(
-            'WARN',
-            'não foi possível carregar a lista de addons Compose',
-            {
-                source: 'native_ui',
-                component: 'compose_addons',
-                phase: 'load',
-                codeRef: 'web.app.compose_addons.load',
-                telemetryReported: error?.telemetryReported === true,
-            },
-        );
-        if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-        window.CineHubNative.addonUrls = Object.create(null);
-        await window.CineHubNative.updateSession('addons', {
-            title: 'Addons',
-            installed: [],
-            community: [],
-            message:
-                'Não foi possível carregar os addons. Verifique a conexão e tente novamente.',
-        }, expectedSessionContext);
-        return;
-    }
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-    const installed = (Array.isArray(response) ? response : []).slice(0, 80);
-    const urls = Object.create(null);
-    const installedItems = installed
-        .map((entry, index) => {
-            const id = 'installed-' + index;
-            const url = String(entry?.transportUrl || '')
-                .trim()
-                .slice(0, 2_048);
-            if (url) urls[id] = url;
-            return {
-                id,
-                name: String(entry?.manifest?.name || 'Addon').slice(0, 100),
-                description: String(entry?.manifest?.description || '').slice(
-                    0,
-                    280,
-                ),
-            };
-        })
-        .filter((entry) => urls[entry.id]);
-    const communityItems = COMMUNITY_ADDONS.slice(0, 40)
-        .map((addon, index) => {
-            const id = 'community-' + index;
-            const url = String(addon.url || '')
-                .trim()
-                .slice(0, 2_048);
-            if (url) urls[id] = url;
-            const isInstalled = installed.some(
-                (entry) =>
-                    entry?.manifest?.id === addon.id ||
-                    entry?.transportUrl === url,
-            );
-            return {
-                id,
-                name: String(addon.name || 'Addon').slice(0, 100),
-                description: String(addon.description || '').slice(0, 280),
-                installed: isInstalled,
-            };
-        })
-        .filter((entry) => urls[entry.id]);
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-    window.CineHubNative.addonUrls = urls;
-    await window.CineHubNative.updateSession('addons', {
-        title: 'Addons',
-        installed: installedItems,
-        community: communityItems,
-        message: String(message || '').slice(0, 240),
-    }, expectedSessionContext);
-}
-
-async function loadComposeSettings(
-    message = '',
-    { refreshDiagnostics = true, refreshTorrentStats = true } = {},
-    expectedSessionContext = null,
-) {
-    const release = pendingAndroidUpdate;
-    let updateStatus = '';
-    if (androidUpdateChecking) updateStatus = 'Consultando atualizações…';
-    else if (androidUpdateInstallInProgress)
-        updateStatus = 'Baixando e verificando o APK…';
-    else if (androidUpdateStatusOverride)
-        updateStatus = androidUpdateStatusOverride;
-    else if (androidUpdateCheckError)
-        updateStatus = 'Falha na consulta: ' + androidUpdateCheckError;
-    else if (release?.updateAvailable)
-        updateStatus =
-            'Disponível: ' +
-            String(release.releaseName || release.tagName || 'Nova versão') +
-            ' · versionCode ' +
-            String(release.latestVersionCode || '');
-    else if (
-        lastAndroidUpdateResult &&
-        !lastAndroidUpdateResult.updateAvailable
-    )
-        updateStatus =
-            'O CineHub está atualizado (' +
-            String(
-                lastAndroidUpdateResult.currentVersionName || 'versão atual',
-            ) +
-            ').';
-    let updateDiagnostic = composeUpdateDiagnosticCache;
-    if (refreshDiagnostics || !composeUpdateDiagnosticCached) {
-        try {
-            const result = await call(
-                'plugin:android-updater|getSignatureDiagnostics',
-            );
-            updateDiagnostic = String(result?.diagnostic || '')
-                .replace(/https?:\/\/\S+/gi, '[url omitida]')
-                .replace(
-                    /(?:[A-Za-z]:\\|\/(?:data|storage|sdcard|home|Users|tmp|cache)\/)[^\s,;]*/gi,
-                    '[caminho omitido]',
-                )
-                .replace(/\b[^\s/@:]+:[^\s/@]+@/g, '[credenciais omitidas]@')
-                .slice(0, 1_800);
-        } catch {
-            updateDiagnostic = 'Diagnóstico indisponível no momento.';
-        }
-        composeUpdateDiagnosticCache = updateDiagnostic;
-        composeUpdateDiagnosticCached = true;
-    }
-
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-    const showTorrentStats = store.get('showTorrentStats', false) === true;
-    let torrentStats = null;
-    if (showTorrentStats) {
-        if (refreshTorrentStats || composeTorrentStatsCache === null) {
-            try {
-                const stats = await call('torrent_stats');
-                composeTorrentStatsCache = {
-                    active: stats?.active === true,
-                    download: formatRate(stats?.downloadSpeedBytes),
-                    upload: formatRate(stats?.uploadSpeedBytes),
-                    peers: Math.max(0, Number(stats?.peers) || 0),
-                    peersSeen: Math.max(0, Number(stats?.peersSeen) || 0),
-                    downloaded: formatBytes(stats?.downloadedBytes),
-                    total: formatBytes(stats?.totalBytes),
-                    state: String(stats?.state || '').slice(0, 64),
-                    error: String(stats?.error || '').slice(0, 160),
-                };
-            } catch {
-                composeTorrentStatsCache = {
-                    active: false,
-                    error: 'Não foi possível consultar as estatísticas neste momento.',
-                };
-            }
-        }
-        torrentStats = composeTorrentStatsCache;
-    } else {
-        composeTorrentStatsCache = null;
-    }
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
-    await window.CineHubNative.updateSession('settings', {
-        title: 'Configurações',
-        theme: themePref(),
-        subtitleLanguage: subPref(),
-        skipSegments: skipPref(),
-        telemetryEnabled: window.CineHubTelemetry?.isEnabled() === true,
-        showTorrentStats,
-        torrentStats,
-        updateChannel: selectedAndroidUpdateChannel,
-        updateStatus: String(
-            updateStatus || 'Toque em Verificar para consultar atualizações.',
-        ).slice(0, 320),
-        updateNotes: String(release?.releaseNotes || '').slice(0, 1_000),
-        updateAvailable: release?.updateAvailable === true,
-        updatePermissionRequired: androidUpdatePermissionRequired,
-        updateBusy: androidUpdateChecking || androidUpdateInstallInProgress,
-        updateDownloading: androidUpdateInstallInProgress,
-        updateProgress: androidUpdateProgress,
-        updateDiagnostic,
-        message: String(message || '').slice(0, 240),
-    }, expectedSessionContext);
-}
-
-async function handleNativeComposeEvent(event) {
-    if (!isCurrentComposeEvent(event)) return;
-    const sessionContext = {
-        sessionId: event.sessionId,
-        generation: event.generation,
-    };
-    const payload =
-        event?.payload && typeof event.payload === 'object'
-            ? event.payload
-            : {};
-    const update = (screen, data) =>
-        window.CineHubNative.updateSession(screen, data, sessionContext);
-    const buildRows = (rows) => ({
-        rows: (Array.isArray(rows) ? rows : []).slice(0, 18).map((row) => ({
-            title: String(row.title || row.name || 'Catálogo').slice(0, 100),
-            metas: (Array.isArray(row.metas) ? row.metas : [])
-                .slice(0, 12)
-                .map((meta) => ({
-                    id: String(meta.id || '').slice(0, 256),
-                    type: String(meta.type || row.type || '').slice(0, 20),
-                    catalogKind:
-                        meta.catalogKind === 'anime' ||
-                        row.catalogKind === 'anime' ||
-                        row.contentKind === 'anime'
-                            ? 'anime'
-                            : '',
-                    name: String(meta.name || '').slice(0, 120),
-                    releaseInfo: String(meta.releaseInfo || '').slice(0, 40),
-                    poster: isWebUrl(meta.poster)
-                        ? String(meta.poster).slice(0, 2048)
-                        : '',
-                }))
-                .filter(
-                    (meta) =>
-                        meta.id &&
-                        meta.name &&
-                        ['movie', 'series', 'anime'].includes(meta.type),
-                ),
-        })),
-    });
-
-    switch (event.type) {
-        case 'navigate': {
-            const route = String(payload.route || '');
-            if (route === 'back') {
-                window.CineHubNative.pendingStreamSelection = null;
-                const previous = window.CineHubNative.navigationStack.pop();
-                if (previous) {
-                    await update(previous.screen, previous.payload);
-                } else {
-                    const home =
-                        window.CineHubNative.snapshots.home || '{"rows":[]}';
-                    await update('home', home);
-                }
-                if (!previous || previous.screen === 'home') {
-                    await window.CineHubNative.refreshHomeSnapshot?.(sessionContext);
-                }
-            } else if (route === 'home') {
-                window.CineHubNative.navigationStack = [];
-                const home =
-                    window.CineHubNative.snapshots.home || '{"rows":[]}';
-                await update('home', home);
-                await window.CineHubNative.refreshHomeSnapshot?.(sessionContext);
-            } else if (route === 'search') {
-                window.CineHubNative.pushCurrentScreen('search');
-                await update('search', { title: 'Pesquisar', rows: [] });
-            } else if (route === 'library') {
-                window.CineHubNative.pushCurrentScreen('library');
-                const favorites = getFavs().slice(0, 216);
-                const library = buildRows([
-                    {
-                        title: 'Minha biblioteca',
-                        metas: favorites.map((favorite) => ({
-                            id: favorite.id,
-                            type: favorite.type,
-                            catalogKind: favorite.catalogKind,
-                            name: favorite.name,
-                            releaseInfo: favorite.releaseInfo,
-                        })),
-                    },
-                ]);
-                await update('library', {
-                    title: 'Minha biblioteca',
-                    ...library,
-                });
-            } else if (route === 'home_customize') {
-                window.CineHubNative.pushCurrentScreen('home_customize');
-                const homeSnapshot = JSON.parse(
-                    window.CineHubNative.snapshots.home || '{}',
-                );
-                const savedRows = new Map(
-                    (window.CineHubNative.homePreferences?.rows || []).map(
-                        (item) => [item.id, item],
-                    ),
-                );
-                const customizationRows = (window.CineHubNative.homeRows || [])
-                    .slice(0, 18)
-                    .map((row, index) => {
-                        const preference = savedRows.get(row.id);
-                        return {
-                            id: row.id,
-                            title: String(
-                                preference?.title || row.title || 'Catálogo',
-                            ).slice(0, 100),
-                            hidden: preference?.hidden === true,
-                            order: Number.isInteger(preference?.order)
-                                ? preference.order
-                                : index,
-                        };
-                    })
-                    .sort((left, right) => left.order - right.order);
-                await update('home_customize', {
-                    title: 'Personalizar Home',
-                    customizationRows,
-                    telemetryConsentRequired:
-                        homeSnapshot.telemetryConsentRequired === true,
-                });
-            } else if (route === 'addons') {
-                window.CineHubNative.pushCurrentScreen('addons');
-                await loadComposeAddons('', sessionContext);
-            } else if (route === 'settings') {
-                window.CineHubNative.pushCurrentScreen('settings');
-                try {
-                    await call(
-                        'plugin:android-updater|configureNotifications',
-                        { channel: selectedAndroidUpdateChannel },
-                    );
-                } catch (error) {
-                    logEvent(
-                        'WARN',
-                        'não foi possível agendar notificações do atualizador',
-                        {
-                            source: 'application_log',
-                            operation: 'updater',
-                            component: 'android_updater',
-                            phase: 'updater_check_release',
-                            codeRef:
-                                'web.app.compose_updater.configure_notifications',
-                            errorType: error?.name,
-                        },
-                    );
-                }
-                await loadComposeSettings('', {}, sessionContext);
-            }
-            break;
-        }
-        case 'home_catalog_retry': {
-            const kind = String(payload.kind || '');
-            if (
-                !['movie', 'series', 'anime'].includes(kind) ||
-                !isCurrentComposeEvent(sessionContext) ||
-                window.CineHubNative.currentScreen !== 'home'
-            ) {
-                break;
-            }
-            void window.CineHubNative.retryHomeCatalog?.(kind, sessionContext).catch(
-                (error) => {
-                    logEvent(
-                        'WARN',
-                        'retry de catálogo Compose não pôde ser concluído',
-                        {
-                            source: 'native_ui',
-                            component: 'compose_home',
-                            phase: 'catalog_retry',
-                            codeRef: 'web.app.compose_home.retry',
-                            errorType: error?.name || 'unknown',
-                        },
-                    );
-                },
-            );
-            break;
-        }
-        case 'search_submit': {
-            const query = normalizeSearchQuery(payload.query);
-            if (!query) return;
-            try {
-                const result = await call('search', { q: query, kind: null });
-                const rows = buildRows(result?.rows);
-                await update('search', { title: 'Resultados', ...rows });
-            } catch (error) {
-                logEvent('WARN', 'pesquisa Compose falhou', {
-                    source: 'native_ui',
-                    component: 'compose_search',
-                    phase: 'search',
-                    codeRef: 'web.app.compose_search.submit',
-                    telemetryReported: error?.telemetryReported === true,
-                });
-                await update('search', {
-                    title: 'Falha na pesquisa',
-                    rows: [],
-                    message:
-                        'Não foi possível concluir a pesquisa. Verifique a conexão e tente novamente.',
-                });
-            }
-            break;
-        }
-        case 'detail_open': {
-            window.CineHubNative.pushCurrentScreen('details');
-            const id = String(payload.id || '').trim();
-            const kind = String(payload.kind || '');
-            const contentKind = payload.contentKind === 'anime' ? 'anime' : '';
-            if (
-                !id ||
-                id.length > 256 ||
-                !['movie', 'series', 'anime'].includes(kind)
-            )
-                return;
-            if (window.CineHubNative.sessionId) {
-                let meta;
-                try {
-                    ({ meta } = await call('meta', { kind, id }));
-                    if (!isCurrentComposeEvent(sessionContext)) return;
-                } catch (error) {
-                    if (!isCurrentComposeEvent(sessionContext)) return;
-                    logEvent(
-                        'WARN',
-                        'não foi possível carregar os detalhes Compose',
-                        {
-                            source: 'native_ui',
-                            component: 'compose_details',
-                            phase: 'metadata',
-                            codeRef: 'web.app.compose_details.load',
-                            telemetryReported:
-                                error?.telemetryReported === true,
-                        },
-                    );
-                    await update('details', {
-                        id,
-                        kind,
-                        contentKind,
-                        name: 'Título indisponível',
-                        description:
-                            'Não foi possível carregar os detalhes. Verifique a conexão e tente novamente.',
-                        videos: [],
-                    });
-                    return;
-                }
-                if (!meta) {
-                    await update('details', {
-                        id,
-                        kind,
-                        contentKind,
-                        name: 'Título indisponível',
-                        description:
-                            'Não foi possível obter os metadados deste título.',
-                        videos: [],
-                    });
-                    return;
-                }
-                window.CineHubNative.activeDetailMeta = meta;
-                const detail = {
-                    id: String(meta.id || id).slice(0, 256),
-                    kind: String(meta.type || kind).slice(0, 20),
-                    contentKind:
-                        contentKind ||
-                        (meta.catalogKind === 'anime' ? 'anime' : ''),
-                    name: String(meta.name || '').slice(0, 160),
-                    description: String(meta.description || '').slice(0, 1600),
-                    releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
-                    imdbRating: String(meta.imdbRating || '').slice(0, 24),
-                    genres: (Array.isArray(meta.genres) ? meta.genres : [])
-                        .slice(0, 12)
-                        .map((value) => String(value).slice(0, 48)),
-                    videos: (Array.isArray(meta.videos) ? meta.videos : [])
-                        .slice(0, 120)
-                        .filter((video) => video && video.id)
-                        .map((video) => ({
-                            id: String(video.id).slice(0, 256),
-                            title: String(
-                                video.title || video.name || '',
-                            ).slice(0, 160),
-                            season: Number.isInteger(Number(video.season))
-                                ? Number(video.season)
-                                : 0,
-                            episode: Number.isInteger(Number(video.episode))
-                                ? Number(video.episode)
-                                : 0,
-                        })),
-                };
-                await window.CineHubNative.updateSession('details', detail, sessionContext);
-            } else if (IS_ANDROID && IS_TAURI) {
-                showAndroidComposeUnavailable(
-                    'O CineHub não conseguiu conectar a interface nativa ao mecanismo local. Reinicie o aplicativo para tentar novamente.',
-                );
-            } else {
-                const animeContext =
-                    kind === 'anime' || contentKind === 'anime' ? '/anime' : '';
-                location.hash =
-                    '#/detail/' +
-                    encodeURIComponent(kind) +
-                    '/' +
-                    encodeURIComponent(id) +
-                    animeContext;
-            }
-            break;
-        }
-        case 'stream_select': {
-            window.CineHubNative.pushCurrentScreen('streams');
-            const id = String(payload.id || '').trim();
-            const kind = String(payload.kind || '');
-            if (
-                !id ||
-                id.length > 256 ||
-                !['movie', 'series', 'anime'].includes(kind)
-            )
-                return;
-            if (payload.action === 'sources') {
-                try {
-                    const { meta } = await call('meta', { kind, id });
-                    if (!isCurrentComposeEvent(sessionContext)) return;
-                    if (meta) {
-                        await loadStreams(
-                            kind,
-                            id,
-                            meta.name || 'Título',
-                            meta,
-                            sessionContext,
-                        );
-                    } else {
-                        throw new Error('metadata_missing');
-                    }
-                } catch (error) {
-                    if (!isCurrentComposeEvent(sessionContext)) return;
-                    logEvent(
-                        'WARN',
-                        'não foi possível preparar a busca de fontes Compose',
-                        {
-                            source: 'native_ui',
-                            component: 'compose_streams',
-                            phase: 'metadata',
-                            codeRef: 'web.app.compose_streams.metadata',
-                            telemetryReported:
-                                error?.telemetryReported === true,
-                        },
-                    );
-                    window.CineHubNative.pendingStreamSelection = {
-                        streams: [],
-                        subtitles: [],
-                        kind,
-                        id,
-                        label: 'Título',
-                        meta: null,
-                    };
-                    await update('streams', {
-                        heading: 'Fontes',
-                        title: 'Título',
-                        retryLabel: 'Buscar fontes novamente',
-                        errorCount: 0,
-                        options: [],
-                        message:
-                            'Não foi possível preparar a busca de fontes. Tente novamente.',
-                    });
-                }
-            } else if (payload.action === 'episode') {
-                const parent = window.CineHubNative.activeDetailMeta;
-                const episode = Array.isArray(parent?.videos)
-                    ? parent.videos.find((video) => video?.id === id)
-                    : null;
-                const label = episode
-                    ? `${parent.name} · T${seasonNo(episode)}E${episodeNo(episode) ?? ''}`
-                    : 'Episódio';
-                await loadStreams(kind, id, label, {
-                    ...(parent || {}),
-                    type: kind,
-                    seriesId: parent?.id,
-                    name: label,
-                }, sessionContext);
-            }
-            break;
-        }
-        case 'stream_pick': {
-            const index = Number(payload.index);
-            const action = String(payload.action || '');
-            const pending = window.CineHubNative.pendingStreamSelection;
-            if (
-                !pending ||
-                !Number.isInteger(index) ||
-                index < -1 ||
-                index >= pending.streams.length ||
-                !['play', 'external', 'retry'].includes(action) ||
-                (action === 'retry') !== (index === -1)
-            )
-                return;
-            if (action === 'retry') {
-                await loadStreams(
-                    pending.kind,
-                    pending.id,
-                    pending.label,
-                    pending.meta,
-                    sessionContext,
-                );
-                break;
-            }
-            const selectedStream = pending.streams[index];
-            if (!selectedStream) return;
-            if (action === 'external' && isWebUrl(selectedStream.externalUrl)) {
-                window.CineHubNative.pendingStreamSelection = null;
-                await openExternal(selectedStream.externalUrl);
-            } else if (
-                action === 'play' &&
-                (selectedStream.url ||
-                    selectedStream.infoHash ||
-                    selectedStream.hash)
-            ) {
-                window.CineHubNative.pendingStreamSelection = pending;
-                const playback = isTorrentStream(selectedStream)
-                    ? await openTorrentSource(
-                          selectedStream,
-                          pending.label,
-                          pending.id,
-                          pending.meta,
-                          pending.subtitles || [],
-                      )
-                    : await play(
-                          selectedStream,
-                          pending.label,
-                          pending.id,
-                          pending.meta,
-                          pending.subtitles || [],
-                      );
-                if (
-                    playback === false &&
-                    IS_ANDROID &&
-                    IS_TAURI &&
-                    window.CineHubNative.sessionId
-                ) {
-                    const currentSnapshot = JSON.parse(
-                        window.CineHubNative.snapshots.streams || '{}',
-                    );
-                    await update('streams', {
-                        ...currentSnapshot,
-                        message:
-                            'O ExoPlayer não conseguiu iniciar esta fonte. Escolha outra fonte ou tente novamente.',
-                    });
-                } else {
-                    window.CineHubNative.pendingStreamSelection = null;
-                    const previous = window.CineHubNative.navigationStack.pop();
-                    if (previous)
-                        await update(previous.screen, previous.payload);
-                    else
-                        await update(
-                            'home',
-                            window.CineHubNative.snapshots.home ||
-                                '{"rows":[]}',
-                        );
-                }
-            }
-            break;
-        }
-        case 'library_remove': {
-            const id = String(payload.id || '');
-            if (!id || id.length > 256) return;
-            store.set(
-                'favs',
-                getFavs().filter((favorite) => favorite.id !== id),
-            );
-            const favorites = getFavs().slice(0, 216);
-            const rows = buildRows([
-                { title: 'Minha biblioteca', metas: favorites },
-            ]);
-            await update('library', { title: 'Minha biblioteca', ...rows });
-            break;
-        }
-        case 'addon_action': {
-            const action = String(payload.action || '');
-            const addonId = String(payload.addonId || '');
-            const addonUrl = window.CineHubNative.addonUrls?.[addonId];
-            if (
-                !['install', 'remove'].includes(action) ||
-                !addonUrl ||
-                addonUrl.length > 2_048
-            )
-                return;
-            let statusMessage = '';
-            try {
-                if (action === 'install') {
-                    await call('install_addon', { url: addonUrl });
-                    statusMessage = 'Addon instalado.';
-                } else {
-                    await call('remove_addon', { url: addonUrl });
-                    statusMessage = 'Addon removido.';
-                }
-            } catch (error) {
-                statusMessage =
-                    'Não foi possível concluir a operação do addon.';
-                logEvent('WARN', 'operação de addon Compose falhou', {
-                    source: 'native_ui',
-                    component: 'compose_addons',
-                    phase: action,
-                    codeRef: 'web.app.compose_addons.operation',
-                    telemetryReported: error?.telemetryReported === true,
-                });
-            }
-            await loadComposeAddons(statusMessage, sessionContext);
-            break;
-        }
-        case 'addon_manual_install': {
-            const url = String(payload.url || '').trim();
-            if (
-                url.length < 10 ||
-                url.length > 2_048 ||
-                !/^(https?:\/\/|stremio:\/\/)/i.test(url) ||
-                /:\/\/[^/@]+@/.test(url)
-            )
-                return;
-            let statusMessage = '';
-            try {
-                await call('install_addon', { url });
-                statusMessage = 'Addon instalado.';
-            } catch (error) {
-                statusMessage = 'Não foi possível instalar o addon.';
-                logEvent('WARN', 'instalação manual de addon Compose falhou', {
-                    source: 'native_ui',
-                    component: 'compose_addons',
-                    phase: 'install',
-                    codeRef: 'web.app.compose_addons.manual_install',
-                    telemetryReported: error?.telemetryReported === true,
-                });
-            }
-            await loadComposeAddons(statusMessage, sessionContext);
-            break;
-        }
-        case 'updater_action': {
-            const action = String(payload.action || '');
-            const value = String(payload.value || '');
-            let composeMessage = '';
-            try {
-                if (action === 'channel') {
-                    if (!['stable', 'beta'].includes(value)) return;
-                    selectedAndroidUpdateChannel = value;
-                    store.set(ANDROID_UPDATE_CHANNEL_KEY, value);
-                    androidUpdateStatusOverride = `Consultando o canal ${value === 'beta' ? 'Beta' : 'Estável'}…`;
-                    await loadComposeSettings(
-                        '',
-                        {
-                            refreshDiagnostics: false,
-                            refreshTorrentStats: false,
-                        },
-                        sessionContext,
-                    );
-                    await call(
-                        'plugin:android-updater|configureNotifications',
-                        { channel: value },
-                    );
-                    pendingAndroidUpdate = store.get(
-                        androidUpdatePendingKey(value),
-                        null,
-                    );
-                    if (
-                        !pendingAndroidUpdate ||
-                        pendingAndroidUpdate.updateAvailable !== true
-                    )
-                        pendingAndroidUpdate = null;
-                    lastAndroidUpdateResult = null;
-                    androidUpdateCheckError = '';
-                    androidUpdateStatusOverride = '';
-                    androidUpdatePermissionRequired = false;
-                    await checkAndroidUpdate({ manual: true, channel: value });
-                } else if (action === 'check') {
-                    androidUpdateStatusOverride = '';
-                    androidUpdatePermissionRequired = false;
-                    const result = await checkAndroidUpdate({ manual: true });
-                    if (result?.updateAvailable)
-                        toast(
-                            'Nova versão disponível: ' +
-                                String(
-                                    result.releaseName ||
-                                        result.tagName ||
-                                        'CineHub',
-                                ),
-                        );
-                    else toast('O CineHub está atualizado.');
-                } else if (action === 'install') {
-                    let release = pendingAndroidUpdate;
-                    if (!release?.updateAvailable) {
-                        release = await checkAndroidUpdate({ manual: true });
-                    }
-                    if (!release?.updateAvailable) {
-                        toast('Nenhuma atualização disponível.');
-                        await loadComposeSettings('', {}, sessionContext);
-                        return;
-                    }
-                    androidUpdateInstallInProgress = true;
-                    androidUpdateProgress = {
-                        downloadedBytes: 0,
-                        totalBytes: 0,
-                        percent: null,
-                        assetName: '',
-                        phase: 'download',
-                    };
-                    await loadComposeSettings('', {}, sessionContext);
-                    try {
-                        const result = await withBusy(
-                            'Baixando e verificando atualização…',
-                            call('plugin:android-updater|downloadAndInstall', {
-                                channel: selectedAndroidUpdateChannel,
-                                expectedTagName: release.tagName,
-                                expectedVersionCode: release.latestVersionCode,
-                            }),
-                        );
-                        if (result.permissionRequired) {
-                            androidUpdatePermissionRequired = true;
-                            androidUpdateStatusOverride =
-                                'O Android ainda não autorizou instalações desta fonte. Libere a permissão e tente novamente.';
-                        } else {
-                            pendingAndroidUpdate = null;
-                            store.set(
-                                androidUpdatePendingKey(
-                                    selectedAndroidUpdateChannel,
-                                ),
-                                null,
-                            );
-                            androidUpdatePermissionRequired = false;
-                            androidUpdateStatusOverride =
-                                'APK validado e enviado ao instalador oficial. Confirme a atualização na tela do Android.';
-                        }
-                    } catch (error) {
-                        androidUpdateStatusOverride =
-                            'Falha ao preparar a atualização: ' +
-                            String(error?.message || error);
-                        logEvent(
-                            'ERROR',
-                            'falha ao preparar atualização Android',
-                            {
-                                source: 'application_log',
-                                operation: 'updater',
-                                component: 'android_updater',
-                                phase: 'updater_install',
-                                codeRef: 'web.app.compose_updater.install',
-                                errorType: error?.name,
-                            },
-                        );
-                    } finally {
-                        androidUpdateInstallInProgress = false;
-                        androidUpdateProgress = null;
-                        await loadComposeSettings('', {}, sessionContext);
-                    }
-                } else if (action === 'permission') {
-                    const result = await call(
-                        'plugin:android-updater|requestInstallPermission',
-                    );
-                    androidUpdateStatusOverride = result.opened
-                        ? 'Conclua a permissão nas configurações do Android e retorne ao CineHub.'
-                        : 'Permissão liberada. Toque em Atualizar para continuar.';
-                    if (!result.opened) androidUpdatePermissionRequired = false;
-                } else if (action === 'notifications') {
-                    const result = await call(
-                        'plugin:android-updater|requestNotificationPermission',
-                    );
-                    composeMessage = result.granted
-                        ? 'Notificações ativadas.'
-                        : 'Permissão de notificações não concedida.';
-                } else if (
-                    action === 'signature' ||
-                    action === 'copy_signature'
-                ) {
-                    const result = await call(
-                        'plugin:android-updater|getSignatureDiagnostics',
-                    );
-                    const diagnostic = String(result?.diagnostic || '').slice(
-                        0,
-                        1_800,
-                    );
-                    if (action === 'copy_signature' && diagnostic) {
-                        if (navigator.clipboard?.writeText) {
-                            await navigator.clipboard.writeText(diagnostic);
-                        } else {
-                            const field = document.createElement('textarea');
-                            field.value = diagnostic;
-                            field.setAttribute('readonly', '');
-                            field.style.position = 'fixed';
-                            field.style.opacity = '0';
-                            document.body.append(field);
-                            field.select();
-                            const copied = document.execCommand('copy');
-                            field.remove();
-                            if (!copied)
-                                throw new Error(
-                                    'A cópia não foi autorizada pelo sistema.',
-                                );
-                        }
-                        composeMessage = 'Diagnóstico copiado.';
-                    }
-                }
-            } catch (error) {
-                androidUpdateStatusOverride =
-                    'Operação de atualização falhou: ' +
-                    String(error?.message || error);
-                composeMessage =
-                    'A operação do atualizador falhou. Consulte o status acima e tente novamente.';
-                logEvent(
-                    'WARN',
-                    'operação do atualizador Android falhou na sessão Compose',
-                    {
-                        source: 'application_log',
-                        operation: 'updater',
-                        component: 'android_updater',
-                        phase: action,
-                        codeRef: 'web.app.compose_updater.action',
-                        errorType: error?.name,
-                    },
-                );
-            }
-            await loadComposeSettings(composeMessage, {}, sessionContext);
-            break;
-        }
-        case 'telemetry_consent': {
-            const allowed = payload.allowed === 'true';
-            const saved = window.CineHubTelemetry?.setEnabled(allowed) === true;
-            const home = JSON.parse(
-                window.CineHubNative.snapshots.home || '{"rows":[]}',
-            );
-            if (!saved) {
-                // Não esconder o consentimento quando a preferência não foi persistida.
-                // O backend de telemetria continua fail-closed e a escolha pode ser refeita.
-                await update('home', {
-                    ...home,
-                    telemetryConsentRequired: true,
-                    message:
-                        'Não foi possível salvar sua escolha. O consentimento continua pendente e os diagnósticos permanecem desativados.',
-                });
-                break;
-            }
-            await update('home', { ...home, telemetryConsentRequired: false });
-            break;
-        }
-        case 'diagnostics_export': {
-            const exported = await exportDiagnostics();
-            await loadComposeSettings(
-                exported
-                    ? 'Diagnóstico exportado.'
-                    : 'Não foi possível exportar o diagnóstico.',
-                {},
-                sessionContext,
-            );
-            break;
-        }
-        case 'torrent_stats_refresh': {
-            await loadComposeSettings('', {}, sessionContext);
-            break;
-        }
-        case 'home_preferences_save': {
-            let preferences;
-            try {
-                const submitted = JSON.parse(String(payload.preferences || ''));
-                if (!Array.isArray(submitted) || submitted.length > 18)
-                    throw new Error('invalid_rows');
-                const seen = new Set();
-                const normalizedRows = submitted.map((row, order) => {
-                    const id = String(row?.id || '');
-                    const title =
-                        typeof row?.title === 'string'
-                            ? row.title.trim().slice(0, 100)
-                            : '';
-                    if (!/^catalog-[a-f0-9]{16}$/.test(id) || seen.has(id))
-                        throw new Error('invalid_row');
-                    seen.add(id);
-                    return {
-                        id,
-                        hidden: row.hidden === true,
-                        title: title || null,
-                        order,
-                    };
-                });
-                const retainedRows = (
-                    window.CineHubNative.homePreferences?.rows || []
-                ).filter((row) => !seen.has(row.id));
-                preferences = {
-                    rows: [...normalizedRows, ...retainedRows].slice(0, 256),
-                };
-            } catch {
-                toast(
-                    'Não foi possível salvar: a lista de fileiras é inválida.',
-                );
-                break;
-            }
-            try {
-                await call('save_home_preferences', { preferences });
-                window.CineHubNative.homePreferences = preferences;
-                const home = JSON.parse(
-                    window.CineHubNative.snapshots.home || '{"rows":[]}',
-                );
-                const preferenceMap = new Map(
-                    preferences.rows.map((item) => [item.id, item]),
-                );
-                const continueRow = (home.rows || []).find(
-                    (row) => row.id === 'continue-watching',
-                );
-                const catalogRows = (window.CineHubNative.homeRows || [])
-                    .slice(0, 18)
-                    .map((row, index) => {
-                        const preference = preferenceMap.get(row.id);
-                        return {
-                            id: row.id,
-                            title: String(
-                                preference?.title || row.title || 'Catálogo',
-                            ).slice(0, 100),
-                            order: Number.isInteger(preference?.order)
-                                ? preference.order
-                                : 10_000 + index,
-                            hidden: preference?.hidden === true,
-                            metas: (row.metas || [])
-                                .slice(0, 12)
-                                .map((meta) => ({
-                                    id: String(meta.id || '').slice(0, 256),
-                                    type: String(
-                                        meta.type || row.type || '',
-                                    ).slice(0, 20),
-                                    catalogKind:
-                                        meta.catalogKind === 'anime' ||
-                                        row.contentKind === 'anime'
-                                            ? 'anime'
-                                            : '',
-                                    name: String(meta.name || '').slice(0, 120),
-                                    releaseInfo: String(
-                                        meta.releaseInfo || '',
-                                    ).slice(0, 40),
-                                    poster: isWebUrl(meta.poster)
-                                        ? String(meta.poster).slice(0, 2_048)
-                                        : '',
-                                }))
-                                .filter(
-                                    (meta) =>
-                                        meta.id &&
-                                        meta.name &&
-                                        ['movie', 'series', 'anime'].includes(
-                                            meta.type,
-                                        ),
-                                ),
-                        };
-                    })
-                    .filter((row) => !row.hidden)
-                    .sort((left, right) => left.order - right.order);
-                home.rows = [
-                    ...(continueRow ? [continueRow] : []),
-                    ...catalogRows,
-                ];
-                await update('home', home);
-                window.CineHubNative.navigationStack = [];
-                toast('Preferências da Home salvas.');
-            } catch (error) {
-                toast(
-                    'Não foi possível salvar: ' +
-                        String(error?.message || error).slice(0, 160),
-                );
-            }
-            break;
-        }
-        case 'settings_save': {
-            let statusMessage = 'Configurações salvas.';
-            if (['system', 'dark', 'light'].includes(payload.theme)) {
-                store.set('theme', payload.theme);
-                applyTheme(payload.theme);
-            }
-            if (['pt', 'en', 'off'].includes(payload.subtitleLanguage))
-                store.set('subLang', payload.subtitleLanguage);
-            if (
-                payload.skipSegments === 'true' ||
-                payload.skipSegments === 'false'
-            ) {
-                store.set(
-                    'skipSegments',
-                    payload.skipSegments === 'true' ? 'on' : 'off',
-                );
-            }
-            if (
-                payload.showTorrentStats === 'true' ||
-                payload.showTorrentStats === 'false'
-            ) {
-                store.set(
-                    'showTorrentStats',
-                    payload.showTorrentStats === 'true',
-                );
-            }
-            if (
-                payload.telemetryEnabled === 'true' ||
-                payload.telemetryEnabled === 'false'
-            ) {
-                const enabled =
-                    window.CineHubTelemetry?.setEnabled(
-                        payload.telemetryEnabled === 'true',
-                    ) === true;
-                if (payload.telemetryEnabled === 'true' && !enabled) {
-                    statusMessage =
-                        'Não foi possível ativar o envio de diagnósticos. A telemetria permanece desativada.';
-                }
-            }
-            await loadComposeSettings(statusMessage, {}, sessionContext);
-            break;
-        }
-        case 'focus_changed':
-            break;
-        case 'exit':
-            window.CineHubNative.sessionId = null;
-            break;
-        default:
-            break;
-    }
-}
-window.CineHubNative = Object.assign(window.CineHubNative || {}, {
-    sessionId: null,
-    sessionGeneration: 0,
-    lastSequence: 0,
-    updateRevision: 0,
-    snapshots: Object.create(null),
-    currentScreen: 'home',
-    navigationStack: [],
-    activeDetailMeta: null,
-    pendingStreamSelection: null,
-    addonUrls: Object.create(null),
-    retryHomeCatalog: null,
-    refreshHomeSnapshot: null,
-    retireRuntime() {
-        this.sessionId = null;
-        this.sessionGeneration += 1;
-        this.updateRevision += 1;
-        this.lastSequence = 0;
-        this.navigationStack = [];
-        this.activeDetailMeta = null;
-        this.pendingStreamSelection = null;
-        this.addonUrls = Object.create(null);
-        resetNativeComposeEventQueue(this.sessionGeneration);
-        return true;
-    },
-    async openSession(payload) {
-        let normalized = payload;
-        if (typeof normalized === 'string') {
-            try {
-                normalized = JSON.parse(normalized);
-            } catch {
-                /* mantém payload legado */
-            }
-        }
-        if (normalized && typeof normalized === 'object')
-            normalized = await proxyImageFields(normalized);
-        const serialized =
-            typeof normalized === 'string'
-                ? normalized
-                : JSON.stringify(normalized ?? {});
-        const result = await call('plugin:exoplayer|open_compose_session', {
-            payload: serialized,
-        });
-        if (
-            !result?.sessionId ||
-            !/^[A-Za-z0-9_-]{16,64}$/.test(result.sessionId)
-        ) {
-            throw new Error('Identificador de sessão Compose inválido.');
-        }
-        this.sessionId = result.sessionId;
-        this.sessionGeneration = (this.sessionGeneration || 0) + 1;
-        resetNativeComposeEventQueue(this.sessionGeneration);
-        this.lastSequence = 0;
-        this.updateRevision =
-            Number.isSafeInteger(result.revision) && result.revision >= 0
-                ? result.revision
-                : 0;
-        this.currentScreen = 'home';
-        this.navigationStack = [];
-        this.snapshots = Object.create(null);
-        this.activeDetailMeta = null;
-        this.pendingStreamSelection = null;
-        this.addonUrls = Object.create(null);
-        this.snapshots.home = serialized;
-        const recoveredScreen = [
-            'home',
-            'search',
-            'details',
-            'streams',
-            'library',
-            'addons',
-            'settings',
-            'home_customize',
-        ].includes(result.screen)
-            ? result.screen
-            : 'home';
-        const recoveredSnapshot =
-            typeof result.snapshot === 'string' ? result.snapshot : '';
-        if (result.resumed === true && recoveredSnapshot) {
-            this.currentScreen = recoveredScreen;
-            this.snapshots[recoveredScreen] = recoveredSnapshot;
-        }
-        return result.sessionId;
-    },
-    pushCurrentScreen(targetScreen) {
-        if (!this.currentScreen || this.currentScreen === targetScreen) return;
-        const payload = this.snapshots[this.currentScreen];
-        if (typeof payload !== 'string') return;
-        this.navigationStack.push({ screen: this.currentScreen, payload });
-        if (this.navigationStack.length > 12) this.navigationStack.shift();
-    },
-    async updateSession(screen, payload, expectedSessionContext = null) {
-        if (nativeRuntimeRetired) throw new Error('Runtime JavaScript do CineHub já foi aposentado.');
-        if (!this.sessionId) throw new Error('Sessão Compose não iniciada.');
-        if (
-            expectedSessionContext &&
-            (expectedSessionContext.sessionId !== this.sessionId ||
-                expectedSessionContext.generation !== this.sessionGeneration)
-        ) {
-            return { updated: false, superseded: true };
-        }
-        if (
-            ![
-                'home',
-                'search',
-                'details',
-                'streams',
-                'library',
-                'addons',
-                'settings',
-                'home_customize',
-            ].includes(screen)
-        ) {
-            throw new Error('Tela Compose não permitida.');
-        }
-        const sessionId = this.sessionId;
-        const revision = ++this.updateRevision;
-        let normalized = payload;
-        if (typeof normalized === 'string') {
-            try {
-                normalized = JSON.parse(normalized);
-            } catch {
-                /* mantém payload legado */
-            }
-        }
-        if (normalized && typeof normalized === 'object')
-            normalized = await proxyImageFields(normalized);
-        // Image proxying is asynchronous. A newer screen may have superseded this update
-        // while it was waiting; never send the older snapshot to the native Activity.
-        if (
-            sessionId !== this.sessionId ||
-            revision !== this.updateRevision ||
-            (expectedSessionContext &&
-                !isCurrentComposeEvent(expectedSessionContext))
-        ) {
-            return { updated: false, superseded: true };
-        }
-        const serialized =
-            typeof normalized === 'string'
-                ? normalized
-                : JSON.stringify(normalized ?? {});
-        if (serialized.length > 180_000)
-            throw new Error('Snapshot Compose excede 180 KB.');
-        const result = await call('plugin:exoplayer|update_compose_session', {
-            sessionId,
-            revision,
-            screen,
-            payload: serialized,
-        });
-        if (
-            sessionId !== this.sessionId ||
-            revision !== this.updateRevision ||
-            (expectedSessionContext &&
-                !isCurrentComposeEvent(expectedSessionContext))
-        ) {
-            return { updated: false, superseded: true };
-        }
-        this.snapshots[screen] = serialized;
-        this.currentScreen = screen;
-        return result;
-    },
-    onPlayerProgress(progress) {
-        if (
-            nativeRuntimeRetired ||
-            !progress ||
-            progress.sessionId !== this.sessionId ||
-            typeof progress.playbackId !== 'string' ||
-            !/^[A-Za-z0-9_-]{16,64}$/.test(progress.playbackId) ||
-            !Number.isSafeInteger(progress.positionMs) ||
-            progress.positionMs < 0 ||
-            !Number.isSafeInteger(progress.durationMs) ||
-            progress.durationMs < 0 ||
-            typeof progress.paused !== 'boolean' ||
-            typeof progress.ended !== 'boolean'
-        ) {
-            return false;
-        }
-        window.dispatchEvent(
-            new CustomEvent('cinehub:native-player-progress', {
-                detail: progress,
-            }),
-        );
-        return true;
-    },
-    onEvent(event) {
-        if (
-            nativeRuntimeRetired ||
-            !event ||
-            event.sessionId !== this.sessionId ||
-            !Number.isSafeInteger(event.sequence) ||
-            event.sequence <= this.lastSequence ||
-            ![
-                'navigate',
-                'search_submit',
-                'detail_open',
-                'stream_select',
-                'stream_pick',
-                'library_remove',
-                'settings_save',
-                'home_preferences_save',
-                'home_catalog_retry',
-                'telemetry_consent',
-                'diagnostics_export',
-                'torrent_stats_refresh',
-                'addon_action',
-                'addon_manual_install',
-                'updater_action',
-                'focus_changed',
-                'exit',
-            ].includes(event.type)
-        ) {
-            return false;
-        }
-        if (event.type === 'exit') {
-            this.lastSequence = event.sequence;
-            this.sessionId = null;
-            this.sessionGeneration += 1;
-            resetNativeComposeEventQueue(this.sessionGeneration);
-            return true;
-        }
-        if (nativeComposeEventQueue.pending >= MAX_PENDING_NATIVE_COMPOSE_EVENTS) {
-            logEvent(
-                'WARN',
-                'fila de eventos da sessão Compose atingiu o limite',
-                {
-                    source: 'native_ui',
-                    component: 'compose_session',
-                    phase: 'event_queue_overflow',
-                    codeRef: 'web.app.compose_session.event_queue_overflow',
-                },
-            );
-            return false;
-        }
-        let payload;
-        try {
-            payload = JSON.parse(JSON.stringify(event.payload ?? {}));
-        } catch {
-            return false;
-        }
-        this.lastSequence = event.sequence;
-        const envelope = Object.freeze({
-            sessionId: event.sessionId,
-            generation: this.sessionGeneration,
-            sequence: event.sequence,
-            type: event.type,
-            payload,
-        });
-        window.dispatchEvent(
-            new CustomEvent('cinehub:native-session-event', { detail: envelope }),
-        );
-        return true;
-    },
-});
 async function call(cmd, args, diagnosticContext = {}) {
     const started = globalThis.performance?.now?.() ?? Date.now();
     try {
@@ -2400,51 +987,6 @@ async function closeActiveTorrent() {
 
 let torrentOpenInProgress = false;
 
-async function updateComposeTorrentStatus(
-    isBusy,
-    message = '',
-    retryLabel = '',
-) {
-    if (
-        !IS_ANDROID ||
-        !IS_TAURI ||
-        !window.CineHubNative?.sessionId ||
-        window.CineHubNative.currentScreen !== 'streams'
-    )
-        return;
-    let snapshot;
-    try {
-        snapshot = JSON.parse(window.CineHubNative.snapshots.streams || '{}');
-    } catch {
-        return;
-    }
-    if (!Array.isArray(snapshot.options)) return;
-    try {
-        await window.CineHubNative.updateSession('streams', {
-            ...snapshot,
-            isBusy,
-            message: String(message || '').slice(0, 240),
-            retryLabel: isBusy
-                ? ''
-                : retryLabel ||
-                  snapshot.retryLabel ||
-                  'Buscar fontes novamente',
-        });
-    } catch {
-        // A falha de atualização visual não pode cancelar uma operação de torrent válida.
-        logEvent(
-            'WARN',
-            'não foi possível atualizar o status nativo do torrent',
-            {
-                source: 'native_ui',
-                component: 'compose_streams',
-                phase: 'torrent_status',
-                codeRef: 'web.app.compose_streams.torrent_status',
-            },
-        );
-    }
-}
-
 async function openTorrentSource(stream, label, id, meta, subs) {
     let openedToken = null;
     const currentUrl = String(stream?.url ?? '').trim();
@@ -2461,24 +1003,9 @@ async function openTorrentSource(stream, label, id, meta, subs) {
 
     if (torrentOpenInProgress) return false;
     torrentOpenInProgress = true;
-    const composeSnapshot = (() => {
-        try {
-            return JSON.parse(window.CineHubNative?.snapshots?.streams || '{}');
-        } catch {
-            return {};
-        }
-    })();
-    const composeRetryLabel = String(
-        composeSnapshot.retryLabel || 'Buscar fontes novamente',
-    ).slice(0, 80);
     const torrentOpenStartedAt = Date.now();
 
     try {
-        await updateComposeTorrentStatus(
-            true,
-            'Preparando torrent e obtendo metadados…',
-            composeRetryLabel,
-        );
         const result = await withBusy(
             TORRENT_BUSY,
             call('torrent_open', {
@@ -2500,11 +1027,6 @@ async function openTorrentSource(stream, label, id, meta, subs) {
                 ? Math.min(result.videos.length, 200)
                 : 0,
         });
-        await updateComposeTorrentStatus(
-            true,
-            'Torrent localizado. Preparando o arquivo para reprodução…',
-            composeRetryLabel,
-        );
         const chosen = await pickTorrentVideo(result);
         // Cancelar a seleção nativa não pode iniciar silenciosamente o primeiro arquivo.
         // O token da sessão recém-aberta precisa ser fechado antes de retornar.
@@ -2523,11 +1045,6 @@ async function openTorrentSource(stream, label, id, meta, subs) {
             name: chosen.name || stream?.name || label,
             torrentToken: openedToken,
         };
-        await updateComposeTorrentStatus(
-            true,
-            'Arquivo preparado. Iniciando o player…',
-            composeRetryLabel,
-        );
         const playbackStartedAt = Date.now();
         const playback = await play(fixed, label, id, meta, subs);
         logEvent(
@@ -2563,7 +1080,6 @@ async function openTorrentSource(stream, label, id, meta, subs) {
         toast(window.CineHubLib.torrentOpenErrorMessage(err));
         return IS_ANDROID && IS_TAURI ? false : undefined;
     } finally {
-        await updateComposeTorrentStatus(false, '', composeRetryLabel);
         torrentOpenInProgress = false;
     }
 }
@@ -2580,50 +1096,6 @@ function pickTorrentVideo(result) {
         bytes >= 1e9
             ? `${(bytes / 1e9).toFixed(1)} GB`
             : `${Math.round(bytes / 1e6)} MB`;
-    if (/Android/i.test(navigator.userAgent)) {
-        return (async () => {
-            const visibleVideos = videos.slice(0, 200);
-            const payload = JSON.stringify({
-                heading: 'Escolha o arquivo',
-                title: String(result.name || 'Torrent').slice(0, 160),
-                retryLabel: '',
-                options: visibleVideos.map((video) => ({
-                    name: String(video.name || 'Arquivo')
-                        .split(/[\\/]/)
-                        .pop()
-                        .slice(0, 120),
-                    title: size(Number(video.sizeBytes) || 0),
-                    addon: '',
-                    note:
-                        {
-                            pt: 'Português',
-                            en: 'Inglês',
-                            other: 'Outro idioma',
-                        }[torrentLanguage(video.name)] || '',
-                    playable: true,
-                    external: false,
-                })),
-            });
-            const selection = await call(
-                'plugin:exoplayer|open_compose_streams',
-                { payload },
-            );
-            // No Android, cancelar significa cancelar a abertura, não aceitar o arquivo padrão.
-            if (!selection?.selected) return null;
-            const selectedIndex = Number(selection.index);
-            if (
-                !Number.isInteger(selectedIndex) ||
-                selectedIndex < 0 ||
-                selectedIndex >= visibleVideos.length
-            ) {
-                throw new Error('Seleção de arquivo torrent inválida.');
-            }
-            return call('torrent_select_file', {
-                token: result.token,
-                fileIndex: visibleVideos[selectedIndex].index,
-            });
-        })();
-    }
     const dlg = document.createElement('dialog');
     dlg.className = 'torrent-pick';
     dlg.setAttribute('aria-labelledby', 'tp-title');
@@ -2905,29 +1377,22 @@ async function loadCatalogRows(
 }
 
 async function homePage(alive) {
-    const nativeCompose = IS_ANDROID && IS_TAURI;
-    if (!nativeCompose) {
-        setView(
+    setView(
             `<div class="home-toolbar"><button id="home-customize" class="chip small" type="button">⚙ Personalizar Home</button></div><div id="home-customize-panel" class="home-customize-panel" hidden></div><div id="billboard"></div><div id="catalog-health" class="catalog-health" role="status" aria-live="polite" hidden></div><div id="rows">${skeleton()}${skeleton()}</div>`,
-        );
-    }
+    );
 
     let rows = [];
     let allHomeRows = [];
     let homePreferences = { rows: [] };
     let pending = 0;
     const rowsByKind = { movie: [], series: [], anime: [] };
-    const stagedRowsByKind = new Map();
-    const pendingByKind = new Map();
     const loadingKinds = new Set();
     const descriptorFailures = new Set();
     const descriptorAttemptFailures = new Set();
     const failedCatalogs = new Map();
     const timeoutKinds = new Set();
-    let catalogDiscoveryComplete = false;
     const retryingKinds = new Set();
-    let activeHomeRetryContext = null;
-    const catalogHealth = nativeCompose ? null : $('#catalog-health');
+    const catalogHealth = $('#catalog-health');
     const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
     const stableCatalogRowId = (row) => {
         const source = [
@@ -2957,46 +1422,6 @@ async function homePage(alive) {
             String(error || ''),
         ].join(' ').toLowerCase();
         return /timeout|timed out|tempo limite|deadline exceeded/.test(details);
-    };
-    const homeLoadState = () => {
-        const failedKinds = new Set([
-            ...descriptorFailures,
-            ...[...failedCatalogs.keys()].map((key) => key.split(':')[0]),
-        ]);
-        const pendingKinds = [...loadingKinds].sort();
-        const failed = [...failedKinds].sort();
-        const hasContent = Object.values(rowsByKind).some((kindRows) =>
-            kindRows.some((row) => Array.isArray(row.metas) && row.metas.length > 0),
-        );
-        let status = 'ready';
-        if (pendingKinds.length > 0) {
-            status = hasContent || failed.length > 0 ? 'partial' : 'loading';
-        } else if (failed.length > 0) {
-            status = !hasContent && navigator.onLine === false
-                ? 'offline'
-                : !hasContent && timeoutKinds.size > 0
-                  ? 'timeout'
-                  : hasContent
-                    ? 'partial'
-                    : 'error';
-        } else if (!hasContent) {
-            status = 'empty';
-        }
-        const messages = {
-            loading: 'Carregando catálogos…',
-            partial: 'Alguns catálogos ainda estão carregando ou não responderam. O conteúdo disponível foi mantido.',
-            offline: 'Sem conexão. Verifique a rede e tente novamente.',
-            timeout: 'A consulta dos catálogos demorou mais que o esperado. Tente novamente.',
-            error: 'Não foi possível carregar os catálogos. Tente novamente.',
-            empty: 'Nenhum catálogo disponível nesta instalação.',
-        };
-        return {
-            status,
-            pendingKinds,
-            failedKinds: failed,
-            retryingKinds: [...retryingKinds].sort(),
-            message: messages[status] || '',
-        };
     };
     const clearTimeoutKindIfHealthy = (kind) => {
         if (
@@ -3234,178 +1659,62 @@ async function homePage(alive) {
         }
     };
 
-    const updatePendingCount = () => {
-        pending = [...pendingByKind.values()].reduce(
-            (total, count) => total + count,
-            0,
-        );
-    };
-
     const onCatalogRow = (row) => {
-        if (!nativeCompose) {
-            const target = rowsByKind[row._kind];
-            if (target && row._index < target.length) target[row._index] = row;
-            const failureKey = `${row._kind}:${row._index}`;
-            if (row.error) {
-                failedCatalogs.set(failureKey, true);
-                if (isCatalogTimeout(row.error)) timeoutKinds.add(row._kind);
-            } else {
-                failedCatalogs.delete(failureKey);
-                clearTimeoutKindIfHealthy(row._kind);
-            }
-            pending = Math.max(0, pending - 1);
-            renderAvailableRows();
-            return;
-        }
-        const kind = row._kind;
-        const target = stagedRowsByKind.get(kind);
-        if (!target || !Number.isInteger(row._index)) return;
-        const failureKey = `${kind}:${row._index}`;
-        const previous = target[row._index];
+        const target = rowsByKind[row._kind];
+        if (target && row._index < target.length) target[row._index] = row;
+        const failureKey = \${row._kind}:\${row._index};
         if (row.error) {
             failedCatalogs.set(failureKey, true);
-            if (isCatalogTimeout(row.error)) timeoutKinds.add(kind);
-            target[row._index] =
-                previous && Array.isArray(previous.metas) && previous.metas.length > 0
-                    ? { ...previous, error: row.error, stale: true }
-                    : row;
+            if (isCatalogTimeout(row.error)) timeoutKinds.add(row._kind);
         } else {
-            target[row._index] = row;
             failedCatalogs.delete(failureKey);
-            clearTimeoutKindIfHealthy(kind);
+            clearTimeoutKindIfHealthy(row._kind);
         }
-
-        const remaining = Math.max(0, (pendingByKind.get(kind) || 0) - 1);
-        if (remaining === 0) {
-            rowsByKind[kind] = target.filter(Boolean);
-            stagedRowsByKind.delete(kind);
-            pendingByKind.delete(kind);
-            loadingKinds.delete(kind);
-            if (![...failedCatalogs.keys()].some((key) => key.startsWith(`${kind}:`))) {
-                descriptorFailures.delete(kind);
-            }
-            clearTimeoutKindIfHealthy(kind);
-        } else {
-            pendingByKind.set(kind, remaining);
-        }
-        updatePendingCount();
+        pending = Math.max(0, pending - 1);
         renderAvailableRows();
     };
 
     const onCatalogStart = (jobs, requestedKinds) => {
-        catalogDiscoveryComplete = true;
-        if (!nativeCompose) {
-            for (const kind of requestedKinds) {
-                if (descriptorAttemptFailures.has(kind)) continue;
-                descriptorFailures.delete(kind);
-                const descriptors = jobs
-                    .filter((row) => row._kind === kind)
-                    .sort((left, right) => left._index - right._index);
-                const previousRows = new Map(
-                    rowsByKind[kind].map((row) => [stableCatalogRowId(row), row]),
-                );
-                rowsByKind[kind] = descriptors.map((descriptor) => {
-                    const previous = previousRows.get(stableCatalogRowId(descriptor));
-                    return previous
-                        ? { ...descriptor, ...previous, _kind: kind, _index: descriptor._index }
-                        : { ...descriptor, metas: [] };
-                });
-                const validFailureKeys = new Set(
-                    descriptors.map((row) => `${kind}:${row._index}`),
-                );
-                for (const key of [...failedCatalogs.keys()]) {
-                    if (
-                        key.startsWith(`${kind}:`) &&
-                        !validFailureKeys.has(key)
-                    ) {
-                        failedCatalogs.delete(key);
-                    }
-                }
-                clearTimeoutKindIfHealthy(kind);
-            }
-            pending += jobs.length;
-            renderAvailableRows();
-            return;
-        }
         for (const kind of requestedKinds) {
-            const rows = jobs
+            if (descriptorAttemptFailures.has(kind)) continue;
+            descriptorFailures.delete(kind);
+            const descriptors = jobs
                 .filter((row) => row._kind === kind)
                 .sort((left, right) => left._index - right._index);
-            if (descriptorAttemptFailures.has(kind)) {
-                stagedRowsByKind.delete(kind);
-                pendingByKind.delete(kind);
-                loadingKinds.delete(kind);
-                continue;
-            }
-            const validFailureKeys = new Set(
-                rows.map((row) => `${kind}:${row._index}`),
-            );
-            for (const key of [...failedCatalogs.keys()]) {
-                if (
-                    key.startsWith(`${kind}:`) &&
-                    !validFailureKeys.has(key)
-                ) {
-                    failedCatalogs.delete(key);
-                }
-            }
             const previousRows = new Map(
                 rowsByKind[kind].map((row) => [stableCatalogRowId(row), row]),
             );
-            const staged = [];
-            for (const descriptor of rows) {
+            rowsByKind[kind] = descriptors.map((descriptor) => {
                 const previous = previousRows.get(stableCatalogRowId(descriptor));
-                staged[descriptor._index] = previous
+                return previous
                     ? { ...descriptor, ...previous, _kind: kind, _index: descriptor._index }
                     : { ...descriptor, metas: [] };
-            }
-            if (rows.length === 0) {
-                rowsByKind[kind] = [];
-                stagedRowsByKind.delete(kind);
-                pendingByKind.delete(kind);
-                loadingKinds.delete(kind);
-                descriptorFailures.delete(kind);
-                for (const key of [...failedCatalogs.keys()]) {
-                    if (key.startsWith(`${kind}:`)) failedCatalogs.delete(key);
+            });
+            const validFailureKeys = new Set(
+                descriptors.map((row) => \${kind}:\${row._index}),
+            );
+            for (const key of [...failedCatalogs.keys()]) {
+                if (key.startsWith(\${kind}:) && !validFailureKeys.has(key)) {
+                    failedCatalogs.delete(key);
                 }
-                clearTimeoutKindIfHealthy(kind);
-            } else {
-                stagedRowsByKind.set(kind, staged);
-                pendingByKind.set(kind, rows.length);
             }
+            clearTimeoutKindIfHealthy(kind);
         }
-        updatePendingCount();
+        pending += jobs.length;
         renderAvailableRows();
     };
 
     const onCatalogKindError = (kind, error) => {
         descriptorAttemptFailures.add(kind);
         descriptorFailures.add(kind);
-        if (!nativeCompose) {
-            logEvent(
-                'WARN',
-                `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`,
-            );
-            refreshCatalogHealth();
-            return;
-        }
-        if (isCatalogTimeout(error)) timeoutKinds.add(kind);
-        pendingByKind.delete(kind);
-        stagedRowsByKind.delete(kind);
-        loadingKinds.delete(kind);
         logEvent(
             'WARN',
-            `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`,
+            \`listar catálogos de \${kind} falhou: \${String(error?.message || error)}\`,
         );
-        updatePendingCount();
         refreshCatalogHealth();
-        renderAvailableRows();
     };
 
-    const startHomeCatalogLoad = async (
-        requestedKinds,
-        expectedSessionContext = null,
-        alreadyLoading = false,
-    ) => {
+    const startHomeCatalogLoad = async (requestedKinds, alreadyLoading = false) => {
         const kinds = [...new Set(requestedKinds)].filter((kind) =>
             ['movie', 'series', 'anime'].includes(kind) &&
             (alreadyLoading || !loadingKinds.has(kind)),
@@ -3414,35 +1723,21 @@ async function homePage(alive) {
         for (const kind of kinds) {
             loadingKinds.add(kind);
             descriptorAttemptFailures.delete(kind);
-            stagedRowsByKind.delete(kind);
-            pendingByKind.delete(kind);
         }
-        activeHomeRetryContext = expectedSessionContext;
-        if (nativeCompose) {
-            updatePendingCount();
-            renderAvailableRows();
-        }
-        const requestAlive = () =>
-            alive() &&
-            (!expectedSessionContext ||
-                (isCurrentComposeEvent(expectedSessionContext) &&
-                    window.CineHubNative.currentScreen === 'home'));
         try {
             await loadCatalogRows(
                 kinds,
-                requestAlive,
+                alive,
                 onCatalogRow,
                 onCatalogStart,
                 onCatalogKindError,
             );
         } catch (error) {
-            if (requestAlive()) {
+            if (alive()) {
                 for (const kind of kinds) {
                     descriptorFailures.add(kind);
                     if (isCatalogTimeout(error)) timeoutKinds.add(kind);
                     loadingKinds.delete(kind);
-                    pendingByKind.delete(kind);
-                    stagedRowsByKind.delete(kind);
                 }
             }
             logEvent(
@@ -3452,29 +1747,18 @@ async function homePage(alive) {
             );
         } finally {
             for (const kind of kinds) {
-                stagedRowsByKind.delete(kind);
-                pendingByKind.delete(kind);
                 loadingKinds.delete(kind);
                 descriptorAttemptFailures.delete(kind);
             }
-            if (nativeCompose) updatePendingCount();
-            if (!expectedSessionContext || isCurrentComposeEvent(expectedSessionContext)) {
-                renderAvailableRows();
-            }
-            if (activeHomeRetryContext === expectedSessionContext) {
-                activeHomeRetryContext = null;
-            }
+            if (alive()) renderAvailableRows();
         }
     };
 
-    const retryHomeCatalogKind = async (kind, expectedSessionContext = null) => {
+    const retryHomeCatalogKind = async (kind) => {
         if (
             !['movie', 'series', 'anime'].includes(kind) ||
             !alive() ||
-            loadingKinds.size > 0 ||
-            (expectedSessionContext &&
-                (!isCurrentComposeEvent(expectedSessionContext) ||
-                    window.CineHubNative.currentScreen !== 'home'))
+            loadingKinds.size > 0
         ) {
             return;
         }
@@ -3482,14 +1766,13 @@ async function homePage(alive) {
         refreshCatalogHealth();
         renderAvailableRows();
         try {
-            await startHomeCatalogLoad([kind], expectedSessionContext);
+            await startHomeCatalogLoad([kind]);
         } finally {
             retryingKinds.delete(kind);
             refreshCatalogHealth();
             renderAvailableRows();
         }
     };
-    window.CineHubNative.retryHomeCatalog = retryHomeCatalogKind;
 
     catalogHealth?.addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-retry-kind]');
@@ -3497,200 +1780,6 @@ async function homePage(alive) {
         if (!kind || retryingKinds.has(kind) || loadingKinds.size > 0) return;
         await retryHomeCatalogKind(kind);
     });
-
-    let composeSessionOpening = false;
-    let latestComposeHomePayload = null;
-    const logComposeInit = (stage, fields = {}) => {
-        const details = Object.entries(fields)
-            .map(
-                ([key, value]) =>
-                    key +
-                    '=' +
-                    String(value)
-                        .replace(/[\\s\\r\\n]/g, '_')
-                        .slice(0, 80),
-            )
-            .join(' ');
-        console.info(
-            '[CineHubComposeInit] stage=' +
-                stage +
-                (details ? ' ' + details : ''),
-        );
-    };
-    const openNativeHome = async (expectedSessionContext = null) => {
-        const isAndroid = /Android/i.test(navigator.userAgent);
-        if (
-            expectedSessionContext &&
-            (!isCurrentComposeEvent(expectedSessionContext) ||
-                window.CineHubNative.currentScreen !== 'home')
-        ) {
-            return;
-        }
-        if (isAndroid) await traceComposeInit('frontend_open_home_entered');
-        const isAlive = alive();
-        const nativeBridge = window.CineHubNative;
-        logComposeInit('web_open_native_home_entered', {
-            android: isAndroid,
-            alive: isAlive,
-            bridgeAvailable: Boolean(nativeBridge),
-            openSessionType: typeof nativeBridge?.openSession,
-            updateSessionType: typeof nativeBridge?.updateSession,
-            sessionPresent: Boolean(nativeBridge?.sessionId),
-        });
-        if (!isAndroid || !isAlive) {
-            logComposeInit('web_open_native_home_skipped', {
-                reason: !isAndroid ? 'not_android' : 'app_not_alive',
-            });
-            return;
-        }
-        const snapshot = {
-            _diagnosticId: composeInitTraceId,
-            customizationRows: allHomeRows.slice(0, 18).map((row, index) => {
-                const preference = homePreferences.rows.find(
-                    (item) => item.id === row.id,
-                );
-                return {
-                    id: row.id,
-                    title: String(
-                        preference?.title || row.title || 'Catálogo',
-                    ).slice(0, 100),
-                    hidden: preference?.hidden === true,
-                    order: Number.isInteger(preference?.order)
-                        ? preference.order
-                        : index,
-                };
-            }),
-            homeLoadState: homeLoadState(),
-            rows: rows.slice(0, 18).map((row) => ({
-                id: row.id,
-                title: String(row.title || 'Catálogo').slice(0, 100),
-                metas: (row.metas || [])
-                    .slice(0, 12)
-                    .map((meta) => ({
-                        id: String(meta.id || '').slice(0, 256),
-                        type: String(meta.type || '').slice(0, 20),
-                        catalogKind:
-                            meta.catalogKind === 'anime' ||
-                            row.contentKind === 'anime'
-                                ? 'anime'
-                                : '',
-                        name: String(meta.name || '').slice(0, 120),
-                        releaseInfo: String(meta.releaseInfo || '').slice(
-                            0,
-                            40,
-                        ),
-                        poster: isWebUrl(meta.poster)
-                            ? String(meta.poster).slice(0, 2048)
-                            : '',
-                    }))
-                    .filter(
-                        (meta) =>
-                            meta.id &&
-                            meta.name &&
-                            ['movie', 'series', 'anime'].includes(meta.type),
-                    ),
-            })),
-            telemetryConsentRequired:
-                window.CineHubTelemetry?.hasDecision() !== true,
-        };
-        const payload = JSON.stringify(snapshot);
-        latestComposeHomePayload = payload;
-        if (payload.length > 180_000) {
-            logEvent(
-                'WARN',
-                'snapshot da Home Compose excedeu o limite permitido',
-                {
-                    source: 'native_ui',
-                    component: 'compose_home',
-                    phase: 'payload_validation',
-                    codeRef: 'web.app.compose_home.payload_limit',
-                },
-            );
-            showAndroidComposeUnavailable(
-                'Os dados iniciais excederam o limite seguro da interface nativa. Reinicie o aplicativo para tentar novamente.',
-            );
-            return;
-        }
-        if (composeSessionOpening) {
-            logComposeInit('web_open_native_home_skipped', {
-                reason: 'session_opening',
-            });
-            return;
-        }
-        try {
-            if (!nativeBridge?.sessionId) {
-                if (typeof nativeBridge?.openSession !== 'function') {
-                    throw new Error('native_open_session_unavailable');
-                }
-                composeSessionOpening = true;
-                logComposeInit('web_open_session_requested', {
-                    payloadChars: payload.length,
-                });
-                await traceComposeInit('frontend_open_session_requested');
-                try {
-                    await nativeBridge.openSession(payload);
-                    await traceComposeInit('frontend_open_session_resolved');
-                    logComposeInit('web_open_session_resolved', {
-                        sessionPresent: Boolean(nativeBridge.sessionId),
-                    });
-                } finally {
-                    composeSessionOpening = false;
-                }
-                if (
-                    latestComposeHomePayload &&
-                    latestComposeHomePayload !== payload
-                ) {
-                    logComposeInit('web_update_home_after_open_requested');
-                    await nativeBridge.updateSession(
-                        'home',
-                        latestComposeHomePayload,
-                        expectedSessionContext,
-                    );
-                }
-            } else {
-                logComposeInit('web_update_home_requested', {
-                    payloadChars: payload.length,
-                });
-                await nativeBridge.updateSession('home', payload, expectedSessionContext);
-                logComposeInit('web_update_home_resolved');
-            }
-            markAndroidComposeActive();
-            logComposeInit('web_compose_home_activated');
-        } catch (error) {
-            await traceComposeInit('frontend_open_home_failed');
-            logComposeInit('web_compose_home_failed', {
-                errorName: error?.name || 'unknown',
-                errorMessage:
-                    error?.message === 'native_open_session_unavailable'
-                        ? 'native_open_session_unavailable'
-                        : 'rejected',
-                bridgeAvailable: Boolean(nativeBridge),
-                openSessionType: typeof nativeBridge?.openSession,
-            });
-            logEvent('WARN', 'interface nativa Compose não pôde ser iniciada', {
-                source: 'native_ui',
-                component: 'compose_home',
-                phase: 'native_bridge_call',
-                codeRef: 'web.app.compose_home.open',
-                telemetryReported: error?.telemetryReported === true,
-            });
-            showAndroidComposeUnavailable(
-                'Não foi possível iniciar a interface nativa. A interface Web foi bloqueada para evitar uma navegação inconsistente. Reinicie o aplicativo para tentar novamente.',
-            );
-        }
-    };
-
-    window.CineHubNative.refreshHomeSnapshot = async (expectedSessionContext = null) => {
-        if (
-            !nativeCompose ||
-            !alive() ||
-            window.CineHubNative.currentScreen !== 'home' ||
-            (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
-        ) {
-            return;
-        }
-        await openNativeHome(expectedSessionContext);
-    };
 
     const renderAvailableRows = () => {
         if (!alive()) return;
@@ -3711,9 +1800,7 @@ async function homePage(alive) {
             ...(continueRow ? [continueRow] : []),
             ...applyHomePreferences(allHomeRows),
         ];
-        window.CineHubNative.homeRows = allHomeRows;
-        window.CineHubNative.homePreferences = homePreferences;
-        if (!nativeCompose && (pending === 0 || rows.length > 0)) {
+        if (pending === 0 || rows.length > 0) {
             renderRows(
                 rows,
                 pending === 0
@@ -3723,20 +1810,11 @@ async function homePage(alive) {
             renderBillboard(rows);
         }
         refreshCatalogHealth();
-        if (
-            nativeCompose &&
-            (!window.CineHubNative.sessionId ||
-                window.CineHubNative.currentScreen === 'home')
-        ) {
-            void openNativeHome(activeHomeRetryContext);
-        }
     };
 
     const initialKinds = ['movie', 'series', 'anime'];
     initialKinds.forEach((kind) => loadingKinds.add(kind));
-    if (/Android/i.test(navigator.userAgent)) void openNativeHome();
-
-    await startHomeCatalogLoad(initialKinds, null, true);
+    await startHomeCatalogLoad(initialKinds, true);
 }
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.
@@ -4113,14 +2191,6 @@ function searchPage(raw) {
 // Atualiza a busca: na página de pesquisa troca só a URL e refaz a busca; em outras páginas, navega.
 function setSearch(raw) {
     const q = normalizeSearchQuery(raw);
-    if (IS_ANDROID && IS_TAURI) {
-        if (!window.CineHubNative?.sessionId) {
-            showAndroidComposeUnavailable(
-                'A pesquisa nativa não está disponível nesta sessão. Reinicie o aplicativo para tentar novamente.',
-            );
-        }
-        return;
-    }
     if (sectionOf() !== 'search') {
         location.hash = '#/search?q=' + encodeURIComponent(q);
         return;
@@ -4868,88 +2938,6 @@ async function detailPage(kind, id, alive, contentKind = '') {
                   catalogProvider: 'anime-route',
               }
             : fetchedMeta;
-    const composeSession =
-        IS_ANDROID && IS_TAURI && Boolean(window.CineHubNative?.sessionId);
-    if (composeSession) {
-        window.CineHubNative.activeDetailMeta = meta;
-        const payload = {
-            id: String(meta.id || id).slice(0, 256),
-            kind: String(meta.type || kind).slice(0, 20),
-            contentKind: contentKind === 'anime' ? 'anime' : '',
-            name: String(meta.name || '').slice(0, 160),
-            description: String(meta.description || '').slice(0, 1600),
-            releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
-            imdbRating: String(meta.imdbRating || '').slice(0, 24),
-            genres: (Array.isArray(meta.genres) ? meta.genres : [])
-                .slice(0, 12)
-                .map((value) => String(value).slice(0, 48)),
-            videos: (Array.isArray(meta.videos) ? meta.videos : [])
-                .slice(0, 120)
-                .filter((video) => video && video.id)
-                .map((video) => ({
-                    id: String(video.id).slice(0, 256),
-                    title: String(video.title || video.name || '').slice(
-                        0,
-                        160,
-                    ),
-                    season: Number.isInteger(Number(video.season))
-                        ? Number(video.season)
-                        : 0,
-                    episode: Number.isInteger(Number(video.episode))
-                        ? Number(video.episode)
-                        : 0,
-                })),
-        };
-        await window.CineHubNative.updateSession('details', payload);
-        return;
-    }
-    let nativeDetailResult = null;
-    if (/Android/i.test(navigator.userAgent)) {
-        const payload = JSON.stringify({
-            id: String(meta.id || id).slice(0, 256),
-            kind: String(meta.type || kind).slice(0, 20),
-            contentKind: contentKind === 'anime' ? 'anime' : '',
-            name: String(meta.name || '').slice(0, 160),
-            description: String(meta.description || '').slice(0, 1600),
-            releaseInfo: String(meta.releaseInfo || '').slice(0, 80),
-            imdbRating: String(meta.imdbRating || '').slice(0, 24),
-            genres: (Array.isArray(meta.genres) ? meta.genres : [])
-                .slice(0, 12)
-                .map((value) => String(value).slice(0, 48)),
-            videos: (Array.isArray(meta.videos) ? meta.videos : [])
-                .slice(0, 120)
-                .filter((video) => video && video.id)
-                .map((video) => ({
-                    id: String(video.id).slice(0, 256),
-                    title: String(video.title || video.name || '').slice(
-                        0,
-                        160,
-                    ),
-                    season: Number.isInteger(Number(video.season))
-                        ? Number(video.season)
-                        : 0,
-                    episode: Number.isInteger(Number(video.episode))
-                        ? Number(video.episode)
-                        : 0,
-                })),
-        });
-        if (payload.length <= 180_000) {
-            try {
-                nativeDetailResult = await call(
-                    'plugin:exoplayer|open_compose_detail',
-                    { payload },
-                );
-            } catch {
-                logEvent('WARN', 'prévia nativa de detalhes indisponível', {
-                    source: 'native_ui',
-                    component: 'compose_detail',
-                    phase: 'native_bridge_call',
-                    codeRef: 'web.app.compose_detail',
-                });
-            }
-        }
-        if (!alive()) return;
-    }
     document.title = `${meta.name || 'Título'} · CineHub`;
     const bg = isWebUrl(meta.background) ? meta.background : '';
     const info = [meta.releaseInfo, (meta.genres || []).join(', ')]
@@ -4983,44 +2971,6 @@ async function detailPage(kind, id, alive, contentKind = '') {
     // Filmes: as fontes ficam num painel ao lado da imagem, em telas largas (como no dxbi).
     if (isSeriesLike(meta.type || kind)) {
         renderSeries(meta);
-        if (
-            nativeDetailResult?.selected &&
-            nativeDetailResult.action === 'sources'
-        ) {
-            const sourceKind =
-                contentKind === 'anime' ||
-                meta.catalogKind === 'anime' ||
-                meta.type === 'anime'
-                    ? 'anime'
-                    : meta.type || kind;
-            loadStreams(sourceKind, meta.id, meta.name, meta);
-        } else if (
-            nativeDetailResult?.selected &&
-            nativeDetailResult.action === 'episode' &&
-            nativeDetailResult.id
-        ) {
-            const episode = (meta.videos || []).find(
-                (video) => video?.id === nativeDetailResult.id,
-            );
-            if (episode) {
-                const number = episodeNo(episode);
-                const label = `${meta.name} · T${seasonNo(episode)}E${number ?? ''}`;
-                const episodeKind =
-                    contentKind === 'anime' ||
-                    meta.catalogKind === 'anime' ||
-                    meta.type === 'anime' ||
-                    nativeDetailResult.contentKind === 'anime'
-                        ? 'anime'
-                        : 'series';
-                loadStreams(episodeKind, episode.id, label, {
-                    ...meta,
-                    type: episodeKind,
-                    seriesId: meta.id,
-                    poster: meta.poster,
-                    name: label,
-                });
-            }
-        }
     } else {
         view.classList.add('detail-with-panel');
         loadStreams(meta.type || kind, meta.id, meta.name, meta);
@@ -5806,16 +3756,11 @@ function seriesEpisodeFallbackId(kind, id, meta) {
 
 // Fontes do título. Respostas de cliques antigos (outro episódio) são descartadas.
 let streamsSeq = 0;
-async function loadStreams(kind, id, label, meta, expectedSessionContext = null) {
-    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
+async function loadStreams(kind, id, label, meta) {
     const seq = ++streamsSeq;
     const streamsStartedAt = Date.now();
-    const composeSession =
-        IS_ANDROID && IS_TAURI && Boolean(window.CineHubNative?.sessionId);
     const first = $('#streams') || $('#body');
-    // A tela Compose não renderiza containers HTML de detalhe/fontes. Ainda assim,
-    // a busca permanece no runtime JS e o resultado segue para o snapshot nativo.
-    if (!first && !composeSession) return;
+    if (!first) return;
     if (first)
         first.innerHTML =
             '<div class="loading">Buscando fontes nos addons…</div>';
@@ -5823,7 +3768,6 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
     let result;
     try {
         result = await call('streams', { kind, id });
-        if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
 
         // Compatibilidade com catálogos que usam o IMDb próprio do episódio.
         // Primeiro consultamos o ID original; só fazemos uma segunda consulta quando
@@ -5836,7 +3780,6 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
                         kind,
                         id: fallbackId,
                     });
-                    if (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext)) return;
                     const fallbackStreams = Array.isArray(
                         fallbackResult?.streams,
                     )
@@ -5878,30 +3821,6 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
             errorType: String(err?.name || 'Error').slice(0, 48),
             telemetryReported: err?.telemetryReported === true,
         });
-        if (
-            seq === streamsSeq &&
-            (!expectedSessionContext || isCurrentComposeEvent(expectedSessionContext)) &&
-            /Android/i.test(navigator.userAgent) &&
-            window.CineHubNative.sessionId
-        ) {
-            window.CineHubNative.pendingStreamSelection = {
-                streams: [],
-                subtitles: [],
-                kind,
-                id,
-                label,
-                meta,
-            };
-            await window.CineHubNative.updateSession('streams', {
-                heading: 'Fontes',
-                title: String(label || 'Título').slice(0, 160),
-                retryLabel: 'Tentar novamente',
-                errorCount: 0,
-                options: [],
-                message: streamFailureMessage(err),
-            }, expectedSessionContext);
-            return;
-        }
         if (seq === streamsSeq) {
             const box = $('#streams') || $('#body');
             if (box) {
@@ -5919,10 +3838,7 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
         }
         return;
     }
-    if (
-        seq !== streamsSeq ||
-        (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
-    ) return;
+    if (seq !== streamsSeq) return;
     logEvent('INFO', 'busca de fontes concluída', {
         source: 'addon_streams',
         component: 'addon_client',
@@ -6001,47 +3917,6 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
     const allStreams = Array.isArray(result.streams) ? result.streams : [];
     const streams = sortStreams(allStreams);
 
-    // A sessão Compose persistente recebe apenas metadados de apresentação.
-    // A lista real de streams permanece no runtime JS e nunca sai para Kotlin.
-    if (
-        /Android/i.test(navigator.userAgent) &&
-        window.CineHubNative.sessionId
-    ) {
-        const payload = JSON.stringify({
-            heading: 'Fontes',
-            title: String(label || 'Título').slice(0, 160),
-            retryLabel: 'Buscar fontes novamente',
-            errorCount: Math.min(errors.length, 100),
-            message: streams.length ? '' : emptySourcesMessage,
-            options: streams.slice(0, 200).map((stream) => ({
-                name: String(stream.name || stream.addonName || 'Fonte').slice(
-                    0,
-                    120,
-                ),
-                title: String(stream.title || '').slice(0, 180),
-                addon: String(stream.addonName || '').slice(0, 80),
-                note: String(stream.note || '').slice(0, 180),
-                playable: Boolean(
-                    stream.url ||
-                        stream.infoHash ||
-                        stream.hash ||
-                        String(stream.url || '').startsWith('magnet:?'),
-                ),
-                external: isWebUrl(stream.externalUrl),
-            })),
-        });
-        window.CineHubNative.pendingStreamSelection = {
-            streams: streams.slice(0, 200),
-            subtitles: Array.isArray(subtitles) ? subtitles : [],
-            kind,
-            id,
-            label,
-            meta,
-        };
-        await window.CineHubNative.updateSession('streams', payload, expectedSessionContext);
-        return;
-    }
-
     const box = $('#streams') || $('#body');
     if (!box) return;
     box.innerHTML = '';
@@ -6055,102 +3930,6 @@ async function loadStreams(kind, id, label, meta, expectedSessionContext = null)
             box.append(p);
         }
     };
-
-    // Android sem sessão Compose mantém compatibilidade com a Activity isolada.
-    if (/Android/i.test(navigator.userAgent)) {
-        const payload = JSON.stringify({
-            heading: 'Fontes',
-            title: String(label || 'Título').slice(0, 160),
-            retryLabel: 'Buscar fontes novamente',
-            errorCount: Math.min(errors.length, 100),
-            message: streams.length ? '' : emptySourcesMessage,
-            options: streams.slice(0, 200).map((stream) => ({
-                name: String(stream.name || stream.addonName || 'Fonte').slice(
-                    0,
-                    120,
-                ),
-                title: String(stream.title || '').slice(0, 180),
-                addon: String(stream.addonName || '').slice(0, 80),
-                note: String(stream.note || '').slice(0, 180),
-                playable: Boolean(
-                    stream.url ||
-                        stream.infoHash ||
-                        stream.hash ||
-                        String(stream.url || '').startsWith('magnet:?'),
-                ),
-                external: isWebUrl(stream.externalUrl),
-            })),
-        });
-        try {
-            const selection = await call(
-                'plugin:exoplayer|open_compose_streams',
-                { payload },
-            );
-            if (
-                seq !== streamsSeq ||
-                (expectedSessionContext && !isCurrentComposeEvent(expectedSessionContext))
-            ) return;
-            if (selection?.action === 'retry') {
-                await loadStreams(kind, id, label, meta, expectedSessionContext);
-                return;
-            }
-            if (!selection?.selected) return;
-            const index = Number(selection.index);
-            if (
-                !Number.isInteger(index) ||
-                index < 0 ||
-                index >= Math.min(streams.length, 200)
-            ) {
-                logEvent('WARN', 'índice de fonte Compose inválido', {
-                    source: 'native_ui',
-                    component: 'compose_streams',
-                    phase: 'selection_validation',
-                    codeRef: 'web.app.compose_streams.invalid_index',
-                });
-                return;
-            }
-            const selectedStream = streams[index];
-            if (
-                selection.action === 'external' &&
-                isWebUrl(selectedStream.externalUrl)
-            ) {
-                await openExternal(selectedStream.externalUrl);
-            } else if (
-                selection.action === 'play' &&
-                (selectedStream.url ||
-                    selectedStream.infoHash ||
-                    selectedStream.hash)
-            ) {
-                if (isTorrentStream(selectedStream)) {
-                    await openTorrentSource(
-                        selectedStream,
-                        label,
-                        id,
-                        meta,
-                        subtitles || [],
-                    );
-                } else {
-                    await play(
-                        selectedStream,
-                        label,
-                        id,
-                        meta,
-                        subtitles || [],
-                    );
-                }
-            }
-        } catch (error) {
-            logEvent('ERROR', 'seletor nativo de fontes falhou', {
-                source: 'native_ui',
-                component: 'compose_streams',
-                phase: 'native_bridge_call',
-                codeRef: 'web.app.compose_streams.open',
-                telemetryReported: error?.telemetryReported === true,
-            });
-            toast('Não foi possível abrir as fontes nativas. Tente novamente.');
-        }
-        return;
-    }
 
     if (!streams.length) {
         const message = document.createElement('p');
@@ -6672,7 +4451,7 @@ function describePlaybackError(err, src, mime) {
 // Android/Tauri usa exclusivamente Media3/ExoPlayer. O app.js ainda declara helpers
 // compartilhados com o player web, então o host Compose recebe um adapter inerte
 // em vez de instanciar Video.js (que nem sequer é baixado nesse caminho).
-const vjsPlayer = window.__CINEHUB_NATIVE_COMPOSE_HOST__
+const vjsPlayer = IS_ANDROID && IS_TAURI
     ? {
           on() {},
           off() {},
@@ -6706,49 +4485,6 @@ let resumeHandler = null; // retomada da posição salva no próximo loadedmetad
 // dentro do WebView2; evita abrir uma janela externa do mpv e mantém os controles do CineHub.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
-function showAndroidComposeUnavailable(message) {
-    if (!IS_ANDROID || !IS_TAURI) return;
-    document.body.classList.remove(
-        'android-compose-native-pending',
-        'android-compose-native-active',
-    );
-    document.body.classList.add('android-compose-unavailable');
-
-    let panel = document.getElementById('android-compose-fatal');
-    if (!panel) {
-        panel = document.createElement('main');
-        panel.id = 'android-compose-fatal';
-        panel.setAttribute('role', 'alert');
-
-        const title = document.createElement('h1');
-        title.textContent = 'Interface nativa indisponível';
-        const description = document.createElement('p');
-        description.id = 'android-compose-fatal-message';
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.textContent = 'Reiniciar CineHub';
-        retry.addEventListener('click', () => window.location.reload());
-
-        panel.append(title, description, retry);
-        document.body.append(panel);
-    }
-
-    const description = document.getElementById(
-        'android-compose-fatal-message',
-    );
-    if (description) description.textContent = message;
-}
-
-function markAndroidComposeActive() {
-    if (!IS_ANDROID || !IS_TAURI) return;
-    document.body.classList.remove(
-        'android-compose-native-pending',
-        'android-compose-unavailable',
-    );
-    document.body.classList.add('android-compose-native-active');
-    document.getElementById('android-compose-fatal')?.remove();
-}
-
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ANDROID_UPDATE_CHANNEL_KEY = 'androidUpdateChannel';
 const ANDROID_UPDATE_PENDING_KEY = 'androidUpdatePendingRelease';
@@ -6775,9 +4511,6 @@ let androidUpdateInstallInProgress = false;
 let androidUpdateProgress = null;
 let androidUpdateProgressUnlisten = null;
 let androidUpdateProgressRefreshAt = 0;
-let composeUpdateDiagnosticCache = '';
-let composeUpdateDiagnosticCached = false;
-let composeTorrentStatsCache = null;
 let androidUpdateStatusOverride = '';
 let androidUpdatePermissionRequired = false;
 let lastAndroidUpdateResult = null;
@@ -6831,15 +4564,11 @@ async function listenAndroidUpdaterProgress() {
                 };
                 const now = Date.now();
                 if (
-                    window.CineHubNative?.currentScreen === 'settings' &&
-                    (now - androidUpdateProgressRefreshAt >= 180 ||
-                        percent === 100)
+                    now - androidUpdateProgressRefreshAt >= 180 ||
+                    percent === 100
                 ) {
                     androidUpdateProgressRefreshAt = now;
-                    void loadComposeSettings('', {
-                        refreshDiagnostics: false,
-                        refreshTorrentStats: false,
-                    });
+                    refreshAndroidUpdateUi?.();
                 }
             },
         );
@@ -9031,21 +6760,7 @@ const NAV = {
 };
 
 let routeSeq = 0;
-let androidComposeBootstrapStarted = false;
 async function route() {
-    if (IS_ANDROID && IS_TAURI) {
-        // Mesmo eventos de hash externos/legados não podem reativar uma rota Web.
-        if (sectionOf() !== 'home') history.replaceState(null, '', '#/');
-        if (
-            window.CineHubNative?.sessionId ||
-            document.body.classList.contains('android-compose-unavailable') ||
-            androidComposeBootstrapStarted
-        )
-            return;
-        // A Home nativa só pode iniciar uma vez; um hashchange durante o carregamento
-        // não deve disparar uma segunda descoberta/download dos mesmos catálogos.
-        androidComposeBootstrapStarted = true;
-    }
     if (!IS_TAURI) {
         document.body.classList.add('pwa-preview');
         document.title = 'CineHub · versão web';
@@ -9219,6 +6934,39 @@ if (!IS_ANDROID) requestTelemetryConsent();
 installNavigationSounds();
 startCinematicIntro();
 
+// Android hardware Back delegates to the shared WebView history, not a TV D-pad controller.
+window.__cinehubBack = () => {
+    const target = document.activeElement;
+    if (target instanceof HTMLElement && target.matches(
+        'input, textarea, select, [contenteditable="true"]'
+    )) {
+        target.blur();
+        return true;
+    }
+
+    const dialog = document.querySelector("#confirm[open], dialog[open]");
+    if (dialog) {
+        const cancel = dialog.querySelector(
+            '[value="cancel"], [data-action="cancel"]'
+        );
+        if (cancel) cancel.click();
+        else dialog.close();
+        return true;
+    }
+
+    if (document.querySelector("#player:not(.hidden)")) {
+        document.querySelector("#close-player")?.click();
+        return true;
+    }
+
+    if (location.hash && location.hash !== "#/" && location.hash !== "#") {
+        if (history.length > 1) history.back();
+        else location.hash = "#/";
+        return true;
+    }
+    return false;
+};
+
 logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
 window.addEventListener('hashchange', route);
 route();
@@ -9258,4 +7006,3 @@ if (IS_ANDROID) {
     void checkDesktopUpdateOnStartup();
 }
 
-// A navegação D-pad é centralizada em web/remote-navigation.js.

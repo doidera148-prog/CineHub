@@ -18,30 +18,19 @@
         <link rel="icon" type="image/svg+xml" href="./icons/Cinehub.svg" />
         <link rel="stylesheet" href="./style.css" />
         <script>
-            window.__CINEHUB_NATIVE_COMPOSE_HOST__ =
-                /Android/i.test(navigator.userAgent || "") &&
-                typeof window.__TAURI__?.core?.invoke === "function";
-            if (!window.__CINEHUB_NATIVE_COMPOSE_HOST__) {
-                for (const stylesheet of [
-                    "accessibility.css",
-                    "remote-navigation.css",
-                    "google-tv.css",
-                    "cinematic-home.css",
-                    "vendor/video-js.min.css",
-                ]) {
-                    const link = document.createElement("link");
-                    link.rel = "stylesheet";
-                    link.href = "./" + stylesheet;
-                    document.head.append(link);
-                }
+            for (const stylesheet of [
+                "accessibility.css",
+                "cinematic-home.css",
+                "vendor/video-js.min.css",
+            ]) {
+                const link = document.createElement("link");
+                link.rel = "stylesheet";
+                link.href = "./" + stylesheet;
+                document.head.append(link);
             }
         </script>
     </head>
     <body>
-        <main id="android-compose-boot" role="status" aria-live="polite">
-            <div class="android-compose-boot-mark">CineHub</div>
-            <p>Iniciando interface nativa…</p>
-        </main>
         <template id="legacy-web-navigation">
             <button class="skip-link" type="button">
                 Pular para o conteúdo
@@ -371,7 +360,8 @@
         </dialog>
 
         <script>
-            if (!window.__CINEHUB_NATIVE_COMPOSE_HOST__) {
+            if (!(/Android/i.test(navigator.userAgent || "") &&
+                typeof window.__TAURI__?.core?.invoke === "function")) {
                 document.write(
                     '<script src="./vendor/video.min.js"><' + "/script>",
                 );
@@ -383,36 +373,23 @@
         <script src="./pwa.js"></script>
         <script src="./pwa-local.js"></script>
         <script>
-            if (window.__CINEHUB_NATIVE_COMPOSE_HOST__ !== true) {
-                const legacyNavigationTemplate = document.getElementById(
-                    "legacy-web-navigation",
+            const legacyNavigationTemplate = document.getElementById(
+                "legacy-web-navigation",
+            );
+            const mainContent = document.getElementById("main-content");
+            if (legacyNavigationTemplate && mainContent?.parentNode) {
+                mainContent.parentNode.insertBefore(
+                    legacyNavigationTemplate.content,
+                    mainContent,
                 );
-                const mainContent = document.getElementById("main-content");
-                if (legacyNavigationTemplate && mainContent?.parentNode) {
-                    mainContent.parentNode.insertBefore(
-                        legacyNavigationTemplate.content,
-                        mainContent,
-                    );
-                    legacyNavigationTemplate.remove();
-                }
-            }
-        </script>
-        <script>
-            if (window.__CINEHUB_NATIVE_COMPOSE_HOST__ === true) {
-                document.body.classList.add("android-compose-native-pending");
+                legacyNavigationTemplate.remove();
             }
         </script>
         <script src="./app.js"></script>
         <script src="./torrent-playback.js"></script>
         <script src="./kodi.js"></script>
         <script type="module">
-            // Android/Tauri renders the product UI in Compose; avoid downloading and parsing
-            // the legacy WebView TV/D-pad/accessibility controllers on that path.
-            if (!window.__CINEHUB_NATIVE_COMPOSE_HOST__) {
-                await import("./tv-mode.js");
-                await import("./remote-navigation.js");
-                await import("./accessibility.js");
-            }
+            await import("./accessibility.js");
         </script>
     </body>
 </html>
