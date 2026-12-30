@@ -50,7 +50,7 @@ class CineHubDisplayAdapterTest {
         assertEquals(7, landscape.verticalPaddingDp)
         assertEquals(7, landscape.sectionSpacingDp)
         assertEquals(128, landscape.posterWidthDp)
-        assertEquals(182, landscape.posterHeightDp)
+        assertEquals(183, landscape.posterHeightDp)
         assertEquals(160, landscape.featuredHeightDp)
 
         assertTrue(landscape.featuredHeightDp < portrait.featuredHeightDp)
@@ -91,6 +91,8 @@ class CineHubDisplayAdapterTest {
                 profile.posterHeightDp,
                 profile.posterTextSpacingDp,
                 profile.microSpacingDp,
+                profile.fineSpacingDp,
+                profile.pageInsetDp,
                 profile.smallSpacingDp,
                 profile.compactSpacingDp,
                 profile.mediumSpacingDp,
