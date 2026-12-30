@@ -1,9 +1,10 @@
 /*
- * Android TV layout metrics based on the official 960 x 540 dp design canvas.
- * Safe margins follow the Android TV layout guide's 5% overscan guidance.
+ * Google TV layout metrics derived from the current Compose window constraints.
+ * Safe margins follow Android TV's 5% overscan guidance.
  *
- * Resolve from the actual Compose constraints (available window area), not the
- * physical panel resolution or a manufacturer/model identifier.
+ * Every dimension is proportional to the available window. There are no fixed
+ * dp fallbacks or min/max clamps: split-screen, density, and window changes are
+ * reflected by the next profile resolution.
  */
 package com.cinehub.exoplayer
 
@@ -35,25 +36,23 @@ internal data class CineHubTvDisplayProfile(
 )
 
 internal fun resolveCineHubTvDisplayProfile(widthDp: Int, heightDp: Int): CineHubTvDisplayProfile {
-    val availableWidth = widthDp.coerceAtLeast(1)
-    val availableHeight = heightDp.coerceAtLeast(1)
-    val safeHorizontalMargin = (availableWidth * 0.05f).roundToInt().coerceIn(16, 58)
-    val safeVerticalMargin = (availableHeight * 0.05f).roundToInt().coerceIn(12, 28)
-    val navigationRailWidth = (availableWidth * 0.171f).roundToInt().coerceIn(112, 220)
-    val navigationGap = (availableWidth * 0.025f).roundToInt().coerceIn(8, 32)
+    val availableWidth = widthDp.coerceAtLeast(0)
+    val availableHeight = heightDp.coerceAtLeast(0)
+    val safeHorizontalMargin = (availableWidth * 0.05f).roundToInt()
+    val safeVerticalMargin = (availableHeight * 0.05f).roundToInt()
+    val navigationRailWidth = (availableWidth * 0.171f).roundToInt()
+    val navigationGap = (availableWidth * 0.025f).roundToInt()
     val catalogWidth = (
         availableWidth - 2 * safeHorizontalMargin - navigationRailWidth - navigationGap
-        ).coerceAtLeast(80)
+        ).coerceAtLeast(0)
 
-    // Library artwork has its own adaptive envelope, separate from Home cards.
-    // The fractions below are CineHub presentation tokens, not Google mandates.
-    // Home cards measure against their LazyRow constraints; reusing that height
-    // fraction here would silently resize Library posters when Home changes.
+    // Library artwork has its own adaptive envelope, independent of Home cards.
+    // These ratios are CineHub presentation tokens, not Google mandates.
     val libraryLayoutWidth = minOf(
-        (availableWidth * LIBRARY_LAYOUT_WIDTH_FRACTION).roundToInt().coerceAtLeast(80),
-        (availableHeight * LIBRARY_LAYOUT_HEIGHT_FRACTION).roundToInt().coerceAtLeast(80),
-        catalogWidth
-    ).coerceIn(80, 220)
+        availableWidth * LIBRARY_LAYOUT_WIDTH_FRACTION,
+        availableHeight * LIBRARY_LAYOUT_HEIGHT_FRACTION,
+        catalogWidth.toFloat()
+    )
     val libraryPosterWidth = (libraryLayoutWidth * LIBRARY_POSTER_WIDTH_FRACTION).roundToInt()
     val libraryPosterHeight =
         (libraryPosterWidth * LIBRARY_POSTER_HEIGHT_TO_WIDTH_RATIO).roundToInt()
@@ -63,17 +62,17 @@ internal fun resolveCineHubTvDisplayProfile(widthDp: Int, heightDp: Int): CineHu
         safeVerticalMarginDp = safeVerticalMargin,
         navigationRailWidthDp = navigationRailWidth,
         navigationGapDp = navigationGap,
-        sectionSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
-        featuredHeroHeightDp = (availableHeight * 0.18f).roundToInt().coerceIn(96, 220),
-        compactFeaturedHeroHeightDp = (availableHeight * 0.115f).roundToInt().coerceIn(48, 72),
-        heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt().coerceIn(16, 32),
-        heroCopyVerticalPaddingDp = (availableHeight * 0.015f).roundToInt().coerceIn(8, 16),
-        heroContentSpacingDp = (availableHeight * 0.012f).roundToInt().coerceIn(5, 8),
-        heroLogoHeightDp = (availableHeight * 0.082f).roundToInt().coerceIn(36, 64),
-        categorySpacingDp = (availableWidth * 0.0125f).roundToInt().coerceIn(10, 16),
-        catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt().coerceIn(14, 20),
-        catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt().coerceIn(8, 16),
-        catalogCardSpacingDp = (availableWidth * 0.0167f).roundToInt().coerceIn(12, 20),
+        sectionSpacingDp = (availableHeight * 0.0185f).roundToInt(),
+        featuredHeroHeightDp = (availableHeight * 0.18f).roundToInt(),
+        compactFeaturedHeroHeightDp = (availableHeight * 0.115f).roundToInt(),
+        heroCopyHorizontalPaddingDp = (availableWidth * 0.025f).roundToInt(),
+        heroCopyVerticalPaddingDp = (availableHeight * 0.015f).roundToInt(),
+        heroContentSpacingDp = (availableHeight * 0.012f).roundToInt(),
+        heroLogoHeightDp = (availableHeight * 0.082f).roundToInt(),
+        categorySpacingDp = (availableWidth * 0.0125f).roundToInt(),
+        catalogSectionSpacingDp = (availableHeight * 0.037f).roundToInt(),
+        catalogHeaderSpacingDp = (availableHeight * 0.0185f).roundToInt(),
+        catalogCardSpacingDp = (availableWidth * 0.0167f).roundToInt(),
         libraryPosterWidthDp = libraryPosterWidth,
         libraryPosterHeightDp = libraryPosterHeight
     )
