@@ -7,7 +7,9 @@
                 /Android/i.test(navigator.userAgent || "") &&
                 typeof window.__TAURI__?.core?.invoke === "function";
             if (cineHubAndroidUiRebuildPending) {
-                document.documentElement.classList.add("android-interface-rebuild-pending");
+                document.documentElement.classList.add(
+                    "android-interface-rebuild-pending",
+                );
             }
         </script>
         <style>
@@ -36,7 +38,11 @@
         <link rel="icon" type="image/svg+xml" href="./icons/Cinehub.svg" />
         <link rel="stylesheet" href="./style.css" />
         <script>
-            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+            if (
+                !document.documentElement.classList.contains(
+                    "android-interface-rebuild-pending",
+                )
+            ) {
                 for (const stylesheet of [
                     "accessibility.css",
                     "cinematic-home.css",
@@ -380,8 +386,12 @@
         </dialog>
 
         <script>
-            if (!(/Android/i.test(navigator.userAgent || "") &&
-                typeof window.__TAURI__?.core?.invoke === "function")) {
+            if (
+                !(
+                    /Android/i.test(navigator.userAgent || "") &&
+                    typeof window.__TAURI__?.core?.invoke === "function"
+                )
+            ) {
                 document.write(
                     '<script src="./vendor/video.min.js"><' + "/script>",
                 );
@@ -393,7 +403,11 @@
         <script src="./pwa.js"></script>
         <script src="./pwa-local.js"></script>
         <script>
-            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+            if (
+                !document.documentElement.classList.contains(
+                    "android-interface-rebuild-pending",
+                )
+            ) {
                 const legacyNavigationTemplate = document.getElementById(
                     "legacy-web-navigation",
                 );
@@ -411,7 +425,11 @@
         <script src="./torrent-playback.js"></script>
         <script src="./kodi.js"></script>
         <script type="module">
-            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+            if (
+                !document.documentElement.classList.contains(
+                    "android-interface-rebuild-pending",
+                )
+            ) {
                 await import("./accessibility.js");
             }
         </script>
