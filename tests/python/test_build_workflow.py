@@ -355,6 +355,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
         for command in (
+        self.assertIn('node-version: "24"', web)
+        self.assertNotIn('node-version: "20"', web)
             "npm ci",
             "npm ls --all",
             "npm audit --audit-level=high",
@@ -399,6 +401,28 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             line for line in android.splitlines() if "key: gradle-android-" in line
         ]
         self.assertEqual(len(gradle_keys), 2)
+        self.assertEqual(gradle_keys[0].strip(), gradle_keys[1].strip())
+
+        android_tests = job_block(self.workflow, "android-tests")
+        mobile_script = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(encoding="utf-8")
+        cache_steps = android_tests.split(
+            "- name: Restaurar cache do Tauri CLI para perfil de heap Mobile", 1
+        )[1].split("- name: Preparar dependências de teste do Tauri Android", 1)[0]
+        android_cli_keys = [
+            line.strip() for line in android.splitlines()
+            if line.strip().startswith("key: tauri-cli-2.12.5-")
+        ]
+        mobile_cli_keys = [
+            line.strip() for line in cache_steps.splitlines()
+            if line.strip().startswith("key: tauri-cli-2.12.5-")
+        ]
+        self.assertEqual(len(android_cli_keys), 2)
+        self.assertEqual(len(mobile_cli_keys), 2)
+        self.assertEqual(android_cli_keys[0], mobile_cli_keys[0])
+        self.assertEqual(mobile_cli_keys[0], mobile_cli_keys[1])
+        self.assertIn("if: matrix.id == 'mobile'", cache_steps)
+        self.assertIn("steps.mobile-tauri-cli-cache.outputs.cache-hit != 'true'", cache_steps)
+        self.assertIn("cargo tauri android build --debug --target x86_64 --apk", mobile_script)
         self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
         self.assertTrue(all("Cargo.lock" not in line for line in gradle_keys))
         tauri_cli_keys = [
@@ -834,6 +858,11 @@ fi
             action_step,
         )
         self.assertIn("targets: x86_64-linux-android", android_tests)
+        self.assertIn("matrix.image_cache_suffix", android_tests)
+        self.assertIn("matrix.system_image_api_level", android_tests)
+        self.assertIn("matrix.system_image_package", android_tests)
+        self.assertNotIn("~/.android/avd/", android_tests)
+        self.assertNotIn("userdata-qemu.img.qcow2", android_tests)
         self.assertNotIn("aarch64-linux-android", android_tests)
         for required in (
             "api-level: ${{ matrix.api_level }}",
@@ -1051,8 +1080,21 @@ fi
                 self.assertIn(runner_line, block)
                 self.assertIn("actions/checkout@", block)
 
+        checkout_refs = re.findall(r"uses:\\s*actions/checkout@([0-9a-f]+)", self.workflow)
+        self.assertGreater(len(checkout_refs), 0)
+        self.assertEqual(
+            checkout_refs,
+            ["3d3c42e5aac5ba805825da76410c181273ba90b1"] * len(checkout_refs),
+        )
+
     def test_android_signing_uses_repository_secrets_and_verifies_each_apk(self):
         android = job_block(self.workflow, "android")
+        verification = android.split(
+            "      - name: Verificar geração dos APKs", 1
+        )[1].split("      - name: Assinar APK", 1)[0]
+        self.assertIn("for abi in arm arm64 x86 x86_64; do", verification)
+        self.assertIn('apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"', verification)
+        self.assertIn('[ ! -s "$apk" ]', verification)
         for secret in (
             "ANDROID_KEYSTORE_BASE64",
             "ANDROID_KEYSTORE_PASSWORD",
@@ -1450,6 +1492,7 @@ fi
         )
         self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
         self.assertIn("always()", release)
+        self.assertNotIn("needs.desktop.result == 'success' || needs.android.result == 'success'", release)
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
         self.assertIn(
