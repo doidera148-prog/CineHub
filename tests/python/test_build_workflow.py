@@ -1582,15 +1582,12 @@ fi
         self.assertIn('AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"', mobile)
         self.assertIn("system-images/android-35/google_apis/x86_64", mobile)
         self.assertIn('MOBILE_SERIAL="${ANDROID_SERIAL:-}"', mobile)
-        self.assertIn(
-            "-Pandroid.testInstrumentationRunnerArguments.notClass="
-            "com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest",
+        self.assertIn("connectedDebugAndroidTest", mobile)
+        self.assertNotIn(
+            "android.testInstrumentationRunnerArguments.notClass=",
             mobile,
         )
-        self.assertIn(
-            "excluded_from_Marco_1_not_counted_as_passed",
-            mobile,
-        )
+        self.assertNotIn("scope-exclusions.txt", mobile)
         self.assertIn(
             "cargo tauri android build --debug --target x86_64 --apk --split-per-abi --ci",
             mobile,
