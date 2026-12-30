@@ -404,9 +404,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(gradle_keys[0].strip(), gradle_keys[1].strip())
 
         android_tests = job_block(self.workflow, "android-tests")
-        mobile_script = (
-            ROOT / "tests/android/run-mobile-emulator.sh"
-        ).read_text(encoding="utf-8")
+        mobile_script = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
+            encoding="utf-8"
+        )
         cache_steps = android_tests.split(
             "- name: Restaurar cache do Tauri CLI para perfil de heap Mobile", 1
         )[1].split("- name: Preparar dependências de teste do Tauri Android", 1)[0]
@@ -1099,9 +1099,9 @@ fi
 
     def test_android_signing_uses_repository_secrets_and_verifies_each_apk(self):
         android = job_block(self.workflow, "android")
-        verification = android.split(
-            "      - name: Verificar geração dos APKs", 1
-        )[1].split("      - name: Assinar APK", 1)[0]
+        verification = android.split("      - name: Verificar geração dos APKs", 1)[
+            1
+        ].split("      - name: Assinar APK", 1)[0]
         self.assertIn("for abi in arm arm64 x86 x86_64; do", verification)
         self.assertIn(
             'apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"',
