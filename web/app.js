@@ -1653,7 +1653,7 @@ async function homePage(alive) {
     const onCatalogRow = (row) => {
         const target = rowsByKind[row._kind];
         if (target && row._index < target.length) target[row._index] = row;
-        const failureKey = \${row._kind}:\${row._index};
+        const failureKey = ${row._kind}:${row._index};
         if (row.error) {
             failedCatalogs.set(failureKey, true);
             if (isCatalogTimeout(row.error)) timeoutKinds.add(row._kind);
@@ -1682,10 +1682,10 @@ async function homePage(alive) {
                     : { ...descriptor, metas: [] };
             });
             const validFailureKeys = new Set(
-                descriptors.map((row) => \${kind}:\${row._index}),
+                descriptors.map((row) => ${kind}:${row._index}),
             );
             for (const key of [...failedCatalogs.keys()]) {
-                if (key.startsWith(\${kind}:) && !validFailureKeys.has(key)) {
+                if (key.startsWith(${kind}:) && !validFailureKeys.has(key)) {
                     failedCatalogs.delete(key);
                 }
             }
@@ -1700,7 +1700,7 @@ async function homePage(alive) {
         descriptorFailures.add(kind);
         logEvent(
             'WARN',
-            \`listar catálogos de \${kind} falhou: \${String(error?.message || error)}\`,
+            `listar catálogos de ${kind} falhou: ${String(error?.message || error)}`,
         );
         refreshCatalogHealth();
     };

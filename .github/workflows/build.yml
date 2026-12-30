@@ -771,8 +771,6 @@ jobs:
           gradle.write_text(content, encoding="utf-8")
           print(f"Android app: AGP={agp.group(1)}, compileSdk=37, targetSdk=36, minSdk=24")
           PY
-      - name: Preparar dependências de teste do Tauri Android
-        run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
       - name: Corrigir ownership e rebind do lifecycle Android Tauri
         run: python3 .github/scripts/patch-tauri-android-lifecycle.py
       - name: Ajustar manifesto para Google TV
@@ -912,7 +910,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Nenhum fonte Kotlin do ExoPlayer foi alterado; KtLint não precisa revalidar arquivos legados."
           fi
-      - name: Verificar formatação Kotlin e Jetpack Compose (ktlint)
+      - name: Verificar formatação Kotlin do plugin Media3 Android (ktlint)
         if: steps.exoplayer-kotlin.outputs.changed == 'true'
         working-directory: src-tauri/gen/android
         env:
