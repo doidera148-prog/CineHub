@@ -2,12 +2,10 @@ package com.cinehub.exoplayer
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlertDialog
 import android.app.Application
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.Color
 import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
@@ -17,19 +15,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.webkit.WebView
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -38,8 +27,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -75,10 +62,8 @@ class PlayArgs {
     var subtitleLanguage: String? = null
 
     /** Rótulo do próximo episódio, quando houver, para oferecer reprodução automática ao terminar. */
-    var nextEpisodeLabel: String? = null
 
     /** Trechos para pular, como JSON: [{"type":"intro","start":5,"end":90}, ...] (opcional). */
-    var segments: String? = null
 }
 
 internal object TrackLanguagePreference {
@@ -158,109 +143,6 @@ internal object ExoPlayerUrlValidator {
 }
 
 /** Mantém os seletores externos acessíveis enquanto recebem foco pelo D-pad. */
-internal object PlayerControllerFocusPolicy {
-    const val AUTO_HIDE_TIMEOUT_MS = 6_000
-
-    enum class FocusNode { PLAY_PAUSE, PROGRESS, AUDIO, SUBTITLES, SKIP, NEXT_EPISODE, NEXT_CANCEL }
-    enum class FocusDirection { UP, DOWN, LEFT, RIGHT }
-
-    fun timeoutMs(overlayControlHasFocus: Boolean): Int =
-        if (overlayControlHasFocus) 0 else AUTO_HIDE_TIMEOUT_MS
-
-    /** Move focus before hiding the audio selector after a dynamic track update. */
-    fun fallbackAfterAudioSelectorHidden(audioSelectorHasFocus: Boolean): FocusNode? =
-        if (audioSelectorHasFocus) FocusNode.SUBTITLES else null
-
-    /** Caminho previsível do D-pad entre reprodução, progresso e controles sobrepostos. */
-    fun nextFocusTarget(
-        current: FocusNode,
-        direction: FocusDirection,
-        hasAudioSelector: Boolean,
-        hasSkipButton: Boolean = false,
-        hasNextEpisode: Boolean = false
-    ): FocusNode? = when (current) {
-        FocusNode.PLAY_PAUSE -> when (direction) {
-            FocusDirection.UP -> if (hasAudioSelector) FocusNode.AUDIO else FocusNode.SUBTITLES
-            FocusDirection.DOWN -> FocusNode.PROGRESS
-            FocusDirection.LEFT, FocusDirection.RIGHT -> null
-        }
-        FocusNode.PROGRESS -> when (direction) {
-            FocusDirection.UP -> FocusNode.SUBTITLES
-            FocusDirection.DOWN -> FocusNode.PLAY_PAUSE
-            FocusDirection.LEFT, FocusDirection.RIGHT -> null
-        }
-        FocusNode.AUDIO -> when (direction) {
-            FocusDirection.UP -> null
-            FocusDirection.DOWN -> FocusNode.SUBTITLES
-            FocusDirection.LEFT -> when {
-                hasNextEpisode -> FocusNode.NEXT_EPISODE
-                hasSkipButton -> FocusNode.SKIP
-                else -> FocusNode.PLAY_PAUSE
-            }
-            FocusDirection.RIGHT -> null
-        }
-        FocusNode.SUBTITLES -> when (direction) {
-            FocusDirection.UP -> if (hasAudioSelector) FocusNode.AUDIO else FocusNode.PLAY_PAUSE
-            FocusDirection.DOWN -> FocusNode.PROGRESS
-            FocusDirection.LEFT -> when {
-                hasNextEpisode -> FocusNode.NEXT_EPISODE
-                hasSkipButton -> FocusNode.SKIP
-                else -> FocusNode.PLAY_PAUSE
-            }
-            FocusDirection.RIGHT -> null
-        }
-        FocusNode.SKIP -> when (direction) {
-            FocusDirection.UP, FocusDirection.LEFT -> null
-            FocusDirection.DOWN -> FocusNode.PLAY_PAUSE
-            FocusDirection.RIGHT -> when {
-                hasNextEpisode -> FocusNode.NEXT_EPISODE
-                hasAudioSelector -> FocusNode.AUDIO
-                else -> FocusNode.SUBTITLES
-            }
-        }
-        FocusNode.NEXT_EPISODE -> when (direction) {
-            FocusDirection.UP -> FocusNode.SUBTITLES
-            FocusDirection.DOWN -> FocusNode.PLAY_PAUSE
-            FocusDirection.LEFT -> if (hasSkipButton) FocusNode.SKIP else null
-            FocusDirection.RIGHT -> FocusNode.NEXT_CANCEL
-        }
-        FocusNode.NEXT_CANCEL -> when (direction) {
-            FocusDirection.UP -> FocusNode.SUBTITLES
-            FocusDirection.DOWN -> FocusNode.PLAY_PAUSE
-            FocusDirection.LEFT -> FocusNode.NEXT_EPISODE
-            FocusDirection.RIGHT -> if (hasAudioSelector) FocusNode.AUDIO else FocusNode.SUBTITLES
-        }
-    }
-}
-
-/** Regras puras do temporizador de reprodução automática do próximo episódio. */
-internal object NextEpisodeAutoPlayPolicy {
-    const val COUNTDOWN_SECONDS = 10
-
-    fun hasNextEpisode(label: String?): Boolean = !label.isNullOrBlank()
-
-    fun shouldStart(hasNextEpisode: Boolean, cancelled: Boolean, secondsRemaining: Int): Boolean =
-        hasNextEpisode && !cancelled && secondsRemaining <= 0
-
-    fun shouldDismissCountdownOnBack(panelVisible: Boolean, countdownActive: Boolean): Boolean =
-        panelVisible && countdownActive
-
-    fun shouldShowCompletionExit(playbackEnded: Boolean, hasNextEpisode: Boolean): Boolean =
-        playbackEnded && !hasNextEpisode
-}
-
-/** Trecho a pular (abertura, recapitulação, créditos), em segundos. */
-private data class Skip(val kind: String, val start: Double, val end: Double) {
-    val label: String
-        get() = when (kind) {
-            "intro" -> "Pular abertura"
-            "recap" -> "Pular recapitulação"
-            "preview" -> "Pular prévia"
-            "credits" -> "Pular créditos"
-            else -> "Pular"
-        }
-}
-
 /**
  * Coloca a janela nativa do player em modo imersivo e edge-to-edge.
  * Os insets do sistema não devem reservar uma faixa lateral em paisagem;
@@ -297,9 +179,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
 
     @Volatile
     private var diagnosticWebViewReference: WeakReference<WebView>? = null
-
-    @Volatile
-    private var nativeBackCallback: OnBackPressedCallback? = null
 
     @Volatile
     private var runtimeLifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
@@ -347,7 +226,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             override fun onActivityPostResumed(activity: Activity) {
                 // AppPlugin reattaches its generic Back callback from TauriActivity.onResume().
                 // Reinstall CineHub's route-aware callback last, after all Activity callbacks.
-                bindRuntimeWebView(activity, "activity_post_resumed", forceBackHandler = true)
+                bindRuntimeWebView(activity, "activity_post_resumed")
             }
 
             override fun onActivityPaused(activity: Activity) = Unit
@@ -381,7 +260,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         activity: Activity,
         source: String,
         suppliedWebView: WebView? = null,
-        forceBackHandler: Boolean = false
     ) {
         if (
             !isTauriHostActivity(activity) ||
@@ -423,9 +301,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
         diagnosticWebViewReference = WeakReference(webView)
 
-        if (activityChanged || webViewChanged || nativeBackCallback == null || forceBackHandler) {
-            installNativeBackHandler(activity, webView)
-        }
         Log.i(
             RUNTIME_TAG,
             "stage=runtime_webview_rebind result=accepted source=$source " +
@@ -451,47 +326,11 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
 
         if (hostActivityReference?.get() === activity) {
             hostActivityReference = null
-            nativeBackCallback?.remove()
-            nativeBackCallback = null
         }
         Log.i(
             RUNTIME_TAG,
             "stage=runtime_webview_cleanup source=$source destroyed=${webViews.size}"
         )
-    }
-
-    private fun installNativeBackHandler(activity: Activity, webView: WebView) {
-        val componentActivity = activity as? ComponentActivity ?: return
-        nativeBackCallback?.remove()
-
-        val activityReference = WeakReference(activity)
-        val webViewReference = WeakReference(webView)
-        val callback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val targetWebView = webViewReference.get()
-                    ?.takeIf { currentDiagnosticWebView() === it }
-                if (targetWebView == null) {
-                    isEnabled = false
-                    activityReference.get()?.finish()
-                    return
-                }
-                targetWebView.evaluateJavascript(
-                    "(window.__cinehubBack && window.__cinehubBack()) ? 1 : 0"
-                ) { handled ->
-                    if (
-                        NativeBackNavigationPolicy.isHandledByWebView(handled)
-                    ) {
-                        return@evaluateJavascript
-                    }
-                    // Wry's fallback would call WebView.goBack() whenever canGoBack() is true.
-                    // The page has already decided there is no in-app destination: finish instead.
-                    isEnabled = false
-                    activityReference.get()?.finish()
-                }
-            }
-        }
-        componentActivity.onBackPressedDispatcher.addCallback(componentActivity, callback)
-        nativeBackCallback = callback
     }
 
     /**
@@ -647,10 +486,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
-    /**
-     * A página fecha primeiro os overlays e retorna entre destinos. No menu lateral,
-     * Voltar restaura o foco no item ativo; sem ação interna, o Android encerra a Activity.
-     */
+    /** Mantém o vínculo do WebView Tauri e libera seu runtime ao ser substituído/destruído. */
     override fun load(webView: WebView) {
         Log.i(RUNTIME_TAG, "stage=plugin_load_entered")
         super.load(webView)
@@ -677,22 +513,12 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         // the exact newly created instance through PluginManager.onWebViewCreated().
         // bindRuntimeWebView() must observe the previous host identity before replacing it.
         bindRuntimeWebView(activity, "plugin_webview_created", webView)
-        // PluginManager loads every plugin synchronously for a new WebView. Reinstall after
-        // that pass so CineHub's route-aware Back callback remains ahead of AppPlugin's fallback.
-        webView.post {
-            val activeHost = currentHostActivity()
-            if (activeHost != null && currentDiagnosticWebView() === webView) {
-                installNativeBackHandler(activeHost, webView)
-            }
-        }
         Log.i(RUNTIME_TAG, "stage=plugin_load_completed")
     }
 
     override fun onWebViewDestroyed(webView: WebView) {
         if (currentDiagnosticWebView() === webView) {
             diagnosticWebViewReference = null
-            nativeBackCallback?.remove()
-            nativeBackCallback = null
         }
         // The manager calls this before a replacement is loaded. Destroy here so a WebView
         // replaced without Activity recreation cannot keep an orphaned JavaScript realm alive.
@@ -707,8 +533,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
 
     override fun onWebViewReplaced() {
         diagnosticWebViewReference = null
-        nativeBackCallback?.remove()
-        nativeBackCallback = null
         super.onWebViewReplaced()
     }
 
@@ -745,18 +569,15 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     }
 
     private fun openPlayer(invoke: Invoke, args: PlayArgs) {
-        // Host Media3's native player UI on the active Tauri Activity.
         val playerActivity = currentHostActivity()
         if (playerActivity == null) {
             invoke.reject("Nenhuma Activity Android está disponível para abrir o player")
             return
         }
+
         val renderers = DefaultRenderersFactory(playerActivity)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        // Torrents podem levar vários segundos para entregar o próximo bloco quando há
-        // poucos peers. O timeout HTTP padrão do ExoPlayer é curto para esse cenário,
-        // causando "IO network timeout" mesmo com o servidor local ainda aguardando dados.
         val httpDataSource = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(30_000)
             .setReadTimeoutMs(120_000)
@@ -783,16 +604,17 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(mediaSource)
                 .build()
-        } catch (e: Exception) {
+        } catch (error: Exception) {
             reportTelemetry(
                 "falha player android",
                 "player_initialization",
                 "android.exoplayer.player.build",
-                e.javaClass.simpleName
+                error.javaClass.simpleName
             )
             invoke.reject("não foi possível inicializar o player Android")
             return
         }
+
         val preferences = playerActivity.getSharedPreferences(
             "cinehub_player_preferences",
             Context.MODE_PRIVATE
@@ -803,7 +625,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
         val preferredSubtitle =
             TrackLanguagePreference.normalize(preferences.getString("subtitleLanguage", null))
                 ?: TrackLanguagePreference.normalize(args.subtitleLanguage)
-        // A escolha feita pelo usuário prevalece; sem escolha salva, mantém português como padrão.
         val audioLanguages = listOfNotNull(preferredAudio, "pt-BR", "pt").distinct()
         val subtitleLanguages = listOfNotNull(preferredSubtitle, "pt-BR", "pt").distinct()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -815,165 +636,31 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             )
             .build()
 
-        val view = PlayerView(playerActivity).apply {
+        // The player surface remains; every interactive Android playback control is retired.
+        val playerView = PlayerView(playerActivity).apply {
             this.player = player
-            useController = true
-            controllerShowTimeoutMs = PlayerControllerFocusPolicy.AUTO_HIDE_TIMEOUT_MS
+            useController = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             keepScreenOn = true
-            isFocusable = true
-            isFocusableInTouchMode = true
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            isFocusable = false
+            isFocusableInTouchMode = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
         }
         val dialog = Dialog(playerActivity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        dialog.setContentView(
+            playerView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
-        // Guarda a preferência pelo idioma da faixa, pois o ID muda entre arquivos.
-        var availableAudioTracks: List<Pair<Tracks.Group, Int>> = emptyList()
-        lateinit var audioButton: Button
-        audioButton = Button(playerActivity).apply {
-            id = View.generateViewId()
-            text = "Áudio"
-            isAllCaps = false
-            visibility = View.GONE
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setOnClickListener {
-                val tracks = availableAudioTracks
-                if (tracks.isEmpty()) return@setOnClickListener
-                val choices = tracks.mapIndexed { index, entry ->
-                    val format = entry.first.getTrackFormat(entry.second)
-                    format.label?.takeIf { it.isNotBlank() }
-                        ?: format.language?.takeIf { it.isNotBlank() }
-                        ?: "Áudio ${index + 1}"
-                }
-                val selected = tracks.indexOfFirst { it.first.isTrackSelected(it.second) }
-                AlertDialog.Builder(playerActivity).setTitle("Faixa de áudio")
-                    .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
-                        val (group, trackIndex) = tracks[which]
-                        player.trackSelectionParameters =
-                            player.trackSelectionParameters.buildUpon()
-                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                                .addOverride(
-                                    TrackSelectionOverride(
-                                        group.mediaTrackGroup,
-                                        listOf(trackIndex)
-                                    )
-                                )
-                                .build()
-                        val format = group.getTrackFormat(trackIndex)
-                        val language = TrackLanguagePreference.normalize(format.language)
-                            ?: TrackLanguagePreference.normalize(format.label)
-                        val editor = preferences.edit()
-                        if (language == null) {
-                            editor.remove("audioLanguage")
-                        } else {
-                            editor.putString("audioLanguage", language)
-                        }
-                        editor.apply()
-                        audioButton.text = "Áudio: ${choices[which]} ▾"
-                        dialog.dismiss()
-                    }.setNegativeButton("Fechar", null).show()
-            }
-        }
-        // Seletor de legendas: lista todas as faixas e oferece a opção Desativadas.
-        var availableSubtitleTracks: List<Pair<Tracks.Group, Int>> = emptyList()
-        lateinit var subtitleButton: Button
-        subtitleButton = Button(playerActivity).apply {
-            id = View.generateViewId()
-            text = "Legendas ▾"
-            isAllCaps = false
-            visibility = View.GONE
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setOnClickListener {
-                val tracks = availableSubtitleTracks
-                if (tracks.isEmpty()) {
-                    AlertDialog.Builder(playerActivity).setTitle("Legendas")
-                        .setMessage("Nenhuma legenda disponível nesta fonte.")
-                        .setPositiveButton("OK", null).show()
-                } else {
-                    val choices = mutableListOf("Desativadas")
-                    tracks.forEachIndexed { index, entry ->
-                        val format = entry.first.getTrackFormat(entry.second)
-                        val language = format.language?.takeIf { it.isNotBlank() }
-                        val label = format.label?.takeIf { it.isNotBlank() }
-                            ?: language?.let { "Legenda ($it)" } ?: ("Legenda " + (index + 1))
-                        choices.add(label)
-                    }
-                    val selected = if (player.trackSelectionParameters.disabledTrackTypes.contains(
-                            C.TRACK_TYPE_TEXT
-                        )
-                    ) {
-                        0
-                    } else {
-                        tracks.indexOfFirst { it.first.isTrackSelected(it.second) }.let {
-                            if (it <
-                                0
-                            ) {
-                                -1
-                            } else {
-                                it + 1
-                            }
-                        }
-                    }
-                    AlertDialog.Builder(playerActivity).setTitle("Legendas")
-                        .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, which ->
-                            val builder = player.trackSelectionParameters.buildUpon()
-                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                            if (which == 0) {
-                                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                preferences.edit().putBoolean("subtitlesDisabled", true)
-                                    .remove("subtitleLanguage").apply()
-                                subtitleButton.text = "Legendas: desativadas ▾"
-                            } else {
-                                val (group, trackIndex) = tracks[which - 1]
-                                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                    .addOverride(
-                                        TrackSelectionOverride(
-                                            group.mediaTrackGroup,
-                                            listOf(trackIndex)
-                                        )
-                                    )
-                                val format = group.getTrackFormat(trackIndex)
-                                val language = TrackLanguagePreference.normalize(format.language)
-                                    ?: TrackLanguagePreference.normalize(format.label)
-                                val editor = preferences.edit().putBoolean(
-                                    "subtitlesDisabled",
-                                    false
-                                )
-                                if (language == null) {
-                                    editor.remove("subtitleLanguage")
-                                } else {
-                                    editor.putString("subtitleLanguage", language)
-                                }
-                                editor.apply()
-                                subtitleButton.text = "Legendas: " + choices[which] + " ▾"
-                            }
-                            player.trackSelectionParameters = builder.build()
-                            dialog.dismiss()
-                        }.setNegativeButton("Fechar", null).show()
-                }
-            }
-        }
-        // O botão de pular trecho é criado antes do mapa de foco para participar
-        // da navegação D-pad assim que um segmento ficar ativo.
         val handler = Handler(Looper.getMainLooper())
-        val density = playerActivity.resources.displayMetrics.density
-        val skipButton = Button(playerActivity).apply {
-            id = View.generateViewId()
-            visibility = View.GONE
-            isAllCaps = false
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-        val nextEpisodeLabel = args.nextEpisodeLabel?.trim()
-            ?.takeIf { NextEpisodeAutoPlayPolicy.hasNextEpisode(it) }
-        var playbackEnded = false
         val playbackSessionId = args.progressSessionId?.takeIf {
             it.matches(Regex("[A-Za-z0-9_-]{16,64}"))
         }
+        var playbackEnded = false
         var progressPublishingActive = true
         fun publishPlayerProgress(ended: Boolean = playbackEnded) {
             if (!progressPublishingActive) return
@@ -1000,152 +687,68 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 handler.postDelayed(this, 1_000)
             }
         }
-        var finishedWithoutNextEpisode = false
-        var nextEpisodeCountdownActive = false
-        var nextEpisodeCountdownCancelled = false
-        var autoNextRequested = false
-        var countdownSecondsRemaining = NextEpisodeAutoPlayPolicy.COUNTDOWN_SECONDS
-        val nextEpisodeButton = Button(playerActivity).apply {
-            id = View.generateViewId()
-            text = "Reproduzir agora"
-            isAllCaps = false
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-        val cancelNextEpisodeButton = Button(playerActivity).apply {
-            id = View.generateViewId()
-            text = "Cancelar"
-            isAllCaps = false
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-        val nextEpisodeStatus = TextView(playerActivity).apply {
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            maxLines = 2
-            isFocusable = false
-            isFocusableInTouchMode = false
-        }
-        val nextEpisodeActions = LinearLayout(playerActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            isFocusable = false
-            addView(nextEpisodeButton)
-            addView(
-                cancelNextEpisodeButton,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { leftMargin = (12 * density).toInt() }
-            )
-        }
-        val nextEpisodePanel = LinearLayout(playerActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            isFocusable = false
-            addView(
-                nextEpisodeStatus,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (8 * density).toInt() }
-            )
-            addView(
-                nextEpisodeActions,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+
+        var errorMessage: String? = null
+        val subtitleFiles = mutableListOf<File>()
+        var answered = false
+        var activityLifecycleCallbacksRegistered = false
+        lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
+        fun answer() {
+            if (answered) return
+            answered = true
+            publishPlayerProgress(playbackEnded)
+            progressPublishingActive = false
+            handler.removeCallbacks(progressTick)
+            if (activityLifecycleCallbacksRegistered) {
+                playerActivity.application.unregisterActivityLifecycleCallbacks(
+                    activityLifecycleCallbacks
                 )
-            )
-        }
-        var hasMultipleAudioTracks = false
-
-        // A barra de progresso do Media3 (DefaultTimeBar) já aceita LEFT/RIGHT para
-        // avançar e retroceder; aqui conectamos o movimento vertical aos controles
-        // externos para que o D-pad não dependa apenas da busca geométrica do Android.
-        fun updatePlayerFocusNavigation() {
-            val focusViews = mutableMapOf<PlayerControllerFocusPolicy.FocusNode, View?>(
-                PlayerControllerFocusPolicy.FocusNode.PLAY_PAUSE to
-                    view.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause),
-                PlayerControllerFocusPolicy.FocusNode.PROGRESS to
-                    view.findViewById<View>(androidx.media3.ui.R.id.exo_progress),
-                PlayerControllerFocusPolicy.FocusNode.AUDIO to audioButton,
-                PlayerControllerFocusPolicy.FocusNode.SUBTITLES to subtitleButton
-            )
-            val hasSkipButton = skipButton.visibility == View.VISIBLE
-            val hasNextEpisode = nextEpisodePanel.visibility == View.VISIBLE
-            if (hasSkipButton) focusViews[PlayerControllerFocusPolicy.FocusNode.SKIP] = skipButton
-            if (hasNextEpisode) {
-                focusViews[PlayerControllerFocusPolicy.FocusNode.NEXT_EPISODE] = nextEpisodeButton
-                if (cancelNextEpisodeButton.visibility == View.VISIBLE) {
-                    focusViews[PlayerControllerFocusPolicy.FocusNode.NEXT_CANCEL] =
-                        cancelNextEpisodeButton
-                }
+                activityLifecycleCallbacksRegistered = false
             }
-
-            for ((node, source) in focusViews) {
-                if (source == null) continue
-                for (direction in PlayerControllerFocusPolicy.FocusDirection.values()) {
-                    val targetNode = PlayerControllerFocusPolicy.nextFocusTarget(
-                        node,
-                        direction,
-                        hasAudioSelector =
-                        hasMultipleAudioTracks && audioButton.visibility == View.VISIBLE,
-                        hasSkipButton = hasSkipButton,
-                        hasNextEpisode = hasNextEpisode
-                    ) ?: continue
-                    val target = focusViews[targetNode] ?: continue
-                    if (target.id == View.NO_ID) continue
-                    when (direction) {
-                        PlayerControllerFocusPolicy.FocusDirection.UP ->
-                            source.nextFocusUpId =
-                                target.id
-                        PlayerControllerFocusPolicy.FocusDirection.DOWN ->
-                            source.nextFocusDownId =
-                                target.id
-                        PlayerControllerFocusPolicy.FocusDirection.LEFT ->
-                            source.nextFocusLeftId =
-                                target.id
-                        PlayerControllerFocusPolicy.FocusDirection.RIGHT ->
-                            source.nextFocusRightId =
-                                target.id
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration.takeIf { it > 0L } ?: 0L
+            playerView.player = null
+            player.release()
+            subtitleFiles.forEach { it.delete() }
+            subtitleFiles.clear()
+            if (errorMessage != null) {
+                invoke.reject(errorMessage!!)
+            } else {
+                invoke.resolve(
+                    JSObject().apply {
+                        put("positionMs", position)
+                        put("durationMs", duration)
+                        put("ended", playbackEnded)
+                        put("autoNext", false)
                     }
-                }
+                )
             }
         }
 
-        fun updateTrackButtons(visible: Boolean) {
-            // Não remova da hierarquia um seletor que ainda está focado pelo D-pad.
-            val keepFocusedOverlayButton = audioButton.hasFocus() ||
-                subtitleButton.hasFocus() ||
-                skipButton.hasFocus() ||
-                nextEpisodeButton.hasFocus() ||
-                cancelNextEpisodeButton.hasFocus()
-            val shouldShow = visible || keepFocusedOverlayButton
-            val showAudioSelector = hasMultipleAudioTracks && shouldShow
-            // If the focused audio selector disappears after tracks change, move focus to
-            // subtitles before setting it GONE. This avoids leaving TV remote navigation
-            // without a focused view. shouldShow is true here because audio had focus.
-            if (!showAudioSelector) {
-                when (
-                    PlayerControllerFocusPolicy.fallbackAfterAudioSelectorHidden(
-                        audioButton.hasFocus()
-                    )
-                ) {
-                    PlayerControllerFocusPolicy.FocusNode.SUBTITLES -> {
-                        subtitleButton.visibility = View.VISIBLE
-                        subtitleButton.requestFocus()
-                    }
-                    else -> Unit
-                }
+        val activityDestroyGuard = PlayerActivityDestroyGuard(playerActivity) {
+            runCatching {
+                if (dialog.isShowing) dialog.dismiss()
+            }.onFailure { error ->
+                Log.w(
+                    "CineHubPlayerLifecycle",
+                    "stage=activity_destroy result=dialog_dismiss_failed",
+                    error
+                )
             }
-            audioButton.visibility = if (showAudioSelector) View.VISIBLE else View.GONE
-            // Botão fica disponível mesmo sem faixa para explicar que a fonte não oferece legenda.
-            subtitleButton.visibility = if (shouldShow) View.VISIBLE else View.GONE
-            updatePlayerFocusNavigation()
+            answer()
         }
+        activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                activityDestroyGuard.onActivityDestroyed(activity)
+            }
+        }
+
         var activeVideoDecoderType = DecoderTypePolicy.UNKNOWN
         val playbackTelemetry = PlaybackTelemetryPolicy(SystemClock.elapsedRealtime())
         val playerDiagnostics = PlayerDiagnosticsPolicy()
@@ -1157,6 +760,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 publishPlayerDiagnostics(playerDiagnostics.currentSnapshot())
             }
         }
+
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onRenderedFirstFrame(
                 eventTime: AnalyticsListener.EventTime,
@@ -1265,200 +869,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 }
             }
         })
-        player.addListener(object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) {
-                availableAudioTracks = tracks.groups
-                    .filter { it.type == C.TRACK_TYPE_AUDIO }
-                    .flatMap { group ->
-                        (0 until group.length)
-                            .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
-                            .map { index -> group to index }
-                    }
-                hasMultipleAudioTracks = availableAudioTracks.size > 1
-                availableSubtitleTracks = tracks.groups
-                    .filter { it.type == C.TRACK_TYPE_TEXT }
-                    .flatMap { group ->
-                        (0 until group.length)
-                            .filter { group.isTrackSupported(it) || group.isTrackSelected(it) }
-                            .map { index -> group to index }
-                    }
-                if (availableSubtitleTracks.isEmpty()) subtitleButton.text = "Legendas ▾"
-                updateTrackButtons(view.isControllerFullyVisible)
-                publishDiagnosticsIfDue()
-            }
-        })
-        // Os botões sobrepostos não fazem parte do cronômetro de foco do Media3.
-        // Enquanto Áudio, Legendas, Pular ou Próximo episódio estiver focado, mantenha os controles
-        // visíveis; ao sair, restaure os 6 segundos normais de auto-ocultação.
-        fun updateOverlayButtonFocusTimeout() {
-            val overlayButtonHasFocus = audioButton.hasFocus() ||
-                subtitleButton.hasFocus() ||
-                skipButton.hasFocus() ||
-                nextEpisodeButton.hasFocus() ||
-                cancelNextEpisodeButton.hasFocus()
-            view.setControllerShowTimeoutMs(
-                PlayerControllerFocusPolicy.timeoutMs(overlayButtonHasFocus)
-            )
-            if (overlayButtonHasFocus) view.showController()
-        }
-        listOf(
-            audioButton,
-            subtitleButton,
-            skipButton,
-            nextEpisodeButton,
-            cancelNextEpisodeButton
-        ).forEach { button ->
-            button.setOnFocusChangeListener { _, _ -> updateOverlayButtonFocusTimeout() }
-        }
-        view.setControllerVisibilityListener(
-            PlayerView.ControllerVisibilityListener { visibility ->
-                val overlayButtonHasFocus = audioButton.hasFocus() ||
-                    subtitleButton.hasFocus() ||
-                    skipButton.hasFocus() ||
-                    nextEpisodeButton.hasFocus() ||
-                    cancelNextEpisodeButton.hasFocus()
-                if (visibility != View.VISIBLE && overlayButtonHasFocus) view.showController()
-                updateTrackButtons(visibility == View.VISIBLE)
-            }
-        )
 
-        // Pular abertura, recapitulação e créditos: um botão sobre o vídeo enquanto o trecho toca.
-        val skips = parseSkips(args.segments)
-        var shownEnd: Double? = null
-        skipButton.setOnClickListener {
-            val end = skipButton.tag as? Double
-            if (end != null) player.seekTo((end * 1000).toLong())
-            val returnFocus = skipButton.hasFocus()
-            skipButton.visibility = View.GONE
-            shownEnd = null
-            updatePlayerFocusNavigation()
-            if (returnFocus) {
-                view.findViewById<View>(
-                    androidx.media3.ui.R.id.exo_play_pause
-                )?.requestFocus()
-            }
-        }
-        val skipTick = object : Runnable {
-            override fun run() {
-                val t = player.currentPosition / 1000.0
-                val seg = skips.firstOrNull { t >= it.start && t < it.end - 0.5 }
-                val end = seg?.end
-                if (end != shownEnd) {
-                    shownEnd = end
-                    if (seg == null) {
-                        val returnFocus = skipButton.hasFocus()
-                        skipButton.visibility = View.GONE
-                        if (returnFocus) {
-                            view.findViewById<View>(
-                                androidx.media3.ui.R.id.exo_play_pause
-                            )?.requestFocus()
-                        }
-                    } else {
-                        skipButton.text = seg.label + " ▶"
-                        skipButton.tag = seg.end
-                        skipButton.visibility = View.VISIBLE
-                    }
-                    updatePlayerFocusNavigation()
-                }
-                handler.postDelayed(this, 500)
-            }
-        }
-        val nextEpisodeCountdownTick = object : Runnable {
-            override fun run() {
-                if (!nextEpisodeCountdownActive || nextEpisodeCountdownCancelled) return
-                countdownSecondsRemaining--
-                if (NextEpisodeAutoPlayPolicy.shouldStart(
-                        hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(nextEpisodeLabel),
-                        cancelled = nextEpisodeCountdownCancelled,
-                        secondsRemaining = countdownSecondsRemaining
-                    )
-                ) {
-                    nextEpisodeCountdownActive = false
-                    autoNextRequested = true
-                    nextEpisodeStatus.text = "Abrindo próximo episódio…"
-                    dialog.dismiss()
-                    return
-                }
-                nextEpisodeStatus.text =
-                    "Próximo: $nextEpisodeLabel em ${countdownSecondsRemaining}s"
-                handler.postDelayed(this, 1_000)
-            }
-        }
-        fun showPlaybackFinishedWithoutNextEpisode() {
-            finishedWithoutNextEpisode = true
-            nextEpisodeStatus.text = "Episódio concluído · Não há próximo episódio disponível"
-            nextEpisodeButton.text = "Fechar player"
-            cancelNextEpisodeButton.visibility = View.GONE
-            nextEpisodePanel.visibility = View.VISIBLE
-            updatePlayerFocusNavigation()
-            view.showController()
-            nextEpisodeButton.requestFocus()
-        }
-        fun startNextEpisodeCountdown() {
-            if (!NextEpisodeAutoPlayPolicy.hasNextEpisode(nextEpisodeLabel) ||
-                nextEpisodeCountdownActive ||
-                nextEpisodeCountdownCancelled
-            ) {
-                return
-            }
-            finishedWithoutNextEpisode = false
-            nextEpisodeButton.text = "Reproduzir agora"
-            cancelNextEpisodeButton.visibility = View.VISIBLE
-            nextEpisodeCountdownActive = true
-            countdownSecondsRemaining = NextEpisodeAutoPlayPolicy.COUNTDOWN_SECONDS
-            nextEpisodeStatus.text =
-                "Próximo: $nextEpisodeLabel em ${countdownSecondsRemaining}s"
-            nextEpisodePanel.visibility = View.VISIBLE
-            updatePlayerFocusNavigation()
-            view.showController()
-            nextEpisodeButton.requestFocus()
-            handler.postDelayed(nextEpisodeCountdownTick, 1_000)
-        }
-        nextEpisodeButton.setOnClickListener {
-            if (finishedWithoutNextEpisode) {
-                dialog.dismiss()
-                return@setOnClickListener
-            }
-            if (!nextEpisodeCountdownActive ||
-                nextEpisodeCountdownCancelled
-            ) {
-                return@setOnClickListener
-            }
-            nextEpisodeCountdownActive = false
-            autoNextRequested = true
-            handler.removeCallbacks(nextEpisodeCountdownTick)
-            nextEpisodeStatus.text = "Abrindo próximo episódio…"
-            dialog.dismiss()
-        }
-        fun cancelNextEpisodeCountdown() {
-            val returnFocus = nextEpisodeButton.hasFocus() || cancelNextEpisodeButton.hasFocus()
-            nextEpisodeCountdownCancelled = true
-            nextEpisodeCountdownActive = false
-            handler.removeCallbacks(nextEpisodeCountdownTick)
-            nextEpisodePanel.visibility = View.GONE
-            updatePlayerFocusNavigation()
-            if (returnFocus) {
-                view.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)?.requestFocus()
-            }
-        }
-        cancelNextEpisodeButton.setOnClickListener {
-            cancelNextEpisodeCountdown()
-        }
-        dialog.setOnKeyListener { _, keyCode, event ->
-            val dismissCountdown = keyCode == KeyEvent.KEYCODE_BACK &&
-                NextEpisodeAutoPlayPolicy.shouldDismissCountdownOnBack(
-                    panelVisible = nextEpisodePanel.visibility == View.VISIBLE,
-                    countdownActive = nextEpisodeCountdownActive && !nextEpisodeCountdownCancelled
-                )
-            if (!dismissCountdown) {
-                false
-            } else {
-                // Consome DOWN e UP: um único Voltar fecha somente o aviso, sem
-                // deixar o Dialog dispensar o player que já terminou de tocar.
-                if (event.action == KeyEvent.ACTION_UP) cancelNextEpisodeCountdown()
-                true
-            }
-        }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 playbackTelemetry.resetForMediaItem(SystemClock.elapsedRealtime())
@@ -1486,135 +897,10 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 if (playbackState == Player.STATE_ENDED) {
                     playbackEnded = true
                     publishPlayerProgress(ended = true)
-                    if (NextEpisodeAutoPlayPolicy.shouldShowCompletionExit(
-                            playbackEnded = true,
-                            hasNextEpisode = NextEpisodeAutoPlayPolicy.hasNextEpisode(
-                                nextEpisodeLabel
-                            )
-                        )
-                    ) {
-                        showPlaybackFinishedWithoutNextEpisode()
-                    } else {
-                        startNextEpisodeCountdown()
-                    }
+                    dialog.dismiss()
                 }
             }
-        })
-        val frame = FrameLayout(playerActivity)
-        frame.addView(
-            view,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        val buttonParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START
-        )
-        val margin = (24 * density).toInt()
-        buttonParams.setMargins(margin, margin, 0, 0)
-        frame.addView(skipButton, buttonParams)
-        val audioButtonParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        )
-        audioButtonParams.setMargins(0, margin, margin, 0)
-        frame.addView(audioButton, audioButtonParams)
-        val subtitleButtonParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        )
-        subtitleButtonParams.setMargins(0, margin + (56 * density).toInt(), margin, 0)
-        frame.addView(subtitleButton, subtitleButtonParams)
-        val nextEpisodePanelParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        )
-        nextEpisodePanelParams.setMargins(margin, 0, margin, (104 * density).toInt())
-        frame.addView(nextEpisodePanel, nextEpisodePanelParams)
-        dialog.setContentView(
-            frame,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
 
-        var errorMessage: String? = null
-        val subtitleFiles = mutableListOf<File>()
-        var answered = false
-        var activityLifecycleCallbacksRegistered = false
-        lateinit var activityLifecycleCallbacks: Application.ActivityLifecycleCallbacks
-        fun answer() {
-            if (answered) return
-            answered = true
-            publishPlayerProgress(playbackEnded)
-            progressPublishingActive = false
-            PlayerPictureInPictureBridge.detach(player)
-            handler.removeCallbacks(progressTick)
-            if (activityLifecycleCallbacksRegistered) {
-                playerActivity.application.unregisterActivityLifecycleCallbacks(
-                    activityLifecycleCallbacks
-                )
-                activityLifecycleCallbacksRegistered = false
-            }
-            handler.removeCallbacks(skipTick)
-            handler.removeCallbacks(nextEpisodeCountdownTick)
-            val position = player.currentPosition.coerceAtLeast(0L)
-            val duration = player.duration.takeIf { it > 0L } ?: 0L
-            view.player = null
-            player.release()
-            subtitleFiles.forEach { it.delete() }
-            subtitleFiles.clear()
-            if (errorMessage != null) {
-                invoke.reject(errorMessage!!)
-            } else {
-                invoke.resolve(
-                    JSObject().apply {
-                        put("positionMs", position)
-                        put("durationMs", duration)
-                        put("ended", playbackEnded)
-                        put("autoNext", autoNextRequested)
-                    }
-                )
-            }
-        }
-        val activityDestroyGuard = PlayerActivityDestroyGuard(playerActivity) {
-            // A destroyed Activity cannot host this PlayerView anymore. Dismiss when possible,
-            // then release even if WindowManager has already removed the dialog's decor.
-            runCatching {
-                if (dialog.isShowing) dialog.dismiss()
-            }.onFailure { error ->
-                Log.w(
-                    "CineHubPlayerLifecycle",
-                    "stage=activity_destroy result=dialog_dismiss_failed",
-                    error
-                )
-            }
-            answer()
-        }
-        activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
-
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-
-            override fun onActivityDestroyed(activity: Activity) {
-                activityDestroyGuard.onActivityDestroyed(activity)
-            }
-        }
-        playerActivity.application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
-        activityLifecycleCallbacksRegistered = true
-
-        player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val classification = PlaybackErrorPolicy.classify(error.errorCode)
                 reportTelemetry(
@@ -1627,17 +913,12 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 dialog.dismiss()
             }
         })
+
         dialog.setOnDismissListener { answer() }
-        PlayerPictureInPictureBridge.attach(
-            activity = playerActivity,
-            player = player,
-            playerView = view,
-            overlayControls = listOf(skipButton, audioButton, subtitleButton, nextEpisodePanel)
-        )
+        playerActivity.application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
+        activityLifecycleCallbacksRegistered = true
         dialog.show()
         dialog.window?.let(PlayerFullscreenWindowPolicy::apply)
-        view.requestFocus()
-        handler.post(skipTick)
 
         val item = MediaItem.Builder().setUri(args.url)
         val subtitleConfigurations = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -1667,74 +948,52 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                         .build()
                 )
             }
-        } catch (e: Exception) {
+        } catch (error: Exception) {
             reportTelemetry(
                 "falha player android",
                 "subtitle_configuration",
                 "android.exoplayer.subtitles.configure",
-                e.javaClass.simpleName
+                error.javaClass.simpleName
             )
-            android.util.Log.w(
+            Log.w(
                 "CineHubExoPlayer",
                 "Não foi possível preparar uma ou mais legendas externas",
-                e
+                error
             )
         }
         if (subtitleConfigurations.isNotEmpty()) {
-            item.setSubtitleConfigurations(
-                subtitleConfigurations
-            )
+            item.setSubtitleConfigurations(subtitleConfigurations)
         }
-        try {
-            player.setMediaItem(item.build())
-        } catch (e: Exception) {
-            reportTelemetry(
-                "falha player android",
-                "media_item_setup",
-                "android.exoplayer.media_item.set",
-                e.javaClass.simpleName
-            )
-            errorMessage = "não foi possível preparar a mídia para reprodução"
-            dialog.dismiss()
-            return
-        }
+
         if (preferences.getBoolean("subtitlesDisabled", args.subtitlesDisabled)) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
-            subtitleButton.text = "Legendas: desativadas ▾"
         }
-        if (args.startMs > 0) {
-            try {
-                player.seekTo(args.startMs)
-            } catch (e: Exception) {
-                reportTelemetry(
-                    "falha player android",
-                    "seek",
-                    "android.exoplayer.player.seek",
-                    e.javaClass.simpleName
-                )
-                errorMessage = "não foi possível posicionar a reprodução"
-                dialog.dismiss()
-                return
-            }
-        }
+
         try {
+            player.setMediaItem(item.build())
+            if (args.startMs > 0) player.seekTo(args.startMs)
             player.prepare()
-        } catch (e: Exception) {
+            player.playWhenReady = true
+            publishPlayerProgress()
+            handler.postDelayed(progressTick, 1_000)
+        } catch (error: Exception) {
             reportTelemetry(
                 "falha player android",
-                "prepare",
+                "player_setup",
                 "android.exoplayer.player.prepare",
-                e.javaClass.simpleName
+                error.javaClass.simpleName
             )
-            errorMessage = "não foi possível preparar a reprodução"
+            errorMessage = friendlyMessage(
+                error as? PlaybackException ?: PlaybackException(
+                    "falha ao preparar reprodução",
+                    error,
+                    androidx.media3.common.PlaybackException.ERROR_CODE_UNSPECIFIED
+                )
+            )
             dialog.dismiss()
-            return
         }
-        player.playWhenReady = true
-        publishPlayerProgress()
-        handler.postDelayed(progressTick, 1_000)
     }
 
     private fun reportSlowPlayback(codeRef: String, durationMs: Long) {
@@ -1746,19 +1005,6 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             durationMs = durationMs,
             source = "slow_operation"
         )
-    }
-
-    private fun parseSkips(json: String?): List<Skip> {
-        if (json.isNullOrBlank()) return emptyList()
-        return try {
-            val arr = JSONArray(json)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                Skip(o.getString("type"), o.getDouble("start"), o.getDouble("end"))
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
     }
 
     private fun friendlyMessage(error: PlaybackException): String {

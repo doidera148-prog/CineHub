@@ -2,6 +2,24 @@
 <html lang="pt-BR">
     <head>
         <meta charset="utf-8" />
+        <script>
+            const cineHubAndroidUiRebuildPending =
+                /Android/i.test(navigator.userAgent || "") &&
+                typeof window.__TAURI__?.core?.invoke === "function";
+            if (cineHubAndroidUiRebuildPending) {
+                document.documentElement.classList.add("android-interface-rebuild-pending");
+            }
+        </script>
+        <style>
+            html.android-interface-rebuild-pending,
+            html.android-interface-rebuild-pending body {
+                background: #000 !important;
+            }
+            html.android-interface-rebuild-pending body {
+                visibility: hidden !important;
+                overflow: hidden !important;
+            }
+        </style>
         <meta
             name="viewport"
             content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -18,15 +36,17 @@
         <link rel="icon" type="image/svg+xml" href="./icons/Cinehub.svg" />
         <link rel="stylesheet" href="./style.css" />
         <script>
-            for (const stylesheet of [
-                "accessibility.css",
-                "cinematic-home.css",
-                "vendor/video-js.min.css",
-            ]) {
-                const link = document.createElement("link");
-                link.rel = "stylesheet";
-                link.href = "./" + stylesheet;
-                document.head.append(link);
+            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+                for (const stylesheet of [
+                    "accessibility.css",
+                    "cinematic-home.css",
+                    "vendor/video-js.min.css",
+                ]) {
+                    const link = document.createElement("link");
+                    link.rel = "stylesheet";
+                    link.href = "./" + stylesheet;
+                    document.head.append(link);
+                }
             }
         </script>
     </head>
@@ -373,23 +393,27 @@
         <script src="./pwa.js"></script>
         <script src="./pwa-local.js"></script>
         <script>
-            const legacyNavigationTemplate = document.getElementById(
-                "legacy-web-navigation",
-            );
-            const mainContent = document.getElementById("main-content");
-            if (legacyNavigationTemplate && mainContent?.parentNode) {
-                mainContent.parentNode.insertBefore(
-                    legacyNavigationTemplate.content,
-                    mainContent,
+            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+                const legacyNavigationTemplate = document.getElementById(
+                    "legacy-web-navigation",
                 );
-                legacyNavigationTemplate.remove();
+                const mainContent = document.getElementById("main-content");
+                if (legacyNavigationTemplate && mainContent?.parentNode) {
+                    mainContent.parentNode.insertBefore(
+                        legacyNavigationTemplate.content,
+                        mainContent,
+                    );
+                    legacyNavigationTemplate.remove();
+                }
             }
         </script>
         <script src="./app.js"></script>
         <script src="./torrent-playback.js"></script>
         <script src="./kodi.js"></script>
         <script type="module">
-            await import("./accessibility.js");
+            if (!document.documentElement.classList.contains("android-interface-rebuild-pending")) {
+                await import("./accessibility.js");
+            }
         </script>
     </body>
 </html>

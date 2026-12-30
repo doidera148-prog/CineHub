@@ -733,15 +733,6 @@ function startCinematicIntro() {
         soundButton.textContent = played ? 'Som ativado' : 'Áudio indisponível';
         soundButton.disabled = true;
     });
-    if (document.body.classList.contains('tv-mode')) {
-        setTimeout(
-            () =>
-                overlay
-                    .querySelector('#intro-skip')
-                    ?.focus({ preventScroll: true }),
-            50,
-        );
-    }
 }
 
 const setView = (html) => {
@@ -2151,7 +2142,6 @@ async function catalogPage(kind, title, alive) {
 
 // Pesquisa: só executa após confirmação explícita (Enter ou botão); ignora respostas antigas.
 let searchSeq = 0;
-let focusSearchAfterNavigation = false;
 
 function searchPage(raw) {
     const q = normalizeSearchQuery(raw);
@@ -2180,11 +2170,6 @@ function searchPage(raw) {
     input.addEventListener('compositionend', () =>
         composingSearchInputs.delete(input),
     );
-    if (focusSearchAfterNavigation) {
-        focusSearchAfterNavigation = false;
-        input.focus();
-        input.select();
-    }
     runSearch(q);
 }
 
@@ -3360,11 +3345,7 @@ function mountCardPreviewTrailer(card, trailerId) {
     }
     if (existing?.dataset.trailerId === trailerId) return;
     videoBox.replaceChildren();
-    if (
-        document.body.classList.contains('tv-mode') ||
-        !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
-    )
-        return;
+    if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
     const frame = document.createElement('iframe');
     frame.title = 'Prévia do trailer sem som';
     frame.loading = 'lazy';
@@ -3515,10 +3496,7 @@ view.addEventListener('pointerout', (event) => {
 view.addEventListener('focusin', (event) => {
     const card = event.target.closest?.('.card');
     if (card && view.contains(card))
-        scheduleCardPreview(
-            card,
-            document.body.classList.contains('tv-mode') ? 750 : 420,
-        );
+        scheduleCardPreview(card, 420);
 });
 view.addEventListener('focusout', (event) => {
     const card = event.target.closest?.('.card');
@@ -4581,7 +4559,7 @@ async function listenAndroidUpdaterProgress() {
                 operation: 'updater',
                 component: 'android_updater',
                 phase: 'progress_listener',
-                codeRef: 'web.app.compose_updater.progress_listener',
+                codeRef: 'web.app.updater.progress_listener',
                 errorType: error?.name,
             },
         );
@@ -5212,13 +5190,7 @@ async function playNativeSession(stream, label, id, meta, subs, segments = []) {
             args.subtitleLanguage = subPref() === 'off' ? '' : subPref();
         } else args.subtitleUrl = pickSubtitles(stream, subs)[0]?.url ?? null;
         // Botão de pular no player nativo: tecla F12 (mpv, desktop) ou botão na tela (Android)
-        args.segments = IS_ANDROID ? JSON.stringify(segments) : segments;
-        if (IS_ANDROID) {
-            const upcoming = nextEpisode(meta?.videos, id);
-            if (upcoming) {
-                args.nextEpisodeLabel = `${meta?.name || label} · T${upcoming.season ?? 0}E${upcoming.episode ?? ''}`;
-            }
-        }
+        if (!IS_ANDROID) args.segments = segments;
         let playback;
         if (IS_WINDOWS) {
             // Mostra os controles do CineHub acima do vídeo nativo. Na composição,
@@ -5354,7 +5326,7 @@ async function play(stream, label, id, meta, subs) {
             return IS_ANDROID && IS_TAURI ? false : undefined;
         }
     }
-    const segments = await skipSegmentsFor(id, meta);
+    const segments = IS_ANDROID ? [] : await skipSegmentsFor(id, meta);
     // No Windows, libmpv é o player principal para todos os formatos de mídia:
     // vídeo, áudio, contêineres e protocolos suportados pelo próprio mpv.
     // Não restringir por extensão: URLs sem extensão e streams também são válidos.
@@ -6839,17 +6811,6 @@ document.addEventListener('keydown', (e) => {
         return;
     e.preventDefault();
     const section = sectionOf();
-    if (document.body.classList.contains('tv-mode')) {
-        if (section === 'search') {
-            const searchInput = $('#sq');
-            searchInput?.focus();
-            searchInput?.select();
-        } else {
-            focusSearchAfterNavigation = true;
-            location.hash = '#/search?q=' + encodeURIComponent(topQ.value);
-        }
-        return;
-    }
     const catalogInput = ['movies', 'series', 'animes'].includes(section)
         ? $('#catalog-search-input')
         : null;
@@ -6930,46 +6891,24 @@ function requestTelemetryConsent() {
     dialog.showModal();
 }
 
+const androidInterfaceRebuildPending = IS_ANDROID && IS_TAURI;
+if (androidInterfaceRebuildPending) {
+    document.documentElement.classList.add('android-interface-rebuild-pending');
+}
 if (!IS_ANDROID) requestTelemetryConsent();
-installNavigationSounds();
-startCinematicIntro();
+if (!androidInterfaceRebuildPending) {
+    installNavigationSounds();
+    startCinematicIntro();
+    window.addEventListener('hashchange', route);
+    route();
+}
 
-// Android hardware Back delegates to the shared WebView history, not a TV D-pad controller.
-window.__cinehubBack = () => {
-    const target = document.activeElement;
-    if (target instanceof HTMLElement && target.matches(
-        'input, textarea, select, [contenteditable="true"]'
-    )) {
-        target.blur();
-        return true;
-    }
-
-    const dialog = document.querySelector("#confirm[open], dialog[open]");
-    if (dialog) {
-        const cancel = dialog.querySelector(
-            '[value="cancel"], [data-action="cancel"]'
-        );
-        if (cancel) cancel.click();
-        else dialog.close();
-        return true;
-    }
-
-    if (document.querySelector("#player:not(.hidden)")) {
-        document.querySelector("#close-player")?.click();
-        return true;
-    }
-
-    if (location.hash && location.hash !== "#/" && location.hash !== "#") {
-        if (history.length > 1) history.back();
-        else location.hash = "#/";
-        return true;
-    }
-    return false;
-};
-
-logEvent('INFO', `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`);
-window.addEventListener('hashchange', route);
-route();
+logEvent(
+    'INFO',
+    androidInterfaceRebuildPending
+        ? 'interface Android desativada durante reconstrução'
+        : `app iniciado (${IS_ANDROID ? 'android' : 'desktop'})`,
+);
 if (IS_ANDROID) {
     void call('plugin:android-updater|configureNotifications', {
         channel: selectedAndroidUpdateChannel,
