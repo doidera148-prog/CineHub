@@ -3613,7 +3613,7 @@ internal fun CineHubPlatformSessionScreen(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(adaptiveDimensions.cardCornerRadiusDp.dp))
+                                    .clip(RoundedCornerShape(adaptiveDimensions.bottomNavItemCornerRadiusDp.dp))
                                     .clickable { onNavigate(route) }
                                     .semantics {
                                         role = Role.Tab
@@ -3622,7 +3622,7 @@ internal fun CineHubPlatformSessionScreen(
                                     .padding(vertical = adaptiveDimensions.smallSpacingDp.dp)
                                     .testTag("compose-mobile-nav-$route"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.fineSpacingDp.dp)
+                                verticalArrangement = Arrangement.spacedBy(adaptiveDimensions.bottomNavItemSpacingDp.dp)
                             ) {
                                 Text(
                                     symbol,
@@ -4436,7 +4436,13 @@ private fun CineHubTvFeaturedHero(
                     Box(
                         modifier = Modifier
                             .padding(horizontal = adaptiveDimensions.fineSpacingDp.dp)
-                            .width(if (index == slideIndex) adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp else adaptiveDimensions.smallSpacingDp.dp)
+                            .width(
+                                if (index == slideIndex) {
+                                    adaptiveDimensions.bottomNavIndicatorActiveWidthDp.dp
+                                } else {
+                                    adaptiveDimensions.bottomNavIndicatorInactiveWidthDp.dp
+                                }
+                            )
                             .height(adaptiveDimensions.bottomNavIndicatorHeightDp.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
