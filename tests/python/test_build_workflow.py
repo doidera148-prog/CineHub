@@ -1080,7 +1080,7 @@ fi
                 self.assertIn(runner_line, block)
                 self.assertIn("actions/checkout@", block)
 
-        checkout_refs = re.findall(r"uses:\\s*actions/checkout@([0-9a-f]+)", self.workflow)
+        checkout_refs = re.findall(r"uses:\s*actions/checkout@([0-9a-f]+)", self.workflow)
         self.assertGreater(len(checkout_refs), 0)
         self.assertEqual(
             checkout_refs,
