@@ -36,11 +36,10 @@ jobs:
           git rm .github/workflows/temporary-format-index.yml
           git add web/index.html
           git diff --cached --check
-          changed="$(git diff --cached --name-only | sort)"
-          expected="$(printf '%s\\n' \
-            '.github/workflows/temporary-format-index.yml' \
-            'web/index.html' | sort)"
-          test "$changed" = "$expected"
+          changed_count="$(git diff --cached --name-only | wc -l)"
+          test "$changed_count" -eq 2
+          git diff --cached --name-only | grep -Fxq '.github/workflows/temporary-format-index.yml'
+          git diff --cached --name-only | grep -Fxq 'web/index.html'
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "style(android): format rebuild bootstrap"
