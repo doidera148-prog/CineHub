@@ -354,9 +354,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
 
     def test_web_smoke_runs_security_and_regression_suites_once(self):
         web = job_block(self.workflow, "web-smoke")
-        for command in (
         self.assertIn('node-version: "24"', web)
         self.assertNotIn('node-version: "20"', web)
+        for command in (
             "npm ci",
             "npm ls --all",
             "npm audit --audit-level=high",
@@ -404,16 +404,20 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(gradle_keys[0].strip(), gradle_keys[1].strip())
 
         android_tests = job_block(self.workflow, "android-tests")
-        mobile_script = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(encoding="utf-8")
+        mobile_script = (
+            ROOT / "tests/android/run-mobile-emulator.sh"
+        ).read_text(encoding="utf-8")
         cache_steps = android_tests.split(
             "- name: Restaurar cache do Tauri CLI para perfil de heap Mobile", 1
         )[1].split("- name: Preparar dependências de teste do Tauri Android", 1)[0]
         android_cli_keys = [
-            line.strip() for line in android.splitlines()
+            line.strip()
+            for line in android.splitlines()
             if line.strip().startswith("key: tauri-cli-2.12.5-")
         ]
         mobile_cli_keys = [
-            line.strip() for line in cache_steps.splitlines()
+            line.strip()
+            for line in cache_steps.splitlines()
             if line.strip().startswith("key: tauri-cli-2.12.5-")
         ]
         self.assertEqual(len(android_cli_keys), 2)
@@ -421,8 +425,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(android_cli_keys[0], mobile_cli_keys[0])
         self.assertEqual(mobile_cli_keys[0], mobile_cli_keys[1])
         self.assertIn("if: matrix.id == 'mobile'", cache_steps)
-        self.assertIn("steps.mobile-tauri-cli-cache.outputs.cache-hit != 'true'", cache_steps)
-        self.assertIn("cargo tauri android build --debug --target x86_64 --apk", mobile_script)
+        self.assertIn(
+            "steps.mobile-tauri-cli-cache.outputs.cache-hit != 'true'", cache_steps
+        )
+        self.assertIn(
+            "cargo tauri android build --debug --target x86_64 --apk", mobile_script
+        )
         self.assertTrue(all("tauri.conf.json" not in line for line in gradle_keys))
         self.assertTrue(all("Cargo.lock" not in line for line in gradle_keys))
         tauri_cli_keys = [
@@ -1093,7 +1101,9 @@ fi
             "      - name: Verificar geração dos APKs", 1
         )[1].split("      - name: Assinar APK", 1)[0]
         self.assertIn("for abi in arm arm64 x86 x86_64; do", verification)
-        self.assertIn('apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"', verification)
+        self.assertIn(
+            'apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"', verification
+        )
         self.assertIn('[ ! -s "$apk" ]', verification)
         for secret in (
             "ANDROID_KEYSTORE_BASE64",
@@ -1492,7 +1502,11 @@ fi
         )
         self.assertNotIn("github.event_name == 'workflow_dispatch'", release)
         self.assertIn("always()", release)
-        self.assertNotIn("needs.desktop.result == 'success' || needs.android.result == 'success'", release)
+        self.assertNotRegex(
+            release,
+            r"needs\.desktop\.result == 'success'\s*\|\|\s*"
+            r"needs\.android\.result == 'success'",
+        )
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
         self.assertIn(
