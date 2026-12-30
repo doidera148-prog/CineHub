@@ -1088,7 +1088,9 @@ fi
                 self.assertIn(runner_line, block)
                 self.assertIn("actions/checkout@", block)
 
-        checkout_refs = re.findall(r"uses:\s*actions/checkout@([0-9a-f]+)", self.workflow)
+        checkout_refs = re.findall(
+            r"uses:\s*actions/checkout@([0-9a-f]+)", self.workflow
+        )
         self.assertGreater(len(checkout_refs), 0)
         self.assertEqual(
             checkout_refs,
@@ -1102,7 +1104,8 @@ fi
         )[1].split("      - name: Assinar APK", 1)[0]
         self.assertIn("for abi in arm arm64 x86 x86_64; do", verification)
         self.assertIn(
-            'apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"', verification
+            'apk="$apk_root/$abi/release/app-$abi-release-unsigned.apk"',
+            verification,
         )
         self.assertIn('[ ! -s "$apk" ]', verification)
         for secret in (
