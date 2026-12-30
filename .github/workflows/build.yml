@@ -591,7 +591,7 @@ jobs:
   android:
     needs: [prepare-release]
     if: ${{ needs.prepare-release.outputs.should_release == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/windows-auto-updater') && !(github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-auto-updater' && contains(github.event.head_commit.message, '[updater-homologation]')) }}
-    # Compila e audita APKs por ABI; não provisiona emuladores nem executa testes de UI.
+    # Compila/audita APKs e executa somente integração do lifecycle Tauri em Mobile; sem testes de UI.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -618,6 +618,7 @@ jobs:
             "platforms/android-37.0"
             "build-tools/36.0.0"
             "ndk/27.0.12077973"
+            "emulator"
           )
 
           # Instala todos os pacotes pelo gerenciador oficial da Android CLI.
@@ -639,7 +640,9 @@ jobs:
           done
 
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
           test -d "$ANDROID_HOME/platforms/android-37.0"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/27.0.12077973"
@@ -842,6 +845,28 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: ./gradlew testDebugUnitTest
+      - name: Testes instrumentados do lifecycle Tauri (Android Mobile)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        timeout-minutes: 25
+        with:
+          api-level: 35
+          system-image-api-level: "35"
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          avd-name: cinehub_mobile_lifecycle_api35
+          force-avd-creation: true
+          cores: 2
+          ram-size: "1536M"
+          heap-size: "256M"
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
+          emulator-boot-timeout: 480
+          disable-linux-hw-accel: false
+          disable-animations: true
+          disable-spellchecker: false
+          enable-hw-keyboard: false
+          channel: stable
+          script: ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:connectedDebugAndroidTest
       - name: Formatar fontes Kotlin e gerar patch revisável
         working-directory: src-tauri/gen/android
         env:
