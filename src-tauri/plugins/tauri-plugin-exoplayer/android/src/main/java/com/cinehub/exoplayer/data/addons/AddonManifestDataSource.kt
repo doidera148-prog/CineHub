@@ -1,9 +1,16 @@
 package com.cinehub.exoplayer.data.addons
 
 import com.cinehub.exoplayer.data.addons.network.AddonHttpDataSource
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal data class AddonManifest(
     val id: String,
@@ -66,85 +73,93 @@ internal class AddonManifestDataSource(
 }
 
 internal fun parseAddonManifest(rawJson: String): AddonManifest {
-    try {
-        val root = JSONObject(rawJson)
-        val id = root.requiredString("id")
-        val version = root.requiredString("version")
-        val name = root.requiredString("name")
-
-        return AddonManifest(
-            id = id,
-            version = version,
-            name = name,
-            description = root.optionalString("description"),
-            logo = root.optionalString("logo"),
-            types = root.optionalStringArray("types") ?: emptyList(),
-            idPrefixes = root.optionalStringArray("idPrefixes"),
-            resources = root.optionalArray("resources") { value ->
-                when (value) {
-                    is String -> AddonResource.Name(value)
-                    is JSONObject -> AddonResource.Detailed(
-                        name = value.requiredString("name"),
-                        types = value.optionalStringArray("types"),
-                        idPrefixes = value.optionalStringArray("idPrefixes")
-                    )
-                    else -> throw IllegalArgumentException("Invalid addon resource.")
-                }
-            } ?: emptyList(),
-            catalogs = root.optionalArray("catalogs") { value ->
-                val catalog = value as? JSONObject
-                    ?: throw IllegalArgumentException("Invalid addon catalog.")
-                AddonCatalog(
-                    type = catalog.requiredString("type"),
-                    id = catalog.requiredString("id"),
-                    name = catalog.optionalString("name"),
-                    extra = catalog.optionalArray("extra") { extraValue ->
-                        val extra = extraValue as? JSONObject
-                            ?: throw IllegalArgumentException("Invalid addon catalog extra.")
-                        AddonExtra(
-                            name = extra.requiredString("name"),
-                            isRequired = extra.optBoolean("isRequired", false),
-                            options = extra.optionalStringArray("options") ?: emptyList()
-                        )
-                    } ?: emptyList()
-                )
-            } ?: emptyList()
-        )
-    } catch (error: JSONException) {
+    val root = try {
+        Json.parseToJsonElement(rawJson).jsonObject
+    } catch (error: IllegalArgumentException) {
         throw IllegalArgumentException("Invalid Stremio addon manifest.", error)
     }
+
+    return AddonManifest(
+        id = root.requiredString("id"),
+        version = root.requiredString("version"),
+        name = root.requiredString("name"),
+        description = root.optionalString("description"),
+        logo = root.optionalString("logo"),
+        types = root.optionalStringArray("types") ?: emptyList(),
+        idPrefixes = root.optionalStringArray("idPrefixes"),
+        resources = root.optionalArray("resources") { value ->
+            when (value) {
+                is JsonPrimitive -> {
+                    require(value.isString) { "Invalid addon resource." }
+                    AddonResource.Name(value.content)
+                }
+                is JsonObject -> AddonResource.Detailed(
+                    name = value.requiredString("name"),
+                    types = value.optionalStringArray("types"),
+                    idPrefixes = value.optionalStringArray("idPrefixes")
+                )
+                else -> throw IllegalArgumentException("Invalid addon resource.")
+            }
+        } ?: emptyList(),
+        catalogs = root.optionalArray("catalogs") { value ->
+            val catalog = value as? JsonObject
+                ?: throw IllegalArgumentException("Invalid addon catalog.")
+            AddonCatalog(
+                type = catalog.requiredString("type"),
+                id = catalog.requiredString("id"),
+                name = catalog.optionalString("name"),
+                extra = catalog.optionalArray("extra") { extraValue ->
+                    val extra = extraValue as? JsonObject
+                        ?: throw IllegalArgumentException("Invalid addon catalog extra.")
+                    val required = extra["isRequired"]
+                    AddonExtra(
+                        name = extra.requiredString("name"),
+                        isRequired = when (required) {
+                            null, JsonNull -> false
+                            is JsonPrimitive -> required.booleanOrNull
+                                ?: throw IllegalArgumentException("Invalid addon extra isRequired.")
+                            else -> throw IllegalArgumentException("Invalid addon extra isRequired.")
+                        },
+                        options = extra.optionalStringArray("options") ?: emptyList()
+                    )
+                } ?: emptyList()
+            )
+        } ?: emptyList()
+    )
 }
 
-private fun JSONObject.requiredString(key: String): String {
+private fun JsonObject.requiredString(key: String): String {
     val value = optionalString(key)
-    require(!value.isNullOrBlank()) { "Addon manifest field '$key' is required." }
-    return value
+    return value?.takeIf(String::isNotBlank)
+        ?: throw IllegalArgumentException("Addon manifest field '$key' is required.")
 }
 
-private fun JSONObject.optionalString(key: String): String? {
-    if (!has(key) || isNull(key)) return null
-    val value = opt(key) as? String
+private fun JsonObject.optionalString(key: String): String? {
+    val value = this[key] ?: return null
+    if (value == JsonNull) return null
+    val primitive = value as? JsonPrimitive
         ?: throw IllegalArgumentException("Addon manifest field '$key' must be a string.")
-    return value
+    require(primitive.isString) { "Addon manifest field '$key' must be a string." }
+    return primitive.contentOrNull
 }
 
-private fun JSONObject.optionalStringArray(key: String): List<String>? =
+private fun JsonObject.optionalStringArray(key: String): List<String>? =
     optionalArray(key) { value ->
-        value as? String
+        val primitive = value as? JsonPrimitive
             ?: throw IllegalArgumentException("Addon manifest field '$key' must contain strings.")
-    }
-
-private fun <T> JSONObject.optionalArray(key: String, decode: (Any) -> T): List<T>? {
-    if (!has(key) || isNull(key)) return null
-    val array = optJSONArray(key)
-        ?: throw IllegalArgumentException("Addon manifest field '$key' must be an array.")
-    return array.decodeValues(decode)
-}
-
-private fun <T> JSONArray.decodeValues(decode: (Any) -> T): List<T> =
-    buildList(length()) {
-        for (index in 0 until length()) {
-            val value = get(index)
-            add(decode(value))
+        require(primitive.isString) {
+            "Addon manifest field '$key' must contain strings."
         }
+        primitive.content
     }
+
+private fun <T> JsonObject.optionalArray(
+    key: String,
+    decode: (JsonElement) -> T
+): List<T>? {
+    val value = this[key] ?: return null
+    if (value == JsonNull) return null
+    val array = value as? JsonArray
+        ?: throw IllegalArgumentException("Addon manifest field '$key' must be an array.")
+    return array.map(decode)
+}
