@@ -59,7 +59,16 @@ class AddonsRepositoryTest {
                 "options" in extra
             )
 
-            assertEquals(listOf(addon), repository.load())
+            val persistedAddon = addon.copy(
+                manifest = addon.manifest.copy(
+                    catalogs = addon.manifest.catalogs.map { catalog ->
+                        catalog.copy(
+                            extra = catalog.extra.map { extra -> extra.copy(options = emptyList()) }
+                        )
+                    }
+                )
+            )
+            assertEquals(listOf(persistedAddon), repository.load())
         } finally {
             directory.deleteRecursively()
         }
