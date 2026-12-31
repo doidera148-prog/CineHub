@@ -1046,10 +1046,31 @@ async function checkBillboardAndSeriesFocus() {
     const billboardPage = await browser.newPage({
         viewport: { width: 1280, height: 800 },
     });
+    const startupErrors = [];
+    billboardPage.on("pageerror", (error) => startupErrors.push(error.message));
+    billboardPage.on("console", (message) => {
+        if (message.type() === "error") startupErrors.push(message.text());
+    });
     await billboardPage.addInitScript(fixturesWithConsent);
     await billboardPage.goto(`${base}/#/`);
     const toggle = billboardPage.locator("#billboard .billboard-toggle");
-    await toggle.waitFor({ state: "visible", timeout: 8000 });
+    try {
+        await toggle.waitFor({ state: "visible", timeout: 8000 });
+    } catch (error) {
+        const state = await billboardPage.evaluate(() => ({
+            hash: location.hash,
+            readyState: document.readyState,
+            viewText: document.querySelector("#view")?.innerText?.slice(0, 600) || "",
+            viewHtml: document.querySelector("#view")?.innerHTML?.slice(0, 1800) || "",
+            calls: (window.__calls || []).slice(-20),
+            hasCineHubLib: Boolean(window.CineHubLib),
+            scripts: Array.from(document.scripts).map((script) => script.src).filter(Boolean),
+            mainContent: Boolean(document.querySelector("#main-content")),
+        }));
+        throw new Error(
+            `[web-startup] Billboard não foi montado. Estado: ${JSON.stringify(state)}. Erros: ${startupErrors.join(" | ")}. Causa: ${error.message}`,
+        );
+    }
     const activeSlide = billboardPage.locator(
         "#billboard .billboard-slide.is-active",
     );
