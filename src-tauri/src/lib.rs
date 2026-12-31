@@ -3,7 +3,6 @@
 //! O backend (este crate) fala com os addons pelo protocolo do Stremio e expõe comandos
 //! que a interface web chama via `invoke`. Roda no Windows, macOS, Linux, Android e Google TV.
 
-pub mod addon;
 pub mod commands;
 pub mod diag;
 pub mod image_proxy;
@@ -11,7 +10,6 @@ pub mod kodi;
 pub mod media_proxy;
 pub mod player;
 pub mod skip;
-pub mod store;
 pub mod torrent;
 pub mod updater_commands;
 
@@ -20,6 +18,8 @@ use std::sync::Arc;
 
 use tauri::Manager;
 use tokio::sync::{watch, Mutex, RwLock};
+
+pub use cinehub_core::{addon, store};
 
 use addon::Installed;
 
