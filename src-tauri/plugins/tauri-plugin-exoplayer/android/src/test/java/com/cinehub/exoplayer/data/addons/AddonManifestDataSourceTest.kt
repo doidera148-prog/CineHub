@@ -61,7 +61,7 @@ class AddonManifestDataSourceTest {
         assertTrue(manifest.resources[0] is AddonResource.Name)
         val detailed = manifest.resources[1] as AddonResource.Detailed
         assertEquals("meta", detailed.name)
-        assertEquals(listOf("anime", "series", "movie"), manifest.catalogs.map(AddonCatalog::type))
+        assertEquals(listOf("anime", "series"), manifest.catalogs.map(AddonCatalog::type))
         assertFalse(manifest.catalogs[0].requiresExtra)
         assertTrue(manifest.catalogs[0].supportsSkip)
         assertTrue(manifest.catalogs[1].requiresExtra)
