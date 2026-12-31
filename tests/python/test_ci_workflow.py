@@ -58,8 +58,12 @@ class CiWorkflowTests(unittest.TestCase):
             r'\[\[package\]\]\s+name = "zbus"\s+version = "([^"]+)"',
             lock,
         )
-        self.assertEqual(zbus_packages, ["6.9.0"])
-        self.assertNotIn('name = "zbus"\nversion = "5.19.0"', lock)
+        self.assertEqual(zbus_packages, ["6.11.1"])
+        self.assertNotIn('name = "zbus"\nversion = "6.9.0"', lock)
+        opener = (
+            ROOT / "src-tauri/vendor/tauri-plugin-opener/Cargo.toml"
+        ).read_text(encoding="utf-8")
+        self.assertRegex(opener, r'zbus\s*=\s*\{\s*version\s*=\s*"6\.10"')
 
     def test_readme_matches_blocking_security_checks_and_release_gate(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
