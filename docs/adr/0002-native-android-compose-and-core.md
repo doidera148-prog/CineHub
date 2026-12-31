@@ -19,6 +19,10 @@ O Google recomenda uma arquitetura Android em camadas, com UI e Data claramente 
 - Movidos para esse crate os módulos `addon` e `store`; o host desktop reexporta os módulos para preservar consumidores atuais sem duplicar a implementação Rust.
 - Essa extração é uma etapa de desacoplamento do desktop, **não uma decisão de manter esses serviços em Rust no Android**. Cliente HTTP de addons, protocolo Stremio e persistência local são candidatos explícitos à migração para Kotlin/Android APIs.
 - O crate está preparado como `rlib` e `cdylib`, mas ainda não expõe uma API JNI. Não considerar a integração Kotlin/Rust pronta nem adicionar esse crate ao app Android sem justificativa por serviço.
+- A primeira camada de navegação Compose foi estruturada com chaves `NavKey` serializáveis, identidade independente dos rótulos localizados, `rememberNavBackStack` e `NavDisplay`.
+- Mobile usa `NavigationSuiteScaffold`, que adapta automaticamente o componente de navegação ao espaço da janela; Google TV usa `NavigationDrawer`/`NavigationDrawerItem` do TV Material. As duas experiências mantêm back stacks próprias e o estado de navegação é serializável.
+- Os testes unitários cobrem serialização/round-trip das rotas, unicidade dos rótulos e substituição da rota raiz. As telas permanecem placeholders honestos: catálogo, busca, biblioteca e addons ainda não estão ligados a repositories/ViewModels nativos.
+- Esta etapa não remove a `TauriActivity`, `:tauri-android` nem o plugin Tauri; o host Compose continua transitório. A independência do host e a primeira camada Data Kotlin ainda são trabalho pendente.
 - A Activity Android, os plugins Tauri, o Wry/WebView e a inicialização atual ainda não foram substituídos. A aplicação Android independente continua pendente.
 - Os demais módulos (`commands`, `media_proxy`, `image_proxy`, `torrent`, `kodi`, `updater_commands`) ainda exigem decomposição: separar regras/serviços reutilizáveis dos adaptadores Tauri e avaliar migração Kotlin por domínio.
 
