@@ -441,11 +441,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
         self.assertIn("implementation(composeBom)", gradle)
         self.assertIn("androidx.compose.material3:material3", gradle)
-        self.assertIn("androidx.compose.material3:material3-adaptive-navigation-suite", gradle)
+        self.assertIn(
+            "androidx.compose.material3:material3-adaptive-navigation-suite", gradle
+        )
         self.assertIn("androidx.navigation3:navigation3-runtime", gradle)
         self.assertIn("androidx.navigation3:navigation3-ui", gradle)
         self.assertIn("androidx.tv:tv-material", gradle)
-        self.assertIn('id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"', gradle)
+        self.assertIn(
+            'id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"', gradle
+        )
         self.assertIn("kotlinx-serialization-core:1.9.0", gradle)
         self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", gradle)
         self.assertIn('jvmTarget = JvmTarget.fromTarget("17")', gradle)
