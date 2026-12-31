@@ -36,6 +36,15 @@ class AddonHttpDataSourceTest {
         assertThrows(IllegalArgumentException::class.java) {
             parseAddonUrl("https://service.localhost/manifest.json")
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseAddonUrl("http://10.0.0.1/manifest.json")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseAddonUrl("https://100.64.0.1/manifest.json")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseAddonUrl("http://[::1]/manifest.json")
+        }
     }
 
     @Test
