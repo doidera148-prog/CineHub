@@ -1803,6 +1803,22 @@ dialog::backdrop {
     }
 }
 
+/* Janelas médias: empilha a navegação em uma segunda faixa para manter
+   a marca, o menu e a busca sem sobreposição. O espaço do conteúdo acompanha o cabeçalho. */
+@media (min-width: 721px) and (max-width: 1100px) {
+    :root {
+        --nav-h: 6.5rem;
+    }
+    .sidebar {
+        flex-wrap: wrap;
+        align-content: space-evenly;
+        row-gap: 0.25rem;
+    }
+    #nav-main {
+        flex: 0 0 100%;
+    }
+}
+
 /* Janelas e TVs médias: a busca vira um ícone e abre ao receber foco (setas ou clique),
    para o menu caber inteiro ao lado dela. */
 @media (min-width: 721px) and (max-width: 1180px) {

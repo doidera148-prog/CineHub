@@ -108,67 +108,6 @@ const isExternalImageUrl = (value) =>
     typeof value === 'string' &&
     /^https?:\/\//i.test(value) &&
     !isRegisteredImageProxyUrl(value);
-async function proxyImageFields(value) {
-    if (!IS_TAURI || !value || typeof value !== 'object') return value;
-    const urls = new Set();
-    const seen = new WeakSet();
-    const collect = (node) => {
-        if (!node || typeof node !== 'object' || seen.has(node)) return;
-        seen.add(node);
-        for (const [key, child] of Object.entries(node)) {
-            const original =
-                imageProxyFields.has(key) && typeof child === 'string'
-                    ? getOriginalImageProxyUrl(child) || child
-                    : child;
-            if (
-                imageProxyFields.has(key) &&
-                isExternalImageUrl(original) &&
-                !getRegisteredImageProxyUrl(original)
-            )
-                urls.add(original);
-            else if (child && typeof child === 'object') collect(child);
-        }
-    };
-    collect(value);
-    const mapped = Object.create(null);
-    const list = [...urls];
-    for (let i = 0; i < list.length; i += 64) {
-        const batch = list.slice(i, i + 64);
-        try {
-            const result = await call('image_proxy_urls', { urls: batch });
-            for (const [raw, local] of Object.entries(result || {})) {
-                if (
-                    typeof local === 'string' &&
-                    /^http:\/\/127\.0\.0\.1:\d+\/image\/[a-f0-9]{32}$/i.test(
-                        local,
-                    )
-                ) {
-                    mapped[raw] = local;
-                    rememberImageProxyUrl(raw, local);
-                }
-            }
-        } catch (error) {
-            console.warn('[CineHub] image proxy registration failed:', error);
-        }
-    }
-    const rewrite = (node) => {
-        if (Array.isArray(node)) return node.map(rewrite);
-        if (!node || typeof node !== 'object') return node;
-        const out = {};
-        for (const [key, child] of Object.entries(node)) {
-            if (imageProxyFields.has(key) && typeof child === 'string') {
-                const original = getOriginalImageProxyUrl(child) || child;
-                out[key] = isExternalImageUrl(original)
-                    ? mapped[original] ||
-                      getRegisteredImageProxyUrl(original) ||
-                      ''
-                    : child;
-            } else out[key] = rewrite(child);
-        }
-        return out;
-    };
-    return rewrite(value);
-}
 function installImageProxyObserver() {
     if (!IS_TAURI || !document.documentElement) return;
     const pending = new Map();
@@ -6405,8 +6344,19 @@ async function settingsPage() {
                   : 'Atualizações';
 
             if (androidUpdateChecking || androidUpdateInstallInProgress) {
+                const progress = androidUpdateProgress;
+                const progressMessage =
+                    progress?.phase === 'verify'
+                        ? 'Verificando a integridade e a assinatura do APK…'
+                        : progress?.phase === 'ready'
+                          ? 'Atualização validada. Abrindo o instalador do Android…'
+                          : Number.isFinite(progress?.percent)
+                            ? `Baixando atualização: ${progress.percent}%`
+                            : progress
+                              ? `Baixando atualização (${formatBytes(progress.downloadedBytes)} de ${formatBytes(progress.totalBytes)})…`
+                              : 'Preparando a atualização…';
                 updateStatus.textContent = androidUpdateInstallInProgress
-                    ? 'Preparando a atualização…'
+                    ? progressMessage
                     : 'Consultando a última versão publicada…';
                 permissionButton.hidden = true;
                 permissionHelp.hidden = true;
@@ -6470,6 +6420,8 @@ async function settingsPage() {
             if (!confirmed) return;
 
             androidUpdateInstallInProgress = true;
+            androidUpdateProgress = null;
+            androidUpdateProgressRefreshAt = 0;
             checkButton.disabled = true;
             permissionButton.hidden = true;
             permissionHelp.hidden = true;
