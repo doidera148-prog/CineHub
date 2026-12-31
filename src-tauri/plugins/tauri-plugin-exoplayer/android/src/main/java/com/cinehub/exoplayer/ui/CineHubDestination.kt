@@ -1,0 +1,68 @@
+package com.cinehub.exoplayer.ui
+
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+
+/**
+ * Stable, serializable identifiers for Android destinations.
+ *
+ * Keep presentation labels outside the serialized identity so saved back stacks do not depend
+ * on localized strings.
+ */
+@Serializable
+internal enum class CineHubDestination : NavKey {
+    HOME,
+    MOVIES,
+    SERIES,
+    ANIME,
+    SEARCH,
+    LIBRARY,
+    ADDONS,
+    SETTINGS;
+
+    val title: String
+        get() = when (this) {
+            HOME -> "Início"
+            MOVIES -> "Filmes"
+            SERIES -> "Séries"
+            ANIME -> "Animes"
+            SEARCH -> "Pesquisar"
+            LIBRARY -> "Biblioteca"
+            ADDONS -> "Addons"
+            SETTINGS -> "Configurações"
+        }
+
+    val navigationMark: String
+        get() = when (this) {
+            HOME -> "I"
+            MOVIES -> "F"
+            SERIES -> "S"
+            ANIME -> "A"
+            SEARCH -> "P"
+            LIBRARY -> "B"
+            ADDONS -> "+"
+            SETTINGS -> "⚙"
+        }
+}
+
+internal val mobileTopLevelDestinations = listOf(
+    CineHubDestination.HOME,
+    CineHubDestination.MOVIES,
+    CineHubDestination.SEARCH,
+    CineHubDestination.LIBRARY,
+    CineHubDestination.SETTINGS,
+)
+
+/**
+ * Top-level navigation replaces the current root instead of growing an unbounded back stack.
+ * Detail destinations will be pushed separately when their real screens are introduced.
+ */
+internal fun selectTopLevelDestination(
+    backStack: MutableList<CineHubDestination>,
+    destination: CineHubDestination,
+) {
+    if (backStack.lastOrNull() == destination) return
+
+    backStack.clear()
+    backStack.add(destination)
+}

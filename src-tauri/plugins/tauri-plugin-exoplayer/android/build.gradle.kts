@@ -4,6 +4,7 @@ plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"
     id("org.jlleitschuh.gradle.ktlint") version "12.1.2"
 }
 
@@ -51,8 +52,13 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.tv:tv-material:1.0.0")
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite:1.3.0")
+    implementation("androidx.navigation3:navigation3-runtime:1.2.0")
+    implementation("androidx.navigation3:navigation3-ui:1.2.0")
+    implementation("androidx.tv:tv-material:1.1.0")
     implementation("androidx.webkit:webkit:1.18.0")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.10.0")
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
@@ -60,6 +66,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
     // The Tauri Android library keeps AppCompat as an implementation dependency.
     // Lifecycle host activities in this module's instrumented tests extend AppCompatActivity.
     androidTestImplementation("androidx.appcompat:appcompat:1.6.0")

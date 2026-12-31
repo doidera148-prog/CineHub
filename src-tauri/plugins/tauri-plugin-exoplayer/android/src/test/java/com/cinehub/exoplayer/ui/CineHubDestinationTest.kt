@@ -1,0 +1,56 @@
+package com.cinehub.exoplayer.ui
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CineHubDestinationTest {
+    @Test
+    fun everyDestinationHasUniquePresentationAndStableSerializedIdentity() {
+        val destinations = CineHubDestination.entries
+        val serializer = CineHubDestination.serializer()
+
+        assertTrue(destinations.all { it.title.isNotBlank() })
+        assertEquals(destinations.size, destinations.map { it.title }.toSet().size)
+
+        val encoded = destinations.map { destination ->
+            Json.encodeToString(serializer, destination)
+        }
+        val decoded = encoded.map { value ->
+            Json.decodeFromString(serializer, value)
+        }
+
+        assertEquals(destinations, decoded)
+    }
+
+    @Test
+    fun mobileNavigationExposesOnlyItsConfiguredTopLevelDestinations() {
+        assertEquals(
+            listOf(
+                CineHubDestination.HOME,
+                CineHubDestination.MOVIES,
+                CineHubDestination.SEARCH,
+                CineHubDestination.LIBRARY,
+                CineHubDestination.SETTINGS,
+            ),
+            mobileTopLevelDestinations,
+        )
+    }
+
+    @Test
+    fun selectingTopLevelDestinationReplacesTheRootWithoutGrowingTheStack() {
+        val backStack = mutableListOf(
+            CineHubDestination.HOME,
+            CineHubDestination.MOVIES,
+        )
+
+        selectTopLevelDestination(backStack, CineHubDestination.SEARCH)
+
+        assertEquals(listOf(CineHubDestination.SEARCH), backStack)
+
+        selectTopLevelDestination(backStack, CineHubDestination.SEARCH)
+
+        assertEquals(listOf(CineHubDestination.SEARCH), backStack)
+    }
+}

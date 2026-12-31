@@ -1,32 +1,20 @@
 package com.cinehub.exoplayer.ui
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.app.UiModeManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-
-private val destinations = listOf(
-    "Início",
-    "Filmes",
-    "Séries",
-    "Animes",
-    "Pesquisar",
-    "Biblioteca",
-    "Addons",
-    "Configurações",
-)
 
 @Composable
 fun CineHubNativeApp() {
     val context = LocalContext.current
-    val useTvLayout = isTelevision(context)
 
-    if (useTvLayout) {
-        CineHubTvRoot(destinations)
+    if (isTelevision(context)) {
+        CineHubTvRoot()
     } else {
-        CineHubMobileRoot(destinations)
+        CineHubMobileRoot()
     }
 }
 
