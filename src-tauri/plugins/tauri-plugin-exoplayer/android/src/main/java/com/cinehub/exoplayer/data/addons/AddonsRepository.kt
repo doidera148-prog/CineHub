@@ -4,16 +4,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Android-owned persistence for installed addons.
@@ -104,10 +102,8 @@ internal class AddonsRepository(
             throw IOException("Unable to create addon store directory.")
         }
 
-        val content = json.encodeToString(
-            JsonArray.serializer(),
-            encodeInstalledAddons(addons)
-        ).toByteArray(Charsets.UTF_8)
+        val content = json.encodeToString(encodeInstalledAddons(addons))
+            .toByteArray(Charsets.UTF_8)
         val temporary = File.createTempFile("addons-", ".tmp", parent)
         try {
             FileOutputStream(temporary).use { output ->
