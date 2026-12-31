@@ -153,22 +153,20 @@ test("Android runtime changes channels and validates updater arguments", async (
         state.runtime.setUpdateChannel("nightly"),
         /Canal de atualização inválido/,
     );
-    assert.throws(
-        () =>
-            state.runtime.downloadAndInstall({
-                channel: "beta",
-                expectedTagName: "../latest",
-                expectedVersionCode: 1,
-            }),
+    await assert.rejects(
+        state.runtime.downloadAndInstall({
+            channel: "beta",
+            expectedTagName: "../latest",
+            expectedVersionCode: 1,
+        }),
         /Identificador da atualização inválido/,
     );
-    assert.throws(
-        () =>
-            state.runtime.downloadAndInstall({
-                channel: "beta",
-                expectedTagName: "v0.2.1",
-                expectedVersionCode: 0,
-            }),
+    await assert.rejects(
+        state.runtime.downloadAndInstall({
+            channel: "beta",
+            expectedTagName: "v0.2.1",
+            expectedVersionCode: 0,
+        }),
         /Identificador da atualização inválido/,
     );
 });
