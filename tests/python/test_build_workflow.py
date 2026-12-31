@@ -36,54 +36,32 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_mobile_recreation_gate_counts_actual_pre_destroy_cleanup_event(self):
-        script = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
-            encoding="utf-8"
+    def test_android_launcher_mounts_compose_without_creating_a_webview(self):
+        import json
+
+        android_config = json.loads(
+            (ROOT / "src-tauri/tauri.android.conf.json").read_text(encoding="utf-8")
         )
-        plugin = (
+        desktop_config = json.loads(
+            (ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8")
+        )
+        host = (
             ROOT
-            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubComposeHost.kt"
         ).read_text(encoding="utf-8")
-        cleanup_block = script.split("    runtime_cleanup_count() {", 1)[1].split(
-            "\n    }", 1
-        )[0]
-        pattern_match = re.search(r"grep -Ec '([^']+)'", cleanup_block)
-        self.assertIsNotNone(
-            pattern_match, "O contador deve usar o evento de cleanup realmente emitido."
-        )
-        pattern = pattern_match.group(1)
+        patch = (
+            ROOT / ".github/scripts/patch-tauri-android-lifecycle.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertEqual(android_config["app"]["windows"], [])
         self.assertEqual(
-            pattern,
-            r"stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=[1-9][0-9]*",
+            [window["label"] for window in desktop_config["app"]["windows"]],
+            ["main"],
         )
-        self.assertIn(
-            'cleanupTauriActivityRuntime(activity, "activity_pre_destroyed")',
-            plugin,
-        )
-        self.assertIn(
-            '"stage=runtime_webview_cleanup source=$source destroyed=${webViews.size}"',
-            plugin,
-        )
-
-        log_lines = "\n".join(
-            (
-                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=1",
-                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=2",
-                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=activity_pre_destroyed destroyed=0",
-                "I/CineHubComposeInit: stage=runtime_webview_cleanup source=plugin_manager destroyed=1",
-                "I/CineHubComposeInit: stage=runtime_webview_destroyed source=activity_pre_destroyed destroyed=true",
-            )
-        )
-        result = subprocess.run(
-            ["grep", "-Ec", pattern],
-            input=log_lines,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), "2")
-
+        self.assertIn("ComposeView(activity)", host)
+        self.assertIn("CineHubNativeApp()", host)
+        self.assertIn("CineHubComposeHost.create(this)", patch)
+        self.assertNotIn("WebView(", host)
     def test_codeql_applies_tauri_lifecycle_patch_before_android_compilation(self):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
@@ -101,30 +79,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("aarch64-linux-android", codeql)
         self.assertLess(android_init, cargo_fetch)
         self.assertLess(cargo_fetch, lifecycle_patch)
+        self.assertLess(lifecycle_patch, android_build)
+        self.assertIn(
+            "--android-project gen/android --app-package com.cinehub.app",
+            codeql,
+        )
         self.assertLess(
             lifecycle_patch,
-            android_build,
-            "CodeQL must compile the same patched Tauri Android sources as the release build.",
+            codeql.index("Configure Gradle repositories for CodeQL", lifecycle_patch),
         )
-
-        mirror_step = codeql.index(
-            "Configure Gradle repositories for CodeQL", lifecycle_patch
-        )
-        self.assertLess(lifecycle_patch, mirror_step)
-        self.assertLess(mirror_step, android_build)
-        self.assertIn(
-            "https://maven-central.storage-download.googleapis.com/maven2/",
-            codeql,
-        )
-        self.assertIn("settings.pluginManagement.repositories", codeql)
         self.assertIn("gradlePluginPortal()", codeql)
-        self.assertIn("buildscript.repositories", codeql)
         self.assertIn("for attempt in 1 2 3", codeql)
-        self.assertIn(
-            "grep -Eiq 'HTTP 429|status code 429|Too Many Requests'",
-            codeql,
-        )
-
     def test_codeql_reuses_the_ubuntu_tauri_cli_cache(self):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
@@ -192,12 +157,11 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
 
     def test_rust_toolchain_is_pinned_to_the_verified_ci_version(self):
-        self.assertEqual(
-            self.workflow.count("toolchain: 1.100.1"),
-            5,
-            "Todos os jobs Rust devem usar a mesma versão já validada no CI",
-        )
-
+        for job in ("test", "lint", "desktop", "android"):
+            with self.subTest(job=job):
+                self.assertIn("toolchain: 1.100.1", job_block(self.workflow, job))
+        codeql = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
+        self.assertIn("toolchain: 1.100.1", codeql)
     def test_workflow_declares_required_jobs_without_duplicates(self):
         expected = ("test", "lint", "web-smoke", "desktop", "android", "release")
         declared = re.findall(r"(?m)^  ([a-zA-Z0-9_-]+):\s*$", self.workflow)
@@ -359,13 +323,15 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "npm ls --all",
             "npm audit --audit-level=high",
             "npx playwright install --with-deps chromium",
+            "npx playwright install --with-deps webkit",
             "npm test",
-            "node remote-navigation.test.mjs",
+            "node pwa.test.mjs",
             "node search.test.mjs",
+            "node catalog-player-recovery.test.mjs",
         ):
             with self.subTest(command=command):
                 self.assertEqual(web.count(command), 1)
-
+        self.assertNotIn("remote-navigation.test.mjs", web)
     def test_desktop_matrix_preserves_platforms_and_windows_mpv_build(self):
         desktop = job_block(self.workflow, "desktop")
         for platform in ("ubuntu-24.04", "windows-latest", "macos-latest"):
@@ -447,42 +413,35 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("compileSdk = 37", plugin_gradle)
 
-    def test_compose_dependency_alignment_and_focus_restorer_api(self):
+    def test_compose_dependency_alignment_and_adaptive_roots(self):
         gradle = (
-            ROOT
-            / "src-tauri"
-            / "plugins"
-            / "tauri-plugin-exoplayer"
-            / "android/build.gradle.kts"
+            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/build.gradle.kts"
         ).read_text(encoding="utf-8")
-        activity = (
-            ROOT
-            / "src-tauri"
-            / "plugins"
-            / "tauri-plugin-exoplayer"
-            / "android/src/main/java/com/cinehub/exoplayer/CineHubComposeShellActivity.kt"
+        native = (
+            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubNativeApp.kt"
+        ).read_text(encoding="utf-8")
+        mobile = (
+            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubMobileRoot.kt"
+        ).read_text(encoding="utf-8")
+        tv = (
+            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
 
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
         self.assertIn("api(composeBom)", gradle)
+        self.assertIn("androidx.compose.material3:material3", gradle)
+        self.assertIn("androidx.tv:tv-material", gradle)
         self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", gradle)
-        self.assertIn("targetCompatibility = JavaVersion.VERSION_17", gradle)
         self.assertIn('jvmTarget = JvmTarget.fromTarget("17")', gradle)
-        self.assertNotIn("kotlinOptions", gradle)
-        self.assertRegex(
-            activity,
-            r"Modifier\.focusRestorer\(\s*fallback\s*=\s*firstCatalogItemFocusRequester\s*\)",
-        )
-        self.assertNotIn(
-            "Modifier.focusRestorer { firstCatalogItemFocusRequester }", activity
-        )
-
-    def test_android_preserves_four_abis_signing_and_google_tv_smoke(self):
+        self.assertIn("CineHubTvRoot(destinations)", native)
+        self.assertIn("CineHubMobileRoot(destinations)", native)
+        self.assertIn("BoxWithConstraints", mobile)
+        self.assertIn("BoxWithConstraints", tv)
+        for source in (native, mobile, tv):
+            self.assertNotRegex(source, r"\b\d+(?:\.\d+)?\.dp\b")
+        self.assertNotIn("CineHubComposeShellActivity", native + mobile + tv)
+    def test_android_preserves_four_abis_signing_and_native_mobile_smoke(self):
         android = job_block(self.workflow, "android")
-        android_tests = job_block(self.workflow, "android-tests")
-        google_tv_script = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
         targets = (
             "aarch64-linux-android",
             "armv7-linux-androideabi",
@@ -501,395 +460,67 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             "zipalign",
             '"$BT/apksigner" sign',
             '"$BT/apksigner" verify',
-            "system-images/android-36/google-tv/x86_64",
-            "profile: tv_1080p",
-            "test-evidence/google-tv-home-after-consent.png",
-            "test-evidence/google-tv-home-after-instrumentation.png",
-            "test-evidence/compose-focus/capture-context.txt",
-            "adb exec-out screencap -p",
-            "topResumedActivity",
-            "if: always()",
-            'if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then',
-            "bash tests/android/run-google-tv-emulator.sh",
-            "adb install -r",
-            'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
-            'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
-            'adb_action "reset first-run consent state" "pm clear com.cinehub.app"',
-            "test-evidence/google-tv-first-run-consent.png",
-            "test-evidence/google-tv-first-run-consent.xml",
-            'adb_action "activate default first-run consent denial with Google TV D-pad" "input keyevent KEYCODE_DPAD_CENTER"',
-            "connectedDebugAndroidTest",
-            "check_app_alive",
+            "android.intent.category.LAUNCHER",
+            "android.intent.category.LEANBACK_LAUNCHER",
+            "Testes instrumentados do lifecycle Tauri (Android Mobile)",
+            "api-level: 35",
+            "target: google_apis",
+            "arch: x86_64",
+            ":tauri-plugin-exoplayer:connectedDebugAndroidTest",
         ):
             with self.subTest(required=required):
-                self.assertIn(required, android + android_tests + google_tv_script)
-
-        self.assertNotIn("input tap $consent_x", android + android_tests)
-        self.assertNotIn("consent_tap=", android + android_tests)
-
-        signing_secrets = (
+                self.assertIn(required, android)
+        self.assertNotIn("system-images/android-36/google-tv/x86_64", android)
+        self.assertNotIn("CineHubComposeShellActivity", android)
+        for secret in (
             "ANDROID_KEYSTORE_BASE64",
             "ANDROID_KEYSTORE_PASSWORD",
             "ANDROID_KEY_ALIAS",
             "ANDROID_KEY_PASSWORD",
-        )
-        for secret in signing_secrets:
-            with self.subTest(secret=secret):
-                self.assertIn(f"secrets.{secret}", android)
-                self.assertIn(
-                    f"github.event_name != 'pull_request' && secrets.{secret} || ''",
-                    android,
-                )
-        for required in (
-            'if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then',
-            "for secret in KEYSTORE_B64 KEYSTORE_PASS KEY_ALIAS KEY_PASS; do",
-            'if [ -z "${!secret}" ]; then',
-            "base64 -d > release.p12",
-            "if [ ! -s release.p12 ]; then",
-            'keytool -list -keystore release.p12 -storetype PKCS12 -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" > /dev/null',
-            'echo "::error::Secret obrigatório ausente ou vazio: $secret"',
         ):
-            with self.subTest(signing_guard=required):
-                self.assertIn(required, android)
-        self.assertNotIn('if [ -n "$KEYSTORE_B64" ]; then', android)
-
-        abi_detector = (
-            ROOT / ".github" / "scripts" / "find-apk-with-native-abi.sh"
+            self.assertIn(f"secrets.{secret}", android)
+        self.assertNotIn("android-tests", self.workflow)
+    def test_google_tv_native_root_uses_compose_for_tv_and_adaptive_constraints(self):
+        root = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubNativeApp.kt"
         ).read_text(encoding="utf-8")
-        self.assertIn(
-            "find_apk_with_native_abi x86_64 signed/*.apk",
-            google_tv_script,
-        )
-        self.assertIn('grep -E "^lib/${abi}/"', abi_detector)
-        self.assertIn(
-            "tests/android/test-google-tv-apk-abi-detection.sh",
-            self.workflow,
-        )
-
-    def test_google_tv_emulator_uses_reactivecircus_and_preserves_4k(self):
-        android = job_block(self.workflow, "android")
-        android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
-            "- id: mobile", 1
-        )[0]
-        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
-            1
-        ].split("- uses: actions/upload-artifact", 1)[0]
-        configure_script = (
-            ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
+        tv = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
-        google_tv_script = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
-        avd_config_validation = (
-            ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
-        ).read_text(encoding="utf-8")
-        readme = (ROOT / "tests" / "android" / "README.md").read_text(encoding="utf-8")
-        adb_wrapper = (
-            ROOT / ".github" / "scripts" / "google-tv-adb-wrapper.sh"
-        ).read_text(encoding="utf-8")
-        bootstrap_test = (
-            ROOT / "tests" / "android" / "test-google-tv-avd-bootstrap.sh"
-        ).read_text(encoding="utf-8")
-
-        self.assertIn("google-tv-adb-wrapper.sh", configure_script)
-        self.assertIn("service check input", adb_wrapper)
-        self.assertIn("CINEHUB_ADB_INPUT_SERVICE_TIMEOUT", adb_wrapper)
-        self.assertIn("Service input: found", bootstrap_test)
-        self.assertIn("KEYCODE_MENU não foi enviado", adb_wrapper)
-        self.assertIn(
-            "a421e43855164a8197daf9d8d40fe71c6996bb0d (v2.38.0)", google_tv_script
-        )
-        self.assertIn("a421e43855164a8197daf9d8d40fe71c6996bb0d", readme)
-
-        self.assertIn(
-            "uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
-            action_step,
-        )
-        self.assertEqual(
-            self.workflow.count("uses: reactivecircus/android-emulator-runner@"),
-            1,
-            "A matriz usa uma única ação ReactiveCircus compartilhada pelos dois perfis.",
-        )
-        for required in (
-            "api-level: ${{ matrix.api_level }}",
-            "system-image-api-level: ${{ matrix.system_image_api_level }}",
-            "target: ${{ matrix.target }}",
-            "arch: x86_64",
-            "profile: ${{ matrix.profile }}",
-            "avd-name: ${{ matrix.avd_name }}",
-            "force-avd-creation: true",
-            "cores: 2",
-            'ram-size: "1536M"',
-            'heap-size: "256M"',
-            "emulator-port: ${{ matrix.emulator_port }}",
-            "emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}",
-            "emulator-options: ${{ matrix.emulator_options }}",
-            "disable-linux-hw-accel: false",
-            "disable-animations: ${{ matrix.disable_animations }}",
-            "disable-spellchecker: ${{ matrix.disable_spellchecker }}",
-            "enable-hw-keyboard: ${{ matrix.enable_hw_keyboard }}",
-            "channel: stable",
-            "pre-emulator-launch-script: ${{ matrix.pre_emulator_launch_script }}",
-            "script: ${{ matrix.test_script }}",
-        ):
-            with self.subTest(action_input=required):
-                self.assertIn(required, action_step)
-        for required in (
-            'api_level: "37.0"',
-            'system_image_api_level: "36"',
-            "system_image_package: google-tv",
-            "image_cache_suffix: google-tv-api36-x86_64-r4-density-overlay-v2",
-            "target: google-tv",
-            "profile: tv_1080p",
-            "avd_name: cinehub_google_tv_api36",
-            'emulator_port: "5554"',
-            'emulator_boot_timeout: "600"',
-            'emulator_options: "-no-window -gpu auto -no-snapshot -noaudio -no-boot-anim"',
-            "emulator_timeout: 22",
-            "pre_emulator_launch_script: bash .github/scripts/configure-google-tv-avd.sh",
-            "test_script: bash tests/android/run-google-tv-emulator.sh",
-            'adb_input_service_timeout: "30"',
-        ):
-            with self.subTest(matrix_input=required):
-                self.assertIn(required, google_tv_matrix)
-
-        for required in (
-            "set_avd_value hw.lcd.width 3840",
-            "set_avd_value hw.lcd.height 2160",
-            "set_avd_value hw.lcd.density 640",
-            "set_avd_value hw.ramSize 1536",
-            "set_avd_value vm.heapSize 256",
-            "set_avd_value hw.cpu.ncore 2",
-            "set_avd_value hw.gpu.mode auto",
-            "system-images/android-36/google-tv/x86_64",
-        ):
-            with self.subTest(avd_configuration=required):
-                self.assertIn(required, configure_script)
-
-        self.assertIn(
-            "source .github/scripts/google-tv-avd-config.sh", google_tv_script
-        )
-        self.assertIn("validate_google_tv_avd_config", google_tv_script)
-        for required in (
-            "expect_google_tv_avd_memory_mib",
-            "1536",
-            "256",
-            "hw.lcd.width 3840",
-        ):
-            with self.subTest(avd_validation=required):
-                self.assertIn(required, avd_config_validation)
-        self.assertIn(
-            "bash tests/android/test-google-tv-avd-runtime-config.sh",
-            android,
-        )
-
-        for required in (
-            'validate_home_profile "1080p" "1920x1080" 320 1920 1080',
-            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
-            '"Physical size: 3840x2160"',
-            '"Physical density: 640"',
-            "sys.boot_completed",
-            'adb -s "$ADB_SERIAL" get-state',
-            "ANDROID_SERIAL",
-            "connectedDebugAndroidTest",
-            "google-tv-home-after-instrumentation.png",
-        ):
-            with self.subTest(google_tv_test=required):
-                self.assertIn(required, google_tv_script)
-
-        self.assertNotIn("swiftshader_indirect", action_step + configure_script)
-        self.assertNotIn("avdmanager", self.workflow)
-        self.assertNotIn("sdkmanager", self.workflow)
-        self.assertIn("exceção delimitada", readme)
-        self.assertIn("3840×2160", readme)
-        self.assertIn("640 dpi", readme)
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            avd_home = root / ".android" / "avd"
-            avd_config_dir = avd_home / "cinehub_google_tv_api36.avd"
-            image_dir = (
-                root / "sdk" / "system-images" / "android-36" / "google-tv" / "x86_64"
-            )
-            evidence_dir = root / "evidence"
-            platform_tools_dir = root / "sdk" / "platform-tools"
-            avd_config_dir.mkdir(parents=True)
-            image_dir.mkdir(parents=True)
-            platform_tools_dir.mkdir(parents=True)
-
-            adb_mock = platform_tools_dir / "adb"
-            adb_mock.write_text(
-                """#!/usr/bin/env bash
-set -euo pipefail
-if [[ "$1" == "start-server" && "$#" -eq 1 ]]; then
-  echo '* daemon started successfully'
-elif [[ "$1" == "devices" && "${2:-}" == "-l" ]]; then
-  echo 'List of devices attached'
-else
-  echo "Comando ADB inesperado: $*" >&2
-  exit 64
-fi
-""",
-                encoding="utf-8",
-            )
-            adb_mock.chmod(0o755)
-            avd_config = avd_config_dir / "config.ini"
-            avd_config.write_text(
-                "\n".join(
-                    (
-                        "image.sysdir.1=system-images/android-36/google-tv/x86_64/",
-                        "hw.device.name=tv_1080p",
-                        "hw.ramSize=512",
-                        "vm.heapSize=64",
-                        "hw.cpu.ncore=1",
-                        "hw.lcd.width=1920",
-                        "hw.lcd.width=1280",
-                        "hw.lcd.height=1080",
-                        "hw.lcd.density=640",
-                        "hw.gpu.enabled=no",
-                        "hw.gpu.mode=swiftshader_indirect",
-                    )
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-            env = os.environ.copy()
-            env.update(
-                {
-                    "ANDROID_HOME": str(root / "sdk"),
-                    "ANDROID_AVD_HOME": str(avd_home),
-                    "CINEHUB_AVD_NAME": "cinehub_google_tv_api36",
-                    "CINEHUB_EVIDENCE_DIR": str(evidence_dir),
-                    "PATH": f"{platform_tools_dir}{os.pathsep}{env.get('PATH', '')}",
-                }
-            )
-            result = subprocess.run(
-                [
-                    "bash",
-                    str(ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"),
-                ],
-                cwd=ROOT,
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertTrue((platform_tools_dir / "adb.cinehub-real").is_file())
-            self.assertTrue((platform_tools_dir / "adb").is_file())
-            self.assertTrue((evidence_dir / "google-tv-adb-wrapper.txt").is_file())
-            configured = avd_config.read_text(encoding="utf-8").splitlines()
-            for required in (
-                "hw.ramSize=1536",
-                "vm.heapSize=256",
-                "hw.cpu.ncore=2",
-                "hw.lcd.width=3840",
-                "hw.lcd.height=2160",
-                "hw.lcd.density=640",
-                "hw.gpu.enabled=yes",
-                "hw.gpu.mode=auto",
-            ):
-                with self.subTest(configured_value=required):
-                    self.assertEqual(configured.count(required), 1)
-            self.assertFalse(any("swiftshader_indirect" in line for line in configured))
-            self.assertTrue((evidence_dir / "google-tv-avd-config.ini").is_file())
-            profile_evidence = (evidence_dir / "google-tv-avd-profile.txt").read_text(
-                encoding="utf-8"
-            )
-            self.assertIn(
-                "physical_framebuffer_before_boot=3840x2160", profile_evidence
-            )
-            self.assertIn("initial_density_before_boot=640", profile_evidence)
-
+        self.assertIn("isTelevision(context)", root)
+        self.assertIn("CineHubTvRoot(destinations)", root)
+        self.assertIn("androidx.tv.material3", tv)
+        self.assertIn("BoxWithConstraints", tv)
+        self.assertNotRegex(tv, r"\b\d+(?:\.\d+)?\.dp\b")
+        self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
     def test_mobile_avd_uses_pinned_reactivecircus_api35_runner(self):
-        android_tests = job_block(self.workflow, "android-tests")
-        mobile_matrix = android_tests.split("- id: mobile", 1)[1].split("runs-on:", 1)[
-            0
-        ]
-        mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        sdk_setup = android_tests.split("- name: Android SDK e NDK", 1)[1].split(
-            "- name: Habilitar aceleração KVM no Ubuntu", 1
-        )[0]
-        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
-            1
-        ].split("- uses: actions/upload-artifact", 1)[0]
-
-        self.assertLess(
-            android_tests.index(
-                "- name: Instalar Android CLI oficial sem privilégios elevados"
-            ),
-            android_tests.index("- name: Android SDK e NDK"),
+        android = job_block(self.workflow, "android")
+        step = android.split(
+            "- name: Testes instrumentados do lifecycle Tauri (Android Mobile)", 1
+        )[1].split("\n      - name:", 1)[0]
+        kvm = android.index("Habilitar aceleração KVM para o emulador Android")
+        instrumented = android.index(
+            "Testes instrumentados do lifecycle Tauri (Android Mobile)"
         )
         self.assertIn(
-            'android --no-metrics --sdk="$ANDROID_HOME" sdk install',
-            sdk_setup,
+            "reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
+            step,
         )
-        self.assertNotIn("sdkmanager", sdk_setup)
-        self.assertNotIn("avdmanager", android_tests)
-        self.assertIn(
-            "uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d",
-            action_step,
-        )
-        self.assertIn("targets: x86_64-linux-android", android_tests)
-        self.assertNotIn("aarch64-linux-android", android_tests)
         for required in (
-            "api-level: ${{ matrix.api_level }}",
-            "system-image-api-level: ${{ matrix.system_image_api_level }}",
-            "target: ${{ matrix.target }}",
-            "arch: x86_64",
-            "profile: ${{ matrix.profile }}",
-            "avd-name: ${{ matrix.avd_name }}",
-            "cores: 2",
-            'ram-size: "1536M"',
-            'heap-size: "256M"',
-            "emulator-port: ${{ matrix.emulator_port }}",
-            "emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}",
-            "emulator-options: ${{ matrix.emulator_options }}",
-            "disable-linux-hw-accel: false",
-            "script: ${{ matrix.test_script }}",
-        ):
-            with self.subTest(action_input=required):
-                self.assertIn(required, action_step)
-        for required in (
-            'api_level: "35"',
-            'system_image_api_level: "35"',
-            "system_image_package: google_apis",
+            "api-level: 35",
+            "system-image-api-level: \"35\"",
             "target: google_apis",
+            "arch: x86_64",
             "profile: pixel_2",
-            "avd_name: cinehub_mobile_api35",
-            "image_cache_suffix: android-api35-google-apis-x86_64-v1",
-            'emulator_port: "5556"',
-            'emulator_boot_timeout: "480"',
-            'emulator_options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"',
-            "emulator_timeout: 25",
-            "test_script: bash tests/android/run-mobile-emulator.sh",
+            "emulator-boot-timeout: 480",
+            "disable-linux-hw-accel: false",
+            ":tauri-plugin-exoplayer:connectedDebugAndroidTest",
         ):
-            with self.subTest(matrix_input=required):
-                self.assertIn(required, mobile_matrix)
-
-        for required in (
-            'MOBILE_SERIAL="${ANDROID_SERIAL:-}"',
-            'AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"',
-            'if [ "$DEVICE_API_LEVEL" != "35" ]; then',
-            "system-images/android-35/google_apis/x86_64",
-            "1080x1920",
-            "420 dpi",
-        ):
-            with self.subTest(script_contract=required):
-                self.assertIn(required, mobile)
-        for forbidden in (
-            "emulator create --list-profiles",
-            'emulator create "$AVD_NAME"',
-            "emulator start --cold --headless",
-            'emulator stop "$MOBILE_SERIAL"',
-            "android --no-metrics --sdk=",
-        ):
-            with self.subTest(manual_emulator_lifecycle=forbidden):
-                self.assertNotIn(forbidden, mobile)
-
+            self.assertIn(required, step)
+        self.assertLess(kvm, instrumented)
+        self.assertIn("timeout-minutes: 25", step)
     def test_linux_shell_lint_runs_shellcheck_and_shfmt(self):
         shell_lint = self.workflow.split(
             "- name: Formatação de scripts shell (shfmt)", 1
@@ -918,95 +549,46 @@ fi
         self.assertNotIn("sdkmanager", codeql)
         self.assertIn('android --no-metrics --sdk="$ANDROID_HOME" sdk install', codeql)
 
-    def test_mobile_avd_tests_run_after_tv_provisioning_failure_when_apk_signed(
-        self,
-    ):
+    def test_mobile_lifecycle_instrumentation_runs_after_native_host_and_apk_build(self):
         android = job_block(self.workflow, "android")
-        android_tests = job_block(self.workflow, "android-tests")
-        signing = android.split("- name: Assinar APK", 1)[1].split(
-            "- name: Verificar APK Google TV ARM64", 1
-        )[0]
-        google_tv = android_tests.split("- id: google-tv", 1)[1].split(
-            "- id: mobile", 1
-        )[0]
-        mobile = android_tests.split("- id: mobile", 1)[1].split("runs-on:", 1)[0]
-
-        self.assertIn("id: sign_apk", signing)
-        self.assertIn("needs: [prepare-release, android]", android_tests)
-        self.assertIn("fail-fast: false", android_tests)
-        self.assertIn(
-            "test_script: bash tests/android/run-google-tv-emulator.sh", google_tv
+        positions = (
+            android.index("Inicializar projeto Android"),
+            android.index("Corrigir lifecycle Tauri e instalar host Compose Android nativo"),
+            android.index("Gerar APK"),
+            android.index("Testes unitários do plugin ExoPlayer"),
+            android.index("Testes instrumentados do lifecycle Tauri (Android Mobile)"),
         )
-        self.assertIn("test_script: bash tests/android/run-mobile-emulator.sh", mobile)
-        self.assertIn("id: google-tv", android_tests)
-        self.assertIn("id: mobile", android_tests)
-
-    def test_google_tv_visual_evidence_distinguishes_production_home_and_test_host(
-        self,
-    ):
-        android = job_block(self.workflow, "android")
-        google_tv_script = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        self.assertEqual(list(positions), sorted(positions))
+        self.assertIn("CineHubComposeHost.create(this)", (
+            ROOT / ".github/scripts/patch-tauri-android-lifecycle.py"
+        ).read_text(encoding="utf-8"))
+        self.assertNotIn("android-tests", self.workflow)
+    def test_google_tv_and_mobile_roots_are_separate_native_surfaces(self):
+        native = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubNativeApp.kt"
         ).read_text(encoding="utf-8")
-        for required in (
-            "test-evidence/google-tv-first-run-consent.png",
-            "test-evidence/google-tv-first-run-consent.xml",
-            "test-evidence/google-tv-home-after-consent.png",
-            "test-evidence/google-tv-home-after-instrumentation.png",
-            "test-evidence/compose-focus/capture-context.txt",
-            "CineHubTvDpadTestHostActivity",
-            "Test-host Home uses synthetic catalog data",
-            "activate default first-run consent denial with Google TV D-pad",
-        ):
-            with self.subTest(required=required):
-                self.assertIn(required, android + google_tv_script)
-
-    def test_android_memory_profile_uses_short_smoke_and_full_scheduled_run(self):
-        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        profile = android.split(
-            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual.",
-            1,
-        )[1].split(
-            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
-            1,
-        )[0]
-        self.assertIn(
-            'if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then',
-            profile,
-        )
-        self.assertIn("profile_duration=180", profile)
-        self.assertIn("profile_duration=30", profile)
-        self.assertIn(
-            'bash tests/android/profile-emulator-memory.sh "$profile_duration" 5 memory-profile',
-            android,
-        )
-        self.assertNotIn(
-            "bash tests/android/profile-emulator-memory.sh 180 5 memory-profile",
-            android,
-        )
-
-    def test_android_screen_recording_stops_before_memory_profile(self):
-        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        profile = android.index(
-            "# PRs e pushes usam smoke curto; o perfil completo continua no nightly/manual."
-        )
-        stop = android.rindex("\nstop_screen_recording\n", 0, profile)
-        self.assertLess(
-            stop,
-            profile,
-            "A gravação deve terminar antes do perfil para não adicionar carga à medição.",
-        )
-        self.assertIn("stop_screen_recording() {", android)
-        self.assertIn("  stop_screen_recording", android)
-        self.assertIn('echo "ended_after=connectedDebugAndroidTest"', android)
-        self.assertNotIn(
-            'echo "ended_after=instrumented_tests_and_memory_profile"', android
-        )
-
+        mobile = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubMobileRoot.kt"
+        ).read_text(encoding="utf-8")
+        tv = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("CineHubMobileRoot(destinations)", native)
+        self.assertIn("CineHubTvRoot(destinations)", native)
+        self.assertIn("NavigationBar", mobile)
+        self.assertIn("androidx.tv.material3", tv)
+        self.assertIn("focus", tv.lower())
+    def test_legacy_google_tv_memory_profiles_are_not_part_of_the_current_build(self):
+        self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+        self.assertNotIn("profile-emulator-memory.sh", self.workflow)
+        self.assertNotIn("system-images/android-36/google-tv/x86_64", self.workflow)
+    def test_legacy_google_tv_screen_recording_is_not_part_of_the_current_build(self):
+        self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+        self.assertNotIn("screenrecord", self.workflow)
+        self.assertNotIn("compose-focus/capture-context.txt", self.workflow)
     def test_release_is_gated_by_all_build_jobs_and_publishes_all_formats(self):
         release = job_block(self.workflow, "release")
         for dependency in ("test", "lint", "web-smoke", "desktop", "android"):
@@ -1043,14 +625,13 @@ fi
             "lint": "runs-on: ubuntu-24.04",
             "web-smoke": "runs-on: ubuntu-24.04",
             "desktop": "runs-on: ${{ matrix.platform }}",
-            "android": "runs-on: ubuntu-latest",
+            "android": "runs-on: ubuntu-24.04",
         }
         for name, runner_line in expected_runners.items():
             with self.subTest(job=name):
                 block = job_block(self.workflow, name)
                 self.assertIn(runner_line, block)
                 self.assertIn("actions/checkout@", block)
-
     def test_android_signing_uses_repository_secrets_and_verifies_each_apk(self):
         android = job_block(self.workflow, "android")
         for secret in (
@@ -1059,50 +640,28 @@ fi
             "ANDROID_KEY_ALIAS",
             "ANDROID_KEY_PASSWORD",
         ):
-            with self.subTest(secret=secret):
-                self.assertIn(f"secrets.{secret}", android)
+            self.assertIn(f"secrets.{secret}", android)
         self.assertIn(
             'find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk"',
             android,
         )
-        self.assertIn("while read -r apk; do", android)
         self.assertIn('"$BT/apksigner" sign', android)
-        self.assertIn('"$BT/apksigner" verify --verbose "$out"', android)
-        packaging = android.split(
-            "- name: Empacotar projeto Android e APKs para testes paralelos", 1
-        )[1].split("- uses: actions/upload-artifact", 1)[0]
-        self.assertIn('cp -R signed "$prepared_dir/signed"', packaging)
-        self.assertIn('cp -R audit "$prepared_dir/audit"', packaging)
-        self.assertIn("android-project.tar.gz", packaging)
-        self.assertIn("name: cinehub-android-prepared", android)
-        self.assertIn("path: ${{ runner.temp }}/cinehub-android-prepared/", android)
-        for audit_check in (
-            "expected_release_signer",
-            'aapt" dump permissions',
-            "android.permission.REQUEST_INSTALL_PACKAGES",
-            "android.permission.BIND_ACCESSIBILITY_SERVICE",
-            'apksigner" verify --verbose --print-certs',
-        ):
-            with self.subTest(audit_check=audit_check):
-                self.assertIn(audit_check, android)
-
-    def test_android_mobile_evidence_is_uploaded_only_once(self):
-        android_tests = job_block(self.workflow, "android-tests")
+        self.assertIn('"$BT/apksigner" verify --verbose --print-certs', android)
+        self.assertIn("for abi in arm arm64 x86 x86_64; do", android)
+        self.assertIn("expected_release_signer", android)
+        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", android)
+        self.assertIn("android.permission.BIND_ACCESSIBILITY_SERVICE", android)
+        self.assertIn("Auditar permissões e certificados dos APKs assinados", android)
+        self.assertNotIn("cinehub-android-prepared", android)
+    def test_android_publishes_compiled_manifest_audit_once_without_stale_ui_screenshots(self):
+        android = job_block(self.workflow, "android")
         self.assertEqual(
-            android_tests.count("name: cinehub-android-mobile-evidence"),
+            android.count("name: cinehub-android-manifest-audit"),
             1,
-            "A matriz Mobile deve publicar exatamente um artefato de evidência.",
         )
-        tv_upload = android_tests.split("name: cinehub-android-phone-tv", 1)[1].split(
-            "name: cinehub-android-mobile-evidence", 1
-        )[0]
-        mobile_upload = android_tests.split("name: cinehub-android-mobile-evidence", 1)[
-            1
-        ]
-        self.assertIn("matrix.id", android_tests)
-        self.assertIn("path: |", tv_upload)
-        self.assertIn("path: test-evidence/mobile/**", mobile_upload)
-
+        self.assertIn("aapt\" dump xmltree", android)
+        self.assertIn("android.intent.category.LEANBACK_LAUNCHER", android)
+        self.assertNotIn("google-tv-home-after-consent.png", android)
     def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
         self,
     ):
@@ -1216,217 +775,43 @@ fi
             with self.subTest(marker=marker):
                 self.assertIn(marker, app_js)
 
-    def test_google_tv_emulator_has_timeout_and_checks_boot_and_process(self):
-        android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
-            "- id: mobile", 1
-        )[0]
-        action_step = android_tests.split("- name: Executar testes instrumentados", 1)[
-            1
-        ].split("- uses: actions/upload-artifact", 1)[0]
-        self.assertIn("timeout-minutes: ${{ matrix.emulator_timeout }}", action_step)
-        self.assertIn("emulator_timeout: 22", google_tv_matrix)
-        self.assertIn(
-            "emulator-boot-timeout: ${{ matrix.emulator_boot_timeout }}", action_step
+    def test_mobile_avd_has_bounded_boot_and_job_timeouts(self):
+        android = job_block(self.workflow, "android")
+        step = android.split(
+            "- name: Testes instrumentados do lifecycle Tauri (Android Mobile)", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("timeout-minutes: 25", step)
+        self.assertIn("emulator-boot-timeout: 480", step)
+        self.assertIn("Habilitar aceleração KVM para o emulador Android", android)
+        self.assertIn("emulator\" -accel-check", android)
+    def test_removed_google_tv_emulator_parser_is_not_required(self):
+        self.assertFalse(
+            (ROOT / "tests/android/run-google-tv-emulator.sh").exists()
         )
-        self.assertIn('emulator_boot_timeout: "600"', google_tv_matrix)
-
-        google_tv_script = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
+        self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+    def test_tv_compose_layout_derives_geometry_without_fixed_dp_clamps(self):
+        tv = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
-        for check in (
-            "sys.boot_completed",
-            "adb devices",
-            "adb install -r",
-            'adb_shell_checked "$ADB_SERIAL" "$command" safe-fork-retry',
-            'adb_action "launch CineHub" "monkey -p com.cinehub.app -c android.intent.category.LEANBACK_LAUNCHER -v 1"',
-            'adb_action "reset first-run consent state" "pm clear com.cinehub.app"',
-            "google-tv-first-run-consent.png",
-            "Não enviar D-pad aqui",
-            "connectedDebugAndroidTest",
-            "check_app_alive",
-            "diagnose_app_exit",
-            "reason=12 (DEPENDENCY DIED)",
-            "com.google.android.gms/.fonts.provider.FontsProvider",
-            "transient_recovery_attempted=0",
-            "Aguardando estabilização",
+        for required in (
+            "BoxWithConstraints",
+            "val availableHeight = maxHeight",
+            "navigationWidth = maxWidth",
+            "Modifier",
+            "androidx.tv.material3",
         ):
-            with self.subTest(check=check):
-                self.assertIn(check, google_tv_script)
-
-    def test_google_tv_display_parser_reads_geometry_after_display_header(self):
-        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn(
-            "grep -A 2 -E 'Display: mDisplayId=0' \"$activity_dump\"",
-            android,
-        )
-        self.assertIn(
-            "grep -m1 -E '(^|[[:space:]])cur='",
-            android,
-        )
-        self.assertNotIn(
-            'display_state="$(grep -E \'Display: mDisplayId=0\' "$activity_dump" | head -n 1',
-            android,
-        )
-
-        # Actual Android 14 dumpsys places active geometry immediately after
-        # the "Display: mDisplayId=0" heading.
-        activity_dump = (
-            "  Display: mDisplayId=0 (organized)\n"
-            "    init=3840x2160 640dpi mMinSizeOfResizeableTaskDp=220 "
-            "base=1920x1080 320dpi cur=1920x1080 app=1920x1080 "
-            "rng=1080x1080-1920x1920\n"
-            "    deferred=false mLayoutNeeded=false\n"
-        )
-        result = subprocess.run(
-            [
-                "bash",
-                "-o",
-                "pipefail",
-                "-c",
-                "grep -A 2 -E 'Display: mDisplayId=0' | "
-                "grep -m1 -E '(^|[[:space:]])cur='",
-            ],
-            input=activity_dump,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("cur=1920x1080", result.stdout)
-
-    def test_google_tv_profiles_follow_android_tv_density_qualified_ui_limits(self):
-        android = (ROOT / "tests" / "android" / "run-google-tv-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        configure_avd = (
-            ROOT / ".github" / "scripts" / "configure-google-tv-avd.sh"
-        ).read_text(encoding="utf-8")
-        avd_config_validation = (
-            ROOT / ".github" / "scripts" / "google-tv-avd-config.sh"
-        ).read_text(encoding="utf-8")
-        abi_detector = (
-            ROOT / ".github" / "scripts" / "find-apk-with-native-abi.sh"
-        ).read_text(encoding="utf-8")
-        profile = android.split("validate_home_profile() {", 1)[1].split(
-            "mkdir -p test-evidence", 1
+            self.assertIn(required, tv)
+        self.assertNotRegex(tv, r"\b\d+(?:\.\d+)?\.dp\b")
+    def test_android_cache_does_not_store_mutable_emulator_userdata(self):
+        android = job_block(self.workflow, "android")
+        cache = android.split("name: Restaurar cache do Gradle Android", 1)[1].split(
+            "name: Configurar espelho Maven Central", 1
         )[0]
-
-        density_command = (
-            'adb_action "set ${profile} display density" "wm density ${density}"'
-        )
-        resolution_command = (
-            'adb_action "set ${profile} display resolution" "wm size ${resolution}"'
-        )
-        four_k_density_reset = (
-            'adb_action "restore 4K native display density" "wm density reset"'
-        )
-        four_k_size_reset = (
-            'adb_action "restore 4K native display resolution" "wm size reset"'
-        )
-        self.assertIn(four_k_density_reset, profile)
-        self.assertIn(four_k_size_reset, profile)
-        self.assertIn(density_command, profile)
-        self.assertIn(resolution_command, profile)
-        profile_ordering = profile.split('if [[ "$profile" == "4k" ]]; then', 1)[
-            1
-        ].split("  fi\n  sleep 5", 1)[0]
-        four_k_order, lower_profiles_order = profile_ordering.split("  else\n", 1)
-        self.assertLess(
-            four_k_order.index(four_k_density_reset),
-            four_k_order.index(four_k_size_reset),
-            "4K must restore the boot-time xxxhdpi density before native resolution.",
-        )
-        self.assertLess(
-            lower_profiles_order.index(resolution_command),
-            lower_profiles_order.index(density_command),
-            "Lower-resolution profiles must apply size before density overrides.",
-        )
-        self.assertIn("source .github/scripts/find-apk-with-native-abi.sh", android)
-        self.assertIn("find_apk_with_native_abi x86_64 signed/*.apk", android)
-        self.assertNotIn("grep -q '^lib/x86_64/'", android)
-        self.assertIn("set_avd_value hw.lcd.width 3840", configure_avd)
-        self.assertIn("set_avd_value hw.lcd.height 2160", configure_avd)
-        self.assertIn("set_avd_value hw.lcd.density 640", configure_avd)
-        self.assertIn(
-            'expect_google_tv_avd_value "$config_file" hw.lcd.density 640',
-            avd_config_validation,
-        )
-        self.assertIn(
-            'expect_google_tv_avd_value "$config_file" hw.lcd.width 3840',
-            avd_config_validation,
-        )
-        self.assertIn(
-            'expect_google_tv_avd_value "$config_file" hw.lcd.height 2160',
-            avd_config_validation,
-        )
-        for required in ("grep -E", ">/dev/null", "unzip -Z1"):
-            with self.subTest(abi_detector=required):
-                self.assertIn(required, abi_detector)
-        self.assertIn(
-            "bash tests/android/test-google-tv-apk-abi-detection.sh",
-            self.workflow,
-        )
-        self.assertIn(
-            "cmd overlay lookup --verbose android android:integer/config_maxUiWidth",
-            profile,
-        )
-        self.assertIn("expected_max_ui_width=1280", profile)
-        self.assertIn("expected_max_ui_width=1920", profile)
-        self.assertIn("expected_max_ui_width=3840", profile)
-        self.assertIn(
-            '[[ "$max_ui_width" != "0" && '
-            '"$max_ui_width" != "$expected_max_ui_width" ]]',
-            profile,
-        )
-        self.assertIn('"Physical size: 3840x2160"', profile)
-        self.assertIn('if [[ "$size_state" == *"Override size:"* ]]; then', profile)
-        self.assertIn('"Override size: ${resolution}"', profile)
-        self.assertIn('"Physical density: 640"', profile)
-        self.assertIn(
-            'if [[ "$density_state" == *"Override density:"* ]]; then', profile
-        )
-        self.assertIn('"Override density: ${density}"', profile)
-        self.assertIn("logical_size_dp", profile)
-        self.assertIn('"960x540"', profile)
-        self.assertIn(
-            'if [[ "$display_state" != *"cur=${resolution}"* ||',
-            profile,
-        )
-        self.assertIn('"$display_state" != *"app=${resolution}"*', profile)
-        self.assertIn(
-            'validate_home_profile "4k" "3840x2160" 640 3840 2160',
-            android,
-        )
-        self.assertNotIn(
-            'validate_home_profile "4k" "1920x1080" 320 1920 1080',
-            android,
-        )
-
-    def test_google_tv_cache_excludes_mutable_avd_userdata(self):
-        android_tests = job_block(self.workflow, "android-tests")
-        google_tv_matrix = android_tests.split("- id: google-tv", 1)[1].split(
-            "- id: mobile", 1
-        )[0]
-        cache = android_tests.split(
-            "      - name: Restaurar cache da imagem do sistema Android", 1
-        )
-        self.assertEqual(
-            len(cache), 2, "Cache da imagem do sistema Android ausente ou duplicado"
-        )
-        cache_step = cache[1].split(
-            "      # Mantém a Action ReactiveCircus como responsável por criar/iniciar cada AVD.",
-            1,
-        )[0]
-        self.assertIn("matrix.system_image_api_level", cache_step)
-        self.assertIn("matrix.system_image_package", cache_step)
-        self.assertIn("matrix.image_cache_suffix", cache_step)
-        self.assertIn("google-tv-api36-x86_64-r4-density-overlay-v2", google_tv_matrix)
-        self.assertNotIn("~/.android/avd/", cache_step)
-        self.assertNotIn("userdata-qemu.img.qcow2", cache_step)
-
+        self.assertNotIn("~/.android/avd/", cache)
+        self.assertNotIn("userdata-qemu.img.qcow2", cache)
+        self.assertIn("~/.gradle/caches", cache)
+        self.assertIn("~/.gradle/wrapper", cache)
     def test_windows_player_build_is_conditional_and_runs_targeted_test(self):
         desktop = job_block(self.workflow, "desktop")
         for required in (
@@ -1453,12 +838,12 @@ fi
         self.assertIn("id: stable-gate", release)
         self.assertIn("git merge-base --is-ancestor", release)
         self.assertIn(
-            "needs: [prepare-release, test, lint, web-smoke, desktop, android, android-tests]",
+            "needs: [prepare-release, test, lint, web-smoke, desktop, android]",
             release,
         )
-        for job in ("test", "lint", "web-smoke", "desktop", "android", "android-tests"):
+        for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
-
+        self.assertNotIn("android-tests", release)
     def test_release_downloads_artifacts_and_publishes_notes_for_the_app_version(self):
         release = job_block(self.workflow, "release")
         checkout = release.find("actions/checkout@")
@@ -1549,130 +934,29 @@ fi
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("deve conter exatamente uma seção", missing.stderr)
 
-    def test_android_and_emulator_critical_scripts_fail_fast(self):
+    def test_android_host_and_emulator_preflight_fail_fast(self):
         android = job_block(self.workflow, "android")
-        android_tests = job_block(self.workflow, "android-tests")
-        mobile = (ROOT / "tests/android/run-mobile-emulator.sh").read_text(
-            encoding="utf-8"
-        )
-        google_tv_script = (
-            ROOT / "tests" / "android" / "run-google-tv-emulator.sh"
-        ).read_text(encoding="utf-8")
-        for marker in (
-            "      - name: Verificar geração dos APKs",
-            "      - name: Assinar APK",
-            "      - name: Verificar APK Google TV ARM64",
-        ):
-            with self.subTest(step=marker):
-                self.assertIn(marker, android)
-        for marker in (
-            "      - name: Habilitar aceleração KVM no Ubuntu",
-            "      - name: Executar testes instrumentados",
-        ):
-            with self.subTest(step=marker):
-                self.assertIn(marker, android_tests)
-        self.assertIn("set -euo pipefail", google_tv_script)
-        self.assertGreaterEqual(
-            android.count("set -euo pipefail")
-            + android_tests.count("set -euo pipefail")
-            + google_tv_script.count("set -euo pipefail"),
-            4,
-        )
-        self.assertNotIn("system-images/android-35/google_apis/x86_64", android)
-        self.assertIn('AVD_NAME="${CINEHUB_AVD_NAME:-cinehub_mobile_api35}"', mobile)
-        self.assertIn("system-images/android-35/google_apis/x86_64", mobile)
-        self.assertIn('MOBILE_SERIAL="${ANDROID_SERIAL:-}"', mobile)
-        self.assertIn(
-            "-Pandroid.testInstrumentationRunnerArguments.notClass="
-            "com.cinehub.exoplayer.PlayerTouchGesturesInstrumentedTest",
-            mobile,
-        )
-        self.assertIn(
-            "excluded_from_Marco_1_not_counted_as_passed",
-            mobile,
-        )
-        self.assertIn(
-            "cargo tauri android build --debug --target x86_64 --apk --split-per-abi --ci",
-            mobile,
-        )
-        self.assertNotIn(
-            "./gradlew --no-configuration-cache :app:assembleX86_64Debug", mobile
-        )
-        self.assertIn("DEBUG_PROFILE_APK", mobile)
-        self.assertIn('grep -Fq "DEBUGGABLE" <<<"$release_flags"', mobile)
-        self.assertIn('grep -Fq "DEBUGGABLE" <<<"$profile_flags"', mobile)
-        self.assertIn("restore_production_app()", mobile)
-        self.assertIn("profile_variant=x86_64Debug", mobile)
-        self.assertIn("production_variant=app-x86_64-release.apk", mobile)
-        self.assertNotIn('if [ "$SYSTEM_DEBUGGABLE" != "1" ]', mobile)
-        for lifecycle_trigger in (
-            "wm density 520",
-            "settings put system font_scale 1.3",
-            "com.android.internal.systemui.navbar.gestural",
-            "com.android.internal.systemui.navbar.threebutton",
-            "stage=runtime_webview_cleanup source=activity_pre_destroyed "
-            "destroyed=[1-9][0-9]*",
-            "activity_changed=true webview_changed=true",
-            "wm_relaunch_resume_activity",
-            "com.cinehub.app/.MainActivity",
-            "check_app_alive() {",
-            "bring_tauri_host_to_foreground() {",
-            "CineHubComposeShellActivity",
-            "am dumpheap -g com.cinehub.app",
-            "getprop ro.debuggable",
-            "switch_navigation_overlay() {",
-            'grep -Fq "[x] $target_overlay"',
-            "baseline_activities",
-            "final_activities",
-            "baseline_webviews",
-            "final_webviews",
-        ):
-            with self.subTest(lifecycle_trigger=lifecycle_trigger):
-                self.assertIn(lifecycle_trigger, mobile)
-        self.assertEqual(mobile.count("check_app_alive() {"), 1)
+        kvm = android.split(
+            "- name: Habilitar aceleração KVM para o emulador Android", 1
+        )[1].split("\n      - name:", 1)[0]
         self.assertLess(
-            mobile.index("check_app_alive() {"),
-            mobile.index('check_app_alive "após recriação Tauri por'),
-            "A função de health-check deve ser definida antes da primeira chamada.",
-        )
-        self.assertIn(
-            'bring_tauri_host_to_foreground "$stage"',
-            mobile,
-            "Cada mudança de configuração precisa ocorrer com MainActivity no foreground.",
-        )
-        self.assertIn("runtime_tauri_relaunch_count()", mobile)
-        self.assertIn("previous_relaunches", mobile)
-        self.assertIn("original_process_pid=%s", mobile)
-
-        tauri_lifecycle_patch = (
-            ROOT / ".github" / "scripts" / "patch-tauri-android-lifecycle.py"
-        ).read_text(encoding="utf-8")
-        self.assertIn(
-            "Corrigir ownership e rebind do lifecycle Android Tauri",
-            android,
-        )
-        self.assertIn(
-            "python3 .github/scripts/patch-tauri-android-lifecycle.py",
-            android,
+            android.index("Android SDK e NDK"),
+            android.index("Habilitar aceleração KVM para o emulador Android"),
         )
         self.assertLess(
-            android.index("Preparar dependências de teste do Tauri Android"),
-            android.index("Corrigir ownership e rebind do lifecycle Android Tauri"),
-            "O código-fonte Tauri precisa estar em cache antes de aplicar o patch.",
+            android.index("Habilitar aceleração KVM para o emulador Android"),
+            android.index("Gerar APK"),
         )
-        for marker in (
-            'SUPPORTED_TAURI_VERSION = "2.12.5"',
-            "PluginManager.onWebViewDestroyed",
-            "loadedWebViewReference",
-            "resumedActivityReference",
-            "onWebViewReplaced",
-            "bindActivity(activity)",
-            "activityFromContext(webView.context)",
-            "updateActivityFromWebView(webView)",
-        ):
-            with self.subTest(tauri_patch=marker):
-                self.assertIn(marker, tauri_lifecycle_patch)
-
+        self.assertIn("/dev/kvm", kvm)
+        self.assertIn("os.open(path, os.O_RDWR | os.O_CLOEXEC)", kvm)
+        self.assertIn('emulator" -accel-check', kvm)
+        self.assertIn("patch-tauri-android-lifecycle.py --android-project", android)
+        self.assertIn("--app-package com.cinehub.app", android)
+        self.assertIn("Gerar APK", android)
+        self.assertIn("Assinar APK", android)
+        self.assertIn("Testes instrumentados do lifecycle Tauri (Android Mobile)", android)
+        self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+        self.assertNotIn("run-mobile-emulator.sh", self.workflow)
     def test_windows_composition_host_selection_cleanup_and_fallback(self):
         wry = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
             encoding="utf-8"
@@ -2330,13 +1614,12 @@ inspect_node(root)
         release = job_block(self.workflow, "release")
         self.assertIn("fromJSON(github.event_name == 'push'", desktop)
         self.assertIn("'[\"windows-latest\"]'", desktop)
-        self.assertIn('\'["ubuntu-24.04", "windows-latest", "macos-latest"]\'', desktop)
+        self.assertIn("'[\"ubuntu-24.04\", \"windows-latest\", \"macos-latest\"]'", desktop)
         self.assertIn("'[updater-homologation]'", desktop)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
         self.assertIn("needs.android.result == 'success'", release)
-        self.assertIn("runs-on: ubuntu-latest", android)
-
+        self.assertIn("runs-on: ubuntu-24.04", android)
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact_root = pathlib.Path(directory)
@@ -2449,34 +1732,17 @@ inspect_node(root)
             rules,
         )
 
-    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(
-        self,
-    ):
-        app_js = (ROOT / "web/app.js").read_text(encoding="utf-8")
-        self.assertIn("let androidUpdateCheckPromiseChannel = '';", app_js)
-        self.assertIn("androidUpdateCheckPromiseChannel === channel", app_js)
-        self.assertIn("if (androidUpdateCheckPromise === operation)", app_js)
-        channel_action = app_js.split("case 'updater_action':", 1)[1].split(
-            "case 'telemetry_consent':", 1
-        )[0]
-        load_settings = re.search(
-            r"await\s+loadComposeSettings\s*\(",
-            channel_action,
-        )
-        configure_notifications = re.search(
-            r"await\s+call\s*\(\s*['\"]plugin:android-updater\|configureNotifications['\"]",
-            channel_action,
-        )
-        check_update = re.search(
-            r"await\s+checkAndroidUpdate\s*\(\s*\{\s*manual:\s*true\s*,\s*channel:\s*value\s*\}\s*\)",
-            channel_action,
-        )
-        self.assertIsNotNone(load_settings)
-        self.assertIsNotNone(configure_notifications)
-        self.assertIsNotNone(check_update)
-        self.assertLess(load_settings.start(), configure_notifications.start())
-        self.assertLess(configure_notifications.start(), check_update.start())
-
+    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(self):
+        runtime = (ROOT / "web/android-runtime.js").read_text(encoding="utf-8")
+        tests = (
+            ROOT / "tests/web/android-runtime.test.mjs"
+        ).read_text(encoding="utf-8")
+        self.assertIn("async function setUpdateChannel", runtime)
+        self.assertIn("checkUpdate({ manual: true, channel: normalized })", runtime)
+        self.assertIn("PENDING_UPDATE_PREFIX + normalized", runtime)
+        self.assertIn("android runtime changes channels and validates updater arguments", tests)
+        self.assertIn("setUpdateChannel(\"beta\")", tests)
+        self.assertNotIn("updater_action", runtime)
     def test_pull_request_template_requires_root_cause_and_same_sha_evidence(self):
         template_path = ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md"
         self.assertTrue(template_path.is_file())

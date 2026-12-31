@@ -723,7 +723,7 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-tauri
             ~/.cargo/bin/cargo-tauri.exe
-          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v2
       - name: Instalar Tauri CLI
         if: steps.tauri-cache.outputs.cache-hit != 'true'
         run: cargo install tauri-cli --version "2.12.5" --locked --force
@@ -734,7 +734,7 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-tauri
             ~/.cargo/bin/cargo-tauri.exe
-          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v2
       - name: Restaurar cache do Gradle Android
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
