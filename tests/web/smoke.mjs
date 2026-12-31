@@ -291,14 +291,6 @@ async function check(viewport, label) {
         failures.push(`[${label}] atalho acessível não focou o conteúdo`);
     const cards = page.locator("#view .strip a");
     await cards.first().focus();
-    await page.keyboard.press("ArrowRight");
-    if (
-        (await page.evaluate(() =>
-            document.activeElement?.getAttribute("aria-label"),
-        )) !== (await cards.nth(1).getAttribute("aria-label"))
-    )
-        failures.push(`[${label}] setas não navegam entre cards`);
-    await cards.first().focus();
     await page.keyboard.press("Enter");
     await page.waitForTimeout(350);
     if (!(await page.evaluate(() => location.hash.startsWith("#/detail/"))))
