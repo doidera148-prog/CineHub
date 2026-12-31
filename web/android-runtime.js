@@ -11,8 +11,7 @@
     const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
     const CHANNEL_KEY = "androidUpdateChannel";
     const PENDING_UPDATE_PREFIX = "androidUpdatePendingRelease:";
-    let updatePromise = null;
-    let updatePromiseChannel = null;
+    const updatePromises = new Map();
     let notificationPromise = null;
     let notificationChannel = null;
 
@@ -180,8 +179,8 @@
             }
             return null;
         }
-        if (updatePromise && updatePromiseChannel === normalized) {
-            return updatePromise;
+        if (updatePromises.has(normalized)) {
+            return updatePromises.get(normalized);
         }
 
         const lastCheckKey = "androidUpdateLastCheckAt:" + normalized;
@@ -208,14 +207,12 @@
             );
             return result;
         })();
-        updatePromise = operation;
-        updatePromiseChannel = normalized;
+        updatePromises.set(normalized, operation);
         try {
             return await operation;
         } finally {
-            if (updatePromise === operation) {
-                updatePromise = null;
-                updatePromiseChannel = null;
+            if (updatePromises.get(normalized) === operation) {
+                updatePromises.delete(normalized);
             }
         }
     }

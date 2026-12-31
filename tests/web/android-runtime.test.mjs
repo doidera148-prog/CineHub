@@ -171,6 +171,62 @@ test("Android runtime changes channels and validates updater arguments", async (
     );
 });
 
+test("Android runtime keeps in-flight update checks isolated per channel", async () => {
+    let resolveStable;
+    const state = bootRuntime({
+        initialStorage: {
+            "androidUpdateLastCheckAt:stable": Date.now(),
+        },
+        invokeResult: async (command, args) => {
+            if (!command.endsWith("|checkUpdate")) return { ok: true };
+            if (args.channel === "stable") {
+                return await new Promise((resolve) => {
+                    resolveStable = resolve;
+                });
+            }
+            return {
+                updateAvailable: false,
+                currentVersionName: "0.2.0",
+            };
+        },
+    });
+    await state.runtime.ready;
+
+    const stableCheck = state.runtime.checkUpdate({
+        manual: true,
+        channel: "stable",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(typeof resolveStable, "function");
+
+    const betaResult = await state.runtime.setUpdateChannel("beta");
+    assert.equal(betaResult.updateAvailable, false);
+    assert.equal(state.runtime.getUpdateChannel(), "beta");
+    assert.equal(
+        state.calls.filter(
+            (item) =>
+                item.command === "plugin:android-updater|checkUpdate" &&
+                item.args.channel === "stable",
+        ).length,
+        1,
+    );
+    assert.equal(
+        state.calls.filter(
+            (item) =>
+                item.command === "plugin:android-updater|checkUpdate" &&
+                item.args.channel === "beta",
+        ).length,
+        1,
+    );
+
+    resolveStable({
+        updateAvailable: false,
+        currentVersionName: "0.2.0",
+    });
+    const stableResult = await stableCheck;
+    assert.equal(stableResult.updateAvailable, false);
+});
+
 test("Android runtime persists pending releases and exposes download progress", async () => {
     let permissionRequired = true;
     const release = {

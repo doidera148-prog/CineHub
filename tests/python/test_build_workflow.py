@@ -435,7 +435,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
-        self.assertIn("api(composeBom)", gradle)
+        self.assertIn("implementation(composeBom)", gradle)
         self.assertIn("androidx.compose.material3:material3", gradle)
         self.assertIn("androidx.tv:tv-material", gradle)
         self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", gradle)
@@ -599,7 +599,8 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("CineHubTvRoot(destinations)", native)
         self.assertIn("NavigationBar", mobile)
         self.assertIn("androidx.tv.material3", tv)
-        self.assertIn("focus", tv.lower())
+        self.assertIn("Button(", tv)
+        self.assertIn("destinations.forEach", tv)
 
     def test_legacy_google_tv_memory_profiles_are_not_part_of_the_current_build(self):
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
@@ -640,6 +641,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                     job_block(self.workflow, job),
                     r"(?m)^    permissions:\n      contents: write",
                 )
+
+    def test_android_tauri_cli_cache_is_scoped_to_ubuntu_24_04(self):
+        android = job_block(self.workflow, "android")
+        cache_key = (
+            "tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v2"
+        )
+        self.assertEqual(android.count(cache_key), 2)
+        self.assertNotIn(
+            "tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}\n",
+            android,
+        )
 
     def test_build_jobs_use_expected_runners_and_checkout_source(self):
         expected_runners = {
@@ -1777,7 +1789,7 @@ inspect_node(root)
         self.assertIn("checkUpdate({ manual: true, channel: normalized })", runtime)
         self.assertIn("PENDING_UPDATE_PREFIX + normalized", runtime)
         self.assertIn(
-            "android runtime changes channels and validates updater arguments", tests
+            'test("Android runtime keeps in-flight update checks isolated per channel", async () => {',
         )
         self.assertIn('setUpdateChannel("beta")', tests)
         self.assertNotIn("updater_action", runtime)
