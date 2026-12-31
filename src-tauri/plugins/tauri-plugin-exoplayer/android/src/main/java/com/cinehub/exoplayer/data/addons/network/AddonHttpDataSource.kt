@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
-import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -60,7 +59,7 @@ internal class AddonHttpDataSource private constructor(
             } catch (error: IOException) {
                 lastError = IOException("Addon request failed.", error)
                 retryDelayMs = ADDON_RETRY_DELAY_MS
-                if (attempt == ADDON_MAX_ATTEMPTS - 1) throw lastError
+                if (attempt == ADDON_MAX_ATTEMPTS - 1) throw requireNotNull(lastError)
                 continue
             }
 
@@ -77,18 +76,19 @@ internal class AddonHttpDataSource private constructor(
                 else -> throw IOException("Addon request rejected: HTTP ${response.statusCode}.")
             }
 
-            if (attempt == ADDON_MAX_ATTEMPTS - 1) throw lastError
+            if (attempt == ADDON_MAX_ATTEMPTS - 1) throw requireNotNull(lastError)
         }
 
         throw lastError ?: IOException("Addon request failed without a response.")
     }
 
     private suspend fun executeFollowingRedirects(initialUrl: HttpUrl): NetworkResponse {
+        val deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(ADDON_TIMEOUT_SECONDS)
         var currentUrl = initialUrl
         var redirectsFollowed = 0
 
         while (true) {
-            val response = executeOnce(currentUrl)
+            val response = executeOnce(currentUrl, deadlineNanos)
             if (response.statusCode !in 300..399) return response
 
             val location = response.location
@@ -102,7 +102,7 @@ internal class AddonHttpDataSource private constructor(
         }
     }
 
-    private suspend fun executeOnce(url: HttpUrl): NetworkResponse =
+    private suspend fun executeOnce(url: HttpUrl, deadlineNanos: Long): NetworkResponse =
         suspendCancellableCoroutine { continuation ->
             val request = Request.Builder()
                 .url(url)
@@ -110,6 +110,7 @@ internal class AddonHttpDataSource private constructor(
                 .header("User-Agent", "CineHub")
                 .build()
             val call = client.newCall(request)
+            call.timeout().deadlineNanoTime(deadlineNanos)
 
             continuation.invokeOnCancellation {
                 call.cancel()
