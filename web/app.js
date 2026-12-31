@@ -1383,6 +1383,7 @@ async function homePage(alive) {
     const timeoutKinds = new Set();
     const retryingKinds = new Set();
     const catalogHealth = $('#catalog-health');
+    let catalogDiscoveryComplete = false;
     const kindLabels = { movie: 'Filmes', series: 'Séries', anime: 'Animes' };
     const stableCatalogRowId = (row) => {
         const source = [
@@ -1805,6 +1806,8 @@ async function homePage(alive) {
     const initialKinds = ['movie', 'series', 'anime'];
     initialKinds.forEach((kind) => loadingKinds.add(kind));
     await startHomeCatalogLoad(initialKinds, true);
+    catalogDiscoveryComplete = true;
+    refreshCatalogHealth();
 }
 // Destaque no topo da tela inicial: até 6 títulos com imagem, em rodízio (como o destaque do dxbi).
 // Troca a cada 9 s; pausa com o mouse ou o foco dentro dele, e quando a aba está oculta.
