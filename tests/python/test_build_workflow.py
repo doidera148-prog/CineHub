@@ -433,18 +433,33 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
+        destinations = (
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubDestination.kt"
+        ).read_text(encoding="utf-8")
 
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
         self.assertIn("implementation(composeBom)", gradle)
         self.assertIn("androidx.compose.material3:material3", gradle)
+        self.assertIn("androidx.compose.material3:material3-adaptive-navigation-suite", gradle)
+        self.assertIn("androidx.navigation3:navigation3-runtime", gradle)
+        self.assertIn("androidx.navigation3:navigation3-ui", gradle)
         self.assertIn("androidx.tv:tv-material", gradle)
+        self.assertIn('id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"', gradle)
+        self.assertIn("kotlinx-serialization-core:1.9.0", gradle)
         self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", gradle)
         self.assertIn('jvmTarget = JvmTarget.fromTarget("17")', gradle)
-        self.assertIn("CineHubTvRoot(destinations)", native)
-        self.assertIn("CineHubMobileRoot(destinations)", native)
-        self.assertIn("BoxWithConstraints", mobile)
-        self.assertIn("BoxWithConstraints", tv)
-        for source in (native, mobile, tv):
+        self.assertIn("CineHubTvRoot()", native)
+        self.assertIn("CineHubMobileRoot()", native)
+        self.assertIn("NavigationSuiteScaffold", mobile)
+        self.assertIn("rememberNavBackStack", mobile)
+        self.assertIn("NavDisplay", mobile)
+        self.assertIn("NavigationDrawer", tv)
+        self.assertIn("NavigationDrawerItem", tv)
+        self.assertIn("NavDisplay", tv)
+        self.assertIn("androidx.navigation3.runtime.NavKey", destinations)
+        self.assertIn("@Serializable", destinations)
+        for source in (native, mobile, tv, destinations):
             self.assertNotRegex(source, r"\b\d+(?:\.\d+)?\.dp\b")
         self.assertNotIn("CineHubComposeShellActivity", native + mobile + tv)
 
@@ -499,9 +514,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
         self.assertIn("isTelevision(context)", root)
-        self.assertIn("CineHubTvRoot(destinations)", root)
+        self.assertIn("CineHubTvRoot()", root)
         self.assertIn("androidx.tv.material3", tv)
-        self.assertIn("BoxWithConstraints", tv)
+        self.assertIn("NavigationDrawer", tv)
+        self.assertIn("NavigationDrawerItem", tv)
+        self.assertIn("NavDisplay", tv)
+        self.assertIn("rememberNavBackStack", tv)
         self.assertNotRegex(tv, r"\b\d+(?:\.\d+)?\.dp\b")
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
 
@@ -595,12 +613,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
-        self.assertIn("CineHubMobileRoot(destinations)", native)
-        self.assertIn("CineHubTvRoot(destinations)", native)
-        self.assertIn("NavigationBar", mobile)
+        self.assertIn("CineHubMobileRoot()", native)
+        self.assertIn("CineHubTvRoot()", native)
+        self.assertIn("NavigationSuiteScaffold", mobile)
+        self.assertIn("NavDisplay", mobile)
+        self.assertIn("entryProvider", mobile)
         self.assertIn("androidx.tv.material3", tv)
-        self.assertIn("Button(", tv)
-        self.assertIn("destinations.forEach", tv)
+        self.assertIn("NavigationDrawer", tv)
+        self.assertIn("NavigationDrawerItem", tv)
+        self.assertIn("NavDisplay", tv)
+        self.assertIn("entryProvider", tv)
+        self.assertNotIn("NavigationBar", mobile)
 
     def test_legacy_google_tv_memory_profiles_are_not_part_of_the_current_build(self):
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
@@ -828,16 +851,18 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertFalse((ROOT / "tests/android/run-google-tv-emulator.sh").exists())
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
 
-    def test_tv_compose_layout_derives_geometry_without_fixed_dp_clamps(self):
+    def test_tv_compose_navigation_uses_tv_material_and_avoids_fixed_dp_clamps(self):
         tv = (
             ROOT
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
         for required in (
-            "BoxWithConstraints",
-            "val availableHeight = maxHeight",
-            "navigationWidth = maxWidth",
-            "Modifier",
+            "NavigationDrawer",
+            "NavigationDrawerItem",
+            "rememberNavBackStack",
+            "NavDisplay",
+            "entryProvider",
+            "selectableGroup",
             "androidx.tv.material3",
         ):
             self.assertIn(required, tv)
