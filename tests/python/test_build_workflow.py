@@ -49,9 +49,9 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT
             / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubComposeHost.kt"
         ).read_text(encoding="utf-8")
-        patch = (
-            ROOT / ".github/scripts/patch-tauri-android-lifecycle.py"
-        ).read_text(encoding="utf-8")
+        patch = (ROOT / ".github/scripts/patch-tauri-android-lifecycle.py").read_text(
+            encoding="utf-8"
+        )
 
         self.assertEqual(android_config["app"]["windows"], [])
         self.assertEqual(
@@ -62,6 +62,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("CineHubNativeApp()", host)
         self.assertIn("CineHubComposeHost.create(this)", patch)
         self.assertNotIn("WebView(", host)
+
     def test_codeql_applies_tauri_lifecycle_patch_before_android_compilation(self):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
@@ -90,6 +91,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         self.assertIn("gradlePluginPortal()", codeql)
         self.assertIn("for attempt in 1 2 3", codeql)
+
     def test_codeql_reuses_the_ubuntu_tauri_cli_cache(self):
         codeql = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(
             encoding="utf-8"
@@ -162,6 +164,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 self.assertIn("toolchain: 1.100.1", job_block(self.workflow, job))
         codeql = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
         self.assertIn("toolchain: 1.100.1", codeql)
+
     def test_workflow_declares_required_jobs_without_duplicates(self):
         expected = ("test", "lint", "web-smoke", "desktop", "android", "release")
         declared = re.findall(r"(?m)^  ([a-zA-Z0-9_-]+):\s*$", self.workflow)
@@ -332,6 +335,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(web.count(command), 1)
         self.assertNotIn("remote-navigation.test.mjs", web)
+
     def test_desktop_matrix_preserves_platforms_and_windows_mpv_build(self):
         desktop = job_block(self.workflow, "desktop")
         for platform in ("ubuntu-24.04", "windows-latest", "macos-latest"):
@@ -418,13 +422,16 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/build.gradle.kts"
         ).read_text(encoding="utf-8")
         native = (
-            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubNativeApp.kt"
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubNativeApp.kt"
         ).read_text(encoding="utf-8")
         mobile = (
-            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubMobileRoot.kt"
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubMobileRoot.kt"
         ).read_text(encoding="utf-8")
         tv = (
-            ROOT / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
+            ROOT
+            / "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ui/CineHubTvRoot.kt"
         ).read_text(encoding="utf-8")
 
         self.assertIn('platform("androidx.compose:compose-bom:2026.09.00")', gradle)
@@ -440,6 +447,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         for source in (native, mobile, tv):
             self.assertNotRegex(source, r"\b\d+(?:\.\d+)?\.dp\b")
         self.assertNotIn("CineHubComposeShellActivity", native + mobile + tv)
+
     def test_android_preserves_four_abis_signing_and_native_mobile_smoke(self):
         android = job_block(self.workflow, "android")
         targets = (
@@ -480,6 +488,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             self.assertIn(f"secrets.{secret}", android)
         self.assertNotIn("android-tests", self.workflow)
+
     def test_google_tv_native_root_uses_compose_for_tv_and_adaptive_constraints(self):
         root = (
             ROOT
@@ -495,6 +504,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("BoxWithConstraints", tv)
         self.assertNotRegex(tv, r"\b\d+(?:\.\d+)?\.dp\b")
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+
     def test_mobile_avd_uses_pinned_reactivecircus_api35_runner(self):
         android = job_block(self.workflow, "android")
         step = android.split(
@@ -510,7 +520,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         )
         for required in (
             "api-level: 35",
-            "system-image-api-level: \"35\"",
+            'system-image-api-level: "35"',
             "target: google_apis",
             "arch: x86_64",
             "profile: pixel_2",
@@ -521,6 +531,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
             self.assertIn(required, step)
         self.assertLess(kvm, instrumented)
         self.assertIn("timeout-minutes: 25", step)
+
     def test_linux_shell_lint_runs_shellcheck_and_shfmt(self):
         shell_lint = self.workflow.split(
             "- name: Formatação de scripts shell (shfmt)", 1
@@ -549,20 +560,28 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("sdkmanager", codeql)
         self.assertIn('android --no-metrics --sdk="$ANDROID_HOME" sdk install', codeql)
 
-    def test_mobile_lifecycle_instrumentation_runs_after_native_host_and_apk_build(self):
+    def test_mobile_lifecycle_instrumentation_runs_after_native_host_and_apk_build(
+        self,
+    ):
         android = job_block(self.workflow, "android")
         positions = (
             android.index("Inicializar projeto Android"),
-            android.index("Corrigir lifecycle Tauri e instalar host Compose Android nativo"),
+            android.index(
+                "Corrigir lifecycle Tauri e instalar host Compose Android nativo"
+            ),
             android.index("Gerar APK"),
             android.index("Testes unitários do plugin ExoPlayer"),
             android.index("Testes instrumentados do lifecycle Tauri (Android Mobile)"),
         )
         self.assertEqual(list(positions), sorted(positions))
-        self.assertIn("CineHubComposeHost.create(this)", (
-            ROOT / ".github/scripts/patch-tauri-android-lifecycle.py"
-        ).read_text(encoding="utf-8"))
+        self.assertIn(
+            "CineHubComposeHost.create(this)",
+            (ROOT / ".github/scripts/patch-tauri-android-lifecycle.py").read_text(
+                encoding="utf-8"
+            ),
+        )
         self.assertNotIn("android-tests", self.workflow)
+
     def test_google_tv_and_mobile_roots_are_separate_native_surfaces(self):
         native = (
             ROOT
@@ -581,14 +600,17 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("NavigationBar", mobile)
         self.assertIn("androidx.tv.material3", tv)
         self.assertIn("focus", tv.lower())
+
     def test_legacy_google_tv_memory_profiles_are_not_part_of_the_current_build(self):
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
         self.assertNotIn("profile-emulator-memory.sh", self.workflow)
         self.assertNotIn("system-images/android-36/google-tv/x86_64", self.workflow)
+
     def test_legacy_google_tv_screen_recording_is_not_part_of_the_current_build(self):
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
         self.assertNotIn("screenrecord", self.workflow)
         self.assertNotIn("compose-focus/capture-context.txt", self.workflow)
+
     def test_release_is_gated_by_all_build_jobs_and_publishes_all_formats(self):
         release = job_block(self.workflow, "release")
         for dependency in ("test", "lint", "web-smoke", "desktop", "android"):
@@ -632,6 +654,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
                 block = job_block(self.workflow, name)
                 self.assertIn(runner_line, block)
                 self.assertIn("actions/checkout@", block)
+
     def test_android_signing_uses_repository_secrets_and_verifies_each_apk(self):
         android = job_block(self.workflow, "android")
         for secret in (
@@ -653,15 +676,19 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("android.permission.BIND_ACCESSIBILITY_SERVICE", android)
         self.assertIn("Auditar permissões e certificados dos APKs assinados", android)
         self.assertNotIn("cinehub-android-prepared", android)
-    def test_android_publishes_compiled_manifest_audit_once_without_stale_ui_screenshots(self):
+
+    def test_android_publishes_compiled_manifest_audit_once_without_stale_ui_screenshots(
+        self,
+    ):
         android = job_block(self.workflow, "android")
         self.assertEqual(
             android.count("name: cinehub-android-manifest-audit"),
             1,
         )
-        self.assertIn("aapt\" dump xmltree", android)
+        self.assertIn('aapt" dump xmltree', android)
         self.assertIn("android.intent.category.LEANBACK_LAUNCHER", android)
         self.assertNotIn("google-tv-home-after-consent.png", android)
+
     def test_android_updater_passes_transparent_source_and_requires_user_confirmation(
         self,
     ):
@@ -783,12 +810,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 25", step)
         self.assertIn("emulator-boot-timeout: 480", step)
         self.assertIn("Habilitar aceleração KVM para o emulador Android", android)
-        self.assertIn("emulator\" -accel-check", android)
+        self.assertIn('emulator" -accel-check', android)
+
     def test_removed_google_tv_emulator_parser_is_not_required(self):
-        self.assertFalse(
-            (ROOT / "tests/android/run-google-tv-emulator.sh").exists()
-        )
+        self.assertFalse((ROOT / "tests/android/run-google-tv-emulator.sh").exists())
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
+
     def test_tv_compose_layout_derives_geometry_without_fixed_dp_clamps(self):
         tv = (
             ROOT
@@ -803,6 +830,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         ):
             self.assertIn(required, tv)
         self.assertNotRegex(tv, r"\b\d+(?:\.\d+)?\.dp\b")
+
     def test_android_cache_does_not_store_mutable_emulator_userdata(self):
         android = job_block(self.workflow, "android")
         cache = android.split("name: Restaurar cache do Gradle Android", 1)[1].split(
@@ -812,6 +840,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertNotIn("userdata-qemu.img.qcow2", cache)
         self.assertIn("~/.gradle/caches", cache)
         self.assertIn("~/.gradle/wrapper", cache)
+
     def test_windows_player_build_is_conditional_and_runs_targeted_test(self):
         desktop = job_block(self.workflow, "desktop")
         for required in (
@@ -844,6 +873,7 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         for job in ("test", "lint", "web-smoke", "desktop", "android"):
             self.assertIn(f"needs.{job}.result == 'success'", release)
         self.assertNotIn("android-tests", release)
+
     def test_release_downloads_artifacts_and_publishes_notes_for_the_app_version(self):
         release = job_block(self.workflow, "release")
         checkout = release.find("actions/checkout@")
@@ -954,9 +984,12 @@ class BuildWorkflowRegressionTests(unittest.TestCase):
         self.assertIn("--app-package com.cinehub.app", android)
         self.assertIn("Gerar APK", android)
         self.assertIn("Assinar APK", android)
-        self.assertIn("Testes instrumentados do lifecycle Tauri (Android Mobile)", android)
+        self.assertIn(
+            "Testes instrumentados do lifecycle Tauri (Android Mobile)", android
+        )
         self.assertNotIn("run-google-tv-emulator.sh", self.workflow)
         self.assertNotIn("run-mobile-emulator.sh", self.workflow)
+
     def test_windows_composition_host_selection_cleanup_and_fallback(self):
         wry = (ROOT / "src-tauri/vendor/wry/src/webview2/mod.rs").read_text(
             encoding="utf-8"
@@ -1614,12 +1647,13 @@ inspect_node(root)
         release = job_block(self.workflow, "release")
         self.assertIn("fromJSON(github.event_name == 'push'", desktop)
         self.assertIn("'[\"windows-latest\"]'", desktop)
-        self.assertIn("'[\"ubuntu-24.04\", \"windows-latest\", \"macos-latest\"]'", desktop)
+        self.assertIn('\'["ubuntu-24.04", "windows-latest", "macos-latest"]\'', desktop)
         self.assertIn("'[updater-homologation]'", desktop)
         self.assertIn("&& !(github.event_name == 'push'", android)
         self.assertIn("needs.android.result == 'skipped'", release)
         self.assertIn("needs.android.result == 'success'", release)
         self.assertIn("runs-on: ubuntu-24.04", android)
+
     def test_updater_manifest_rejects_duplicate_auto_update_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact_root = pathlib.Path(directory)
@@ -1732,17 +1766,22 @@ inspect_node(root)
             rules,
         )
 
-    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(self):
+    def test_android_update_channel_switch_is_not_blocked_by_another_channel_check(
+        self,
+    ):
         runtime = (ROOT / "web/android-runtime.js").read_text(encoding="utf-8")
-        tests = (
-            ROOT / "tests/web/android-runtime.test.mjs"
-        ).read_text(encoding="utf-8")
+        tests = (ROOT / "tests/web/android-runtime.test.mjs").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("async function setUpdateChannel", runtime)
         self.assertIn("checkUpdate({ manual: true, channel: normalized })", runtime)
         self.assertIn("PENDING_UPDATE_PREFIX + normalized", runtime)
-        self.assertIn("android runtime changes channels and validates updater arguments", tests)
-        self.assertIn("setUpdateChannel(\"beta\")", tests)
+        self.assertIn(
+            "android runtime changes channels and validates updater arguments", tests
+        )
+        self.assertIn('setUpdateChannel("beta")', tests)
         self.assertNotIn("updater_action", runtime)
+
     def test_pull_request_template_requires_root_cause_and_same_sha_evidence(self):
         template_path = ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md"
         self.assertTrue(template_path.is_file())
