@@ -1,4 +1,5 @@
 name: Temporary native Compose formatter PR 404
+# Re-run formatter after the generated Activity patch syntax fix.
 
 on:
   push:

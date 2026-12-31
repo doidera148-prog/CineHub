@@ -536,7 +536,8 @@ def main() -> int:
         "--cargo-registry",
         type=Path,
         default=Path.home() / ".cargo" / "registry" / "src",
-    )    parser.add_argument(
+    )
+    parser.add_argument(
         "--android-project",
         type=Path,
         help="Tauri-generated Android project whose MainActivity should host Compose",
