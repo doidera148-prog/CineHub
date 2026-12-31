@@ -5,7 +5,6 @@ import java.net.UnknownHostException
 import okhttp3.Dns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PublicOnlyDnsTest {
