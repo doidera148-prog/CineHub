@@ -54,7 +54,10 @@ class AddonsRepositoryTest {
             assertEquals("movie", catalog["type"]!!.jsonPrimitive.content)
             val extra = catalog["extra"]!!.jsonArray.single().jsonObject
             assertEquals(false, extra["isRequired"]!!.jsonPrimitive.content.toBoolean())
-            assertFalse("Rust's persisted ExtraDef must not gain an options field", "options" in extra)
+            assertFalse(
+                "Rust's persisted ExtraDef must not gain an options field",
+                "options" in extra
+            )
 
             assertEquals(listOf(addon), repository.load())
         } finally {
