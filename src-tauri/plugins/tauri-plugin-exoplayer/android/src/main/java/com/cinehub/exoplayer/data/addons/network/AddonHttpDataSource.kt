@@ -15,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.net.Proxy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -177,6 +178,7 @@ internal class AddonHttpDataSource private constructor(
                 .writeTimeout(ADDON_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .followRedirects(false)
                 .followSslRedirects(false)
+                .proxy(Proxy.NO_PROXY)
                 .dns(PublicOnlyDns())
                 .build()
         }
@@ -189,6 +191,9 @@ internal fun parseAddonUrl(rawUrl: String): HttpUrl {
 
     require(parsed.scheme == "http" || parsed.scheme == "https") {
         "Addon URL must use HTTP or HTTPS."
+    }
+    require(parsed.username.isEmpty() && parsed.password.isEmpty()) {
+        "Addon URL credentials are not permitted."
     }
     require(!isLocalHostname(parsed.host)) {
         "Local addon hosts are not permitted."
@@ -212,7 +217,7 @@ private fun isIpLiteral(host: String): Boolean =
 
 internal fun resolveAddonRedirect(currentUrl: HttpUrl, location: String): HttpUrl {
     val redirected = currentUrl.resolve(location)
-        ?: throw IOException("Addon redirect destination is invalid.")
+        ?: throw NonRetryableAddonException("Addon redirect destination is invalid.")
 
     return try {
         parseAddonUrl(redirected.toString())
