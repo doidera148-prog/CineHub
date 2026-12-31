@@ -59,13 +59,6 @@ const invoke = (cmd, args) => {
 };
 
 // Proxy de imagens: destinos remotos só são carregados após registro e validação no Rust.
-const imageProxyFields = new Set([
-    'poster',
-    'background',
-    'logo',
-    'imageUrl',
-    'thumbnail',
-]);
 const registeredImageProxyUrls = new Map();
 const rememberImageProxyUrl = (raw, local) => {
     registeredImageProxyUrls.delete(raw);
