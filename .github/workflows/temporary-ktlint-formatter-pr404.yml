@@ -61,6 +61,9 @@ jobs:
         with:
           toolchain: 1.100.1
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
       - name: Restore Android Gradle cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -104,6 +107,37 @@ jobs:
         run: cargo tauri android init
       - name: Prepare Tauri Android Gradle tests
         run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
+      - name: Fixar compileSdk 37 e preservar targetSdk 36
+        working-directory: src-tauri
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          generated_root = Path("gen/android")
+          root_gradle = (generated_root / "build.gradle.kts").read_text(encoding="utf-8")
+          agp = re.search(r'classpath\\("com\\.android\\.tools\\.build:gradle:([0-9.]+)"\\)', root_gradle)
+          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
+              raise SystemExit("O template Tauri exige AGP >= 9.1.1 para compileSdk 37.")
+          gradle = generated_root / "app/build.gradle.kts"
+          source = gradle.read_text(encoding="utf-8")
+          for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
+              pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
+              source, count = pattern.subn(rf"\\g<1>{version}\\g<2>", source)
+              if count != 1:
+                  raise SystemExit(f"Esperada uma definição de {setting}; encontradas {count}.")
+          if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", source):
+              raise SystemExit("minSdk deixou de ser 24; build bloqueado.")
+          gradle.write_text(source, encoding="utf-8")
+          PY
+      - name: Ajustar manifesto para Google TV
+        working-directory: src-tauri
+        run: python3 google-tv/patch_manifest.py gen/android/app/src/main/AndroidManifest.xml
+      - name: Gerar APKs para preparar o projeto Gradle do Tauri
+        working-directory: src-tauri
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: cargo tauri android build --apk --split-per-abi
       - name: Patch generated Tauri Android lifecycle and Compose host
         run: python3 .github/scripts/patch-tauri-android-lifecycle.py --android-project src-tauri/gen/android --app-package com.cinehub.app
       - name: Break the overlong player progress JavaScript literal
