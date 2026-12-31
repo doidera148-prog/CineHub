@@ -179,6 +179,23 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+    def create_android_project(self):
+        project = self.root / "android-project"
+        activity = project / "app/src/main/java/com/cinehub/app/MainActivity.kt"
+        activity.parent.mkdir(parents=True, exist_ok=True)
+        activity.write_text(
+            "package com.cinehub.app\n\n"
+            "import android.os.Bundle\n"
+            "import androidx.activity.enableEdgeToEdge\n\n"
+            "class MainActivity : TauriActivity() {\n"
+            "  override fun onCreate(savedInstanceState: Bundle?) {\n"
+            "    enableEdgeToEdge()\n"
+            "    super.onCreate(savedInstanceState)\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        return project, activity
 
     def read(self, relative):
         return (self.android_root / relative).read_text(encoding="utf-8")
@@ -245,6 +262,37 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
         after = {path: (self.android_root / path).read_bytes() for path in before}
         self.assertEqual(before, after)
 
+    def test_generated_main_activity_hosts_native_compose_idempotently(self):
+        project, activity = self.create_android_project()
+        PATCH.patch_generated_main_activity(project, "com.cinehub.app")
+        first = activity.read_text(encoding="utf-8")
+        self.assertIn("import com.cinehub.exoplayer.ui.CineHubComposeHost", first)
+        self.assertIn("setContentView(CineHubComposeHost.create(this))", first)
+        self.assertEqual(first.count("CineHubComposeHost.create(this)"), 1)
+        PATCH.patch_generated_main_activity(project, "com.cinehub.app")
+        self.assertEqual(activity.read_text(encoding="utf-8"), first)
+
+    def test_generated_main_activity_rejects_template_drift(self):
+        project, activity = self.create_android_project()
+        source = activity.read_text(encoding="utf-8").replace(
+            "class MainActivity : TauriActivity() {",
+            "class MainActivity : AppCompatActivity() {",
+        )
+        activity.write_text(source, encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "template drifted"):
+            PATCH.patch_generated_main_activity(project, "com.cinehub.app")
+
+    def test_android_platform_config_disables_tauri_windows_only_on_android(self):
+        import json
+        root = Path(__file__).resolve().parents[2]
+        android_config = json.loads(
+            (root / "src-tauri/tauri.android.conf.json").read_text(encoding="utf-8")
+        )
+        desktop_config = json.loads(
+            (root / "src-tauri/tauri.conf.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(android_config["app"]["windows"], [])
+        self.assertEqual([window["label"] for window in desktop_config["app"]["windows"]], ["main"])
     def test_upstream_source_drift_fails_closed(self):
         plugin_file = self.android_root / "plugin/Plugin.kt"
         plugin_file.write_text(

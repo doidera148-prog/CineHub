@@ -364,7 +364,59 @@ def patch_app_plugin(app_plugin_file: Path) -> None:
     app_plugin_file.write_text(APP_PLUGIN, encoding="utf-8")
 
 
-def apply_patch(tauri_source_root: Path) -> None:
+def patch_generated_main_activity(android_project_root: Path, app_package: str) -> None:
+    package_parts = app_package.split(".")
+    if not package_parts or not all(part.isidentifier() for part in package_parts):
+        raise RuntimeError(f"Invalid Android application package: {app_package}")
+
+    activity_file = (
+        android_project_root
+        / "app"
+        / "src"
+        / "main"
+        / "java"
+        / Path(*package_parts)
+        / "MainActivity.kt"
+    )
+    if not activity_file.is_file():
+        raise RuntimeError("Tauri-generated MainActivity is missing: " + str(activity_file))
+
+    source = activity_file.read_text(encoding="utf-8")
+    if f"package {app_package}\n" not in source:
+        raise RuntimeError(
+            "Tauri-generated MainActivity package differs from the configured "
+            + f"application identifier {app_package}"
+        )
+    expected_activity = "class MainActivity : TauriActivity() {"
+    if source.count(expected_activity) != 1:
+        raise RuntimeError(
+            "Tauri-generated MainActivity template drifted; refusing to replace "
+            + "its native host declaration"
+        )
+
+    source = replace_once(
+        source,
+        "import androidx.activity.enableEdgeToEdge\n",
+        "import androidx.activity.enableEdgeToEdge\n"
+        "import com.cinehub.exoplayer.ui.CineHubComposeHost\n",
+        "Generated MainActivity Compose host import",
+    )
+    source = replace_once(
+        source,
+        "    super.onCreate(savedInstanceState)\n",
+        "    super.onCreate(savedInstanceState)\n"
+        "    setContentView(CineHubComposeHost.create(this))\n",
+        "Generated MainActivity native Compose content view",
+    )
+    if source.count("CineHubComposeHost.create(this)") != 1:
+        raise RuntimeError("Generated MainActivity must install exactly one native Compose host")
+    activity_file.write_text(source, encoding="utf-8")
+
+def apply_patch(
+    tauri_source_root: Path,
+    android_project_root: Path | None = None,
+    app_package: str | None = None,
+) -> None:
     android_root = (
         tauri_source_root
         / "mobile"
@@ -427,6 +479,12 @@ def apply_patch(tauri_source_root: Path) -> None:
             raise RuntimeError(
                 f"Lifecycle patch validation failed for {path}: {absent}"
             )
+    if android_project_root is not None:
+        if app_package is None:
+            raise RuntimeError("--app-package is required with --android-project")
+        patch_generated_main_activity(android_project_root, app_package)
+    elif app_package is not None:
+        raise RuntimeError("--app-package cannot be used without --android-project")
 
 
 def resolve_tauri_source(cargo_lock: Path, cargo_registry: Path) -> Path:
@@ -478,6 +536,15 @@ def main() -> int:
         "--cargo-registry",
         type=Path,
         default=Path.home() / ".cargo" / "registry" / "src",
+    )    parser.add_argument(
+        "--android-project",
+        type=Path,
+        help="Tauri-generated Android project whose MainActivity should host Compose",
+    )
+    parser.add_argument(
+        "--app-package",
+        default="com.cinehub.app",
+        help="Android application identifier used by the generated MainActivity",
     )
     args = parser.parse_args()
 
@@ -485,7 +552,7 @@ def main() -> int:
         tauri_source_root = args.source_root
     else:
         tauri_source_root = resolve_tauri_source(args.cargo_lock, args.cargo_registry)
-    apply_patch(tauri_source_root)
+    apply_patch(tauri_source_root, args.android_project, args.app_package if args.android_project else None)
     print("Tauri Android lifecycle patch applied for " + SUPPORTED_TAURI_VERSION)
     return 0
 
