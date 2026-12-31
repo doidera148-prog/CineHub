@@ -1,0 +1,42 @@
+name: Temporary zbus test formatter
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - ".github/workflows/temporary-zbus-test-format.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: temporary-zbus-test-format
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refactor/google-tv-adaptive-cards-retire-legacy-shell
+      - name: Install pinned Ruff
+        run: python3 -m pip install --disable-pip-version-check ruff==0.14.10
+      - name: Format and verify the changed Python test only
+        run: |
+          set -euo pipefail
+          ruff format tests/python/test_ci_workflow.py
+          ruff format --check tests/python/test_ci_workflow.py
+      - name: Commit formatting changes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/python/test_ci_workflow.py
+          if git diff --cached --quiet; then
+            echo "No formatting changes were required."
+            exit 0
+          fi
+          git commit -m "style: format zbus security regression test"
+          git push origin "HEAD:refactor/google-tv-adaptive-cards-retire-legacy-shell"
