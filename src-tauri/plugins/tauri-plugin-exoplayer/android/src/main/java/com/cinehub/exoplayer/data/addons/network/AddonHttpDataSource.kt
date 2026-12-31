@@ -3,6 +3,7 @@ package com.cinehub.exoplayer.data.addons.network
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -191,9 +192,22 @@ internal fun parseAddonUrl(rawUrl: String): HttpUrl {
     require(!isLocalHostname(parsed.host)) {
         "Local addon hosts are not permitted."
     }
+    if (isIpLiteral(parsed.host)) {
+        val address = try {
+            InetAddress.getByName(parsed.host)
+        } catch (error: Exception) {
+            throw IllegalArgumentException("Addon IP address is invalid.", error)
+        }
+        require(PublicAddressPolicy.isPublic(address)) {
+            "Private or reserved addon IP addresses are not permitted."
+        }
+    }
 
     return parsed
 }
+
+private fun isIpLiteral(host: String): Boolean =
+    host.contains(':') || host.all { it.isDigit() || it == '.' }
 
 internal fun resolveAddonRedirect(currentUrl: HttpUrl, location: String): HttpUrl {
     val redirected = currentUrl.resolve(location)
