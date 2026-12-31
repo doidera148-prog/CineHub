@@ -1,0 +1,157 @@
+name: Temporary Android KtLint formatter PR 404
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - ".github/workflows/temporary-ktlint-formatter-pr404.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: temporary-ktlint-formatter-pr404
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refactor/google-tv-adaptive-cards-retire-legacy-shell
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android CLI
+        run: bash .github/scripts/install-android-cli.sh
+      - name: Install Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(
+            "platform-tools"
+            "platforms/android-37.0"
+            "build-tools/36.0.0"
+            "ndk/27.0.12077973"
+            "emulator"
+          )
+          for attempt in 1 2 3; do
+            set +e
+            yes | android --no-metrics --sdk="$ANDROID_HOME" sdk install "${packages[@]}"
+            install_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$install_status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit "$install_status"
+            fi
+            rm -rf "$HOME/.android/cache" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # v1.100.1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - name: Restore Android Gradle cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('src-tauri/plugins/**/build.gradle*', 'src-tauri/plugins/**/gradle.properties', 'src-tauri/plugins/**/settings.gradle*', 'src-tauri/plugins/**/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/**/gradle/libs.versions.toml', 'src-tauri/gen/android/**/build.gradle*', 'src-tauri/gen/android/**/settings.gradle*', 'src-tauri/gen/android/**/gradle.properties') }}
+      - name: Install cached Tauri CLI
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tauri-cache
+        with:
+          path: ~/.cargo/bin/cargo-tauri
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v2
+      - name: Build Tauri CLI when cache is cold
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "2.12.5" --locked --force
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/00-cinehub-maven-central-mirror.gradle" <<'GRADLE'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "MavenCentralGoogleMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
+      - name: Generate Tauri Android project
+        working-directory: src-tauri
+        run: cargo tauri android init
+      - name: Prepare Tauri Android Gradle tests
+        run: python3 .github/scripts/prepare-tauri-android-gradle-tests.py
+      - name: Patch generated Tauri Android lifecycle and Compose host
+        run: python3 .github/scripts/patch-tauri-android-lifecycle.py --android-project src-tauri/gen/android --app-package com.cinehub.app
+      - name: Break the overlong player progress JavaScript literal
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path(
+              "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
+          )
+          source = path.read_text(encoding="utf-8")
+          old = '''            val script =
+                "window.dispatchEvent(new CustomEvent('cinehub:native-player-progress',{detail:$payload}))"
+          '''
+          new = '''            val script =
+                "window.dispatchEvent(new CustomEvent(" +
+                    "'cinehub:native-player-progress',{detail:$payload}))"
+          '''
+          if old not in source:
+              raise SystemExit("Expected player progress script was not found exactly once.")
+          source = source.replace(old, new, 1)
+          path.write_text(source, encoding="utf-8")
+          PY
+      - name: Run KtLint formatting for both Android plugins
+        working-directory: src-tauri/gen/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+        run: |
+          set -euo pipefail
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintFormat
+          ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintFormat
+          ./gradlew --no-configuration-cache :tauri-plugin-exoplayer:ktlintCheck
+          ./gradlew --no-configuration-cache :tauri-plugin-android-updater:ktlintCheck
+      - name: Validate formatting diff scope
+        run: |
+          set -euo pipefail
+          git diff --check
+          while IFS= read -r file; do
+            case "$file" in
+              src-tauri/plugins/tauri-plugin-exoplayer/android/src/*|src-tauri/plugins/tauri-plugin-android-updater/android/src/*) ;;
+              *) echo "::error::Unexpected KtLint path: $file"; exit 1 ;;
+            esac
+          done < <(git diff --name-only)
+      - name: Commit KtLint formatting
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/plugins/tauri-plugin-exoplayer/android/src src-tauri/plugins/tauri-plugin-android-updater/android/src
+          if git diff --cached --quiet; then
+            echo "No KtLint formatting changes were needed."
+            exit 0
+          fi
+          git commit -m "style(android): format Media3 and updater Kotlin sources"
+          git push origin "HEAD:refactor/google-tv-adaptive-cards-retire-legacy-shell"
