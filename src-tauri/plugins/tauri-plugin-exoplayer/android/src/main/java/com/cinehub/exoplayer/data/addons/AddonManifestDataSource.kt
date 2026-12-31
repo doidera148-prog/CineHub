@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer.data.addons
 
 import com.cinehub.exoplayer.data.addons.network.AddonHttpDataSource
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -10,7 +11,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 internal data class AddonManifest(
     val id: String,
@@ -74,8 +74,9 @@ internal class AddonManifestDataSource(
 
 internal fun parseAddonManifest(rawJson: String): AddonManifest {
     val root = try {
-        Json.parseToJsonElement(rawJson).jsonObject
-    } catch (error: IllegalArgumentException) {
+        Json.parseToJsonElement(rawJson) as? JsonObject
+            ?: throw IllegalArgumentException("Addon manifest root must be an object.")
+    } catch (error: SerializationException) {
         throw IllegalArgumentException("Invalid Stremio addon manifest.", error)
     }
 
