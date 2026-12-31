@@ -22,7 +22,6 @@ O Google recomenda uma arquitetura Android em camadas, com UI e Data claramente 
 - A Activity Android, os plugins Tauri, o Wry/WebView e a inicialização atual ainda não foram substituídos. A aplicação Android independente continua pendente.
 - Os demais módulos (`commands`, `media_proxy`, `image_proxy`, `torrent`, `kodi`, `updater_commands`) ainda exigem decomposição: separar regras/serviços reutilizáveis dos adaptadores Tauri e avaliar migração Kotlin por domínio.
 
-
 ### 1. Host Android
 
 - Android passa a ser um aplicativo nativo Kotlin com uma única Activity como host de Compose.
@@ -134,6 +133,7 @@ Testes legados de UI Web/Compose removida não devem ser preservados por inérci
 ## Critérios para remover um componente legado
 
 Um componente só pode ser removido quando:
+
 - todas as chamadas e consumidores foram identificados;
 - existe substituto funcional com contrato equivalente;
 - testes de segurança, comportamento e integração relevantes passam;

@@ -1060,11 +1060,16 @@ async function checkBillboardAndSeriesFocus() {
         const state = await billboardPage.evaluate(() => ({
             hash: location.hash,
             readyState: document.readyState,
-            viewText: document.querySelector("#view")?.innerText?.slice(0, 600) || "",
-            viewHtml: document.querySelector("#view")?.innerHTML?.slice(0, 1800) || "",
+            viewText:
+                document.querySelector("#view")?.innerText?.slice(0, 600) || "",
+            viewHtml:
+                document.querySelector("#view")?.innerHTML?.slice(0, 1800) ||
+                "",
             calls: (window.__calls || []).slice(-20),
             hasCineHubLib: Boolean(window.CineHubLib),
-            scripts: Array.from(document.scripts).map((script) => script.src).filter(Boolean),
+            scripts: Array.from(document.scripts)
+                .map((script) => script.src)
+                .filter(Boolean),
             mainContent: Boolean(document.querySelector("#main-content")),
         }));
         throw new Error(
