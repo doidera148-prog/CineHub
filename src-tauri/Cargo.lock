@@ -600,6 +600,7 @@ version = "0.2.5"
 dependencies = [
  "axum",
  "bytes",
+ "cinehub-core",
  "futures",
  "libmpv2",
  "librqbit",
@@ -620,6 +621,18 @@ dependencies = [
  "url",
  "uuid",
  "windows",
+]
+
+[[package]]
+name = "cinehub-core"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
