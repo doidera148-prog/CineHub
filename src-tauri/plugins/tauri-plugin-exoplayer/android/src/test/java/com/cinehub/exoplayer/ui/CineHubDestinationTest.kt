@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer.ui
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,7 +41,7 @@ class CineHubDestinationTest {
 
     @Test
     fun selectingTopLevelDestinationReplacesTheRootWithoutGrowingTheStack() {
-        val backStack = mutableListOf(
+        val backStack = mutableListOf<NavKey>(
             CineHubDestination.HOME,
             CineHubDestination.MOVIES,
         )

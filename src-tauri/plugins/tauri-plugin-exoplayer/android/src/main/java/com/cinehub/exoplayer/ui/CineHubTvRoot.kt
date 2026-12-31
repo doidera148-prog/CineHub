@@ -17,7 +17,8 @@ import androidx.tv.material3.Text
 @Composable
 internal fun CineHubTvRoot() {
     val backStack = rememberNavBackStack(CineHubDestination.HOME)
-    val selectedDestination = backStack.lastOrNull() ?: CineHubDestination.HOME
+    val selectedDestination = backStack.lastOrNull() as? CineHubDestination
+        ?: CineHubDestination.HOME
 
     MaterialTheme {
         NavigationDrawer(

@@ -58,7 +58,7 @@ internal val mobileTopLevelDestinations = listOf(
  * Detail destinations will be pushed separately when their real screens are introduced.
  */
 internal fun selectTopLevelDestination(
-    backStack: MutableList<CineHubDestination>,
+    backStack: MutableList<NavKey>,
     destination: CineHubDestination,
 ) {
     if (backStack.lastOrNull() == destination) return

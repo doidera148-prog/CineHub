@@ -23,7 +23,8 @@ import androidx.navigation3.ui.NavDisplay
 @Composable
 internal fun CineHubMobileRoot() {
     val backStack = rememberNavBackStack(CineHubDestination.HOME)
-    val selectedDestination = backStack.lastOrNull() ?: CineHubDestination.HOME
+    val selectedDestination = backStack.lastOrNull() as? CineHubDestination
+        ?: CineHubDestination.HOME
 
     MaterialTheme {
         NavigationSuiteScaffold(
