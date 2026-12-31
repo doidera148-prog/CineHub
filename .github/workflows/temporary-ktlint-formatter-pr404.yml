@@ -116,14 +116,24 @@ jobs:
 
           generated_root = Path("gen/android")
           root_gradle = (generated_root / "build.gradle.kts").read_text(encoding="utf-8")
-          agp = re.search(r'classpath\\("com\\.android\\.tools\\.build:gradle:([0-9.]+)"\\)', root_gradle)
-          if not agp or tuple(int(part) for part in agp.group(1).split(".")) < (9, 1, 1):
+          marker = 'classpath("com.android.tools.build:gradle:'
+          marker_start = root_gradle.find(marker)
+          if marker_start < 0:
+              raise SystemExit("Versão do Android Gradle Plugin não encontrada.")
+          version_start = marker_start + len(marker)
+          version_end = root_gradle.find('"', version_start)
+          agp = root_gradle[version_start:version_end]
+          if not agp or tuple(int(part) for part in agp.split(".")) < (9, 1, 1):
               raise SystemExit("O template Tauri exige AGP >= 9.1.1 para compileSdk 37.")
+
           gradle = generated_root / "app/build.gradle.kts"
           source = gradle.read_text(encoding="utf-8")
           for setting, version in (("compileSdk", 37), ("targetSdk", 36)):
               pattern = re.compile(rf"(?m)^([ ]*{setting}[ ]*=[ ]*)[0-9]+([ ]*)$")
-              source, count = pattern.subn(rf"\\g<1>{version}\\g<2>", source)
+              source, count = pattern.subn(
+                  lambda match: f"{match.group(1)}{version}{match.group(2)}",
+                  source,
+              )
               if count != 1:
                   raise SystemExit(f"Esperada uma definição de {setting}; encontradas {count}.")
           if not re.search(r"(?m)^[ ]*minSdk[ ]*=[ ]*24[ ]*$", source):
