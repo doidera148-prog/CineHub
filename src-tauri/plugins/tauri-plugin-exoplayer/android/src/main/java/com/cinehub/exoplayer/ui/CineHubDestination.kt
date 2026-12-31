@@ -50,7 +50,7 @@ internal val mobileTopLevelDestinations = listOf(
     CineHubDestination.MOVIES,
     CineHubDestination.SEARCH,
     CineHubDestination.LIBRARY,
-    CineHubDestination.SETTINGS,
+    CineHubDestination.SETTINGS
 )
 
 /**
@@ -59,7 +59,7 @@ internal val mobileTopLevelDestinations = listOf(
  */
 internal fun selectTopLevelDestination(
     backStack: MutableList<NavKey>,
-    destination: CineHubDestination,
+    destination: CineHubDestination
 ) {
     if (backStack.lastOrNull() == destination) return
 

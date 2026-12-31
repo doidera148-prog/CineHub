@@ -18,7 +18,7 @@ import androidx.navigation3.ui.NavDisplay
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3AdaptiveNavigationSuiteApi::class,
+    ExperimentalMaterial3AdaptiveNavigationSuiteApi::class
 )
 @Composable
 internal fun CineHubMobileRoot() {
@@ -40,19 +40,19 @@ internal fun CineHubMobileRoot() {
                         },
                         label = {
                             Text(text = destination.title)
-                        },
+                        }
                     )
                 }
-            },
+            }
         ) {
             Scaffold(
                 topBar = {
                     TopAppBar(
                         title = {
                             Text(text = selectedDestination.title)
-                        },
+                        }
                     )
-                },
+                }
             ) { contentPadding ->
                 NavDisplay(
                     modifier = Modifier
@@ -68,7 +68,7 @@ internal fun CineHubMobileRoot() {
                         entry<CineHubDestination> { destination ->
                             MobileDestinationContent(destination)
                         }
-                    },
+                    }
                 )
             }
         }
@@ -80,11 +80,11 @@ private fun MobileDestinationContent(destination: CineHubDestination) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = destination.title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium
         )
         Text(
             text = "Esta seção será conectada à camada de dados nativa.",
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge
         )
     }
 }

@@ -33,9 +33,9 @@ class CineHubDestinationTest {
                 CineHubDestination.MOVIES,
                 CineHubDestination.SEARCH,
                 CineHubDestination.LIBRARY,
-                CineHubDestination.SETTINGS,
+                CineHubDestination.SETTINGS
             ),
-            mobileTopLevelDestinations,
+            mobileTopLevelDestinations
         )
     }
 
@@ -43,7 +43,7 @@ class CineHubDestinationTest {
     fun selectingTopLevelDestinationReplacesTheRootWithoutGrowingTheStack() {
         val backStack = mutableListOf<NavKey>(
             CineHubDestination.HOME,
-            CineHubDestination.MOVIES,
+            CineHubDestination.MOVIES
         )
 
         selectTopLevelDestination(backStack, CineHubDestination.SEARCH)

@@ -20,7 +20,7 @@ fun CineHubNativeApp() {
 
 private fun isTelevision(context: Context): Boolean {
     val hasLeanback = context.packageManager.hasSystemFeature(
-        PackageManager.FEATURE_LEANBACK,
+        PackageManager.FEATURE_LEANBACK
     )
     val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
     return hasLeanback || uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION

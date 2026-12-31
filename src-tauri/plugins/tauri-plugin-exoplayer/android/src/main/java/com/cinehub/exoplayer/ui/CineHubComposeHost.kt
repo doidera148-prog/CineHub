@@ -13,13 +13,12 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
  */
 object CineHubComposeHost {
     @JvmStatic
-    fun create(activity: Activity): View =
-        ComposeView(activity).apply {
-            setViewCompositionStrategy(
-                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
-            )
-            setContent {
-                CineHubNativeApp()
-            }
+    fun create(activity: Activity): View = ComposeView(activity).apply {
+        setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        setContent {
+            CineHubNativeApp()
         }
+    }
 }

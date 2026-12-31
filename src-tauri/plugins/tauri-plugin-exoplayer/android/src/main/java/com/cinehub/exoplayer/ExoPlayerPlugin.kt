@@ -259,7 +259,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
     private fun bindRuntimeWebView(
         activity: Activity,
         source: String,
-        suppliedWebView: WebView? = null,
+        suppliedWebView: WebView? = null
     ) {
         if (
             !isTauriHostActivity(activity) ||
@@ -506,7 +506,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 RUNTIME_TAG,
                 "stage=plugin_load result=deferred reason=host_activity_unavailable"
             )
-                diagnosticWebViewReference = WeakReference(webView)
+            diagnosticWebViewReference = WeakReference(webView)
             return
         }
         // Do not wait for Activity callbacks to discover a WebView in decorView: Wry supplies
@@ -673,7 +673,8 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
                 .put("paused", !player.playWhenReady)
                 .put("ended", ended)
             val script =
-                "window.dispatchEvent(new CustomEvent('cinehub:native-player-progress',{detail:$payload}))"
+                "window.dispatchEvent(new CustomEvent(" +
+                    "'cinehub:native-player-progress',{detail:$payload}))"
             webView.post {
                 if (currentDiagnosticWebView() === webView) {
                     webView.evaluateJavascript(script, null)

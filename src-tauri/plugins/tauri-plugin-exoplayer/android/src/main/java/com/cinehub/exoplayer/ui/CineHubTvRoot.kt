@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -27,11 +27,11 @@ internal fun CineHubTvRoot() {
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .selectableGroup(),
+                        .selectableGroup()
                 ) {
                     Text(
                         text = "CineHub",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLarge
                     )
                     CineHubDestination.entries.forEach { destination ->
                         NavigationDrawerItem(
@@ -41,13 +41,13 @@ internal fun CineHubTvRoot() {
                             },
                             leadingContent = {
                                 Text(text = destination.navigationMark)
-                            },
+                            }
                         ) {
                             Text(text = destination.title)
                         }
                     }
                 }
-            },
+            }
         ) {
             NavDisplay(
                 modifier = Modifier.fillMaxSize(),
@@ -61,7 +61,7 @@ internal fun CineHubTvRoot() {
                     entry<CineHubDestination> { destination ->
                         TvDestinationContent(destination)
                     }
-                },
+                }
             )
         }
     }
@@ -72,11 +72,11 @@ private fun TvDestinationContent(destination: CineHubDestination) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = destination.title,
-            style = MaterialTheme.typography.displayMedium,
+            style = MaterialTheme.typography.displayMedium
         )
         Text(
             text = "Esta seção será conectada à camada de dados nativa.",
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge
         )
     }
 }
