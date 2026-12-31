@@ -116,15 +116,25 @@ jobs:
           path = Path(
               "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
           )
-          source = path.read_text(encoding="utf-8")
-          old = '"window.dispatchEvent(new CustomEvent(\\'cinehub:native-player-progress\\',{detail:$payload}))"'
-          new = '"window.dispatchEvent(new CustomEvent(" +\\n                    "\\'cinehub:native-player-progress\\',{detail:$payload}))"'
-          if source.count(old) != 1:
+          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+          matches = [
+              index
+              for index, line in enumerate(lines)
+              if "window.dispatchEvent(new CustomEvent(" in line
+              and "'cinehub:native-player-progress'" in line
+          ]
+          if len(matches) != 1:
               raise SystemExit(
-                  f"Expected one player progress script literal; found {source.count(old)}."
+                  f"Expected one player progress script literal; found {len(matches)}."
               )
-          source = source.replace(old, new, 1)
-          path.write_text(source, encoding="utf-8")
+
+          index = matches[0]
+          indent = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+          lines[index:index + 1] = [
+              indent + "\"window.dispatchEvent(new CustomEvent(\" +\n",
+              indent + "    \"'cinehub:native-player-progress',{detail:$payload}))\"\n",
+          ]
+          path.write_text("".join(lines), encoding="utf-8")
           PY
       - name: Run KtLint formatting for both Android plugins
         working-directory: src-tauri/gen/android
