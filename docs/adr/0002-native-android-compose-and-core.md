@@ -15,10 +15,10 @@ O Google recomenda uma arquitetura Android em camadas, com UI e Data claramente 
 
 ## Progresso da implementação
 
-- Criado o crate `src-tauri/core` (`cinehub-core`) como biblioteca independente do host Tauri.
-- Movidos para o crate compartilhado os módulos `addon` e `store`, mantendo os contratos e a implementação existentes.
-- O host Tauri agora depende de `cinehub-core` e reexporta esses módulos para preservar os consumidores atuais sem duplicar lógica.
-- O crate está preparado como `rlib` e `cdylib`, mas ainda não expõe uma API JNI. Não considerar a integração Kotlin/Rust pronta.
+- Criado o crate `src-tauri/core` (`cinehub-core`) para separar os módulos de domínio/dados do host Tauri e permitir que o desktop continue usando Rust sem dependência do runtime visual.
+- Movidos para esse crate os módulos `addon` e `store`; o host desktop reexporta os módulos para preservar consumidores atuais sem duplicar a implementação Rust.
+- Essa extração é uma etapa de desacoplamento do desktop, **não uma decisão de manter esses serviços em Rust no Android**. Cliente HTTP de addons, protocolo Stremio e persistência local são candidatos explícitos à migração para Kotlin/Android APIs.
+- O crate está preparado como `rlib` e `cdylib`, mas ainda não expõe uma API JNI. Não considerar a integração Kotlin/Rust pronta nem adicionar esse crate ao app Android sem justificativa por serviço.
 - A Activity Android, os plugins Tauri, o Wry/WebView e a inicialização atual ainda não foram substituídos. A aplicação Android independente continua pendente.
 - Os demais módulos (`commands`, `media_proxy`, `image_proxy`, `torrent`, `kodi`, `updater_commands`) ainda exigem decomposição: separar regras/serviços reutilizáveis dos adaptadores Tauri e avaliar migração Kotlin por domínio.
 
