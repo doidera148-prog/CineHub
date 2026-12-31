@@ -1,6 +1,6 @@
 # ADR-0002: Aplicação Android nativa com Compose e backend desacoplado
 
-- **Status:** proposta de execução aprovada pelo direcionamento do produto; implementação pendente
+- **Status:** aceita; migração em andamento
 - **Data:** 2026-12-30
 - **Substitui:** partes do ADR-0001 que mantinham Tauri/WebView/JavaScript como host ou adaptador de dados no Android
 - **Escopo:** Android móvel e Google TV
@@ -12,6 +12,16 @@ A interface Android/Google TV anterior foi removida para reconstrução. A dire�
 O Google recomenda uma arquitetura Android em camadas, com UI e Data claramente separadas, fluxo unidirecional de dados (UDF), estado de UI observável, ViewModels no nível de tela, coroutines/Flow e coleta consciente do ciclo de vida. A camada Domain é adicionada quando simplifica lógica complexa ou reutilizada. As recomendações oficiais são classificadas por força e devem ser aplicadas conforme sua finalidade, sem transformar opções em requisitos universais.
 
 ## Decisão
+
+## Progresso da implementação
+
+- Criado o crate `src-tauri/core` (`cinehub-core`) como biblioteca independente do host Tauri.
+- Movidos para o crate compartilhado os módulos `addon` e `store`, mantendo os contratos e a implementação existentes.
+- O host Tauri agora depende de `cinehub-core` e reexporta esses módulos para preservar os consumidores atuais sem duplicar lógica.
+- O crate está preparado como `rlib` e `cdylib`, mas ainda não expõe uma API JNI. Não considerar a integração Kotlin/Rust pronta.
+- A Activity Android, os plugins Tauri, o Wry/WebView e a inicialização atual ainda não foram substituídos. A aplicação Android independente continua pendente.
+- Os demais módulos (`commands`, `media_proxy`, `image_proxy`, `torrent`, `kodi`, `updater_commands`) ainda exigem decomposição: separar regras/serviços reutilizáveis dos adaptadores Tauri e avaliar migração Kotlin por domínio.
+
 
 ### 1. Host Android
 
