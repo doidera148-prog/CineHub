@@ -68,7 +68,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     // The Tauri Android library keeps AppCompat as an implementation dependency.
     // Lifecycle host activities in this module's instrumented tests extend AppCompatActivity.
     androidTestImplementation("androidx.appcompat:appcompat:1.6.0")
