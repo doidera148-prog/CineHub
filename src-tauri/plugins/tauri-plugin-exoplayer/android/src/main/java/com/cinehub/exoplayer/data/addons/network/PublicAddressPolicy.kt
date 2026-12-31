@@ -23,7 +23,7 @@ internal object PublicAddressPolicy {
         val b = unsigned(address[offset + 1])
         val c = unsigned(address[offset + 2])
 
-        val private = a == 10 ||
+        val privateRange = a == 10 ||
             (a == 172 && b in 16..31) ||
             (a == 192 && b == 168)
         val loopback = a == 127
@@ -38,7 +38,7 @@ internal object PublicAddressPolicy {
         val reserved = a == 0 || a >= 240
         val multicast = a in 224..239
 
-        return !(private ||
+        return !(privateRange ||
             loopback ||
             linkLocal ||
             documentation ||
