@@ -7,8 +7,6 @@ const SHELL_ASSETS = [
   './index.html',
   './style.css',
   './accessibility.css',
-  './remote-navigation.css',
-  './google-tv.css',
   './vendor/video-js.min.css',
   './vendor/video.min.js',
   './lib.js',
@@ -18,8 +16,6 @@ const SHELL_ASSETS = [
   './app.js',
   './torrent-playback.js',
   './kodi.js',
-  './tv-mode.js',
-  './remote-navigation.js',
   './accessibility.js',
   './icons/Cinehub.svg',
 ];
