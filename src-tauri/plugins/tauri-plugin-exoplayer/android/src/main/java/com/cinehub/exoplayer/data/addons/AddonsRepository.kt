@@ -85,7 +85,8 @@ internal class AddonsRepository(
         val backup = File(file.parentFile, "${file.name}.corrupt")
         if (backup.exists()) {
             throw IOException(
-                "Addon store is corrupt and backup ${backup.name} already exists; original preserved.",
+                "Addon store is corrupt and backup ${backup.name} already exists; " +
+                    "original preserved.",
                 error
             )
         }
@@ -231,7 +232,9 @@ private fun JsonObject.requiredString(key: String): String =
         val primitive = value as? JsonPrimitive
             ?: throw IllegalArgumentException("Installed addon field '$key' must be a string.")
         if (!primitive.isString || primitive.content.isBlank()) {
-            throw IllegalArgumentException("Installed addon field '$key' must be a non-empty string.")
+            throw IllegalArgumentException(
+                "Installed addon field '$key' must be a non-empty string."
+            )
         }
         primitive.content
     } ?: throw IllegalArgumentException("Installed addon field '$key' is required.")
