@@ -215,7 +215,7 @@ try {
     );
     assert.match(
         sw,
-        /CACHE_PREFIX}v4/,
+        /CACHE_PREFIX}v5/,
         "new cache version includes local PWA features",
     );
     assert.match(sw, /pwa-local\.js/, "local PWA module is explicitly cached");
