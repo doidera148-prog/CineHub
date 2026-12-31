@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+cinehub-core = { path = "core" }
 tauri-plugin-opener = "2"
 tauri-plugin-exoplayer = { path = "plugins/tauri-plugin-exoplayer" }
 tauri-plugin-android-updater = { path = "plugins/tauri-plugin-android-updater" }
