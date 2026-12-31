@@ -15,7 +15,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okio.IOException as OkioIOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -150,11 +149,8 @@ internal class AddonHttpDataSource private constructor(
                             if (continuation.isActive) continuation.resume(result)
                         } catch (error: Exception) {
                             if (continuation.isActive) {
-                                val ioError = when (error) {
-                                    is IOException -> error
-                                    is OkioIOException -> IOException("Addon response read failed.", error)
-                                    else -> IOException("Addon response could not be processed.", error)
-                                }
+                                val ioError = error as? IOException
+                                    ?: IOException("Addon response could not be processed.", error)
                                 continuation.resumeWithException(ioError)
                             }
                         }
@@ -169,8 +165,6 @@ internal class AddonHttpDataSource private constructor(
         val retryAfterMs: Long?,
         val body: CappedResponseBody
     )
-
-    private class NonRetryableAddonException(message: String) : IOException(message)
 
     companion object {
         private val sharedClient: OkHttpClient by lazy {
@@ -208,7 +202,7 @@ internal fun resolveAddonRedirect(currentUrl: HttpUrl, location: String): HttpUr
     return try {
         parseAddonUrl(redirected.toString())
     } catch (error: IllegalArgumentException) {
-        throw IOException("Addon redirect destination is not permitted.", error)
+        throw NonRetryableAddonException("Addon redirect destination is not permitted.", error)
     }
 }
 
@@ -257,8 +251,13 @@ internal class CappedResponseBody private constructor(
     }
 }
 
+private open class NonRetryableAddonException(
+    message: String,
+    cause: Throwable? = null
+) : IOException(message, cause)
+
 private class BodyTooLargeException(message: String) :
-    AddonHttpDataSource.NonRetryableAddonException(message)
+    NonRetryableAddonException(message)
 
 private class BoundedBodyBuffer(
     private val maxBytes: Int
