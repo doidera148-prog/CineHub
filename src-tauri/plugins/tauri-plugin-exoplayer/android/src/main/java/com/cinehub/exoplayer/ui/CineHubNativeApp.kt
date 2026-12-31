@@ -21,9 +21,9 @@ private val destinations = listOf(
 @Composable
 fun CineHubNativeApp() {
     val context = LocalContext.current
-    val isTelevision = isTelevisionDevice(context)
+    val useTvLayout = isTelevision(context)
 
-    if (isTelevision) {
+    if (useTvLayout) {
         CineHubTvRoot(destinations)
     } else {
         CineHubMobileRoot(destinations)

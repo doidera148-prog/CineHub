@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,8 +27,9 @@ internal fun CineHubTvRoot(destinations: List<String>) {
 
     MaterialTheme {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val availableHeight = maxHeight
             val horizontalInset = maxWidth * 0.035f
-            val verticalInset = maxHeight * 0.045f
+            val verticalInset = availableHeight * 0.045f
             val navigationWidth = maxWidth * 0.19f
             val contentGap = maxWidth * 0.035f
 
@@ -46,7 +46,7 @@ internal fun CineHubTvRoot(destinations: List<String>) {
                     modifier = Modifier
                         .width(navigationWidth)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(maxHeight * 0.012f),
+                    verticalArrangement = Arrangement.spacedBy(availableHeight * 0.012f),
                 ) {
                     Text(
                         text = "CineHub",
@@ -68,8 +68,8 @@ internal fun CineHubTvRoot(destinations: List<String>) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(vertical = maxHeight * 0.025f),
-                    verticalArrangement = Arrangement.spacedBy(maxHeight * 0.025f),
+                        .padding(vertical = availableHeight * 0.025f),
+                    verticalArrangement = Arrangement.spacedBy(availableHeight * 0.025f),
                 ) {
                     Text(
                         text = selectedDestination,
