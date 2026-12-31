@@ -1790,6 +1790,7 @@ inspect_node(root)
         self.assertIn("PENDING_UPDATE_PREFIX + normalized", runtime)
         self.assertIn(
             'test("Android runtime keeps in-flight update checks isolated per channel", async () => {',
+            tests,
         )
         self.assertIn('setUpdateChannel("beta")', tests)
         self.assertNotIn("updater_action", runtime)
