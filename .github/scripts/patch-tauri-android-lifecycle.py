@@ -379,7 +379,9 @@ def patch_generated_main_activity(android_project_root: Path, app_package: str) 
         / "MainActivity.kt"
     )
     if not activity_file.is_file():
-        raise RuntimeError("Tauri-generated MainActivity is missing: " + str(activity_file))
+        raise RuntimeError(
+            "Tauri-generated MainActivity is missing: " + str(activity_file)
+        )
 
     source = activity_file.read_text(encoding="utf-8")
     if f"package {app_package}\n" not in source:
@@ -409,8 +411,11 @@ def patch_generated_main_activity(android_project_root: Path, app_package: str) 
         "Generated MainActivity native Compose content view",
     )
     if source.count("CineHubComposeHost.create(this)") != 1:
-        raise RuntimeError("Generated MainActivity must install exactly one native Compose host")
+        raise RuntimeError(
+            "Generated MainActivity must install exactly one native Compose host"
+        )
     activity_file.write_text(source, encoding="utf-8")
+
 
 def apply_patch(
     tauri_source_root: Path,
@@ -553,7 +558,11 @@ def main() -> int:
         tauri_source_root = args.source_root
     else:
         tauri_source_root = resolve_tauri_source(args.cargo_lock, args.cargo_registry)
-    apply_patch(tauri_source_root, args.android_project, args.app_package if args.android_project else None)
+    apply_patch(
+        tauri_source_root,
+        args.android_project,
+        args.app_package if args.android_project else None,
+    )
     print("Tauri Android lifecycle patch applied for " + SUPPORTED_TAURI_VERSION)
     return 0
 

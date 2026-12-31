@@ -179,6 +179,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+
     def create_android_project(self):
         project = self.root / "android-project"
         activity = project / "app/src/main/java/com/cinehub/app/MainActivity.kt"
@@ -284,6 +285,7 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
 
     def test_android_platform_config_disables_tauri_windows_only_on_android(self):
         import json
+
         root = Path(__file__).resolve().parents[2]
         android_config = json.loads(
             (root / "src-tauri/tauri.android.conf.json").read_text(encoding="utf-8")
@@ -292,7 +294,10 @@ class TauriAndroidLifecyclePatchTests(unittest.TestCase):
             (root / "src-tauri/tauri.conf.json").read_text(encoding="utf-8")
         )
         self.assertEqual(android_config["app"]["windows"], [])
-        self.assertEqual([window["label"] for window in desktop_config["app"]["windows"]], ["main"])
+        self.assertEqual(
+            [window["label"] for window in desktop_config["app"]["windows"]], ["main"]
+        )
+
     def test_upstream_source_drift_fails_closed(self):
         plugin_file = self.android_root / "plugin/Plugin.kt"
         plugin_file.write_text(
