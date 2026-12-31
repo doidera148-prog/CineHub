@@ -1,0 +1,42 @@
+name: Temporary Python formatter PR 404
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - ".github/workflows/temporary-python-formatter-pr404.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: temporary-python-formatter-pr404
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refactor/google-tv-adaptive-cards-retire-legacy-shell
+      - name: Install pinned Ruff formatter
+        run: python3 -m pip install --disable-pip-version-check ruff==0.14.10
+      - name: Format only the updated Python regression suite
+        run: |
+          set -euo pipefail
+          ruff format tests/python/test_build_workflow.py
+          ruff format --check tests/python/test_build_workflow.py
+      - name: Commit formatting changes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/python/test_build_workflow.py
+          if git diff --cached --quiet; then
+            echo "No formatting changes were required."
+            exit 0
+          fi
+          git commit -m "style: format updated Python workflow tests"
+          git push origin "HEAD:refactor/google-tv-adaptive-cards-retire-legacy-shell"
