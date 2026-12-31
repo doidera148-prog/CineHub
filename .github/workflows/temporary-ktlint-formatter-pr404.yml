@@ -77,6 +77,12 @@ jobs:
       - name: Build Tauri CLI when cache is cold
         if: steps.tauri-cache.outputs.cache-hit != 'true'
         run: cargo install tauri-cli --version "2.12.5" --locked --force
+      - name: Save Tauri CLI cache
+        if: steps.tauri-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-tauri
+          key: tauri-cli-2.12.5-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-v2
       - name: Configure Maven Central mirror
         shell: bash
         run: |
@@ -111,15 +117,12 @@ jobs:
               "src-tauri/plugins/tauri-plugin-exoplayer/android/src/main/java/com/cinehub/exoplayer/ExoPlayerPlugin.kt"
           )
           source = path.read_text(encoding="utf-8")
-          old = '''            val script =
-                "window.dispatchEvent(new CustomEvent('cinehub:native-player-progress',{detail:$payload}))"
-          '''
-          new = '''            val script =
-                "window.dispatchEvent(new CustomEvent(" +
-                    "'cinehub:native-player-progress',{detail:$payload}))"
-          '''
-          if old not in source:
-              raise SystemExit("Expected player progress script was not found exactly once.")
+          old = '"window.dispatchEvent(new CustomEvent(\\'cinehub:native-player-progress\\',{detail:$payload}))"'
+          new = '"window.dispatchEvent(new CustomEvent(" +\\n                    "\\'cinehub:native-player-progress\\',{detail:$payload}))"'
+          if source.count(old) != 1:
+              raise SystemExit(
+                  f"Expected one player progress script literal; found {source.count(old)}."
+              )
           source = source.replace(old, new, 1)
           path.write_text(source, encoding="utf-8")
           PY
