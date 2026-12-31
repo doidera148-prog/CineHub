@@ -3,10 +3,15 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
     id("org.jlleitschuh.gradle.ktlint") version "12.1.2"
 }
 
 android {
+    buildFeatures {
+        compose = true
+    }
+
     namespace = "com.cinehub.exoplayer"
     compileSdk = 37
 
@@ -33,11 +38,21 @@ kotlin {
 // Sem esses arquivos, o app compila normalmente e usa só os decodificadores do aparelho.
 val ffmpegClasses = file("libs/media3-decoder-ffmpeg-1.4.1-classes.jar")
 dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+
     if (ffmpegClasses.exists()) {
         implementation(files(ffmpegClasses))
     }
     api(project(":tauri-android"))
     implementation("androidx.core:core-ktx:1.13.1")
+
+    implementation(composeBom)
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.tv:tv-material:1.0.0")
+    implementation("androidx.webkit:webkit:1.18.0")
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
