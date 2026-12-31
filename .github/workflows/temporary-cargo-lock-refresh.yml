@@ -1,0 +1,48 @@
+name: Temporary Cargo lock refresh
+
+on:
+  push:
+    branches:
+      - refactor/google-tv-adaptive-cards-retire-legacy-shell
+    paths:
+      - "src-tauri/Cargo.toml"
+      - "src-tauri/Cargo.lock"
+      - "src-tauri/core/**"
+      - ".github/workflows/temporary-cargo-lock-refresh.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: temporary-cargo-lock-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-lock:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/google-tv-adaptive-cards-retire-legacy-shell
+          fetch-depth: 0
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Resolve lockfile using Cargo
+        working-directory: src-tauri
+        run: |
+          set -euo pipefail
+          cargo fetch
+          cargo fetch --locked
+      - name: Commit regenerated lockfile
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- src-tauri/Cargo.lock; then
+            echo "Cargo.lock already matches the manifest."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/Cargo.lock
+          git commit -m "fix(rust): regenerate Cargo lockfile with Cargo"
+          git push origin HEAD:refactor/google-tv-adaptive-cards-retire-legacy-shell
