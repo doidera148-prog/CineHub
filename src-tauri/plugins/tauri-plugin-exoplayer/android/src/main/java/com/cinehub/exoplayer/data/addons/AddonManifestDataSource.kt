@@ -118,7 +118,9 @@ internal fun parseAddonManifest(rawJson: String): AddonManifest {
                         isRequired = when (required) {
                             null, JsonNull -> false
                             is JsonPrimitive -> required.booleanOrNull
-                                ?: throw IllegalArgumentException("Invalid addon extra isRequired.")
+                                ?: throw IllegalArgumentException(
+                                    "Invalid addon extra isRequired."
+                                )
                             else -> throw IllegalArgumentException(
                                 "Invalid addon extra isRequired."
                             )
