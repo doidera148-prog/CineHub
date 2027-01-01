@@ -139,7 +139,7 @@ internal class HomeCatalogRepository(
         }
     }
 
-    private fun parseCatalogMetas(body: CappedResponseBody): List<JsonElement> =
+    private fun parseCatalogMetas(body: CappedResponseBody): List<MediaMeta> =
         body.openStream().bufferedReader(Charsets.UTF_8).use { reader ->
             parseCatalogMetas(reader.readText())
         }
