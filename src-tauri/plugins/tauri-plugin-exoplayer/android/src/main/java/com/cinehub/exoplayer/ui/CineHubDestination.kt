@@ -50,6 +50,7 @@ internal val mobileTopLevelDestinations = listOf(
     CineHubDestination.MOVIES,
     CineHubDestination.SEARCH,
     CineHubDestination.LIBRARY,
+    CineHubDestination.ADDONS,
     CineHubDestination.SETTINGS
 )
 
