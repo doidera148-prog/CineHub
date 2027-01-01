@@ -286,7 +286,6 @@ pub fn run() {
                     "Torrentio",
                     &[],
                 ));
-                
             }
             Ok(())
         })
