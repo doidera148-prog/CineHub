@@ -120,6 +120,7 @@ pub async fn check_addon_manifest(
 }
 
 /// Só publica a nova lista em memória depois que o arquivo foi gravado com sucesso.
+#[cfg(not(target_os = "android"))]
 fn persist_snapshot(
     path: &std::path::Path,
     current: &mut Vec<Installed>,
@@ -131,6 +132,7 @@ fn persist_snapshot(
 }
 
 /// Prepara uma nova lista sem modificar o estado atual; a persistência é feita pelo chamador.
+#[cfg(not(target_os = "android"))]
 fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<Installed>, String> {
     if let Some(other) = current.iter().find(|addon| {
         addon.manifest.id == installed.manifest.id && addon.transport_url != installed.transport_url
