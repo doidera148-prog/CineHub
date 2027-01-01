@@ -28,6 +28,7 @@ import com.cinehub.exoplayer.data.addons.HomeCatalog
 import com.cinehub.exoplayer.data.addons.HomeCatalogRepository
 import com.cinehub.exoplayer.data.addons.InstalledAddon
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -60,19 +61,39 @@ internal class HomeCatalogViewModel(
     private val mutableState = MutableStateFlow(HomeCatalogUiState())
     val state = mutableState.asStateFlow()
 
+    // Every new operation invalidates older completions, including transports that do not
+    // promptly react to coroutine cancellation.
+    private var requestGeneration = 0L
+    private var refreshJob: Job? = null
+    private var catalogJob: Job? = null
+
     init { refresh() }
 
     fun refresh() {
-        mutableState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
+        val generation = ++requestGeneration
+        refreshJob?.cancel()
+        catalogJob?.cancel()
+        mutableState.update {
+            it.copy(
+                catalogs = emptyList(),
+                selectedCatalog = null,
+                metas = emptyList(),
+                isLoading = true,
+                isFetching = false,
+                error = null
+            )
+        }
+        refreshJob = viewModelScope.launch {
             try {
                 val catalogs = repository.homeCatalogs(loadInstalled(), kind)
                     .take(MAX_VISIBLE_CATALOGS)
+                if (generation != requestGeneration) return@launch
                 mutableState.update { it.copy(catalogs = catalogs, isLoading = false) }
                 catalogs.firstOrNull()?.let(::selectCatalog)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                if (generation != requestGeneration) return@launch
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -85,16 +106,20 @@ internal class HomeCatalogViewModel(
 
     fun selectCatalog(catalog: HomeCatalog) {
         if (mutableState.value.isFetching) return
+        val generation = ++requestGeneration
+        catalogJob?.cancel()
         mutableState.update {
             it.copy(selectedCatalog = catalog, metas = emptyList(), isFetching = true, error = null)
         }
-        viewModelScope.launch {
+        catalogJob = viewModelScope.launch {
             try {
                 val metas = repository.fetchPage(catalog).take(MAX_VISIBLE_METAS)
+                if (generation != requestGeneration) return@launch
                 mutableState.update { it.copy(metas = metas, isFetching = false) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                if (generation != requestGeneration) return@launch
                 mutableState.update {
                     it.copy(
                         isFetching = false,
