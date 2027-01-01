@@ -602,7 +602,7 @@ dependencies = [
  "bytes",
  "cinehub-core",
  "futures",
- "jni",
+ "jni 0.21.1",
  "libmpv2",
  "librqbit",
  "reqwest 0.12.28",
