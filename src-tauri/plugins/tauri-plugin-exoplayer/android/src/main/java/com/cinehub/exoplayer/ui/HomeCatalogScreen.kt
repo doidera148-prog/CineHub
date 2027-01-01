@@ -289,7 +289,7 @@ private fun TvHomeCatalogContent(
             }
         }
         if (state.isFetching) {
-            TvCircularProgressIndicator()
+            CircularProgressIndicator()
         }
         state.error?.let {
             TvText(it, color = TvMaterialTheme.colorScheme.error)
