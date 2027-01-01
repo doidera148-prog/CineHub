@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer.ui
 
+import com.cinehub.exoplayer.data.addons.AddonStore
 import com.cinehub.exoplayer.data.addons.AddonsRepository
 import com.cinehub.exoplayer.data.addons.InstalledAddon
 import java.io.File
@@ -78,7 +79,7 @@ internal class CineHubNativeCatalogRepository {
 }
 
 /** Android addon-store boundary: path comes from Tauri and Rust receives read-only snapshots. */
-internal object CineHubNativeAddonStore {
+internal object CineHubNativeAddonStore : AddonStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val operationMutex = Mutex()
     // One process-wide repository and operation lock prevent stale snapshot publication.
@@ -86,7 +87,7 @@ internal object CineHubNativeAddonStore {
         AddonsRepository(File(CineHubRustBridge.nativeAddonStorePath()))
     }
 
-    suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
+    override suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             try {
                 val installed = repository.load()
@@ -102,7 +103,7 @@ internal object CineHubNativeAddonStore {
         }
     }
 
-    suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
+    override suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
                 try {
@@ -119,7 +120,7 @@ internal object CineHubNativeAddonStore {
             }
         }
 
-    suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
+    override suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
                 try {
