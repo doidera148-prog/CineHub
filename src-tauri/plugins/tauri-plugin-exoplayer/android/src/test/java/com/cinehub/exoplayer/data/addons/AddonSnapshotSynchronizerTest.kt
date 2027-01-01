@@ -21,7 +21,7 @@ class AddonSnapshotSynchronizerTest {
 
             val result = synchronizer.loadAndSync()
 
-            assertTrue(result.isSuccess)
+            assertTrue(result is AddonOperationResult.Synchronized)
             assertEquals(1, published.size)
             assertEquals("[]", published.single())
         } finally {
@@ -47,7 +47,7 @@ class AddonSnapshotSynchronizerTest {
                     }
                 }
             )
-            assertTrue(synchronizer.loadAndSync().isSuccess)
+            assertTrue(synchronizer.loadAndSync() is AddonOperationResult.Synchronized)
             published.clear()
             failAfterApplying = true
 
@@ -57,8 +57,8 @@ class AddonSnapshotSynchronizerTest {
 
             val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
 
-            assertTrue(remove.isSuccess)
-            assertTrue(remove.getOrThrow().isEmpty())
+            assertTrue(remove is AddonOperationResult.Synchronized)
+            assertTrue(remove.value.isEmpty())
             assertEquals(3, published.size)
             assertEquals(published[0], published[1])
             assertEquals("[]", published[2])
@@ -85,7 +85,7 @@ class AddonSnapshotSynchronizerTest {
                     published.add(snapshot)
                 }
             )
-            assertTrue(synchronizer.loadAndSync().isSuccess)
+            assertTrue(synchronizer.loadAndSync() is AddonOperationResult.Synchronized)
             published.clear()
             failBeforeApplying = true
 
@@ -94,7 +94,7 @@ class AddonSnapshotSynchronizerTest {
 
             val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
 
-            assertTrue(remove.isSuccess)
+            assertTrue(remove is AddonOperationResult.Synchronized)
             assertEquals(2, published.size)
             assertTrue(published.first().contains("community.example"))
             assertEquals("[]", published.last())
@@ -131,7 +131,7 @@ class AddonSnapshotSynchronizerTest {
 
             val result = synchronizer.installAndSync(addon)
 
-            assertTrue(result.isSuccess)
+            assertTrue(result is AddonOperationResult.Synchronized)
             assertEquals(3, published.size)
             assertEquals("[]", published[1])
             assertTrue(published[2].contains("community.example"))
