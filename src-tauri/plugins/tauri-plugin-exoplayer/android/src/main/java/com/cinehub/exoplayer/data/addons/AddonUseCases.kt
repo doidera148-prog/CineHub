@@ -37,5 +37,13 @@ internal class RemoveAddonUseCase(private val addonStore: AddonStore) {
 
 internal class LoadAddonsUseCase(private val addonStore: AddonStore) {
     suspend operator fun invoke(): AddonOperationResult<List<InstalledAddon>> =
-        addonStore.loadAndSync()
+        try {
+            addonStore.loadAndSync()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AddonOperationResult.Failed(error)
+        } catch (error: LinkageError) {
+            AddonOperationResult.Failed(error)
+        }
 }
