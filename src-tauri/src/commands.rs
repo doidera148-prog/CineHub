@@ -146,6 +146,16 @@ fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<I
     Ok(snapshot)
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn install_addon(
+    _state: State<'_, AppState>,
+    _url: String,
+) -> Result<Value, String> {
+    Err("instalação de addons pertence ao repositório Kotlin no Android".into())
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let url = normalize_url(&url)?;
@@ -175,6 +185,16 @@ pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Va
     Ok(json!({ "ok": true, "name": installed.manifest.name }))
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn remove_addon(
+    _state: State<'_, AppState>,
+    _url: String,
+) -> Result<Value, String> {
+    Err("remoção de addons pertence ao repositório Kotlin no Android".into())
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub async fn remove_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let _save = state.save_lock.lock().await;
