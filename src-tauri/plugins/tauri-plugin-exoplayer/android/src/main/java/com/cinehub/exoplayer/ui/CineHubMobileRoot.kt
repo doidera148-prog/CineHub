@@ -77,14 +77,18 @@ internal fun CineHubMobileRoot() {
 
 @Composable
 private fun MobileDestinationContent(destination: CineHubDestination) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = destination.title,
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Text(
-            text = "Esta seção será conectada à camada de dados nativa.",
-            style = MaterialTheme.typography.bodyLarge
-        )
+    if (destination == CineHubDestination.ADDONS) {
+        AddonManagementScreen()
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = destination.title,
+                style = MaterialTheme.typography.headlineMedium
+            )
+            Text(
+                text = "Esta seção será conectada à camada de dados nativa.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
     }
 }
