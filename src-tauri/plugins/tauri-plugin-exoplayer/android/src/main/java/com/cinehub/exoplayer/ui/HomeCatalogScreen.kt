@@ -84,6 +84,7 @@ internal class HomeCatalogViewModel(
     }
 
     fun selectCatalog(catalog: HomeCatalog) {
+        if (mutableState.value.isFetching) return
         mutableState.update {
             it.copy(selectedCatalog = catalog, metas = emptyList(), isFetching = true, error = null)
         }
