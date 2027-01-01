@@ -1,5 +1,8 @@
 package com.cinehub.exoplayer.ui
 
+import com.cinehub.exoplayer.data.addons.AddonsRepository
+import com.cinehub.exoplayer.data.addons.InstalledAddon
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,14 +76,52 @@ internal class CineHubNativeCatalogRepository {
 }
 
 /** Android addon-store boundary: path comes from Tauri and Rust receives read-only snapshots. */
-internal class CineHubNativeAddonStore {
+internal object CineHubNativeAddonStore {
     private val json = Json { ignoreUnknownKeys = true }
-
-    suspend fun storeFile(): java.io.File = withContext(Dispatchers.IO) {
-        java.io.File(CineHubRustBridge.nativeAddonStorePath())
+    // Singleton ownership is process-wide: AddonsRepository's monitor must not be duplicated.
+    private val repository by lazy {
+        AddonsRepository(File(CineHubRustBridge.nativeAddonStorePath()))
     }
 
-    suspend fun publishSnapshot(snapshotJson: String): Result<Unit> =
+    suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
+        try {
+            val installed = repository.load()
+            publishSnapshot(repository.snapshotJson()).getOrThrow()
+            Result.success(installed)
+        } catch (error: Exception) {
+            Result.failure(error)
+        } catch (error: LinkageError) {
+            Result.failure(error)
+        }
+    }
+
+    suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val installed = repository.install(addon)
+                publishSnapshot(repository.snapshotJson()).getOrThrow()
+                Result.success(installed)
+            } catch (error: Exception) {
+                Result.failure(error)
+            } catch (error: LinkageError) {
+                Result.failure(error)
+            }
+        }
+
+    suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val installed = repository.removeById(manifestId)
+                publishSnapshot(repository.snapshotJson()).getOrThrow()
+                Result.success(installed)
+            } catch (error: Exception) {
+                Result.failure(error)
+            } catch (error: LinkageError) {
+                Result.failure(error)
+            }
+        }
+
+    private suspend fun publishSnapshot(snapshotJson: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
                 val envelope = json.decodeFromString<NativeBridgeAck>(
