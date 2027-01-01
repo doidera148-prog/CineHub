@@ -9,8 +9,8 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 /** Narrow JNI surface; native calls must never execute on the Android main thread. */
@@ -78,7 +78,10 @@ internal class CineHubNativeCatalogRepository {
         }
 }
 
-/** Android addon-store boundary: durable Kotlin state is authoritative; Rust holds a rebuildable cache. */
+/**
+ * Android addon-store boundary: durable Kotlin state is authoritative; Rust holds a rebuildable
+ * cache.
+ */
 internal object CineHubNativeAddonStore : AddonStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val repository by lazy {
