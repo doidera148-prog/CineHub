@@ -71,6 +71,20 @@ class HomeCatalogRepositoryTest {
     }
 
     @Test
+    fun rejectsPaginationWhenCatalogDoesNotAdvertiseSkip() {
+        val addon = installedAddon(
+            name = "Provider",
+            catalogs = """[{\"type\":\"movie\",\"id\":\"featured\"}]"""
+        )
+        val catalog = repository.homeCatalogs(listOf(addon), "movie").single()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                repository.fetchPage(catalog, skip = 20)
+            }
+        }
+    }
+    @Test
     fun buildsStremioCatalogPathsAndDropsManifestQuery() {
         val addon = installedAddon(
             name = "Provider",

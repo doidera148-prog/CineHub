@@ -70,6 +70,9 @@ internal class HomeCatalogRepository(
         skip: Int = 0
     ): List<JsonElement> {
         require(skip >= 0) { "skip não pode ser negativo." }
+        require(skip == 0 || catalog.pageable) {
+            "Este catálogo não oferece paginação."
+        }
         val extra = if (skip == 0) null else "skip=$skip"
         return parseCatalogMetas(http.get(catalogUrl(catalog, extra)))
     }
