@@ -1,0 +1,116 @@
+package com.cinehub.exoplayer.data.addons
+
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AddonSnapshotSynchronizerTest {
+    @Test
+    fun initialLoadPublishesDurableSnapshot() {
+        val directory = Files.createTempDirectory("cinehub-addon-sync-startup").toFile()
+        try {
+            val repository = AddonsRepository(File(directory, "addons.json"))
+            val published = mutableListOf<String>()
+            val synchronizer = AddonSnapshotSynchronizer(
+                repository,
+                AddonSnapshotPublisher { published.add(it) }
+            )
+
+            val result = synchronizer.loadAndSync()
+
+            assertTrue(result.isSuccess)
+            assertEquals(1, published.size)
+            assertEquals("[]", published.single())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun ambiguousPublicationIsReconciledBeforeNextMutation() {
+        val directory = Files.createTempDirectory("cinehub-addon-sync-ambiguous").toFile()
+        try {
+            val repository = AddonsRepository(File(directory, "addons.json"))
+            val addon = sampleAddon()
+            val published = mutableListOf<String>()
+            var failAfterApplying = true
+            val synchronizer = AddonSnapshotSynchronizer(
+                repository,
+                AddonSnapshotPublisher { snapshot ->
+                    published.add(snapshot)
+                    if (failAfterApplying) {
+                        failAfterApplying = false
+                        throw IllegalStateException("simulated lost JNI acknowledgement")
+                    }
+                }
+            )
+
+            val install = synchronizer.installAndSync(addon)
+            assertTrue(install.isFailure)
+            assertEquals(listOf(addon), repository.load())
+
+            val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
+
+            assertTrue(remove.isSuccess)
+            assertTrue(remove.getOrThrow().isEmpty())
+            assertEquals(3, published.size)
+            assertEquals(published[0], published[1])
+            assertEquals("[]", published[2])
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedPublicationIsRetriedBeforeFollowingMutation() {
+        val directory = Files.createTempDirectory("cinehub-addon-sync-retry").toFile()
+        try {
+            val repository = AddonsRepository(File(directory, "addons.json"))
+            val addon = sampleAddon()
+            val published = mutableListOf<String>()
+            var failBeforeApplying = true
+            val synchronizer = AddonSnapshotSynchronizer(
+                repository,
+                AddonSnapshotPublisher { snapshot ->
+                    if (failBeforeApplying) {
+                        failBeforeApplying = false
+                        throw IllegalStateException("simulated JNI failure")
+                    }
+                    published.add(snapshot)
+                }
+            )
+
+            assertTrue(synchronizer.installAndSync(addon).isFailure)
+            assertEquals(listOf(addon), repository.load())
+
+            val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
+
+            assertTrue(remove.isSuccess)
+            assertEquals(2, published.size)
+            assertEquals(published[0], published[1])
+            assertEquals("[]", published.last())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun sampleAddon(): InstalledAddon = InstalledAddon(
+        transportUrl = "https://addon.example/manifest.json",
+        manifest = AddonManifest(
+            id = "community.example",
+            version = "1.0.0",
+            name = "Example",
+            description = null,
+            logo = null,
+            types = listOf("movie"),
+            idPrefixes = listOf("tt"),
+            resources = listOf(
+                AddonResource.Name("catalog"),
+                AddonResource.Detailed("meta", listOf("movie"), null)
+            ),
+            catalogs = emptyList()
+        )
+    )
+}
