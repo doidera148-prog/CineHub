@@ -256,8 +256,6 @@ pub fn run() {
             // persisted snapshot and exposes only the in-memory catalog consumer.
             #[cfg(not(target_os = "android"))]
             {
-                // Addon persistence is owned by Kotlin on Android. Rust starts with the
-                // persisted snapshot and exposes only the in-memory catalog consumer.
                 if needs_cinemeta {
                     let handle = app.handle().clone();
                     tauri::async_runtime::spawn(install_default_addon(
