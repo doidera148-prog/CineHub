@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 
 /** Installs an addon only after canonical URL validation and manifest retrieval succeed. */
 internal class InstallAddonUseCase(
-    private val manifestDataSource: AddonManifestDataSource,
+    private val manifestDataSource: AddonManifestSource,
     private val addonStore: AddonStore
 ) {
     suspend operator fun invoke(rawUrl: String): Result<List<InstalledAddon>> {
