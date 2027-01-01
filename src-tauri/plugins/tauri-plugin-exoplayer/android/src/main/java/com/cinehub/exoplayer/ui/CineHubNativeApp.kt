@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.cinehub.exoplayer.data.addons.AddonOperationResult
 
 @Composable
 fun CineHubNativeApp() {
@@ -31,9 +32,14 @@ fun CineHubNativeApp() {
     LaunchedEffect(retryToken) {
         ready = false
         syncError = null
-        CineHubNativeAddonStore.loadAndSync()
-            .onSuccess { ready = true }
-            .onFailure { syncError = it.message ?: "Não foi possível sincronizar os addons." }
+        when (val result = CineHubNativeAddonStore.loadAndSync()) {
+            is AddonOperationResult.Synchronized -> ready = true
+            is AddonOperationResult.DurableStateSyncPending -> ready = true
+            is AddonOperationResult.Failed -> {
+                syncError = result.cause.message
+                    ?: "Não foi possível carregar os addons."
+            }
+        }
     }
 
     MaterialTheme {
