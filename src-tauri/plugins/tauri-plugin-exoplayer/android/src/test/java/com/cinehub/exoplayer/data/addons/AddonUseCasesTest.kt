@@ -53,6 +53,28 @@ class AddonUseCasesTest {
     }
 
     @Test
+    fun loadConvertsUnexpectedStoreFailureIntoFailedResult() = runBlocking {
+        val store = FakeAddonStore(loadError = IllegalStateException("disk unavailable"))
+
+        val result = LoadAddonsUseCase(store)()
+
+        assertTrue(result is AddonOperationResult.Failed)
+        assertEquals("disk unavailable", (result as AddonOperationResult.Failed).cause.message)
+    }
+
+    @Test
+    fun loadPropagatesCancellation() = runBlocking {
+        val store = FakeAddonStore(loadError = CancellationException("cancelled"))
+
+        try {
+            LoadAddonsUseCase(store)()
+            throw AssertionError("Cancellation must propagate.")
+        } catch (_: CancellationException) {
+            assertTrue(true)
+        }
+    }
+
+    @Test
     fun removeRejectsBlankManifestIdWithoutCallingStore() = runBlocking {
         val store = FakeAddonStore()
 
@@ -78,13 +100,17 @@ class AddonUseCasesTest {
         }
     }
 
-    private class FakeAddonStore : AddonStore {
+    private class FakeAddonStore(
+        private val loadError: Exception? = null
+    ) : AddonStore {
         val installed = mutableListOf<InstalledAddon>()
         var installCalled = false
         var removeCalled = false
 
-        override suspend fun loadAndSync(): AddonOperationResult<List<InstalledAddon>> =
-            AddonOperationResult.Synchronized(installed.toList())
+        override suspend fun loadAndSync(): AddonOperationResult<List<InstalledAddon>> {
+            loadError?.let { throw it }
+            return AddonOperationResult.Synchronized(installed.toList())
+        }
 
         override suspend fun installAndSync(addon: InstalledAddon): AddonOperationResult<List<InstalledAddon>> {
             installCalled = true
