@@ -105,10 +105,13 @@ internal class HomeCatalogRepository(
             .trimEnd('/')
         val kind = encodePathValue(catalog.type)
         val id = encodePathValue(catalog.catalogId)
-        val resourcePath = if (extra == null) {
-            "$basePath/catalog/$kind/$id.json"
-        } else {
-            "$basePath/catalog/$kind/$id/$extra"
+        val resourcePath = buildString {
+            append("$basePath/catalog/$kind/$id")
+            if (extra != null) {
+                append("/")
+                append(extra)
+            }
+            append(".json")
         }
 
         return manifestUrl.newBuilder()
