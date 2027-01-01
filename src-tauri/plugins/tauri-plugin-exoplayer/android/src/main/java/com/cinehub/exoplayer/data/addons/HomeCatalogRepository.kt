@@ -4,9 +4,6 @@ import com.cinehub.exoplayer.data.addons.network.AddonHttpDataSource
 import com.cinehub.exoplayer.data.addons.network.CappedResponseBody
 import com.cinehub.exoplayer.data.addons.network.parseAddonUrl
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 
 internal data class HomeCatalog(
     val title: String,
@@ -68,7 +65,7 @@ internal class HomeCatalogRepository(
     suspend fun fetchPage(
         catalog: HomeCatalog,
         skip: Int = 0
-    ): List<JsonElement> {
+    ): List<MediaMeta> {
         require(skip >= 0) { "skip não pode ser negativo." }
         require(skip == 0 || catalog.pageable) {
             "Este catálogo não oferece paginação."
@@ -80,7 +77,7 @@ internal class HomeCatalogRepository(
     suspend fun search(
         catalog: HomeCatalog,
         query: String
-    ): List<JsonElement> {
+    ): List<MediaMeta> {
         val needle = normalizeSearchQuery(query)
         if (needle.isEmpty()) return emptyList()
         require(catalog.addon.manifest.catalogs.any {
@@ -147,16 +144,8 @@ internal class HomeCatalogRepository(
             parseCatalogMetas(reader.readText())
         }
 
-    internal fun parseCatalogMetas(rawJson: String): List<JsonElement> {
-        val root = try {
-            json.parseToJsonElement(rawJson) as? JsonObject
-                ?: throw IllegalArgumentException("Resposta de catálogo inválida.")
-        } catch (error: Exception) {
-            throw IllegalArgumentException("Resposta de catálogo inválida.", error)
-        }
-        val metas = root["metas"] as? JsonArray ?: return emptyList()
-        return metas.toList()
-    }
+    internal fun parseCatalogMetas(rawJson: String): List<MediaMeta> =
+        parseMediaMetaCatalog(rawJson)
 
     private fun encodePathValue(value: String): String = buildString {
         value.toByteArray(Charsets.UTF_8).forEach { byte ->
