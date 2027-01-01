@@ -66,6 +66,12 @@ internal fun AddonManagementScreen() {
         }
         state.error?.let { error ->
             Text(error, color = MaterialTheme.colorScheme.error)
+            Button(
+                onClick = viewModel::refresh,
+                enabled = !state.isWorking
+            ) {
+                Text("Tentar novamente")
+            }
         }
         state.message?.let { message ->
             Text(message, color = MaterialTheme.colorScheme.primary)
