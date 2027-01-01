@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn rejects_invalid_snapshot_without_parsing_partial_state() {
         assert!(parse_addon_snapshot("{broken").is_err());
-        assert!(parse_addon_snapshot(&format!("{}", " ".repeat(MAX_ADDON_SNAPSHOT_BYTES + 1))).is_err());
+        assert!(parse_addon_snapshot(&" ".repeat(MAX_ADDON_SNAPSHOT_BYTES + 1)).is_err());
     }
 
     #[test]
