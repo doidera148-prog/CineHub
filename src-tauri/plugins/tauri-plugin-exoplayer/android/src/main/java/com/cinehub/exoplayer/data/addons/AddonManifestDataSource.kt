@@ -68,8 +68,12 @@ internal class AddonManifestDataSource(
 ) {
     fun normalizeTransportUrl(rawUrl: String): String = AddonUrlNormalizer.normalize(rawUrl)
 
-    suspend fun fetchManifest(url: String): AddonManifest {
-        val body = http.get(normalizeTransportUrl(url))
+    /**
+     * Fetches a manifest using an already canonical transport URL.
+     * Call [normalizeTransportUrl] at the installation boundary before invoking this method.
+     */
+    suspend fun fetchManifest(canonicalTransportUrl: String): AddonManifest {
+        val body = http.get(canonicalTransportUrl)
         val json = body.openStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
         return parseAddonManifest(json)
     }
