@@ -1,5 +1,7 @@
 package com.cinehub.exoplayer.ui
 
+import com.cinehub.exoplayer.data.addons.AddonSnapshotPublisher
+import com.cinehub.exoplayer.data.addons.AddonSnapshotSynchronizer
 import com.cinehub.exoplayer.data.addons.AddonStore
 import com.cinehub.exoplayer.data.addons.AddonsRepository
 import com.cinehub.exoplayer.data.addons.InstalledAddon
@@ -7,8 +9,6 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -78,81 +78,32 @@ internal class CineHubNativeCatalogRepository {
         }
 }
 
-/** Android addon-store boundary: path comes from Tauri and Rust receives read-only snapshots. */
+/** Android addon-store boundary: durable Kotlin state is authoritative; Rust holds a rebuildable cache. */
 internal object CineHubNativeAddonStore : AddonStore {
     private val json = Json { ignoreUnknownKeys = true }
-    private val operationMutex = Mutex()
-    // One process-wide repository and operation lock prevent stale snapshot publication.
     private val repository by lazy {
         AddonsRepository(File(CineHubRustBridge.nativeAddonStorePath()))
     }
-
-    override suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
-        operationMutex.withLock {
-            try {
-                val installed = repository.load()
-                publishSnapshot(repository.snapshotJson()).getOrThrow()
-                Result.success(installed)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Result.failure(error)
-            } catch (error: LinkageError) {
-                Result.failure(error)
-            }
-        }
-    }
-
-    override suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
-        withContext(Dispatchers.IO) {
-            operationMutex.withLock {
-                try {
-                    val installed = repository.install(addon)
-                    publishSnapshot(repository.snapshotJson()).getOrThrow()
-                    Result.success(installed)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Result.failure(error)
-                } catch (error: LinkageError) {
-                    Result.failure(error)
-                }
-            }
-        }
-
-    override suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
-        withContext(Dispatchers.IO) {
-            operationMutex.withLock {
-                try {
-                    val installed = repository.removeById(manifestId)
-                    publishSnapshot(repository.snapshotJson()).getOrThrow()
-                    Result.success(installed)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Result.failure(error)
-                } catch (error: LinkageError) {
-                    Result.failure(error)
-                }
-            }
-        }
-
-    private suspend fun publishSnapshot(snapshotJson: String): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
+    private val synchronizer by lazy {
+        AddonSnapshotSynchronizer(
+            repository = repository,
+            publisher = AddonSnapshotPublisher { snapshotJson ->
                 val envelope = json.decodeFromString<NativeBridgeAck>(
                     CineHubRustBridge.nativeReplaceAddonSnapshot(snapshotJson)
                 )
                 check(envelope.ok) { envelope.error ?: "falha ao sincronizar addons" }
-                Result.success(Unit)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Result.failure(error)
-            } catch (error: LinkageError) {
-                Result.failure(error)
             }
-        }
+        )
+    }
+
+    override suspend fun loadAndSync(): Result<List<InstalledAddon>> =
+        withContext(Dispatchers.IO) { synchronizer.loadAndSync() }
+
+    override suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
+        withContext(Dispatchers.IO) { synchronizer.installAndSync(addon) }
+
+    override suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
+        withContext(Dispatchers.IO) { synchronizer.removeByIdAndSync(manifestId) }
 }
 @Serializable
 internal data class NativeBridgeAck(
