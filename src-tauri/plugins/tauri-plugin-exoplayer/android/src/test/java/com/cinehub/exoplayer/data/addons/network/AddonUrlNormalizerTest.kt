@@ -11,6 +11,10 @@ class AddonUrlNormalizerTest {
             "https://addon.example/manifest.json",
             AddonUrlNormalizer.normalize("stremio://addon.example")
         )
+        assertEquals(
+            "https://addon.example/manifest.json",
+            AddonUrlNormalizer.normalize("stremio://addon.example/manifest.json")
+        )
     }
 
     @Test
@@ -69,6 +73,10 @@ class AddonUrlNormalizerTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             AddonUrlNormalizer.normalize("x".repeat(2_049))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            // The Rust contract limits UTF-8 bytes, not Unicode code points.
+            AddonUrlNormalizer.normalize("https://a.example/" + "é".repeat(1_020))
         }
         assertThrows(IllegalArgumentException::class.java) {
             AddonUrlNormalizer.normalize("   ")
