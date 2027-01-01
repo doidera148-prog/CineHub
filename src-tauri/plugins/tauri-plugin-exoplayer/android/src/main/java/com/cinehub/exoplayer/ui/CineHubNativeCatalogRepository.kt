@@ -15,6 +15,12 @@ internal object CineHubRustBridge {
 
     @JvmStatic
     external fun nativeHomeCatalogs(kind: String): String
+
+    @JvmStatic
+    external fun nativeAddonStorePath(): String
+
+    @JvmStatic
+    external fun nativeReplaceAddonSnapshot(snapshotJson: String): String
 }
 
 @Serializable
@@ -65,3 +71,35 @@ internal class CineHubNativeCatalogRepository {
             }
         }
 }
+
+/** Android addon-store boundary: path comes from Tauri and Rust receives read-only snapshots. */
+internal class CineHubNativeAddonStore {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun storeFile(): java.io.File = withContext(Dispatchers.IO) {
+        java.io.File(CineHubRustBridge.nativeAddonStorePath())
+    }
+
+    suspend fun publishSnapshot(snapshotJson: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                val envelope = json.decodeFromString<NativeBridgeAck>(
+                    CineHubRustBridge.nativeReplaceAddonSnapshot(snapshotJson)
+                )
+                check(envelope.ok) { envelope.error ?: "falha ao sincronizar addons" }
+                Result.success(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            } catch (error: LinkageError) {
+                Result.failure(error)
+            }
+        }
+}
+
+@Serializable
+internal data class NativeBridgeAck(
+    val ok: Boolean,
+    val error: String? = null
+)
