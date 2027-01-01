@@ -33,10 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import com.cinehub.exoplayer.data.addons.MediaMeta
 import androidx.tv.material3.Card as TvCard
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
@@ -47,7 +44,7 @@ private const val MAX_VISIBLE_METAS = 20
 internal data class HomeCatalogUiState(
     val catalogs: List<HomeCatalog> = emptyList(),
     val selectedCatalog: HomeCatalog? = null,
-    val metas: List<JsonElement> = emptyList(),
+    val metas: List<MediaMeta> = emptyList(),
     val isLoading: Boolean = true,
     val isFetching: Boolean = false,
     val error: String? = null
@@ -210,9 +207,8 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         state.selectedCatalog?.let {
             Text("Resultados: ${it.title}", style = MaterialTheme.typography.titleLarge)
         }
-        state.metas.forEachIndexed { index, meta ->
-            val title = meta.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: "Item ${index + 1}"
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+        state.metas.forEach { meta ->
+            Text(meta.name ?: meta.id, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -331,17 +327,20 @@ private fun TvHomeCatalogContent(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(state.metas.size) { index ->
-                    val meta = state.metas[index]
-                    val title = meta.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-                        ?: "Item ${index + 1}"
+                items(
+                    items = state.metas,
+                    key = MediaMeta::id
+                ) { meta ->
                     Column(
                         modifier = Modifier.width(240.dp).padding(20.dp)
                     ) {
                         TvText(
-                            title,
+                            meta.name ?: meta.id,
                             style = TvMaterialTheme.typography.titleMedium
                         )
+                        meta.releaseInfo?.let { release ->
+                            TvText(release, style = TvMaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
