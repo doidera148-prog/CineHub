@@ -46,6 +46,9 @@ internal class AddonsRepository(
     }
 
     @Synchronized
+    fun snapshotJson(): String = json.encodeToString(encodeInstalledAddons(load()))
+
+    @Synchronized
     fun install(addon: InstalledAddon): List<InstalledAddon> {
         require(addon.transportUrl.isNotBlank()) { "Addon transport URL is required." }
         require(addon.manifest.id.isNotBlank()) { "Addon manifest ID is required." }
