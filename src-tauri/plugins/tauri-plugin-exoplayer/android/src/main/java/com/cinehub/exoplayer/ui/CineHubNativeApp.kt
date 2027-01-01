@@ -32,13 +32,21 @@ fun CineHubNativeApp() {
     LaunchedEffect(retryToken) {
         ready = false
         syncError = null
-        when (val result = CineHubNativeAddonStore.loadAndSync()) {
-            is AddonOperationResult.Synchronized -> ready = true
-            is AddonOperationResult.DurableStateSyncPending -> ready = true
-            is AddonOperationResult.Failed -> {
-                syncError = result.cause.message
-                    ?: "Não foi possível carregar os addons."
+        try {
+            when (val result = CineHubNativeAddonStore.loadAndSync()) {
+                is AddonOperationResult.Synchronized -> ready = true
+                is AddonOperationResult.DurableStateSyncPending -> ready = true
+                is AddonOperationResult.Failed -> {
+                    syncError = result.cause.message
+                        ?: "Não foi possível carregar os addons."
+                }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            syncError = error.message ?: "Não foi possível inicializar o armazenamento local."
+        } catch (error: LinkageError) {
+            syncError = error.message ?: "O backend nativo não está disponível."
         }
     }
 
