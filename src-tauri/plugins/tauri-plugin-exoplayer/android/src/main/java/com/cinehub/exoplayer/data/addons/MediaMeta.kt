@@ -48,7 +48,7 @@ internal fun parseMediaMetaCatalog(rawJson: String): List<MediaMeta> {
     val metas = root["metas"] as? JsonArray ?: return emptyList()
     return metas.mapNotNull metaEntry@{ element ->
         val item = element as? JsonObject ?: return@metaEntry null
-        val id = item.string("id")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        val id = item.string("id")?.takeIf(String::isNotBlank) ?: return@metaEntry null
         MediaMeta(
             id = id,
             type = item.string("type"),
@@ -63,7 +63,7 @@ internal fun parseMediaMetaCatalog(rawJson: String): List<MediaMeta> {
             genres = item.stringList("genres"),
             links = item.objectList("links").mapNotNull linkEntry@{ link ->
                 val name = link.string("name")?.takeIf(String::isNotBlank)
-                    ?: return@mapNotNull null
+                    ?: return@linkEntry null
                 MediaMetaLink(
                     name = name,
                     category = link.string("category"),
