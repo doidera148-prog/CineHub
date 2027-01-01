@@ -78,6 +78,22 @@ A UI não acessa diretamente JNI, rede, armazenamento ou engines. ViewModels nã
 
 Quando um componente Rust precisar permanecer:
 
+**Contrato transitório para o domínio de addons no Android:**
+
+- Kotlin é o único proprietário de escrita de `addons.json` no Android. O caminho do arquivo deve ser obtido da inicialização Rust (não reconstruído a partir de `filesDir`), para preservar exatamente o local de dados já usado pelo Tauri e evitar stores paralelos.
+- Rust mantém apenas um snapshot em memória para os serviços de catálogo ainda não migrados. Esse snapshot é derivado do estado persistido Kotlin e nunca é uma segunda fonte de verdade.
+- Após uma gravação atômica bem-sucedida no repository Kotlin, a camada Data publica o snapshot completo pela ponte JNI. Rust valida o JSON e substitui o snapshot sob o lock de escrita; não persiste esse payload.
+- A sincronização é de snapshot completo, não uma sequência de mutações parciais. Isso evita estados intermediários divergentes e permite recuperação repetindo a publicação idempotente.
+- A inicialização Android não executa instaladores automáticos nem gravações Rust de addons. Os comandos Rust de instalação/remoção permanecem exclusivos do fluxo desktop enquanto esse domínio não for migrado integralmente.
+- A leitura inicial deve respeitar a mesma ordem: Rust inicializa o runtime e carrega o estado persistido; Kotlin abre o mesmo arquivo; a publicação inicial confirma o snapshot Kotlin antes de liberar os ViewModels que dependem do catálogo.
+- Se a publicação JNI falhar depois da persistência, o arquivo Kotlin continua sendo a fonte de verdade. A camada Data deve sinalizar falha de sincronização e permitir republicar o snapshot; não deve tentar compensar gravando novamente pelo Rust.
+- Desktop mantém integralmente o fluxo atual Rust, incluindo instaladores padrão e persistência. Nenhuma alteração Android pode mudar sua propriedade de dados.
+
+Esse contrato é transitório: quando catálogo, meta e demais consumidores de addons forem migrados para Kotlin, a leitura Rust e a ponte de snapshot serão removidas junto com os consumidores, não mantidas como uma API genérica permanente.
+
+
+Quando um componente Rust precisar permanecer:
+
 - Kotlin acessa uma API nativa explícita e tipada, isolada em um módulo de integração.
 - A ponte pode usar JNI/FFI; JNI é uma decisão técnica do CineHub compatível com Android, não uma arquitetura prescrita pelo Google.
 - Não recriar um mecanismo genérico equivalente ao Tauri invoke.
