@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,7 +20,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -310,18 +310,13 @@ private fun TvHomeCatalogContent(
                     val meta = state.metas[index]
                     val title = meta.jsonObject["name"]?.jsonPrimitive?.contentOrNull
                         ?: "Item ${index + 1}"
-                    TvCard(
-                        onClick = {},
-                        modifier = Modifier.width(240.dp)
+                    Column(
+                        modifier = Modifier.width(240.dp).padding(20.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp)
-                        ) {
-                            TvText(
-                                title,
-                                style = TvMaterialTheme.typography.titleMedium
-                            )
-                        }
+                        TvText(
+                            title,
+                            style = TvMaterialTheme.typography.titleMedium
+                        )
                     }
                 }
             }
