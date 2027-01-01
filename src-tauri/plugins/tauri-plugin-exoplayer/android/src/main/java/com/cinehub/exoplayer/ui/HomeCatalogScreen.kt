@@ -154,7 +154,13 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
                                 onClick = { screenModel.selectCatalog(catalog) },
                                 enabled = !state.isFetching
                             ) {
-                                Text(if (state.selectedCatalog == catalog) "Selecionado" else "Abrir catálogo")
+                                Text(
+                                    if (state.selectedCatalog == catalog) {
+                                        "Selecionado"
+                                    } else {
+                                        "Abrir catálogo"
+                                    }
+                                )
                             }
                         }
                     }
