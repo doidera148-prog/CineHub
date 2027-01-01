@@ -46,8 +46,8 @@ internal fun parseMediaMetaCatalog(rawJson: String): List<MediaMeta> {
         throw IllegalArgumentException("Resposta de catálogo inválida.", error)
     }
     val metas = root["metas"] as? JsonArray ?: return emptyList()
-    return metas.mapNotNull { element ->
-        val item = element as? JsonObject ?: return@mapNotNull null
+    return metas.mapNotNull metaEntry@{ element ->
+        val item = element as? JsonObject ?: return@metaEntry null
         val id = item.string("id")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
         MediaMeta(
             id = id,
@@ -61,7 +61,7 @@ internal fun parseMediaMetaCatalog(rawJson: String): List<MediaMeta> {
             imdbRating = item.number("imdbRating"),
             runtime = item.string("runtime"),
             genres = item.stringList("genres"),
-            links = item.objectList("links").mapNotNull { link ->
+            links = item.objectList("links").mapNotNull linkEntry@{ link ->
                 val name = link.string("name")?.takeIf(String::isNotBlank)
                     ?: return@mapNotNull null
                 MediaMetaLink(
