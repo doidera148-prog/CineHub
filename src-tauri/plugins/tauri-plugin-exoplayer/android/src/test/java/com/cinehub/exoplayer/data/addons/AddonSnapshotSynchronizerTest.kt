@@ -58,7 +58,7 @@ class AddonSnapshotSynchronizerTest {
             val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
 
             assertTrue(remove is AddonOperationResult.Synchronized)
-            assertTrue(remove.value.isEmpty())
+            assertTrue((remove as AddonOperationResult.Synchronized).value.isEmpty())
             assertEquals(3, published.size)
             assertEquals(published[0], published[1])
             assertEquals("[]", published[2])
