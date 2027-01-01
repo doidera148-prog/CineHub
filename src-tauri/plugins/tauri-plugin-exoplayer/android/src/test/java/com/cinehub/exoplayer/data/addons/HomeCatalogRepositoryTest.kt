@@ -74,7 +74,7 @@ class HomeCatalogRepositoryTest {
     fun rejectsPaginationWhenCatalogDoesNotAdvertiseSkip() {
         val addon = installedAddon(
             name = "Provider",
-            catalogs = """[{\"type\":\"movie\",\"id\":\"featured\"}]"""
+            catalogs = """[{"type":"movie","id":"featured"}]"""
         )
         val catalog = repository.homeCatalogs(listOf(addon), "movie").single()
 
