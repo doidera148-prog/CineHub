@@ -52,7 +52,7 @@ class AddonSnapshotSynchronizerTest {
             failAfterApplying = true
 
             val install = synchronizer.installAndSync(addon)
-            assertTrue(install.isFailure)
+            assertTrue(install is AddonOperationResult.DurableStateSyncPending)
             assertEquals(listOf(addon), repository.load())
 
             val remove = synchronizer.removeByIdAndSync(addon.manifest.id)
@@ -89,7 +89,7 @@ class AddonSnapshotSynchronizerTest {
             published.clear()
             failBeforeApplying = true
 
-            assertTrue(synchronizer.installAndSync(addon).isFailure)
+            assertTrue(synchronizer.installAndSync(addon) is AddonOperationResult.DurableStateSyncPending)
             assertEquals(listOf(addon), repository.load())
 
             val remove = synchronizer.removeByIdAndSync(addon.manifest.id)

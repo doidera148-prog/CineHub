@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cinehub.exoplayer.data.addons.AddonManifestDataSource
+import com.cinehub.exoplayer.data.addons.AddonOperationResult
 import com.cinehub.exoplayer.data.addons.InstallAddonUseCase
 import com.cinehub.exoplayer.data.addons.InstalledAddon
 import com.cinehub.exoplayer.data.addons.LoadAddonsUseCase
@@ -20,7 +21,9 @@ internal data class AddonManagementUiState(
     val isLoading: Boolean = true,
     val isWorking: Boolean = false,
     val error: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val installRequestId: Long = 0,
+    val installPersisted: Boolean? = null
 )
 
 /** UDF ViewModel: Compose emits intents and renders the immutable StateFlow snapshot. */
@@ -42,35 +45,23 @@ internal class AddonManagementViewModel(
             it.copy(isLoading = true, isWorking = true, error = null, message = null)
         }
         viewModelScope.launch {
-            loadAddons().fold(
-                onSuccess = { installed ->
-                    mutableUiState.update {
-                        it.copy(installed = installed, isLoading = false, isWorking = false)
-                    }
-                },
-                onFailure = ::publishFailure
-            )
+            publishLoadResult(loadAddons())
         }
     }
 
     fun install(rawUrl: String) {
         if (mutableUiState.value.isWorking || rawUrl.isBlank()) return
         mutableUiState.update {
-            it.copy(isWorking = true, error = null, message = null)
+            it.copy(
+                isWorking = true,
+                error = null,
+                message = null,
+                installRequestId = it.installRequestId + 1,
+                installPersisted = null
+            )
         }
         viewModelScope.launch {
-            installAddon(rawUrl).fold(
-                onSuccess = { installed ->
-                    mutableUiState.update {
-                        it.copy(
-                            installed = installed,
-                            isWorking = false,
-                            message = "Addon instalado."
-                        )
-                    }
-                },
-                onFailure = ::publishFailure
-            )
+            publishMutationResult(installAddon(rawUrl), "Addon instalado.")
         }
     }
 
@@ -80,18 +71,56 @@ internal class AddonManagementViewModel(
             it.copy(isWorking = true, error = null, message = null)
         }
         viewModelScope.launch {
-            removeAddon(manifestId).fold(
-                onSuccess = { installed ->
-                    mutableUiState.update {
-                        it.copy(
-                            installed = installed,
-                            isWorking = false,
-                            message = "Addon removido."
-                        )
-                    }
-                },
-                onFailure = ::publishFailure
-            )
+            publishMutationResult(removeAddon(manifestId), "Addon removido.")
+        }
+    }
+
+    private fun publishLoadResult(result: AddonOperationResult<List<InstalledAddon>>) {
+        when (result) {
+            is AddonOperationResult.Synchronized -> mutableUiState.update {
+                it.copy(installed = result.value, isLoading = false, isWorking = false)
+            }
+            is AddonOperationResult.DurableStateSyncPending -> mutableUiState.update {
+                it.copy(
+                    installed = result.value,
+                    isLoading = false,
+                    isWorking = false,
+                    message = "Addons carregados; sincronização com o backend pendente."
+                )
+            }
+            is AddonOperationResult.Failed -> publishFailure(result.cause)
+        }
+    }
+
+    private fun publishMutationResult(
+        result: AddonOperationResult<List<InstalledAddon>>,
+        successMessage: String
+    ) {
+        when (result) {
+            is AddonOperationResult.Synchronized -> mutableUiState.update {
+                it.copy(
+                    installed = result.value,
+                    isWorking = false,
+                    message = successMessage,
+                    installPersisted = if (successMessage == "Addon instalado.") true
+                        else it.installPersisted
+                )
+            }
+            is AddonOperationResult.DurableStateSyncPending -> mutableUiState.update {
+                it.copy(
+                    installed = result.value,
+                    isWorking = false,
+                    message = "$successMessage Persistido; sincronização com o backend pendente.",
+                    installPersisted = if (successMessage == "Addon instalado.") true
+                        else it.installPersisted
+                )
+            }
+            is AddonOperationResult.Failed -> {
+                if (successMessage == "Addon instalado.") {
+                    mutableUiState.update { it.copy(installPersisted = false) }
+                }
+                publishFailure(result.cause)
+            }
         }
     }
 

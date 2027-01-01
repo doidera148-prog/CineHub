@@ -17,7 +17,7 @@ class AddonUseCasesTest {
 
         val result = useCase("stremio://addon.example")
 
-        assertTrue(result.isSuccess)
+        assertTrue(result is AddonOperationResult.Synchronized)
         assertEquals("https://addon.example/manifest.json", source.fetchedUrl)
         assertEquals(
             InstalledAddon("https://addon.example/manifest.json", manifest),
@@ -32,7 +32,7 @@ class AddonUseCasesTest {
 
         val result = InstallAddonUseCase(source, store)("https://addon.example/manifest.json")
 
-        assertTrue(result.isFailure)
+        assertTrue(result is AddonOperationResult.Failed)
         assertTrue(store.installed.isEmpty())
     }
 
@@ -83,18 +83,18 @@ class AddonUseCasesTest {
         var installCalled = false
         var removeCalled = false
 
-        override suspend fun loadAndSync(): Result<List<InstalledAddon>> =
-            Result.success(installed.toList())
+        override suspend fun loadAndSync(): AddonOperationResult<List<InstalledAddon>> =
+            AddonOperationResult.Synchronized(installed.toList())
 
-        override suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> {
+        override suspend fun installAndSync(addon: InstalledAddon): AddonOperationResult<List<InstalledAddon>> {
             installCalled = true
             installed.add(addon)
-            return Result.success(installed.toList())
+            return AddonOperationResult.Synchronized(installed.toList())
         }
 
         override suspend fun removeByIdAndSync(
             manifestId: String
-        ): Result<List<InstalledAddon>> {
+        ): AddonOperationResult<List<InstalledAddon>> {
             removeCalled = true
             installed.removeAll { it.manifest.id == manifestId }
             return Result.success(installed.toList())

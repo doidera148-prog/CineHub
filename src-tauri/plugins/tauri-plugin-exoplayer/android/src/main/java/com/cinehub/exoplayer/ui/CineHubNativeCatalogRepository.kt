@@ -1,5 +1,6 @@
 package com.cinehub.exoplayer.ui
 
+import com.cinehub.exoplayer.data.addons.AddonOperationResult
 import com.cinehub.exoplayer.data.addons.AddonSnapshotPublisher
 import com.cinehub.exoplayer.data.addons.AddonSnapshotSynchronizer
 import com.cinehub.exoplayer.data.addons.AddonStore
@@ -99,13 +100,13 @@ internal object CineHubNativeAddonStore : AddonStore {
         )
     }
 
-    override suspend fun loadAndSync(): Result<List<InstalledAddon>> =
+    override suspend fun loadAndSync(): AddonOperationResult<List<InstalledAddon>> =
         withContext(Dispatchers.IO) { synchronizer.loadAndSync() }
 
-    override suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
+    override suspend fun installAndSync(addon: InstalledAddon): AddonOperationResult<List<InstalledAddon>> =
         withContext(Dispatchers.IO) { synchronizer.installAndSync(addon) }
 
-    override suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
+    override suspend fun removeByIdAndSync(manifestId: String): AddonOperationResult<List<InstalledAddon>> =
         withContext(Dispatchers.IO) { synchronizer.removeByIdAndSync(manifestId) }
 }
 @Serializable

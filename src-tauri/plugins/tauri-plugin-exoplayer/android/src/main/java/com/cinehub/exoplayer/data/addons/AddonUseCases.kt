@@ -2,47 +2,40 @@ package com.cinehub.exoplayer.data.addons
 
 import kotlinx.coroutines.CancellationException
 
-/** Installs an addon only after canonical URL validation and manifest retrieval succeed. */
+/** Installs only after canonical URL validation and manifest retrieval succeed. */
 internal class InstallAddonUseCase(
     private val manifestDataSource: AddonManifestSource,
     private val addonStore: AddonStore
 ) {
-    suspend operator fun invoke(rawUrl: String): Result<List<InstalledAddon>> {
-        return try {
+    suspend operator fun invoke(rawUrl: String): AddonOperationResult<List<InstalledAddon>> =
+        try {
             val canonicalUrl = manifestDataSource.normalizeTransportUrl(rawUrl)
             val manifest = manifestDataSource.fetchManifest(canonicalUrl)
             addonStore.installAndSync(InstalledAddon(canonicalUrl, manifest))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Result.failure(error)
+            AddonOperationResult.Failed(error)
         } catch (error: LinkageError) {
-            Result.failure(error)
+            AddonOperationResult.Failed(error)
         }
-    }
 }
 
-/** Removes by stable manifest ID, then publishes the resulting complete snapshot to Rust. */
-internal class RemoveAddonUseCase(
-    private val addonStore: AddonStore
-) {
-    suspend operator fun invoke(manifestId: String): Result<List<InstalledAddon>> {
-        return try {
+internal class RemoveAddonUseCase(private val addonStore: AddonStore) {
+    suspend operator fun invoke(manifestId: String): AddonOperationResult<List<InstalledAddon>> =
+        try {
             require(manifestId.isNotBlank()) { "ID do addon é obrigatório." }
             addonStore.removeByIdAndSync(manifestId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Result.failure(error)
+            AddonOperationResult.Failed(error)
         } catch (error: LinkageError) {
-            Result.failure(error)
+            AddonOperationResult.Failed(error)
         }
-    }
 }
 
-/** Loads persisted addons and confirms Rust has the matching in-memory catalog snapshot. */
-internal class LoadAddonsUseCase(
-    private val addonStore: AddonStore
-) {
-    suspend operator fun invoke(): Result<List<InstalledAddon>> = addonStore.loadAndSync()
+internal class LoadAddonsUseCase(private val addonStore: AddonStore) {
+    suspend operator fun invoke(): AddonOperationResult<List<InstalledAddon>> =
+        addonStore.loadAndSync()
 }
