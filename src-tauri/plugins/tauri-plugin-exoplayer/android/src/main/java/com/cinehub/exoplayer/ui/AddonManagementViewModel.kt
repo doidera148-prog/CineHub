@@ -39,13 +39,13 @@ internal class AddonManagementViewModel(
     fun refresh() {
         if (mutableUiState.value.isWorking) return
         mutableUiState.update {
-            it.copy(isLoading = true, error = null, message = null)
+            it.copy(isLoading = true, isWorking = true, error = null, message = null)
         }
         viewModelScope.launch {
             loadAddons().fold(
                 onSuccess = { installed ->
                     mutableUiState.update {
-                        it.copy(installed = installed, isLoading = false)
+                        it.copy(installed = installed, isLoading = false, isWorking = false)
                     }
                 },
                 onFailure = ::publishFailure
