@@ -2,6 +2,7 @@ package com.cinehub.exoplayer.data.addons
 
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,6 +92,43 @@ class AddonSnapshotSynchronizerTest {
             assertEquals(2, published.size)
             assertTrue(published.first().contains("community.example"))
             assertEquals("[]", published.last())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cancellationPropagatesAndNextMutationReconcilesFirst() {
+        val directory = Files.createTempDirectory("cinehub-addon-sync-cancellation").toFile()
+        try {
+            val repository = AddonsRepository(File(directory, "addons.json"))
+            val addon = sampleAddon()
+            val published = mutableListOf<String>()
+            var cancelFirstPublication = true
+            val synchronizer = AddonSnapshotSynchronizer(
+                repository,
+                AddonSnapshotPublisher { snapshot ->
+                    published.add(snapshot)
+                    if (cancelFirstPublication) {
+                        cancelFirstPublication = false
+                        throw CancellationException("simulated cancellation")
+                    }
+                }
+            )
+
+            try {
+                synchronizer.loadAndSync()
+                throw AssertionError("Cancellation must propagate.")
+            } catch (_: CancellationException) {
+                assertTrue(repository.load().isEmpty())
+            }
+
+            val result = synchronizer.installAndSync(addon)
+
+            assertTrue(result.isSuccess)
+            assertEquals(3, published.size)
+            assertEquals("[]", published[1])
+            assertTrue(published[2].contains("community.example"))
         } finally {
             directory.deleteRecursively()
         }
