@@ -59,20 +59,26 @@ internal data class AddonExtra(
     val options: List<String>
 )
 
+internal interface AddonManifestSource {
+    fun normalizeTransportUrl(rawUrl: String): String
+
+    suspend fun fetchManifest(canonicalTransportUrl: String): AddonManifest
+}
+
 /**
  * Fetches and decodes Stremio manifests. HTTP safety and the 8 MiB response cap are enforced
  * by [AddonHttpDataSource] before JSON parsing begins.
  */
 internal class AddonManifestDataSource(
     private val http: AddonHttpDataSource = AddonHttpDataSource()
-) {
-    fun normalizeTransportUrl(rawUrl: String): String = AddonUrlNormalizer.normalize(rawUrl)
+) : AddonManifestSource {
+    override fun normalizeTransportUrl(rawUrl: String): String = AddonUrlNormalizer.normalize(rawUrl)
 
     /**
      * Fetches a manifest using an already canonical transport URL.
      * Call [normalizeTransportUrl] at the installation boundary before invoking this method.
      */
-    suspend fun fetchManifest(canonicalTransportUrl: String): AddonManifest {
+    override suspend fun fetchManifest(canonicalTransportUrl: String): AddonManifest {
         val body = http.get(canonicalTransportUrl)
         val json = body.openStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
         return parseAddonManifest(json)
