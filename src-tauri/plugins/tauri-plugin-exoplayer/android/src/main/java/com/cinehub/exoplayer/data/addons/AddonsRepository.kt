@@ -17,7 +17,8 @@ import kotlinx.serialization.json.buildJsonObject
  * Android-owned persistence for installed addons.
  *
  * The JSON shape intentionally matches Rust's Installed/Manifest serde contract. Network URL
- * validation and normalization belong to AddonHttpDataSource, not this repository.
+ * URL normalization belongs to AddonUrlNormalizer; transport-level destination validation belongs
+ * to AddonHttpDataSource. This repository only persists canonical transport URLs and manifests.
  */
 internal data class InstalledAddon(
     val transportUrl: String,
