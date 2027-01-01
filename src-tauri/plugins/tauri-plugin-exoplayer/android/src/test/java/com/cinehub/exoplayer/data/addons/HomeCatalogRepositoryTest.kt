@@ -90,18 +90,23 @@ class HomeCatalogRepositoryTest {
     }
 
     @Test
-    fun parsesMetasAndRejectsMalformedResponse() {
+    fun normalizesSearchByUnicodeCodePointAndCapsAtTwoHundred() {
+        val query = "😀".repeat(205)
+        val normalized = repository.normalizeSearchQuery(query)
+
+        assertEquals(200, normalized.codePointCount(0, normalized.length))
+        assertEquals("ação & drama", repository.normalizeSearchQuery("  ação & drama  "))
+    }
+
+    @Test
+    fun parsesMetasAndMatchesRustFallbackForMissingOrNonArrayMetas() {
         val metas = repository.parseCatalogMetas(
             """{"metas":[{"id":"tt1","type":"movie"},{"id":"tt2"}]}"""
         )
 
         assertEquals(2, metas.size)
-        assertThrows(IllegalArgumentException::class.java) {
-            repository.parseCatalogMetas("""{"metas":{}}""")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            repository.parseCatalogMetas("""{"metas":[null]}""")
-        }
+        assertTrue(repository.parseCatalogMetas("""{"metas":{}}""").isEmpty())
+        assertTrue(repository.parseCatalogMetas("""{"other":[]}""").isEmpty())
         assertThrows(IllegalArgumentException::class.java) {
             repository.parseCatalogMetas("""[]""")
         }

@@ -78,7 +78,7 @@ internal class HomeCatalogRepository(
         catalog: HomeCatalog,
         query: String
     ): List<JsonElement> {
-        val needle = query.trim().take(MAX_QUERY_CHARS)
+        val needle = normalizeSearchQuery(query)
         if (needle.isEmpty()) return emptyList()
         require(catalog.addon.manifest.catalogs.any {
             it.type == catalog.type &&
@@ -88,6 +88,14 @@ internal class HomeCatalogRepository(
 
         val url = catalogUrl(catalog, "search=${encodePathValue(needle)}")
         return parseCatalogMetas(http.get(url))
+    }
+
+    internal fun normalizeSearchQuery(query: String): String {
+        val codePoints = query.trim()
+            .codePoints()
+            .limit(MAX_QUERY_CHARS.toLong())
+            .toArray()
+        return String(codePoints, 0, codePoints.size)
     }
 
     internal fun catalogUrl(catalog: HomeCatalog, extra: String? = null): String {
@@ -143,13 +151,8 @@ internal class HomeCatalogRepository(
         } catch (error: Exception) {
             throw IllegalArgumentException("Resposta de catálogo inválida.", error)
         }
-        val metas = root["metas"] ?: return emptyList()
-        val array = metas as? JsonArray
-            ?: throw IllegalArgumentException("Campo metas deve ser um array.")
-        return array.map { element ->
-            element as? JsonObject
-                ?: throw IllegalArgumentException("Cada meta deve ser um objeto.")
-        }
+        val metas = root["metas"] as? JsonArray ?: return emptyList()
+        return metas.toList()
     }
 
     private fun encodePathValue(value: String): String = buildString {
