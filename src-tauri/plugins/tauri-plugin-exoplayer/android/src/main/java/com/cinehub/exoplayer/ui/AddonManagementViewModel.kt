@@ -111,8 +111,7 @@ internal class AddonManagementViewModel(
                     installed = result.value,
                     isWorking = false,
                     message = "$successMessage Persistido; sincronização com o backend pendente.",
-                    installPersisted = if (successMessage == "Addon instalado.") true
-                        else it.installPersisted
+                    installPersisted = if (isInstall) true else it.installPersisted
                 )
             }
             is AddonOperationResult.Failed -> {
