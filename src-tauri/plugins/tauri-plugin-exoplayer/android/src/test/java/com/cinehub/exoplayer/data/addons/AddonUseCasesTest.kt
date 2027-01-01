@@ -58,7 +58,7 @@ class AddonUseCasesTest {
 
         val result = RemoveAddonUseCase(store)(" ")
 
-        assertTrue(result.isFailure)
+        assertTrue(result is AddonOperationResult.Failed)
         assertFalse(store.removeCalled)
     }
 
@@ -97,7 +97,7 @@ class AddonUseCasesTest {
         ): AddonOperationResult<List<InstalledAddon>> {
             removeCalled = true
             installed.removeAll { it.manifest.id == manifestId }
-            return Result.success(installed.toList())
+            return AddonOperationResult.Synchronized(installed.toList())
         }
     }
 

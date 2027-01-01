@@ -61,7 +61,7 @@ internal class AddonManagementViewModel(
             )
         }
         viewModelScope.launch {
-            publishMutationResult(installAddon(rawUrl), "Addon instalado.")
+            publishMutationResult(installAddon(rawUrl), "Addon instalado.", isInstall = true)
         }
     }
 
@@ -71,7 +71,7 @@ internal class AddonManagementViewModel(
             it.copy(isWorking = true, error = null, message = null)
         }
         viewModelScope.launch {
-            publishMutationResult(removeAddon(manifestId), "Addon removido.")
+            publishMutationResult(removeAddon(manifestId), "Addon removido.", isInstall = false)
         }
     }
 
@@ -94,7 +94,8 @@ internal class AddonManagementViewModel(
 
     private fun publishMutationResult(
         result: AddonOperationResult<List<InstalledAddon>>,
-        successMessage: String
+        successMessage: String,
+        isInstall: Boolean
     ) {
         when (result) {
             is AddonOperationResult.Synchronized -> mutableUiState.update {
@@ -102,8 +103,7 @@ internal class AddonManagementViewModel(
                     installed = result.value,
                     isWorking = false,
                     message = successMessage,
-                    installPersisted = if (successMessage == "Addon instalado.") true
-                        else it.installPersisted
+                    installPersisted = if (isInstall) true else it.installPersisted
                 )
             }
             is AddonOperationResult.DurableStateSyncPending -> mutableUiState.update {
@@ -116,7 +116,7 @@ internal class AddonManagementViewModel(
                 )
             }
             is AddonOperationResult.Failed -> {
-                if (successMessage == "Addon instalado.") {
+                if (isInstall) {
                     mutableUiState.update { it.copy(installPersisted = false) }
                 }
                 publishFailure(result.cause)
