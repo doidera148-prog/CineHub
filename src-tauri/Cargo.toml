@@ -67,6 +67,10 @@ tauri-plugin-updater = "2"
 # Dependências utilizadas exclusivamente por scripts de build.
 ignored = ["tauri-build"]
 
+# JNI é usado apenas pelo host Android Compose para acessar o backend Rust sem WebView.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+
 # librqbit-utp 0.7.0 publicado ainda referencia ringbuf 0.4.x.
 # Este commit oficial já usa ringbuf 0.5.2+, corrigindo RUSTSEC-2026-0293.
 [patch.crates-io]

@@ -4,6 +4,8 @@
 //! que a interface web chama via `invoke`. Roda no Windows, macOS, Linux, Android e Google TV.
 
 pub mod commands;
+#[cfg(target_os = "android")]
+mod android_bridge;
 pub mod diag;
 pub mod image_proxy;
 pub mod kodi;
@@ -238,6 +240,10 @@ pub fn run() {
                 media_proxy: tokio::sync::OnceCell::new(),
                 image_proxy: tokio::sync::OnceCell::new(),
             });
+
+            #[cfg(target_os = "android")]
+            android_bridge::initialize(app.handle().clone())
+                .map_err(std::io::Error::other)?;
 
             if needs_cinemeta {
                 let handle = app.handle().clone();

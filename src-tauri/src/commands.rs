@@ -209,13 +209,12 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
 
 /// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
 /// individualmente e pode exibi-lo assim que o addon responder.
-#[tauri::command]
-pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+pub async fn home_catalogs_for_state(state: &AppState, kind: &str) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
     let mut rows: Vec<Value> = Vec::new();
     for addon in &addons {
         for catalog in &addon.manifest.catalogs {
-            if catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra() {
+            if catalog_matches_kind(addon, catalog, kind) && !catalog.requires_extra() {
                 rows.push(json!({
                     "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
                     "addon": addon.manifest.name.clone(),
@@ -230,6 +229,11 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
         }
     }
     Ok(json!({ "rows": rows }))
+}
+
+#[tauri::command]
+pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+    home_catalogs_for_state(&state, &kind).await
 }
 
 /// Addons de anime frequentemente publicam seus catálogos usando o tipo Stremio
