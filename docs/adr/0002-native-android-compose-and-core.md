@@ -91,7 +91,6 @@ Quando um componente Rust precisar permanecer:
 
 Esse contrato é transitório: quando catálogo, meta e demais consumidores de addons forem migrados para Kotlin, a leitura Rust e a ponte de snapshot serão removidas junto com os consumidores, não mantidas como uma API genérica permanente.
 
-
 - Kotlin acessa uma API nativa explícita e tipada, isolada em um módulo de integração.
 - A ponte pode usar JNI/FFI; JNI é uma decisão técnica do CineHub compatível com Android, não uma arquitetura prescrita pelo Google.
 - Não recriar um mecanismo genérico equivalente ao Tauri invoke.
