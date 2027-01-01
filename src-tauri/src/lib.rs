@@ -256,34 +256,39 @@ pub fn run() {
             // Addon persistence is owned by Kotlin on Android. Rust starts with the
             // persisted snapshot and exposes only the in-memory catalog consumer.
             #[cfg(not(target_os = "android"))]
-            if needs_cinemeta {
+            {
+                // Addon persistence is owned by Kotlin on Android. Rust starts with the
+                // persisted snapshot and exposes only the in-memory catalog consumer.
+                if needs_cinemeta {
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(install_default_addon(
+                        handle,
+                        DEFAULT_ADDON,
+                        "Cinemeta",
+                        &[],
+                    ));
+                }
+                // Atualiza o AnimeStream em toda inicialização, sem bloquear a Home.
+                // install_default_addon só remove URLs legadas após validar o novo manifesto.
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(install_default_addon(
                     handle,
-                    DEFAULT_ADDON,
-                    "Cinemeta",
+                    DEFAULT_ANIME_ADDON,
+                    "AnimeStream",
+                    LEGACY_DEFAULT_ANIME_ADDONS,
+                ));
+                // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
+                // A comparação integral evita manter types/idPrefixes/resources obsoletos.
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(install_default_addon(
+                    handle,
+                    DEFAULT_TORRENTIO_ADDON,
+                    "Torrentio",
                     &[],
                 ));
+                
             }
-            // Atualiza o AnimeStream em toda inicialização, sem bloquear a Home.
-            // install_default_addon só remove URLs legadas após validar o novo manifesto.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(install_default_addon(
-                handle,
-                DEFAULT_ANIME_ADDON,
-                "AnimeStream",
-                LEGACY_DEFAULT_ANIME_ADDONS,
-            ));
-            // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
-            // A comparação integral evita manter types/idPrefixes/resources obsoletos.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(install_default_addon(
-                handle,
-                DEFAULT_TORRENTIO_ADDON,
-                "Torrentio",
-                &[],
-            ));
-                        Ok(())
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_addons,
@@ -374,7 +379,7 @@ pub fn run() {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "android")))]
 mod anime_default_tests {
     use super::*;
 
