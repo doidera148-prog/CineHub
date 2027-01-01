@@ -261,7 +261,7 @@ private fun TvHomeCatalogContent(
                         key = { "${it.addonId}:${it.catalogId}" }
                     ) { catalog ->
                         TvCard(
-                            onClick = { onSelectCatalog(catalog) },
+                            onClick = { if (!state.isFetching) onSelectCatalog(catalog) },
                             modifier = Modifier.width(300.dp)
                         ) {
                             Column(
