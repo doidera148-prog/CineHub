@@ -67,20 +67,3 @@ internal fun CineHubTvRoot() {
     }
 }
 
-@Composable
-private fun TvDestinationContent(destination: CineHubDestination) {
-    if (destination == CineHubDestination.ADDONS) {
-        AddonManagementScreen()
-    } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = destination.title,
-                style = MaterialTheme.typography.displayMedium
-            )
-            Text(
-                text = "Esta seção será conectada à camada de dados nativa.",
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-    }
-}

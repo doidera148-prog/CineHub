@@ -100,6 +100,9 @@ internal object CineHubNativeAddonStore : AddonStore {
         )
     }
 
+    suspend fun loadInstalledAddons(): List<InstalledAddon> =
+        withContext(Dispatchers.IO) { repository.load() }
+
     override suspend fun loadAndSync(): AddonOperationResult<List<InstalledAddon>> =
         withContext(Dispatchers.IO) { synchronizer.loadAndSync() }
 

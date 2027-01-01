@@ -96,16 +96,3 @@ internal fun CineHubMobileRoot() {
     }
 }
 
-@Composable
-private fun MobileDestinationContent(destination: CineHubDestination) {
-    if (destination == CineHubDestination.ADDONS) {
-        AddonManagementScreen()
-    } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = "Esta seção será conectada à camada de dados nativa.",
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-    }
-}
