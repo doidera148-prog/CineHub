@@ -37,7 +37,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import androidx.tv.material3.Card as TvCard
-import androidx.tv.material3.CircularProgressIndicator as TvCircularProgressIndicator
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
 
@@ -244,7 +243,7 @@ private fun TvHomeCatalogContent(
             style = TvMaterialTheme.typography.displayMedium
         )
         when {
-            state.isLoading -> TvCircularProgressIndicator()
+            state.isLoading -> CircularProgressIndicator()
             state.catalogs.isEmpty() -> TvText(
                 "Nenhum catálogo compatível encontrado. Instale um addon em Addons.",
                 style = TvMaterialTheme.typography.bodyLarge
