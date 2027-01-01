@@ -6,6 +6,8 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -78,12 +80,14 @@ internal class CineHubNativeCatalogRepository {
 /** Android addon-store boundary: path comes from Tauri and Rust receives read-only snapshots. */
 internal object CineHubNativeAddonStore {
     private val json = Json { ignoreUnknownKeys = true }
+    private val operationMutex = Mutex()
     // Singleton ownership is process-wide: AddonsRepository's monitor must not be duplicated.
     private val repository by lazy {
         AddonsRepository(File(CineHubRustBridge.nativeAddonStorePath()))
     }
 
     suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
+        operationMutex.withLock {
         try {
             val installed = repository.load()
             publishSnapshot(repository.snapshotJson()).getOrThrow()
@@ -93,10 +97,12 @@ internal object CineHubNativeAddonStore {
         } catch (error: LinkageError) {
             Result.failure(error)
         }
+        }
     }
 
     suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
+            operationMutex.withLock {
             try {
                 val installed = repository.install(addon)
                 publishSnapshot(repository.snapshotJson()).getOrThrow()
@@ -106,10 +112,12 @@ internal object CineHubNativeAddonStore {
             } catch (error: LinkageError) {
                 Result.failure(error)
             }
+            }
         }
 
     suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
+            operationMutex.withLock {
             try {
                 val installed = repository.removeById(manifestId)
                 publishSnapshot(repository.snapshotJson()).getOrThrow()
@@ -118,6 +126,7 @@ internal object CineHubNativeAddonStore {
                 Result.failure(error)
             } catch (error: LinkageError) {
                 Result.failure(error)
+            }
             }
         }
 
