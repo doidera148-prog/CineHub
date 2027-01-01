@@ -150,10 +150,7 @@ fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<I
 
 #[cfg(target_os = "android")]
 #[tauri::command]
-pub async fn install_addon(
-    _state: State<'_, AppState>,
-    _url: String,
-) -> Result<Value, String> {
+pub async fn install_addon(_state: State<'_, AppState>, _url: String) -> Result<Value, String> {
     Err("instalação de addons pertence ao repositório Kotlin no Android".into())
 }
 
@@ -189,10 +186,7 @@ pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Va
 
 #[cfg(target_os = "android")]
 #[tauri::command]
-pub async fn remove_addon(
-    _state: State<'_, AppState>,
-    _url: String,
-) -> Result<Value, String> {
+pub async fn remove_addon(_state: State<'_, AppState>, _url: String) -> Result<Value, String> {
     Err("remoção de addons pertence ao repositório Kotlin no Android".into())
 }
 
