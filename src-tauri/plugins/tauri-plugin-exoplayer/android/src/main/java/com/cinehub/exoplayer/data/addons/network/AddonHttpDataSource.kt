@@ -44,7 +44,7 @@ internal class AddonHttpDataSource private constructor(
      * HTTP 429 honors a numeric Retry-After value, clamped to 1–30 seconds.
      */
     suspend fun get(rawUrl: String): CappedResponseBody {
-        val initialUrl = parseAddonUrl(AddonUrlNormalizer.normalize(rawUrl))
+        val initialUrl = parseAddonUrl(rawUrl)
         var lastError: IOException? = null
         var retryDelayMs = ADDON_RETRY_DELAY_MS
 
