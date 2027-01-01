@@ -3,6 +3,7 @@ package com.cinehub.exoplayer.ui
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,18 +27,19 @@ class CineHubDestinationTest {
     }
 
     @Test
-    fun mobileNavigationExposesOnlyItsConfiguredTopLevelDestinations() {
+    fun mobileNavigationKeepsFiveShortDestinationsAndMovesSettingsToTheTopBar() {
         assertEquals(
             listOf(
                 CineHubDestination.HOME,
                 CineHubDestination.MOVIES,
                 CineHubDestination.SEARCH,
                 CineHubDestination.LIBRARY,
-                CineHubDestination.ADDONS,
-                CineHubDestination.SETTINGS
+                CineHubDestination.ADDONS
             ),
             mobileTopLevelDestinations
         )
+        assertEquals(5, mobileTopLevelDestinations.size)
+        assertFalse(CineHubDestination.SETTINGS in mobileTopLevelDestinations)
     }
 
     @Test
