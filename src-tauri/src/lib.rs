@@ -217,8 +217,7 @@ pub fn run() {
             let store_path = data_dir.join("addons.json");
             let installed = store::load(&store_path)?;
             #[cfg(not(target_os = "android"))]
-            let needs_cinemeta =
-                !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
+            let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
             // O manifesto padrão de anime pode mudar sem alterar a versão publicada.
             // Sempre o revalidamos em segundo plano; falhas de rede preservam a instalação local.
             let torrent_dir = data_dir.join("torrents");
