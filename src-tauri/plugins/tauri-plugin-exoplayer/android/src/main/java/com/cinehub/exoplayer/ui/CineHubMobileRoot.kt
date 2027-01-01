@@ -1,9 +1,11 @@
 package com.cinehub.exoplayer.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -12,6 +14,9 @@ import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -50,6 +55,24 @@ internal fun CineHubMobileRoot() {
                     TopAppBar(
                         title = {
                             Text(text = selectedDestination.title)
+                        },
+                        actions = {
+                            IconButton(
+                                modifier = Modifier.semantics {
+                                    contentDescription = CineHubDestination.SETTINGS.title
+                                },
+                                onClick = {
+                                    selectTopLevelDestination(
+                                        backStack,
+                                        CineHubDestination.SETTINGS
+                                    )
+                                }
+                            ) {
+                                Text(
+                                    text = CineHubDestination.SETTINGS.navigationMark,
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
                         }
                     )
                 }
@@ -80,11 +103,12 @@ private fun MobileDestinationContent(destination: CineHubDestination) {
     if (destination == CineHubDestination.ADDONS) {
         AddonManagementScreen()
     } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = destination.title,
-                style = MaterialTheme.typography.headlineMedium
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(
                 text = "Esta seção será conectada à camada de dados nativa.",
                 style = MaterialTheme.typography.bodyLarge
