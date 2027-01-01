@@ -89,7 +89,7 @@ class AddonSnapshotSynchronizerTest {
 
             assertTrue(remove.isSuccess)
             assertEquals(2, published.size)
-            assertEquals(published[0], published[1])
+            assertTrue(published.first().contains("community.example"))
             assertEquals("[]", published.last())
         } finally {
             directory.deleteRecursively()
