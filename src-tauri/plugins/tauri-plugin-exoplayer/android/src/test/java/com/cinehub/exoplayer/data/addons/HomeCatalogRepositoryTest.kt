@@ -37,10 +37,10 @@ class HomeCatalogRepositoryTest {
     @Test
     fun includesSeriesAndMovieCatalogsMarkedAsAnimeInAnimeSection() {
         val addon = installedAddon(
-            name = "Anime Provider",
+            name = "Provider",
             catalogs = """
                 [
-                  {"type":"series","id":"season","name":"Season"},
+                  {"type":"series","id":"season","name":"Anime Season"},
                   {"type":"movie","id":"anime-movies"},
                   {"type":"series","id":"regular-series","name":"Drama"}
                 ]
