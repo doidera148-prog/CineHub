@@ -75,6 +75,26 @@ class AddonsRepositoryTest {
     }
 
     @Test
+    fun snapshotJsonMatchesThePersistedRustContract() {
+        val directory = Files.createTempDirectory("cinehub-addons-snapshot").toFile()
+        try {
+            val repository = AddonsRepository(File(directory, "addons.json"))
+            val addon = sampleAddon()
+            repository.install(addon)
+
+            val persisted = Json.parseToJsonElement(
+                File(directory, "addons.json").readText()
+            )
+            val snapshot = Json.parseToJsonElement(repository.snapshotJson())
+
+            assertEquals(persisted, snapshot)
+            assertEquals(1, snapshot.jsonArray.size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun installingSameUrlReplacesExistingAddon() {
         val directory = Files.createTempDirectory("cinehub-addons-replace").toFile()
         try {
