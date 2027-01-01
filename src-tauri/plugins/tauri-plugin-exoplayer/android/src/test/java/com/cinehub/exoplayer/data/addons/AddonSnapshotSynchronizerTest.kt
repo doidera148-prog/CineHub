@@ -36,7 +36,7 @@ class AddonSnapshotSynchronizerTest {
             val repository = AddonsRepository(File(directory, "addons.json"))
             val addon = sampleAddon()
             val published = mutableListOf<String>()
-            var failAfterApplying = true
+            var failAfterApplying = false
             val synchronizer = AddonSnapshotSynchronizer(
                 repository,
                 AddonSnapshotPublisher { snapshot ->
@@ -47,6 +47,9 @@ class AddonSnapshotSynchronizerTest {
                     }
                 }
             )
+            assertTrue(synchronizer.loadAndSync().isSuccess)
+            published.clear()
+            failAfterApplying = true
 
             val install = synchronizer.installAndSync(addon)
             assertTrue(install.isFailure)
@@ -71,7 +74,7 @@ class AddonSnapshotSynchronizerTest {
             val repository = AddonsRepository(File(directory, "addons.json"))
             val addon = sampleAddon()
             val published = mutableListOf<String>()
-            var failBeforeApplying = true
+            var failBeforeApplying = false
             val synchronizer = AddonSnapshotSynchronizer(
                 repository,
                 AddonSnapshotPublisher { snapshot ->
@@ -82,6 +85,9 @@ class AddonSnapshotSynchronizerTest {
                     published.add(snapshot)
                 }
             )
+            assertTrue(synchronizer.loadAndSync().isSuccess)
+            published.clear()
+            failBeforeApplying = true
 
             assertTrue(synchronizer.installAndSync(addon).isFailure)
             assertEquals(listOf(addon), repository.load())
