@@ -3,7 +3,7 @@
 //! The bridge exposes narrow, serialized operations and reuses the same backend functions
 //! as Tauri commands. Kotlin callers must invoke it from a background dispatcher.
 
-use std::sync::OnceLock;
+use std::{collections::HashSet, sync::OnceLock};
 
 use jni::{
     objects::{JClass, JString},
@@ -13,7 +13,36 @@ use jni::{
 use serde_json::{json, Value};
 use tauri::Manager;
 
-use crate::{commands, AppState};
+use crate::{addon::Installed, commands, AppState};
+
+const MAX_ADDON_SNAPSHOT_BYTES: usize = 1024 * 1024;
+const MAX_INSTALLED_ADDONS: usize = 512;
+
+fn parse_addon_snapshot(raw: &str) -> Result<Vec<Installed>, String> {
+    if raw.len() > MAX_ADDON_SNAPSHOT_BYTES {
+        return Err("snapshot de addons excede 1 MiB".to_owned());
+    }
+    let installed: Vec<Installed> = serde_json::from_str(raw)
+        .map_err(|error| format!("snapshot de addons inválido: {error}"))?;
+    if installed.len() > MAX_INSTALLED_ADDONS {
+        return Err("quantidade de addons excede o limite".to_owned());
+    }
+
+    let mut urls = HashSet::with_capacity(installed.len());
+    let mut ids = HashSet::with_capacity(installed.len());
+    for addon in &installed {
+        if addon.transport_url.trim().is_empty()
+            || addon.transport_url.len() > 2048
+            || addon.manifest.id.trim().is_empty()
+            || addon.manifest.name.trim().is_empty()
+            || !urls.insert(addon.transport_url.as_str())
+            || !ids.insert(addon.manifest.id.as_str())
+        {
+            return Err("snapshot contém addon inválido ou duplicado".to_owned());
+        }
+    }
+    Ok(installed)
+}
 
 static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
 
@@ -50,5 +79,76 @@ pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeHom
     match env.new_string(payload.to_string()) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Returns the exact addons.json path selected by Tauri for this Android installation.
+#[no_mangle]
+pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeAddonStorePath(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let handle = APP_HANDLE
+            .get()
+            .ok_or_else(|| "backend Rust ainda não inicializou".to_owned())?;
+        let state = handle.state::<AppState>();
+        Ok::<String, String>(state.store_path.to_string_lossy().into_owned())
+    }))
+    .unwrap_or_else(|_| Err("falha interna ao obter caminho do armazenamento".to_owned()));
+
+    match result.and_then(|path| env.new_string(path).map_err(|error| error.to_string())) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Replaces only the in-memory catalog snapshot. Kotlin remains the Android persistence owner.
+#[no_mangle]
+pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeReplaceAddonSnapshot(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    snapshot_json: JString<'_>,
+) -> jstring {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw: String = env
+            .get_string(&snapshot_json)
+            .map_err(|error| format!("snapshot JNI inválido: {error}"))?
+            .into();
+        let snapshot = parse_addon_snapshot(&raw)?;
+        let handle = APP_HANDLE
+            .get()
+            .ok_or_else(|| "backend Rust ainda não inicializou".to_owned())?;
+        let state = handle.state::<AppState>();
+        tauri::async_runtime::block_on(async {
+            *state.addons.write().await = snapshot;
+        });
+        Ok::<(), String>(())
+    }))
+    .unwrap_or_else(|_| Err("falha interna ao sincronizar addons".to_owned()));
+
+    let payload = match result {
+        Ok(()) => json!({ "ok": true }),
+        Err(error) => json!({ "ok": false, "error": error }),
+    };
+    match env.new_string(payload.to_string()) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_snapshot_without_parsing_partial_state() {
+        assert!(parse_addon_snapshot("{broken").is_err());
+        assert!(parse_addon_snapshot(&format!("{}", " ".repeat(MAX_ADDON_SNAPSHOT_BYTES + 1))).is_err());
+    }
+
+    #[test]
+    fn accepts_empty_snapshot() {
+        assert!(parse_addon_snapshot("[]").unwrap().is_empty());
     }
 }
