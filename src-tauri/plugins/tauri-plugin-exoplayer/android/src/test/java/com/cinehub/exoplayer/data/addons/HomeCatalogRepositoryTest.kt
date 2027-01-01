@@ -98,8 +98,12 @@ class HomeCatalogRepositoryTest {
             repository.catalogUrl(catalog)
         )
         assertEquals(
-            "https://addon.example/cfg/token/catalog/series/top%20list/skip=40",
+            "https://addon.example/cfg/token/catalog/series/top%20list/skip=40.json",
             repository.catalogUrl(catalog, "skip=40")
+        )
+        assertEquals(
+            "https://addon.example/cfg/token/catalog/series/top%20list/search=the%20office.json",
+            repository.catalogUrl(catalog, "search=the%20office")
         )
     }
 
