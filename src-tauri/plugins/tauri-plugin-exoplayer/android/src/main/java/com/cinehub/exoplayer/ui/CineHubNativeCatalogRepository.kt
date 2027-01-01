@@ -81,52 +81,58 @@ internal class CineHubNativeCatalogRepository {
 internal object CineHubNativeAddonStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val operationMutex = Mutex()
-    // Singleton ownership is process-wide: AddonsRepository's monitor must not be duplicated.
+    // One process-wide repository and operation lock prevent stale snapshot publication.
     private val repository by lazy {
         AddonsRepository(File(CineHubRustBridge.nativeAddonStorePath()))
     }
 
     suspend fun loadAndSync(): Result<List<InstalledAddon>> = withContext(Dispatchers.IO) {
         operationMutex.withLock {
-        try {
-            val installed = repository.load()
-            publishSnapshot(repository.snapshotJson()).getOrThrow()
-            Result.success(installed)
-        } catch (error: Exception) {
-            Result.failure(error)
-        } catch (error: LinkageError) {
-            Result.failure(error)
-        }
+            try {
+                val installed = repository.load()
+                publishSnapshot(repository.snapshotJson()).getOrThrow()
+                Result.success(installed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            } catch (error: LinkageError) {
+                Result.failure(error)
+            }
         }
     }
 
     suspend fun installAndSync(addon: InstalledAddon): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
-            try {
-                val installed = repository.install(addon)
-                publishSnapshot(repository.snapshotJson()).getOrThrow()
-                Result.success(installed)
-            } catch (error: Exception) {
-                Result.failure(error)
-            } catch (error: LinkageError) {
-                Result.failure(error)
-            }
+                try {
+                    val installed = repository.install(addon)
+                    publishSnapshot(repository.snapshotJson()).getOrThrow()
+                    Result.success(installed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                } catch (error: LinkageError) {
+                    Result.failure(error)
+                }
             }
         }
 
     suspend fun removeByIdAndSync(manifestId: String): Result<List<InstalledAddon>> =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
-            try {
-                val installed = repository.removeById(manifestId)
-                publishSnapshot(repository.snapshotJson()).getOrThrow()
-                Result.success(installed)
-            } catch (error: Exception) {
-                Result.failure(error)
-            } catch (error: LinkageError) {
-                Result.failure(error)
-            }
+                try {
+                    val installed = repository.removeById(manifestId)
+                    publishSnapshot(repository.snapshotJson()).getOrThrow()
+                    Result.success(installed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                } catch (error: LinkageError) {
+                    Result.failure(error)
+                }
             }
         }
 
@@ -147,7 +153,6 @@ internal object CineHubNativeAddonStore {
             }
         }
 }
-
 @Serializable
 internal data class NativeBridgeAck(
     val ok: Boolean,
