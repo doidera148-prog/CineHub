@@ -1,5 +1,7 @@
 package com.cinehub.exoplayer.data.addons
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * Keeps Rust's in-memory addon catalog aligned with Kotlin's durable addon store.
  *
@@ -53,6 +55,8 @@ internal class AddonSnapshotSynchronizer(
     private inline fun <T> execute(operation: () -> T): Result<T> =
         try {
             Result.success(operation())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Result.failure(error)
         } catch (error: LinkageError) {
