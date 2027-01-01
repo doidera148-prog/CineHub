@@ -1,6 +1,7 @@
 package com.cinehub.exoplayer.data.addons
 
 import com.cinehub.exoplayer.data.addons.network.AddonHttpDataSource
+import com.cinehub.exoplayer.data.addons.network.AddonUrlNormalizer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -65,8 +66,10 @@ internal data class AddonExtra(
 internal class AddonManifestDataSource(
     private val http: AddonHttpDataSource = AddonHttpDataSource()
 ) {
+    fun normalizeTransportUrl(rawUrl: String): String = AddonUrlNormalizer.normalize(rawUrl)
+
     suspend fun fetchManifest(url: String): AddonManifest {
-        val body = http.get(url)
+        val body = http.get(normalizeTransportUrl(url))
         val json = body.openStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
         return parseAddonManifest(json)
     }
