@@ -59,7 +59,6 @@ internal class HomeCatalogViewModel(
     init { refresh() }
 
     fun refresh() {
-        if (mutableState.value.isLoading || mutableState.value.isFetching) return
         mutableState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
