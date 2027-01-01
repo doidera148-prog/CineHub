@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -18,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -34,6 +36,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import androidx.tv.material3.Card as TvCard
+import androidx.tv.material3.CircularProgressIndicator as TvCircularProgressIndicator
+import androidx.tv.material3.MaterialTheme as TvMaterialTheme
+import androidx.tv.material3.Text as TvText
 
 private const val MAX_VISIBLE_CATALOGS = 30
 private const val MAX_VISIBLE_METAS = 20
@@ -120,17 +126,24 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         factory = HomeCatalogViewModelFactory(kind)
     )
     val state by screenModel.state.collectAsState()
+    if (television) {
+        TvHomeCatalogContent(
+            kind = kind,
+            state = state,
+            onSelectCatalog = screenModel::selectCatalog
+        )
+        return
+    }
     Column(
         modifier = Modifier.fillMaxSize().padding(
-            horizontal = if (television) 40.dp else 16.dp,
+            horizontal = 16.dp,
             vertical = 16.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(if (television) 20.dp else 12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = when (kind) { "movie" -> "Filmes"; "series" -> "Séries"; else -> "Animes" },
-            style = if (television) MaterialTheme.typography.headlineLarge
-                else MaterialTheme.typography.headlineMedium
+            style = MaterialTheme.typography.headlineMedium
         )
         if (state.isLoading) {
             CircularProgressIndicator()
@@ -211,3 +224,108 @@ internal fun TvDestinationContent(destination: CineHubDestination) {
         }
     }
 }
+
+@Composable
+private fun TvHomeCatalogContent(
+    kind: String,
+    state: HomeCatalogUiState,
+    onSelectCatalog: (HomeCatalog) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        TvText(
+            text = when (kind) {
+                "movie" -> "Filmes"
+                "series" -> "Séries"
+                else -> "Animes"
+            },
+            style = TvMaterialTheme.typography.displayMedium
+        )
+        when {
+            state.isLoading -> TvCircularProgressIndicator()
+            state.catalogs.isEmpty() -> TvText(
+                "Nenhum catálogo compatível encontrado. Instale um addon em Addons.",
+                style = TvMaterialTheme.typography.bodyLarge
+            )
+            else -> {
+                TvText("Catálogos", style = TvMaterialTheme.typography.titleLarge)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    items(
+                        items = state.catalogs,
+                        key = { "${it.addonId}:${it.catalogId}" }
+                    ) { catalog ->
+                        TvCard(
+                            onClick = { onSelectCatalog(catalog) },
+                            modifier = Modifier.width(300.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TvText(
+                                    catalog.title,
+                                    style = TvMaterialTheme.typography.titleLarge
+                                )
+                                TvText(
+                                    catalog.addonName,
+                                    style = TvMaterialTheme.typography.bodyMedium
+                                )
+                                if (state.selectedCatalog == catalog) {
+                                    TvText(
+                                        "Selecionado",
+                                        style = TvMaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (state.isFetching) {
+            TvCircularProgressIndicator()
+        }
+        state.error?.let {
+            TvText(it, color = TvMaterialTheme.colorScheme.error)
+        }
+        state.selectedCatalog?.let { selected ->
+            TvText(
+                "Resultados: ${selected.title}",
+                style = TvMaterialTheme.typography.headlineSmall
+            )
+        }
+        if (state.metas.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                items(state.metas.size) { index ->
+                    val meta = state.metas[index]
+                    val title = meta.jsonObject["name"]?.jsonPrimitive?.contentOrNull
+                        ?: "Item ${index + 1}"
+                    TvCard(
+                        onClick = {},
+                        modifier = Modifier.width(240.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            TvText(
+                                title,
+                                style = TvMaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
