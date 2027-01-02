@@ -788,13 +788,7 @@ pub async fn media_proxy_url(
     behavior_hints: Option<Value>,
     mime_type: Option<String>,
 ) -> Result<String, String> {
-    media_proxy_url_for_state(
-        &state,
-        &url,
-        behavior_hints.as_ref(),
-        mime_type.as_deref(),
-    )
-    .await
+    media_proxy_url_for_state(&state, &url, behavior_hints.as_ref(), mime_type.as_deref()).await
 }
 
 /// Revoga uma URL local de mídia e todos os recursos HLS filhos da reprodução.
