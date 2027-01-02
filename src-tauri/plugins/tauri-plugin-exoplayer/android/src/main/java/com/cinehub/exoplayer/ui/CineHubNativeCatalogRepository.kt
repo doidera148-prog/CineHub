@@ -28,6 +28,16 @@ internal object CineHubRustBridge {
 
     @JvmStatic
     external fun nativeReplaceAddonSnapshot(snapshotJson: String): String
+
+    @JvmStatic
+    external fun nativeMediaProxyUrl(
+        url: String,
+        behaviorHintsJson: String,
+        mimeType: String
+    ): String
+
+    @JvmStatic
+    external fun nativeMediaProxyClose(proxyUrl: String): String
 }
 
 @Serializable
