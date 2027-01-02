@@ -9,6 +9,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
 import java.net.Proxy
 import java.net.URI
@@ -51,14 +52,14 @@ internal object LocalMediaProxyUrlPolicy {
  * HTTP is allowed only for our tokenized loopback proxy; remaining schemes are app-local.
  */
 internal object LocalMediaSourceUriPolicy {
-    fun isAllowed(rawUri: String): Boolean = try {
+    fun isAllowed(rawUri: String, allowedFileRoots: List<File> = emptyList()): Boolean = try {
         val uri = URI(rawUri)
         if (uri.isOpaque || uri.rawUserInfo != null) {
             false
         } else {
             when (uri.scheme?.lowercase()) {
                 "http" -> LocalMediaProxyUrlPolicy.isAllowed(rawUri)
-                "file" -> uri.host == null && uri.rawAuthority == null
+                "file" -> isPrivateAppFile(uri, allowedFileRoots)
                 "content" -> !uri.host.isNullOrBlank()
                 "asset", "rawresource" -> uri.host == null && uri.rawAuthority == null
                 "android.resource" -> !uri.host.isNullOrBlank()
@@ -69,30 +70,46 @@ internal object LocalMediaSourceUriPolicy {
     } catch (_: Exception) {
         false
     }
+
+    private fun isPrivateAppFile(uri: URI, allowedRoots: List<File>): Boolean {
+        if (uri.host != null || uri.rawAuthority != null) return false
+        val target = File(uri).canonicalFile
+        return allowedRoots.any { root ->
+            val rootPath = root.canonicalFile.path
+            target.path.startsWith(rootPath + File.separator)
+        }
+    }
 }
 
 /** App-local schemes are delegated; only a validated proxy token can reach the HTTP delegate. */
 @UnstableApi
 internal class LocalMediaOnlyDataSourceFactory(context: Context) : DataSource.Factory {
+    private val applicationContext = context.applicationContext
+    private val allowedFileRoots = listOfNotNull(
+        applicationContext.filesDir,
+        applicationContext.cacheDir,
+        applicationContext.externalCacheDir
+    )
     private val delegateFactory = DefaultDataSource.Factory(
-        context.applicationContext,
+        applicationContext,
         MediaProxyDataSourceFactory()
     )
 
     override fun createDataSource(): DataSource =
-        LocalMediaOnlyDataSource(delegateFactory.createDataSource())
+        LocalMediaOnlyDataSource(delegateFactory.createDataSource(), allowedFileRoots)
 }
 
 @UnstableApi
 private class LocalMediaOnlyDataSource(
-    private val delegate: DataSource
+    private val delegate: DataSource,
+    private val allowedFileRoots: List<File>
 ) : DataSource {
     override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
         delegate.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        if (!LocalMediaSourceUriPolicy.isAllowed(dataSpec.uri.toString())) {
+        if (!LocalMediaSourceUriPolicy.isAllowed(dataSpec.uri.toString(), allowedFileRoots)) {
             throw IOException("Esquema bloqueado: somente proxy local e recursos locais são aceitos.")
         }
         return delegate.open(dataSpec)

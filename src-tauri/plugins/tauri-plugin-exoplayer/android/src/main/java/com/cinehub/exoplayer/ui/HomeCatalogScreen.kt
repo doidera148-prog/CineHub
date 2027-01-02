@@ -61,6 +61,7 @@ internal data class HomeCatalogUiState(
     val isLoadingStreams: Boolean = false,
     val streamsLoaded: Boolean = false,
     val streamError: String? = null,
+    val selectedStream: MediaStream? = null,
     val error: String? = null
 )
 
@@ -104,6 +105,7 @@ internal class HomeCatalogViewModel(
                 isLoadingStreams = false,
                 streamsLoaded = false,
                 streamError = null,
+                selectedStream = null,
                 error = null
             )
         }
@@ -147,6 +149,7 @@ internal class HomeCatalogViewModel(
                 isLoadingStreams = false,
                 streamsLoaded = false,
                 streamError = null,
+                selectedStream = null,
                 error = null
             )
         }
@@ -182,7 +185,8 @@ internal class HomeCatalogViewModel(
                 streams = emptyList(),
                 isLoadingStreams = false,
                 streamsLoaded = false,
-                streamError = null
+                streamError = null,
+                selectedStream = null
             )
         }
         detailJob = viewModelScope.launch {
@@ -220,7 +224,8 @@ internal class HomeCatalogViewModel(
                 streams = emptyList(),
                 isLoadingStreams = true,
                 streamsLoaded = false,
-                streamError = null
+                streamError = null,
+                selectedStream = null
             )
         }
         streamJob = viewModelScope.launch {
@@ -250,6 +255,17 @@ internal class HomeCatalogViewModel(
         }
     }
 
+    fun playStream(stream: MediaStream) {
+        if (stream.sourceType != MediaStreamSourceType.DIRECT_URL || stream.url.isNullOrBlank()) {
+            return
+        }
+        mutableState.update { it.copy(selectedStream = stream) }
+    }
+
+    fun closePlayback() {
+        mutableState.update { it.copy(selectedStream = null) }
+    }
+
     fun closeDetails() {
         ++requestGeneration
         detailJob?.cancel()
@@ -262,7 +278,8 @@ internal class HomeCatalogViewModel(
                 streams = emptyList(),
                 isLoadingStreams = false,
                 streamsLoaded = false,
-                streamError = null
+                streamError = null,
+                selectedStream = null
             )
         }
     }
@@ -288,6 +305,16 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         factory = HomeCatalogViewModelFactory(kind)
     )
     val state by screenModel.state.collectAsState()
+    state.selectedStream?.let { stream ->
+        NativeMediaPlayerScreen(
+            title = state.selectedMeta?.name ?: stream.title ?: stream.name ?: "Reproduzindo",
+            mediaId = state.selectedMeta?.id ?: "direct-stream",
+            stream = stream,
+            television = television,
+            onBack = screenModel::closePlayback
+        )
+        return
+    }
     if (television) {
         TvHomeCatalogContent(
             kind = kind,
@@ -295,6 +322,7 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             onSelectCatalog = screenModel::selectCatalog,
             onSelectMeta = screenModel::selectMeta,
             onLoadStreams = screenModel::loadStreams,
+            onPlayStream = screenModel::playStream,
             onCloseDetails = screenModel::closeDetails
         )
         return
@@ -378,6 +406,15 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
                             ) {
                                 Text(stream.title ?: stream.name ?: "Fonte sem título")
                                 Text(stream.sourceType.displayLabel())
+                                if (stream.sourceType == MediaStreamSourceType.DIRECT_URL &&
+                                    !stream.url.isNullOrBlank()
+                                ) {
+                                    Button(onClick = { screenModel.playStream(stream) }) {
+                                        Text("Reproduzir")
+                                    }
+                                } else {
+                                    Text("Esta fonte ainda não está disponível no player nativo.")
+                                }
                             }
                         }
                     }
@@ -456,6 +493,7 @@ private fun TvHomeCatalogContent(
     onSelectCatalog: (HomeCatalog) -> Unit,
     onSelectMeta: (MediaMeta) -> Unit,
     onLoadStreams: () -> Unit,
+    onPlayStream: (MediaStream) -> Unit,
     onCloseDetails: () -> Unit
 ) {
     Column(
@@ -543,11 +581,22 @@ private fun TvHomeCatalogContent(
                 if (state.streams.isNotEmpty()) {
                     TvText("Fontes disponíveis", style = TvMaterialTheme.typography.titleLarge)
                     state.streams.forEach { stream ->
-                        TvText(
-                            "${stream.title ?: stream.name ?: "Fonte sem título"} • " +
-                                stream.sourceType.displayLabel(),
-                            style = TvMaterialTheme.typography.bodyMedium
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TvText(
+                                "${stream.title ?: stream.name ?: "Fonte sem título"} • " +
+                                    stream.sourceType.displayLabel(),
+                                style = TvMaterialTheme.typography.bodyMedium
+                            )
+                            if (stream.sourceType == MediaStreamSourceType.DIRECT_URL &&
+                                !stream.url.isNullOrBlank()
+                            ) {
+                                TvButton(onClick = { onPlayStream(stream) }) {
+                                    TvText("Reproduzir")
+                                }
+                            } else {
+                                TvText("Esta fonte ainda não está disponível no player nativo.")
+                            }
+                        }
                     }
                 }
                 meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
