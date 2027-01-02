@@ -1,11 +1,13 @@
 package com.cinehub.exoplayer
 
+import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import java.io.EOFException
 import java.io.IOException
 import java.net.Proxy
@@ -41,6 +43,71 @@ internal object LocalMediaProxyUrlPolicy {
     }
 
     private const val LOOPBACK_HOST = "127.0.0.1"
+}
+
+
+/**
+ * Filters schemes before DefaultDataSource can route UDP, RTMP or inline data internally.
+ * HTTP is allowed only for our tokenized loopback proxy; remaining schemes are app-local.
+ */
+internal object LocalMediaSourceUriPolicy {
+    fun isAllowed(rawUri: String): Boolean = try {
+        val uri = URI(rawUri)
+        if (uri.isOpaque || uri.rawUserInfo != null) {
+            false
+        } else {
+            when (uri.scheme?.lowercase()) {
+                "http" -> LocalMediaProxyUrlPolicy.isAllowed(rawUri)
+                "file" -> uri.host == null && uri.rawAuthority == null
+                "content" -> !uri.host.isNullOrBlank()
+                "asset", "rawresource" -> uri.host == null && uri.rawAuthority == null
+                "android.resource" -> !uri.host.isNullOrBlank()
+                null -> uri.rawAuthority == null && uri.path?.startsWith('/') == true
+                else -> false
+            }
+        }
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/** App-local schemes are delegated; only a validated proxy token can reach the HTTP delegate. */
+@UnstableApi
+internal class LocalMediaOnlyDataSourceFactory(context: Context) : DataSource.Factory {
+    private val delegateFactory = DefaultDataSource.Factory(
+        context.applicationContext,
+        MediaProxyDataSourceFactory()
+    )
+
+    override fun createDataSource(): DataSource =
+        LocalMediaOnlyDataSource(delegateFactory.createDataSource())
+}
+
+@UnstableApi
+private class LocalMediaOnlyDataSource(
+    private val delegate: DataSource
+) : DataSource {
+    override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+        delegate.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        if (!LocalMediaSourceUriPolicy.isAllowed(dataSpec.uri.toString())) {
+            throw IOException("Esquema bloqueado: somente proxy local e recursos locais são aceitos.")
+        }
+        return delegate.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        delegate.read(buffer, offset, length)
+
+    override fun getUri(): Uri? = delegate.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = delegate.responseHeaders
+
+    override fun close() {
+        delegate.close()
+    }
 }
 
 /** Factory intentionally has no configurable host, DNS resolver, cookie jar or request headers. */
