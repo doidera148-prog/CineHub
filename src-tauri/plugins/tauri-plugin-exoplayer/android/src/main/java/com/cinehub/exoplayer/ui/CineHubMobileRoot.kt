@@ -28,13 +28,17 @@ internal fun CineHubMobileRoot() {
     val backStack = rememberNavBackStack(CineHubDestination.HOME)
     val selectedDestination = backStack.lastOrNull() as? CineHubDestination
         ?: CineHubDestination.HOME
+    val selectedNavigationDestination = when (selectedDestination) {
+        CineHubDestination.SERIES, CineHubDestination.ANIME -> CineHubDestination.HOME
+        else -> selectedDestination
+    }
 
     MaterialTheme {
         NavigationSuiteScaffold(
             navigationSuiteItems = {
                 mobileTopLevelDestinations.forEach { destination ->
                     item(
-                        selected = selectedDestination == destination,
+                        selected = selectedNavigationDestination == destination,
                         onClick = {
                             selectTopLevelDestination(backStack, destination)
                         },
@@ -87,7 +91,9 @@ internal fun CineHubMobileRoot() {
                     },
                     entryProvider = entryProvider {
                         entry<CineHubDestination> { destination ->
-                            MobileDestinationContent(destination)
+                            MobileDestinationContent(destination) { category ->
+                                selectTopLevelDestination(backStack, category)
+                            }
                         }
                     }
                 )

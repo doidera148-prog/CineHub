@@ -43,6 +43,20 @@ class CineHubDestinationTest {
     }
 
     @Test
+    fun homeHubProvidesAllMediaCategoriesWithoutExpandingMobileNavigation() {
+        assertEquals(
+            listOf(
+                CineHubDestination.MOVIES,
+                CineHubDestination.SERIES,
+                CineHubDestination.ANIME
+            ),
+            homeCategoryDestinations
+        )
+        assertTrue(homeCategoryDestinations.all { it in CineHubDestination.entries })
+        assertEquals(5, mobileTopLevelDestinations.size)
+    }
+
+    @Test
     fun selectingTopLevelDestinationReplacesTheRootWithoutGrowingTheStack() {
         val backStack = mutableListOf<NavKey>(
             CineHubDestination.HOME,

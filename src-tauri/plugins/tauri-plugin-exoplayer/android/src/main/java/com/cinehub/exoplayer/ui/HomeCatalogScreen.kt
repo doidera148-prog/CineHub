@@ -296,16 +296,20 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
 }
 
 private fun catalogKind(destination: CineHubDestination): String? = when (destination) {
-    CineHubDestination.HOME, CineHubDestination.MOVIES -> "movie"
+    CineHubDestination.MOVIES -> "movie"
     CineHubDestination.SERIES -> "series"
     CineHubDestination.ANIME -> "anime"
     else -> null
 }
 
 @Composable
-internal fun MobileDestinationContent(destination: CineHubDestination) {
+internal fun MobileDestinationContent(
+    destination: CineHubDestination,
+    onSelectCategory: (CineHubDestination) -> Unit
+) {
     val kind = catalogKind(destination)
     when {
+        destination == CineHubDestination.HOME -> MobileHomeHub(onSelectCategory)
         kind != null -> HomeCatalogScreen(kind, television = false)
         destination == CineHubDestination.ADDONS -> AddonManagementScreen()
         else -> Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -316,9 +320,13 @@ internal fun MobileDestinationContent(destination: CineHubDestination) {
 }
 
 @Composable
-internal fun TvDestinationContent(destination: CineHubDestination) {
+internal fun TvDestinationContent(
+    destination: CineHubDestination,
+    onSelectCategory: (CineHubDestination) -> Unit
+) {
     val kind = catalogKind(destination)
     when {
+        destination == CineHubDestination.HOME -> TvHomeHub(onSelectCategory)
         kind != null -> HomeCatalogScreen(kind, television = true)
         destination == CineHubDestination.ADDONS -> AddonManagementScreen()
         else -> Column(Modifier.fillMaxSize().padding(24.dp)) {

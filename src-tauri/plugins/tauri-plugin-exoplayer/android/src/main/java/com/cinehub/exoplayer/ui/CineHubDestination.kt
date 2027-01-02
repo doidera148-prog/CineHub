@@ -45,6 +45,12 @@ internal enum class CineHubDestination : NavKey {
         }
 }
 
+internal val homeCategoryDestinations = listOf(
+    CineHubDestination.MOVIES,
+    CineHubDestination.SERIES,
+    CineHubDestination.ANIME
+)
+
 internal val mobileTopLevelDestinations = listOf(
     CineHubDestination.HOME,
     CineHubDestination.MOVIES,

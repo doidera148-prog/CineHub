@@ -59,7 +59,9 @@ internal fun CineHubTvRoot() {
                 },
                 entryProvider = entryProvider {
                     entry<CineHubDestination> { destination ->
-                        TvDestinationContent(destination)
+                        TvDestinationContent(destination) { category ->
+                            selectTopLevelDestination(backStack, category)
+                        }
                     }
                 }
             )
