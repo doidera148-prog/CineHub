@@ -2,9 +2,10 @@ package com.cinehub.exoplayer
 
 import android.app.ActivityManager
 import android.content.Context
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -32,7 +33,12 @@ internal class Media3PlayerSession private constructor(
         fun createForNativeProxy(context: Context): Media3PlayerSession =
             create(
                 context,
-                DefaultMediaSourceFactory(MediaProxyDataSourceFactory())
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(
+                        context.applicationContext,
+                        MediaProxyDataSourceFactory()
+                    )
+                )
             )
 
         fun create(
