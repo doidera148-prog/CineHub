@@ -10,10 +10,10 @@ import androidx.annotation.MainThread
  * Player creation and release stay on Android's main thread. Replacing an item always releases the
  * previous player before allocating another decoder, surface or allocator.
  */
-@MainThread
 internal object Media3PlayerSessionOwner {
     private var activeSession: Media3PlayerSession? = null
 
+    @MainThread
     fun replaceWithProxyPlayback(context: Context): Media3PlayerSession {
         checkMainThread()
         activeSession?.release()
@@ -24,6 +24,7 @@ internal object Media3PlayerSessionOwner {
         }
     }
 
+    @MainThread
     fun release(session: Media3PlayerSession) {
         checkMainThread()
         if (activeSession === session) {
@@ -32,6 +33,7 @@ internal object Media3PlayerSessionOwner {
         session.release()
     }
 
+    @MainThread
     fun releaseActive() {
         checkMainThread()
         activeSession?.release()
