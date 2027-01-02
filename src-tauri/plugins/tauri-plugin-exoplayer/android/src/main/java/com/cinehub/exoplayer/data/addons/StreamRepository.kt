@@ -7,11 +7,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 private const val MAX_STREAM_OPTIONS = 50
+private const val MAX_STREAM_RESPONSE_BYTES = 1024 * 1024
 private const val MAX_PROXY_HEADERS = 32
 private const val MAX_PROXY_HEADER_BYTES = 8 * 1024
 private const val MAX_PROXY_HEADER_NAME_LENGTH = 128
@@ -70,8 +73,13 @@ internal class StreamRepository(
         id: String
     ): List<MediaStream> {
         val response = http.get(streamUrl(addon, type, id))
-        val rawJson = response.openStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
-        return parseMediaStreams(rawJson)
+        require(response.size <= MAX_STREAM_RESPONSE_BYTES) {
+            "Resposta de streams excede o limite de leitura."
+        }
+        return withContext(Dispatchers.Default) {
+            val rawJson = response.openStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parseMediaStreams(rawJson)
+        }
     }
 
     internal fun streamUrl(addon: InstalledAddon, type: String, id: String): String {
