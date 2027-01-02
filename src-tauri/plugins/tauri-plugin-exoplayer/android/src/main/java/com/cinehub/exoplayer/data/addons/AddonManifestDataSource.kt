@@ -146,6 +146,26 @@ internal fun parseAddonManifest(rawJson: String): AddonManifest {
     )
 }
 
+/**
+ * Mirrors the Stremio/Rust Manifest::supports contract. Detailed resource filters override
+ * manifest defaults; omitted filters inherit the top-level types and idPrefixes.
+ */
+internal fun AddonManifest.supportsResource(
+    resourceName: String,
+    type: String,
+    id: String
+): Boolean = resources.any { resource ->
+    if (resource.name != resourceName) {
+        false
+    } else {
+        val detailed = resource as? AddonResource.Detailed
+        val allowedTypes = detailed?.types ?: types
+        val allowedPrefixes = detailed?.idPrefixes ?: idPrefixes
+        allowedTypes.any { it == type } &&
+            (allowedPrefixes == null || allowedPrefixes.any { id.startsWith(it) })
+    }
+}
+
 private fun JsonObject.requiredString(key: String): String {
     val value = optionalString(key)
     return value?.takeIf(String::isNotBlank)

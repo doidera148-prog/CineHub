@@ -15,7 +15,7 @@ internal class MetaRepository(
     suspend fun fetchMeta(addon: InstalledAddon, type: String, id: String): MediaMeta {
         require(type.isNotBlank()) { "Tipo de mídia inválido." }
         require(id.isNotBlank()) { "Identificador de mídia inválido." }
-        require(addon.supportsMeta(type, id)) {
+        require(addon.manifest.supportsResource("meta", type, id)) {
             "Este addon não oferece metadados para este tipo de mídia."
         }
 
@@ -29,7 +29,7 @@ internal class MetaRepository(
     internal fun metaUrl(addon: InstalledAddon, type: String, id: String): String {
         require(type.isNotBlank()) { "Tipo de mídia inválido." }
         require(id.isNotBlank()) { "Identificador de mídia inválido." }
-        require(addon.supportsMeta(type, id)) {
+        require(addon.manifest.supportsResource("meta", type, id)) {
             "Este addon não oferece metadados para este tipo de mídia."
         }
 
@@ -43,18 +43,6 @@ internal class MetaRepository(
             .build()
             .toString()
     }
-
-    private fun InstalledAddon.supportsMeta(type: String, id: String): Boolean =
-        manifest.resources.any { resource ->
-            when (resource) {
-                is AddonResource.Name -> resource.name == "meta"
-                is AddonResource.Detailed -> resource.name == "meta" &&
-                    (resource.types == null || type in resource.types) &&
-                    (resource.idPrefixes == null || resource.idPrefixes.any { prefix ->
-                        id.startsWith(prefix)
-                    })
-            }
-        }
 
     private fun encodePathSegment(value: String): String = buildString {
         value.toByteArray(Charsets.UTF_8).forEach { byte ->
