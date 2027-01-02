@@ -138,7 +138,7 @@ private class MediaProxyDataSource(
     private var activeCall: Call? = null
     private var activeResponse: Response? = null
     private var inputStream: java.io.InputStream? = null
-    private var bytesRemaining = C.LENGTH_UNSET
+    private var bytesRemaining = LENGTH_UNSET
     private var transferHasStarted = false
 
     override fun open(dataSpec: DataSpec): Long {
@@ -149,7 +149,7 @@ private class MediaProxyDataSource(
         if (dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET || dataSpec.httpBody != null) {
             throw IOException("O proxy local aceita somente requisições GET.")
         }
-        if (dataSpec.position < 0L || dataSpec.length < C.LENGTH_UNSET) {
+        if (dataSpec.position < 0L || dataSpec.length < LENGTH_UNSET) {
             throw IOException("Range de mídia inválido.")
         }
         if (dataSpec.httpRequestHeaders.isNotEmpty()) {
@@ -202,7 +202,7 @@ private class MediaProxyDataSource(
             val availableBytes = if (responseLength >= 0L) {
                 (responseLength - skippedBytes).coerceAtLeast(0L)
             } else {
-                C.LENGTH_UNSET
+                LENGTH_UNSET
             }
             bytesRemaining = minKnownLength(dataSpec.length, availableBytes)
 
@@ -225,20 +225,20 @@ private class MediaProxyDataSource(
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
         val stream = inputStream ?: throw IOException("DataSource não está aberto.")
-        val requestedLength = if (bytesRemaining == C.LENGTH_UNSET) {
+        val requestedLength = if (bytesRemaining == LENGTH_UNSET) {
             length
         } else {
             minOf(length.toLong(), bytesRemaining).toInt()
         }
         val bytesRead = stream.read(buffer, offset, requestedLength)
         if (bytesRead == -1) {
-            if (bytesRemaining != C.LENGTH_UNSET && bytesRemaining > 0L) {
+            if (bytesRemaining != LENGTH_UNSET && bytesRemaining > 0L) {
                 throw EOFException("Proxy encerrou a resposta antes do tamanho anunciado.")
             }
             return C.RESULT_END_OF_INPUT
         }
 
-        if (bytesRemaining != C.LENGTH_UNSET) {
+        if (bytesRemaining != LENGTH_UNSET) {
             bytesRemaining -= bytesRead.toLong()
         }
         bytesTransferred(bytesRead)
@@ -260,8 +260,8 @@ private class MediaProxyDataSource(
             .url(dataSpec.uri.toString())
             .header("Accept-Encoding", "identity")
 
-        if (dataSpec.position > 0L || dataSpec.length != C.LENGTH_UNSET) {
-            val end = if (dataSpec.length == C.LENGTH_UNSET) {
+        if (dataSpec.position > 0L || dataSpec.length != LENGTH_UNSET) {
+            val end = if (dataSpec.length == LENGTH_UNSET) {
                 ""
             } else {
                 val exclusiveEnd = try {
@@ -299,7 +299,7 @@ private class MediaProxyDataSource(
         inputStream = null
         val response = activeResponse
         activeResponse = null
-        bytesRemaining = C.LENGTH_UNSET
+        bytesRemaining = LENGTH_UNSET
         try {
             stream?.close()
         } finally {
@@ -330,12 +330,13 @@ private class MediaProxyDataSource(
     }
 
     private fun minKnownLength(first: Long, second: Long): Long = when {
-        first == C.LENGTH_UNSET -> second
-        second == C.LENGTH_UNSET -> first
+        first == LENGTH_UNSET -> second
+        second == LENGTH_UNSET -> first
         else -> minOf(first, second)
     }
 
     private companion object {
+        const val LENGTH_UNSET = -1L
         const val SKIP_BUFFER_SIZE = 8 * 1024
         const val MAX_IGNORED_RANGE_SKIP_BYTES = 8L * 1024 * 1024
     }
