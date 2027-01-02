@@ -72,7 +72,7 @@ private class MediaProxyDataSource(
     private var activeResponse: Response? = null
     private var inputStream: java.io.InputStream? = null
     private var bytesRemaining = C.LENGTH_UNSET
-    private var transferStarted = false
+    private var transferHasStarted = false
 
     override fun open(dataSpec: DataSpec): Long {
         check(currentSpec == null) { "DataSource já está aberto." }
@@ -96,7 +96,7 @@ private class MediaProxyDataSource(
         if (dataSpec.length == 0L) {
             bytesRemaining = 0L
             transferStarted(dataSpec)
-            transferStarted = true
+            transferHasStarted = true
             return 0L
         }
 
@@ -122,6 +122,9 @@ private class MediaProxyDataSource(
 
             val stream = body.byteStream()
             val skippedBytes = if (response.code == 200 && dataSpec.position > 0L) {
+                if (dataSpec.position > MAX_IGNORED_RANGE_SKIP_BYTES) {
+                    throw IOException("Proxy não honrou o Range e o avanço solicitado é excessivo.")
+                }
                 skipFully(stream, dataSpec.position)
                 dataSpec.position
             } else {
@@ -211,11 +214,13 @@ private class MediaProxyDataSource(
     }
 
     private fun validateContentRange(response: Response, expectedStart: Long) {
-        val actualStart = response.header("Content-Range")
-            ?.substringAfter("bytes ", missingDelimiterValue = "")
-            ?.substringBefore('-')
-            ?.toLongOrNull()
-        if (actualStart != null && actualStart != expectedStart) {
+        val contentRange = response.header("Content-Range")
+            ?: throw IOException("Proxy retornou HTTP 206 sem Content-Range.")
+        val actualStart = contentRange
+            .substringAfter("bytes ", missingDelimiterValue = "")
+            .substringBefore('-')
+            .toLongOrNull()
+        if (actualStart != expectedStart) {
             throw IOException("Proxy retornou um intervalo de mídia inesperado.")
         }
     }
@@ -223,14 +228,22 @@ private class MediaProxyDataSource(
     private fun closeResources() {
         activeCall?.cancel()
         activeCall = null
-        inputStream?.close()
+        val stream = inputStream
         inputStream = null
-        activeResponse?.close()
+        val response = activeResponse
         activeResponse = null
         bytesRemaining = C.LENGTH_UNSET
-        if (transferStarted) {
-            transferStarted = false
-            transferEnded()
+        try {
+            stream?.close()
+        } finally {
+            try {
+                response?.close()
+            } finally {
+                if (transferHasStarted) {
+                    transferHasStarted = false
+                    transferEnded()
+                }
+            }
         }
     }
 
@@ -257,5 +270,6 @@ private class MediaProxyDataSource(
 
     private companion object {
         const val SKIP_BUFFER_SIZE = 8 * 1024
+        const val MAX_IGNORED_RANGE_SKIP_BYTES = 8L * 1024 * 1024
     }
 }
