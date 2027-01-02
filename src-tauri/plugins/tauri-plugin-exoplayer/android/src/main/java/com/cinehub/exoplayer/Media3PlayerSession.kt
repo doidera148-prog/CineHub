@@ -4,7 +4,9 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -26,6 +28,13 @@ internal class Media3PlayerSession private constructor(
     }
 
     companion object {
+        @OptIn(UnstableApi::class)
+        fun createForNativeProxy(context: Context): Media3PlayerSession =
+            create(
+                context,
+                DefaultMediaSourceFactory(MediaProxyDataSourceFactory())
+            )
+
         fun create(
             context: Context,
             mediaSourceFactory: MediaSource.Factory
