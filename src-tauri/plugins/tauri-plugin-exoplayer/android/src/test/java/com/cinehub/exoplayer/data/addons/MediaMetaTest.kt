@@ -73,6 +73,23 @@ class MediaMetaTest {
     }
 
     @Test
+    fun parsesSingleMetaEnvelopeAndRejectsMissingOrMismatchedEnvelope() {
+        val meta = parseMediaMetaResponse(
+            """{"meta":{"id":"tt123","type":"movie","name":"Example","genres":["Drama"]}}"""
+        )
+
+        assertEquals("tt123", meta.id)
+        assertEquals("Example", meta.name)
+        assertEquals(listOf("Drama"), meta.genres)
+        assertThrows(IllegalArgumentException::class.java) {
+            parseMediaMetaResponse("""{"metas":[]}""")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseMediaMetaResponse("""[]""")
+        }
+    }
+
+    @Test
     fun preservesEmptyCatalogFallbackAndRejectsInvalidEnvelope() {
         assertTrue(parseMediaMetaCatalog("""{"metas":{}}""").isEmpty())
         assertTrue(parseMediaMetaCatalog("""{"other":[]}""").isEmpty())
