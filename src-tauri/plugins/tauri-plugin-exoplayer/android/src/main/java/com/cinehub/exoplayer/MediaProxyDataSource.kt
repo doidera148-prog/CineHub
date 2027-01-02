@@ -1,0 +1,261 @@
+package com.cinehub.exoplayer
+
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import java.io.EOFException
+import java.io.IOException
+import java.net.Proxy
+import java.net.URI
+import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+
+/**
+ * Accepts only tokenized URLs served by this process' loopback media proxy.
+ *
+ * Addon URLs and addon-provided headers must never be passed to this data source. The Rust proxy
+ * owns remote DNS, redirect validation, credentials and HLS child-token isolation.
+ */
+internal object LocalMediaProxyUrlPolicy {
+    private val mediaPath = Regex("/media/[0-9a-fA-F]{32}")
+
+    fun isAllowed(rawUrl: String): Boolean = try {
+        val uri = URI(rawUrl)
+        !uri.isOpaque &&
+            uri.scheme == "http" &&
+            uri.host == LOOPBACK_HOST &&
+            uri.port in 1..65_535 &&
+            uri.rawUserInfo == null &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null &&
+            uri.rawPath == uri.path &&
+            mediaPath.matches(uri.path.orEmpty())
+    } catch (_: Exception) {
+        false
+    }
+
+    private const val LOOPBACK_HOST = "127.0.0.1"
+}
+
+/** Factory intentionally has no configurable host, DNS resolver, cookie jar or request headers. */
+@UnstableApi
+internal class MediaProxyDataSourceFactory(
+    private val client: OkHttpClient = defaultClient()
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource = MediaProxyDataSource(client)
+
+    private companion object {
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+    }
+}
+
+@UnstableApi
+private class MediaProxyDataSource(
+    private val client: OkHttpClient
+) : BaseDataSource(/* isNetwork= */ true) {
+    private var currentSpec: DataSpec? = null
+    private var activeCall: Call? = null
+    private var activeResponse: Response? = null
+    private var inputStream: java.io.InputStream? = null
+    private var bytesRemaining = C.LENGTH_UNSET
+    private var transferStarted = false
+
+    override fun open(dataSpec: DataSpec): Long {
+        check(currentSpec == null) { "DataSource já está aberto." }
+        if (!LocalMediaProxyUrlPolicy.isAllowed(dataSpec.uri.toString())) {
+            throw IOException("Media3 só pode abrir URLs do proxy local do CineHub.")
+        }
+        if (dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET || dataSpec.httpBody != null) {
+            throw IOException("O proxy local aceita somente requisições GET.")
+        }
+        if (dataSpec.position < 0L || dataSpec.length < C.LENGTH_UNSET) {
+            throw IOException("Range de mídia inválido.")
+        }
+        if (dataSpec.httpRequestHeaders.isNotEmpty()) {
+            throw IOException(
+                "Cabeçalhos de addon devem ser aplicados exclusivamente pelo proxy Rust."
+            )
+        }
+
+        currentSpec = dataSpec
+        transferInitializing(dataSpec)
+        if (dataSpec.length == 0L) {
+            bytesRemaining = 0L
+            transferStarted(dataSpec)
+            transferStarted = true
+            return 0L
+        }
+
+        try {
+            val request = buildRequest(dataSpec)
+            val call = client.newCall(request)
+            activeCall = call
+            val response = call.execute()
+            activeResponse = response
+
+            if (response.code in 300..399) {
+                throw IOException("Redirecionamento inesperado recebido do proxy local.")
+            }
+            if (response.code !in 200..299) {
+                throw IOException("Proxy local retornou HTTP ${response.code}.")
+            }
+
+            val body = response.body ?: throw IOException("Resposta do proxy sem corpo.")
+            val responseLength = body.contentLength()
+            if (response.code == 206) {
+                validateContentRange(response, dataSpec.position)
+            }
+
+            val stream = body.byteStream()
+            val skippedBytes = if (response.code == 200 && dataSpec.position > 0L) {
+                skipFully(stream, dataSpec.position)
+                dataSpec.position
+            } else {
+                0L
+            }
+            inputStream = stream
+
+            val availableBytes = if (responseLength >= 0L) {
+                (responseLength - skippedBytes).coerceAtLeast(0L)
+            } else {
+                C.LENGTH_UNSET
+            }
+            bytesRemaining = minKnownLength(dataSpec.length, availableBytes)
+
+            transferStarted(dataSpec)
+            transferStarted = true
+            return bytesRemaining
+        } catch (error: Exception) {
+            closeResources()
+            currentSpec = null
+            if (error is IOException) throw error
+            throw IOException("Falha ao abrir mídia pelo proxy local.", error)
+        }
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        require(offset >= 0 && length >= 0 && offset + length <= buffer.size) {
+            "Intervalo de leitura inválido."
+        }
+        if (length == 0) return 0
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+
+        val stream = inputStream ?: throw IOException("DataSource não está aberto.")
+        val requestedLength = if (bytesRemaining == C.LENGTH_UNSET) {
+            length
+        } else {
+            minOf(length.toLong(), bytesRemaining).toInt()
+        }
+        val bytesRead = stream.read(buffer, offset, requestedLength)
+        if (bytesRead == -1) {
+            if (bytesRemaining != C.LENGTH_UNSET && bytesRemaining > 0L) {
+                throw EOFException("Proxy encerrou a resposta antes do tamanho anunciado.")
+            }
+            return C.RESULT_END_OF_INPUT
+        }
+
+        if (bytesRemaining != C.LENGTH_UNSET) {
+            bytesRemaining -= bytesRead.toLong()
+        }
+        bytesTransferred(bytesRead)
+        return bytesRead
+    }
+
+    override fun getUri(): Uri? = currentSpec?.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        activeResponse?.headers?.toMultimap().orEmpty()
+
+    override fun close() {
+        closeResources()
+        currentSpec = null
+    }
+
+    private fun buildRequest(dataSpec: DataSpec): Request {
+        val builder = Request.Builder()
+            .url(dataSpec.uri.toString())
+            .header("Accept-Encoding", "identity")
+
+        if (dataSpec.position > 0L || dataSpec.length != C.LENGTH_UNSET) {
+            val end = if (dataSpec.length == C.LENGTH_UNSET) {
+                ""
+            } else {
+                val exclusiveEnd = try {
+                    Math.addExact(dataSpec.position, dataSpec.length)
+                } catch (_: ArithmeticException) {
+                    throw IOException("Range de mídia excede o limite de 64 bits.")
+                }
+                if (exclusiveEnd <= dataSpec.position) {
+                    throw IOException("Range de mídia inválido.")
+                }
+                (exclusiveEnd - 1L).toString()
+            }
+            builder.header("Range", "bytes=${dataSpec.position}-$end")
+        }
+
+        return builder.get().build()
+    }
+
+    private fun validateContentRange(response: Response, expectedStart: Long) {
+        val actualStart = response.header("Content-Range")
+            ?.substringAfter("bytes ", missingDelimiterValue = "")
+            ?.substringBefore('-')
+            ?.toLongOrNull()
+        if (actualStart != null && actualStart != expectedStart) {
+            throw IOException("Proxy retornou um intervalo de mídia inesperado.")
+        }
+    }
+
+    private fun closeResources() {
+        activeCall?.cancel()
+        activeCall = null
+        inputStream?.close()
+        inputStream = null
+        activeResponse?.close()
+        activeResponse = null
+        bytesRemaining = C.LENGTH_UNSET
+        if (transferStarted) {
+            transferStarted = false
+            transferEnded()
+        }
+    }
+
+    private fun skipFully(stream: java.io.InputStream, bytesToSkip: Long) {
+        var remaining = bytesToSkip
+        val buffer = ByteArray(SKIP_BUFFER_SIZE)
+        while (remaining > 0L) {
+            val skipped = stream.skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+            } else {
+                val read = stream.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                if (read == -1) throw EOFException("Range inicia após o fim do recurso.")
+                remaining -= read.toLong()
+            }
+        }
+    }
+
+    private fun minKnownLength(first: Long, second: Long): Long = when {
+        first == C.LENGTH_UNSET -> second
+        second == C.LENGTH_UNSET -> first
+        else -> minOf(first, second)
+    }
+
+    private companion object {
+        const val SKIP_BUFFER_SIZE = 8 * 1024
+    }
+}
