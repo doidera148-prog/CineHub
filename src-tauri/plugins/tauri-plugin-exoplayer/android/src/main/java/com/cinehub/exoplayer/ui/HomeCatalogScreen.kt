@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.cinehub.exoplayer.data.addons.MediaMeta
+import com.cinehub.exoplayer.data.addons.MetaRepository
+import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.Card as TvCard
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.Text as TvText
@@ -47,13 +49,17 @@ internal data class HomeCatalogUiState(
     val metas: List<MediaMeta> = emptyList(),
     val isLoading: Boolean = true,
     val isFetching: Boolean = false,
+    val selectedMeta: MediaMeta? = null,
+    val isLoadingDetails: Boolean = false,
+    val detailError: String? = null,
     val error: String? = null
 )
 
 internal class HomeCatalogViewModel(
     private val kind: String,
     private val loadInstalled: suspend () -> List<InstalledAddon>,
-    private val repository: HomeCatalogRepository = HomeCatalogRepository()
+    private val repository: HomeCatalogRepository = HomeCatalogRepository(),
+    private val metaRepository: MetaRepository = MetaRepository()
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeCatalogUiState())
     val state = mutableState.asStateFlow()
@@ -63,6 +69,7 @@ internal class HomeCatalogViewModel(
     private var requestGeneration = 0L
     private var refreshJob: Job? = null
     private var catalogJob: Job? = null
+    private var detailJob: Job? = null
 
     init { refresh() }
 
@@ -70,6 +77,7 @@ internal class HomeCatalogViewModel(
         val generation = ++requestGeneration
         refreshJob?.cancel()
         catalogJob?.cancel()
+        detailJob?.cancel()
         mutableState.update {
             it.copy(
                 catalogs = emptyList(),
@@ -77,6 +85,9 @@ internal class HomeCatalogViewModel(
                 metas = emptyList(),
                 isLoading = true,
                 isFetching = false,
+                selectedMeta = null,
+                isLoadingDetails = false,
+                detailError = null,
                 error = null
             )
         }
@@ -106,8 +117,17 @@ internal class HomeCatalogViewModel(
         // late responses from replacing the currently selected catalog.
         val generation = ++requestGeneration
         catalogJob?.cancel()
+        detailJob?.cancel()
         mutableState.update {
-            it.copy(selectedCatalog = catalog, metas = emptyList(), isFetching = true, error = null)
+            it.copy(
+                selectedCatalog = catalog,
+                metas = emptyList(),
+                selectedMeta = null,
+                isFetching = true,
+                isLoadingDetails = false,
+                detailError = null,
+                error = null
+            )
         }
         catalogJob = viewModelScope.launch {
             try {
@@ -125,6 +145,43 @@ internal class HomeCatalogViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun selectMeta(meta: MediaMeta) {
+        val catalog = mutableState.value.selectedCatalog ?: return
+        val generation = ++requestGeneration
+        detailJob?.cancel()
+        mutableState.update {
+            it.copy(selectedMeta = null, isLoadingDetails = true, detailError = null)
+        }
+        detailJob = viewModelScope.launch {
+            try {
+                val type = meta.type ?: catalog.type
+                val details = metaRepository.fetchMeta(catalog.addon, type, meta.id)
+                if (generation != requestGeneration) return@launch
+                mutableState.update {
+                    it.copy(selectedMeta = details, isLoadingDetails = false)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (generation != requestGeneration) return@launch
+                mutableState.update {
+                    it.copy(
+                        isLoadingDetails = false,
+                        detailError = error.message ?: "Não foi possível carregar os detalhes."
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeDetails() {
+        ++requestGeneration
+        detailJob?.cancel()
+        mutableState.update {
+            it.copy(selectedMeta = null, isLoadingDetails = false, detailError = null)
         }
     }
 }
@@ -153,7 +210,9 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         TvHomeCatalogContent(
             kind = kind,
             state = state,
-            onSelectCatalog = screenModel::selectCatalog
+            onSelectCatalog = screenModel::selectCatalog,
+            onSelectMeta = screenModel::selectMeta,
+            onCloseDetails = screenModel::closeDetails
         )
         return
     }
@@ -203,13 +262,26 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
                 }
             }
         }
-        if (state.isFetching) CircularProgressIndicator()
+        if (state.isFetching || state.isLoadingDetails) CircularProgressIndicator()
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        state.selectedCatalog?.let {
-            Text("Resultados: ${it.title}", style = MaterialTheme.typography.titleLarge)
-        }
-        state.metas.forEach { meta ->
-            Text(meta.name ?: meta.id, style = MaterialTheme.typography.bodyLarge)
+        state.detailError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.selectedMeta?.let { meta ->
+            Button(onClick = screenModel::closeDetails) { Text("Voltar aos resultados") }
+            Text(meta.name ?: meta.id, style = MaterialTheme.typography.headlineMedium)
+            meta.releaseInfo?.let { Text(it) }
+            meta.imdbRating?.let { Text("IMDb: $it") }
+            meta.runtime?.let { Text(it) }
+            if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" • "))
+            meta.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        } ?: run {
+            state.selectedCatalog?.let {
+                Text("Resultados: ${it.title}", style = MaterialTheme.typography.titleLarge)
+            }
+            state.metas.forEach { meta ->
+                Button(onClick = { screenModel.selectMeta(meta) }) {
+                    Text(meta.name ?: meta.id)
+                }
+            }
         }
     }
 }
@@ -251,7 +323,9 @@ internal fun TvDestinationContent(destination: CineHubDestination) {
 private fun TvHomeCatalogContent(
     kind: String,
     state: HomeCatalogUiState,
-    onSelectCatalog: (HomeCatalog) -> Unit
+    onSelectCatalog: (HomeCatalog) -> Unit,
+    onSelectMeta: (MediaMeta) -> Unit,
+    onCloseDetails: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp),
@@ -310,37 +384,41 @@ private fun TvHomeCatalogContent(
                 }
             }
         }
-        if (state.isFetching) {
-            CircularProgressIndicator()
-        }
-        state.error?.let {
-            TvText(it, color = TvMaterialTheme.colorScheme.error)
-        }
-        state.selectedCatalog?.let { selected ->
-            TvText(
-                "Resultados: ${selected.title}",
-                style = TvMaterialTheme.typography.headlineSmall
-            )
-        }
-        if (state.metas.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
-                items(
-                    items = state.metas,
-                    key = MediaMeta::id
-                ) { meta ->
-                    Column(
-                        modifier = Modifier.width(240.dp).padding(20.dp)
-                    ) {
-                        TvText(
-                            meta.name ?: meta.id,
-                            style = TvMaterialTheme.typography.titleMedium
-                        )
-                        meta.releaseInfo?.let { release ->
-                            TvText(release, style = TvMaterialTheme.typography.bodySmall)
+        if (state.isFetching || state.isLoadingDetails) CircularProgressIndicator()
+        state.error?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
+        state.detailError?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
+        state.selectedMeta?.let { meta ->
+            TvButton(onClick = onCloseDetails) { TvText("Voltar aos resultados") }
+            TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.displaySmall)
+            meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
+            meta.imdbRating?.let { TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge) }
+            meta.runtime?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
+            if (meta.genres.isNotEmpty()) {
+                TvText(meta.genres.joinToString(" • "), style = TvMaterialTheme.typography.bodyMedium)
+            }
+            meta.description?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
+        } ?: run {
+            state.selectedCatalog?.let { selected ->
+                TvText("Resultados: ${selected.title}", style = TvMaterialTheme.typography.headlineSmall)
+            }
+            if (state.metas.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp)
+                ) {
+                    items(items = state.metas, key = MediaMeta::id) { meta ->
+                        TvCard(
+                            onClick = { onSelectMeta(meta) },
+                            modifier = Modifier.width(240.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.titleMedium)
+                                meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodySmall) }
+                            }
                         }
                     }
                 }
