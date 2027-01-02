@@ -3,7 +3,8 @@
 //! O backend (este crate) fala com os addons pelo protocolo do Stremio e expõe comandos
 //! que a interface web chama via `invoke`. Roda no Windows, macOS, Linux, Android e Google TV.
 
-pub mod addon;
+#[cfg(target_os = "android")]
+mod android_bridge;
 pub mod commands;
 pub mod diag;
 pub mod image_proxy;
@@ -11,7 +12,6 @@ pub mod kodi;
 pub mod media_proxy;
 pub mod player;
 pub mod skip;
-pub mod store;
 pub mod torrent;
 pub mod updater_commands;
 
@@ -20,6 +20,8 @@ use std::sync::Arc;
 
 use tauri::Manager;
 use tokio::sync::{watch, Mutex, RwLock};
+
+pub use cinehub_core::{addon, store};
 
 use addon::Installed;
 
@@ -45,17 +47,22 @@ pub struct AppState {
 }
 
 /// Addons padrão instalados automaticamente quando ainda não estão na lista.
+#[cfg(not(target_os = "android"))]
 const DEFAULT_ADDON: &str = "https://v3-cinemeta.strem.io/manifest.json";
+#[cfg(not(target_os = "android"))]
 const DEFAULT_ANIME_ADDON: &str = "https://animestream-addon.keypop3750.workers.dev/manifest.json";
+#[cfg(not(target_os = "android"))]
 const LEGACY_DEFAULT_ANIME_ADDONS: &[&str] = &[
     "https://victorgveloso.github.io/animes-season-addon/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22search%22%3A%22on%22%7D/manifest.json",
     "https://1fe84bc728af-stremio-anime-catalogs.baby-beamup.club/%7B%22cinemeta%22%3A%22on%22%2C%22search%22%3A%22on%22%2C%22myanimelist_top-all-time%22%3A%22on%22%2C%22myanimelist_top-airing%22%3A%22on%22%2C%22myanimelist_popular%22%3A%22on%22%2C%22myanimelist_most-favorited%22%3A%22on%22%2C%22anilist_trending-now%22%3A%22on%22%2C%22anilist_popular-this-season%22%3A%22on%22%2C%22anilist_upcoming-next-season%22%3A%22on%22%2C%22anilist_all-time-popular%22%3A%22on%22%2C%22anilist_top-anime%22%3A%22on%22%2C%22kitsu_top-airing%22%3A%22on%22%2C%22kitsu_most-popular%22%3A%22on%22%2C%22kitsu_highest-rated%22%3A%22on%22%2C%22kitsu_newest%22%3A%22on%22%2C%22anisearch_top-all-time%22%3A%22on%22%2C%22anisearch_trending%22%3A%22on%22%2C%22anisearch_popular%22%3A%22on%22%2C%22livechart_popular%22%3A%22on%22%2C%22notifymoe_airing-now%22%3A%22on%22%7D/manifest.json",
 ];
+#[cfg(not(target_os = "android"))]
 const DEFAULT_TORRENTIO_ADDON: &str = "https://torrentio.strem.fun/manifest.json";
 
 /// Confere o contrato mínimo do AnimeStream antes de remover o addon anterior.
+#[cfg(not(target_os = "android"))]
 fn valid_default_anime_manifest(manifest: &addon::Manifest) -> bool {
     let has_resource = |name: &str| {
         manifest.resources.iter().any(|resource| match resource {
@@ -77,6 +84,7 @@ fn valid_default_anime_manifest(manifest: &addon::Manifest) -> bool {
 
 /// Atualiza a instalação padrão e remove somente URLs legadas explicitamente conhecidas.
 /// A função só é chamada depois que o novo manifesto foi baixado e validado.
+#[cfg(not(target_os = "android"))]
 fn upsert_default_addon(
     list: &mut Vec<Installed>,
     addon_url: &str,
@@ -113,6 +121,7 @@ fn upsert_default_addon(
 /// Instala um addon padrão com novas tentativas (espera crescente), pois a rede pode não
 /// estar pronta logo ao abrir o app. A verificação é individual para não sobrescrever addons
 /// instalados pelo usuário nem duplicar uma instalação existente.
+#[cfg(not(target_os = "android"))]
 async fn install_default_addon(
     handle: tauri::AppHandle,
     addon_url: &'static str,
@@ -207,6 +216,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let store_path = data_dir.join("addons.json");
             let installed = store::load(&store_path)?;
+            #[cfg(not(target_os = "android"))]
             let needs_cinemeta = !installed.iter().any(|a| a.transport_url == DEFAULT_ADDON);
             // O manifesto padrão de anime pode mudar sem alterar a versão publicada.
             // Sempre o revalidamos em segundo plano; falhas de rede preservam a instalação local.
@@ -239,33 +249,41 @@ pub fn run() {
                 image_proxy: tokio::sync::OnceCell::new(),
             });
 
-            if needs_cinemeta {
+            #[cfg(target_os = "android")]
+            android_bridge::initialize(app.handle().clone()).map_err(std::io::Error::other)?;
+
+            // Addon persistence is owned by Kotlin on Android. Rust starts with the
+            // persisted snapshot and exposes only the in-memory catalog consumer.
+            #[cfg(not(target_os = "android"))]
+            {
+                if needs_cinemeta {
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(install_default_addon(
+                        handle,
+                        DEFAULT_ADDON,
+                        "Cinemeta",
+                        &[],
+                    ));
+                }
+                // Atualiza o AnimeStream em toda inicialização, sem bloquear a Home.
+                // install_default_addon só remove URLs legadas após validar o novo manifesto.
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(install_default_addon(
                     handle,
-                    DEFAULT_ADDON,
-                    "Cinemeta",
+                    DEFAULT_ANIME_ADDON,
+                    "AnimeStream",
+                    LEGACY_DEFAULT_ANIME_ADDONS,
+                ));
+                // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
+                // A comparação integral evita manter types/idPrefixes/resources obsoletos.
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(install_default_addon(
+                    handle,
+                    DEFAULT_TORRENTIO_ADDON,
+                    "Torrentio",
                     &[],
                 ));
             }
-            // Atualiza o AnimeStream em toda inicialização, sem bloquear a Home.
-            // install_default_addon só remove URLs legadas após validar o novo manifesto.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(install_default_addon(
-                handle,
-                DEFAULT_ANIME_ADDON,
-                "AnimeStream",
-                LEGACY_DEFAULT_ANIME_ADDONS,
-            ));
-            // Atualiza o manifesto do Torrentio em segundo plano em cada inicialização.
-            // A comparação integral evita manter types/idPrefixes/resources obsoletos.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(install_default_addon(
-                handle,
-                DEFAULT_TORRENTIO_ADDON,
-                "Torrentio",
-                &[],
-            ));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -295,7 +313,6 @@ pub fn run() {
             kodi::kodi_browse,
             kodi::kodi_play,
             diag::log_event,
-            diag::compose_init_trace,
             diag::diagnostics_text,
             diag::save_diagnostics,
             player::player_play,
@@ -358,7 +375,7 @@ pub fn run() {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "android")))]
 mod anime_default_tests {
     use super::*;
 

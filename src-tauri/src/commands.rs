@@ -120,6 +120,7 @@ pub async fn check_addon_manifest(
 }
 
 /// Só publica a nova lista em memória depois que o arquivo foi gravado com sucesso.
+#[cfg(not(target_os = "android"))]
 fn persist_snapshot(
     path: &std::path::Path,
     current: &mut Vec<Installed>,
@@ -131,6 +132,7 @@ fn persist_snapshot(
 }
 
 /// Prepara uma nova lista sem modificar o estado atual; a persistência é feita pelo chamador.
+#[cfg(not(target_os = "android"))]
 fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<Installed>, String> {
     if let Some(other) = current.iter().find(|addon| {
         addon.manifest.id == installed.manifest.id && addon.transport_url != installed.transport_url
@@ -146,6 +148,13 @@ fn install_snapshot(current: &[Installed], installed: Installed) -> Result<Vec<I
     Ok(snapshot)
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn install_addon(_state: State<'_, AppState>, _url: String) -> Result<Value, String> {
+    Err("instalação de addons pertence ao repositório Kotlin no Android".into())
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let url = normalize_url(&url)?;
@@ -175,6 +184,13 @@ pub async fn install_addon(state: State<'_, AppState>, url: String) -> Result<Va
     Ok(json!({ "ok": true, "name": installed.manifest.name }))
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn remove_addon(_state: State<'_, AppState>, _url: String) -> Result<Value, String> {
+    Err("remoção de addons pertence ao repositório Kotlin no Android".into())
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub async fn remove_addon(state: State<'_, AppState>, url: String) -> Result<Value, String> {
     let _save = state.save_lock.lock().await;
@@ -209,13 +225,12 @@ pub async fn home(state: State<'_, AppState>, kind: String) -> Result<Value, Str
 
 /// Lista os catálogos elegíveis sem aguardar chamadas HTTP; a interface busca cada trilho
 /// individualmente e pode exibi-lo assim que o addon responder.
-#[tauri::command]
-pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+pub async fn home_catalogs_for_state(state: &AppState, kind: &str) -> Result<Value, String> {
     let addons: Vec<Installed> = state.addons.read().await.clone();
     let mut rows: Vec<Value> = Vec::new();
     for addon in &addons {
         for catalog in &addon.manifest.catalogs {
-            if catalog_matches_kind(addon, catalog, &kind) && !catalog.requires_extra() {
+            if catalog_matches_kind(addon, catalog, kind) && !catalog.requires_extra() {
                 rows.push(json!({
                     "title": catalog.name.clone().unwrap_or_else(|| catalog.id.clone()),
                     "addon": addon.manifest.name.clone(),
@@ -230,6 +245,11 @@ pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<V
         }
     }
     Ok(json!({ "rows": rows }))
+}
+
+#[tauri::command]
+pub async fn home_catalogs(state: State<'_, AppState>, kind: String) -> Result<Value, String> {
+    home_catalogs_for_state(&state, &kind).await
 }
 
 /// Addons de anime frequentemente publicam seus catálogos usando o tipo Stremio
@@ -745,12 +765,12 @@ pub async fn subtitle(state: State<'_, AppState>, url: String) -> Result<String,
 
 /// Cria uma URL local temporária para uma fonte HTTP progressiva.
 /// Torrent não passa por este comando; HLS é recusado até a reescrita integral das playlists.
-#[tauri::command]
-pub async fn media_proxy_url(
-    state: State<'_, AppState>,
-    url: String,
-    behavior_hints: Option<Value>,
-    mime_type: Option<String>,
+/// Registra mídia usando a mesma instância e política do proxy para Tauri e JNI Android.
+pub async fn media_proxy_url_for_state(
+    state: &AppState,
+    url: &str,
+    behavior_hints: Option<&Value>,
+    mime_type: Option<&str>,
 ) -> Result<String, String> {
     let proxy = state
         .media_proxy
@@ -758,18 +778,30 @@ pub async fn media_proxy_url(
         .await
         .as_ref()
         .map_err(Clone::clone)?;
-    proxy
-        .register(&url, behavior_hints.as_ref(), mime_type.as_deref())
-        .await
+    proxy.register(url, behavior_hints, mime_type).await
 }
 
-/// Revoga a URL local de mídia e todos os recursos HLS filhos da reprodução.
 #[tauri::command]
-pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
+pub async fn media_proxy_url(
+    state: State<'_, AppState>,
+    url: String,
+    behavior_hints: Option<Value>,
+    mime_type: Option<String>,
+) -> Result<String, String> {
+    media_proxy_url_for_state(&state, &url, behavior_hints.as_ref(), mime_type.as_deref()).await
+}
+
+/// Revoga uma URL local de mídia e todos os recursos HLS filhos da reprodução.
+pub async fn media_proxy_close_for_state(state: &AppState, url: &str) -> Result<(), String> {
     if let Some(Ok(proxy)) = state.media_proxy.get() {
-        proxy.unregister(&url).await?;
+        proxy.unregister(url).await?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
+    media_proxy_close_for_state(&state, &url).await
 }
 
 /// Registra posters e backgrounds em lote no proxy de imagens seguro.

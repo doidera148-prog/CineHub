@@ -6,9 +6,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ## Plataformas
 
-- **Android e Google TV:** APK único, com interface nativa Compose for TV e player Media3/ExoPlayer.
-  A navegação D-pad e o foco são controlados pelo Compose; a navegação legada do WebView fica
-  desativada enquanto a superfície nativa está ativa.
+- **Android e Google TV:** APK único com runtime Tauri/WebView isolado e motor de reprodução Media3/ExoPlayer. A interface Android/Google TV anterior (Compose, Home, navegação, foco e controles visuais) foi removida para reconstrução. Até a nova interface existir, o WebView Android não carrega a UI web antiga.
 - **Windows:** o build de release inclui libmpv/FFmpeg e usa WebView2 com DirectComposition para compor a interface e a superfície de vídeo na mesma janela. O build com a feature `mpv` ativa esse caminho por padrão; `CINEHUB_DISABLE_WEBVIEW2_COMPOSITION=1` força o host HWND convencional para diagnóstico. Builds locais sem a feature `mpv` usam o player do WebView.
 - **Linux e macOS:** pacotes desktop Tauri; reprodução pelo player disponível no WebView quando o player nativo não está habilitado.
 - **iOS:** não é alvo de build nem de teste.
@@ -32,7 +30,7 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 
 ### Reprodução
 
-- **Android/Google TV:** player nativo baseado em AndroidX Media3/ExoPlayer, com seleção manual de áudio, seleção e desativação de legendas, preferência por português, controle por D-pad e ações para pular segmentos quando disponíveis.
+- **Android/Google TV:** o motor nativo AndroidX Media3/ExoPlayer permanece no plugin. A integração visual antiga com a interface Compose foi removida; os novos controles e fluxos de reprodução ainda serão reconstruídos.
 - **Windows:** player nativo libmpv/FFmpeg, sem limitar a escolha pela extensão do arquivo. O renderizador D3D11 apresenta o vídeo em uma swap chain compartilhada com a árvore DirectComposition do WebView2; os controles HTML do CineHub incluem pausa, busca, volume, mudo, tela cheia e seleção de faixas de áudio/legenda. A recuperação automática após perda do dispositivo D3D11 faz uma única tentativa por reprodução.
 - **Linux e macOS:** player baseado em Video.js/WebView; o player nativo só é usado se estiver habilitado em uma compilação específica.
 - Proxy HTTP local para streams HTTP/HTTPS, com suporte a respostas em blocos, solicitações Range e reescrita de playlists HLS e seus recursos filhos.
@@ -46,13 +44,12 @@ Aplicativo de mídia multiplataforma, escrito em Rust + Tauri 2, com interface e
 - Tokens de streaming separados por seleção de episódio para evitar que requisições HTTP antigas passem a apontar para o episódio recém-selecionado.
 - Estatísticas de rede incluem estado, velocidade, peers e progresso.
 
-### Google TV e controle remoto
+### Android e Google TV — reconstrução da interface
 
-- Layout de sala de estar com menu lateral, cartazes maiores e alvos de foco ampliados.
-- Navegação por setas/DPAD e ativação por OK.
-- Navegação direcional considera alinhamento e proximidade para reduzir saltos diagonais.
-- O botão Voltar fecha primeiro o teclado de busca, diálogos ou player antes de sair da tela/aplicativo.
-- O player nativo ExoPlayer oferece controles acessíveis pelo controle remoto.
+- A interface antiga foi retirada integralmente do fluxo Android: Home, catálogos, pesquisa, detalhes, addons, biblioteca, configurações, foco e navegação D-pad.
+- Android/Tauri carrega somente telemetria, diagnóstico do atualizador e `web/android-runtime.js`; o HTML da UI desktop permanece inerte e é removido do DOM nesse caminho.
+- O manifesto e o patch Leanback continuam configurando o APK como compatível com Google TV. Isso não significa que a interface antiga esteja ativa.
+- Navegação, foco e controles visuais serão reintroduzidos junto com a nova implementação, sem reaproveitar o controlador WebView anterior.
 
 ### Biblioteca e integrações
 
@@ -70,10 +67,8 @@ web/
   app.js                     rotas, telas, catálogos, detalhes e integração com addons
   lib.js                     utilitários compartilhados
   style.css                  estilos gerais
-  google-tv.css             layout para Google TV
-  remote-navigation.js       teclado, DPAD, foco e botão Voltar
-  accessibility.js           recursos de acessibilidade
-  tv-mode.js                 detecção do modo Google TV
+  android-runtime.js         runtime mínimo do WebView Android/Tauri
+  accessibility.js           recursos de acessibilidade da UI web desktop/PWA
   torrent-playback.js        fluxo de reprodução por torrent
   kodi.js                    interface de integração Kodi
   vendor/                    bibliotecas web empacotadas
@@ -203,7 +198,7 @@ cargo tauri android dev
 cargo tauri android build --apk
 ```
 
-O patch de manifesto adiciona o launcher Leanback, declara toque opcional e configura o banner da TV. O CI executa esse patch antes de gerar os APKs.
+O patch de manifesto adiciona o launcher Leanback, declara toque opcional e configura o banner da TV. O CI executa esse patch antes de gerar os APKs. Ele preserva a identificação do aplicativo para Google TV, independentemente da interface temporariamente removida.
 
 ## Builds automáticos e releases
 
@@ -213,7 +208,7 @@ O workflow [build.yml](.github/workflows/build.yml) roda em pushes para `main` (
 - **Lint e segurança:** rustfmt, Clippy, sintaxe JavaScript, `cargo-deny` (advisories, licenças e fontes) e `npm audit --audit-level=high`; essas verificações são bloqueantes.
 - **Web:** teste de fumaça Playwright.
 - **Desktop:** Linux, Windows e macOS. No Windows, o workflow compila o player integrado com libmpv/FFmpeg e inclui as DLLs necessárias no pacote; Linux e macOS usam Video.js/WebView no build padrão.
-- **Android:** APKs separados por ABI para arm64-v8a, armeabi-v7a, x86 e x86_64.
+- **Android:** APKs separados por ABI para arm64-v8a, armeabi-v7a, x86 e x86_64. A CI mantém testes do runtime Tauri/Activity/WebView, mas não executa testes de UI Android/Google TV enquanto a nova interface não existir.
 - **Release:** publica os artefatos somente quando testes, lint, smoke web, todos os builds desktop (Linux, Windows e macOS) e Android passam; mantém as 10 releases automáticas mais recentes.
 
 Os artefatos de cada execução também ficam disponíveis na aba **Actions** do GitHub.

@@ -206,7 +206,7 @@ try {
     );
 
     const sw = await (await page.request.get(base + "sw.js")).text();
-    assert.match(sw, /request\.method !== 'GET'/);
+    assert.match(sw, /request\.method\s*!==\s*['"]GET['"]/);
     assert.match(sw, /url\.origin !== self\.location\.origin/);
     assert.match(
         sw,
@@ -215,7 +215,7 @@ try {
     );
     assert.match(
         sw,
-        /CACHE_PREFIX}v4/,
+        /CACHE_PREFIX}v5/,
         "new cache version includes local PWA features",
     );
     assert.match(sw, /pwa-local\.js/, "local PWA module is explicitly cached");

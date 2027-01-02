@@ -194,7 +194,10 @@ fn parse_request_headers(
         return Ok(Vec::new());
     };
     let allowed = ["authorization", "cookie", "origin", "referer", "user-agent"];
-    let mut out = Vec::new();
+    const MAX_HEADER_VALUE_BYTES: usize = 4096;
+    const MAX_HEADER_CONTEXT_BYTES: usize = 8 * 1024;
+    let mut out: Vec<(header::HeaderName, HeaderValue)> = Vec::new();
+    let mut total_bytes = 0usize;
     for (name, value) in obj {
         if !allowed.iter().any(|v| name.eq_ignore_ascii_case(v)) {
             continue;
@@ -202,11 +205,21 @@ fn parse_request_headers(
         let value = value
             .as_str()
             .ok_or("proxyHeaders contém valor não textual")?;
-        if value.len() > 4096 {
+        if value.len() > MAX_HEADER_VALUE_BYTES {
             return Err("proxyHeaders excede o limite permitido".into());
         }
         let name = header::HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| "nome de cabeçalho inválido")?;
+        if out.iter().any(|(existing, _)| existing == name) {
+            return Err("proxyHeaders contém cabeçalho duplicado".into());
+        }
+        total_bytes = total_bytes
+            .checked_add(name.as_str().len())
+            .and_then(|size| size.checked_add(value.len()))
+            .ok_or("proxyHeaders excede o limite permitido")?;
+        if total_bytes > MAX_HEADER_CONTEXT_BYTES {
+            return Err("proxyHeaders excede 8 KiB".into());
+        }
         let value = HeaderValue::from_str(value).map_err(|_| "valor de cabeçalho inválido")?;
         out.push((name, value));
     }
@@ -1083,6 +1096,25 @@ mod tests {
     #[test]
     fn proxy_headers_rejects_invalid_values() {
         let hints = serde_json::json!({"proxyHeaders":{"request":{"Referer":42}}});
+        assert!(parse_request_headers(Some(&hints)).is_err());
+    }
+
+    #[test]
+    fn proxy_headers_reject_case_insensitive_duplicates() {
+        let hints = serde_json::json!({"proxyHeaders":{"request":{
+            "Authorization":"Bearer first",
+            "authorization":"Bearer second"
+        }}});
+        assert!(parse_request_headers(Some(&hints)).is_err());
+    }
+
+    #[test]
+    fn proxy_headers_enforces_a_cumulative_eight_kibibyte_limit() {
+        let value = "x".repeat(4096);
+        let hints = serde_json::json!({"proxyHeaders":{"request":{
+            "Authorization":value,
+            "Cookie":value
+        }}});
         assert!(parse_request_headers(Some(&hints)).is_err());
     }
 

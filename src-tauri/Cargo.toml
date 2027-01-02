@@ -19,12 +19,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+cinehub-core = { path = "core" }
 tauri-plugin-opener = "2"
 tauri-plugin-exoplayer = { path = "plugins/tauri-plugin-exoplayer" }
 tauri-plugin-android-updater = { path = "plugins/tauri-plugin-android-updater" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tempfile = "3"
 url = "2"
 tokio = { version = "1", features = ["sync", "time", "fs", "net", "io-util", "rt-multi-thread", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
@@ -66,6 +66,10 @@ tauri-plugin-updater = "2"
 [package.metadata.cargo-machete]
 # Dependências utilizadas exclusivamente por scripts de build.
 ignored = ["tauri-build"]
+
+# JNI é usado apenas pelo host Android Compose para acessar o backend Rust sem WebView.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
 
 # librqbit-utp 0.7.0 publicado ainda referencia ringbuf 0.4.x.
 # Este commit oficial já usa ringbuf 0.5.2+, corrigindo RUSTSEC-2026-0293.

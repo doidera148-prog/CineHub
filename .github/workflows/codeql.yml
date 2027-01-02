@@ -172,7 +172,7 @@ jobs:
       - name: Apply the reviewed Tauri Android lifecycle patch
         if: matrix.language == 'java-kotlin'
         working-directory: src-tauri
-        run: python3 ../.github/scripts/patch-tauri-android-lifecycle.py --cargo-lock Cargo.lock
+        run: python3 ../.github/scripts/patch-tauri-android-lifecycle.py --cargo-lock Cargo.lock --android-project gen/android --app-package com.cinehub.app
 
       - name: Configure Gradle repositories for CodeQL
         if: matrix.language == 'java-kotlin'
