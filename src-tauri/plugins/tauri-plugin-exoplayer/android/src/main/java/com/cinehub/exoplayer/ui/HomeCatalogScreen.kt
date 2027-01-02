@@ -262,6 +262,9 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             }
         }
         if (state.isFetching || state.isLoadingDetails) CircularProgressIndicator()
+        if (state.isLoadingDetails) {
+            Button(onClick = screenModel::closeDetails) { Text("Cancelar") }
+        }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.detailError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.selectedMeta?.let { meta ->
@@ -377,6 +380,9 @@ private fun TvHomeCatalogContent(
             }
         }
         if (state.isFetching || state.isLoadingDetails) CircularProgressIndicator()
+        if (state.isLoadingDetails) {
+            TvButton(onClick = onCloseDetails) { TvText("Cancelar") }
+        }
         state.error?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
         state.detailError?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
         state.selectedMeta?.let { meta ->
