@@ -39,7 +39,6 @@ internal class MetaRepository(
             .trimEnd('/')
         return manifestUrl.newBuilder()
             .encodedPath("$basePath/meta/${encodePathSegment(type)}/${encodePathSegment(id)}.json")
-            .query(null)
             .fragment(null)
             .build()
             .toString()
