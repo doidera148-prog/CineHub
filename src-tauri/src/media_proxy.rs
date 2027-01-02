@@ -210,7 +210,7 @@ fn parse_request_headers(
         }
         let name = header::HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| "nome de cabeçalho inválido")?;
-        if out.iter().any(|(existing, _)| existing == &name) {
+        if out.iter().any(|(existing, _)| existing == name) {
             return Err("proxyHeaders contém cabeçalho duplicado".into());
         }
         total_bytes = total_bytes
