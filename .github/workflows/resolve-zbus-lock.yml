@@ -1,10 +1,7 @@
 name: Resolve zbus lockfile
 on:
-  push:
-    branches:
-      - refactor/google-tv-adaptive-cards-retire-legacy-shell
-    paths:
-      - ".github/workflows/resolve-zbus-lock.yml"
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
