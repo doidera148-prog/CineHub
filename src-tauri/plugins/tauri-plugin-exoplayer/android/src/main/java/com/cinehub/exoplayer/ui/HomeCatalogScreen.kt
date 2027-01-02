@@ -26,6 +26,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.tv.material3.Button as TvButton
+import androidx.tv.material3.Card as TvCard
+import androidx.tv.material3.MaterialTheme as TvMaterialTheme
+import androidx.tv.material3.Text as TvText
 import com.cinehub.exoplayer.data.addons.HomeCatalog
 import com.cinehub.exoplayer.data.addons.HomeCatalogRepository
 import com.cinehub.exoplayer.data.addons.InstalledAddon
@@ -40,10 +44,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import androidx.tv.material3.Button as TvButton
-import androidx.tv.material3.Card as TvCard
-import androidx.tv.material3.MaterialTheme as TvMaterialTheme
-import androidx.tv.material3.Text as TvText
 
 private const val MAX_VISIBLE_CATALOGS = 30
 private const val MAX_VISIBLE_METAS = 20
@@ -83,7 +83,9 @@ internal class HomeCatalogViewModel(
     private var detailJob: Job? = null
     private var streamJob: Job? = null
 
-    init { refresh() }
+    init {
+        refresh()
+    }
 
     fun refresh() {
         val generation = ++requestGeneration
@@ -335,7 +337,11 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = when (kind) { "movie" -> "Filmes"; "series" -> "Séries"; else -> "Animes" },
+            text = when (kind) {
+                "movie" -> "Filmes"
+                "series" -> "Séries"
+                else -> "Animes"
+            },
             style = MaterialTheme.typography.headlineMedium
         )
         if (state.selectedMeta == null && !state.isLoadingDetails) {
@@ -649,4 +655,3 @@ private fun TvHomeCatalogContent(
         }
     }
 }
-

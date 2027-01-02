@@ -29,18 +29,14 @@ internal class Media3PlayerSession private constructor(
 
     companion object {
         @OptIn(UnstableApi::class)
-        fun createForNativeProxy(context: Context): Media3PlayerSession =
-            create(
-                context,
-                DefaultMediaSourceFactory(
-                    LocalMediaOnlyDataSourceFactory(context.applicationContext)
-                )
+        fun createForNativeProxy(context: Context): Media3PlayerSession = create(
+            context,
+            DefaultMediaSourceFactory(
+                LocalMediaOnlyDataSourceFactory(context.applicationContext)
             )
+        )
 
-        fun create(
-            context: Context,
-            mediaSourceFactory: MediaSource.Factory
-        ): Media3PlayerSession {
+        fun create(context: Context, mediaSourceFactory: MediaSource.Factory): Media3PlayerSession {
             val applicationContext = context.applicationContext
             val activityManager = applicationContext.getSystemService(
                 Context.ACTIVITY_SERVICE

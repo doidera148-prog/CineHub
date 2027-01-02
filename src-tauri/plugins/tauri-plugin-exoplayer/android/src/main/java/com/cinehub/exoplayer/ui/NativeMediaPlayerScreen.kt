@@ -40,8 +40,8 @@ import com.cinehub.exoplayer.Media3PlayerSessionOwner
 import com.cinehub.exoplayer.data.addons.MediaStream
 import com.cinehub.exoplayer.data.addons.MediaStreamSourceType
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -122,7 +122,8 @@ internal fun NativeMediaPlayerScreen(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    playbackError = error.message ?: "O player não conseguiu decodificar esta fonte."
+                    playbackError = error.message
+                        ?: "O player não conseguiu decodificar esta fonte."
                 }
             }
             listener = playbackListener
@@ -176,6 +177,11 @@ internal fun NativeMediaPlayerScreen(
         }
 
         val activePlayer = player
+        val videoModifier = if (television) {
+            Modifier.weight(1f).fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        }
         if (activePlayer != null) {
             AndroidView(
                 factory = { viewContext ->
@@ -186,7 +192,7 @@ internal fun NativeMediaPlayerScreen(
                         player = activePlayer
                     }
                 },
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                modifier = videoModifier,
                 update = { view -> view.player = activePlayer },
                 onRelease = { view ->
                     view.player = null
@@ -195,7 +201,7 @@ internal fun NativeMediaPlayerScreen(
             )
         } else {
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                modifier = videoModifier,
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {

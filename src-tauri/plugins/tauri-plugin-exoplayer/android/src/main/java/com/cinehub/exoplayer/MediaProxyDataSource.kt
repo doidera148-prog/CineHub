@@ -46,7 +46,6 @@ internal object LocalMediaProxyUrlPolicy {
     private const val LOOPBACK_HOST = "127.0.0.1"
 }
 
-
 /**
  * Filters schemes before DefaultDataSource can route UDP, RTMP or inline data internally.
  * HTTP is allowed only for our tokenized loopback proxy; remaining schemes are app-local.
@@ -109,13 +108,17 @@ private class LocalMediaOnlyDataSource(
     private val delegate: DataSource,
     private val allowedFileRoots: List<File>
 ) : DataSource {
-    override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+    override fun addTransferListener(
+        transferListener: androidx.media3.datasource.TransferListener
+    ) {
         delegate.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
         if (!LocalMediaSourceUriPolicy.isAllowed(dataSpec.uri.toString(), allowedFileRoots)) {
-            throw IOException("Esquema bloqueado: somente proxy local e recursos locais são aceitos.")
+            throw IOException(
+                "Esquema bloqueado: somente proxy local e recursos locais são aceitos."
+            )
         }
         return delegate.open(dataSpec)
     }
@@ -155,7 +158,7 @@ internal class MediaProxyDataSourceFactory(
 @UnstableApi
 private class MediaProxyDataSource(
     private val client: OkHttpClient
-) : BaseDataSource(/* isNetwork= */ true) {
+) : BaseDataSource(true) {
     private var currentSpec: DataSpec? = null
     private var activeCall: Call? = null
     private var activeResponse: Response? = null
