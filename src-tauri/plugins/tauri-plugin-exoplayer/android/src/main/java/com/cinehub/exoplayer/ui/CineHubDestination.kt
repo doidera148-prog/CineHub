@@ -72,3 +72,16 @@ internal fun selectTopLevelDestination(
     backStack.clear()
     backStack.add(destination)
 }
+
+/** Pushes a category from the Home hub so Back returns to Home instead of exiting. */
+internal fun selectHomeCategory(
+    backStack: MutableList<NavKey>,
+    destination: CineHubDestination
+) {
+    require(destination in homeCategoryDestinations) {
+        "Categoria não suportada no hub: ${destination.name}"
+    }
+    if (backStack.lastOrNull() != destination) {
+        backStack.add(destination)
+    }
+}

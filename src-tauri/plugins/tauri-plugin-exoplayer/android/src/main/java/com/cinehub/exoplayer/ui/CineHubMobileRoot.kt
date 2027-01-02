@@ -92,7 +92,7 @@ internal fun CineHubMobileRoot() {
                     entryProvider = entryProvider {
                         entry<CineHubDestination> { destination ->
                             MobileDestinationContent(destination) { category ->
-                                selectTopLevelDestination(backStack, category)
+                                selectHomeCategory(backStack, category)
                             }
                         }
                     }

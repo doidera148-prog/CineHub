@@ -57,6 +57,27 @@ class CineHubDestinationTest {
     }
 
     @Test
+    fun selectingHomeCategoryPushesAndBackReturnsToHome() {
+        val backStack = mutableListOf<NavKey>(CineHubDestination.HOME)
+
+        selectHomeCategory(backStack, CineHubDestination.SERIES)
+        assertEquals(
+            listOf(CineHubDestination.HOME, CineHubDestination.SERIES),
+            backStack
+        )
+
+        backStack.removeAt(backStack.lastIndex)
+        assertEquals(listOf(CineHubDestination.HOME), backStack)
+
+        selectHomeCategory(backStack, CineHubDestination.ANIME)
+        selectHomeCategory(backStack, CineHubDestination.ANIME)
+        assertEquals(
+            listOf(CineHubDestination.HOME, CineHubDestination.ANIME),
+            backStack
+        )
+    }
+
+    @Test
     fun selectingTopLevelDestinationReplacesTheRootWithoutGrowingTheStack() {
         val backStack = mutableListOf<NavKey>(
             CineHubDestination.HOME,
