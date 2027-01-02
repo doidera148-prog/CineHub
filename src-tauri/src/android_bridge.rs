@@ -225,10 +225,7 @@ pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeMed
             .get()
             .ok_or_else(|| "backend Rust ainda não inicializou".to_owned())?;
         let state = handle.state::<AppState>();
-        tauri::async_runtime::block_on(commands::media_proxy_close_for_state(
-            &state,
-            &raw_url,
-        ))
+        tauri::async_runtime::block_on(commands::media_proxy_close_for_state(&state, &raw_url))
     }))
     .unwrap_or_else(|_| Err("falha interna ao encerrar sessão do proxy".to_owned()));
 
