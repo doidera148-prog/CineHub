@@ -85,7 +85,7 @@ class HomeCatalogRepositoryTest {
         }
     }
     @Test
-    fun buildsStremioCatalogPathsAndDropsManifestQuery() {
+    fun buildsStremioCatalogPathsAndPreservesManifestQuery() {
         val addon = installedAddon(
             name = "Provider",
             transportUrl = "https://addon.example/cfg/token/manifest.json?key=secret",
@@ -94,15 +94,15 @@ class HomeCatalogRepositoryTest {
         val catalog = repository.homeCatalogs(listOf(addon), "series").single()
 
         assertEquals(
-            "https://addon.example/cfg/token/catalog/series/top%20list.json",
+            "https://addon.example/cfg/token/catalog/series/top%20list.json?key=secret",
             repository.catalogUrl(catalog)
         )
         assertEquals(
-            "https://addon.example/cfg/token/catalog/series/top%20list/skip=40.json",
+            "https://addon.example/cfg/token/catalog/series/top%20list/skip=40.json?key=secret",
             repository.catalogUrl(catalog, "skip=40")
         )
         assertEquals(
-            "https://addon.example/cfg/token/catalog/series/top%20list/search=the%20office.json",
+            "https://addon.example/cfg/token/catalog/series/top%20list/search=the%20office.json?key=secret",
             repository.catalogUrl(catalog, "search=the%20office")
         )
     }
