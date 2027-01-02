@@ -62,6 +62,7 @@ internal fun parseMediaMetaResponse(rawJson: String): MediaMeta {
     val item = root["meta"] as? JsonObject
         ?: throw IllegalArgumentException("Resposta de metadados sem objeto 'meta'.")
     return parseMediaMetaObject(item)
+        ?: throw IllegalArgumentException("O addon retornou metadados sem identificador.")
 }
 
 private fun parseMediaMetaObject(item: JsonObject): MediaMeta? {
