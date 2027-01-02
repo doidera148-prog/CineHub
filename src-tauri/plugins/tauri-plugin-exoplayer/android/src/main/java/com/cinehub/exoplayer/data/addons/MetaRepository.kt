@@ -1,7 +1,6 @@
 package com.cinehub.exoplayer.data.addons
 
 import com.cinehub.exoplayer.data.addons.network.AddonHttpDataSource
-import com.cinehub.exoplayer.data.addons.network.CappedResponseBody
 import com.cinehub.exoplayer.data.addons.network.parseAddonUrl
 
 /**
@@ -52,7 +51,9 @@ internal class MetaRepository(
                 is AddonResource.Name -> resource.name == "meta"
                 is AddonResource.Detailed -> resource.name == "meta" &&
                     (resource.types == null || type in resource.types) &&
-                    (resource.idPrefixes == null || resource.idPrefixes.any { prefix -> id.startsWith(prefix) })
+                    (resource.idPrefixes == null || resource.idPrefixes.any { prefix ->
+                        id.startsWith(prefix)
+                    })
             }
         }
 
