@@ -30,8 +30,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -100,29 +98,6 @@ internal object DecoderTypePolicy {
             isSoftwareOnly == true && isHardwareAccelerated != true -> SOFTWARE
             else -> UNKNOWN
         }
-    }
-}
-
-/**
- * Media3 allocator target, not a hard cap for total process RAM (codec, surface and OS memory
- * are separate). Keep one active player within a smaller, explicit buffering budget.
- */
-internal data class PlayerBufferConfig(
-    val minBufferMs: Int,
-    val maxBufferMs: Int,
-    val bufferForPlaybackMs: Int,
-    val bufferForPlaybackAfterRebufferMs: Int,
-    val targetBufferBytes: Int
-)
-
-internal object PlayerBufferPolicy {
-    const val LOW_RAM_TARGET_BYTES = 32 * 1024 * 1024
-    const val NORMAL_TARGET_BYTES = 64 * 1024 * 1024
-
-    fun forDevice(isLowRamDevice: Boolean): PlayerBufferConfig = if (isLowRamDevice) {
-        PlayerBufferConfig(10_000, 20_000, 1_000, 2_500, LOW_RAM_TARGET_BYTES)
-    } else {
-        PlayerBufferConfig(15_000, 30_000, 1_000, 2_500, NORMAL_TARGET_BYTES)
     }
 }
 
@@ -575,35 +550,16 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             return
         }
 
-        val renderers = DefaultRenderersFactory(playerActivity)
-            .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val applicationContext = playerActivity.applicationContext
         val httpDataSource = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(30_000)
             .setReadTimeoutMs(120_000)
             .setAllowCrossProtocolRedirects(true)
-        val dataSource = DefaultDataSource.Factory(playerActivity, httpDataSource)
-        val mediaSource = DefaultMediaSourceFactory(playerActivity).setDataSourceFactory(dataSource)
-        val activityManager = playerActivity.getSystemService(
-            Context.ACTIVITY_SERVICE
-        ) as? ActivityManager
-        val bufferConfig = PlayerBufferPolicy.forDevice(activityManager?.isLowRamDevice == true)
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                bufferConfig.minBufferMs,
-                bufferConfig.maxBufferMs,
-                bufferConfig.bufferForPlaybackMs,
-                bufferConfig.bufferForPlaybackAfterRebufferMs
-            )
-            .setTargetBufferBytes(bufferConfig.targetBufferBytes)
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .setBackBuffer(0, false)
-            .build()
-        val player = try {
-            ExoPlayer.Builder(playerActivity, renderers)
-                .setLoadControl(loadControl)
-                .setMediaSourceFactory(mediaSource)
-                .build()
+        val dataSource = DefaultDataSource.Factory(applicationContext, httpDataSource)
+        val mediaSource = DefaultMediaSourceFactory(applicationContext)
+            .setDataSourceFactory(dataSource)
+        val playerSession = try {
+            Media3PlayerSession.create(applicationContext, mediaSource)
         } catch (error: Exception) {
             reportTelemetry(
                 "falha player android",
@@ -614,6 +570,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             invoke.reject("não foi possível inicializar o player Android")
             return
         }
+        val player = playerSession.player
 
         val preferences = playerActivity.getSharedPreferences(
             "cinehub_player_preferences",
@@ -709,7 +666,7 @@ class ExoPlayerPlugin(activity: Activity) : Plugin(activity) {
             val position = player.currentPosition.coerceAtLeast(0L)
             val duration = player.duration.takeIf { it > 0L } ?: 0L
             playerView.player = null
-            player.release()
+            playerSession.release()
             subtitleFiles.forEach { it.delete() }
             subtitleFiles.clear()
             if (errorMessage != null) {
