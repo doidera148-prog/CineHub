@@ -29,14 +29,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cinehub.exoplayer.data.addons.HomeCatalog
 import com.cinehub.exoplayer.data.addons.HomeCatalogRepository
 import com.cinehub.exoplayer.data.addons.InstalledAddon
+import com.cinehub.exoplayer.data.addons.MediaMeta
+import com.cinehub.exoplayer.data.addons.MediaStream
+import com.cinehub.exoplayer.data.addons.MediaStreamSourceType
+import com.cinehub.exoplayer.data.addons.MetaRepository
+import com.cinehub.exoplayer.data.addons.StreamRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.cinehub.exoplayer.data.addons.MediaMeta
-import com.cinehub.exoplayer.data.addons.MetaRepository
 import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.Card as TvCard
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
@@ -54,6 +57,10 @@ internal data class HomeCatalogUiState(
     val selectedMeta: MediaMeta? = null,
     val isLoadingDetails: Boolean = false,
     val detailError: String? = null,
+    val streams: List<MediaStream> = emptyList(),
+    val isLoadingStreams: Boolean = false,
+    val streamsLoaded: Boolean = false,
+    val streamError: String? = null,
     val error: String? = null
 )
 
@@ -61,7 +68,8 @@ internal class HomeCatalogViewModel(
     private val kind: String,
     private val loadInstalled: suspend () -> List<InstalledAddon>,
     private val repository: HomeCatalogRepository = HomeCatalogRepository(),
-    private val metaRepository: MetaRepository = MetaRepository()
+    private val metaRepository: MetaRepository = MetaRepository(),
+    private val streamRepository: StreamRepository = StreamRepository()
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeCatalogUiState())
     val state = mutableState.asStateFlow()
@@ -72,6 +80,7 @@ internal class HomeCatalogViewModel(
     private var refreshJob: Job? = null
     private var catalogJob: Job? = null
     private var detailJob: Job? = null
+    private var streamJob: Job? = null
 
     init { refresh() }
 
@@ -80,6 +89,7 @@ internal class HomeCatalogViewModel(
         refreshJob?.cancel()
         catalogJob?.cancel()
         detailJob?.cancel()
+        streamJob?.cancel()
         mutableState.update {
             it.copy(
                 catalogs = emptyList(),
@@ -90,6 +100,10 @@ internal class HomeCatalogViewModel(
                 selectedMeta = null,
                 isLoadingDetails = false,
                 detailError = null,
+                streams = emptyList(),
+                isLoadingStreams = false,
+                streamsLoaded = false,
+                streamError = null,
                 error = null
             )
         }
@@ -120,6 +134,7 @@ internal class HomeCatalogViewModel(
         val generation = ++requestGeneration
         catalogJob?.cancel()
         detailJob?.cancel()
+        streamJob?.cancel()
         mutableState.update {
             it.copy(
                 selectedCatalog = catalog,
@@ -128,6 +143,10 @@ internal class HomeCatalogViewModel(
                 isFetching = true,
                 isLoadingDetails = false,
                 detailError = null,
+                streams = emptyList(),
+                isLoadingStreams = false,
+                streamsLoaded = false,
+                streamError = null,
                 error = null
             )
         }
@@ -154,8 +173,17 @@ internal class HomeCatalogViewModel(
         val catalog = mutableState.value.selectedCatalog ?: return
         val generation = ++requestGeneration
         detailJob?.cancel()
+        streamJob?.cancel()
         mutableState.update {
-            it.copy(selectedMeta = null, isLoadingDetails = true, detailError = null)
+            it.copy(
+                selectedMeta = null,
+                isLoadingDetails = true,
+                detailError = null,
+                streams = emptyList(),
+                isLoadingStreams = false,
+                streamsLoaded = false,
+                streamError = null
+            )
         }
         detailJob = viewModelScope.launch {
             try {
@@ -179,11 +207,63 @@ internal class HomeCatalogViewModel(
         }
     }
 
+    fun loadStreams() {
+        val snapshot = mutableState.value
+        val catalog = snapshot.selectedCatalog ?: return
+        val meta = snapshot.selectedMeta ?: return
+        if (snapshot.isLoadingStreams) return
+
+        val generation = ++requestGeneration
+        streamJob?.cancel()
+        mutableState.update {
+            it.copy(
+                streams = emptyList(),
+                isLoadingStreams = true,
+                streamsLoaded = false,
+                streamError = null
+            )
+        }
+        streamJob = viewModelScope.launch {
+            try {
+                val type = meta.type ?: catalog.type
+                val streams = streamRepository.fetchStreams(catalog.addon, type, meta.id)
+                if (generation != requestGeneration) return@launch
+                mutableState.update {
+                    it.copy(
+                        streams = streams,
+                        isLoadingStreams = false,
+                        streamsLoaded = true
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (generation != requestGeneration) return@launch
+                mutableState.update {
+                    it.copy(
+                        isLoadingStreams = false,
+                        streamsLoaded = true,
+                        streamError = error.message ?: "Não foi possível buscar fontes."
+                    )
+                }
+            }
+        }
+    }
+
     fun closeDetails() {
         ++requestGeneration
         detailJob?.cancel()
+        streamJob?.cancel()
         mutableState.update {
-            it.copy(selectedMeta = null, isLoadingDetails = false, detailError = null)
+            it.copy(
+                selectedMeta = null,
+                isLoadingDetails = false,
+                detailError = null,
+                streams = emptyList(),
+                isLoadingStreams = false,
+                streamsLoaded = false,
+                streamError = null
+            )
         }
     }
 }
@@ -214,6 +294,7 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             state = state,
             onSelectCatalog = screenModel::selectCatalog,
             onSelectMeta = screenModel::selectMeta,
+            onLoadStreams = screenModel::loadStreams,
             onCloseDetails = screenModel::closeDetails
         )
         return
@@ -276,6 +357,31 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             ) {
                 Button(onClick = screenModel::closeDetails) { Text("Voltar aos resultados") }
                 Text(meta.name ?: meta.id, style = MaterialTheme.typography.headlineMedium)
+                Button(
+                    onClick = screenModel::loadStreams,
+                    enabled = !state.isLoadingStreams
+                ) {
+                    Text(if (state.streamsLoaded) "Buscar fontes novamente" else "Buscar fontes")
+                }
+                if (state.isLoadingStreams) CircularProgressIndicator()
+                state.streamError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (state.streamsLoaded && state.streams.isEmpty() && state.streamError == null) {
+                    Text("Nenhuma fonte encontrada neste addon.")
+                }
+                if (state.streams.isNotEmpty()) {
+                    Text("Fontes disponíveis", style = MaterialTheme.typography.titleLarge)
+                    state.streams.forEach { stream ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(stream.title ?: stream.name ?: "Fonte sem título")
+                                Text(stream.sourceType.displayLabel())
+                            }
+                        }
+                    }
+                }
                 meta.releaseInfo?.let { Text(it) }
                 meta.imdbRating?.let { Text("IMDb: $it") }
                 meta.runtime?.let { Text(it) }
@@ -293,6 +399,13 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             }
         }
     }
+}
+
+private fun MediaStreamSourceType.displayLabel(): String = when (this) {
+    MediaStreamSourceType.DIRECT_URL -> "Link direto"
+    MediaStreamSourceType.TORRENT -> "Torrent"
+    MediaStreamSourceType.YOUTUBE -> "YouTube"
+    MediaStreamSourceType.EXTERNAL -> "Externo"
 }
 
 private fun catalogKind(destination: CineHubDestination): String? = when (destination) {
@@ -342,6 +455,7 @@ private fun TvHomeCatalogContent(
     state: HomeCatalogUiState,
     onSelectCatalog: (HomeCatalog) -> Unit,
     onSelectMeta: (MediaMeta) -> Unit,
+    onLoadStreams: () -> Unit,
     onCloseDetails: () -> Unit
 ) {
     Column(
@@ -416,6 +530,26 @@ private fun TvHomeCatalogContent(
             ) {
                 TvButton(onClick = onCloseDetails) { TvText("Voltar aos resultados") }
                 TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.displaySmall)
+                TvButton(onClick = onLoadStreams, enabled = !state.isLoadingStreams) {
+                    TvText(if (state.streamsLoaded) "Buscar fontes novamente" else "Buscar fontes")
+                }
+                if (state.isLoadingStreams) CircularProgressIndicator()
+                state.streamError?.let {
+                    TvText(it, color = TvMaterialTheme.colorScheme.error)
+                }
+                if (state.streamsLoaded && state.streams.isEmpty() && state.streamError == null) {
+                    TvText("Nenhuma fonte encontrada neste addon.")
+                }
+                if (state.streams.isNotEmpty()) {
+                    TvText("Fontes disponíveis", style = TvMaterialTheme.typography.titleLarge)
+                    state.streams.forEach { stream ->
+                        TvText(
+                            "${stream.title ?: stream.name ?: "Fonte sem título"} • " +
+                                stream.sourceType.displayLabel(),
+                            style = TvMaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
                 meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
                 meta.imdbRating?.let {
                     TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge)
