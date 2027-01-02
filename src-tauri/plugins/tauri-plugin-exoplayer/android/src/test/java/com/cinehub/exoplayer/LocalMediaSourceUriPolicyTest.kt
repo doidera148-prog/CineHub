@@ -34,6 +34,12 @@ class LocalMediaSourceUriPolicyTest {
                     listOf(root)
                 )
             )
+            assertTrue(
+                LocalMediaSourceUriPolicy.isAllowed(
+                    subtitle.absolutePath,
+                    listOf(root)
+                )
+            )
             assertFalse(
                 LocalMediaSourceUriPolicy.isAllowed(
                     File(root, "../outside.vtt").toURI().toString(),
@@ -41,6 +47,12 @@ class LocalMediaSourceUriPolicyTest {
                 )
             )
             assertFalse(LocalMediaSourceUriPolicy.isAllowed("file:///storage/emulated/0/video.mkv"))
+            assertFalse(
+                LocalMediaSourceUriPolicy.isAllowed("/storage/emulated/0/video.mkv")
+            )
+            assertFalse(
+                LocalMediaSourceUriPolicy.isAllowed(File(root, "../outside.vtt").absolutePath, listOf(root))
+            )
         } finally {
             root.deleteRecursively()
         }

@@ -63,7 +63,7 @@ internal object LocalMediaSourceUriPolicy {
                 "content" -> !uri.host.isNullOrBlank()
                 "asset", "rawresource" -> uri.host == null && uri.rawAuthority == null
                 "android.resource" -> !uri.host.isNullOrBlank()
-                null -> uri.rawAuthority == null && uri.path?.startsWith('/') == true
+                null -> isPrivateAppFile(uri, allowedFileRoots)
                 else -> false
             }
         }
@@ -73,7 +73,12 @@ internal object LocalMediaSourceUriPolicy {
 
     private fun isPrivateAppFile(uri: URI, allowedRoots: List<File>): Boolean {
         if (uri.host != null || uri.rawAuthority != null) return false
-        val target = File(uri).canonicalFile
+        val path = if (uri.scheme.equals("file", ignoreCase = true)) {
+            File(uri).path
+        } else {
+            uri.path?.takeIf(String::isNotBlank) ?: return false
+        }
+        val target = File(path).canonicalFile
         return allowedRoots.any { root ->
             val rootPath = root.canonicalFile.path
             target.path.startsWith(rootPath + File.separator)
