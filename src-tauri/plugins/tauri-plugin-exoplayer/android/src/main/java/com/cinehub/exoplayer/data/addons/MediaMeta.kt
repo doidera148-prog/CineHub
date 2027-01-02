@@ -46,32 +46,48 @@ internal fun parseMediaMetaCatalog(rawJson: String): List<MediaMeta> {
         throw IllegalArgumentException("Resposta de catálogo inválida.", error)
     }
     val metas = root["metas"] as? JsonArray ?: return emptyList()
-    return metas.mapNotNull metaEntry@{ element ->
-        val item = element as? JsonObject ?: return@metaEntry null
-        val id = item.string("id")?.takeIf(String::isNotBlank) ?: return@metaEntry null
-        MediaMeta(
-            id = id,
-            type = item.string("type"),
-            name = item.string("name"),
-            poster = item.string("poster"),
-            background = item.string("background"),
-            logo = item.string("logo"),
-            description = item.string("description"),
-            releaseInfo = item.string("releaseInfo"),
-            imdbRating = item.number("imdbRating"),
-            runtime = item.string("runtime"),
-            genres = item.stringList("genres"),
-            links = item.objectList("links").mapNotNull linkEntry@{ link ->
-                val name = link.string("name")?.takeIf(String::isNotBlank)
-                    ?: return@linkEntry null
-                MediaMetaLink(
-                    name = name,
-                    category = link.string("category"),
-                    url = link.string("url")
-                )
-            }
-        )
+    return metas.mapNotNull { element ->
+        (element as? JsonObject)?.let(::parseMediaMetaObject)
     }
+}
+
+/** Parse the single-item Stremio { "meta": { ... } } response. */
+internal fun parseMediaMetaResponse(rawJson: String): MediaMeta {
+    val root = try {
+        kotlinx.serialization.json.Json.parseToJsonElement(rawJson) as? JsonObject
+            ?: throw IllegalArgumentException("Resposta de metadados inválida.")
+    } catch (error: Exception) {
+        throw IllegalArgumentException("Resposta de metadados inválida.", error)
+    }
+    val item = root["meta"] as? JsonObject
+        ?: throw IllegalArgumentException("Resposta de metadados sem objeto 'meta'.")
+    return parseMediaMetaObject(item)
+}
+
+private fun parseMediaMetaObject(item: JsonObject): MediaMeta? {
+    val id = item.string("id")?.takeIf(String::isNotBlank) ?: return null
+    return MediaMeta(
+        id = id,
+        type = item.string("type"),
+        name = item.string("name"),
+        poster = item.string("poster"),
+        background = item.string("background"),
+        logo = item.string("logo"),
+        description = item.string("description"),
+        releaseInfo = item.string("releaseInfo"),
+        imdbRating = item.number("imdbRating"),
+        runtime = item.string("runtime"),
+        genres = item.stringList("genres"),
+        links = item.objectList("links").mapNotNull linkEntry@{ link ->
+            val name = link.string("name")?.takeIf(String::isNotBlank)
+                ?: return@linkEntry null
+            MediaMetaLink(
+                name = name,
+                category = link.string("category"),
+                url = link.string("url")
+            )
+        }
+    )
 }
 
 private fun JsonObject.string(key: String): String? =
