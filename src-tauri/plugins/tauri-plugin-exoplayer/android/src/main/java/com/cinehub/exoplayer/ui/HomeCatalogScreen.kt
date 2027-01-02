@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -268,13 +270,18 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.detailError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.selectedMeta?.let { meta ->
-            Button(onClick = screenModel::closeDetails) { Text("Voltar aos resultados") }
-            Text(meta.name ?: meta.id, style = MaterialTheme.typography.headlineMedium)
-            meta.releaseInfo?.let { Text(it) }
-            meta.imdbRating?.let { Text("IMDb: $it") }
-            meta.runtime?.let { Text(it) }
-            if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" • "))
-            meta.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(onClick = screenModel::closeDetails) { Text("Voltar aos resultados") }
+                Text(meta.name ?: meta.id, style = MaterialTheme.typography.headlineMedium)
+                meta.releaseInfo?.let { Text(it) }
+                meta.imdbRating?.let { Text("IMDb: $it") }
+                meta.runtime?.let { Text(it) }
+                if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" • "))
+                meta.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            }
         } ?: run {
             state.selectedCatalog?.let {
                 Text("Resultados: ${it.title}", style = MaterialTheme.typography.titleLarge)
@@ -386,15 +393,20 @@ private fun TvHomeCatalogContent(
         state.error?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
         state.detailError?.let { TvText(it, color = TvMaterialTheme.colorScheme.error) }
         state.selectedMeta?.let { meta ->
-            TvButton(onClick = onCloseDetails) { TvText("Voltar aos resultados") }
-            TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.displaySmall)
-            meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
-            meta.imdbRating?.let { TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge) }
-            meta.runtime?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
-            if (meta.genres.isNotEmpty()) {
-                TvText(meta.genres.joinToString(" • "), style = TvMaterialTheme.typography.bodyMedium)
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                TvButton(onClick = onCloseDetails) { TvText("Voltar aos resultados") }
+                TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.displaySmall)
+                meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
+                meta.imdbRating?.let { TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge) }
+                meta.runtime?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
+                if (meta.genres.isNotEmpty()) {
+                    TvText(meta.genres.joinToString(" • "), style = TvMaterialTheme.typography.bodyMedium)
+                }
+                meta.description?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
             }
-            meta.description?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
         } ?: run {
             state.selectedCatalog?.let { selected ->
                 TvText("Resultados: ${selected.title}", style = TvMaterialTheme.typography.headlineSmall)
