@@ -15,11 +15,11 @@ class MetaRepositoryTest {
         )
 
         assertEquals(
-            "https://addon.example/cfg/token/meta/series/tt123.json",
+            "https://addon.example/cfg/token/meta/series/tt123.json?key=secret",
             repository.metaUrl(addon, "series", "tt123")
         )
         assertEquals(
-            "https://addon.example/cfg/token/meta/series/anime%20one%2Ftwo.json",
+            "https://addon.example/cfg/token/meta/series/anime%20one%2Ftwo.json?key=secret",
             repository.metaUrl(addon, "series", "anime one/two")
         )
     }
