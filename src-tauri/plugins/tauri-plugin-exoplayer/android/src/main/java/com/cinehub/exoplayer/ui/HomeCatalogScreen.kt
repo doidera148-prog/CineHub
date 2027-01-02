@@ -374,10 +374,19 @@ private fun TvHomeCatalogContent(
                                     modifier = Modifier.padding(24.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    TvText(catalog.title, style = TvMaterialTheme.typography.titleLarge)
-                                    TvText(catalog.addonName, style = TvMaterialTheme.typography.bodyMedium)
+                                    TvText(
+                                        catalog.title,
+                                        style = TvMaterialTheme.typography.titleLarge
+                                    )
+                                    TvText(
+                                        catalog.addonName,
+                                        style = TvMaterialTheme.typography.bodyMedium
+                                    )
                                     if (state.selectedCatalog == catalog) {
-                                        TvText("Selecionado", style = TvMaterialTheme.typography.labelLarge)
+                                        TvText(
+                                            "Selecionado",
+                                            style = TvMaterialTheme.typography.labelLarge
+                                        )
                                     }
                                 }
                             }
@@ -400,16 +409,24 @@ private fun TvHomeCatalogContent(
                 TvButton(onClick = onCloseDetails) { TvText("Voltar aos resultados") }
                 TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.displaySmall)
                 meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
-                meta.imdbRating?.let { TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge) }
+                meta.imdbRating?.let {
+                    TvText("IMDb: $it", style = TvMaterialTheme.typography.bodyLarge)
+                }
                 meta.runtime?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
                 if (meta.genres.isNotEmpty()) {
-                    TvText(meta.genres.joinToString(" • "), style = TvMaterialTheme.typography.bodyMedium)
+                    TvText(
+                        meta.genres.joinToString(" • "),
+                        style = TvMaterialTheme.typography.bodyMedium
+                    )
                 }
                 meta.description?.let { TvText(it, style = TvMaterialTheme.typography.bodyLarge) }
             }
         } ?: run {
             state.selectedCatalog?.let { selected ->
-                TvText("Resultados: ${selected.title}", style = TvMaterialTheme.typography.headlineSmall)
+                TvText(
+                    "Resultados: ${selected.title}",
+                    style = TvMaterialTheme.typography.headlineSmall
+                )
             }
             if (state.metas.isNotEmpty()) {
                 LazyRow(
@@ -426,8 +443,13 @@ private fun TvHomeCatalogContent(
                                 modifier = Modifier.padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                TvText(meta.name ?: meta.id, style = TvMaterialTheme.typography.titleMedium)
-                                meta.releaseInfo?.let { TvText(it, style = TvMaterialTheme.typography.bodySmall) }
+                                TvText(
+                                    meta.name ?: meta.id,
+                                    style = TvMaterialTheme.typography.titleMedium
+                                )
+                                meta.releaseInfo?.let {
+                                    TvText(it, style = TvMaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
