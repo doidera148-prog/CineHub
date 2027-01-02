@@ -102,7 +102,8 @@ internal class HomeCatalogViewModel(
     }
 
     fun selectCatalog(catalog: HomeCatalog) {
-        if (mutableState.value.isFetching) return
+        // A new selection supersedes the in-flight request. Generation checks prevent
+        // late responses from replacing the currently selected catalog.
         val generation = ++requestGeneration
         catalogJob?.cancel()
         mutableState.update {
@@ -187,7 +188,7 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
                             Text(catalog.addonName, style = MaterialTheme.typography.bodySmall)
                             Button(
                                 onClick = { screenModel.selectCatalog(catalog) },
-                                enabled = !state.isFetching
+                                enabled = true
                             ) {
                                 Text(
                                     if (state.selectedCatalog == catalog) {
@@ -282,7 +283,7 @@ private fun TvHomeCatalogContent(
                         key = { "${it.addonId}:${it.catalogId}" }
                     ) { catalog ->
                         TvCard(
-                            onClick = { if (!state.isFetching) onSelectCatalog(catalog) },
+                            onClick = { onSelectCatalog(catalog) },
                             modifier = Modifier.width(300.dp)
                         ) {
                             Column(
