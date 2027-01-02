@@ -84,6 +84,7 @@ class HomeCatalogRepositoryTest {
             }
         }
     }
+
     @Test
     fun buildsStremioCatalogPathsAndPreservesManifestQuery() {
         val addon = installedAddon(
@@ -113,7 +114,10 @@ class HomeCatalogRepositoryTest {
         val normalized = repository.normalizeSearchQuery(query)
 
         assertEquals(200, normalized.codePointCount(0, normalized.length))
-        assertEquals("ação & drama", repository.normalizeSearchQuery("  ação & drama  "))
+        assertEquals(
+            "ação & drama",
+            repository.normalizeSearchQuery("  ação & drama  ")
+        )
     }
 
     @Test
