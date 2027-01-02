@@ -140,7 +140,7 @@ private class MediaProxyDataSource(
             bytesRemaining = minKnownLength(dataSpec.length, availableBytes)
 
             transferStarted(dataSpec)
-            transferStarted = true
+            transferHasStarted = true
             return bytesRemaining
         } catch (error: Exception) {
             closeResources()
