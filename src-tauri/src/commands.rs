@@ -765,12 +765,12 @@ pub async fn subtitle(state: State<'_, AppState>, url: String) -> Result<String,
 
 /// Cria uma URL local temporária para uma fonte HTTP progressiva.
 /// Torrent não passa por este comando; HLS é recusado até a reescrita integral das playlists.
-#[tauri::command]
-pub async fn media_proxy_url(
-    state: State<'_, AppState>,
-    url: String,
-    behavior_hints: Option<Value>,
-    mime_type: Option<String>,
+/// Registra mídia usando a mesma instância e política do proxy para Tauri e JNI Android.
+pub async fn media_proxy_url_for_state(
+    state: &AppState,
+    url: &str,
+    behavior_hints: Option<&Value>,
+    mime_type: Option<&str>,
 ) -> Result<String, String> {
     let proxy = state
         .media_proxy
@@ -778,18 +778,36 @@ pub async fn media_proxy_url(
         .await
         .as_ref()
         .map_err(Clone::clone)?;
-    proxy
-        .register(&url, behavior_hints.as_ref(), mime_type.as_deref())
-        .await
+    proxy.register(url, behavior_hints, mime_type).await
 }
 
-/// Revoga a URL local de mídia e todos os recursos HLS filhos da reprodução.
 #[tauri::command]
-pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
+pub async fn media_proxy_url(
+    state: State<'_, AppState>,
+    url: String,
+    behavior_hints: Option<Value>,
+    mime_type: Option<String>,
+) -> Result<String, String> {
+    media_proxy_url_for_state(
+        &state,
+        &url,
+        behavior_hints.as_ref(),
+        mime_type.as_deref(),
+    )
+    .await
+}
+
+/// Revoga uma URL local de mídia e todos os recursos HLS filhos da reprodução.
+pub async fn media_proxy_close_for_state(state: &AppState, url: &str) -> Result<(), String> {
     if let Some(Ok(proxy)) = state.media_proxy.get() {
-        proxy.unregister(&url).await?;
+        proxy.unregister(url).await?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn media_proxy_close(state: State<'_, AppState>, url: String) -> Result<(), String> {
+    media_proxy_close_for_state(&state, &url).await
 }
 
 /// Registra posters e backgrounds em lote no proxy de imagens seguro.
