@@ -116,7 +116,6 @@ internal class HomeCatalogRepository(
 
         return manifestUrl.newBuilder()
             .encodedPath(resourcePath.ifEmpty { "/" })
-            .query(null)
             .fragment(null)
             .build()
             .toString()
