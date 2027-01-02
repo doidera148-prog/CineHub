@@ -227,35 +227,34 @@ internal fun HomeCatalogScreen(kind: String, television: Boolean) {
             text = when (kind) { "movie" -> "Filmes"; "series" -> "Séries"; else -> "Animes" },
             style = MaterialTheme.typography.headlineMedium
         )
-        if (state.isLoading) {
-            CircularProgressIndicator()
-        } else if (state.catalogs.isEmpty()) {
-            Text("Nenhum catálogo compatível encontrado. Instale um addon em Addons.")
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(state.catalogs, key = { "${it.addonId}:${it.catalogId}" }) { catalog ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(catalog.title, style = MaterialTheme.typography.titleMedium)
-                            Text(catalog.addonName, style = MaterialTheme.typography.bodySmall)
-                            Button(
-                                onClick = { screenModel.selectCatalog(catalog) },
-                                enabled = true
+        if (state.selectedMeta == null && !state.isLoadingDetails) {
+            if (state.isLoading) {
+                CircularProgressIndicator()
+            } else if (state.catalogs.isEmpty()) {
+                Text("Nenhum catálogo compatível encontrado. Instale um addon em Addons.")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.catalogs, key = { "${it.addonId}:${it.catalogId}" }) { catalog ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    if (state.selectedCatalog == catalog) {
-                                        "Selecionado"
-                                    } else {
-                                        "Abrir catálogo"
-                                    }
-                                )
+                                Text(catalog.title, style = MaterialTheme.typography.titleMedium)
+                                Text(catalog.addonName, style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = { screenModel.selectCatalog(catalog) }) {
+                                    Text(
+                                        if (state.selectedCatalog == catalog) {
+                                            "Selecionado"
+                                        } else {
+                                            "Abrir catálogo"
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -339,44 +338,37 @@ private fun TvHomeCatalogContent(
             },
             style = TvMaterialTheme.typography.displayMedium
         )
-        when {
-            state.isLoading -> CircularProgressIndicator()
-            state.catalogs.isEmpty() -> TvText(
-                "Nenhum catálogo compatível encontrado. Instale um addon em Addons.",
-                style = TvMaterialTheme.typography.bodyLarge
-            )
-            else -> {
-                TvText("Catálogos", style = TvMaterialTheme.typography.titleLarge)
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
-                ) {
-                    items(
-                        items = state.catalogs,
-                        key = { "${it.addonId}:${it.catalogId}" }
-                    ) { catalog ->
-                        TvCard(
-                            onClick = { onSelectCatalog(catalog) },
-                            modifier = Modifier.width(300.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+        if (state.selectedMeta == null && !state.isLoadingDetails) {
+            when {
+                state.isLoading -> CircularProgressIndicator()
+                state.catalogs.isEmpty() -> TvText(
+                    "Nenhum catálogo compatível encontrado. Instale um addon em Addons.",
+                    style = TvMaterialTheme.typography.bodyLarge
+                )
+                else -> {
+                    TvText("Catálogos", style = TvMaterialTheme.typography.titleLarge)
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        items(
+                            items = state.catalogs,
+                            key = { "${it.addonId}:${it.catalogId}" }
+                        ) { catalog ->
+                            TvCard(
+                                onClick = { onSelectCatalog(catalog) },
+                                modifier = Modifier.width(300.dp)
                             ) {
-                                TvText(
-                                    catalog.title,
-                                    style = TvMaterialTheme.typography.titleLarge
-                                )
-                                TvText(
-                                    catalog.addonName,
-                                    style = TvMaterialTheme.typography.bodyMedium
-                                )
-                                if (state.selectedCatalog == catalog) {
-                                    TvText(
-                                        "Selecionado",
-                                        style = TvMaterialTheme.typography.labelLarge
-                                    )
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TvText(catalog.title, style = TvMaterialTheme.typography.titleLarge)
+                                    TvText(catalog.addonName, style = TvMaterialTheme.typography.bodyMedium)
+                                    if (state.selectedCatalog == catalog) {
+                                        TvText("Selecionado", style = TvMaterialTheme.typography.labelLarge)
+                                    }
                                 }
                             }
                         }
