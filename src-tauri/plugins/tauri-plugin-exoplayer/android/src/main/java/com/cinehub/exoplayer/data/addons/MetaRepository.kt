@@ -52,7 +52,7 @@ internal class MetaRepository(
                 is AddonResource.Name -> resource.name == "meta"
                 is AddonResource.Detailed -> resource.name == "meta" &&
                     (resource.types == null || type in resource.types) &&
-                    (resource.idPrefixes == null || resource.idPrefixes.any(id::startsWith))
+                    (resource.idPrefixes == null || resource.idPrefixes.any { prefix -> id.startsWith(prefix) })
             }
         }
 
