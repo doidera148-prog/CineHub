@@ -17,6 +17,9 @@ use crate::{addon::Installed, commands, AppState};
 
 const MAX_ADDON_SNAPSHOT_BYTES: usize = 1024 * 1024;
 const MAX_INSTALLED_ADDONS: usize = 512;
+const MAX_MEDIA_PROXY_URL_BYTES: usize = 8 * 1024;
+const MAX_MEDIA_PROXY_HINTS_BYTES: usize = 16 * 1024;
+const MAX_MEDIA_PROXY_MIME_BYTES: usize = 256;
 
 fn parse_addon_snapshot(raw: &str) -> Result<Vec<Installed>, String> {
     if raw.len() > MAX_ADDON_SNAPSHOT_BYTES {
@@ -126,6 +129,108 @@ pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeRep
         Ok::<(), String>(())
     }))
     .unwrap_or_else(|_| Err("falha interna ao sincronizar addons".to_owned()));
+
+    let payload = match result {
+        Ok(()) => json!({ "ok": true }),
+        Err(error) => json!({ "ok": false, "error": error }),
+    };
+    match env.new_string(payload.to_string()) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Registers an addon media URL through the shared SSRF-safe local media proxy.
+#[no_mangle]
+pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeMediaProxyUrl(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    media_url: JString<'_>,
+    behavior_hints_json: JString<'_>,
+    mime_type: JString<'_>,
+) -> jstring {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw_url: String = env
+            .get_string(&media_url)
+            .map_err(|error| format!("URL de mídia JNI inválida: {error}"))?
+            .into();
+        if raw_url.trim().is_empty() || raw_url.len() > MAX_MEDIA_PROXY_URL_BYTES {
+            return Err("URL de mídia vazia ou acima do limite permitido".to_owned());
+        }
+
+        let raw_hints: String = env
+            .get_string(&behavior_hints_json)
+            .map_err(|error| format!("behaviorHints JNI inválido: {error}"))?
+            .into();
+        if raw_hints.len() > MAX_MEDIA_PROXY_HINTS_BYTES {
+            return Err("behaviorHints excede 16 KiB".to_owned());
+        }
+        let behavior_hints = if raw_hints.trim().is_empty() {
+            None
+        } else {
+            Some(
+                serde_json::from_str::<Value>(&raw_hints)
+                    .map_err(|error| format!("behaviorHints JSON inválido: {error}"))?,
+            )
+        };
+
+        let raw_mime_type: String = env
+            .get_string(&mime_type)
+            .map_err(|error| format!("MIME type JNI inválido: {error}"))?
+            .into();
+        if raw_mime_type.len() > MAX_MEDIA_PROXY_MIME_BYTES {
+            return Err("MIME type excede 256 bytes".to_owned());
+        }
+
+        let handle = APP_HANDLE
+            .get()
+            .ok_or_else(|| "backend Rust ainda não inicializou".to_owned())?;
+        let state = handle.state::<AppState>();
+        tauri::async_runtime::block_on(commands::media_proxy_url_for_state(
+            &state,
+            &raw_url,
+            behavior_hints.as_ref(),
+            (!raw_mime_type.is_empty()).then_some(raw_mime_type.as_str()),
+        ))
+    }))
+    .unwrap_or_else(|_| Err("falha interna ao registrar mídia no proxy".to_owned()));
+
+    let payload = match result {
+        Ok(data) => json!({ "ok": true, "data": data }),
+        Err(error) => json!({ "ok": false, "error": error }),
+    };
+    match env.new_string(payload.to_string()) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Revokes one local playback URL and all child HLS resources owned by its token.
+#[no_mangle]
+pub extern "system" fn Java_com_cinehub_exoplayer_ui_CineHubRustBridge_nativeMediaProxyClose(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    proxy_url: JString<'_>,
+) -> jstring {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw_url: String = env
+            .get_string(&proxy_url)
+            .map_err(|error| format!("URL local JNI inválida: {error}"))?
+            .into();
+        if raw_url.trim().is_empty() || raw_url.len() > MAX_MEDIA_PROXY_URL_BYTES {
+            return Err("URL local vazia ou acima do limite permitido".to_owned());
+        }
+
+        let handle = APP_HANDLE
+            .get()
+            .ok_or_else(|| "backend Rust ainda não inicializou".to_owned())?;
+        let state = handle.state::<AppState>();
+        tauri::async_runtime::block_on(commands::media_proxy_close_for_state(
+            &state,
+            &raw_url,
+        ))
+    }))
+    .unwrap_or_else(|_| Err("falha interna ao encerrar sessão do proxy".to_owned()));
 
     let payload = match result {
         Ok(()) => json!({ "ok": true }),
